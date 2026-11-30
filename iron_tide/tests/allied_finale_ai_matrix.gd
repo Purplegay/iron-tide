@@ -77,12 +77,16 @@ static func trial(world,s: Dictionary,rule: Dictionary,runner) -> Dictionary:
 	s.ai_due={"YuriCountry":99999.0,"Yuri2":99999.0,"Yuri3":99999.0}
 	s.south_ai_enabled=room!="Yuri3"
 	bank.ai_enabled=room=="Yuri3"
+	var old_accounts: Dictionary = world.CampaignEconomy.ensure(world).duplicate(true)
 	BattleRequest.skirmish_config.difficulty=result.difficulty
-	world.enemy_funds=40000
-	bank.funds=40000
-	var owner: String = world.AlliedFinale.Branches.THIRD_ACCOUNT if room=="Yuri3" else "enemy"
+	var owner: String = world.AlliedFinale.Branches.THIRD_ACCOUNT if room=="Yuri3" else world.CampaignEconomy.account(room)
+	if room == "Yuri3":
+		bank.funds = 40000
+	else:
+		world.allied_state.campaign_house_accounts[owner] = 40000.0
+		world.CampaignEconomy.sync_enemy_funds(world)
 	var before: float = world.funds_for(owner)
-	var opposing_before: float = bank.funds if owner=="enemy" else world.enemy_funds
+	var opposing_before: float = bank.funds if room != "Yuri3" else world.enemy_funds
 	var count := int(rule.count)
 	var previous := maxi(0,count-1)
 	var subject := str(rule.related)
@@ -145,7 +149,7 @@ static func trial(world,s: Dictionary,rule: Dictionary,runner) -> Dictionary:
 		result.roster=got==expected
 		result.details.append("out:"+JSON.stringify(got))
 		result.debit=before-world.funds_for(owner)
-		result.debit_ok=absf(result.debit-result.expected_cost)<0.05 and is_equal_approx(opposing_before,bank.funds if owner=="enemy" else world.enemy_funds)
+		result.debit_ok=absf(result.debit-result.expected_cost)<0.05 and is_equal_approx(opposing_before,bank.funds if room != "Yuri3" else world.enemy_funds)
 		result.order=result.roster and not s.ai_jobs.has(room) and produced.all(func(u):return u.attack_move or u.attack_ordered or u.has_move_order or u.special.has("finale_engineer_rush") or u.special.has("campaign_area_guard"))
 		if result.order and target!=null:
 			if rule.id=="13525d8c": result.action="separate_cold_capture_test"
@@ -211,6 +215,7 @@ static func trial(world,s: Dictionary,rule: Dictionary,runner) -> Dictionary:
 		if is_instance_valid(actor) and not actor in old_actors: actor.queue_free()
 	for pair in hidden:
 		if is_instance_valid(pair[0]): pair[0].hp=pair[1]
+	world.allied_state.campaign_house_accounts = old_accounts
 	world.enemy_funds=old_enemy
 	world.funds=old_ally
 	bank.funds=old_bank

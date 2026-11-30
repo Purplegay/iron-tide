@@ -5,6 +5,7 @@ var battle
 var owned: Array = []
 var preferences: Dictionary = {}
 var _token_options: Dictionary = {}
+var _describe_status: Variant = null
 
 func _init(match_battle, choices: Dictionary = {}) -> void:
 	battle = match_battle
@@ -27,10 +28,18 @@ func _options(token: String) -> Array:
 	return _token_options[token]
 
 func _status(id: String) -> String:
+	if _describe_status == null: return _read_status(id)
+	if _describe_status.has(id): return _describe_status[id]
+	var result := _read_status(id)
+	_describe_status[id] = result
+	return result
+
+func _read_status(id: String) -> String:
 	if owned.has(id):
 		return "已满足"
-	for building in battle.buildings:
-		if is_instance_valid(building) and building.side == "ally" and not building.is_dead() and building.building_id == id:
+	var candidates: Array = battle.get_tree().get_nodes_in_group("ally_buildings") if battle.is_inside_tree() else battle.buildings
+	for building in candidates:
+		if is_instance_valid(building) and building.battle == battle and building.side == "ally" and not building.is_dead() and building.building_id == id:
 			return "施工中"
 	if int(battle.struct_ready.get(id, 0)) > 0:
 		return "待放置"
@@ -144,6 +153,14 @@ func _alternatives(contexts: Array) -> Array:
 	return groups.values()
 
 func describe(id: String) -> Dictionary:
+	# Only reuse live state within this read-only synchronous projection.
+	var former = _describe_status
+	_describe_status = {}
+	var result := _describe(id)
+	_describe_status = former
+	return result
+
+func _describe(id: String) -> Dictionary:
 	if not GameData.is_ra2(id):
 		return {"detail": "", "summary": ""}
 	var mission_reason := GameData.mission_product_block_reason(id, owned)

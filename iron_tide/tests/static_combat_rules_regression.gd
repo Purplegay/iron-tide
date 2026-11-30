@@ -56,7 +56,25 @@ func _ready() -> void:
 		check(GameData.unit_naval_targeting(id) == int(source.get("NavalTargeting", 0)), id + ": NavalTargeting")
 		check(GameData.unit_sonic_type_immune(id) == GameData._ra2_flag(source.get("TypeImmune")), id + ": TypeImmune")
 		check(GameData.unit_blocks_warp(id) == (str(overrides.get(id, source).get("Warpable", "yes")).to_lower() in ["no", "false", "0"]), id + ": Warpable")
+	var open_actor := Unit.new()
+	var all_types := GameData.ra2_source_units.duplicate()
+	all_types.merge(overrides)
+	for id: String in all_types:
+		open_actor.unit_id = id
+		check(GameData.unit_open_topped(id) == AlliedAbilities.flag(open_actor,"OpenTopped"), id + ": OpenTopped")
+	open_actor.free()
 	var probe := "__static_combat_probe"
+	var original_overrides = GameData.allied_capabilities.get("units")
+	var source_only := probe + "_source"
+	var override_only := probe + "_override"
+	GameData.ra2_source_units[source_only] = {"extra":{"OpenTopped":"yes"}}
+	GameData.ra2_source_units[probe] = {"extra":{"OpenTopped":"yes"}}
+	var sample_overrides: Dictionary = original_overrides.duplicate()
+	sample_overrides[probe] = {"OpenTopped":"no"}
+	sample_overrides[override_only] = {"OpenTopped":true}
+	GameData.allied_capabilities.units = sample_overrides
+	GameData.rebuild_static_combat_rules()
+	check(GameData.unit_open_topped(source_only) and GameData.unit_open_topped(override_only) and not GameData.unit_open_topped(probe), "OpenTopped source fallback and overriding row")
 	var cases := [["NO", true], ["FaLsE", true], ["0", true], [false, true], [" no ", false], [null, false], ["yes", false]]
 	for item in cases:
 		GameData.ra2_projectiles[probe] = {"extra": {"AG": item[0]}}
@@ -69,6 +87,7 @@ func _ready() -> void:
 	check(GameData.ra2_impact_anims(probe) == ["one", "two"] and not GameData.warhead_combat_rule(probe).em_effect, "comma-list and literal yes semantics")
 	GameData.reload()
 	check(not GameData.projectile_blocks_ground(probe) and not GameData.warhead_blocks_friendly_damage(probe) and GameData.ra2_impact_anims(probe).is_empty(), "reload drops removed rules and restores defaults")
+	check(not GameData.unit_open_topped(source_only) and not GameData.unit_open_topped(override_only) and not GameData.unit_open_topped(probe), "reload drops injected transport rules")
 	check(GameData.weapon_is_sonic("SonicZap"), "reload restores native sonic weapon")
 	print("Static combat rules: ", checks, " checks, ", failures, " failures")
 	get_tree().quit(0 if failures == 0 else 1)

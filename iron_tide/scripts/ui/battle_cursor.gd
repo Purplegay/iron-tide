@@ -6,6 +6,9 @@ const MOUSE_SHEET_PATH := "res://assets/ra2/cursors/mouse.png"
 const MOUSE_ATLAS_PATH := "res://assets/ra2/cursors/mouse_atlas.png"
 const MOUSE_ATLAS_META_PATH := "res://assets/ra2/cursors/mouse_atlas.json"
 const ReaperSplit = preload("res://scripts/units/ra3_reaper_split.gd")
+const NAME_DELAY := 0.45
+const NAME_POINTER_SLOP_SQ := 16.0
+const NAME_OFFSET := Vector2(18, 24)
 var battle
 var sprite: Sprite2D
 var state := ""
@@ -18,6 +21,11 @@ var _native_frames: Dictionary = {}
 var _native_sheets: Dictionary = {}
 var _installed_frame: AtlasTexture
 var _previous_mode := Input.MOUSE_MODE_VISIBLE
+var _name_plate: PanelContainer
+var _name_label: Label
+var _name_elapsed := 0.0
+var _name_actor_id := 0
+var _name_anchor := Vector2.ZERO
 
 func _ready() -> void:
 	layer = 100
@@ -55,6 +63,67 @@ func _ready() -> void:
 			frames.append(texture)
 		textures[key] = frames
 	_load_atlas_aliases()
+	_create_name_plate()
+
+func _create_name_plate() -> void:
+	_name_plate = PanelContainer.new()
+	_name_plate.name = "HoveredActorName"
+	_name_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color("#171b15")
+	panel.border_color = Color("#a5a37c")
+	panel.set_border_width_all(1)
+	panel.content_margin_left = 7
+	panel.content_margin_right = 7
+	panel.content_margin_top = 3
+	panel.content_margin_bottom = 3
+	_name_plate.add_theme_stylebox_override("panel", panel)
+	_name_label = Label.new()
+	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_name_label.add_theme_color_override("font_color", Color("#fff1b0"))
+	_name_label.add_theme_font_size_override("font_size", 15)
+	_name_plate.add_child(_name_label)
+	add_child(_name_plate)
+	_name_plate.hide()
+
+func _clear_hover_name() -> void:
+	_name_actor_id = 0
+	_name_elapsed = 0.0
+	_name_plate.hide()
+
+func _refresh_hover_name(actor, mouse: Vector2, delta: float) -> void:
+	# Use the cursor's existing visible-pixel pick. Never query or reveal actors
+	# separately just to render a name.
+	if not battle.actor_alive(actor):
+		_clear_hover_name()
+		return
+	var id: int = actor.get_instance_id()
+	if id != _name_actor_id or mouse.distance_squared_to(_name_anchor) > NAME_POINTER_SLOP_SQ:
+		_name_actor_id = id
+		_name_anchor = mouse
+		_name_elapsed = 0.0
+		_name_plate.hide()
+		return
+	if _name_elapsed < NAME_DELAY:
+		_name_elapsed += BattleClock.control_delta(delta)
+		if _name_elapsed < NAME_DELAY: return
+	if actor is Unit and actor.side != "ally" and (actor.unit_id in ["MGTK", "R3MIRAGE"] or actor.special.has("disguise")) and AlliedAbilities.concealed(actor, "ally"):
+		_name_plate.hide()
+		return
+	var title: String = actor.display_name
+	if title.is_empty():
+		_name_plate.hide()
+		return
+	if _name_label.text != title:
+		_name_label.text = title
+		_name_plate.reset_size()
+	var extent := _name_plate.get_combined_minimum_size()
+	var bounds := get_viewport().get_visible_rect().grow(-4.0)
+	var at := mouse + NAME_OFFSET
+	if at.x + extent.x > bounds.end.x: at.x = mouse.x - NAME_OFFSET.x - extent.x
+	if at.y + extent.y > bounds.end.y: at.y = mouse.y - NAME_OFFSET.y - extent.y
+	_name_plate.position = at.clamp(bounds.position, (bounds.end - extent).max(bounds.position)).floor()
+	_name_plate.show()
 
 func _load_atlas_aliases() -> void:
 	if not ResourceLoader.exists(MOUSE_ATLAS_PATH) or not FileAccess.file_exists(MOUSE_ATLAS_META_PATH):
@@ -121,12 +190,14 @@ func refresh(delta: float) -> void:
 		and not battle._pointer_over_ui() and get_viewport().get_visible_rect().has_point(mouse)
 	if not active:
 		sprite.hide()
+		_clear_hover_name()
 		if is_instance_valid(battle): battle._set_hover(null)
 		state = ""
 		elapsed = 0.0
 		release_pointer()
 		return
 	var next := sample_pointer(battle.get_global_mouse_position())
+	_refresh_hover_name(battle.hover_entity, mouse, delta)
 	if next != state:
 		state = next
 		elapsed = 0.0
@@ -205,8 +276,9 @@ func resolve(world: Vector2, empty_pixels := false, friendly_hint = null, sample
 				return "attack" if court.placement(caster,world) else "move"
 			if skill != null and skill.id == "allied_engineer":
 				var site = battle.support_order_target(world)
-				if not AlliedAbilities.can_order(caster, site, skill.id): return "enter_blocked"
-				return engineer_cursor(caster, site)
+				if AlliedAbilities.can_order(caster, site, skill.id): return engineer_cursor(caster, site)
+				var fog_site: Dictionary = battle.fog_engineer_target(world, [caster])
+				return str(fog_site.cursor) if not fog_site.is_empty() else "enter_blocked"
 	if battle.cast_slot >= 0 or battle.command_mode == "superweapon":
 		return "attack"
 	if battle.command_mode == Unit.ReverseAttack.ID:
@@ -265,6 +337,9 @@ func resolve(world: Vector2, empty_pixels := false, friendly_hint = null, sample
 		var boarding: Dictionary = battle.boarding_order_status(special_target)
 		if not boarding.is_empty():
 			return "enter" if not boarding.passengers.is_empty() else "enter_blocked"
+	if target == null and (special_target == null or battle.selected_units.has(special_target)):
+		var fog_site: Dictionary = battle.fog_engineer_target(world)
+		if not fog_site.is_empty(): return str(fog_site.cursor)
 	if battle.hero_miner_attack_order(target):
 		return attack_cursor(target)
 	if battle._cursor_on_ore(world):

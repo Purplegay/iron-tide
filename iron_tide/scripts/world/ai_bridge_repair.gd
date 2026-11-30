@@ -49,7 +49,7 @@ static func tick(ai, damaged_only := false) -> void:
 	var worker = null
 	var distance := INF
 	for unit in world.units:
-		if not world.actor_alive(unit) or unit.side != ai.house_id or unit.unit_id not in ["ENGINEER","SENGINEER"] or unit.embarked_in != null: continue
+		if not world.actor_alive(unit) or unit.side != ai.house_id or unit.unit_id not in ["ENGINEER","SENGINEER","YENGINEER"] or unit.embarked_in != null: continue
 		if unit.special.has("action") or waiting.get(unit,{}).get("jobs",{}).has("interaction"): continue
 		for hut in sites:
 			var reach: float = unit.position.distance_squared_to(hut.position)
@@ -62,7 +62,7 @@ static func tick(ai, damaged_only := false) -> void:
 		return
 	# One paid replacement at a time; engineers busy with oil are not stolen.
 	if ai.ai_state.has(preload("res://scripts/world/ai_emergency_engineer.gd").KEY): return
-	var id := "SENGINEER" if ai.enemy_base == "soviet" else "ENGINEER"
+	var id := "SENGINEER" if ai.enemy_base == "soviet" else ("YENGINEER" if ai.enemy_base == "yuri" else "ENGINEER")
 	for line in world.buildings:
 		if world.actor_alive(line) and line.side == ai.house_id and line.production.has(id): return
 	var reserve: float = preload("res://scripts/world/skirmish_economy.gd").reserve(ai) + float(ai.ai_state.get("reserve",0))

@@ -81,6 +81,13 @@ static func timer(s:Dictionary,key:String,delta:float) -> void:
 		s[key]=maxf(0,float(s[key])-delta)
 		if s[key]<=0:s.erase(key)
 
+# Advance independent clocks in authored order in one dispatch.
+static func timers(s: Dictionary, keys: Array, delta: float) -> void:
+	for key: String in keys:
+		if s.has(key):
+			s[key] = maxf(0, float(s[key]) - delta)
+			if s[key] <= 0: s.erase(key)
+
 static func summon(actor,id:String,at:Vector2,kind:String,life:float,hp:float,damage:float):
 	var battle=world(actor)
 	if battle==null:return null

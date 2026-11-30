@@ -49,10 +49,15 @@ static func source_distance(world, target_data: Dictionary, source_data: Diction
 
 static func placement_zones(world, data: Dictionary, side: String = "ally") -> Array:
 	var result: Array = []
+	var base := 0.0
+	var distance_read := false
 	for b in world.buildings:
 		if not usable_source(b, side): continue
-		result.append({"rect": Placement.aabb(world.footprint_of(b), b.global_position),
-			"distance": source_distance(world, data, b.data)})
+		if not distance_read:
+			base = adjacency_distance(world,data)
+			distance_read = true
+		var reach := maxf(base,Ra2Damage.PX_PER_CELL * YARD_REACH_CELLS) if "hq" in b.data.get("tags",[]) else base
+		result.append({"rect": Placement.aabb(world.footprint_of(b), b.global_position), "distance":reach})
 	if BattleRequest.extensions_enabled():
 		for vehicle in world.get_tree().get_nodes_in_group("mobile_construction_yards"):
 			if vehicle._combat_world != world or vehicle.side != side or not world.actor_alive(vehicle) or vehicle.embarked_in != null:

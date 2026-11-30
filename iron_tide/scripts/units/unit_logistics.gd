@@ -284,7 +284,7 @@ func unload_one() -> void:
 	var hover_exit := hover_exit_at(unit.position,passenger) if unit.unit_id=="YHVR" else Vector2.INF
 	if unit.unit_id=="YHVR" and not hover_exit.is_finite(): return
 	# Start at the bow and fan out to either side if the shore is obstructed.
-	for ring in ([1.0] if ferry else [1.0, 1.6, 2.2]):
+	for ring in ([1.0, 1.35, 1.7] if ferry else [1.0, 1.6, 2.2]):
 		for i in 16:
 			var step := ceili(i * 0.5) * (1 if i % 2 else -1)
 			var angle: float = unit.hull_angle + TAU * step / 16.0 if ferry else TAU * i / 16.0
@@ -292,6 +292,8 @@ func unload_one() -> void:
 			var p: Vector2 = hover_exit if hover_exit.is_finite() else unit.position + direction * (unit.radius + passenger.radius + (4.0 if ferry else 12.0)) * ring
 			if hover_exit.is_finite(): direction=unit.position.direction_to(p)
 			if not landing_clear(world, p, passenger.radius):
+				continue
+			if ferry and not hover_exit.is_finite() and ring > 1.0 and world.path_service.is_blocked(unit.position.lerp(p, 0.55), false, true):
 				continue
 			passengers.pop_front()
 			passenger.position = p
@@ -457,10 +459,15 @@ func tick_return(delta: float) -> bool:
 		# airborne traffic collision, and remove only exceptions added here.
 		var below: Array = []
 		if home is Building and air_lift >= 0.95:
+			var existing: Array = []
+			var loaded := false
 			for other in home_members(home):
-				if is_instance_valid(other) and other != unit and other.is_air \
-						and other.logistics.home == home and other.logistics.air_lift <= 0.1 \
-						and not unit.get_collision_exceptions().has(other):
+				if not is_instance_valid(other) or other == unit or not other.is_air \
+						or other.logistics.home != home or not (other.logistics.air_lift <= 0.1): continue
+				if not loaded:
+					existing = unit.get_collision_exceptions()
+					loaded = true
+				if not existing.has(other) and not below.has(other):
 					unit.add_collision_exception_with(other)
 					below.append(other)
 		unit.flight.travel(destination, delta, 8.0)
@@ -552,6 +559,8 @@ func apply_carrier_attack(shot_bonus: Dictionary) -> void:
 	# Preserve aircraft buffs without multiplying shared global growth twice.
 	var aircraft_buff := float(shot_bonus.get("attack_bonus", 1.0)) / maxf(unit._base_atk, 0.0001)
 	shot_bonus.attack_bonus = float(carrier_owner.bonuses.get("attack_bonus", 1.0)) * aircraft_buff
+	if carrier_owner.bonuses.has("veteran_attack"):
+		shot_bonus["veteran_attack"] = carrier_owner.bonuses["veteran_attack"]
 
 func tick_squadron(delta: float) -> void:
 	var world = unit._battle_world()
@@ -593,6 +602,8 @@ func tick_squadron(delta: float) -> void:
 				continue
 			slot.unit = aircraft
 			aircraft.logistics.carrier_owner = unit
+		if unit.unit_id == "CARRIER" and unit.veteran_level > aircraft.veteran_level:
+			aircraft._grant_veteran(unit.veteran_level, false)
 		aircraft.position = launch
 		aircraft.set_stowed(null)
 		preload("res://scripts/units/expansion_rules.gd").state(aircraft).erase("afterburn_used")

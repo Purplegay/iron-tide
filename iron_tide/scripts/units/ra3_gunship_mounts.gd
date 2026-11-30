@@ -89,7 +89,12 @@ static func fire(actor, target, key: String) -> void:
 	var template: Dictionary = rules.mounts[key].weapon
 	var scatter := Vector2.ZERO if gun else Vector2.from_angle(randf()*TAU)*sqrt(randf())*float(template.attrs.ScatterRadius)*1.5
 	var shot := Ra3Expansion.make_shot(actor, target, target.position + scatter, "gun" if gun else "shell")
-	if not gun: preload("res://scripts/units/ra3_gunship_shell.gd").setup(shot, actor, key, scatter)
+	if not gun:
+		preload("res://scripts/units/ra3_gunship_shell.gd").setup(shot, actor, key, scatter)
+		if actor.veteran_level >= 3:
+			var tangent: Vector3 = shot.splinters.shell_tangent
+			var axis := Iso.dir(Vector2(tangent.x, tangent.y)) + Vector2.UP * tangent.z * sqrt(0.75)
+			preload("res://scripts/core/elite_cannon_fx.gd").heroic_mount(actor, shot.global_position, axis, int(actor.special.ra3_barrel))
 	else: preload("res://scripts/units/ra3_gunship_tracer.gd").spawn(actor, target.position)
 	Ra2Sfx.play("RA3_EXP_ALL_Gunship_MachineGunWeaponFire" if gun else "RA3_EXP_ALL_Gunship_ColliderCannonWeaponFire", actor.position)
 	state.used = int(state.used) + 1

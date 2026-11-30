@@ -2,6 +2,7 @@ extends Node2D
 ## Visual-only child: inherits building visibility/depth, but not house remap.
 ## Original SHP canvas centers and artmd DamageFireOffset positions stay aligned.
 static var config: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/ra2/building_damage_fire.json"))
+static var yellow_threshold: float = float(config.yellow)
 var building
 var offsets: Array = []
 var elapsed := 0.0
@@ -19,10 +20,10 @@ func bind(actor) -> void:
 func active_count() -> int:
 	if not is_instance_valid(building) or building._dead or building.hp <= 0.0 or building.max_hp <= 0.0:
 		return 0
-	if building.under_construction or building._buildup_play >= 0.0 or building._ra2.is_empty() or AlliedAbilities.frozen(building):
-		return 0
 	var fraction: float = building.hp / building.max_hp
 	if fraction > float(config.yellow): return 0
+	if building.under_construction or building._buildup_play >= 0.0 or building._ra2.is_empty() or AlliedAbilities.frozen(building):
+		return 0
 	# Density is an independent presentation policy, not a claim of YR RNG parity.
 	return offsets.size() if fraction <= float(config.red) else ceili(offsets.size() * 0.5)
 
@@ -33,9 +34,6 @@ func advance(delta: float) -> void:
 	if world == null or (not world.paused and not world.ended and not get_tree().paused):
 		elapsed = fposmod(elapsed + maxf(0.0, delta), 3600.0)
 	queue_redraw()
-
-func _process(delta: float) -> void:
-	advance(delta)
 
 func fire_position(index: int) -> Vector2:
 	var art: Dictionary = building._ra2

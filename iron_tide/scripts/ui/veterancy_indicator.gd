@@ -25,12 +25,25 @@ static func tick(unit, delta: float) -> void:
 	if left <= 0.0 or state(unit).is_empty(): unit.remove_meta(PROMOTION)
 	else: unit.set_meta(PROMOTION, left)
 
-static func screen_center(unit, canvas: Node2D) -> Vector2:
-	var camera := canvas.get_viewport().get_camera_2d()
-	var zoom: float = camera.zoom.x if camera != null else 1.0
-	var bar: Rect2 = unit.hp_bar_rect()
-	return canvas.get_global_transform_with_canvas() * canvas.to_local(unit.presentation_position()) \
-		+ Vector2(bar.position.x * zoom - 13.0, bar.get_center().y * zoom)
+const CooldownLayout = preload("res://scripts/ui/cooldown_layout.gd")
+const COOLDOWN_GAP := 3.0
+
+static func badge_size(texture: Texture2D, ra3: bool) -> Vector2:
+	if texture == null: return Vector2.ZERO
+	# Uprising UnitOverlayIconSettings.VeterancyIconScale = 75%.
+	return (texture.get_size() * 0.75).round() if ra3 else texture.get_size()
+
+static func screen_center(unit, canvas: Node2D, badge_width := 0.0, cooldown_edge := Vector2.INF) -> Vector2:
+	if badge_width <= 0.0:
+		badge_width = badge_size(HpBar.rank_texture(unit.veteran_level, unit.data), HpBar.uses_ra3_ranks(unit.data)).x
+	if cooldown_edge == Vector2.INF:
+		var camera: Camera2D = unit.get_viewport().get_camera_2d()
+		var zoom: float = camera.zoom.x if camera != null else 1.0
+		var bar: Rect2 = unit.hp_bar_rect()
+		cooldown_edge = CooldownLayout.right_edge(CooldownLayout.center(canvas, unit.presentation_position(),
+			bar.end.x, bar.get_center().y, zoom))
+	# The badge's draw origin is floored; round the left edge up to preserve the gap.
+	return Vector2(ceilf(cooldown_edge.x + COOLDOWN_GAP) + badge_width * 0.5, cooldown_edge.y)
 
 # Canvas commands are retained after _draw. Keep the original colour and
 # transparency in geometry, so the world badge never samples an unbound texture.
@@ -39,7 +52,7 @@ static var badge_meshes:Dictionary={}
 static func badge_mesh(texture:Texture2D) -> ArrayMesh:
 	if badge_meshes.has(texture):return badge_meshes[texture]
 	var image:=texture.get_image()
-	var dimensions:Vector2i=(Vector2(image.get_size())*0.75).round()
+	var dimensions := Vector2i(badge_size(texture, true))
 	image.resize(dimensions.x,dimensions.y,Image.INTERPOLATE_NEAREST)
 	var vertices:=PackedVector2Array()
 	var colors:=PackedColorArray()
@@ -63,16 +76,15 @@ static func badge_mesh(texture:Texture2D) -> ArrayMesh:
 	badge_meshes[texture]=mesh
 	return mesh
 
-static func paint(unit, canvas: Node2D) -> void:
+static func paint(unit, canvas: Node2D, cooldown_edge := Vector2.INF) -> void:
 	var info := state(unit)
 	if info.is_empty(): return
-	var center := screen_center(unit, canvas)
-	canvas.draw_set_transform_matrix(canvas.get_global_transform_with_canvas().affine_inverse())
 	var texture: Texture2D = info.badge
-	var size := texture.get_size()
-	if HpBar.uses_ra3_ranks(unit.data):
-		# Uprising UnitOverlayIconSettings.VeterancyIconScale = 75%.
-		size = (size * 0.75).round()
+	var ra3 := HpBar.uses_ra3_ranks(unit.data)
+	var size := badge_size(texture, ra3)
+	var center := screen_center(unit, canvas, size.x, cooldown_edge)
+	canvas.draw_set_transform_matrix(canvas.get_global_transform_with_canvas().affine_inverse())
+	if ra3:
 		canvas.draw_mesh(badge_mesh(texture),null,Transform2D(0.0,(center-size*0.5).floor()))
 	else:canvas.draw_texture(texture,(center-size*0.5).floor())
 	var flash: float = info.flash

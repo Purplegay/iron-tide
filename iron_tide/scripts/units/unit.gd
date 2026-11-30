@@ -33,7 +33,9 @@ const MISSILE_CARRIERS := ["V3","DRED"]
 const DEPLOYING_INFANTRY := ["E1","GGI"]
 const FACTION_TICK_PASSIVES := ["ps_phase","ps_limiter","ps_contact"]
 const TARGET_REFRESH := 0.32
+const RELOAD_ROUNDING_EPSILON := 1e-9
 const FoundationTransit = preload("res://scripts/expedition/foundation_transit.gd")
+const BaseEscape = preload("res://scripts/units/base_escape.gd")
 const ARRIVE_EPS := 10.0
 const FLOW_HANDOFF := 46.0   # 距目标这么近时改用直行微调（流场只负责长途导航）
 
@@ -68,6 +70,15 @@ var armor: String = "unarmored"
 var move_speed: float = 100.0
 # ---- RA2 移动规则运行时（faction.mjs 产出的 data["move"]）----
 var _mv_cache: Dictionary = {}       # move 字段缓存（data 不变化）
+# Tank handling uses the YR 30-tick pace without changing the global rules clock.
+const FAST_TANK_TURN_SCALE := 30.0 / BattleClock.RULE_TICKS_PER_SECOND
+const FAST_TANK_TURN_IDS := {
+	"MTNK": true, "TNKD": true, "SREF": true, "MGTK": true, "ROBO": true,
+	"HTNK": true, "APOC": true, "TTNK": true, "LTNK": true, "YTNK": true,
+	"MIND": true, "TELE": true, "R3MIRAGE": true, "R3FUTURE": true,
+	"R3TESLA": true, "R3APOC": true,
+}
+var _tank_turn_rate := 0.0          # rad/s; derived on setup, never read from a save cache
 var _hull_prev: float = 0.0          # 本帧开始时的车体朝向（用于 ROT 限速）
 var _turret_prev: float = 0.0        # 本帧开始时的炮塔朝向
 var _spd_cur: float = 0.0            # Accelerates=yes 时的当前速度
@@ -146,6 +157,9 @@ var _shadow_draw_rect := Rect2()
 # displayed shadow alive even when another unit evicts it from the shared cache.
 var _shadow_draw_texture: Texture2D
 var _seq: Dictionary = {}           # (D-2) 步兵帧序（art.ini [<image>Sequence] 导出）
+var native_prone_enabled := false
+var native_prone_transitions := false
+var native_prone_speed := 0.5
 var _dying := 0.0                   # (D-2) 阵亡动画剩余时间
 # Sapper damage resolves immediately; only the wreck's presentation waits.
 const SAPPER_FLASH_SECONDS := 2.0 / 15.0
@@ -272,6 +286,24 @@ var _stun_timer: float = 0.0         # 瘫痪剩余时间
 var _has_active_skills: bool = false
 var _hover_locomotor := false
 var _samples_tracks := false
+var _is_soviet_ra3 := false
+var _has_self_repair := false
+var _has_powered_by := false
+var _has_anti_air_weapon := false
+var _has_deployed_weapon := false
+var _simple_loadout := false
+var _is_missile_unit := false
+var _is_missile_carrier := false
+var _base_crushable := false
+var _deployed_crushable := false
+var _has_turret := false
+var _is_crusher := false
+var _is_underwater_type := false
+var _is_commando_combat := false
+var _is_harbinger := false
+var _is_carrier_or_dest := false
+const _VET_PROMOTION_META := &"veterancy_promotion_visual"
+const _HEAL_PULSE_META := &"healing_indicator_visual"
 
 # --- 老兵 / 精英（RA2 VeteranLevel）---
 # data.veteran = { veteran:{ABILITY:true}, elite:{...}, elite_weapon:{...} }
@@ -337,7 +369,10 @@ func _exit_tree() -> void:
 		_combat_world.simulation.remove(self)
 		_combat_world = null
 
-func setup(p_data: Dictionary, p_side: String, p_pos: Vector2) -> void:
+const YrMovement = preload("res://scripts/rules/yr_movement.gd")
+var yr_movement: Dictionary = {}
+
+func setup(p_data: Dictionary, p_side: String, p_pos: Vector2, layout := "") -> void:
 	buffs.clear()
 	data = p_data
 	GameData.apply_hollywood_fx(data)
@@ -345,6 +380,16 @@ func setup(p_data: Dictionary, p_side: String, p_pos: Vector2) -> void:
 	fire_stance = "defend" if side == "ally" else "free"
 	faction = str(p_data.get("faction", "allied"))
 	unit_id = str(p_data.get("id", ""))
+	_tank_turn_rate = 0.0
+	if FAST_TANK_TURN_IDS.has(unit_id):
+		var move: Dictionary = p_data.get("move", {})
+		# MIND/TELE were missing ROT in both campaign and roster copies. Their
+		# retail rulesmd.ini specifies 5; apply it to old saved definitions too.
+		var default_rot_units := 5.0 if unit_id in ["MIND", "TELE"] else 0.0
+		var base_degrees := float(move.get("rot", 0.0))
+		if move.has("rot_units") or not move.has("rot"):
+			base_degrees = float(move.get("rot_units", default_rot_units)) * 360.0 / 256.0 * BattleClock.RULE_TICKS_PER_SECOND
+		_tank_turn_rate = deg_to_rad(base_degrees * FAST_TANK_TURN_SCALE)
 	var yard_id := deploy_building_id()
 	if not yard_id.is_empty():
 		var yard := GameData.get_building(yard_id)
@@ -364,17 +409,36 @@ func setup(p_data: Dictionary, p_side: String, p_pos: Vector2) -> void:
 	base_hp = float(p_data.get("hp", 100))
 	armor = str(p_data.get("armor", "unarmored"))
 	ra2_armor = str(p_data.get("ra2_armor", ""))
-	base_speed = float(p_data.get("speed", 100))
+	yr_movement = YrMovement.profile(p_data, layout)
+	base_speed = YrMovement.base_speed(yr_movement, float(p_data.get("speed", 100.0)))
 	radius = float(p_data.get("radius", 8))
 	sight = float(p_data.get("sight", 300))
+	crushable = _mv("crushable", false) == true
 	is_air = (p_data.get("tags", []) as Array).has("air")
 	is_naval = (p_data.get("tags", []) as Array).has("naval") or str(p_data.get("role", "")) == "naval"
 	_has_damage_particles = DamageParticles.configured(self)
 	is_amphibious = str(p_data.get("movement_zone", "")).to_lower() == "amphibious"
 	if AlliedAbilities.source(self).get("SpeedType", "") == "Amphibious": is_amphibious = true
 	is_harvester = str(p_data.get("role", "")) == "economy"
-	_hover_locomotor = not is_air and str(p_data.get("move",{}).get("speed_type","")).to_lower()=="hover"
+	var _mv_cfg: Dictionary = p_data.get("move", {})
+	_hover_locomotor = not is_air and str(_mv_cfg.get("speed_type","")).to_lower()=="hover"
 	_samples_tracks = unit_id in VehicleTracks.TRACKED
+	_is_soviet_ra3 = p_data.has("soviet_ra3")
+	_has_self_repair = p_data.has("self_repair")
+	_has_powered_by = p_data.has("powered_by")
+	_has_anti_air_weapon = p_data.has("anti_air_weapon")
+	_has_deployed_weapon = p_data.has("deployed_weapon")
+	_simple_loadout = unit_id != "BSUB" and not HOLLYWOOD_WEAPON_UNITS.has(unit_id) and unit_id != "BORIS" and unit_id != "SQD" and not NATIVE_WEAPON_RESOLVERS.has(unit_id) and not _has_anti_air_weapon
+	_is_missile_unit = MISSILE_UNITS.has(unit_id)
+	_is_missile_carrier = unit_id == "V3" or unit_id == "DRED"
+	_base_crushable = _mv_cfg.get("crushable", false) == true
+	_deployed_crushable = p_data.get("deployed_crushable", _base_crushable) == true
+	_has_turret = _mv_cfg.get("turret", false) == true
+	_is_crusher = _mv_cfg.get("crusher", false) == true
+	_is_underwater_type = is_naval and NavalContact.underwater_type(self)
+	_is_commando_combat = CommandoCombat.handles(self)
+	_is_harbinger = unit_id == Ra3Expansion.HARBINGER
+	_is_carrier_or_dest = unit_id == "CARRIER" or unit_id == "DEST"
 
 	if unit_id=="SLAV": cargo_cap=float(data.storage)
 	var hv: Dictionary = p_data.get("harvester", {})
@@ -435,6 +499,13 @@ func setup(p_data: Dictionary, p_side: String, p_pos: Vector2) -> void:
 	_ra2_shd = RA2Art.art(unit_id + "_shd")
 	if not _ra2.is_empty():
 		_seq = RA2Art.seq(unit_id)
+		if data.get("role", "") == "infantry":
+			var profile := HollywoodInfantry.prone_profile(unit_id)
+			native_prone_enabled = profile.has("clips") and not _seq.is_empty()
+			if native_prone_enabled:
+				_seq = HollywoodInfantry.prone_sequence(_seq, profile)
+				native_prone_transitions = profile.clips.has("Down") and profile.clips.has("Up")
+				native_prone_speed = 0.5 if profile.crawls else 2.0
 		if _seq.has("Idle1") or _seq.has("Idle2"):
 			idle_pose = InfantryIdle.new(get_instance_id())
 		var _tr := str(_ra2.get("turret", ""))
@@ -459,7 +530,7 @@ func setup(p_data: Dictionary, p_side: String, p_pos: Vector2) -> void:
 	_vet_self_heal = 0.0
 	if p_data.get("self_healing",false):
 		_hero_heal_interval = float(GameData.ra2_general.repair.rate_minutes) * 60.0
-	elif unit_id in ["BORIS","TANY"]:
+	elif p_data.get("ra2", false):
 		var row := preload("res://scripts/core/yr_death_rules.gd").type_data(unit_id)
 		if GameData._ra2_flag(row.get("selfhealing",false)):
 			_hero_heal_interval = float(GameData.ra2_general.repair.rate_minutes) * 60.0
@@ -634,13 +705,15 @@ func _apply_passive(remove:=false) -> void:
 			_regen_frac = 0.0 if remove else v
 
 # ---------------------------------------------------------------- 老兵 / 精英（RA2 VeteranLevel）
-## The spawned Hornet and scoped fortress pack omitted their rank profiles.
-## Fill only these missing definitions from the imported local YR rules; this
-## also repairs older snapshots without changing their rank/XP or save format.
+## Fill omitted rank profiles from retail rules without changing saved ranks or XP.
 func ensure_source_veterancy() -> bool:
-	if unit_id not in ["HORNET", "BFRT"]: return false
+	var yuri_native := unit_id in ["INIT", "YURI", "YURIPR", "VIRUS", "BRUTE", "LTNK", "YTNK", "TELE", "DISK"]
+	if not yuri_native and unit_id not in ["HORNET", "BFRT"]: return false
 	var row: Dictionary = GameData.ra2_source_units.get(unit_id, {})
 	var extra: Dictionary = row.get("extra", {})
+	if yuri_native:
+		var retail := preload("res://scripts/core/yr_death_rules.gd").type_data(unit_id)
+		extra = {"VeteranAbilities": retail.get("veteranabilities", ""), "EliteAbilities": retail.get("eliteabilities", "")}
 	var changed := false
 	if _vet_cfg.is_empty():
 		var profile := {}
@@ -652,6 +725,8 @@ func ensure_source_veterancy() -> bool:
 		if not profile.is_empty():
 			_vet_cfg = profile
 			changed = true
+	# Yuri packs already carry their installed elite weapon and its aliased warhead.
+	if yuri_native: return changed
 	var elite_id := str(row.get("elite_primary", "") if row.get("elite_primary") != null else "")
 	if _vet_elite_weapon.is_empty() and not elite_id.is_empty() and not GameData.ra2_weapon(elite_id).is_empty():
 		_vet_elite_weapon = AlliedAbilities.weapon(elite_id)
@@ -661,7 +736,12 @@ func ensure_source_veterancy() -> bool:
 func can_gain_veterancy() -> bool:
 	if (Ra3Expansion.handles(self) or data.has("soviet_ra3")): return true
 	var extra: Dictionary = GameData.ra2_source_units.get(unit_id, {}).get("extra", {})
-	return not _vet_cfg.is_empty() and (not extra.has("Trainable") or GameData._ra2_flag(extra.Trainable))
+	if extra.has("Trainable"):
+		return not _vet_cfg.is_empty() and GameData._ra2_flag(extra.Trainable)
+	var retail := preload("res://scripts/core/yr_death_rules.gd").type_data(unit_id)
+	if retail.has("trainable") and not GameData._ra2_flag(retail.trainable):
+		return false
+	return not _vet_cfg.is_empty()
 
 ## UI reads the same remaining experience and threshold that promotion consumes.
 func veterancy_status() -> Dictionary:
@@ -694,6 +774,8 @@ func credit_kill(value: float, defeated_side: String = "") -> void:
 		return
 	if embarked_in is Unit and embarked_in.special.get("academy_hero")=="FV" and int(embarked_in.special.hero_survival_rank)>=1:
 		embarked_in.credit_kill(original_value,defeated_side)
+	if unit_id in ["HORNET", "ASW"] and AlliedAbilities.alive(logistics.carrier_owner) and logistics.carrier_owner.side == side:
+		logistics.carrier_owner.credit_kill(original_value, defeated_side)
 	_vet_kills += maxf(0.0, value)
 	while veteran_level < cap and _vet_kills >= _vet_need:
 		_vet_kills -= _vet_need
@@ -707,8 +789,18 @@ func _grant_veteran(level: int, announce: bool) -> void:
 	level = clampi(level, 0, cap)
 	if level == veteran_level:
 		return
+	var promoted := announce and level > veteran_level
 	veteran_level = level
-	_refresh_veteran_bonuses(announce)
+	_refresh_veteran_bonuses(promoted)
+	if unit_id == "CARRIER":
+		for slot in logistics.squadron:
+			var ac = slot.get("unit")
+			if is_instance_valid(ac) and ac.hp > 0.0 and ac.veteran_level < veteran_level:
+				ac._grant_veteran(veteran_level, false)
+	if promoted and side == "ally":
+		var world := _battle_world()
+		if world != null:
+			Ra2Sfx.play_player_promotion(world)
 
 ## 依据当前等级与 veteran 定义，把倍率写入 bonuses / move_speed / max_hp，并切换精英武器。
 func _refresh_veteran_bonuses(announce: bool) -> void:
@@ -750,9 +842,6 @@ func _refresh_veteran_bonuses(announce: bool) -> void:
 	# Reinitializing physics here adds shapes and re-enables hidden passengers.
 	queue_redraw()
 	if announce:
-		# RA2 无 EVA 升级播报；用单位的「special」语音作为升级反馈（先自方，敌我皆可）
-		if Ra2Sfx.has_voice(data, "special"):
-			Ra2Sfx.play_voice(data, "special", global_position)
 		preload("res://scripts/ui/veterancy_indicator.gd").promote(self)
 
 func _clear_veteran_bonuses() -> void:
@@ -766,12 +855,13 @@ func _clear_veteran_bonuses() -> void:
 		hp = clampf(_base_max_hp * frac, 1.0, _base_max_hp)
 
 ## 精英武器生效时，刷新由武器派生的字段（射程/冷却/对空）。
-func _refresh_weapon_derived() -> void:
+func _refresh_weapon_derived() -> Dictionary:
 	var w := _active_weapon()
 	attack_range = float(w.get("range", attack_range))
 	min_range = float(w.get("min_range", min_range))
 	cooldown = max(0.05, float(w.get("cooldown", cooldown)))
 	can_hit_air = CombatMath.can_hit_air(w)
+	return w
 
 ## 当前实际使用的武器：精英武器优先，否则基础武器。
 func _active_weapon() -> Dictionary:
@@ -789,37 +879,45 @@ func _weapon_for_target(target) -> Dictionary:
 	# Vision and HUD queries can run after the victim is freed, before retargeting.
 	if not is_instance_valid(target):
 		target = null
-	if special.has("hero_wreck"):return {}
-	if special.has("convoy_projection"):return special.convoy_projection
-	var current:=_loadout_weapon_for_target(target)
-	if special.has("peregrine") and preload("res://scripts/units/peregrine_command.gd").anti_air(self,target):
-		return preload("res://scripts/units/peregrine_command.gd").weapon(self,current)
-	if unit_id=="E1" and special.get("academy_hero")=="E1" and not current.is_empty():
-		if preload("res://scripts/units/expansion_rules.gd").rank(self,"ap_watch_posts")>=2:
-			for ability in skills:
-				if ability.id=="ap_watch_posts":
-					current=current.duplicate()
-					current.ra2_aa=true
-					break
-	if special.has("academy_hero") and MetaProgress.Academy.legacy_bonuses(self) and not current.is_empty():
-		current=current.duplicate()
-		current.range=float(current.get("range",0))+P.number("mechanic/hero_common","range_cells")*Ra2Damage.PX_PER_CELL
-		if TankHero.rank(self, true) >= 5:
-			current.ra2_aa = true
-			if is_instance_valid(target) and target is Unit and target.is_air_target():
-				current.damage = float(current.damage) * TankHero.AIR_DAMAGE_SCALE
-				current.hero_air_shell = true
-	if _deployed and float(special.get("hero_range_aura",0))>0 and not current.is_empty():
-		current=current.duplicate()
-		current.range=float(current.get("range",0))+float(special.hero_range_aura)
+	var s: Dictionary = special
+	var s_has := not s.is_empty()
+	if s_has:
+		if s.has("hero_wreck"): return {}
+		if s.has("convoy_projection"): return s.convoy_projection
+	var current := _loadout_for_live_target(target)
+	if not s_has:
+		return current
+	if s.has("peregrine") and preload("res://scripts/units/peregrine_command.gd").anti_air(self, target):
+		return preload("res://scripts/units/peregrine_command.gd").weapon(self, current)
+	if current.is_empty():
+		return current
+	if s.has("academy_hero"):
+		if unit_id == "E1" and s.get("academy_hero") == "E1":
+			if preload("res://scripts/units/expansion_rules.gd").rank(self, "ap_watch_posts") >= 2:
+				for ability in skills:
+					if ability.id == "ap_watch_posts":
+						current = current.duplicate()
+						current.ra2_aa = true
+						break
+		if MetaProgress.Academy.legacy_bonuses(self):
+			current = current.duplicate()
+			current.range = float(current.get("range", 0)) + P.number("mechanic/hero_common", "range_cells") * Ra2Damage.PX_PER_CELL
+			if TankHero.rank(self, true) >= 5:
+				current.ra2_aa = true
+				if target != null and target is Unit and target.is_air_target():
+					current.damage = float(current.damage) * TankHero.AIR_DAMAGE_SCALE
+					current.hero_air_shell = true
+	if _deployed and float(s.get("hero_range_aura", 0)) > 0:
+		current = current.duplicate()
+		current.range = float(current.get("range", 0)) + float(s.hero_range_aura)
 	return current
 
 func _effective_native_weapon(target = null) -> Dictionary:
 	if embarked_in is Building: return preload("res://scripts/units/civilian_orders.gd").weapon(self)
 	if unit_id == "TELE" and target is Building: return data.secondary_weapon
-	if unit_id == "DISK" and target is Building and (target.power>0 or target.is_refinery()): return data.secondary_weapon
+	if unit_id == "DISK" and target is Building and (target.power>0 or target.is_refinery() or not target.weapon.is_empty() or target.building_id in ["YAGGUN", "YAPSYT"]): return data.secondary_weapon
 	if unit_id == "BRUTE" and target is Unit and not target.data.get("tags", []).has("infantry"):
-		return data.secondary_weapon
+		return data.get("elite_secondary_weapon", data.secondary_weapon) if veteran_level >= 2 else data.secondary_weapon
 	if CommandoCombat.handles(self): return CommandoCombat.weapon_for(self, target)
 	if unit_id == "FV" and not logistics.passengers.is_empty():
 		var passenger = logistics.passengers[0]
@@ -838,23 +936,29 @@ func _effective_native_weapon(target = null) -> Dictionary:
 # cargo, target and deployment) is still evaluated inside that resolver.
 const NATIVE_WEAPON_RESOLVERS := {"GHOST": true, "TANY": true, "CCOMAND": true,
 	"PTROOP": true, "FV": true, "CLEG": true, "MGTK": true, "BRUTE": true, "TELE": true, "DISK": true}
+const HOLLYWOOD_WEAPON_UNITS := {"YTNK": true, "STLN": true, "DNOA": true}
 
 func _loadout_weapon_for_target(target) -> Dictionary:
-	if unit_id == "BSUB" and is_instance_valid(target) and not (target is Unit and target.is_naval) and not (target is Building and target.data.get("water_bound",false)):
+	return _loadout_for_live_target(target if is_instance_valid(target) else null)
+
+func _loadout_for_live_target(target) -> Dictionary:
+	if _simple_loadout and embarked_in == null and not (_deployed and _has_deployed_weapon):
+		return _ra2_weapon_override if not _ra2_weapon_override.is_empty() else weapon
+	if unit_id == "BSUB" and target != null and not (target is Unit and target.is_naval) and not (target is Building and target.data.get("water_bound",false)):
 		return data.shore_weapon
-	if unit_id in ["YTNK","STLN","DNOA"] and not embarked_in is Building:
+	if HOLLYWOOD_WEAPON_UNITS.has(unit_id) and not embarked_in is Building:
 		var gun := HollywoodInfantry.choose(self,target)
 		return OpenTopped.weapon(self,gun) if embarked_in is Unit else gun
 	if unit_id == "BORIS" and SovietSpecials.boris_airstrike_target(self, target): return data.special_weapon
-	if unit_id == "SQD" and is_instance_valid(target) and target is Unit and SovietSpecials.organic(target):
+	if unit_id == "SQD" and target is Unit and SovietSpecials.organic(target):
 		return data.get("elite_special_weapon", data.special_weapon) if veteran_level >= 2 else data.special_weapon
 	if embarked_in is Building or NATIVE_WEAPON_RESOLVERS.has(unit_id):
 		var native := _effective_native_weapon(target)
 		if not native.is_empty(): return OpenTopped.weapon(self, native) if embarked_in is Unit else native
-	if data.has("anti_air_weapon") and is_instance_valid(target) and target is Unit and target.is_air_target():
+	if _has_anti_air_weapon and target is Unit and target.is_air_target():
 		var aa:Dictionary=data.elite_anti_air_weapon if veteran_level >= 2 else data.anti_air_weapon
 		return OpenTopped.weapon(self, aa) if embarked_in is Unit else aa
-	if _deployed and data.has("deployed_weapon"):
+	if _deployed and _has_deployed_weapon:
 		var deployed:=deployed_weapon()
 		return OpenTopped.weapon(self, deployed) if embarked_in is Unit else deployed
 	var base:=_ra2_weapon_override if not _ra2_weapon_override.is_empty() else weapon
@@ -865,10 +969,10 @@ const HollywoodInfantry = preload("res://scripts/units/hollywood_infantry.gd")
 const HollywoodFx = preload("res://scripts/units/hollywood_unit_fx.gd")
 
 func _fire_sequence() -> String:
-	if special.has("prone_left"): return "FireProne"
 	if unit_id == "DESO" and _deployed and special.get("rad_unpack", false): return "Deploy"
 	if is_air_target() and _seq.has("FireFly"): return "FireFly"
-	if _swimming() and _seq.has("WetAttack"): return "WetAttack"
+	if _seq.has("WetAttack") and _swimming(): return "WetAttack"
+	if not _deployed and special.has("prone_left") and _seq.has("FireProne"): return "FireProne"
 	return "DeployedFire" if _deployed and _seq.has("DeployedFire") else "FireUp"
 
 func _swimming() -> bool:
@@ -947,7 +1051,8 @@ func _ready() -> void:
 	add_to_group("combatants")
 	BattleRequest.sync_unit_target_groups(self)
 	add_to_group("air_units" if is_air else "ground_units")
-	_think_timer = randf() * TARGET_REFRESH
+	# The loading gallery must not consume the battle's global random stream.
+	if not get_meta("loading_preview", false): _think_timer = randf() * TARGET_REFRESH
 
 # ------------------------------------------------------------------ 主循环
 
@@ -971,125 +1076,134 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 		return
 	if yuriko_model != null: yuriko_model.sync_actor(self,delta)
-	if special.has("psi_crush"):preload("res://scripts/units/yuriko.gd").crush_pose(self,delta)
-	if special.has("psi_holder") or special.has("psi_flight") or special.has("psi_air_pull") or special.has("psi_burst_push"):
-		if preload("res://scripts/units/yuriko.gd").carried_tick(self,delta): return
-	if unit_id == "YURIKO": preload("res://scripts/units/yuriko.gd").tick(self,delta)
+	var s: Dictionary = special
 	var sonar_rate := 1.0
-	if special.has("sonar_reload_lock"):
+	if not s.is_empty():
+		if s.has("psi_crush"):preload("res://scripts/units/yuriko.gd").crush_pose(self,delta)
+		if s.has("psi_holder") or s.has("psi_flight") or s.has("psi_air_pull") or s.has("psi_burst_push"):
+			if preload("res://scripts/units/yuriko.gd").carried_tick(self,delta): return
+	if unit_id == "YURIKO": preload("res://scripts/units/yuriko.gd").tick(self,delta)
+	if not s.is_empty() and s.has("sonar_reload_lock"):
 		sonar_rate=PoolCards.clock_rate(self,delta)
-		if unit_id in ["CARRIER","DEST"]:set_meta("sonar_hangar_rate",sonar_rate)
-	elif has_meta("sonar_hangar_rate"):remove_meta("sonar_hangar_rate")
-	if special.has("return_window"):
-		special.return_window-=delta
-		if special.return_window<=0:special.erase("return_window")
-	if special.has("reverse_cd"):
-		special.reverse_cd-=delta
-		if special.reverse_cd<=0.000001:special.erase("reverse_cd")
-	if special.has("plate_cooldown"):
-		special.plate_cooldown-=delta
-		if special.plate_cooldown<=0:special.erase("plate_cooldown")
-	if special.has(FoundationTransit.ANCHOR) and not has_move_order:FoundationTransit.settle(self)
-	if special.has("leizhu_control"):preload("res://scripts/units/leizhu_command.gd").control_tick(self,delta)
-	if special.has("leizhu_electrode"):
-		preload("res://scripts/units/leizhu_cards.gd").electrode_tick(self,delta)
-		return
-	if special.has("boris_radio_shield"):preload("res://scripts/units/boris_radio.gd").shield_tick(self,delta)
-	if special.has("boris_command"):preload("res://scripts/units/boris_command.gd").tick(self,delta)
-	if special.has("tanya_flash_left"):preload("res://scripts/units/expansion_rules.gd").timer(special,"tanya_flash_left",delta)
-	if special.has("tanya_breach_charge"):
-		preload("res://scripts/units/tanya_breach.gd").charge_tick(self,delta)
-		return
+		if _is_carrier_or_dest:set_meta("sonar_hangar_rate",sonar_rate)
+	elif _is_carrier_or_dest and has_meta("sonar_hangar_rate"):remove_meta("sonar_hangar_rate")
+	if not s.is_empty():
+		if s.has("return_window"):
+			s.return_window-=delta
+			if s.return_window<=0:s.erase("return_window")
+		if s.has("reverse_cd"):
+			s.reverse_cd-=delta
+			if s.reverse_cd<=0.000001:s.erase("reverse_cd")
+		if s.has("plate_cooldown"):
+			s.plate_cooldown-=delta
+			if s.plate_cooldown<=0:s.erase("plate_cooldown")
+		if s.has(FoundationTransit.ANCHOR) and not has_move_order:FoundationTransit.settle(self)
+		if s.has("leizhu_control"):preload("res://scripts/units/leizhu_command.gd").control_tick(self,delta)
+		if s.has("leizhu_electrode"):
+			preload("res://scripts/units/leizhu_cards.gd").electrode_tick(self,delta)
+			return
+		if s.has("boris_radio_shield"):preload("res://scripts/units/boris_radio.gd").shield_tick(self,delta)
+		if s.has("boris_command"):preload("res://scripts/units/boris_command.gd").tick(self,delta)
+		if s.has("tanya_flash_left"):preload("res://scripts/units/expansion_rules.gd").timer(s,"tanya_flash_left",delta)
+		if s.has("tanya_breach_charge"):
+			preload("res://scripts/units/tanya_breach.gd").charge_tick(self,delta)
+			return
 	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(0)
 	motion_pose.capture(self)
-	if (data.has("soviet_ra3") or unit_id == Ra3Expansion.HARBINGER) and delta > Engine.time_scale / 60.0 + 0.000001:
+	if (_is_soviet_ra3 or _is_harbinger) and delta > Engine.time_scale / 60.0 + 0.000001:
 		_fire_clock_snapshot = preload("res://scripts/units/weapon_step_clock.gd").capture(self)
 	elif not _fire_clock_snapshot.is_empty():
 		_fire_clock_snapshot = {}
-	if preload("res://scripts/units/progression_expansion.gd").tick(self,delta):return
-	if special.has(Furnace.STANCE) or special.has(Furnace.GUARD) or passive.get("id")==Furnace.PASSIVE:
+	if preload("res://scripts/units/progression_expansion.gd").tick(self,delta,true):return
+	var pid: String = str(passive.get("id", "")) if not passive.is_empty() else ""
+	var s_has := not s.is_empty()
+	if pid == Furnace.PASSIVE or (s_has and (s.has(Furnace.STANCE) or s.has(Furnace.GUARD))):
 		Furnace.tick(self,delta)
-	if passive.get("id")=="ps_rally_guard": PoolCards.rally(self,delta)
-	if special.has("fleet_talent"):PoolCards.fleet_tick(self,delta)
-	if special.has(DomainCards.STATE) or passive.get("id") in DomainCards.PASSIVE:DomainCards.tick(self,delta)
-	if side == "ally" or special.has("auto_w_hit_left"):
+	if pid == "ps_rally_guard": PoolCards.rally(self,delta)
+	if s_has and s.has("fleet_talent"):PoolCards.fleet_tick(self,delta)
+	if (not pid.is_empty() and pid in DomainCards.PASSIVE) or (s_has and s.has(DomainCards.STATE)):DomainCards.tick(self,delta)
+	if side == "ally" or (s_has and s.has("auto_w_hit_left")):
 		preload("res://scripts/units/auto_w.gd").tick(self,delta)
-	if special.has("convoy"):Convoy.tick(self,delta)
-	if special.has("convoy_projection") and float(special.convoy_projection.damage)<0:Convoy.Cards.repair_projection(self,delta)
+	if not s.is_empty():
+		if s.has("convoy"):Convoy.tick(self,delta)
+		if s.has("convoy_projection") and float(s.convoy_projection.damage)<0:Convoy.Cards.repair_projection(self,delta)
 	if unit_id == "SHK": preload("res://scripts/units/tesla_reserve.gd").tick(self, delta)
-	if not _dead and (special.has("electric_chain") or special.has("crew_coordination")): preload("res://scripts/units/electric_cards.gd").tick(self,delta)
-	if not _dead and special.has("academy_hero") and TankHero.tick(self,delta):return
-	if special.has("commando_hero_v2"):preload("res://scripts/units/expansion_2_commandos.gd").tick(self,delta)
-	if special.has("peregrine"):preload("res://scripts/units/peregrine.gd").tick(self,delta)
-	if special.has("leizhu"):preload("res://scripts/units/leizhu.gd").tick(self,delta)
-	if special.has("leizhu_court_order"):preload("res://scripts/units/leizhu_court_order.gd").tick(self)
-	if special.has(YRTalents.BOOK):
-		var book:Dictionary=special[YRTalents.BOOK]
-		book.left-=delta
-		if book.left<=0 or not AlliedAbilities.alive(book.target) or (AlliedAbilities.alive(attack_target) and not is_same(attack_target,book.target)): special.erase(YRTalents.BOOK)
-	if not _dead and special.has("reverse_heal_left"):YRTalents.tick_reverse_heal(self,delta)
-	if special.has(YRTalents.REVERSE) and not YRTalents.reverse_allowed(self):YRTalents.end_reverse(self)
-	if not _dead and (passive.get("id") in FACTION_TICK_PASSIVES or special.has("decoy_origin") or special.has("echo_bonus_left") or special.has("echo_left") or special.has("buoy_left") or special.has("twin_left") or special.has("slope_left") or special.has("plate_flash")):
+	if not s.is_empty():
+		if not _dead and (s.has("electric_chain") or s.has("crew_coordination")): preload("res://scripts/units/electric_cards.gd").tick(self,delta)
+		if not _dead and s.has("academy_hero") and TankHero.tick(self,delta):return
+		if s.has("commando_hero_v2"):preload("res://scripts/units/expansion_2_commandos.gd").tick(self,delta)
+		if s.has("peregrine"):preload("res://scripts/units/peregrine.gd").tick(self,delta)
+		if s.has("leizhu"):preload("res://scripts/units/leizhu.gd").tick(self,delta)
+		if s.has("leizhu_court_order"):preload("res://scripts/units/leizhu_court_order.gd").tick(self)
+		if s.has(YRTalents.BOOK):
+			var book:Dictionary=s[YRTalents.BOOK]
+			book.left-=delta
+			if book.left<=0 or not AlliedAbilities.alive(book.target) or (AlliedAbilities.alive(attack_target) and not is_same(attack_target,book.target)): s.erase(YRTalents.BOOK)
+		if not _dead and s.has("reverse_heal_left"):YRTalents.tick_reverse_heal(self,delta)
+		if s.has(YRTalents.REVERSE) and not YRTalents.reverse_allowed(self):YRTalents.end_reverse(self)
+	if not _dead and ((not pid.is_empty() and pid in FACTION_TICK_PASSIVES) or (not s.is_empty() and (s.has("decoy_origin") or s.has("echo_bonus_left") or s.has("echo_left") or s.has("buoy_left") or s.has("twin_left") or s.has("slope_left") or s.has("plate_flash")))):
 		FactionCards.tick(self,delta)
 	if tank_finish!=null:tank_finish.tick(self,delta)
 	if yr_finish!=null:yr_finish.tick(self,delta)
 	if night_skin!=null:night_skin.tick(self,delta)
 	if hero_art!=null:hero_art.tick(self,delta)
 	if peregrine_fx!=null:peregrine_fx.tick(self,delta)
-	if special.get("hero_skin",false) and TankHeroSkin.enabled(self) and (velocity.length_squared()>1 or is_instance_valid(attack_target) or selected):_request_pose_redraw()
+	if not s.is_empty() and s.get("hero_skin",false) and TankHeroSkin.enabled(self) and (velocity.length_squared()>1 or is_instance_valid(attack_target) or selected):_request_pose_redraw()
 	if casemate_thruster!=null:
 		casemate_thruster.tick(self,delta)
 		if casemate_thruster.advance_lights(selected or casemate_thruster.engaging,delta):_request_pose_redraw()
-	if unit_id == "BORIS" and (special.has("airstrike_wing") or float(special.get("airstrike_cd",0.0)) > 0.0):
+	if unit_id == "BORIS" and (s.has("airstrike_wing") or float(s.get("airstrike_cd",0.0)) > 0.0):
 		SovietSpecials.advance_sortie_reload(self,delta)
-	if special.has("reaper_focus") or special.has("split_focus") or special.has("reaper_heat"): ReaperSplit.advance_focus(self,delta)
+	if not s.is_empty() and (s.has("reaper_focus") or s.has("split_focus") or s.has("reaper_heat")): ReaperSplit.advance_focus(self,delta)
 	# A cached moving pose needs one more draw even if this tick stops or exits early.
 	if _drew_moving_pose:
 		_drew_moving_pose = false
 		if not _pose_redraw_pending and not preload("res://scripts/units/grizzly_visual_refresh.gd").eligible(self):_request_pose_redraw()
-	if not _dead and (special.has("ivan_bomb") or special.has("iron_left") or special.has("airstrike_left")):
-		SovietSpecials.tick_actor(self, delta)
-	if special.has("rolling_crush") and (_dead or embarked_in!=null or _stun_timer>0 or repairing or AlliedAbilities.frozen(self) or special.get("gm_stationary",false)):
-		special.erase("rolling_crush")
+	if not s.is_empty():
+		if not _dead and (s.has("ivan_bomb") or s.has("iron_left") or s.has("airstrike_left")):
+			SovietSpecials.tick_actor(self, delta)
+		if s.has("rolling_crush") and (_dead or embarked_in!=null or _stun_timer>0 or repairing or AlliedAbilities.frozen(self) or s.get("gm_stationary",false)):
+			s.erase("rolling_crush")
 	if idle_pose != null: idle_pose.tick(self, delta)
-	if not _dead and unit_id in MISSILE_CARRIERS and special.has("missile_racks"):
+	if not _dead and _is_missile_carrier and s.has("missile_racks"):
 		SovietWeapons.tick_racks(self, delta * sonar_rate)
-	if is_naval and not _dead and NavalContact.underwater_type(self):
+	if _is_underwater_type and not _dead:
 		NavalContact.tick(self, delta)
 		var world := _battle_world()
 		if world != null: visible = world.actor_visible_to("ally", self)
-	if not _dead and special.has("parasite") and AlliedAbilities.alive(special.parasite):
+	if not _dead and not s.is_empty() and s.has("parasite") and AlliedAbilities.alive(s.parasite):
 		SovietWeapons.burrow_tick(self, delta)
 	if _hero_heal_interval > 0.0 and not _dead: _tick_hero_self_heal(delta)
 	# GM targets suppress orders/combat, never flight or the death cleanup clock.
-	if special.get("gm_stationary",false) and not _dead:
-		_rock_update(delta)
-		_tick_gm_target(delta)
-		return
-	if not _dead and special.has("para_target"):
-		preload("res://scripts/world/american_paradrop.gd").fly(self,delta)
-		return
-	if not _dead and special.has("para_height"):
-		preload("res://scripts/world/american_paradrop.gd").descend(self,delta)
-		return
-	if not _dead and special.has("spy_exit"):
-		SovietSpecials.fly_scout(self,delta)
-		return
-	if not _dead and special.has("strike_run"):
-		SovietSpecials.fly_mig(self, delta)
-		return
-	if not _dead and unit_id in ["V3ROCKET", "DMISL", "CMISL"]:
+	if not _dead and not s.is_empty():
+		if s.get("gm_stationary",false):
+			_rock_update(delta)
+			_tick_gm_target(delta)
+			return
+		if s.has("para_target"):
+			preload("res://scripts/world/american_paradrop.gd").fly(self,delta)
+			return
+		if s.has("para_height"):
+			preload("res://scripts/world/american_paradrop.gd").descend(self,delta)
+			return
+		if s.has("spy_exit"):
+			SovietSpecials.fly_scout(self,delta)
+			return
+		if s.has("strike_run"):
+			SovietSpecials.fly_mig(self, delta)
+			return
+	if not _dead and _is_missile_unit:
 		SovietWeapons.fly(self, delta)
 		return
-	if not _dead and data.has("self_repair") and hp < max_hp and not AlliedAbilities.frozen(self):
-		var timer := float(special.get("self_repair_timer", 0.0)) + delta
+	if not _dead and _has_self_repair and hp < max_hp and not AlliedAbilities.frozen(self):
+		var timer := float(s.get("self_repair_timer", 0.0)) + delta
 		var interval := float(data.self_repair.interval)
 		if timer >= interval: heal(float(data.self_repair.step) * floorf(timer / interval))
-		special.self_repair_timer = fmod(timer, interval)
+		s.self_repair_timer = fmod(timer, interval)
 	if _samples_tracks: VehicleTracks.sample(self, delta)
-	if has_meta(preload("res://scripts/ui/veterancy_indicator.gd").PROMOTION):
+	if has_meta(_VET_PROMOTION_META):
 		preload("res://scripts/ui/veterancy_indicator.gd").tick(self, delta)
-	if has_meta(preload("res://scripts/ui/healing_indicator.gd").PULSE):
+	if has_meta(_HEAL_PULSE_META):
 		preload("res://scripts/ui/healing_indicator.gd").tick(self, delta)
 	if _harvest_fx.remaining>0: _harvest_fx.tick(self, delta)
 	_rock_update(delta)
@@ -1114,51 +1228,56 @@ func _physics_process(delta: float) -> void:
 		OpenTopped.tick(self, delta)
 		return
 	AlliedAbilities.tick_actor(self, delta)
-	if special.has(MagnetPull.KEY):
-		MagnetPull.tick(self, delta)
-		return
-	if special.erase("magnet_seconds"): special.erase("magnet_source") # Old ground-drag saves.
-	if special.has("chaos_seconds") or special.has("mind_links"):
-		preload("res://scripts/units/head_games_weapons.gd").tick(self,delta)
-	if data.has("soviet_ra3"):
+	if not s.is_empty():
+		if s.has(MagnetPull.KEY):
+			MagnetPull.tick(self, delta)
+			return
+		if s.has("magnet_seconds"):
+			s.erase("magnet_seconds")
+			s.erase("magnet_source") # Old ground-drag saves.
+		if s.has("chaos_seconds") or s.has("mind_links"):
+			preload("res://scripts/units/head_games_weapons.gd").tick(self,delta)
+	if _is_soviet_ra3:
 		preload("res://scripts/units/ra3_soviet.gd").tick(self,delta)
-		if is_queued_for_deletion() or special.has("walker_jump"):return
+		if is_queued_for_deletion() or s.has("walker_jump"):return
 	if _dead: return
-	if special.has("leizhu") and preload("res://scripts/units/leizhu_safety.gd").stopped(self):
-		velocity=Vector2.ZERO;_request_pose_redraw();return
-	if AlliedAbilities.frozen(self):
-		AlliedAbilities.release_temporal(self)
-		if special.has("leizhu") and preload("res://scripts/units/leizhu_insulation.gd").move(self,delta):return
-		velocity = Vector2.ZERO
-		_request_pose_redraw()
-		return
-	if special.has("studio"):StudioTalents.tick(self,delta)
-	if special.has("controller") and int((_anim+delta)*5)!=int(_anim*5): _request_pose_redraw()
-	if (special.has("prone_left") or special.has("psi_reload") or special.has("psi_elapsed") or special.has("cheer_elapsed")) and HollywoodInfantry.tick(self,delta): return
+	if not s.is_empty():
+		if s.has("leizhu") and preload("res://scripts/units/leizhu_safety.gd").stopped(self):
+			velocity=Vector2.ZERO;_request_pose_redraw();return
+		if AlliedAbilities.frozen(self):
+			AlliedAbilities.release_temporal(self)
+			if s.has("leizhu") and preload("res://scripts/units/leizhu_insulation.gd").move(self,delta):return
+			velocity = Vector2.ZERO
+			_request_pose_redraw()
+			return
+		if s.has("studio"):StudioTalents.tick(self,delta)
+		if s.has("controller") and int((_anim+delta)*5)!=int(_anim*5): _request_pose_redraw()
+		if (s.has("prone_left") or s.has("psi_reload") or s.has("psi_elapsed") or s.has("cheer_elapsed")) and HollywoodInfantry.tick(self,delta): return
 	if unit_id=="SLAV" and _fire_anim_time>=0: HollywoodInfantry.sequence_sound(self,"FireUp",int(_fire_anim_time*16))
 	if unit_id=="DNOA":
 		var clip:String = "Walk" if _moving() else (idle_pose.clip if idle_pose!=null else "")
 		var phase:int = int(_walk_phase*int(_seq.Walk.per)) if clip=="Walk" else (int(idle_pose.elapsed*idle_pose.FPS) if idle_pose!=null else 0)
 		HollywoodInfantry.sequence_sound(self,clip,phase)
-	if unit_id=="SLAV" and special.get("shoveling",false): _request_pose_redraw()
-	if special.has("ra3_impulse"): preload("res://scripts/units/ra3_meta_impact.gd").tick(self, delta)
-	if special.has("mcv_repack_left") or special.has("mcv_resume_path"):
-		if preload("res://scripts/world/construction_transition.gd").tick(self, delta): return
-	if special.has("mcv_deploy_at") and preload("res://scripts/world/construction_transition.gd").arrive(self): return
-	if special.has("temporal_target") and AlliedAbilities.channel(self, delta):
-		# The channel returns before the ordinary reload tick. Passengers already
-		# tick in OpenTopped before reaching their separate channel entry.
-		if unit_id == "CLEG": _cd_timer = maxf(0.0, _cd_timer - delta)
-		return
-	if special.has("pounce") and preload("res://scripts/units/dog_pounce.gd").tick(self, delta): return
-	var powered_off := data.has("powered_by") and powered_unit.tick(self, delta)
+	if not s.is_empty():
+		if unit_id=="SLAV" and s.get("shoveling",false): _request_pose_redraw()
+		if s.has("ra3_impulse"): preload("res://scripts/units/ra3_meta_impact.gd").tick(self, delta)
+		if s.has("mcv_repack_left") or s.has("mcv_resume_path"):
+			if preload("res://scripts/world/construction_transition.gd").tick(self, delta): return
+		if s.has("mcv_deploy_at") and preload("res://scripts/world/construction_transition.gd").arrive(self): return
+		if s.has("temporal_target") and AlliedAbilities.channel(self, delta):
+			# The channel returns before the ordinary reload tick. Passengers already
+			# tick in OpenTopped before reaching their separate channel entry.
+			if unit_id == "CLEG": _cd_timer = maxf(0.0, _cd_timer - delta)
+			return
+		if s.has("pounce") and preload("res://scripts/units/dog_pounce.gd").tick(self, delta): return
+	var powered_off := _has_powered_by and powered_unit.tick(self, delta)
 	if _hover_locomotor: hover_motion.tick(self, delta, powered_off)
 	if powered_off:
 		return
 	_drive_heading = NAN
 	_hull_prev = hull_angle
 	_turret_prev = turret_angle
-	crushable = data.get("deployed_crushable", _mv("crushable", false)) == true if _deployed else _mv("crushable", false) == true
+	crushable = _deployed_crushable if _deployed else _base_crushable
 	if unit_id == "SQD" and _seq.has("Walk"):
 		# Keep a continuous tentacle cycle when switching between IdleRate and WalkRate.
 		var frames:=int(_seq.Walk.per)
@@ -1182,7 +1301,7 @@ func _physics_process(delta: float) -> void:
 		_move_water_safe()
 		_request_pose_redraw()
 		return
-	if special.has("peregrine") and preload("res://scripts/units/peregrine_service.gd").busy(self):
+	if not s.is_empty() and s.has("peregrine") and preload("res://scripts/units/peregrine_service.gd").busy(self):
 		_tick_skills(delta);_cd_timer=maxf(0,_cd_timer-delta);_tick_buffs(delta)
 		velocity=Vector2.ZERO;_request_pose_redraw();return
 	_local_traffic.tick_congestion(self, delta)
@@ -1194,68 +1313,73 @@ func _physics_process(delta: float) -> void:
 	_tick_skills(delta)
 	var fire_clock_before := _cd_timer
 	var fire_target_before = attack_target
-	var fire_clock_rate := P.number("hero/tank/survival","frozen_fire") if special.has("academy_hero") and TankHero.cold(self) else 1.0
-	fire_clock_rate *= sonar_rate
-	if special.get("academy_hero")=="HARV":fire_clock_rate*=Convoy.Cards.rate(self)
-	if unit_id != Ra3Expansion.HARBINGER and not special.has("missile_racks"): _cd_timer -= delta * fire_clock_rate
-	if special.has("squid"):
+	var s_not_empty := not s.is_empty()
+	var fire_clock_rate := sonar_rate
+	if s_not_empty and s.has("academy_hero"):
+		if TankHero.cold(self): fire_clock_rate *= P.number("hero/tank/survival","frozen_fire")
+		if s.academy_hero == "HARV": fire_clock_rate *= Convoy.Cards.rate(self)
+	if not _is_harbinger and (not s_not_empty or not s.has("missile_racks")): _cd_timer -= delta * fire_clock_rate
+	if s_not_empty and s.has("squid"):
 		SovietSpecials.squeeze(self, delta)
 		return
 	if unit_id == "DESO" and _deployed:
 		SovietSpecials.Growth.tick(self,delta)
 		decorate_tick(delta)
 		if _cd_timer <= 0.0:
-			special.rad_unpack = not special.has("rad_deployed_fired")
+			s.rad_unpack = not s.has("rad_deployed_fired")
 			_fire_anim_time = 0.0
 			_cd_timer = SovietSpecials.drop_radiation(self)
 			_request_pose_redraw()
 		return
-	if unit_id in MISSILE_CARRIERS and not special.has("missile_racks"): SovietWeapons.sync_rack(self)
+	if _is_missile_carrier and (not s_not_empty or not s.has("missile_racks")): SovietWeapons.sync_rack(self)
 	_think_timer -= delta
 	decorate_tick(delta)
-	if special.has("convoy") and special.convoy.has("press"):
-		velocity=Vector2.ZERO
-		_request_pose_redraw()
-		return
-	if special.has("peregrine_hunt_order"):
-		logistics.tick(delta)
-		preload("res://scripts/units/peregrine_hunt_order.gd").tick(self,delta)
-		_request_pose_redraw()
-		return
+	if s_not_empty:
+		if s.has("convoy") and s.convoy.has("press"):
+			velocity=Vector2.ZERO
+			_request_pose_redraw()
+			return
+		if s.has("peregrine_hunt_order"):
+			logistics.tick(delta)
+			preload("res://scripts/units/peregrine_hunt_order.gd").tick(self,delta)
+			_request_pose_redraw()
+			return
 	if _think_timer <= 0.0 or ((attack_ordered or (side != "ally" and attack_target != null and _think_timer > TARGET_REFRESH)) and not AlliedAbilities.alive(attack_target)):
 		_refresh_target()
 		_think_timer = _target_refresh_interval()
 	if unit_id=="YTNK": HollywoodInfantry.gatling(self,delta)
-	if unit_id == "BORIS" or CommandoCombat.handles(self) or data.has("anti_air_weapon") or special.has("peregrine"): _refresh_weapon_derived()
+	if unit_id == "BORIS" or _is_commando_combat or _has_anti_air_weapon or (not s.is_empty() and s.has("peregrine")): _refresh_weapon_derived()
 
-	if special.has("ra3_riot_point"):
+	s_not_empty = not s.is_empty()
+	if s_not_empty and s.has("ra3_riot_point"):
 		velocity = Vector2.ZERO
 		_limit_turn(delta)
 		_request_pose_redraw()
 		return
-	if logistics.tick(delta):
+	if (is_air or unit_id == "SCHP" or logistics.ammo_max > 0 or logistics.unloading or logistics.boarding != null or not logistics.squadron.is_empty() or (s_not_empty and s.has("peregrine"))) and logistics.tick(delta):
 		_limit_turn(delta)
 		_request_pose_redraw()
 		return
-	if special.has("action") and AlliedAbilities.tick_action(self, delta):
-		_request_pose_redraw()
-		return
-	if special.has("repair_exit_point") and RepairDock.tick_exit(self, delta):
-		return
+	if s_not_empty:
+		if s.has("action") and AlliedAbilities.tick_action(self, delta):
+			_request_pose_redraw()
+			return
+		if s.has("repair_exit_point") and RepairDock.tick_exit(self, delta):
+			return
 	if repairing:
 		_process_repair(delta)     # (A4) 进驻维修厂优先：开到停机位→停车待修→满血自动驶离
 		auto_harvest_idle = 0.0
-	elif is_harvester and not (special.get("academy_hero")=="HARV" and (attack_ordered or patrolling or (_weapon_target_valid(attack_target) and not has_move_order and not special.get("convoy_delivery",false)))):
+	elif is_harvester and not (s_not_empty and s.get("academy_hero")=="HARV" and (attack_ordered or patrolling or (_weapon_target_valid(attack_target) and not has_move_order and not s.get("convoy_delivery",false)))):
 		_process_harvester(delta)
 		if not weapon.is_empty() and _weapon_target_valid(attack_target):
 			_face(attack_target.global_position)
 	else:
-		if special.has(ReverseAttack.ID): ReverseAttack.tick(self,delta)
-		elif special.has(YRTalents.REVERSE):YRTalents.reverse_tick(self,delta)
+		if s_not_empty and s.has(ReverseAttack.ID): ReverseAttack.tick(self,delta)
+		elif s_not_empty and s.has(YRTalents.REVERSE):YRTalents.reverse_tick(self,delta)
 		else:_process_combat(delta)
 
 	# Turn on arrival, through the same ROT limiter as driving and aiming.
-	if special.has("formation_heading") and not has_move_order:
+	if not s.is_empty() and s.has("formation_heading") and not has_move_order:
 		var heading: float = special.formation_heading
 		if is_instance_valid(attack_target) or global_position.distance_to(move_target) > ARRIVE_EPS + 1.0:
 			special.erase("formation_heading")
@@ -1273,15 +1397,15 @@ func _physics_process(delta: float) -> void:
 	if _weapon_uses_hull():
 		turret_angle = hull_angle
 		aim_dir = Vector2.RIGHT.rotated(hull_angle)
-	elif _mv("turret", false) == true:
+	elif _has_turret:
 		aim_dir = Vector2.RIGHT.rotated(turret_angle)
 	if repairing or (is_harvester and weapon.is_empty()):
 		_cancel_burst()
 	# Skip dispatch only when the live firing state proves there is no clock work.
-	elif _burst_left > 0 or is_instance_valid(attack_target) or data.has("soviet_ra3") or unit_id == Ra3Expansion.HARBINGER:
+	elif _burst_left > 0 or is_instance_valid(attack_target) or _is_soviet_ra3 or _is_harbinger:
 		_advance_firing(delta, fire_clock_before, fire_target_before, fire_clock_rate)
 	_crush_cd = maxf(0.0, _crush_cd - delta)
-	if _crush_cd <= 0.0 and not velocity.length() < 18.0 and unit_id != "R3APOC" and _mv("crusher", false) == true:
+	if _crush_cd <= 0.0 and velocity.length_squared() >= 324.0 and unit_id != "R3APOC" and _is_crusher:
 		_crush_contacts()
 
 	# 表现层动画重绘：选中/悬停/行进/开火/血条残影与白闪时逐帧刷新
@@ -1323,7 +1447,9 @@ func decorate_tick(delta: float) -> void:
 func _process_combat(delta: float) -> void:
 	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(1)
 	if special.has(preload("res://scripts/units/ai_engagement.gd").RESUME): preload("res://scripts/units/ai_engagement.gd").resume_route(self)
-	if (_return_timer > 0.0 or special.has(preload("res://scripts/units/ai_counterfire.gd").RESUME)) and preload("res://scripts/units/ai_counterfire.gd").update(self):
+	var engagement := preload("res://scripts/units/ai_engagement.gd")
+	var area_guard := special.has("campaign_area_guard") and engagement.area_guard_active(self)
+	if not area_guard and (_return_timer > 0.0 or special.has(preload("res://scripts/units/ai_counterfire.gd").RESUME)) and preload("res://scripts/units/ai_counterfire.gd").update(self):
 		_face(attack_target.global_position)
 		velocity=Vector2.ZERO
 		return
@@ -1333,8 +1459,9 @@ func _process_combat(delta: float) -> void:
 	var target = attack_target
 	# Empty ground orders have no pursuit, shot or waypoint to resolve.
 	# Still yield to traffic, and retain special naval and crusher contact rules.
-	if not is_instance_valid(target) and not has_move_order and not attack_ordered and not patrolling:
-		if special.has("campaign_area_guard") and preload("res://scripts/units/ai_engagement.gd").area_guard(self, null, 0.0, delta): return
+	var target_present := is_instance_valid(target)
+	if not target_present and not has_move_order and not attack_ordered and not patrolling:
+		if area_guard and engagement.area_guard(self, null, 0.0, 0.0, delta): return
 		if _deployed:
 			velocity = Vector2.ZERO
 		else:
@@ -1347,20 +1474,20 @@ func _process_combat(delta: float) -> void:
 	if _deployed and unit_id in DEPLOYING_INFANTRY:
 		has_move_order = false
 		velocity = Vector2.ZERO
-		if is_instance_valid(target) and (attack_ordered or fire_stance != "none"):
+		if target_present and (attack_ordered or fire_stance != "none"):
 			var bearing := global_position.direction_to(target.global_position)
 			var angle := bearing.angle()
 			if not bearing.is_equal_approx(aim_dir) or not is_equal_approx(angle, turret_angle) or not is_equal_approx(angle, hull_angle):
 				if _automatic_target_allowed(target) and attack_domain_valid(target):
 					_face(target.global_position)
 		return
-	var has_target := is_instance_valid(target) and (attack_ordered or fire_stance != "none") and _automatic_target_allowed(target)
+	var has_target := target_present and (attack_ordered or fire_stance != "none") and _automatic_target_allowed(target)
 	var reach := 0.0
 	if has_target:
-		if AlliedAbilities.flag(self, "OpenTopped"):
+		if GameData.unit_open_topped(unit_id):
 			# command_range already validates every usable passenger weapon.
 			# Do not run cargo_can_attack over the same passengers first.
-			reach = OpenTopped.command_range(self, target)
+			reach = OpenTopped.command_range(self, target, {}, [], true)
 			has_target = reach > 0.0
 		else:
 			var live_weapon := _weapon_for_target(target)
@@ -1378,18 +1505,17 @@ func _process_combat(delta: float) -> void:
 				if special.has("studio"):reach+=StudioTalents.range_bonus(self,target)
 	var dist := CommandoCombat.distance_to(self, target) if has_target else 0.0
 	var in_range := has_target and dist <= reach and dist >= min_range
-	if has_target and (in_range or attack_ordered or attack_move or fire_stance == "free") and CommandoCombat.begin_c4(self, target):
+	if area_guard and engagement.area_guard(self, target if has_target else null, reach, dist, delta): return
+	if has_target and (in_range or attack_ordered or attack_move or fire_stance == "free") and target is Building and _weapon_target_rule == WeaponTargetRule.COMMANDO and CommandoCombat.begin_c4(self, target):
 		AlliedAbilities.tick_action(self, delta)
 		return
-	if has_target and dist > reach and _can_pursue_attacker(target, reach):
+	if not area_guard and has_target and dist > reach and _can_pursue_attacker(target, reach):
 		preload("res://scripts/units/ai_engagement.gd").begin_ground_pursuit(self)
 		_chase_target(_attack_approach(target), delta, true)
 		_face_if_moving()
 		_move_water_safe()
 		return
-	if special.has("campaign_area_guard") and preload("res://scripts/units/ai_engagement.gd").area_guard(self, target if has_target else null, reach, delta):
-		return
-	if AlliedAbilities.infantry_teleporter(self) and not hold_position and (attack_ordered or attack_move or fire_stance == "free"):
+	if not in_range and not hold_position and (attack_ordered or attack_move or fire_stance == "free") and (has_move_order or (has_target and attack_ordered)) and AlliedAbilities.infantry_teleporter(self):
 		if has_target and attack_ordered and not in_range:
 			var direction: Vector2 = target.global_position.direction_to(global_position)
 			var destination: Vector2 = target.global_position + direction * maxf(min_range + 15.0, attack_range * 0.8)
@@ -1418,7 +1544,7 @@ func _process_combat(delta: float) -> void:
 			velocity = Vector2.ZERO
 		elif unit_id == "DRED":
 			var goal := _chase_goal
-			if not goal.is_finite() or not has_move_order or goal.distance_to(target.position) < min_range or goal.distance_to(target.position) > (OpenTopped.command_range(self,target) if special.has("studio") or AlliedAbilities.flag(self, "OpenTopped") else reach):
+			if not goal.is_finite() or not has_move_order or goal.distance_to(target.position) < min_range or goal.distance_to(target.position) > (OpenTopped.command_range(self,target) if special.has("studio") or GameData.unit_open_topped(unit_id) else reach):
 				goal = SovietWeapons.DreadFlight.firing_position(self,target)
 			if goal.is_finite(): _chase_target(goal,delta)
 			else: velocity = Vector2.ZERO
@@ -1433,7 +1559,7 @@ func _process_combat(delta: float) -> void:
 		return
 
 	# 2) 攻击移动：途中遇敌则停下交战（保留目的地，清场后继续前进）
-	if has_target and not in_range and not hold_position and (attack_ordered or attack_move or fire_stance == "free") and CommandoCombat.sabotage(self, target) and (not has_move_order or attack_move):
+	if has_target and not in_range and not hold_position and (attack_ordered or attack_move or fire_stance == "free") and _weapon_target_rule == WeaponTargetRule.COMMANDO and (not has_move_order or attack_move) and CommandoCombat.sabotage(self, target):
 		if has_move_order and attack_move: special.commando_resume = move_target
 		_chase_target(target.global_position, delta)
 		attack_ordered = true
@@ -1535,8 +1661,17 @@ func _advance_queue() -> void:
 			if has_move_order: return
 			continue
 		if not next is Dictionary: continue
+		if next.has("fog_engineer"):
+			if AlliedAbilities.use_fog_engineer(self, next.fog_engineer): return
+			continue
 		var target = next.get("target")
 		if next.has("interaction"):
+			if next.has("fog_site"):
+				var fog_world = _battle_world()
+				var fog_pt = next.fog_site.get("point")
+				if fog_world != null and fog_pt is Vector2 and not fog_world.position_visible_to(side, fog_pt):
+					if AlliedAbilities.use_fog_engineer(self, next.fog_site): return
+					continue
 			if not AlliedAbilities.alive(target): continue
 			if next.interaction == "allied_engineer" and target.side != next.target_side: continue
 			if _start_interaction(next.interaction, target): return
@@ -1557,9 +1692,29 @@ func _advance_queue() -> void:
 func order_interaction(action: String, target, append: bool) -> bool:
 	if not AlliedAbilities.alive(target): return false
 	if append and (has_move_order or attack_ordered or not order_queue.is_empty()):
-		order_queue.append({"interaction": action, "target": target, "target_side": target.side})
+		var entry := {"interaction": action, "target": target, "target_side": target.side}
+		if action in ["allied_engineer", "allied_bridge"] and target is Building and not BattleRequest.friendly(target.side, side):
+			var civilian := preload("res://scripts/units/civilian_orders.gd")
+			entry["fog_site"] = {"point": target.global_position, "radius": target.radius,
+				"cursor": "repair" if (action == "allied_bridge" or civilian.civilian_garrison(target)) else "enter",
+				"footprint": target.footprint_poly()}
+		order_queue.append(entry)
 		return true
 	return _start_interaction(action, target)
+
+func order_fog_engineer(site: Dictionary, append: bool) -> bool:
+	if not AlliedAbilities.can_use_fog_engineer(self): return false
+	var point = site.get("point")
+	var cursor: String = str(site.get("cursor", ""))
+	if not point is Vector2 or not point.is_finite() or cursor not in ["enter", "repair"]: return false
+	var payload := {"point": point, "radius": float(site.get("radius", 32.0)), "cursor": cursor,
+		"footprint": site.get("footprint", PackedVector2Array()) if site.get("footprint") is PackedVector2Array else PackedVector2Array()}
+	if append and (has_move_order or attack_ordered or not order_queue.is_empty()):
+		order_queue.append({"fog_engineer": payload})
+		return true
+	var accepted := AlliedAbilities.use_fog_engineer(self, payload)
+	if accepted: clear_queue()
+	return accepted
 
 func _start_interaction(action: String, target) -> bool:
 	if not AlliedAbilities.alive(target) or embarked_in != null or _stun_timer > 0.0 or AlliedAbilities.frozen(self): return false
@@ -1702,7 +1857,35 @@ func _move_toward(p: Vector2, delta: float, use_field: bool = true) -> void:
 	velocity = dir * _ramped_speed(delta)
 	apply_separation(delta)
 	if not is_air and not is_naval: _avoid_obstacles(delta)
-	_align_drive_velocity(delta)
+	_align_drive_velocity(delta, true)
+	if not velocity.is_zero_approx(): velocity *= terrain_move_factor()
+
+func terrain_move_factor() -> float:
+	if is_air or yr_movement.is_empty() or yr_movement.type == "winged": return 1.0
+	var world := _navigation_world()
+	if world == null or world.path_service == null: return 1.0
+	var factor := YrMovement.terrain_factor(yr_movement, YrMovement.land_at(self, world, yr_movement))
+	# Zero entries are permissions, owned by the route/domain checks. Do not
+	# strand a body already on a recovery square or rewrite bridge pathing here.
+	return factor if factor > 0.0 else 1.0
+
+# The snapshot preserves authored loadouts and speed bonuses, not the old
+# conversion. Scale the saved motion/bonus state exactly once relative to it.
+func rebase_restored_movement(saved_velocity: Vector2) -> Vector2:
+	if yr_movement.is_empty(): return saved_velocity
+	var authored := float(data.get("speed", 100.0))
+	var target := YrMovement.base_speed(yr_movement, authored)
+	if is_equal_approx(base_speed, target) or base_speed <= 0.0: return saved_velocity
+	var old_base := base_speed
+	var ratio := target / old_base
+	base_speed = target
+	_base_speed *= ratio
+	move_speed *= ratio
+	_spd_cur *= ratio
+	# Legacy Jumpjet velocity already used its source cruise, even when the
+	# serialized base still came from the generated unit catalog.
+	var old_cruise := target if flight.jumpjet and is_equal_approx(old_base, authored) else old_base
+	return saved_velocity * (target / maxf(0.001, old_cruise))
 
 ## move 字段读取（带缓存）：data["move"][key]，缺则返回 def
 func _mv(key: String, def):
@@ -1718,13 +1901,17 @@ func _mv(key: String, def):
 	_mv_cache[key] = v
 	return v
 
+## Shared by driving, aiming, reverse abilities and their previews.
+func turn_rate_rad() -> float:
+	return _tank_turn_rate if _tank_turn_rate > 0.0 else deg_to_rad(float(_mv("rot", 0.0)))
+
 ## RA2 Accelerates=：仅 =yes 才做起停斜坡（AccelerationFactor= 秒内到最高速）。
 ## 缺省 no（盟军白名单内无单位开启），此时恒等于 move_speed，与迁移前完全一致。
 func _ramped_speed(delta: float) -> float:
 	var top:=move_speed*Ra3Expansion.damaged_speed_factor(self) if Ra3Expansion.handles(self) else move_speed
 	if data.has("soviet_ra3") and hp/max_hp<=0.5:top*=float(data.soviet_ra3.max_speed_damaged)
 	if Ra3Mirage.handles(self): top *= Ra3Mirage.damaged_speed_factor(self)
-	if special.has("prone_left"): top*=0.5
+	if special.has("prone_left"): top *= native_prone_speed
 	var t := float(_mv("accel_time", 0.0))
 	if t <= 0.0:
 		_spd_cur = top
@@ -1736,13 +1923,13 @@ func _ramped_speed(delta: float) -> float:
 ## translation on sharp changes, then steer along the hull at the imported ROT.
 ## Naval hulls share this constraint; turning only their sprite made them strafe.
 ## Harvesters retain their dedicated approach/reverse docking controller.
-func _align_drive_velocity(delta: float) -> void:
+func _align_drive_velocity(delta: float, after_separation := false) -> void:
 	if special.has(ReverseAttack.ID):
 		ReverseAttack.steer(self,delta)
 		return
 	if is_air or is_harvester or (not is_naval and str(data.get("role", "")) != "vehicle"):
 		return
-	var rate := deg_to_rad(float(_mv("rot", 0.0)))
+	var rate := turn_rate_rad()
 	if rate <= 0.0 or velocity.length_squared() < 0.01:
 		_drive_turning = false
 		return
@@ -1754,7 +1941,7 @@ func _align_drive_velocity(delta: float) -> void:
 	var error := absf(angle_difference(_drive_heading, wanted))
 	# Clear ground can support a rolling bend; tight formations and arrivals
 	# retain the tested 35-degree envelope. Never widen crowded turns globally.
-	var pivot_angle := VehicleSteering.pivot_angle(self, wanted, error)
+	var pivot_angle := VehicleSteering.pivot_angle(self, wanted, error, after_separation)
 	_drive_turning = error >= deg_to_rad(pivot_angle)
 	if _drive_turning:
 		velocity = Vector2.ZERO
@@ -1762,7 +1949,7 @@ func _align_drive_velocity(delta: float) -> void:
 	var turn_speed := smoothstep(cos(deg_to_rad(pivot_angle)), cos(deg_to_rad(20.0)), cos(error))
 	velocity = Vector2.from_angle(_drive_heading) * minf(velocity.length(), move_speed) * turn_speed
 
-## RA2 ROT：车体/炮塔各有转向速率上限（1/256 圈 / 1/15s）；ROT 缺省 = 瞬时转向。
+## 车体和炮塔分别走最短角度、各自限速；未配置转速的单位保持即时转向。
 ## 在每帧末尾对“本帧被写死的朝向”做一次限速，不侵入各处的朝向赋值。
 func _limit_turn(delta: float) -> void:
 	if is_air:
@@ -1774,10 +1961,10 @@ func _limit_turn(delta: float) -> void:
 	if hull_angle == _hull_prev and turret_angle == _turret_prev and (not is_finite(_drive_heading) or _drive_heading == _hull_prev):
 		preload("res://scripts/world/battle_call_counters.gd").iterations(70,1)
 		return
-	var rr := float(_mv("rot", 0.0))
-	if rr <= 0.0:
+	var rate := turn_rate_rad()
+	if rate <= 0.0:
 		return
-	var mx := deg_to_rad(rr) * delta
+	var mx := rate * delta
 	var desired_hull := _drive_heading if is_finite(_drive_heading) else hull_angle
 	hull_angle = _hull_prev + clampf(angle_difference(_hull_prev, desired_hull), -mx, mx)
 	turret_angle = _turret_prev + clampf(angle_difference(_turret_prev, turret_angle), -mx, mx)
@@ -1857,10 +2044,11 @@ func _steer_dir(p: Vector2, use_field: bool = true) -> Vector2:
 			return pdir
 	# A harvest goal already has a smoothed A* route. Only build its map-wide
 	# fallback if that route cannot supply a direction outside the handoff radius.
-	if use_field and d > FLOW_HANDOFF and path_field == null and _flow_goal.is_finite():
+	var pursue_flow := use_field and d > FLOW_HANDOFF
+	if pursue_flow and path_field == null and _flow_goal.is_finite():
 		if not ai_path_allowed(): return Vector2.ZERO
 		path_field = _field_for(_flow_goal)
-	if use_field and path_field != null and d > FLOW_HANDOFF:
+	if pursue_flow and path_field != null:
 		var fdir: Vector2 = path_field.direction_at(global_position)
 		if fdir.length() > 0.05:
 			return fdir
@@ -1874,10 +2062,11 @@ func _path_dir() -> Vector2:
 	if _path_i < 1:
 		_path_i = 1
 	var waypoint_radius:=2.0 if special.has("bridge_traffic_route") else 18.0
-	while _path_i < n - 1 and global_position.distance_to(_path_pts[_path_i]) <= waypoint_radius:
+	var center := global_position
+	while _path_i < n - 1 and center.distance_to(_path_pts[_path_i]) <= waypoint_radius:
 		_path_i += 1
 	var wp := _path_pts[_path_i]
-	var off := wp - global_position
+	var off := wp - center
 	if off.length() <= 0.5:
 		return Vector2.ZERO
 	return off.normalized()
@@ -1891,7 +2080,8 @@ func _ordinary_move_blockage(delta: float) -> int:
 	if not has_move_order or is_air or is_naval or is_harvester or is_amphibious or _deployed or repairing or hold_position or patrolling or attack_move or attack_ordered or _drive_turning or unit_id == "R3APOC" or special.has("rolling_crush") or special.has(FoundationTransit.ANCHOR) or special.has("ai_route_goal"):
 		_yr_blockage.clear()
 		return YRBlockage.Action.CLEAR
-	if global_position.distance_squared_to(move_target) <= ARRIVE_EPS * ARRIVE_EPS and _at_order_layer():
+	var gap := global_position - move_target
+	if gap.length_squared() <= ARRIVE_EPS * ARRIVE_EPS and _at_order_layer():
 		_yr_blockage.clear()
 		return YRBlockage.Action.CLEAR
 	var traffic: Dictionary = special.get(_local_traffic.CONGESTION, {})
@@ -1902,7 +2092,7 @@ func _ordinary_move_blockage(delta: float) -> int:
 		_nav_stuck_t = 0.0
 		_nav_stuck_best = INF
 		_nav_stuck_waypoint = Vector2.INF
-	var action := _yr_blockage.tick(Engine.get_physics_frames(), delta, move_target, blocked, true, global_position.distance_to(move_target) if blocked else INF)
+	var action := _yr_blockage.tick(Engine.get_physics_frames(), delta, move_target, blocked, true, gap.length() if blocked else INF)
 	if action == YRBlockage.Action.FINISH and (not _at_order_layer() or not _domain_ok(global_position) or not _local_traffic.can_settle(self, YRBlockage.CLOSE_DISTANCE)):
 		return YRBlockage.Action.RETRY
 	return action
@@ -1992,9 +2182,7 @@ func _navigation_world() -> Battle:
 
 func _terrain_epoch() -> int:
 	var par := _navigation_world()
-	if par != null and par.has_method("path_epoch"):
-		return int(par.path_epoch())
-	return _path_epoch
+	return par.path_epoch() if par != null else _path_epoch
 
 func ai_path_allowed() -> bool:
 	if not BattleRequest.is_ai_house(side): return true
@@ -2028,7 +2216,7 @@ func ground_passage(service: PathService, goal: Vector2, stationary: Array) -> P
 
 func _path_for(p: Vector2) -> PackedVector2Array:
 	var par := _navigation_world()
-	if par != null and par.has_method("path_for_unit"):
+	if par != null:
 		return par.path_for_unit(self, p)
 	return PackedVector2Array()
 
@@ -2069,7 +2257,7 @@ func set_agent_path(pts: PackedVector2Array) -> void:
 
 func _move_away(from: Vector2, delta: float) -> void:
 	var dir := (global_position - from).normalized()
-	velocity = dir * move_speed * 0.9
+	velocity = dir * move_speed * 0.9 * terrain_move_factor()
 	apply_separation(delta)
 
 ## 单位之间的分离力，避免堆叠
@@ -2080,6 +2268,7 @@ func apply_separation(delta: float) -> void:
 func _avoid_obstacles(_delta: float) -> void:
 	if is_air or is_naval:
 		return
+	if not get_tree().has_group("obstacles"): return
 	for obs in get_tree().get_nodes_in_group("obstacles"):
 		if not is_instance_valid(obs):
 			continue
@@ -2150,7 +2339,7 @@ func _face(p: Vector2) -> void:
 		var changed := aim_dir != direction or turret_angle != angle
 		aim_dir = direction
 		turret_angle = angle
-		if _weapon_uses_hull() and (not has_move_order or attack_move):
+		if (not has_move_order or attack_move) and _weapon_uses_hull():
 			changed = changed or hull_angle != angle
 			hull_angle = turret_angle
 		# A stationary aim does not invalidate the draw list. Movement, turn
@@ -2164,6 +2353,8 @@ func _face(p: Vector2) -> void:
 # A dead target during the extra interval triggers the scan above immediately;
 # inside the original interval its wait is no longer than the former policy.
 func _target_refresh_interval() -> float:
+	if special.has("campaign_area_guard") and preload("res://scripts/units/ai_engagement.gd").area_guard_active(self):
+		return float(preload("res://data/ra2/retail_skirmish.json").data.scan_delay.area_guard) / BattleClock.RULE_TICKS_PER_SECOND
 	if side == "ally" or attack_ordered or _return_timer > 0.0: return TARGET_REFRESH
 	if special.has("yr_skirmish_team") and not is_instance_valid(attack_target):
 		var delays: Dictionary = preload("res://data/ra2/retail_skirmish.json").data.scan_delay
@@ -2192,6 +2383,7 @@ func _automatic_target_allowed(target) -> bool:
 	if target is Building: return retaliating
 	if not target is Unit: return false
 	if special.has("peregrine") and preload("res://scripts/units/peregrine.gd").active(self): return true
+	if unit_id == "DRED" and not BattleRequest.skirmish and BattleRequest.mission_id == "yr_allied_first": return true
 	var raw: Dictionary = GameData.ra2_source_units.get(unit_id, {}).get("extra", {})
 	return retaliating or GameData._ra2_flag(raw.get("CanPassiveAquire", true))
 
@@ -2231,12 +2423,14 @@ func _can_pursue_attacker(target, reach: float) -> bool:
 	if not special.has("retaliation_origin"): special.retaliation_origin = global_position
 	var origin: Vector2 = special.retaliation_origin
 	var point: Vector2 = target.closest_footprint_point(origin) if target is Building and not is_air and not is_naval else target.global_position
-	return origin.distance_to(point) <= limit and origin.distance_to(global_position) <= limit
+	return origin.distance_to(global_position) <= limit and origin.distance_to(point) <= limit
 
 func _refresh_target() -> void:
 	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(2)
-	if (_return_timer > 0.0 or special.has(preload("res://scripts/units/ai_counterfire.gd").RESUME)) and preload("res://scripts/units/ai_counterfire.gd").update(self): return
-	if preload("res://scripts/units/ai_wall_clearance.gd").update(self): return
+	var engagement := preload("res://scripts/units/ai_engagement.gd")
+	var area_guard := special.has("campaign_area_guard") and engagement.area_guard_active(self)
+	if not area_guard and (_return_timer > 0.0 or special.has(preload("res://scripts/units/ai_counterfire.gd").RESUME)) and preload("res://scripts/units/ai_counterfire.gd").update(self): return
+	if BattleRequest.is_ai_house(side) and preload("res://scripts/units/ai_wall_clearance.gd").update_ai(self): return
 	if not str(special.get("action", "")).is_empty(): return
 	if special.has("expansion_temporary") and preload("res://scripts/units/expansion_heroes.gd").follow_owner_target(self):return
 	if special.has("commando_resume") and (not AlliedAbilities.alive(attack_target) or not _weapon_domain_valid(attack_target)):
@@ -2269,11 +2463,11 @@ func _refresh_target() -> void:
 	if fire_stance == "return" and not attack_ordered and not attack_move and _return_timer <= 0.0:
 		attack_target = null
 		return
-	if _burst_left > 0 and _weapon_target_valid(_burst_target):
+	if _burst_left > 0 and _weapon_target_valid(_burst_target) and (not area_guard or engagement.area_guard_contains(self, special.campaign_area_guard, _burst_target, engagement.area_guard_radius(self, OpenTopped.command_range(self, _burst_target)))):
 		attack_target = _burst_target
 		return
 	# A real hit is a single known contact, not another global target search.
-	if _return_timer>0 and BattleRequest.is_ai_house(side):
+	if not area_guard and _return_timer>0 and BattleRequest.is_ai_house(side):
 		var attacker = special.get("retaliation_target")
 		if _can_pursue_attacker(attacker,attack_range) and _automatic_target_allowed(attacker):
 			attack_target=attacker
@@ -2303,7 +2497,7 @@ func _refresh_target() -> void:
 	var destroyer := unit_id == "DEST"
 	var simple_platform := not peregrine and (destroyer or (dual_weapon and not variable_platform))
 	var loaded := not logistics.passengers.is_empty()
-	var open_topped := (loaded or simple_platform) and AlliedAbilities.flag(self, "OpenTopped")
+	var open_topped := (loaded or simple_platform) and GameData.unit_open_topped(unit_id)
 	var cargo_range := loaded and open_topped
 	var fixed_range := not variable_platform and not dual_weapon and not cargo_range and not peregrine
 	var direct_range := simple_platform and not open_topped
@@ -2328,10 +2522,10 @@ func _refresh_target() -> void:
 		if _deployed: bonus += maxf(0.0,float(special.get("hero_range_aura",0)))
 		outer_range = maxf(float(_weapon_for_target(null).get("range",attack_range)),float(aa.get("range",0))+bonus)
 	var search_limit := attack_range if hold_position or (fire_stance in ["defend","return"] and not attack_move) else maxf(sight,attack_range)
-	var outer_limit := maxf(search_limit,outer_range)
+	var outer_limit := engagement.area_guard_radius(self, outer_range) if area_guard else maxf(search_limit,outer_range)
 	var outer_squared := outer_limit * outer_limit
-	var retaliator = special.get("retaliation_target") if _return_timer > 0.0 else null
-	var origin := global_position
+	var retaliator = special.get("retaliation_target") if not area_guard and _return_timer > 0.0 else null
+	var origin: Vector2 = special.campaign_area_guard if area_guard else global_position
 	# Reuse the result slot, never target validity, across candidates. The range
 	# query already visits every live passenger and checks the carrier weapon.
 	var cargo_domain := [false] if cargo_range else []
@@ -2359,11 +2553,14 @@ func _refresh_target() -> void:
 	# This cache lives for this synchronous query, never across updates.
 	var aegis_ground_gate := unit_id == "AEGIS" and not cargo_range and _weapon_target_rule == WeaponTargetRule.STANDARD
 	var share_weapon := fixed_range and (embarked_in == null or OpenTopped.query_weapon_reusable(self)) and unit_id not in ["BORIS","SQD","STLN","DNOA"] and not NATIVE_WEAPON_RESOLVERS.has(unit_id) and not special.has("academy_hero")
+	var fixed_search_range := attack_range if hold_fire_range else maxf(sight,attack_range)
 	var shared_weapon: Dictionary = {}
 	var reject_air := false
+	var check_group := local_search or route_complete
+	var bounded := is_finite(outer_limit)
 	for e in contacts:
-		if not is_instance_valid(e) or ((local_search or route_complete) and not e.is_in_group(group)): continue
-		if is_finite(outer_limit) and not is_same(e,retaliator):
+		if not is_instance_valid(e) or (check_group and not e.is_in_group(group)): continue
+		if bounded and not is_same(e,retaliator):
 			var distance_sq := origin.distance_squared_to(e.global_position)
 			if distance_sq > outer_squared:
 				var padding := 0.0
@@ -2376,7 +2573,13 @@ func _refresh_target() -> void:
 						if minf(half_size.x,half_size.y)>=1.0:padding+=ceilf(minf(half_size.x,half_size.y))*Ra2Damage.PX_PER_CELL
 				elif e is Unit and unit_id == "DTRUCK": padding = e.radius
 				if distance_sq > (outer_limit + padding) * (outer_limit + padding): continue
-		if e.is_queued_for_deletion() or e.get("hp") == null or float(e.hp) <= 0.0: continue
+		if e is Unit:
+			var live_unit: Unit = e
+			if live_unit.is_queued_for_deletion() or live_unit.hp <= 0.0: continue
+		elif e is Building:
+			var live_building: Building = e
+			if live_building.is_queued_for_deletion() or live_building.hp <= 0.0: continue
+		elif e.is_queued_for_deletion() or e.get("hp") == null or float(e.hp) <= 0.0: continue
 		if e is Unit and e.embarked_in!=null and not (unit_id=="DLPH" and NavalContact.grip_host(e)!=null):
 			continue
 		if not _automatic_target_allowed(e): continue
@@ -2400,8 +2603,14 @@ func _refresh_target() -> void:
 		else:
 			reach = float(candidate_weapon.get("range", 0.0)) if peregrine_guard else (attack_range if fixed_range else OpenTopped.command_range(self, e, candidate_weapon, cargo_domain, null, cargo_weapons))
 		var minimum := float(candidate_weapon.get("min_range", min_range)) if peregrine_guard else min_range
-		var search_range := reach if peregrine_guard or hold_fire_range else maxf(sight, reach)
-		if d < minimum or (d > search_range and not _can_pursue_attacker(e, reach)):
+		var search_range := fixed_search_range if fixed_range else (reach if peregrine_guard or hold_fire_range else maxf(sight, reach))
+		if d < minimum:
+			continue
+		if area_guard:
+			var radius := engagement.area_guard_radius(self, reach)
+			if reach <= 0.0 or origin.distance_squared_to(global_position) > radius * radius or not engagement.area_guard_contains(self, origin, e, radius): continue
+			if cover_world == null or not cover_world.actor_visible_to(side, e): continue
+		elif d > search_range and (not is_same(e, retaliator) or not _can_pursue_attacker(e, reach)):
 			continue
 		if candidate_weapon.is_empty():
 			if share_weapon and not shared_weapon.is_empty():
@@ -2420,9 +2629,15 @@ func _refresh_target() -> void:
 		var eligible: bool = cargo_domain[0] if cargo_range else _weapon_domain_valid(e, false, candidate_weapon)
 		if not eligible:
 			continue
-		var building_c4 := CommandoCombat.building_c4(self, e)
+		var building_c4 := e is Building and _weapon_target_rule == WeaponTargetRule.COMMANDO and CommandoCombat.building_c4(self, e)
 		if check_cover and not building_c4 and WallArt.shot_blocked(cover_world, self, e, candidate_weapon): continue
-		var score := 4.0 - d / maxf(1.0, sight) if building_c4 else TacticalTargeting.score(self, e, candidate_weapon, attack_target)
+		var score: float
+		if building_c4:
+			score = 4.0 - d / maxf(1.0, sight)
+		elif e is Unit and unit_id != "DTRUCK":
+			score = TacticalTargeting.score_at_distance(self, e, candidate_weapon, attack_target, d)
+		else:
+			score = TacticalTargeting.score(self, e, candidate_weapon, attack_target)
 		if score > best_score or (local_search and score==best_score and is_instance_valid(best) and best.is_greater_than(e)):
 			best_score = score
 			best = e
@@ -2448,10 +2663,13 @@ const EMPTY_WEAPON_QUERY: Dictionary = {}
 # prove once that neither reader has a concealment effect to resolve.
 func _ordinary_weapon_visibility() -> bool:
 	if unit_id == "MGTK" or unit_id == Ra3Mirage.ID: return false
-	if special.has("contact_reporters") or special.has("echo_cloaked") or special.has("disguise"): return false
-	if special.has(preload("res://scripts/units/expansion_2_infiltration.gd").KEY) or special.has(preload("res://scripts/units/tanya_talents.gd").KEY): return false
-	if float(special.get("progression_v1", EMPTY_WEAPON_QUERY).get("dive_cloak", 0)) > 0.0:
-		return false
+	var s: Dictionary = special
+	if not s.is_empty():
+		if s.has("contact_reporters") or s.has("echo_cloaked") or s.has("disguise"): return false
+		if s.has("progression_v2") or s.has("commando_hero_v2"): return false
+		var v1 = s.get("progression_v1")
+		if v1 != null and float(v1.get("dive_cloak", 0)) > 0.0:
+			return false
 	return not is_inside_tree() or not get_tree().has_group(Ra3Mirage.SOURCE_GROUP)
 
 # Only called after the existing scan has proved it can share the resolved weapon.
@@ -2462,50 +2680,75 @@ func _scan_rejects_air(resolved_weapon: Dictionary) -> bool:
 func _weapon_domain_valid(target, check_cover := false, resolved_weapon: Dictionary = {}) -> bool:
 	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(47)
 	if not is_instance_valid(target): return false
-	if target is Building and (target.is_protected_mission_plant() or float(target.special.get("force_shield_left", 0.0)) > 0.0): return false
-	if not BattleRequest.house_teams.is_empty() and target.side != side and BattleRequest.friendly(side,target.side) and not ForceFire.active(self,target): return false
+	# Unit and Building share the same live-contact rule at this boundary.
+	# Reject a dead body before resolving weapons, domain, or visibility.
+	var target_is_unit := target is Unit
+	var target_is_building := not target_is_unit and target is Building
+	var live_checked := target_is_unit or target_is_building
+	var target_side: String
+	var underwater_type := false
+	if target_is_unit:
+		var tu: Unit = target
+		if tu.is_queued_for_deletion() or not tu.hp > 0.0 or tu._dead: return false
+		target_side = tu.side
+		underwater_type = NavalContact.UNDERWATER_UNITS.has(tu.unit_id)
+	elif target_is_building:
+		var tb: Building = target
+		if tb.is_queued_for_deletion() or not tb.hp > 0.0 or tb._dead: return false
+		if tb.is_protected_mission_plant() or float(tb.special.get("force_shield_left", 0.0)) > 0.0: return false
+		target_side = tb.side
+	else:
+		target_side = str(target.side)
+	if not BattleRequest.house_teams.is_empty() and target_side != side and BattleRequest.friendly(side, target_side) and not ForceFire.active(self, target): return false
 	if _weapon_target_rule != WeaponTargetRule.STANDARD:
 		match _weapon_target_rule:
 			WeaponTargetRule.GRINDER:
-				if special.get("soviet_mode", false) and not (target is Building or (target is Unit and target.ground_contact_eligible() and not AlliedAbilities.infantry(target))): return false
+				if special.get("soviet_mode", false) and not (target_is_building or (target_is_unit and target.ground_contact_eligible() and not AlliedAbilities.infantry(target))): return false
 			WeaponTargetRule.SQUID:
 				if not SovietSpecials.squid_target(target): return false
 			WeaponTargetRule.BOMB:
 				if not SovietSpecials.accepts_bomb(self, target): return false
 			WeaponTargetRule.INFEST:
 				if not SovietWeapons.can_infest(target): return false
-	var underwater_type := NavalContact.underwater_type(target)
-	if not NavalContact.weapon_allows(self, target, underwater_type): return false
+	if underwater_type or unit_id == "ASW":
+		if not NavalContact.weapon_allows(self, target, underwater_type): return false
 	# Callers that already resolved the live weapon can share it within this
 	# decision. Never retain it across ticks, target changes or passenger changes.
 	var active := resolved_weapon if not resolved_weapon.is_empty() else _weapon_for_target(target)
-	if unit_id in ["STLN","DNOA"] and GameData.ra2_verse(str(active.get("ra2_warhead","")),Ra2Damage.armor_of(target))==0: return false
+	if (unit_id == "STLN" or unit_id == "DNOA") and GameData.ra2_verse(str(active.get("ra2_warhead", "")), Ra2Damage.armor_of(target)) == 0: return false
 	var c4 := _weapon_target_rule == WeaponTargetRule.COMMANDO and CommandoCombat.building_c4(self, target)
 	if not c4:
 		var air: bool
-		if target is Unit:
+		if target_is_unit:
 			var victim: Unit = target
 			air = victim.is_air_target()
+		elif target_is_building:
+			air = false
 		else:
 			air = target.is_air_target() if target.has_method("is_air_target") else target.get("is_air") == true
 		if air:
 			if not CombatMath.can_hit_air(active) and not (unit_id == "TELE" and victim_is_own_magnetic_target(target)): return false
 		else:
 			if GameData.projectile_blocks_ground(str(active.get("ra2_projectile", ""))): return false
-			if GameData.unit_blocks_land_targeting(unit_id) and target.get("is_naval") != true and not (target is Building and target.data.get("water_bound", false)):
-				return false
-	var ordinary_visibility: bool = not c4 and target is Unit and target._ordinary_weapon_visibility()
-	if not c4 and not AlliedAbilities.valid_weapon_target(self, target, active, ordinary_visibility): return false
+			if GameData.unit_blocks_land_targeting(unit_id):
+				if target_is_unit:
+					if not (target as Unit).is_naval: return false
+				elif target_is_building:
+					if not (target as Building).data.get("water_bound", false): return false
+				elif target.get("is_naval") != true:
+					return false
+	var ordinary_visibility: bool = not c4 and target_is_unit and (target as Unit)._ordinary_weapon_visibility()
+	if not c4 and not AlliedAbilities.valid_weapon_target(self, target, active, ordinary_visibility, live_checked): return false
 	var world := _battle_world()
-	if world != null and not target is ForceFirePoint and not world.actor_visible_to(side,target,self,ordinary_visibility, underwater_type) and not (unit_id=="DLPH" and NavalContact.visible_grip(world,side,target)):
+	if world != null and not target is ForceFirePoint and not world.actor_visible_to(side, target, self, ordinary_visibility, underwater_type) and not (unit_id == "DLPH" and NavalContact.visible_grip(world, side, target)):
 		return false
 	if c4: return not AlliedAbilities.frozen(self) and not AlliedAbilities.frozen(target)
 	if check_cover and world is Battle and not world.wall_cells.is_empty() and WallArt.shot_blocked(world, self, target, active): return false
 	if _weapon_target_rule == WeaponTargetRule.COMMANDO and CommandoCombat.versus(active, target) <= 0.0: return false
-	if target is Unit:
+	if target_is_unit:
 		var victim: Unit = target
 		if victim.ignores_warhead(str(active.get("ra2_warhead", ""))): return false
-	elif target is Building:
+	elif target_is_building:
 		var structure: Building = target
 		if structure.ignores_warhead(str(active.get("ra2_warhead", ""))): return false
 	elif target.has_method("ignores_warhead") and target.ignores_warhead(str(active.get("ra2_warhead", ""))):
@@ -2514,6 +2757,8 @@ func _weapon_domain_valid(target, check_cover := false, resolved_weapon: Diction
 
 func _weapon_target_valid(target, resolved_weapon: Dictionary = {}) -> bool:
 	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(48)
+	if not is_instance_valid(target) or target.is_queued_for_deletion() or float(target.get("hp")) <= 0.0:
+		return false
 	if (special.has("tanya_flash_left") or special.get("academy_hero")=="TANY") and not preload("res://scripts/units/tanya_operations.gd").target_allowed(self,target):return false
 	if not preload("res://scripts/units/progression_expansion.gd").target_allowed(self,target):return false
 	if special.has("hero_wreck"):return false
@@ -2522,8 +2767,6 @@ func _weapon_target_valid(target, resolved_weapon: Dictionary = {}) -> bool:
 	if weapon.is_empty() or (fire_stance == "none" and not attack_ordered) or repairing or _dead:
 		return false
 	if fire_stance == "return" and not attack_ordered and not attack_move and _return_timer <= 0.0:
-		return false
-	if not is_instance_valid(target) or target.is_queued_for_deletion() or float(target.get("hp")) <= 0.0:
 		return false
 	if target is Unit and target.embarked_in!=null and not (unit_id=="DLPH" and NavalContact.grip_host(target)!=null):
 		return false
@@ -2536,7 +2779,7 @@ func _weapon_target_valid(target, resolved_weapon: Dictionary = {}) -> bool:
 	if distance > reach or distance < float(resolved_weapon.get("min_range",min_range)): return false
 	if (target.get("side") == side and not ForceFire.active(self, target)) or not _automatic_target_allowed(target) or not _weapon_domain_valid(target, true, resolved_weapon):
 		return false
-	return not CommandoCombat.building_c4(self, target) # Contact action, never fire the primary at it.
+	return _weapon_target_rule != WeaponTargetRule.COMMANDO or not CommandoCombat.building_c4(self, target) # Contact action, never fire the primary at it.
 
 func _weapon_uses_hull() -> bool:
 	# This receiver is already a Unit. Keep live deploy/mode/weapon checks.
@@ -2579,14 +2822,20 @@ func bridge_contact_offset() -> Vector2:
 	if not special.has("hollywood_on_deck"): return Vector2.ZERO
 	return preload("res://scripts/world/hollywood_overpass.gd").RISE * float(special.get("hollywood_deck_fraction", 1.0))
 
+const MISSILE_UNITS := {"V3ROCKET": true, "DMISL": true, "CMISL": true}
+
 func _visual_lift() -> float:
-	if special.has("psi_air_pull"): return float(special.psi_air_pull.height)
-	if special.has("para_height"): return float(special.para_height)
-	if unit_id in ["V3ROCKET", "DMISL", "CMISL"]: return logistics.air_lift
-	var magnetic_height := float(special[MagnetPull.KEY].height) if special.has(MagnetPull.KEY) else 0.0
-	if special.has("hollywood_on_deck"):
-		return -Iso.dir(bridge_contact_offset()).y + hover_motion.lift + magnetic_height
-	return (flight.visual_lift() if is_air else hover_motion.lift) + magnetic_height
+	var s: Dictionary = special
+	if not s.is_empty():
+		if s.has("psi_air_pull"): return float(s.psi_air_pull.height)
+		if s.has("para_height"): return float(s.para_height)
+	if MISSILE_UNITS.has(unit_id): return logistics.air_lift
+	var magnetic_height := float(s[MagnetPull.KEY].height) if (not s.is_empty() and s.has(MagnetPull.KEY)) else 0.0
+	if not s.is_empty() and s.has("hollywood_on_deck"):
+		return -Iso.dir(bridge_contact_offset()).y + (hover_motion.lift if _hover_locomotor else 0.0) + magnetic_height
+	if is_air:
+		return flight.visual_lift() + magnetic_height
+	return (hover_motion.lift if _hover_locomotor else 0.0) + magnetic_height
 
 func _disc_center() -> Vector2:
 	return art_center() if _art_frame >= 0 else Effects.hit_position(self)
@@ -2609,6 +2858,12 @@ func _weapon_muzzle(barrel_index := -1) -> Vector2:
 		var offset := (forward*float(mount[0])+forward.orthogonal()*float(mount[1])) * (Ra2Damage.PX_PER_CELL/256.0)
 		return global_position + offset + RA2Art.art_dir(Vector2.UP*(_visual_lift()+float(mount[2])*flight.HEIGHT_PIXEL))
 	if hero_art!=null and embarked_in==null:return hero_art.muzzle(self)
+	if unit_id == "DEST" or unit_id == "CDEST":
+		# art.ini PrimaryFireFLH; both ship meshes bake the gun into their hull.
+		# DESTWO shares the same FLH with DEST; deck occupancy only changes art.
+		var mount := Vector2(280, 120) if unit_id == "DEST" else Vector2(285, 130)
+		var offset := _vxl_cannon_axis() * (mount.x * Ra2Damage.PX_PER_CELL / 256.0) + Vector2.UP * (mount.y * flight.HEIGHT_PIXEL + _visual_lift())
+		return global_position + RA2Art.art_dir(rocking_pose() * offset)
 	if data.has("hollywood_fx") and _weapon_art.get("muzzles",[]).is_empty() and embarked_in==null: return HollywoodFx.muzzle(self)
 	if unit_id == "DLPH" and not _ra2.is_empty() and _seq.has("FireUp"):
 		return _dolphin_muzzle()
@@ -2678,7 +2933,7 @@ func _advance_firing(delta: float, previous_cd: float, previous_target, cooldown
 	var split: bool = delta > event_step + 0.000001 and previous_target == attack_target and is_instance_valid(attack_target)
 	if not split:
 		if _burst_left > 0: _update_burst(delta)
-		elif not (_cd_timer > 0.0 and unit_id != "APOC" and unit_id != "BORIS" and unit_id != Ra3Expansion.HARBINGER and not data.has("soviet_ra3")) and _try_fire_ready() and _burst_left == 0: _finish_ground_waypoint()
+		elif not (_cd_timer > RELOAD_ROUNDING_EPSILON and unit_id != "APOC" and unit_id != "BORIS" and unit_id != Ra3Expansion.HARBINGER and not data.has("soviet_ra3")) and _try_fire_ready() and _burst_left == 0: _finish_ground_waypoint()
 		return
 	var ordinary_clock := not mount_clock and unit_id != Ra3Expansion.HARBINGER and not special.has("missile_racks")
 	var rate := cooldown_rate
@@ -2687,6 +2942,13 @@ func _advance_firing(delta: float, previous_cd: float, previous_target, cooldown
 	var remaining := delta
 	var steps := maxi(1, ceili(delta / event_step - 0.000001))
 	var step := delta / steps
+	var deduction := step * rate
+	if ordinary_clock and _burst_left <= 0 and unit_id != "BORIS" and deduction >= 0.0 and previous_cd > RELOAD_ROUNDING_EPSILON:
+		var next_cd := previous_cd
+		for i in steps: next_cd -= deduction
+		if next_cd > RELOAD_ROUNDING_EPSILON:
+			_cd_timer = next_cd
+			return
 	var burst_checked := false
 	var burst_weapon: Dictionary = {}
 	for i in steps:
@@ -2704,12 +2966,12 @@ func _advance_firing(delta: float, previous_cd: float, previous_target, cooldown
 					continue
 				burst_checked = true
 			if _advance_valid_burst(step, burst_weapon): burst_checked = false
-		elif ordinary_clock and _cd_timer > 0.0 and (unit_id != "BORIS" or not SovietSpecials.boris_airstrike_target(self, attack_target)):
+		elif ordinary_clock and _cd_timer > RELOAD_ROUNDING_EPSILON and (unit_id != "BORIS" or not SovietSpecials.boris_airstrike_target(self, attack_target)):
 			continue
 		elif _try_fire_ready():
 			burst_checked = false
 			if _burst_left == 0: _finish_ground_waypoint()
-		elif _cd_timer <= 0.0 and not mount_clock:
+		elif _cd_timer <= RELOAD_ROUNDING_EPSILON and not mount_clock:
 			# Aim/target/logistics cannot improve inside these firing-only steps.
 			if ordinary_clock: _cd_timer -= remaining * rate
 			break
@@ -2726,7 +2988,8 @@ func _update_burst(delta: float) -> void:
 
 func _advance_valid_burst(delta: float, weapon: Dictionary) -> bool:
 	_burst_timer = maxf(0.0, _burst_timer - delta * (P.number("hero/tank/survival","frozen_fire") if TankHero.cold(self) else 1.0))
-	if _burst_timer > 0.0 or not _weapon_aligned(attack_target):
+	# Like reload, an exact burst boundary may retain a tiny positive remainder.
+	if _burst_timer > RELOAD_ROUNDING_EPSILON or not _weapon_aligned(attack_target):
 		return false
 	_fire_shot(attack_target)
 	_burst_left -= 1
@@ -2751,14 +3014,18 @@ func _try_fire_ready() -> bool:
 		return false
 	var t = attack_target
 	var designating := unit_id == "BORIS" and SovietSpecials.boris_airstrike_target(self, t)
-	if unit_id == "APOC": preload("res://scripts/units/expansion_2_armor.gd").prepare_wait(self,t)
+	if unit_id == "APOC" and passive.get("id") == preload("res://scripts/units/expansion_2_armor.gd").ARMOR:
+		preload("res://scripts/units/expansion_2_armor.gd").prepare_wait(self,t)
 	var reload_left := float(special.get("airstrike_cd", 0.0)) if designating else _cd_timer
-	if (fire_stance == "none" and not attack_ordered) or _burst_left > 0 or reload_left > 0.0:
+	# Discard floating-point residue at the reload boundary, not a real remaining delay.
+	if (fire_stance == "none" and not attack_ordered) or _burst_left > 0 or reload_left > (0.0 if designating else RELOAD_ROUNDING_EPSILON):
 		return false
 	var weapon := _active_weapon()
 	if weapon.is_empty(): return false
 	if designating and (special.has("airstrike_wing") or t.special.has("airstrike_mark") or t.special.has("airstrike_left")): return false
 	if not _weapon_target_valid(t, weapon) or not _weapon_aligned(t):
+		return false
+	if _cliff_blocks_weapon(t, weapon):
 		return false
 	if unit_id == "DTRUCK" and side == "enemy" and preload("res://scripts/world/skirmish_tactics.gd").unsafe_demo_site(_battle_world(), side, global_position):
 		return false
@@ -2799,6 +3066,29 @@ func _try_fire_ready() -> bool:
 		_burst_target = null
 	_burst_timer = float(weapon.get("burst_delay", 0.1))
 	return true
+
+func _spawn_elite_cannon_fx(at: Vector2, barrel: int) -> void:
+	var world := _battle_world()
+	if world == null or world.effects_root == null or not (side == "ally" or world.actor_visible_to("ally", self)):
+		return
+	preload("res://scripts/core/elite_cannon_fx.gd").spawn(world.effects_root, at, _elite_cannon_axis(), barrel)
+
+func _elite_cannon_axis() -> Vector2:
+	if unit_id == "SCHP":
+		# The deployed 160mm uses its turret FLH or the night skin's own gun mount.
+		if night_skin != null: return night_skin.muzzle_axis(self)
+		return Iso.dir(Vector2.from_angle(turret_angle))
+	var axis := _vxl_cannon_axis()
+	return axis if embarked_in is Building else rocking_pose().basis_xform(axis)
+
+func _vxl_cannon_axis() -> Vector2:
+	var art := _ra2_tur if not _ra2_tur.is_empty() else _ra2
+	var heading := turret_angle if not _ra2_tur.is_empty() else hull_angle
+	var facings := int(art.get("facings", 1))
+	if facings <= 1: return Iso.dir(Vector2.from_angle(heading))
+	# The muzzle atlas projects the VXL barrel's +X axis at this rendered facing.
+	var az := PI * 0.25 - _sprite_facing(art, heading) * TAU / facings
+	return Vector2(-sin(az), 0.5 * cos(az))
 
 ## RA2 炮口火光：武器 Anim= 指定的真实动画 SHP（8 项按炮塔朝向取，1 项恒用）。
 ## 位置用真实炮口（aim_dir * (radius+4)）；Bright=yes 用叠加混合（RA2 的发光闪光）。
@@ -2855,16 +3145,16 @@ func _fire_shot(target,first_in_volley:=false) -> void:
 	if (special.has("tanya_flash_left") or special.get("academy_hero")=="TANY") and preload("res://scripts/units/tanya_talents.gd").silenced(self):return
 	if special.has("boris_command") and preload("res://scripts/units/boris_command.gd").suppressed(self):return
 	if special.get("academy_hero")=="TANY":preload("res://scripts/units/tanya_talents.gd").attacking(self)
-	if Ra3Mirage.field_active(self): return
+	if unit_id == Ra3Mirage.ID and Ra3Mirage.field_active(self): return
 	if special.has("ra3_riot_point"): return
 	if not is_instance_valid(target):
 		return
-	target=preload("res://scripts/units/expansion_2_armor.gd").split_target(self,target)
+	if unit_id == "APOC": target=preload("res://scripts/units/expansion_2_armor.gd").split_target(self,target)
 	if special.get("academy_hero")=="E2" and side=="ally" and BattleRequest.combat_context.get("furnace_contract",false):
 		var world := _battle_world()
 		if world != null: world.allied_state.furnace_attacked=true
 	# Actual normal shots (including force-fire) interrupt hero shield recovery.
-	TankHero.Shield.interrupt_recovery(self)
+	if special.has("academy_hero"): TankHero.Shield.interrupt_recovery(self)
 	if Ra3Expansion.handles(self):
 		_muzzle = 0.09
 		special.reveal = 2.0
@@ -2885,7 +3175,8 @@ func _fire_shot(target,first_in_volley:=false) -> void:
 		weapon = weapon.duplicate()
 		weapon.damage = float(weapon.damage) * preload("res://scripts/units/expansion_2_infantry.gd").discharge(self,preload("res://scripts/units/tesla_reserve.gd").discharge(self))
 		weapon.damage *= preload("res://scripts/units/electric_cards.gd").primary_multiplier(self,target)
-	preload("res://scripts/units/expansion_2_ground.gd").before_reveal(self)
+	if unit_id == "MGTK":
+		preload("res://scripts/units/expansion_2_ground.gd").before_reveal(self)
 	_muzzle = 0.0 if magnetic else 0.09
 	special.reveal = 2.0
 	if _seq.has(_fire_sequence()):
@@ -2893,14 +3184,21 @@ func _fire_shot(target,first_in_volley:=false) -> void:
 	_recoil = 1.0
 	queue_redraw()
 	# 命中判定：自身命中加成抵消目标闪避（紫）
-	preload("res://scripts/units/expansion_2_air.gd").firing(self)
+	if unit_id in ["JUMPJET","SHAD","SCHP"]:
+		preload("res://scripts/units/expansion_2_air.gd").firing(self)
 	preload("res://scripts/units/expansion_2_naval_fire.gd").firing(self,target)
 	preload("res://scripts/units/expansion_2_submarine.gd").firing(self)
 	preload("res://scripts/units/expansion_2_infiltration.gd").attacking(self)
 	preload("res://scripts/units/expansion_2_aircraft.gd").firing(self)
 	if first_in_volley:preload("res://scripts/units/expansion_2_overload.gd").fired(self)
+	var barrel_index := -1
+	if unit_id == "APOC" and weapon.name in ["120mmx", "120mmxE"]:
+		barrel_index = posmod(int(weapon.burst) - _burst_left, 2)
+	const EliteCannonFx = preload("res://scripts/core/elite_cannon_fx.gd")
+	var elite_flash := veteran_level >= 2 and EliteCannonFx.accepts(unit_id, veteran_level, str(weapon.get("ra2_weapon_id", "")))
 	var hit_chance: float = clampf(1.0 + buff_value("accuracy") - _target_evade(target), 0.05, 1.0)
 	if hit_chance < 0.999 and randf() > hit_chance:
+		if elite_flash: _spawn_elite_cannon_fx(_weapon_muzzle(barrel_index), barrel_index)
 		if special.has("studio"):
 			special.studio.erase("duel")
 			special.studio.erase("fort")
@@ -2919,7 +3217,7 @@ func _fire_shot(target,first_in_volley:=false) -> void:
 		var missile = world.spawn_unit("CMISL", side, position)
 		if missile != null:
 			missile.special.flight = {"origin":position, "aim":target.position, "source":self, "elapsed":0.0,
-				"windup":1.33, "altitude":165, "duration":maxf(0.1,position.distance_to(target.position)/330),
+				"windup":1.33, "altitude":165, "pace":1.0, "duration":maxf(0.1,position.distance_to(target.position)/maxf(1.0, missile.base_speed)),
 				"damage":250 if veteran_level >= 2 else 200, "warhead":"YR_CMISLWH", "bonus":bonuses.duplicate(true)}
 		return
 	if SovietSpecials.shoot(self, target, weapon): return
@@ -2941,10 +3239,8 @@ func _fire_shot(target,first_in_volley:=false) -> void:
 		Effects.spawn_text(Effects.hit_position(target) + Vector2(0, -radius - 24), "暴击", Color(1.0, 0.55, 0.35))
 	var dmg := CombatMath.full_damage(weapon, str(target.get("armor")), shot_bonus, null, "" if t_ra2 == null else str(t_ra2), 0.0, target)
 	var pspd := float(weapon.get("projectile_speed", 0.0))
-	var barrel_index := -1
-	if unit_id == "APOC" and weapon.name in ["120mmx", "120mmxE"]:
-		barrel_index = posmod(int(weapon.burst) - _burst_left, 2)
 	var muzzle := MagneticWave.muzzle(self) if magnetic else _weapon_muzzle(barrel_index)
+	if elite_flash: _spawn_elite_cannon_fx(muzzle, barrel_index)
 	if weapon.get("peregrine_aa",false):Effects.spawn_beam(muzzle,Effects.hit_position(target),Color(.95,.85,.55),"laser",1.0,.05)
 	if yr_finish!=null:yr_finish.fire(barrel_index,weapon,Iso.dir(muzzle-global_position))
 	var commando_look:=CommandoFx.primary_style(self,weapon) if special.get("hero_skin",false) else ""
@@ -3480,7 +3776,7 @@ func _reverse_to(p: Vector2, delta: float) -> void:
 	if dir.length() < 1.0:
 		velocity = velocity.move_toward(Vector2.ZERO, move_speed * 6.0 * delta)
 		return
-	velocity = dir.normalized() * minf(move_speed * DOCK_REVERSE_SPEED, dir.length() / maxf(0.001, delta))
+	velocity = dir.normalized() * minf(move_speed * DOCK_REVERSE_SPEED * terrain_move_factor(), dir.length() / maxf(0.001, delta))
 	hull_angle = _dock_out.angle()
 
 ## 无进展时重新寻路；连续受阻则重选目标。不要直接改坐标穿过碰撞体。
@@ -3917,7 +4213,8 @@ func receive_hit(damage: float, attack_type: String = "bullet", attacker_bonus: 
 	if final_dmg>0 and special.has("hollywood_star_guard") and is_instance_valid(_combat_world) and _combat_world.mission.get("id")=="yr_hollywood":
 		_combat_world.Hollywood.star_guard_attacked(_combat_world,self)
 	if final_dmg>0 and attacker_bonus.has("studio_target"):StudioTalents.impact(source,self,attacker_bonus)
-	if unit_id=="INIT" and final_dmg>0 and hp>0 and embarked_in==null: HollywoodInfantry.suppress(self)
+	if native_prone_enabled and final_dmg > 0.0 and hp > 0.0:
+		HollywoodInfantry.hit(self, warhead_id)
 	if unit_id=="YURIKO":preload("res://scripts/units/yuriko_audio.gd").hurt(self,final_dmg,attack_type)
 	if final_dmg>0 and leizhu_health_before>max_hp*.2 and hp>0 and hp<=max_hp*.2 and is_instance_valid(source):Convoy.Talents.rescue(self,leizhu_health_before)
 	if special.has("leizhu"):preload("res://scripts/units/leizhu_defense.gd").injured(self,source,attack_type,attacker_bonus,leizhu_absorbed,maxf(0,leizhu_health_before-maxf(0,hp)))
@@ -4043,8 +4340,9 @@ func _die(killer = null, temporal_erasure := false, sapper := false) -> void:
 	_dead = true
 	if shield_sprite != null: shield_sprite.hide()
 	if special.has("combo_slot") and world!=null: preload("res://scripts/world/head_games_combine.gd").casualty(world,self)
-	if special.has("virus_shooter"):
-		preload("res://scripts/units/head_games_weapons.gd").virus_death(self,killer)
+	if not temporal_erasure and int(special.get("death_kind", 1)) == 8 and AlliedAbilities.infantry(self) and embarked_in == null:
+		var source = killer.shooter() if killer is Projectile else killer
+		preload("res://scripts/world/yr_virus_cloud.gd").start(world, global_position, source)
 	if unit_id=="YURIKO" and not temporal_erasure and is_instance_valid(world):preload("res://scripts/units/yuriko_power_fx.gd").show_fx(world,position,"FX_JapanYurikoDeath")
 	if special.has("peregrine"):special.peregrine.erase("rearm_shield")
 	if unit_id in ["V3ROCKET","DMISL"]: SovietWeapons.vacate_rack(self)
@@ -4072,7 +4370,7 @@ func _die(killer = null, temporal_erasure := false, sapper := false) -> void:
 	if is_instance_valid(killer) and killer != self and killer.has_method("credit_kill") and not AlliedAbilities.flag(self,"DontScore"):
 		killer.credit_kill(_vet_value if _vet_value > 0.0 else maxf(1.0, float(data.get("cost", 100))), side)
 	# 语音：CrushSound（被碾压）或 DieSound（rules.ini → voice.die / voice.crush）
-	var vkind := "crush" if _crush_death else "die"
+	var vkind := "crush" if _crush_death and Ra2Sfx.has_voice(data, "crush") else "die"
 	if unit_id=="YURIKO":
 		preload("res://scripts/units/yuriko_audio.gd").sync(self)
 		vkind=special.get("psi_death_voice",vkind)
@@ -4094,9 +4392,10 @@ func _die(killer = null, temporal_erasure := false, sapper := false) -> void:
 			else:
 				if not preload("res://scripts/core/yr_death_fx.gd").destroyed(self):
 					Effects.spawn_impact(global_position, _col, radius * 2.2)
-	var source_flags: Dictionary = GameData.ra2_source_units.get(unit_id, {}).get("extra", {})
-	if side == "ally" and unit_id != "HORNET" and not is_harvester and not special.has(Furnace.GUARD) and str(source_flags.get("MissileSpawn", "")).to_lower() != "yes":
-		Ra2Sfx.play_player_eva(_battle_world(), "EVA_UnitLost", 2000)
+	if world != null and side == "ally" and not eliminated and not special.has(Furnace.GUARD):
+		var source_flags: Dictionary = GameData.ra2_source_units.get(unit_id, {}).get("extra", {})
+		if not GameData._ra2_flag(source_flags.get("Spawned")) and not GameData._ra2_flag(source_flags.get("MissileSpawn")):
+			Ra2Sfx.play_player_eva(world, "EVA_UnitLost", 2000)
 	Events.unit_died.emit(self)
 	if cargo > 0.0:
 		cargo = 0.0
@@ -4127,6 +4426,9 @@ func _die(killer = null, temporal_erasure := false, sapper := false) -> void:
 		queue_redraw()
 		return
 	var death_kind := int(special.get("death_kind", 1))
+	if not temporal_erasure and death_kind == 8 and AlliedAbilities.infantry(self) and embarked_in == null and world != null:
+		queue_free()
+		return
 	var effect := preload("res://scripts/core/yr_death_rules.gd").infantry_effect(death_kind)
 	if not temporal_erasure and AlliedAbilities.infantry(self) and not effect.is_empty():
 		if preload("res://scripts/core/yr_death_fx.gd").play(_battle_world(), global_position, effect) != null:
@@ -4591,7 +4893,7 @@ func _draw_pose() -> void:
 	_draw_buffs(r)
 	_harvest_fx.draw_on(self, true)
 	if tank_finish!=null:tank_finish.draw_on(self,true)
-	if _rock_t > 0.0: draw_set_transform_matrix(body_draw_transform())
+	if _rock_t > 0.0 or has_slope_pose(): draw_set_transform_matrix(body_draw_transform())
 	if peregrine_fx!=null:peregrine_fx.draw_under(self)
 	preload("res://scripts/ui/unit_selection_outline.gd").begin(self)
 	if special.has("mcv_repack_left") and preload("res://scripts/world/construction_transition.gd").draw_repack(self):
@@ -4614,7 +4916,7 @@ func _draw_pose() -> void:
 	preload("res://scripts/ui/unit_selection_outline.gd").end(self)
 	if peregrine_fx!=null:peregrine_fx.draw_over(self)
 	if not _dead and special.has("para_height"): preload("res://scripts/world/american_paradrop.gd").draw_chute(self)
-	if _rock_t > 0.0: Iso.begin(self)
+	if _rock_t > 0.0 or has_slope_pose(): Iso.begin(self)
 	_harvest_fx.draw_on(self, false)
 	if tank_finish!=null:tank_finish.draw_on(self,false)
 	if yr_finish!=null:yr_finish.draw_on(self)
@@ -4698,7 +5000,7 @@ func draw_hp_bar(ci: CanvasItem, origin: Vector2, show_values := false) -> void:
 	var pct: float = clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
 	HpBar.draw_bar(ci, rect, pct, HpBar.world_fill(side, pct), 0, _hp_ghost, _hp_flash, 0.0, HpBar.rim_for(side))
 	HpBar.draw_shield(ci,rect,shield,side,show_values)
-	if show_values: HpBar.draw_readout(ci,rect,side,hp,max_hp,shield.amount)
+	if show_values: HpBar.draw_readout(ci,rect,side,hp,max_hp,shield.amount,shield.protected)
 
 # -------------------------------------------------- RA2 原图（SHP/VXL）
 
@@ -4722,9 +5024,12 @@ var _rock_dir: Vector2 = Vector2.RIGHT
 var rock_events: int = 0
 
 
-## 第 8 批：RA2 的 Prone 状态 = 本工程的「部署据守」（弹头 ProneDamage= 据此生效）
+## 原版受击卧倒独立于主动部署。扩展模式保留旧的主动姿态规则。
 func is_prone() -> bool:
-	return special.has("prone_left") or special.has(Furnace.STANCE) or (_deployed and data.get("deployed_prone", true) == true)
+	if special.has(Furnace.STANCE): return true
+	if _deployed:
+		return BattleRequest.extensions_enabled() and AlliedAbilities.infantry(self) and data.get("deployed_prone", true) == true
+	return native_prone_enabled and special.has("prone_left") and embarked_in == null and not is_air_target() and not _swimming() and not special.has("psi_elapsed")
 
 
 func uses_missile_pitch() -> bool:
@@ -4735,8 +5040,40 @@ func rocking_pose() -> Transform2D:
 	var progress := 1.0 - _rock_t / (Ra2Damage.rocking_seconds() * _rock_amp)
 	return Ra2Damage.rocking_xform(_rock_dir, Ra2Damage.rocking_tilt(progress, _rock_amp), radius)
 
+const NativeMapsRef = preload("res://scripts/world/native_maps.gd")
+
+func slope_gradient() -> Vector2:
+	if is_air or is_naval or embarked_in != null or _dead or AlliedAbilities.infantry(self) or bridge_contact_offset() != Vector2.ZERO:
+		return Vector2.ZERO
+	var world := _battle_world()
+	if world == null: return Vector2.ZERO
+	return NativeMapsRef.slope_gradient(world.map_layout(), global_position)
+
+func has_slope_pose() -> bool:
+	return not slope_gradient().is_zero_approx()
+
+func slope_pose() -> Transform2D:
+	var grad := slope_gradient()
+	if grad.is_zero_approx(): return Transform2D.IDENTITY
+	var screen_grad := Iso.dir(grad)
+	var angle := clampf(-screen_grad.x * 0.16, -0.22, 0.22)
+	var lift_y := clampf(screen_grad.y * 2.5, -3.0, 3.0)
+	var pivot := Vector2(0.0, radius * 0.35)
+	return Transform2D(0.0, pivot + Vector2(0.0, lift_y)) * Transform2D(angle, Vector2.ZERO) * Transform2D(0.0, -pivot)
+
+func _cliff_blocks_weapon(target, weapon: Dictionary) -> bool:
+	if is_air or not is_instance_valid(target): return false
+	if target is Unit and target.is_air_target(): return false
+	if bool(weapon.get("ra2_aa", false)) or float(weapon.get("arc_height", 0.0)) > 0.0: return false
+	if unit_id in ["V3", "DRED", "CARRIER", "TELE", "MIND", "YURI", "YURIPR", "BORIS"]: return false
+	var proj := str(weapon.get("ra2_projectile", "")).to_lower()
+	if proj.contains("arc") or proj.contains("missile") or proj.contains("rocket") or proj.contains("mortar"): return false
+	var world := _battle_world()
+	if world == null: return false
+	return NativeMapsRef.cliff_blocks_los(world.map_layout(), global_position, target.global_position)
+
 func body_draw_transform() -> Transform2D:
-	return Transform2D(Iso.eff_angle(), Iso.up(), 0.0, Vector2.ZERO) * rocking_pose()
+	return Transform2D(Iso.eff_angle(), Iso.up(), 0.0, Vector2.ZERO) * slope_pose() * rocking_pose()
 
 ## A parasite inside the hull rolls the vehicle sideways at full strength.
 func rock_sideways(side_sign: float) -> void:
@@ -4870,6 +5207,7 @@ func _draw_ra2_sprite_uncached(r: float) -> void:
 	elif not _seq.is_empty():
 		var nm := ""
 		var fps := 14.0
+		var resolved_fire := ""
 		if _dying > 0.0:
 			nm = str(special.get("death_sequence", "Die1"))
 			fps = flight.TICKS if flight.crash_lift >= 0.0 else 13.0
@@ -4882,7 +5220,8 @@ func _draw_ra2_sprite_uncached(r: float) -> void:
 		elif SovietSpecials.boris_airstrike_target(self, attack_target) and attack_target.special.get("airstrike_mark", {}).get("spotter") == self and not attack_target.special.airstrike_mark.get("boris_independent",false):
 			nm = "SecondaryFire" # Original eight-direction laser-designator pose.
 		elif _fire_anim_time >= 0.0 or _muzzle > 0.0:
-			nm = _fire_sequence()
+			resolved_fire = _fire_sequence()
+			nm = resolved_fire
 			fps = 16.0
 		elif is_air_target() and _seq.has("Fly"):
 			# RocketeerSequence has distinct airborne poses; never use Walk aloft.
@@ -4899,7 +5238,7 @@ func _draw_ra2_sprite_uncached(r: float) -> void:
 		if nm != "":
 			var t := int(_anim * fps + 0.00001)
 			if _dying > 0.0 and _seq.has(nm): t = mini(t, int(_seq[nm].per) - 1)
-			if _fire_anim_time >= 0.0 and nm == _fire_sequence():
+			if _fire_anim_time >= 0.0 and nm == (resolved_fire if not resolved_fire.is_empty() else _fire_sequence()):
 				t = int(_fire_anim_time * fps + 0.00001)
 			if nm == "Walk":
 				var wseg: Dictionary = _seq[nm]
@@ -4950,17 +5289,18 @@ func _draw_ra2_sprite_uncached(r: float) -> void:
 		if not turret_shadow.is_empty():
 			var shadow_frame:=HollywoodTurrets.frame(self) if unit_id=="YTNK" else _sprite_facing(turret_shadow, turret_angle)
 			joint_shadow = RA2Art.unit_shadow_texture(_ra2_shd, turret_shadow, frame, shadow_frame)
-	if _rock_t > 0.0: Iso.begin(self)
+	if _rock_t > 0.0 or has_slope_pose(): Iso.begin(self)
 	var ground_offset := Iso.dir(bridge_contact_offset())
 	_shadow_draw_texture = joint_shadow
 	_shadow_draw_rect = Rect2()
+	var missile_pitch := uses_missile_pitch()
 	var dolphin_waterline:=INF
 	var water_center:=Vector2.ZERO
 	if unit_id=="DLPH":
 		water_center=base+sz*sc*0.5+Vector2.DOWN*(4.0-NavalContact.DIVE_DEPTH_PIXELS*dive)
 		dolphin_waterline=water_center.y-18.0*dive
 		NavalContact.draw_dolphin_wake(self,water_center,dive,false)
-	elif dive >= 1.0 or unit_id == "SQD" or uses_missile_pitch():
+	elif dive >= 1.0 or unit_id == "SQD" or missile_pitch:
 		pass # Submerged hulls and NoShadow missiles omit the surface shadow.
 	elif unit_id=="SCHP" and _ra2.get("key")=="SCHPDEPL":
 		_shadow_draw_rect=Rect2(base+Vector2.DOWN*lift+ground_offset,sz*sc)
@@ -4975,8 +5315,8 @@ func _draw_ra2_sprite_uncached(r: float) -> void:
 				draw_texture_rect_region(shd_tex, _shadow_draw_rect, RA2Art.src_rect(_ra2_shd, frame), Color(0.0, 0.0, 0.0, 0.5 * cloak_alpha * (1.0 - dive)))
 	else:
 		Iso.shadow(self, ground_offset + Vector2(r * 0.34, r * 0.4), r * 0.85, 0.34 * cloak_alpha * (1.0 - dive))
-	if _rock_t > 0.0: draw_set_transform_matrix(body_draw_transform())
-	if uses_missile_pitch():
+	if _rock_t > 0.0 or has_slope_pose(): draw_set_transform_matrix(body_draw_transform())
+	if missile_pitch:
 		draw_set_transform_matrix(Transform2D(Iso.eff_angle(), Iso.up(), 0.0, Vector2.ZERO) * SovietWeapons.DreadFlight.pose(self,lift))
 	var armored: bool = not special.has(Furnace.STANCE) and special.get("hero_skin", false) and unit_id in ["E1","E2"] and _dying <= 0.0
 	var armor_anchor := Vector2.ZERO
@@ -5011,7 +5351,7 @@ func _draw_ra2_sprite_uncached(r: float) -> void:
 		casemate_thruster.exhaust(self,base,fidx,grade.a,false)
 	if unit_id=="TTNK" and yr_finish!=null:yr_finish.pika_tail(self,base,fidx,true,grade.a)
 	if unit_id=="DLPH":NavalContact.draw_dolphin_wake(self,water_center,dive,true)
-	if uses_missile_pitch():
+	if missile_pitch:
 		Iso.begin(self)
 		SovietWeapons.DreadFlight.draw_exhaust(self)
 	# 独立炮塔：与车体同画布对齐，按 turret_angle 单独取帧叠加
@@ -5127,9 +5467,9 @@ func _rest_art_center() -> Vector2:
 # -------------------------------------------------- 载具 / 坦克 / 火炮
 
 func _draw_ground_shadow(offset: Vector2, size: float, opacity: float) -> void:
-	if _rock_t > 0.0: Iso.begin(self)
+	if _rock_t > 0.0 or has_slope_pose(): Iso.begin(self)
 	Iso.shadow(self, offset, size, opacity)
-	if _rock_t > 0.0: draw_set_transform_matrix(body_draw_transform())
+	if _rock_t > 0.0 or has_slope_pose(): draw_set_transform_matrix(body_draw_transform())
 
 func _draw_procedural_body(r:float) -> void:
 	var body_col := _col
@@ -5730,7 +6070,8 @@ func _draw_selection(r: float) -> void:
 func _tick_skills(delta: float) -> void:
 	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(4)
 	# Timers only update their remaining durations. Publish all stat changes once below.
-	_tick_buffs(delta, false)
+	if not buffs.is_empty():
+		_tick_buffs(delta, false)
 	if _has_active_skills:
 		for ab in skills:
 			ab.tick(delta)
@@ -5738,54 +6079,67 @@ func _tick_skills(delta: float) -> void:
 
 ## 汇总限时 buff，重算攻/防/速（单一数据源：技能 buff 已在 _cast_ability 落地为 buff，避免重复计入）
 func _recompute_bonuses() -> void:
-	var electric_slow := _recompute_base_bonuses()
-	if unit_id == "E2":
-		bonuses.attack_bonus*=preload("res://scripts/units/expansion_2_infantry.gd").attack(self)
-	move_speed*=preload("res://scripts/units/progression_expansion.gd").speed(self)
-	if special.has("commando_hero_v2") and special.commando_hero_v2.has("rhythm_left"):move_speed*=1.25
-	if special.has("peregrine"):
-		move_speed+=_base_speed*preload("res://scripts/units/peregrine.gd").speed_bonus(self)*(1.0-clampf(electric_slow,0.0,0.8))
-	if unit_id == "ORCA" or unit_id == "BEAG":
-		move_speed+=_base_speed*preload("res://scripts/units/peregrine_command.gd").speed_bonus(self)*(1.0-clampf(electric_slow,0.0,0.8))
-	if side == "ally":
-		move_speed*=preload("res://scripts/expedition/rules.gd").speed_factor(self)
-	if special.has(Furnace.STANCE):
-		bonuses.attack_bonus *= float(GameData.get_skill(Furnace.ACTIVE).attack_by_rank[special[Furnace.STANCE].rank])
-		move_speed = _base_speed * float(GameData.get_skill(Furnace.ACTIVE).speed_by_rank[special[Furnace.STANCE].rank])
-
-func _recompute_base_bonuses() -> float:
+	var electric_slow := 0.0
+	var s: Dictionary = special
+	var s_has := not s.is_empty()
+	var only_v1 := s_has and s.size() == 1 and s.has("progression_v1")
 	# Most actors have no temporary effects. Apply the same base/deployment values
 	# directly, retaining live training and speed-floor changes during battle.
-	if buffs.is_empty() and not special.has("slope_speed"):
+	if buffs.is_empty() and (not s_has or only_v1 or not s.has("slope_speed")):
 		bonuses.attack_bonus = _base_atk * (_deploy_atk if _deployed else 1.0)
 		var armor := _deploy_def if _deployed else 1.0
 		if _deployed and unit_id in DEPLOYING_INFANTRY: armor *= Training.scale(self)
 		bonuses.defense_bonus = _base_def * armor
-		move_speed = TankHero.speed(self,_base_speed)
-		return 0.0
-	# One pass, same per-kind multiplication order. Do not cache across ticks:
-	# effects can expire, be dispelled or change during another actor's attack.
-	var attack := 1.0
-	var defense := 1.0
-	var speed := 1.0
-	var slow := 0.0
-	var court_slow := 0.0
-	for buff in buffs:
-		var value := float(buff.get("value",0.0))
-		match str(buff.get("kind","")):
-			"attack", "red_alert_attack": attack *= 1.0 + value
-			"defense": defense *= 1.0 + value
-			"speed": speed *= 1.0 + value
-			"electric_slow": slow += value
-			"leizhu_slow_20","leizhu_slow_25","leizhu_slow_30","leizhu_slow_35": court_slow=maxf(court_slow,value)
-	bonuses["attack_bonus"] = _base_atk * attack * (_deploy_atk if _deployed else 1.0)
-	bonuses["defense_bonus"] = _base_def * defense * (_deploy_def * (Training.scale(self) if unit_id in DEPLOYING_INFANTRY else 1.0) if _deployed else 1.0)
-	move_speed = _base_speed * speed * (0.0 if _deployed else 1.0)
-	if special.has("slope_speed"): move_speed *= 1.0 + float(special.slope_speed)
-	move_speed *= 1.0 - clampf(maxf(slow,court_slow),0.0,0.8)
-	move_speed=TankHero.speed(self,move_speed)
-	# Aircraft formation bonuses use electric slow, not the combined court slow.
-	return slow
+		if _deployed or (s_has and not only_v1 and s.has("hero_wreck")):
+			move_speed = 0.0
+		elif s_has and not only_v1 and (s.has("hero_speed_floor") or s.has("academy_hero")):
+			move_speed = TankHero.speed(self, _base_speed)
+		else:
+			move_speed = _base_speed
+	else:
+		# One pass, same per-kind multiplication order. Do not cache across ticks:
+		# effects can expire, be dispelled or change during another actor's attack.
+		var attack := 1.0
+		var defense := 1.0
+		var speed := 1.0
+		var court_slow := 0.0
+		for buff in buffs:
+			var value := float(buff.get("value",0.0))
+			match str(buff.get("kind","")):
+				"attack", "red_alert_attack": attack *= 1.0 + value
+				"defense": defense *= 1.0 + value
+				"speed": speed *= 1.0 + value
+				"electric_slow": electric_slow += value
+				"leizhu_slow_20","leizhu_slow_25","leizhu_slow_30","leizhu_slow_35": court_slow=maxf(court_slow,value)
+		bonuses["attack_bonus"] = _base_atk * attack * (_deploy_atk if _deployed else 1.0)
+		bonuses["defense_bonus"] = _base_def * defense * (_deploy_def * (Training.scale(self) if unit_id in DEPLOYING_INFANTRY else 1.0) if _deployed else 1.0)
+		move_speed = _base_speed * speed * (0.0 if _deployed else 1.0)
+		if s_has and not only_v1 and s.has("slope_speed"): move_speed *= 1.0 + float(s.slope_speed)
+		move_speed *= 1.0 - clampf(maxf(electric_slow,court_slow),0.0,0.8)
+		if _deployed or (s_has and not only_v1 and s.has("hero_wreck")):
+			move_speed = 0.0
+		elif s_has and not only_v1 and (s.has("hero_speed_floor") or s.has("academy_hero")):
+			move_speed = TankHero.speed(self, move_speed)
+	if unit_id == "E2":
+		bonuses.attack_bonus*=preload("res://scripts/units/expansion_2_infantry.gd").attack(self)
+	if s_has:
+		var v1 = s.get("progression_v1")
+		if only_v1:
+			if v1 != null and not v1.is_empty() and (v1.has("move_lock") or v1.has("speed_bonus") or v1.has("afterburn") or v1.has("dive_boost")):
+				move_speed *= preload("res://scripts/units/progression_expansion.gd").speed(self)
+		else:
+			if s.has("leizhu_control") or s.has("progression_v2") or (v1 != null and (v1.has("move_lock") or v1.has("speed_bonus") or v1.has("afterburn") or v1.has("dive_boost"))):
+				move_speed *= preload("res://scripts/units/progression_expansion.gd").speed(self)
+			if s.has("commando_hero_v2") and s.commando_hero_v2.has("rhythm_left"): move_speed *= 1.25
+			if s.has("peregrine"):
+				move_speed += _base_speed * preload("res://scripts/units/peregrine.gd").speed_bonus(self) * (1.0 - clampf(electric_slow, 0.0, 0.8))
+			if s.has(Furnace.STANCE):
+				bonuses.attack_bonus *= float(GameData.get_skill(Furnace.ACTIVE).attack_by_rank[s[Furnace.STANCE].rank])
+				move_speed = _base_speed * float(GameData.get_skill(Furnace.ACTIVE).speed_by_rank[s[Furnace.STANCE].rank])
+	if unit_id == "ORCA" or unit_id == "BEAG":
+		move_speed+=_base_speed*preload("res://scripts/units/peregrine_command.gd").speed_bonus(self)*(1.0-clampf(electric_slow,0.0,0.8))
+	if side == "ally" and BattleRequest.extensions_enabled() and BattleRequest.combat_context.has("expedition") and not BattleRequest.combat_context["expedition"].is_empty():
+		move_speed*=preload("res://scripts/expedition/rules.gd").speed_factor(self)
 
 # ------------------------------------------------------------------ 增益 / 减益（buff）
 
@@ -5869,18 +6223,19 @@ var world_status_phase: int = -1
 
 func buff_entries() -> Array:
 	if _dead or hp<=0 or embarked_in!=null:return []
+	var s: Dictionary = special
 	var out: Array = preload("res://scripts/units/expansion_visual.gd").entries(self)
 	if excluded_from_army_selection and side == "ally":
 		out.push_front({"id":"army_exclusion", "kind":"army_exclusion", "icon":"army_exclusion", "name":"已从全选中排除", "text":"全选作战单位时会跳过此单位。再次点击「排除」即可恢复。", "col":Color("ffcc67")})
-	if special.has("tanya_flash_left"):out.append(preload("res://scripts/units/expansion_visual.gd").row("闪光脱离 · 停止开火",special.tanya_flash_left,true,"hourglass"))
-	if special.has("boris_command") or special.get("academy_hero")=="BORIS":out.append_array(preload("res://scripts/units/boris_command.gd").entries(self))
-	if special.has("boris_radio_shield") or special.get("academy_hero")=="BORIS":out.append_array(preload("res://scripts/units/boris_radio.gd").entries(self))
-	if special.has("peregrine"):out.append_array(preload("res://scripts/units/peregrine.gd").entries(self))
-	if special.has("leizhu"):out.append_array(preload("res://scripts/units/leizhu.gd").entries(self))
-	if special.has("leizhu") or special.has("leizhu_control"):out.append_array(preload("res://scripts/units/leizhu_command.gd").entries(self))
-	if unit_id in ["ORCA","BEAG"]:out.append_array(preload("res://scripts/units/peregrine_command.gd").entries(self))
-	out.append_array(preload("res://scripts/units/progression_expansion_2.gd").entries(self))
-	if special.has("commando_hero_v2"):out.append_array(preload("res://scripts/units/expansion_2_commandos.gd").entries(self))
+	if s.has("tanya_flash_left"):out.append(preload("res://scripts/units/expansion_visual.gd").row("闪光脱离 · 停止开火",s.tanya_flash_left,true,"hourglass"))
+	if s.has("boris_command") or s.get("academy_hero")=="BORIS":out.append_array(preload("res://scripts/units/boris_command.gd").entries(self))
+	if s.has("boris_radio_shield") or s.get("academy_hero")=="BORIS":out.append_array(preload("res://scripts/units/boris_radio.gd").entries(self))
+	if s.has("peregrine"):out.append_array(preload("res://scripts/units/peregrine.gd").entries(self))
+	if s.has("leizhu"):out.append_array(preload("res://scripts/units/leizhu.gd").entries(self))
+	if s.has("leizhu") or s.has("leizhu_control"):out.append_array(preload("res://scripts/units/leizhu_command.gd").entries(self))
+	if unit_id == "ORCA" or unit_id == "BEAG":out.append_array(preload("res://scripts/units/peregrine_command.gd").entries(self))
+	if s.has("progression_v2"):out.append_array(preload("res://scripts/units/progression_expansion_2.gd").entries(self))
+	if s.has("commando_hero_v2"):out.append_array(preload("res://scripts/units/expansion_2_commandos.gd").entries(self))
 	for b in buffs:
 		if float(b.get("left",0))<=0:continue
 		var kind := str(b.get("kind", ""))
@@ -5906,7 +6261,8 @@ func buff_entries() -> Array:
 			"debuff": (b.get("debuff", false) == true),
 		})
 	preload("res://scripts/ui/unit_status.gd").append_native(self,out)
-	preload("res://scripts/expedition/rules.gd").append_status(self,out)
+	if side == "ally": preload("res://scripts/expedition/rules.gd").append_status(self,out)
+	if out.is_empty(): return []
 	return preload("res://scripts/ui/unit_status.gd").normalize(out,true)
 
 ## 汇总当前所有「处于激活状态」技能对某项属性的倍率
@@ -6062,6 +6418,7 @@ func use_ability(i: int, point := Vector2.INF) -> bool:
 	return true
 
 func power_disabled_reason() -> String:
+	if not _has_powered_by: return ""
 	return powered_unit.reason(self)
 
 func command_voice_kind(kind: String) -> String:
@@ -6162,6 +6519,7 @@ func set_deployed(want: bool, notify_player := true) -> bool:
 	if unit_id == "SCHP" and not logistics.SiegeChopper.begin(self, want):
 		return false
 	_deployed = want
+	if want and special.has("prone_left"): HollywoodInfantry.clear_prone(self)
 	if unit_id=="SCHP" and not want:special.get("progression_v2",{}).erase("tractor_arm")
 	if unit_id == "DESO":
 		if not want:SovietSpecials.end_sampling(self)
@@ -6292,7 +6650,7 @@ func _move_water_safe() -> void:
 			velocity=Vector2.ZERO;return
 	var can_recover := not is_naval and (is_harvester or has_move_order)
 	if not is_air and (can_recover or not velocity.is_zero_approx()) and not _domain_ok(global_position + step):
-		if can_recover and not _domain_ok(global_position):
+		if can_recover and (step == Vector2.ZERO or not _domain_ok(global_position)):
 			_recover_at_shore(dt)
 			return
 		if _domain_ok(global_position + Vector2(step.x, 0.0)):
@@ -6320,18 +6678,23 @@ func can_roll_fences() -> bool:
 	return not is_air and not is_naval and unit_id != "R3APOC" and _mv("crusher", false) == true
 
 func _slide_across_bridge_layers(dt: float) -> void:
-	var temporary := _traffic_collision_exceptions(velocity * dt, true)
+	var world := _navigation_world()
+	var temporary := _traffic_collision_exceptions(velocity * dt, true, world)
 	var before := position
 	move_and_slide()
-	if get_slide_collision_count() > 0 and can_roll_fences():
-		for i in get_slide_collision_count():
+	# Neither aircraft nor ships nor the special Apocalypse can roll fences.
+	# Keep the live crusher check for land bodies that actually hit something.
+	var contact_count := 0 if is_air or is_naval or unit_id == "R3APOC" else get_slide_collision_count()
+	if contact_count > 0 and _mv("crusher", false) == true:
+		for i in contact_count:
 			var hit := get_slide_collision(i)
 			var fence := hit.get_collider()
 			if is_instance_valid(fence) and WallArt.crushable_fence(fence) and not fence.is_dead():
 				fence.receive_hit(999999.0, "crush", {}, self)
-	_record_overpass_move(before)
+	if not is_air and not is_naval and world != null and world.ground is Ground and world.ground.overpass != null:
+		world.ground.overpass.record_move(self, before)
 	for other in temporary: remove_collision_exception_with(other)
-	if special.has(FoundationTransit.ANCHOR) and FoundationTransit.parkable(self,_navigation_world(),position,0):special.erase(FoundationTransit.ANCHOR)
+	if not special.is_empty() and special.has(FoundationTransit.ANCHOR) and FoundationTransit.parkable(self, world, position, 0): special.erase(FoundationTransit.ANCHOR)
 
 func move_with_traffic_exceptions(motion: Vector2, test_only := false) -> KinematicCollision2D:
 	var temporary := _traffic_collision_exceptions(motion)
@@ -6347,18 +6710,19 @@ func _record_overpass_move(before: Vector2) -> void:
 	if world != null and world.ground is Ground and world.ground.overpass != null:
 		world.ground.overpass.record_move(self, before)
 
-func _traffic_collision_exceptions(motion: Vector2, sliding := false) -> Array:
+func _traffic_collision_exceptions(motion: Vector2, sliding := false, known_world = null) -> Array:
 	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(53)
-	var world := _navigation_world()
-	var travel := motion.length()
+	var world = known_world if known_world != null else _navigation_world()
 	var temporary: Array = []
 	if world == null or world.path_service == null:
 		return temporary
+	var s: Dictionary = special
+	var s_has := not s.is_empty()
 	var existing: Array = []
 	var existing_loaded := false
-	var drone_exit := unit_id=="DRON" and special.has("progression_v2")
-	var expedition_transit:=FoundationTransit.enabled(self) and has_move_order and not _deployed
-	var base_escape := special.has(preload("res://scripts/units/base_escape.gd").KEY)
+	var drone_exit := s_has and unit_id == "DRON" and s.has("progression_v2")
+	var expedition_transit := has_move_order and not _deployed and FoundationTransit.enabled(self)
+	var base_escape := s_has and s.has(BaseEscape.KEY)
 	if drone_exit or base_escape or expedition_transit:
 		existing = get_collision_exceptions()
 		existing_loaded = true
@@ -6368,30 +6732,35 @@ func _traffic_collision_exceptions(motion: Vector2, sliding := false) -> Array:
 	if expedition_transit:
 		temporary.append_array(FoundationTransit.buildings(self,motion,existing))
 	if base_escape and not expedition_transit:
-		temporary.append_array(preload("res://scripts/units/base_escape.gd").buildings(self,motion,existing))
+		temporary.append_array(BaseEscape.buildings(self,motion,existing))
 	# For a floating body without platform motion, the first native sweep covers
 	# its whole step. With no hit or overlap, no unit exception can change the
 	# slide. Foundation and host-exit handling above still runs for its side effects.
 	if sliding and Engine.is_in_physics_frame() and motion_mode == MOTION_MODE_FLOATING and platform_wall_layers == 0:
 		if not test_move(global_transform, motion, null, safe_margin, true):
 			return temporary
+	var travel := motion.length()
 	var contacts:Array=world.neighborhood.nearby(global_position,radius+world.neighborhood.max_unit_radius+travel+4.0,true) if world is Battle and world.units.size()>=96 else world.units
 	# Candidate snapshots can outlive a destroyed actor. In Godot, even `is`
 	# throws on a freed instance; validate first or movement below is skipped.
 	preload("res://scripts/world/battle_call_counters.gd").iterations(53,contacts.size())
 	var origin := global_position
+	var self_on_deck := s_has and s.has("hollywood_on_deck")
 	for candidate in contacts:
 		if not is_instance_valid(candidate) or not candidate is Unit: continue
 		var other: Unit = candidate
 		if other == self or other.is_air != is_air or other.embarked_in != null: continue
 		var reach: float = radius + other.radius + travel + 4.0
 		if origin.distance_squared_to(other.global_position) > reach * reach: continue
-		if not world.actor_alive(other): continue
-		var pass_friendly: bool = _local_traffic.friendly_unit_pair(self,other)
-		var upper = other if is_naval else self
-		var pass_bridge: bool = other.is_naval != is_naval and world.path_service.near_deck(upper.global_position, upper.radius)
-		var separate_decks := special.has("hollywood_on_deck") != other.special.has("hollywood_on_deck")
-		if pass_friendly or pass_bridge or separate_decks:
+		if other._dead or other.hp <= 0.0 or other.is_queued_for_deletion(): continue
+		var needs_exception: bool = _local_traffic.friendly_unit_pair(self, other)
+		if not needs_exception and other.is_naval != is_naval:
+			var upper = other if is_naval else self
+			needs_exception = world.path_service.near_deck(upper.global_position, upper.radius)
+		if not needs_exception:
+			var other_on_deck := not other.special.is_empty() and other.special.has("hollywood_on_deck")
+			needs_exception = self_on_deck != other_on_deck
+		if needs_exception:
 			if not existing_loaded:
 				existing = get_collision_exceptions()
 				existing_loaded = true
@@ -6411,7 +6780,7 @@ func _domain_ok(p: Vector2) -> bool:
 		if is_amphibious: return (terrain & 3) != 0
 		return (terrain & (2 if is_naval else 1)) != 0
 	if is_amphibious: return true
-	return par.path_service.in_naval_water(p) if is_naval else not par.in_water_world(p)
+	return par.path_service.in_naval_water(p) if is_naval else not par.path_service.in_water(p)
 
 ## Low-flying targets may be vulnerable to ground fire before a physical grapple can reach them.
 func ground_contact_eligible() -> bool:
@@ -6423,10 +6792,14 @@ func victim_is_own_magnetic_target(target) -> bool:
 	return target is Unit and target.special.get("magnet_source") == self and MagnetPull.airborne(target)
 
 func is_air_target() -> bool:
-	if special.has("para_height") or MagnetPull.airborne(self): return true
+	var s: Dictionary = special
+	if not s.is_empty():
+		if s.has("para_height"): return true
+		if s.has(MagnetPull.KEY) and float(s[MagnetPull.KEY].height) > 0.01: return true
 	return is_air and logistics.air_lift > 0.1
 
 func set_stowed(carrier) -> void:
+	if carrier != null and special.has("prone_left"): HollywoodInfantry.clear_prone(self)
 	if carrier!=null:preload("res://scripts/units/expansion_2_infiltration.gd").stowed(self)
 	_cargo_command_target = null
 	_think_timer = 0.0
@@ -6456,8 +6829,12 @@ func set_stowed(carrier) -> void:
 			remove_from_group(group)
 		var world := _battle_world()
 		if world != null and not attached_squid:
-			world.selected_units.erase(self)
-			world._emit_selection()
+			var sel_idx: int = world.selected_units.find(self)
+			if sel_idx >= 0:
+				world.selected_units.remove_at(sel_idx)
+				world._emit_selection()
+			elif world.selected_building == carrier or world.selected_units.has(carrier):
+				world._emit_selection()
 	else:
 		collision_layer = 8 if is_air else 1
 		collision_mask = 8 if is_air else 7

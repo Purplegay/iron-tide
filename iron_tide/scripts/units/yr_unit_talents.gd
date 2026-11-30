@@ -68,10 +68,10 @@ static func reverse_tick(unit,dt:float) -> void:
 	var step:Vector2=unit.special[REVERSE]-unit.position
 	if step.length()<0.01:
 		end_reverse(unit);unit.velocity=Vector2.ZERO;return
-	# Aim the rear at the requested route using the native hull ROT. Do not
+	# Aim the rear at the requested route using the same turn rate as forward driving. Do not
 	# translate or start the heal while the tank is still pivoting.
 	var heading:=(-step).angle()
-	var rate:=deg_to_rad(float(unit._mv("rot",0.0)))
+	var rate:float=unit.turn_rate_rad()
 	unit.hull_angle=rotate_toward(unit.hull_angle,heading,rate*maxf(0,dt)) if rate>0 else heading
 	unit._drive_heading=unit.hull_angle
 	if unit._weapon_target_valid(unit.attack_target):unit._face(unit.attack_target.global_position)

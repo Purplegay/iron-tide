@@ -8,7 +8,8 @@ const SCALE := CELL * sqrt(2.0) / 60.0
 const DIRECTIONS := [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]
 
 static func is_wall(data: Dictionary) -> bool:
-	return (data.get("tags", []) as Array).has("wall")
+	var tags = data.get("tags")
+	return tags is Array and (tags as Array).has("wall")
 
 static func crushable_fence(actor) -> bool:
 	if not actor is Building or not is_wall(actor.data): return false
@@ -77,6 +78,21 @@ static func mask_at(position: Vector2, id: String, side: String, buildings: Arra
 				mask |= 1 << i
 	return mask
 
+static func mask_at_world(world, position: Vector2, id: String, side: String, pitch := CELL) -> int:
+	if world is Battle and not world.wall_cells.is_empty():
+		var mask := 0
+		for i in 4:
+			var step: Vector2 = DIRECTIONS[i] * pitch
+			var b = world.wall_cells.get(cell_at(position + step))
+			if not is_instance_valid(b) or b.is_queued_for_deletion() or b.is_dead() or b.under_construction:
+				continue
+			if b.building_id != id or b.side != side:
+				continue
+			if (b.global_position - position).distance_to(step) < 0.1:
+				mask |= 1 << i
+		return mask
+	return mask_at(position, id, side, world.buildings if world != null else [], pitch)
+
 static func frame(art: Dictionary, mask: int, health: float) -> int:
 	var levels := int(art.get("wall_layout", {}).get("damage_levels", 1))
 	var state := 0 if health > 0.66 else (1 if health > 0.33 else 2)
@@ -129,9 +145,17 @@ static func lift(art: Dictionary, radius: float) -> float:
 static func refresh_neighbors(wall: Node) -> void:
 	if not wall.is_inside_tree():
 		return
+	var pitch := float(wall.special.get("native_wall_pitch", CELL))
+	if wall is Building and wall.battle is Battle and not wall.battle.wall_cells.is_empty():
+		var pos: Vector2 = wall.global_position
+		for i in 4:
+			var other = wall.battle.wall_cells.get(cell_at(pos + DIRECTIONS[i] * pitch))
+			if is_instance_valid(other) and other != wall and other.building_id == wall.building_id and other.global_position.distance_to(pos) <= pitch + 0.1:
+				other.queue_redraw()
+		return
 	for other in wall.get_tree().get_nodes_in_group("buildings"):
 		if is_instance_valid(other) and other != wall and other.building_id == wall.building_id:
-			if other.global_position.distance_to(wall.global_position) <= float(wall.special.get("native_wall_pitch", CELL)) + 0.1:
+			if other.global_position.distance_to(wall.global_position) <= pitch + 0.1:
 				other.queue_redraw()
 
 ## One plan drives the ready preview and placement. Additional cells are paid

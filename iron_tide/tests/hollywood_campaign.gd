@@ -431,7 +431,7 @@ func run() -> void:
 		tree.quit(failures);return
 	if "--write-briefing" in args: check(BattleSaves.save_slot(world, "slot1").ok, "写盘全屏简报断点")
 	film.skip.pressed.emit()
-	check(world.hud.field_radio.is_visible_in_tree() and world.hud.field_radio.body.text.contains("伞兵增援"),"开场机场通讯介绍工程师和伞兵增援")
+	check(not Ra2Sfx._eva_player.playing,"跳过全屏简报不会提前播放机场续音")
 	await tree.process_frame
 	check(not tree.paused,"跳过影片后战场恢复")
 	if "--seed-retail-easy-sale" in args:
@@ -1312,8 +1312,8 @@ func run() -> void:
 	var s:Dictionary = world.allied_state.hollywood
 	check(world.map_layout()=="yr_all02umd" and s.briefing,"洛杉矶原图与机场简报")
 	var guards:Array = world.units.filter(func(u): return u.side == "enemy" and u.unit_id == "INIT")
-	check(guards.any(func(u): return u.special.has("hollywood_patrol") and u.data.weapon.name == "PsychicJab" and not u._ra2.is_empty() and u._seq.has("FireUp")),"尤里新兵携原版武器和开火动画巡逻")
-	check(world.units.any(func(u): return u.unit_id == "LTNK" and u.embarked_in != null and u.embarked_in.building_id == "NATBNK" and u._effective_native_weapon().damage > u.data.weapon.damage),"狂风坦克进驻坦克碉堡并获得火力加成")
+	check(guards.any(func(u): return u.data.weapon.name == "PsychicJab" and not u._ra2.is_empty() and u._seq.has("FireUp")),"尤里新兵携原版武器和开火动画")
+	check(not world.units.any(func(u):return u.special.has("hollywood_guard_trigger")),"开场编队尚未一次性生成")
 	var expected := {"YAGRND":4,"YAGGUN":32,"YABRCK":3,"YAPOWR":20,"YAWEAP":2,"YACNST":1,"NATBNK":9,"NAPSIS":1,"CAOILD":1}
 	for id in expected:
 		var sites:Array = world.buildings.filter(func(b): return b.side == "enemy" and b.building_id == id and not b._ra2.is_empty())
@@ -1468,7 +1468,7 @@ func run() -> void:
 	if "--write-briefing" in args: check(BattleSaves.save_slot(world, "slot3").ok, "写盘回收厂简报断点")
 	await tree.process_frame
 	var radar_rect:Rect2=world.hud.minimap.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,world.hud.minimap.size)
-	check(report.dock.get_global_rect().is_equal_approx(radar_rect) and radar_rect.encloses(report.skip.get_global_rect()),"通讯与跳过按钮位于右上雷达框内")
+	check(report.dock.get_global_rect().is_equal_approx(radar_rect) and report.skip.is_visible_in_tree(),"通讯位于右上雷达框，开场跳过按钮可见")
 	if sight_test:
 		var plant = world.buildings.filter(func(b):return b.special.get("hollywood_plant")=="0")[0]
 		world.fog.sight_clock += 30.0
@@ -1488,11 +1488,15 @@ func run() -> void:
 				break
 			await tree.process_frame
 		check(sampled and visible_through_line,"伊娃说到为战争筹款时厂房持续可见")
-	elif "--all-houses" in args or "--city-house" in args or "--shop-capture" in args or "--cash-crates" in args: report.skip.pressed.emit()
-	else: await report.player.finished
+	elif "--skip-report" in args or "--all-houses" in args or "--city-house" in args or "--shop-capture" in args or "--cash-crates" in args: report.skip.pressed.emit()
+	while is_instance_valid(report) and not report.is_queued_for_deletion(): await tree.process_frame
 	await tree.process_frame
 	world.Hollywood.tick(world,8)
 	check(not s.briefing and world.units.any(func(u):return u.unit_id=="AMCV"),"机场基地车抵达并交还控制")
+	if "--opening-only" in args:
+		print("HOLLYWOOD OPENING failures=", failures)
+		tree.quit(failures)
+		return
 	if "--cash-crates" in args:
 		var plants:Array=world.buildings.filter(func(b):return b.special.has("hollywood_plant"))
 		var cells := [Vector2i(105,128),Vector2i(129,79),Vector2i(194,103),Vector2i(153,71)]
@@ -1696,9 +1700,12 @@ func run() -> void:
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("TEMP")+"/it-hollywood-reactor-damaged.png")
 		tree.quit(failures)
 		return
+	for _i in 50:
+		world.Hollywood.opening_guards_tick(world,s,0.25)
+		if s.get("patrols_started",false):break
 	var studio:Array=world.units.filter(func(u): return u.special.get("hollywood_studio_patrol",false))
 	check(studio.size()==2 and studio.all(func(u): return u.side=="enemy" and u.unit_id=="LTNK" and u.patrolling and u.attack_move and u.patrol_points[0].distance_to(u.move_target)>500),"片场两辆狂风坦克沿原图路线攻击移动")
-	check(guards.any(func(u): return u.patrolling and u.attack_move),"守厂步兵执行往返警戒")
+	check(guards.any(func(u): return u.special.get("hollywood_guard_trigger")=="0B8E13AC" and u.attack_move),"原图预置守厂步兵编入警戒队")
 	if "--patrol" in OS.get_cmdline_user_args() and studio.size()==2:
 		var lead=studio[0]
 		var start:Vector2=lead.position

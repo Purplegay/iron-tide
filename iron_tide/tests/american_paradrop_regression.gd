@@ -76,7 +76,7 @@ func exercise(mode: String) -> void:
 		first._physics_process(1.0 / 60.0)
 		steps += 1
 	var seconds := steps / 60.0
-	check(seconds >= 4.0 and seconds <= 4.4 and not first.special.has("para_height"), prefix+"normal drop takes about four simulation seconds", {"seconds":seconds, "start_px":drop_height})
+	check(absf(seconds - drop_height / (3.0 * 15.0 * 30.0 / 256.0)) <= 1.0 / 60.0 + 0.0001 and not first.special.has("para_height"), prefix+"parachute uses three leptons per rule tick", {"seconds":seconds, "start_px":drop_height})
 	for u in troops:
 		for step in steps:
 			if not u.special.has("para_height"): break

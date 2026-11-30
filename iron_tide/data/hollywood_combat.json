@@ -709,8 +709,12 @@
     "Rocker": "no",
     "MindControl": "no",
     "PsychicDamage": "no",
-    "AffectsAllies": "yes"
-   }
+    "AffectsAllies": "yes",
+    "Wall": "yes",
+    "Wood": "yes"
+   },
+   "wall": true,
+   "wood": true
   },
   "YR_HOL_RHINAPE": {
    "id": "YR_HOL_RHINAPE",
@@ -739,8 +743,12 @@
     "Rocker": "no",
     "MindControl": "no",
     "PsychicDamage": "no",
-    "AffectsAllies": "yes"
-   }
+    "AffectsAllies": "yes",
+    "Wall": "yes",
+    "Wood": "yes"
+   },
+   "wall": true,
+   "wood": true
   },
   "YR_HOL_GattWH": {
    "id": "YR_HOL_GattWH",
@@ -955,8 +963,12 @@
     "Rocker": "no",
     "MindControl": "no",
     "PsychicDamage": "no",
-    "AffectsAllies": "yes"
-   }
+    "AffectsAllies": "yes",
+    "Wall": "yes",
+    "Wood": "yes"
+   },
+   "wall": true,
+   "wood": true
   },
   "YR_HOL_HollowPoint4": {
    "id": "YR_HOL_HollowPoint4",
@@ -1073,8 +1085,12 @@
     "Rocker": "no",
     "MindControl": "no",
     "PsychicDamage": "no",
-    "AffectsAllies": "yes"
-   }
+    "AffectsAllies": "yes",
+    "Wall": "yes",
+    "Wood": "yes"
+   },
+   "wall": true,
+   "wood": true
   },
   "YR_HOL_TRexWH": {
    "id": "YR_HOL_TRexWH",
@@ -1101,8 +1117,12 @@
     "Rocker": "yes",
     "MindControl": "no",
     "PsychicDamage": "no",
-    "AffectsAllies": "yes"
-   }
+    "AffectsAllies": "yes",
+    "Wall": "yes",
+    "Wood": "yes"
+   },
+   "wall": true,
+   "wood": true
   },
   "YR_HOL_BombDisarm": {
    "id": "YR_HOL_BombDisarm",

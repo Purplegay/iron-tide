@@ -338,7 +338,7 @@ func validate(snapshot) -> String:
 			# Expedition rescue/escort NPCs are neutral units and must survive checkpoints.
 			var neutral_actor: bool = record.fields.side == "neutral"
 			if record.fields.side not in house_ids and not neutral_actor and not (civilian and record.fields.side == "neutral"): return "单位或阵营不兼容"
-			if not civilian and not hollywood_fence and ((kind == "unit" and GameData.get_unit(str(id)).is_empty() and not ((context.mission_id=="yr_time_shift" or (context.mission_id=="yr_allied_first" and id in GameData.ALL01_SHARED_UNITS)) and preload("res://data/time_shift_assets.json").data.units.has(id))) or (kind == "building" and not GameData.building_index.has(id) and not (context.mission_id=="yr_time_shift" and (preload("res://data/time_shift_assets.json").data.defs.has(id) or GameData.hollywood_yuri.buildings.has(id))) and not (context.mission_id == "yr_allied_first" and id == "YAPPPT") and not ((context.mission_id == "yr_hollywood" and GameData.hollywood_yuri.buildings.has(id) or context.mission_id == "yr_head_games" and GameData.hollywood_yuri.buildings.has(id))))): return "单位或阵营不兼容"
+			if not civilian and not hollywood_fence and ((kind == "unit" and GameData.get_unit(str(id)).is_empty() and not (context.mission_id == "yr_allied_finale" and id == "POLARB") and not ((context.mission_id=="yr_time_shift" or (context.mission_id=="yr_allied_first" and id in GameData.ALL01_SHARED_UNITS)) and preload("res://data/time_shift_assets.json").data.units.has(id))) or (kind == "building" and not GameData.building_index.has(id) and not (context.mission_id=="yr_time_shift" and (preload("res://data/time_shift_assets.json").data.defs.has(id) or GameData.hollywood_yuri.buildings.has(id))) and not (context.mission_id == "yr_allied_first" and id == "YAPPPT") and not ((context.mission_id == "yr_hollywood" and GameData.hollywood_yuri.buildings.has(id) or context.mission_id == "yr_head_games" and GameData.hollywood_yuri.buildings.has(id))))): return "单位或阵营不兼容"
 			if not record.fields.data is Dictionary or not record.fields.data.has("@dict"): return "缺少实体定义"
 		if kind in ["unit", "building", "obstacle"]:
 			if not record.get("collision") is Array or record.collision.size() != 2: return "缺少碰撞状态"
@@ -401,7 +401,7 @@ func load_into_scene(slot: String) -> Dictionary:
 	if not result.ok: return result
 	get_tree().paused = false
 	BattleClock.leave_battle()
-	var err := get_tree().change_scene_to_file("res://scenes/battle.tscn")
+	var err: Error = load("res://scripts/ui/battle_loading.gd").open(get_tree())
 	if err != OK:
 		pending = {}
 		return fail("无法打开战场场景")

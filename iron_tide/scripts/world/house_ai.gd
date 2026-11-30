@@ -80,8 +80,8 @@ func run_decisions(delta: float, _nbuild: int = 0) -> void:
 				_refill_t = 0.25
 				if battle.ai_population_full(house_id): return
 				for line in battle.buildings:
-					if battle.actor_alive(line) and line.side==house_id and not line.is_refinery() and line.is_operational() and not line.buildable.is_empty() and line.production.is_empty() and not line.exit_blocked:
-						if line.building_id in ["GAYARD","NAYARD"] and Operations.naval_basin(line).interval > 1: continue
+					if is_instance_valid(line) and line.side==house_id and battle.actor_alive(line) and not line.is_refinery() and line.is_operational() and not line.buildable.is_empty() and line.production.is_empty() and not line.exit_blocked:
+						if line.building_id in ["GAYARD","NAYARD","YAYARD"] and Operations.naval_basin(line).interval > 1: continue
 						_try_train(float(state.get("reserve",0)))
 						break
 		return
@@ -149,6 +149,7 @@ func _manage_base(state: Dictionary, buildings: Array, units: Array) -> void:
 		state.ops_left = 6.0
 		Economy.manage(self)
 		if enemy_base=="soviet": Operations.staff_soviet_defense(self)
+		elif enemy_base=="yuri": Operations.staff_yuri_power(self)
 		Operations.tick(self)
 		_recruit_idle(6)
 		state.defending = _defend_base()
@@ -300,7 +301,8 @@ func next_structure(buildings: Array) -> Dictionary:
 					return GameData.get_building(power_id if outpost else battle.roster_id("GAREFN",house_id))
 		ai_state.site_retry=20.0
 	var candidates := ["NADEPT"] if soviet else []
-	if enemy_base == "yuri": candidates.append_array(["YAGRND","NACLON","YAGNTC","YAPPET"])
+	var exp_friendly_yuri: bool = enemy_base == "yuri" and BattleRequest.friendly("ally", house_id) and preload("res://scripts/expedition/rules.gd").active()
+	if enemy_base == "yuri": candidates.append_array(["YAGRND","NACLON"] if exp_friendly_yuri else ["YAGRND","NACLON","YAGNTC","YAPPET"])
 	if soviet and difficulty>=2: candidates.append_array(["NANRCT","NAINDP","NAIRON","NAMISL"])
 	var support := Operations.next_building(self,owned)
 	if not support.is_empty(): candidates.append(support)
@@ -329,10 +331,11 @@ func train_army(buildings: Array, units: Array, next: Dictionary, defense_reserv
 	var available: float = funds-Tactics.committed(battle,house_id)
 	var matchups := {}
 	var combat_products := {}
+	var miner_deficit := maxi(0, Economy.desired_miners(self) - Economy.miners(self))
 	for b in buildings:
 		if b.building_id==yard or not b.is_operational() or not b.production.is_empty() or b.production_paused() or b.exit_blocked or b.buildable.is_empty(): continue
 		var uid := Tactics.emergency_aa_product(battle,house_id,b,kirovs,counts,available-maxf(defense_reserve,power_reserve))
-		if b.building_id==battle.roster_id("GAWEAP",house_id) and int(counts.get(miner,0))<2*refinery_count and b.can_queue(miner) and (uid.is_empty() or int(counts.get(miner,0))==0):
+		if b.building_id==battle.roster_id("GAWEAP",house_id) and miner_deficit > 0 and b.can_queue(miner) and (uid.is_empty() or Economy.miners(self, false) == 0):
 			uid=miner
 		elif uid.is_empty():
 			# Keep cash for the next prerequisite even while waiting for a clear site.
@@ -345,14 +348,18 @@ func train_army(buildings: Array, units: Array, next: Dictionary, defense_reserv
 		if price<=available-power_reserve and b.enqueue(uid):
 			available-=price
 			counts[uid]=int(counts.get(uid,0))+1
+			if uid == miner: miner_deficit = maxi(0, miner_deficit - 1)
 
 	if naval_turn!=0 or kirovs>0: Operations.train_navy(self,reserve,false,contacts)
 
 func choose_combat_unit(line, budget: float, counts: Dictionary, opponents: Array, matchups: Dictionary = {}, combat_products: Dictionary = {}) -> String:
 	var best := ""
 	var best_score := -INF
-	var flagship := "APOC" if battle.roster_faction(house_id)=="soviet" else "SREF"
+	var side_faction := battle.roster_faction(house_id)
+	var flagship := "APOC" if side_faction=="soviet" else ("TELE" if side_faction=="yuri" else "SREF")
+	var exp_friendly_yuri: bool = side_faction == "yuri" and BattleRequest.friendly("ally", house_id) and preload("res://scripts/expedition/rules.gd").active()
 	for uid: String in line.buildable:
+		if exp_friendly_yuri and uid in ["YURI", "YURIPR"]: continue
 		if not combat_products.has(uid):
 			var eligible := GameData.ai_product_allowed(uid) and GameData.unit_in_production_catalog(uid)
 			var product: Dictionary = GameData.get_unit(uid) if eligible else {}
@@ -378,7 +385,7 @@ func building_site(data: Dictionary, blocked_site_counts: Variant = null) -> Vec
 			for i in 12:
 				var offset := Vector2.RIGHT.rotated(TAU*i/12.0)*ring*75.0
 				var point: Vector2 = battle.snap_build_pos(base_center+offset)
-				if Tactics.expansion_site_ok(battle,house_id,data,point): return point
+				if Tactics.expansion_site_ok(battle,house_id,data,point,""): return point
 	# Packed bases can have legal cells between radial samples or beside a later building.
 	var region = preload("res://scripts/world/build_range_preview.gd")
 	var zones: Array = region.placement_zones(battle,data,house_id)
@@ -400,6 +407,6 @@ func building_site(data: Dictionary, blocked_site_counts: Variant = null) -> Vec
 		if not limit_reached:
 			for offset in mini(32,sites.size()):
 				var point: Vector2 = Vector2(sites[(start+offset)%sites.size()])*battle.BUILD_GRID
-				if Tactics.expansion_site_ok(battle,house_id,data,point): return point
+				if Tactics.expansion_site_ok(battle,house_id,data,point,""): return point
 		state.site_cursor=(start+32)%sites.size()
 	return Vector2.INF

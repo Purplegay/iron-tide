@@ -240,7 +240,8 @@ func scene_checks() -> void:
 	var indicators = preload("res://scripts/ui/garrison_indicator.gd")
 	check(screen.hud.ability_title.text.begins_with("驻军 5 / 5") and indicators.preview(bunker) == Vector2i(5, 5), "full bunker shows count and five occupied map pips")
 	var portrait: Button = screen.hud.ability_box.get_node_or_null("Occupant%d" % leaving.get_instance_id())
-	check(portrait != null and portrait.icon != null and screen.hud.ability_box.get_child_count() == 5, "one clickable portrait per live occupant")
+	var occ_count := func() -> int: return screen.hud.ability_box.get_children().filter(func(c): return c.name.begins_with("Occupant")).size()
+	check(portrait != null and portrait.icon != null and occ_count.call() == 5, "one clickable portrait per live occupant")
 	if DisplayServer.get_name() != "headless":
 		battle.camera.position = bunker.position
 		battle.camera.zoom = Iso.cam_zoom(1.0)
@@ -254,7 +255,7 @@ func scene_checks() -> void:
 	portrait = screen.hud.ability_box.get_node_or_null("Occupant%d" % leaving.get_instance_id())
 	if is_instance_valid(portrait): portrait.pressed.emit()
 	check(bunker.special.occupants == [garrisoned[0],garrisoned[1],garrisoned[3],garrisoned[4]] and leaving.embarked_in == null and leaving.visible, "clicking third portrait releases exactly that soldier")
-	check(screen.hud.ability_box.get_child_count() == 4 and battle.selected_building == bunker, "remaining four portraits stay on selected bunker")
+	check(occ_count.call() == 4 and battle.selected_building == bunker, "remaining four portraits stay on selected bunker")
 	check(screen.hud.ability_title.text.begins_with("驻军 4 / 5") and indicators.preview(bunker) == Vector2i(4, 5), "single withdrawal updates counter and empty pip")
 	Garrison.withdraw(bunker, leaving)
 	check(bunker.special.occupants.size() == 4, "stale single exit cannot evacuate remaining garrison")

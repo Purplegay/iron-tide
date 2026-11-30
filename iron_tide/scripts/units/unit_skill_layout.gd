@@ -6,13 +6,27 @@ const PRIMARY := {"R3MIRAGE": "allied_ra3_field", "GGI": "ggi_guard", "ENGINEER"
 const SPECIAL := {"E1": "allied_deploy", "GGI": "ggi_deploy", "SPY": "allied_disguise",
 	"CCOMAND": "allied_chrono", "PTROOP": "allied_release", "MGTK": "allied_mirage", "FV": "allied_unload"}
 
+static var _primary_cache: Dictionary = {}
+static var _w_slot_cache: Dictionary = {}
+const _EMPTY_DICT: Dictionary = {}
+
 static func primary_id(id: String) -> String:
-	if id in preload("res://scripts/units/ra3_soviet.gd").LABELS:return "allied_soviet_"+id.to_lower()
-	if id == Ra3Expansion.FUTURE: return Ra3Expansion.BEAM
-	if id == Ra3Expansion.HARBINGER: return Ra3Expansion.TOGGLE
-	if PRIMARY.has(id): return PRIMARY[id]
-	var configured:=str(GameData.skill_defaults.get(id, {}).get("primary", ""))
-	return "" if GameData.is_gacha_skill(configured) else configured
+	var cached = _primary_cache.get(id)
+	if cached != null: return cached
+	var result := ""
+	if id in preload("res://scripts/units/ra3_soviet.gd").LABELS:
+		result = "allied_soviet_" + id.to_lower()
+	elif id == Ra3Expansion.FUTURE:
+		result = Ra3Expansion.BEAM
+	elif id == Ra3Expansion.HARBINGER:
+		result = Ra3Expansion.TOGGLE
+	elif PRIMARY.has(id):
+		result = PRIMARY[id]
+	else:
+		var configured := str(GameData.skill_defaults.get(id, _EMPTY_DICT).get("primary", ""))
+		result = "" if GameData.is_gacha_skill(configured) else configured
+	_primary_cache[id] = result
+	return result
 
 static func without_legacy_primary(id:String,row:Dictionary) -> Dictionary:
 	var primary:=str(GameData.skill_defaults.get(id,{}).get("primary",""))
@@ -74,14 +88,26 @@ static func index(unit, slot: int) -> int:
 			if not BattleRequest.extensions_enabled(): return -1
 			if unit.skills.is_empty():return -1
 			# Q identity and hero ownership are invariant within this synchronous lookup.
-			var primary:=primary_id(unit.unit_id)
-			var hero:bool=unit.special.has("academy_hero")
+			var uid: String = unit.unit_id
+			var primary := primary_id(uid)
+			var hero: bool = unit.special.has("academy_hero")
+			var by_unit = _w_slot_cache.get(uid)
+			if by_unit == null:
+				by_unit = {}
+				_w_slot_cache[uid] = by_unit
+			var need_mask := 2 if hero else 1
 			for i in unit.skills.size():
-				var id:String=unit.skills[i].id
-				if id.is_empty() or id=="ap_deploy" or id==primary:continue
-				var card:=GameData.get_skill(id)
-				if card.get("type","")!="active" or (card.get("hero_only",false) and not hero):continue
-				if preload("res://scripts/rules/skill_scope.gd").compatible(unit.unit_id,card):return i
+				var id: String = unit.skills[i].id
+				if id.is_empty() or id == "ap_deploy" or id == primary: continue
+				var mask = by_unit.get(id)
+				if mask == null:
+					var card := GameData.get_skill(id)
+					var m := 0
+					if card.get("type", "") == "active" and preload("res://scripts/rules/skill_scope.gd").compatible(uid, card):
+						m = 2 if card.get("hero_only", false) else 3
+					by_unit[id] = m
+					mask = m
+				if (int(mask) & need_mask) != 0: return i
 		2: return find(unit, special_id(unit))
 	return -1
 

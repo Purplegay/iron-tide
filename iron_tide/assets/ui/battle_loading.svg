@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
+  <title id="title">钢铁之潮 · 战场加载</title>
+  <desc id="desc">战场加载界面底图。单位、文字和进度由游戏绘制。</desc>
+  <defs>
+    <linearGradient id="base" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#111f2b" />
+      <stop offset="1" stop-color="#050b11" />
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#122634" />
+      <stop offset=".66" stop-color="#293e48" />
+      <stop offset="1" stop-color="#78605c" />
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#2e5965" />
+      <stop offset=".39" stop-color="#14313e" />
+      <stop offset="1" stop-color="#081723" />
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffb582" />
+      <stop offset=".55" stop-color="#f46551" />
+      <stop offset="1" stop-color="#b23536" />
+    </linearGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#07131d" />
+      <stop offset=".35" stop-color="#0a1720" stop-opacity=".96" />
+      <stop offset=".64" stop-color="#0a1720" stop-opacity=".12" />
+      <stop offset="1" stop-color="#0a1720" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="hull" x2=".2" y2="1">
+      <stop stop-color="#587784" />
+      <stop offset=".48" stop-color="#263f4e" />
+      <stop offset="1" stop-color="#101e2b" />
+    </linearGradient>
+    <linearGradient id="metal" x2="0" y2="1">
+      <stop stop-color="#233b4c" />
+      <stop offset=".09" stop-color="#142431" />
+      <stop offset=".89" stop-color="#0a151f" />
+      <stop offset="1" stop-color="#101e2a" />
+    </linearGradient>
+    <linearGradient id="progress">
+      <stop stop-color="#1287ae" />
+      <stop offset=".65" stop-color="#38c8eb" />
+      <stop offset="1" stop-color="#99f0ff" />
+    </linearGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#8dd1de" stroke-opacity=".13" />
+    </pattern>
+    <pattern id="scan" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 .5h8" stroke="#0c2530" stroke-opacity=".18" />
+    </pattern>
+    <pattern id="ticks" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M28 0v28" stroke="#030c14" stroke-width="3" stroke-opacity=".60" />
+    </pattern>
+    <pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="m-4 4 8-8m-6 18L14-2M8 16l8-8" fill="none" stroke="#fd765b" stroke-width="2" stroke-opacity=".5" />
+    </pattern>
+    <clipPath id="scene">
+      <path d="M74 105h1772l30 30v527l-32 32H74l-30-30V135Z" />
+    </clipPath>
+    <clipPath id="sun-clip">
+      <circle cx="1480" cy="366" r="172" />
+    </clipPath>
+    <g id="cross">
+      <path d="M-7 0H7M0-7V7" fill="none" stroke="currentColor" />
+    </g>
+    <g id="bolt">
+      <circle r="5" fill="#0a141d" stroke="#526773" />
+      <path d="m-2 2 4-4" stroke="#71858c" />
+    </g>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#base)" />
+  <path d="M30 52 52 30h1816l22 22v976l-22 22H52l-22-22Z" fill="none" stroke="#324752" stroke-width="2" />
+  <path d="M30 140V52l22-22h151m1687 910v88l-22 22h-151" fill="none" stroke="#688392" stroke-width="3" />
+  <path d="M48 66h154m1516 940h154" fill="none" stroke="#132632" stroke-width="10" />
+  <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+    <g id="header">
+      <path d="M54 54h13v28H54z" fill="#ee6a51" />
+      <path d="M73 54h6v28h-6z" fill="#6d3433" />
+      <path d="M537 67h1026" stroke="#334955" />
+      <path d="M537 67h64" stroke="#5d8391" />
+      <circle cx="1634" cy="67" r="5" fill="#69d9e7" />
+    </g>
+    <g id="hero-art" clip-path="url(#scene)">
+      <path d="M44 105h1832v589H44z" fill="url(#sky)" />
+      <circle cx="1480" cy="366" r="172" fill="url(#sun)" />
+      <g clip-path="url(#sun-clip)" fill="#282f3a" opacity=".36">
+        <path d="M1300 342h370v3h-370zm0 45h370v6h-370zm0 23h370v8h-370zm0 22h370v10h-370zm0 20h370v14h-370zm0 25h370v15h-370z" />
+      </g>
+      <path d="M881 440h227l55-7 71 7h529m-491-169h184m149 0h266m-670 25h473m35 0h103" fill="none" stroke="#d69882" stroke-opacity=".27" />
+      <path d="m692 488 118-37 69 1 79-42 61 27 54-9 92 35 46-2 77 27 90 9-686 24Zm889 10 82-46 46-6 47-24 36 8 35-20 79 31v71Z" fill="#203a45" />
+      <path d="M44 490h1832v204H44z" fill="url(#sea)" />
+      <path d="M941 491h891M1207 507h253m57 1h244m-473 19h126m109 0h130m-208 17h225m-317 27h181m-124 24h283" stroke="#d99176" stroke-opacity=".37" stroke-width="2" fill="none" />
+      <path d="m1473 490 28 0 61 160h-229z" fill="#f9805b" opacity=".055" />
+      <path d="M785 559h165m-44 21h337m-219 36h318m-555 32h552m194-87h307m-189 24h178m-149 30h111m-290 44h382" fill="none" stroke="#6ea1a8" stroke-opacity=".37" stroke-width="2" />
+      <path d="M44 105h1832v589H44z" fill="url(#grid)" />
+      <g fill="none" stroke="#93cfda" stroke-opacity=".33">
+        <circle cx="1480" cy="366" r="215" stroke-dasharray="2 8" />
+        <path d="M1279 290a215 215 0 0 1 132-128m193 378a215 215 0 0 0 89-142M1480 139v36m215 191h27m-467 0h-31m256 201v23" />
+        <path d="M1120 317h20v-20m438 302v21h-21m217-383v-21h-21M1065 450h37l50 49h77" />
+      </g>
+      <path d="M44 105h1832v589H44z" fill="url(#shade)" />
+      <path d="M44 105h1832v589H44z" fill="url(#scan)" />
+      <g id="brand">
+        <g transform="translate(111 169)">
+          <path d="M38 0 71 13v31c0 14-17 24-33 31C22 68 5 58 5 44V13Z" fill="#142e3e" stroke="#91aeb9" stroke-width="2" />
+          <path d="m38 5 28 11" stroke="#ef6a52" stroke-width="3" />
+          <path d="M36 14h4v13h7v4H29v-4h7Zm-8 21h20l3 7 11 2-8 11-16 7-16-7-8-11 11-2Z" fill="#d7e5e7" />
+          <path d="M15 59q7-4 15 0t16 0 15 0" fill="none" stroke="#55cbdc" stroke-width="3" />
+        </g>
+        <path d="M112 274h390l18 18h122" fill="none" stroke="#436473" />
+        <path d="M112 274h80" stroke="#f17258" stroke-width="3" />
+        <path d="M112 538h561l20-20h48" fill="none" stroke="#395561" />
+        <path d="M112 538h208" stroke="#5cc9de" stroke-width="2" />
+      </g>
+      <g id="viewfinder" color="#8ed4df">
+        <path d="M1720 151h98v63m-98 430h98v-62M80 205v-54h49m-49 440v53h49" fill="none" stroke="#6d9cab" stroke-width="2" />
+        <use href="#cross" x="1789" y="194" />
+        <use href="#cross" x="980" y="638" />
+      </g>
+    </g>
+    <path d="M74 105h1772l30 30v527l-32 32H74l-30-30V135Z" fill="none" stroke="#59727e" stroke-width="2" />
+    <path d="M44 177v-42l30-30h120m1541 589h109l32-32v-49" fill="none" stroke="#9eb5bb" stroke-width="3" />
+    <g id="loading-panel">
+      <path d="M66 724h1788l22 22v205l-22 22H66l-22-22V746Z" fill="url(#metal)" stroke="#536b79" stroke-width="2" />
+      <path d="M70 733h1780l17 17v197l-17 17H70l-17-17V750Z" fill="none" stroke="#324753" />
+      <use href="#bolt" x="67" y="749" />
+      <use href="#bolt" x="1853" y="749" />
+      <use href="#bolt" x="67" y="948" />
+      <use href="#bolt" x="1853" y="948" />
+      <path d="M84 724h283l-14 13H84Z" fill="#f17356" />
+      <path d="M377 724h132l-14 13H363Z" fill="url(#hatch)" />
+      <path d="M1298 756v184m8-184v184" stroke="#344c5b" />
+      <path d="M1298 756v49" stroke="#6bb3bd" stroke-width="2" />
+      <path d="M107 908h1138" stroke="#2c404e" stroke-dasharray="1 27" stroke-width="6" />
+    </g>
+    <g id="footer" font-family="Consolas, monospace" font-size="15" letter-spacing="2.4" fill="#829ca9">
+      <path d="M74 1004h15m8 0h5m8 0h5" stroke="#e1725e" stroke-width="3" />
+      <path d="M378 1004h1229" stroke="#324754" stroke-dasharray="2 6" />
+    </g>
+  </g>
+</svg>

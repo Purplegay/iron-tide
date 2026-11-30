@@ -203,9 +203,18 @@ static func wave_units(stage:int,elite:bool,tactic:String,convoy_raid:=false) ->
 	if tactic=="armor_column":roster.append("HTNK")
 	return roster
 
+static func preview_wave_units(stage:int,route:Dictionary,wave_index:int=0) -> Array[String]:
+	var elite:bool=route.get("elite",false)
+	var tactic:String=str(route.get("elite_tactic",""))
+	var task_kind:String=str(route.get("task",""))
+	if task_kind=="defend":
+		return defense_wave(stage,wave_index+1,elite,tactic)
+	var convoy_wave:bool=task_kind=="escort" and wave_index==0
+	return wave_units(stage,elite,"" if convoy_wave else tactic,convoy_wave)
+
 static func wave_intel(stage:int,route:Dictionary) -> String:
 	var counts:Dictionary={}
-	for id in wave_units(stage,route.get("elite",false),route.get("elite_tactic",""),route.task=="escort"):
+	for id in preview_wave_units(stage,route,0):
 		counts[id]=int(counts.get(id,0))+1
 	var parts:PackedStringArray=[]
 	for id:String in counts:parts.append("%s ×%d"%[GameData.get_unit(id).name,counts[id]])

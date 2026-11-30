@@ -1,0 +1,1083 @@
+{
+  "source": "expandmd01.mix > 0x8218f9f4",
+  "sha256": "3d341ef8a13a4b5ab24af2eef48ac94931ac2bb87d950fe3330a07e2d25672ef",
+  "units": {
+    "ADOG": {
+      "speed": 8,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "AEGIS": {
+      "speed": 4,
+      "locomotor": "ship",
+      "type": "float"
+    },
+    "ALL": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "AMBU": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "AMCV": {
+      "speed": 4,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "APOC": {
+      "speed": 4,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "ARND": {
+      "speed": 6,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "ASW": {
+      "speed": 12,
+      "locomotor": "winged",
+      "type": "winged"
+    },
+    "BCAB": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "BEAG": {
+      "speed": 14,
+      "locomotor": "winged",
+      "type": "winged"
+    },
+    "BFRT": {
+      "speed": 4,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "BORIS": {
+      "speed": 5,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "BPLN": {
+      "speed": 16,
+      "locomotor": "winged",
+      "type": "winged"
+    },
+    "BRUTE": {
+      "speed": 6,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "BSUB": {
+      "speed": 5,
+      "locomotor": "ship",
+      "type": "float"
+    },
+    "BUS": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "CAML": {
+      "speed": 6,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CAOS": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "CAR": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "CARGOPLANE": {
+      "speed": 15,
+      "locomotor": "winged",
+      "type": "winged"
+    },
+    "CARRIER": {
+      "speed": 4,
+      "locomotor": "ship",
+      "type": "float"
+    },
+    "CBLC": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "CCOMAND": {
+      "speed": 5,
+      "locomotor": "chrono",
+      "type": "foot"
+    },
+    "CDEST": {
+      "speed": 6,
+      "locomotor": "ship",
+      "type": "float"
+    },
+    "CIV1": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CIV2": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CIV3": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CIVA": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CIVAN": {
+      "speed": 6,
+      "locomotor": "chrono",
+      "type": "foot"
+    },
+    "CIVB": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CIVBBP": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CIVBF": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CIVBFM": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CIVBTM": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CIVC": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CIVP": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "CIVSF": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CIVSFM": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CIVSTM": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CLEG": {
+      "speed": 5,
+      "locomotor": "chrono",
+      "type": "foot"
+    },
+    "CLNT": {
+      "speed": 6,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CMIN": {
+      "speed": 4,
+      "locomotor": "chrono",
+      "type": "track"
+    },
+    "CMISL": {
+      "speed": 20,
+      "locomotor": "missile",
+      "type": "winged"
+    },
+    "CMON": {
+      "speed": 4,
+      "locomotor": "chrono",
+      "type": "track"
+    },
+    "CONA": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "COP": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "COW": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "CRUISE": {
+      "speed": 4,
+      "locomotor": "ship",
+      "type": "float"
+    },
+    "CTECH": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "DDBX": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "DESO": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "DEST": {
+      "speed": 6,
+      "locomotor": "ship",
+      "type": "float"
+    },
+    "DISK": {
+      "speed": 15,
+      "locomotor": "jumpjet",
+      "type": "hover",
+      "jump_speed": 16,
+      "jump_accel": 10
+    },
+    "DLPH": {
+      "speed": 8,
+      "locomotor": "ship",
+      "type": "float"
+    },
+    "DMISL": {
+      "speed": 18,
+      "locomotor": "missile",
+      "type": "winged"
+    },
+    "DNOA": {
+      "speed": 8,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "DNOB": {
+      "speed": 8,
+      "locomotor": "foot",
+      "type": "float"
+    },
+    "DOG": {
+      "speed": 8,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "DOLY": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "DRED": {
+      "speed": 4,
+      "locomotor": "ship",
+      "type": "float"
+    },
+    "DRON": {
+      "speed": 10,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "DTRUCK": {
+      "speed": 5,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "E1": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "E2": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "EINS": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "ENGINEER": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "EUROC": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "FLAKT": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "FTRK": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "FV": {
+      "speed": 10,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "GGI": {
+      "speed": 3,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "GHOST": {
+      "speed": 5,
+      "locomotor": "foot",
+      "type": "amphibious"
+    },
+    "HARV": {
+      "speed": 4,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "HIND": {
+      "speed": 15,
+      "locomotor": "jumpjet",
+      "type": "hover",
+      "jump_speed": 40,
+      "jump_accel": 12
+    },
+    "HORNET": {
+      "speed": 12,
+      "locomotor": "winged",
+      "type": "winged"
+    },
+    "HORV": {
+      "speed": 4,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "HOWI": {
+      "speed": 5,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "HTK": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "HTNK": {
+      "speed": 6,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "HYD": {
+      "speed": 8,
+      "locomotor": "ship",
+      "type": "float"
+    },
+    "INIT": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "IVAN": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "JEEP": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "JOSH": {
+      "speed": 6,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "JUMPJET": {
+      "speed": 9,
+      "locomotor": "jumpjet",
+      "type": "hover",
+      "jump_speed": 30,
+      "jump_accel": 10
+    },
+    "LCRF": {
+      "speed": 6,
+      "locomotor": "hover",
+      "type": "hover"
+    },
+    "LIMO": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "LTNK": {
+      "speed": 7,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "LUNR": {
+      "speed": 9,
+      "locomotor": "jumpjet",
+      "type": "hover",
+      "jump_speed": 30,
+      "jump_accel": 10
+    },
+    "MGTK": {
+      "speed": 7,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "MIND": {
+      "speed": 4,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "MTNK": {
+      "speed": 7,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "MUMY": {
+      "speed": 3,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "ORCA": {
+      "speed": 14,
+      "locomotor": "winged",
+      "type": "winged"
+    },
+    "PCV": {
+      "speed": 4,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "PDPLANE": {
+      "speed": 15,
+      "locomotor": "winged",
+      "type": "winged"
+    },
+    "PENTGEN": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "PICK": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "POLARB": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "PRES": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "PROPA": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "PTROOP": {
+      "speed": 5,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "PTRUCK": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "RMNV": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "ROBO": {
+      "speed": 10,
+      "locomotor": "hover",
+      "type": "hover"
+    },
+    "SAPC": {
+      "speed": 6,
+      "locomotor": "hover",
+      "type": "hover"
+    },
+    "SCHD": {
+      "speed": 12,
+      "locomotor": "jumpjet",
+      "type": "hover",
+      "jump_speed": 30,
+      "jump_accel": 12
+    },
+    "SCHP": {
+      "speed": 12,
+      "locomotor": "jumpjet",
+      "type": "hover",
+      "jump_speed": 30,
+      "jump_accel": 12
+    },
+    "SENGINEER": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "SHAD": {
+      "speed": 14,
+      "locomotor": "jumpjet",
+      "type": "hover",
+      "jump_speed": 30,
+      "jump_accel": 12
+    },
+    "SHK": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "SLAV": {
+      "speed": 3,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "SMCV": {
+      "speed": 4,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "SMIN": {
+      "speed": 3,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "SMON": {
+      "speed": 4,
+      "locomotor": "chrono",
+      "type": "track"
+    },
+    "SNIPE": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "SPY": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "SPYP": {
+      "speed": 15,
+      "locomotor": "winged",
+      "type": "winged"
+    },
+    "SQD": {
+      "speed": 8,
+      "locomotor": "ship",
+      "type": "float"
+    },
+    "SREF": {
+      "speed": 4,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "SSRV": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "STANG": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "STLN": {
+      "speed": 6,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "SUB": {
+      "speed": 4,
+      "locomotor": "ship",
+      "type": "float"
+    },
+    "SUVB": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "SUVW": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "TANY": {
+      "speed": 6,
+      "locomotor": "foot",
+      "type": "amphibious"
+    },
+    "TAXI": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "TELE": {
+      "speed": 5,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "TERROR": {
+      "speed": 6,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "TNKD": {
+      "speed": 5,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "TRUCKA": {
+      "speed": 4,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "TRUCKB": {
+      "speed": 4,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "TTNK": {
+      "speed": 6,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "TUG": {
+      "speed": 4,
+      "locomotor": "ship",
+      "type": "float"
+    },
+    "UTNK": {
+      "speed": 6,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "V3": {
+      "speed": 4,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "V3ROCKET": {
+      "speed": 15,
+      "locomotor": "missile",
+      "type": "winged"
+    },
+    "VIRUS": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "VLAD": {
+      "speed": 8,
+      "locomotor": "ship",
+      "type": "float"
+    },
+    "VLADIMIR": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "WEEDGUY": {
+      "speed": 6,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "WINI": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "WWLF": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "XCOMET": {
+      "speed": 4,
+      "locomotor": "drive",
+      "type": "track"
+    },
+    "YADOG": {
+      "speed": 8,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "YCAB": {
+      "speed": 8,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "YDOG": {
+      "speed": 8,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "YENGINEER": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "YHVR": {
+      "speed": 6,
+      "locomotor": "hover",
+      "type": "hover"
+    },
+    "YTNK": {
+      "speed": 6,
+      "locomotor": "drive",
+      "type": "wheel"
+    },
+    "YURI": {
+      "speed": 4,
+      "locomotor": "foot",
+      "type": "foot"
+    },
+    "YURIPR": {
+      "speed": 6,
+      "locomotor": "foot",
+      "type": "amphibious"
+    },
+    "ZEP": {
+      "speed": 5,
+      "locomotor": "jumpjet",
+      "type": "hover",
+      "jump_speed": 5,
+      "jump_accel": 10
+    }
+  },
+  "terrain": {
+    "clear": {
+      "foot": 1,
+      "track": 1,
+      "wheel": 1,
+      "float": 0,
+      "hover": 0.5,
+      "amphibious": 0.8,
+      "floatbeach": 0
+    },
+    "road": {
+      "foot": 1,
+      "track": 1,
+      "wheel": 1,
+      "hover": 0.75,
+      "float": 0,
+      "floatbeach": 0,
+      "amphibious": 1
+    },
+    "rough": {
+      "foot": 1,
+      "track": 1,
+      "wheel": 1,
+      "float": 0,
+      "hover": 0.5,
+      "amphibious": 0.8,
+      "floatbeach": 0
+    },
+    "water": {
+      "foot": 0,
+      "track": 0,
+      "wheel": 0,
+      "hover": 1,
+      "float": 1,
+      "floatbeach": 1,
+      "amphibious": 1
+    },
+    "beach": {
+      "foot": 0,
+      "track": 0,
+      "wheel": 0,
+      "float": 0,
+      "floatbeach": 1,
+      "hover": 0.75,
+      "amphibious": 0.6
+    },
+    "railroad": {
+      "foot": 0.9,
+      "track": 1,
+      "wheel": 0.5,
+      "float": 0,
+      "floatbeach": 0,
+      "hover": 1,
+      "amphibious": 0.5
+    },
+    "rock": {
+      "foot": 0,
+      "track": 0,
+      "wheel": 0,
+      "float": 0,
+      "floatbeach": 0,
+      "hover": 0,
+      "amphibious": 0
+    },
+    "ice": {
+      "foot": 0.5,
+      "track": 0.8,
+      "wheel": 0.5,
+      "float": 0,
+      "floatbeach": 0,
+      "hover": 1,
+      "amphibious": 0.5
+    },
+    "weeds": {
+      "foot": 0.5,
+      "track": 0.7,
+      "wheel": 0.5,
+      "float": 0,
+      "floatbeach": 0,
+      "hover": 1,
+      "amphibious": 0.5
+    },
+    "tiberium": {
+      "foot": 0.9,
+      "track": 0.7,
+      "wheel": 0.5,
+      "float": 0,
+      "floatbeach": 0,
+      "hover": 0.5,
+      "amphibious": 0.5
+    },
+    "wall": {
+      "foot": 0,
+      "track": 0,
+      "wheel": 0,
+      "float": 0,
+      "floatbeach": 0,
+      "hover": 0,
+      "amphibious": 0
+    },
+    "tunnel": {
+      "foot": 1,
+      "track": 1,
+      "wheel": 1,
+      "float": 0,
+      "floatbeach": 0,
+      "hover": 1,
+      "amphibious": 1
+    }
+  },
+  "map_sources": {
+    "yr_all01umd": {
+      "source": "mapsmd03.mix > 0x3a6f0ac2",
+      "sha256": "dee38769f2247a85908705486c175ef14a4cf90437899defe7c8b4c0d1c51fb0"
+    },
+    "yr_all02umd": {
+      "source": "mapsmd03.mix > 0xb4e00d21",
+      "sha256": "168ed42024991b6c2af4de0e5a667e9c2bf15767741efe99dac975721460b303"
+    },
+    "yr_all07smd": {
+      "source": "mapsmd03.mix > 0x9fd0367f",
+      "sha256": "0ec687c320382e4c02cf66eec0153b713e56c4449fab7d29b5a19b61bf10e4f3"
+    },
+    "yr_amazon": {
+      "source": "amazon.mmx > 0x9ddf6fbe",
+      "sha256": "b91babfd0553683ec648be159cb7de0c6df264319f269f728ae522d7f44fb7a8"
+    },
+    "yr_arena": {
+      "source": "Arena.mmx > 0x29fdcca8",
+      "sha256": "ee0507b9900599449758008394a13b1ef51ef6b9a9cd50be7b321a54c8752e27"
+    },
+    "yr_bayopigs": {
+      "source": "BayOPigs.mmx > 0xa79cedf6",
+      "sha256": "0e9cb5f161facf1fcd4a003ada2512647307b6c09f4c47de403be22272475f15"
+    },
+    "yr_crctbrd": {
+      "source": "CrctBrd.yro > 0x4897e4bb",
+      "sha256": "af962c8c37ccae65a364a949ba85aba9f71de1f8a5f30eb44cfe712b2c38b630"
+    },
+    "yr_deepfrze": {
+      "source": "DeepFrze.yro > 0x397654ad",
+      "sha256": "73060dee7adf94411fc27aa8e20c8d5fa653b59d3cac8534eef3cd087cac1f4b"
+    },
+    "yr_dryheat": {
+      "source": "multimd.mix > 0x195220a1",
+      "sha256": "2c922ac63feecfbab9266025fc1dd116f8baa9a142b696e8c5fecd1e412808ea"
+    },
+    "yr_dunepatr": {
+      "source": "multimd.mix > 0x8d1ff8b2",
+      "sha256": "c60aee4317c1fcea1a9c3c750f2ca859fbe2ad13760cf14392907d4d4558524d"
+    },
+    "yr_dustbowl": {
+      "source": "Dustbowl.mmx > 0xd311b29e",
+      "sha256": "3146e0a1ec1f7cb65b8cde29f6ec8871856815ee293ce16f180bafcf7d675d23"
+    },
+    "yr_fourcorners": {
+      "source": "multimd.mix > 0x76edf97a",
+      "sha256": "233d884456bdc8da1a1ed4f941c214e6ee006ebdea35bb2ca8662f18490603b6"
+    },
+    "yr_grinder": {
+      "source": "Grinder.mmx > 0xd4c4cda3",
+      "sha256": "0857085b6874f54b0af7891794f50a1d5713454cdc6bccc921142e19051d9bba"
+    },
+    "yr_groundze": {
+      "source": "multimd.mix > 0x437b30d2",
+      "sha256": "204556d9d760c08eaaa0bb1b6ed7de5f50417cd21844fd0db8a2bc6d24973218"
+    },
+    "yr_hailmary": {
+      "source": "HailMary.mmx > 0x9e7259ae",
+      "sha256": "cfdfa94ddecf7328bf8898ed23f22a3ee9c12e7a54d48faa0fc26c538a6911bb"
+    },
+    "yr_hidvally": {
+      "source": "multimd.mix > 0xe705ecd0",
+      "sha256": "2f7f9ec92afb8fba3a996ca2699b7e204dc1e8283abe8cb6383dd1669f8704d6"
+    },
+    "yr_highexpr": {
+      "source": "HighExpR.yro > 0x7c2f8be6",
+      "sha256": "4bd47d058f8cc870078b2e5190887829a72348dd1f923b5a545482b5682a9640"
+    },
+    "yr_hills": {
+      "source": "Hills.mmx > 0xd5fe80ac",
+      "sha256": "780d5d6e6d3c81ac0d510a5df326848dd426b3d840ac290114f44faf8eab9e9e"
+    },
+    "yr_ice_age": {
+      "source": "Ice_Age.yro > 0x32a69e64",
+      "sha256": "367578ab6f0766d1e637fa2ccbb768af5ec4b76a4c6fde8dbcf8c7c32eee3b4a"
+    },
+    "yr_irvineca": {
+      "source": "IrvineCa.yro > 0x4c2b06ac",
+      "sha256": "7198e34cee5621885ca1285a21f7623983bd9c9d96f5ba23d25390c61f108936"
+    },
+    "yr_isleland": {
+      "source": "IsleLand.yro > 0x99098499",
+      "sha256": "9f81e5a1077e20d8561f4394a6ab1ce90e819c03ec1b3cdf5c0c252513c1e0dd"
+    },
+    "yr_lostlake": {
+      "source": "Lostlake.mmx > 0xa5f591d1",
+      "sha256": "4dc1a34301d2d877d9d856bf62692ec5bfef92d8050f8f7274a8dcab81bb501b"
+    },
+    "yr_mojosprt": {
+      "source": "MojoSprt.yro > 0xd615f2ac",
+      "sha256": "2e3d09bade52b5e726ba623aa0c2e7ef896bfaf55901c433dff5f695aafe1716"
+    },
+    "yr_monsterm": {
+      "source": "MonsterM.yro > 0xc7d9ac30",
+      "sha256": "3b8cb7a81232f679058d0f14dd4c5b709d02d256d8a4bacbedd4c27cac325641"
+    },
+    "yr_moonpatr": {
+      "source": "MoonPatr.yro > 0x3178ab8f",
+      "sha256": "aaef5e6f2efb262c646b9801f0ecb50ddf32784a8c7cec0576364a7c919fe245"
+    },
+    "yr_newhghts": {
+      "source": "NewHghts.mmx > 0x3daccd3c",
+      "sha256": "2d8642934cfa2e4bf327d90db80f9cc3f78b10becf3e5937ab283f4c3923be28"
+    },
+    "yr_oceansid": {
+      "source": "Oceansid.mmx > 0xd65a2556",
+      "sha256": "16b43bee8f59ab9a92aaa71b7cf31434bc2d0111bf4302b04dfc6787aa3db609"
+    },
+    "yr_pacific": {
+      "source": "Pacific.mmx > 0xa51c2a2d",
+      "sha256": "d0098ce710244210f0d9da41972c3fe4351dbccb266869e3c115ce19dc0eb37e"
+    },
+    "yr_potomac": {
+      "source": "Potomac.mmx > 0x2f87b001",
+      "sha256": "35674581fce5f390b61d756aba55f86d7a6572d24e4f99548a12ac0272ef73e1"
+    },
+    "yr_riverram": {
+      "source": "RiverRam.yro > 0x5b1735eb",
+      "sha256": "62743584bb781bf12ec5b2582dc18845bcf5ce09e6ab2fca8083dc43d6eccb80"
+    },
+    "yr_seaofiso": {
+      "source": "SeaofIso.mmx > 0x3302fc59",
+      "sha256": "e57554181d7f6f1b786cd9cbecf4dd9e7ddcba24fabca05eb56c9e90d3108644"
+    },
+    "yr_shrapnel": {
+      "source": "Shrapnel.mmx > 0x1191cd53",
+      "sha256": "98f296a4d8630f6a111ed51437982dd54ea831ede23906b16397f2b924cab70b"
+    },
+    "yr_sov01": {
+      "source": "mapsmd03.mix > 0x73220e81",
+      "sha256": "498b989a4b6f579dee0904a77f1fabf982c14786db21a46c41900fc8344ec72b"
+    },
+    "yr_sov07": {
+      "source": "mapsmd03.mix > 0x133a0cb2",
+      "sha256": "eacf89952cb6e8eacd762f97895a062e0b6bfa16c8f916b901c1e667def266d4"
+    },
+    "yr_tourofegypt": {
+      "source": "multimd.mix > 0xa172b8bc",
+      "sha256": "933a637e1030ad1b1c114f512f68b8b27c5e1f407d726a35a0611b1773a36295"
+    },
+    "yr_transylv": {
+      "source": "Transylv.yro > 0x1bd936e1",
+      "sha256": "e4a7e8f86b564ea433e2aefcf502e2a819772c6cd7b5df78a40595b7967d06ea"
+    },
+    "yr_tsunami": {
+      "source": "Tsunami.mmx > 0x4140fe52",
+      "sha256": "ae08357b983be46154368d488fb9290724190dd45c21b87d39f5350c54a1cda9"
+    },
+    "yr_unrepent": {
+      "source": "Unrepent.yro > 0x73a58b86",
+      "sha256": "6bf7f9e0a90c606b9d6c8c29e12abae1921224b210db8fce47edf5fd5c385177"
+    },
+    "yr_valley": {
+      "source": "Valley.mmx > 0x357972ae",
+      "sha256": "6c400db9edf2593a0331b315306d8987072264f10b9b8a5d76ce472fd2d008cc"
+    }
+  },
+  "map_profiles": {
+    "yr_all01umd": {
+      "CBLC": {
+        "speed": 4,
+        "locomotor": "drive",
+        "type": "wheel"
+      }
+    },
+    "yr_all02umd": {
+      "CIVA": {
+        "speed": 5,
+        "locomotor": "foot",
+        "type": "foot"
+      }
+    },
+    "yr_sov01": {
+      "CBLC": {
+        "speed": 3,
+        "locomotor": "drive",
+        "type": "wheel"
+      }
+    }
+  }
+}

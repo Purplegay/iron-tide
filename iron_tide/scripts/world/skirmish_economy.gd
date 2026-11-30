@@ -24,6 +24,8 @@ static func known_ore(ai) -> Array:
 		and not n.is_empty() and world.position_explored_by(ai.house_id, n.global_position))
 
 static func desired_miners(ai) -> int:
+	if ai.enemy_base == "yuri":
+		return 1 if ai.difficulty == 0 else 2
 	var slots := refineries(ai).size() * 2
 	return mini(2, slots) if ai.difficulty == 0 else slots
 

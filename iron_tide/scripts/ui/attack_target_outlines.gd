@@ -18,20 +18,43 @@ func refresh(world) -> void:
 	var changed_view := scale != view_scale
 	view_scale = scale
 	if not world.ended:
-		for actors: Array in [world.units,world.buildings]:
-			for actor in actors:
-				if not is_instance_valid(actor) or not BattleRequest.friendly("ally",actor.side): continue
-				if not world.actor_alive(actor): continue
-				# A live friendly actor passes visibility unless carried by another actor.
-				if not (actor is Unit and actor.embarked_in != null):
-					var friend = visual_actor(actor)
-					if is_instance_valid(friend): friends[friend] = true
-				if actor.side!="ally": continue
-				if actor is Building and not actor.is_operational(): continue
-				var target = actor.attack_target
-				if not world.actor_alive(target) or not (target is Unit or target is Building) or not world.actor_visible_to("ally",target): continue
-				# Support orders use their own UI. A force-fire order can still mark a friend.
-				if actor.weapon.is_empty() or float(actor.weapon.get("damage",0))<=0.0: continue
+		var teams: Dictionary = BattleRequest.house_teams
+		var ally_team = teams.get("ally")
+		var friendly_sides: Dictionary = {"ally": true}
+		var has_allied_ai := false
+		if ally_team != null:
+			for side_name in teams:
+				if side_name != "ally" and teams[side_name] == ally_team:
+					friendly_sides[side_name] = true
+					has_allied_ai = true
+		for entry in world.units:
+			if not is_instance_valid(entry): continue
+			var u: Unit = entry
+			var uside: String = u.side
+			if uside != "ally" and (not has_allied_ai or not friendly_sides.has(uside)): continue
+			if u.is_queued_for_deletion() or u.hp <= 0.0 or u._dead: continue
+			# A live friendly actor passes visibility unless carried by another actor.
+			if u.embarked_in == null:
+				friends[u] = true
+			if uside != "ally": continue
+			var target = u.attack_target
+			if target == null or not world.actor_alive(target) or not (target is Unit or target is Building) or not world.actor_visible_to("ally", target): continue
+			# Support orders use their own UI. A force-fire order can still mark a friend.
+			if u.weapon.is_empty() or float(u.weapon.get("damage", 0)) <= 0.0: continue
+			var visual = visual_actor(target)
+			if is_instance_valid(visual): current[visual] = true
+		for fside in friendly_sides:
+			for entry in world._buildings_for_side(str(fside)):
+				if not is_instance_valid(entry): continue
+				var b: Building = entry
+				if b.side != fside or b.is_queued_for_deletion() or b.hp <= 0.0 or b._dead: continue
+				var friend = b.get_node_or_null("ReaperMount") if b.building_id == "R3REAPERTURRET" else b
+				if is_instance_valid(friend): friends[friend] = true
+				if fside != "ally": continue
+				if not b.is_operational(): continue
+				var target = b.attack_target
+				if target == null or not world.actor_alive(target) or not (target is Unit or target is Building) or not world.actor_visible_to("ally", target): continue
+				if b.weapon.is_empty() or float(b.weapon.get("damage", 0)) <= 0.0: continue
 				var visual = visual_actor(target)
 				if is_instance_valid(visual): current[visual] = true
 	_sync_marks(marked,current,Outline.ATTACK_META,changed_view)

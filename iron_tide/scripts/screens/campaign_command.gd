@@ -219,7 +219,7 @@ func faction_emblems() -> void:
 		var animation := emblem.create_tween().set_loops()
 		animation.tween_method(func(value:int): emblem.frame=value, 0, 7, 0.8)
 		var entry := button(row[2], 860, row[3], 277, 56, choose_faction.bind(id), PANEL, MINT if id=="allied" else MUTED, LINE)
-		entry.mouse_entered.connect(Ra2Sfx.play.bind("CampaignFactionHover"))
+		entry.mouse_entered.connect(Ra2Sfx.play_interface.bind("CampaignFactionHover"))
 		var hit := Button.new()
 		hit.flat = true
 		hit.position = emblem.position
@@ -228,7 +228,7 @@ func faction_emblems() -> void:
 		hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		hit.tooltip_text = row[2]
 		board.add_child(hit)
-		hit.mouse_entered.connect(Ra2Sfx.play.bind("CampaignFactionHover"))
+		hit.mouse_entered.connect(Ra2Sfx.play_interface.bind("CampaignFactionHover"))
 		hit.pressed.connect(choose_faction.bind(id))
 
 func badge(id:String,x:int,y:int) -> void:
@@ -274,7 +274,7 @@ func set_difficulty(index:int) -> void:
 
 func choose_faction(id:String) -> void:
 	var voices := {"allied":"AlliedCampaignSelect", "soviet":"SovietCampaignSelect", "original":"BootCampSelect"}
-	if voices.has(id): Ra2Sfx.play(voices[id])
+	if voices.has(id): Ra2Sfx.play_interface(voices[id])
 	faction=id
 	for item in GameData.missions:
 		if item.get("campaign_group","original")==id:
@@ -289,4 +289,4 @@ func select_mission(item:Dictionary) -> void:
 
 func launch() -> void:
 	BattleRequest.configure_mission(mission.id,{"campaign_growth":carry,"country":"苏俄" if faction=="soviet" else "美国","difficulty":difficulty})
-	get_tree().change_scene_to_file("res://scenes/battle.tscn")
+	load("res://scripts/ui/battle_loading.gd").open(get_tree())

@@ -277,8 +277,8 @@ func run() -> void:
 	hud._refresh_timer()
 	expect(not hud.log_panel.visible and hud.wave_label.text.contains("矿石精炼场"), "情报收起时左上仍提示先造精炼场")
 	var construction_marks: Array = world.CampaignMarks.marks(world,false)
-	var construction_radar: Array = hud.minimap.objective_marks()
-	expect(construction_marks.any(func(m):return m.actor==yard and m.color==world.CampaignMarks.GOLD and m.get("keep_over_building",false) and m.title.contains("精炼场")) and construction_radar.any(func(m):return m.actor==yard), "建造黄标在战场、雷达都指向火地岛建造场")
+	expect(hud.minimap.campaign_radar_offline() and hud.minimap.objective_marks().is_empty(), "原图 FreeRadar=no：建成雷达前小地图离线")
+	expect(construction_marks.any(func(m):return m.actor==yard and m.color==world.CampaignMarks.GOLD and m.get("keep_over_building",false) and m.title.contains("精炼场")), "建造黄标在战场指向火地岛建造场")
 	if not construction_marks.is_empty():
 		var p: Vector2 = world.CampaignMarks.screen_point(world.campaign_mark_overlay,world,construction_marks[0])
 		var foot: Vector2 = world.get_canvas_transform()*yard.global_position
@@ -312,6 +312,13 @@ func run() -> void:
 		world.armed_build = id
 		world._try_place_building(spot)
 		expect(id in world.owned_building_ids("ally"), "真实放置入口落地：" + id)
+	# Repair captured Tierra del Fuego power plants and finish radar buildup so the newly built radar is powered under retail FreeRadar=no.
+	for b in world.buildings:
+		if world.actor_alive(b) and b.side == "ally":
+			if b.building_id == "NAPOWR": b.hp = b.max_hp
+			if b.building_id == "NARADR": b._buildup_play = -1.0
+	world._update_power()
+	expect(not hud.minimap.campaign_radar_offline(), "雷达建成且供电正常后小地图恢复在线")
 	if "--parallel-construction" in OS.get_cmdline_user_args():
 		# Use the real mission and HUD, without depending on later unrelated trigger actions.
 		world.funds = 20000.0

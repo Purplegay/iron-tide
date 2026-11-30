@@ -250,9 +250,11 @@ func _physics_process(delta: float) -> void:
 	for i in steps:
 		if is_queued_for_deletion() or _detonated: break
 		if splinters.has("expansion_torpedo") or splinters.has("expansion_fork"):preload("res://scripts/units/expansion_2_submarine.gd").travel(self)
-		_advance_projectile(step)
+		# Torpedo travel only updates contact and traveled distance. This caller
+		# already checked deletion; independent simulation callers still recheck.
+		_advance_projectile(step, true)
 
-func _advance_projectile(delta: float) -> void:
+func _advance_projectile(delta: float, live_checked := false) -> void:
 	if splinters.has("kirov_crash"):
 		preload("res://scripts/units/kirov_crash.gd").tick(self, delta)
 		return
@@ -263,7 +265,7 @@ func _advance_projectile(delta: float) -> void:
 	if splinters.has("ra3_expansion"):
 		Ra3Expansion.tick_shot(self, delta)
 		return
-	if is_queued_for_deletion():
+	if not live_checked and is_queued_for_deletion():
 		return
 	if splinters.has("ra3_hit_delay"):
 		Ra3Mirage.tick_impact(self,delta)
@@ -303,8 +305,14 @@ func _advance_projectile(delta: float) -> void:
 		return
 	if is_instance_valid(target):
 		target_point = target.global_position
-		if target is Unit: splinters.impact_air = target.is_air_target()
-		splinters.visual_target_lift = Visual.target_lift(self)
+		if target is Unit and not splinters.get("hero_air_shell", false):
+			var victim: Unit = target
+			var airborne := victim.is_air_target()
+			splinters.impact_air = airborne
+			splinters.visual_target_lift = victim._visual_lift() if victim.is_air or airborne else 0.0
+		else:
+			if target is Unit: splinters.impact_air = target.is_air_target()
+			splinters.visual_target_lift = Visual.target_lift(self)
 	if ra2_homing:
 		_step_homing(delta)
 		queue_redraw()
@@ -338,6 +346,8 @@ func _sonic_pulse(front: Vector2) -> void:
 	if _sonic_damage == 0.0 or _sonic_range <= 0.0:
 		return
 	var seen := {}
+	var bounds_min := _sonic_origin.min(front)
+	var bounds_max := _sonic_origin.max(front)
 	var source = _sonic_source.get_ref() if _sonic_source != null else null
 	for group in ["ally_targets", "enemy_targets"]:
 		var contacts:=get_tree().get_nodes_in_group(group)
@@ -354,6 +364,14 @@ func _sonic_pulse(front: Vector2) -> void:
 			seen[t.get_instance_id()] = true
 			if t == source or t.get("hp") == null or float(t.get("hp")) <= 0.0 or (t.get("embarked_in") != null and NavalContact.grip_host(t)==null):
 				continue
+			# Spatial admission before target rules. Keep the ordered group snapshot:
+			# an earlier hit can eject a gripper or move a later actor into the wave.
+			var point: Vector2 = t.global_position
+			var radius := _radius_of(t)
+			var margin := maxf(0.0, radius) + SONIC_HALF_WIDTH + 1.0
+			if point.x < bounds_min.x - margin or point.x > bounds_max.x + margin \
+					or point.y < bounds_min.y - margin or point.y > bounds_max.y + margin:
+				continue
 			if t.has_method("is_air_target") and t.is_air_target():
 				continue
 			if not t.has_method("is_air_target") and t.get("is_air") == true:
@@ -366,14 +384,14 @@ func _sonic_pulse(front: Vector2) -> void:
 						continue
 			if attacker_bonus.has("expansion_sonic"):
 				if BattleRequest.friendly(str(t.get("side")),owner_side) or splinters.expansion_sonic_hits.has(t):continue
-				if source is Unit and not source._weapon_domain_valid(t):continue
-			var offset: Vector2 = t.global_position - _sonic_origin
+			var offset := point - _sonic_origin
 			if offset.dot(_heading) < 0.0:
 				continue
-			var nearest := Geometry2D.get_closest_point_to_segment(t.global_position, _sonic_origin, front)
-			var edge_distance := maxf(0.0, t.global_position.distance_to(nearest) - _radius_of(t))
+			var nearest := Geometry2D.get_closest_point_to_segment(point, _sonic_origin, front)
+			var edge_distance := maxf(0.0, point.distance_to(nearest) - radius)
 			if edge_distance > SONIC_HALF_WIDTH + 0.001:
 				continue
+			if attacker_bonus.has("expansion_sonic") and source is Unit and not source._weapon_domain_valid(t): continue
 			var per := Ra2Damage.target_damage(_sonic_damage, ra2_warhead, t, 0.0)
 			per = CombatMath.with_offense(per, attacker_bonus)
 			if per != 0.0:
@@ -529,8 +547,9 @@ func _spawn_splinters() -> void:
 	var world = source._battle_world() if is_instance_valid(source) and source is Unit else null
 	for actor in get_tree().get_nodes_in_group(BattleRequest.foes_group(owner_side) if not BattleRequest.house_teams.is_empty() else ("ally_targets" if owner_side == "ally" else "enemy_targets")):
 		if not AlliedAbilities.alive(actor) or visited.has(actor) or actor.get("is_air") == true or actor.get("embarked_in") != null: continue
+		if not actor.global_position.distance_to(target_point) <= float(w.range): continue
 		if world != null and not world.actor_visible_to(owner_side, actor): continue
-		if actor.global_position.distance_to(target_point) <= float(w.range) and Ra2Damage.target_damage(float(w.damage), str(w.ra2_warhead), actor, 0.0) > 0.0: candidates.append(actor)
+		if Ra2Damage.target_damage(float(w.damage), str(w.ra2_warhead), actor, 0.0) > 0.0: candidates.append(actor)
 	candidates.sort_custom(func(a, b): return a.global_position.distance_squared_to(target_point) < b.global_position.distance_squared_to(target_point))
 	var emitted := 0
 	for actor in candidates:

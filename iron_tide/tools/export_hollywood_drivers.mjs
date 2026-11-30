@@ -85,12 +85,17 @@ for(const id of ['08FEB28C','08FEA9EC','08FEA69C','08FEDB2C','08FED55C','08FEFB2
 }
 for(const k of Object.keys(cleanup))cleanup[k].types=[...new Set(cleanup[k].spawn.flatMap(t=>t.members.map(x=>x[1])))];
 cleanup['08FEA69C'].enable=[]; // Retail entry has no successor action; do not invent one.
+const openingGuardIds=new Set(['0D0983FC','06C3CCCC','0B8E13AC','093C2ADC','092C9D5C','0B0F83EC','04EF835C']);
+const openingCrew=a=>{
+ const t=team(a[2]), ops=[...sec(get(t.id,'Script'))].filter(([k])=>/^\d+$/.test(k)).map(([,v])=>v.split(',').map(Number));
+ return {...t,action:+a[0],house:get(t.id,'House'),enter:ops.find(x=>[61,62,63,64].includes(x[0]))?.[0]??0,site:ops[0]?.[0]===1?coords(ops[0][1]):null};
+};
 const batch16={};
 for(const id of ['0916B4CC','0ABA8C5C','0ABAE7BC','08E32CFC','065C3EDC','06C3CCCC','093C2ADC','0B0F83EC','04EF835C','092C9D5C','07F39F3C','07F31BAC','07F3122C','0B975C7C','097988CC','0ACD381C','08E7FB5C','0B8E13AC','096947BC','0967DE9C']){
  const a=actions(id), tags=[...sec('Tags')].filter(([,v])=>v.split(',').at(-1).toUpperCase()===id).map(([k])=>k);
  const units=[...sec('Units').values()].map(v=>v.split(',')).filter(r=>tags.includes(r[7].toLowerCase())).map(r=>[r[1],+r[3],+r[4]]);
  const objects=units.concat([...sec('Infantry').values()].map(v=>v.split(',')).filter(r=>tags.includes(r[8]?.toLowerCase())).map(r=>[r[1],+r[3],+r[4]]),structures.filter(r=>tags.includes(r[6]?.toLowerCase())).map(r=>[r[1],+r[3],+r[4]]));
- const crews=a.filter(x=>['4','7'].includes(x[0])).map(x=>{const t=team(x[2]);const ops=[...sec(get(t.id,'Script'))].filter(([k])=>/^\d+$/.test(k)).map(([,v])=>v.split(',').map(Number));return {...t,enter:ops.find(x=>[61,62,63].includes(x[0]))?.[0]??0};});
+ const crews=a.filter(x=>['4','7'].includes(x[0])).map(x=>{if(openingGuardIds.has(id))return openingCrew(x);const t=team(x[2]);const ops=[...sec(get(t.id,'Script'))].filter(([k])=>/^\d+$/.test(k)).map(([,v])=>v.split(',').map(Number));return {...t,enter:ops.find(x=>[61,62,63].includes(x[0]))?.[0]??0};});
  batch16[id]={...detail(id),units,objects,crews,cue:find(a,21)?.[2]??'',ping:find(a,55)?coords(num(find(a,55)[7])):null};
 }
 const briefing={};
@@ -101,7 +106,7 @@ for(const id of ['0B97536C','0930F29C','0895FDFC','093093FC','0930CDEC','099AEA1
 const extra={};
 for(const id of ['0B975C7C','0B97536C','0895FDFC','0930CDEC','0462733C','0921C8DC','0CDDB12C','097988CC','0464E91C','07F7DACC','0D0983FC']){
  const a=actions(id),shot=ofLocal(a,112)[0];
- extra[id]={...detail(id),reveal:ofLocal(a,17).map(x=>coords(num(x[7]))),at:shot?coords(num(shot[7])):null,teams:ofLocal(a,4).map(x=>team(x[2]))};
+ extra[id]={...detail(id),reveal:ofLocal(a,17).map(x=>coords(num(x[7]))),at:shot?coords(num(shot[7])):null,teams:ofLocal(a,4).map(x=>openingGuardIds.has(id)?openingCrew(x):team(x[2]))};
 }
 function ofLocal(a,op){return a.filter(x=>+x[0]===op);}
 const voices={};

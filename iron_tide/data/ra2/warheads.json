@@ -473,9 +473,9 @@
         "light": 1,
         "medium": 1,
         "heavy": 1,
-        "wood": 1,
-        "steel": 1,
-        "concrete": 1,
+        "wood": 0,
+        "steel": 0,
+        "concrete": 0,
         "special_1": 1,
         "special_2": 1
       },
@@ -527,7 +527,7 @@
         "heavy": 1,
         "wood": 1,
         "steel": 1,
-        "concrete": 0.03,
+        "concrete": 0.02,
         "special_1": 1,
         "special_2": 1
       },
@@ -1445,7 +1445,7 @@
         "flak": 0.8,
         "plate": 0.5,
         "light": 1,
-        "medium": 0.2,
+        "medium": 1,
         "heavy": 0.2,
         "wood": 0,
         "steel": 0,
@@ -1475,8 +1475,8 @@
         "medium": 0.7,
         "heavy": 0.5,
         "wood": 2,
-        "steel": 0.9,
-        "concrete": 0.5,
+        "steel": 2,
+        "concrete": 2,
         "special_1": 1,
         "special_2": 1
       },
@@ -1736,8 +1736,8 @@
       "verses_raw": "150%,100%,50%,60%,10%,10%,30%,20%,10%,100%,100%",
       "verses": {
         "none": 1.5,
-        "flak": 1,
-        "plate": 0.5,
+        "flak": 1.25,
+        "plate": 1,
         "light": 0.6,
         "medium": 0.1,
         "heavy": 0.1,
@@ -1932,7 +1932,7 @@
       "verses": {
         "none": 1,
         "flak": 0.8,
-        "plate": 0.7,
+        "plate": 0.8,
         "light": 0.5,
         "medium": 0.25,
         "heavy": 0.25,
@@ -1998,7 +1998,7 @@
         "wood": 0.2,
         "steel": 0.15,
         "concrete": 0.1,
-        "special_1": 2,
+        "special_1": 4,
         "special_2": 1
       },
       "cell_spread": null,
@@ -2120,7 +2120,7 @@
         "flak": 1,
         "plate": 0.5,
         "light": 0.8,
-        "medium": 0.2,
+        "medium": 0.8,
         "heavy": 0.2,
         "wood": 0,
         "steel": 0,
@@ -2514,6 +2514,31 @@
       "wood": false,
       "anim_list": [],
       "extra": {}
+    },
+    "DominatorWH": {
+      "id": "DominatorWH",
+      "verses": {
+        "none": 0,
+        "flak": 0,
+        "plate": 0,
+        "light": 0,
+        "medium": 0,
+        "heavy": 0,
+        "wood": 1,
+        "steel": 1,
+        "concrete": 0.06,
+        "special_1": 0,
+        "special_2": 0
+      },
+      "cell_spread": 7,
+      "percent_at_max": 0.2,
+      "prone_damage": 1,
+      "wall": false,
+      "wood": false,
+      "extra": {
+        "CellSpread": "7",
+        "PercentAtMax": ".2"
+      }
     }
   },
   "combat_source": {

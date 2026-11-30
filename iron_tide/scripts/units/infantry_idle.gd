@@ -25,11 +25,21 @@ func _end_clip(unit: Unit) -> void:
 
 func tick(unit: Unit, delta: float) -> void:
 	if unit._dead or unit._deployed or unit.embarked_in != null or unit.has_move_order or unit.patrolling or unit.attack_ordered \
-			or unit._moving() or unit.is_air_target() or unit._stun_timer > 0 \
-			or unit._fire_anim_time >= 0 or unit._muzzle > 0 or AlliedAbilities.frozen(unit) or unit.special.has("pounce") \
-			or not str(unit.special.get("action", "")).is_empty() \
-			or (is_instance_valid(unit.attack_target) and unit._weapon_target_valid(unit.attack_target)):
-		reset(unit)
+			or unit._stun_timer > 0.0 or unit._fire_anim_time >= 0.0 or unit._muzzle > 0.0 \
+			or unit._moving() or unit.is_air_target():
+		if wait_left >= 0.0 or frame >= 0 or not clip.is_empty(): reset(unit)
+		return
+	var s: Dictionary = unit.special
+	if not s.is_empty():
+		if s.has("pounce") or (s.has("action") and not str(s.action).is_empty()):
+			if wait_left >= 0.0 or frame >= 0 or not clip.is_empty(): reset(unit)
+			return
+		if (s.has("chrono_left") or s.has("temporal_by")) and AlliedAbilities.frozen(unit):
+			if wait_left >= 0.0 or frame >= 0 or not clip.is_empty(): reset(unit)
+			return
+	var at = unit.attack_target
+	if at != null and is_instance_valid(at) and unit._weapon_target_valid(at):
+		if wait_left >= 0.0 or frame >= 0 or not clip.is_empty(): reset(unit)
 		return
 	if wait_left < 0: wait_left = rng.randf_range(BASE_WAIT * 0.5, BASE_WAIT)
 	wait_left = maxf(0.0, wait_left - delta)

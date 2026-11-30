@@ -74,6 +74,7 @@ func start_recoil() -> void:
 		_recoil_elapsed = 0.0
 
 func advance_recoil(delta: float) -> bool:
+	if _recoil_elapsed < 0.0: return false
 	var previous := recoil_pose()
 	if _recoil_elapsed >= 0.0:
 		_recoil_elapsed += maxf(0.0, delta)

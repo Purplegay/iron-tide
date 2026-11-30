@@ -5,6 +5,7 @@ const CELL := 55.0
 static func actors(world, point: Vector2, observer: String) -> Array:
 	return world.units.filter(func(u):
 		return world.actor_alive(u) and not u.is_air and u.embarked_in == null \
+			and not GameData.unit_blocks_warp(u.unit_id) \
 			and world.actor_visible_to(observer, u) and absf(u.position.x - point.x) <= CELL * 1.5 \
 			and absf(u.position.y - point.y) <= CELL * 1.5 and not AlliedAbilities.frozen(u))
 

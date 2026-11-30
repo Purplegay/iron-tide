@@ -3,6 +3,11 @@ const EMPTY_STATE:Dictionary={}
 ## Offline palette-preserving 2x frames. Logical geometry stays in native pixels.
 const ROOT := "res://assets/ra2/detail/"
 const CACHE_BYTES := 64 * 1024 * 1024
+const Outline = preload("res://scripts/ui/unit_selection_outline.gd")
+const SignatureFx = preload("res://scripts/core/yr_signature_fx.gd")
+const META_TEX := &"shp_detail_textures"
+const META_PREV := &"shp_detail_previous"
+const META_FRACTURE := &"time_fracture"
 static var _textures: Dictionary = {}
 static var _bytes := 0
 
@@ -26,7 +31,11 @@ static func manifest(id: String, native_size: Vector2) -> Dictionary:
 		if page >= 0:
 			var uv: Array = entry.rect
 			var crop: Array = entry.crop
-			entry.fog_region = [ROOT + str(data.pages[page].file), Rect2(crop[0], crop[1], crop[2], crop[3]), Rect2(uv[0], uv[1], uv[2], uv[3])]
+			var uv_rect := Rect2(uv[0], uv[1], uv[2], uv[3])
+			entry.fog_region = [ROOT + str(data.pages[page].file), Rect2(crop[0], crop[1], crop[2], crop[3]), uv_rect]
+			entry.crop_pos = Vector2(crop[0], crop[1])
+			entry.crop_size = Vector2(crop[2], crop[3])
+			entry.uv_rect = uv_rect
 	data["lookup"] = lookup
 	return data
 
@@ -60,33 +69,49 @@ static func draw(canvas: CanvasItem, art: Dictionary, target: Rect2, source: Rec
 	var key := Vector4i(source.position.x, source.position.y, source.size.x, source.size.y)
 	var entry: Dictionary = detail.lookup.get(key, EMPTY_STATE)
 	if entry.is_empty(): return false
-	if int(entry.page) < 0: return true
-	var page: Dictionary = detail.pages[int(entry.page)]
-	var refs: Dictionary = canvas.get_meta("shp_detail_textures", {})
-	var texture: Texture2D = refs.get(page.file)
+	var page_idx := int(entry.page)
+	if page_idx < 0: return true
+	var page: Dictionary = detail.pages[page_idx]
+	var page_file = page.file
+	var texture: Texture2D = null
+	var has_refs := canvas.has_meta(META_TEX)
+	var refs: Dictionary
+	if has_refs:
+		refs = canvas.get_meta(META_TEX)
+		texture = refs.get(page_file)
 	if texture == null:
-		var previous: Dictionary = canvas.get_meta("shp_detail_previous", EMPTY_STATE)
-		texture = previous.get(page.file)
+		if not has_refs:
+			refs = {}
+		if canvas.has_meta(META_PREV):
+			var previous: Dictionary = canvas.get_meta(META_PREV)
+			texture = previous.get(page_file)
 		if texture == null:
 			texture = page_texture(page)
-	if texture == null: return false
-	# Rendering commands do not keep Texture2D alive. Actors retain every page
-	# used by their draw list, including when the shared cache evicts a page.
-	refs[page.file] = texture
-	if not canvas.has_meta("shp_detail_textures"):
-		canvas.set_meta("shp_detail_textures", refs)
-	var crop: Array = entry.crop
-	var uv: Array = entry.rect
+		if texture == null: return false
+		# Rendering commands do not keep Texture2D alive. Actors retain every page
+		# used by their draw list, including when the shared cache evicts a page.
+		refs[page_file] = texture
+		if not has_refs:
+			canvas.set_meta(META_TEX, refs)
 	var ratio := target.size / source.size
-	var destination := Rect2(target.position + Vector2(crop[0], crop[1]) * ratio, Vector2(crop[2], crop[3]) * ratio)
-	draw_region(canvas,texture,destination,Rect2(uv[0],uv[1],uv[2],uv[3]),tint,waterline)
+	var destination: Rect2
+	var uv_rect: Rect2
+	if entry.has("uv_rect"):
+		destination = Rect2(target.position + (entry.crop_pos as Vector2) * ratio, (entry.crop_size as Vector2) * ratio)
+		uv_rect = entry.uv_rect
+	else:
+		var crop: Array = entry.crop
+		var uv: Array = entry.rect
+		destination = Rect2(target.position + Vector2(crop[0], crop[1]) * ratio, Vector2(crop[2], crop[3]) * ratio)
+		uv_rect = Rect2(uv[0], uv[1], uv[2], uv[3])
+	draw_region(canvas, texture, destination, uv_rect, tint, waterline)
 	return true
 
 static func draw_region(canvas:CanvasItem,texture:Texture2D,dest:Rect2,uv:Rect2,tint:Color,waterline:float) -> void:
-	if canvas.has_meta("time_fracture") and tint.r>0.1:
-		preload("res://scripts/core/yr_signature_fx.gd").ghosts(canvas,texture,dest,uv,canvas.get_meta("time_fracture"))
-	if tint.r+tint.g+tint.b>0.01:
-		preload("res://scripts/ui/unit_selection_outline.gd").capture(canvas,texture,dest,uv,tint.a)
+	if canvas.has_meta(META_FRACTURE) and tint.r>0.1:
+		SignatureFx.ghosts(canvas,texture,dest,uv,canvas.get_meta(META_FRACTURE))
+	if is_same(Outline._active_actor, canvas) and tint.r+tint.g+tint.b>0.01:
+		Outline.capture(canvas,texture,dest,uv,tint.a)
 	if waterline>=dest.end.y:
 		canvas.draw_texture_rect_region(texture,dest,uv,tint)
 		return

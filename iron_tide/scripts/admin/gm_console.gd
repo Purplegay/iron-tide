@@ -11,6 +11,7 @@ var embed_mode: bool = false
 var _body: VBoxContainer
 var _status: Label
 var _flag_checks: Dictionary={}
+var _warzone_enter_btn: Button
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -72,6 +73,30 @@ func _build_sections() -> void:
 		var editor=preload("res://scripts/admin/progression_editor.gd").new()
 		editor.name="ProgressionEditor";add_child(editor))
 	_body.add_child(tuning)
+	# ---- 模式开关（GM）----
+	_section("模式开关（GM）")
+	var slg_row := HBoxContainer.new()
+	slg_row.add_theme_constant_override("separation", 8)
+	_body.add_child(slg_row)
+	var slg_chk := kit.make_check("开启「战区指挥」SLG 模式（默认锁定）", GM.is_warzone_slg_unlocked())
+	slg_chk.name = "ToggleWarzoneSLG"
+	slg_chk.tooltip_text = "默认锁住主菜单「战区指挥」入口；勾选后可从主菜单或右侧按钮进入 SLG 模式。"
+	_flag_checks["unlock_warzone_slg"] = slg_chk
+	slg_chk.toggled.connect(func(on):
+		_set_status(GM.cmd_set_warzone_slg_unlocked(on))
+		_sync_warzone_controls())
+	slg_row.add_child(slg_chk)
+	if embed_mode:
+		_warzone_enter_btn = kit.make_button("进入战区指挥（SLG）")
+		_warzone_enter_btn.name = "EnterWarzoneSLG"
+		_warzone_enter_btn.disabled = not GM.is_warzone_slg_unlocked()
+		_warzone_enter_btn.tooltip_text = "需先勾选左侧开关后方可进入「战区指挥」SLG 模式。"
+		_warzone_enter_btn.pressed.connect(func():
+			if not GM.is_warzone_slg_unlocked():
+				_set_status("请先勾选「开启『战区指挥』SLG 模式」")
+				return
+			get_tree().change_scene_to_file("res://scenes/warzone.tscn"))
+		slg_row.add_child(_warzone_enter_btn)
 	var tools_panel=preload("res://scripts/admin/gm_unit_panel.gd").new()
 	tools_panel.notify=Callable(self,"_set_status")
 	_body.add_child(tools_panel)
@@ -224,9 +249,14 @@ func _refresh_flags() -> void:
 		str(GM.god_mode), str(GM.one_shot_kill), str(GM.infinite_funds), str(GM.infinite_power), str(GM.no_build_time)
 	])
 
+func _sync_warzone_controls() -> void:
+	if is_instance_valid(_warzone_enter_btn):
+		_warzone_enter_btn.disabled = not GM.is_warzone_slg_unlocked()
+
 func refresh() -> void:
 	# 同步勾选状态
 	_refresh_flags()
+	_sync_warzone_controls()
 	if battle_hud == null and not embed_mode:
 		_set_status("当前不在战斗场景：仅可发放货币与调整养成")
 
@@ -235,3 +265,4 @@ func _process(_delta: float) -> void:
 		return
 	for key in _flag_checks:
 		_flag_checks[key].set_pressed_no_signal(GM.get(key)==true)
+	_sync_warzone_controls()

@@ -71,20 +71,23 @@ for u,v,_,z,tid,sub,ramp in row['cells']:
     if theater['tiles'][tid]['name'].lower().startswith('cliff'):
         cliff_edges.update((u+du,v+dv) for du in range(-2,3) for dv in range(-2,3))
 # Alcatraz uses WClifx coastal faces as well as inland Cliff pieces.
-# Ease a four-level discontinuity over the artwork's footprint. A direct
-# average at the two shared vertices would stretch a single source scanline.
+# Ease multi-level cliff discontinuities over the artwork's footprint. When a
+# cell's vertical diagonal rise (c - a) lands near 2.0, (x + y - rise) becomes
+# constant along screen-vertical columns and smears a single scanline; widening
+# the local height averaging kernel moves the sampler off that singularity.
 alcatraz = {}
+heights = {(u,v): z for u,v,_,z,*_ in row['cells']}
+@lru_cache(None)
+def smooth_vertex(u, v, radius):
+    samples = [heights[i,j] for i in range(u-radius, u+radius) for j in range(v-radius, v+radius) if (i,j) in heights]
+    return sum(samples)/len(samples) if samples else 0.0
+
 if row['id'] in ('yr_sov01','yr_all01umd'):
-    heights = {(u,v): z for u,v,_,z,*_ in row['cells']}
     for u,v,_,z,tid,_,_ in row['cells']:
         if (row['id']=='yr_all01umd' or (106 <= u <= 140 and 20 <= v <= 46)) and 'clif' in theater['tiles'][tid]['name'].lower():
             for i in range(u-2,u+3):
                 for j in range(v-2,v+3):
                     alcatraz[i,j] = True
-    @lru_cache(None)
-    def coast_vertex(u,v):
-        samples = [heights[i,j] for i in range(u-2,u+2) for j in range(v-2,v+2) if (i,j) in heights]
-        return sum(samples)/len(samples)
 covered = 0
 for u,v,_,z,tid,sub,ramp in row['cells']:
     # ALL02UMD's south abutment is a four-level vertical face. Project the
@@ -96,8 +99,13 @@ for u,v,_,z,tid,sub,ramp in row['cells']:
     if (u,v) in cliff_edges and row['id'] != 'yr_sov01':
         levels = [vertex_levels[u+du,v+dv] for du,dv in ((1,0),(1,1),(0,1),(0,0))]
         a,b,c,d = (sum(values)/len(values)-z for values in levels)
+        if not ramp and not south_bank and row['id'] in ('yr_all02umd','yr_sov07','yr_all07smd'):
+            for radius in (2, 3, 4):
+                if abs(2.0 - (c - a)) > 0.45:
+                    break
+                a,b,c,d = (smooth_vertex(u+du, v+dv, radius) - z for du,dv in ((1,0),(1,1),(0,1),(0,0)))
     if (u,v) in alcatraz and not ramp:
-        a,b,c,d = (coast_vertex(u+du,v+dv)-z for du,dv in ((1,0),(1,1),(0,1),(0,0)))
+        a,b,c,d = (smooth_vertex(u+du,v+dv,2)-z for du,dv in ((1,0),(1,1),(0,1),(0,0)))
     sx,sy = origin(u,v,z)
     patch = Image.new('P',(pixels,pixels))
     patch.putpalette(palette)

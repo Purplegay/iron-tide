@@ -4,7 +4,7 @@ const R=preload("res://scripts/units/expansion_rules.gd")
 
 static func tick(unit,dt:float) -> void:
 	var s:=R.state(unit)
-	for key in ["afterheat_cd","capacitor_cd","dive_boost","dive_cloak","move_lock"]:R.timer(s,key,dt)
+	R.timers(s,["afterheat_cd","capacitor_cd","dive_boost","dive_cloak","move_lock"],dt)
 	if R.talent_rank(unit,"mirage_afterheat")>=0:
 		if AlliedAbilities.mirage_at_rest(unit) and float(unit.special.get("reveal",0))<=0:
 			s.hidden=float(s.get("hidden",0))+dt

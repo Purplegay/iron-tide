@@ -161,6 +161,20 @@ func native_rank_matches(picture: Image, rank: int) -> bool:
 			if wrong == 0 and matched > 10: return true
 	return false
 
+func check_cooldown_gap(unit, zoom: float, label: String) -> void:
+	var saved_bounds: Rect2 = unit._body_bounds
+	unit._body_bounds = Rect2(-17.0, -60.0, 49.0, 28.0)
+	var canvas: Node2D = battle.hp_overlay
+	var origin := canvas.get_global_transform_with_canvas() * canvas.to_local(unit.presentation_position())
+	var bar: Rect2 = unit.hp_bar_rect()
+	var ring := origin + Vector2(bar.end.x, bar.get_center().y) * zoom + Vector2(10.0, 0.0)
+	var width := HpBar.rank_texture(unit.veteran_level, unit.data).get_width()
+	var idle := RankIndicator.screen_center(unit, canvas)
+	var active := RankIndicator.screen_center(unit, canvas, width, RankIndicator.CooldownLayout.right_edge(ring))
+	check(idle.is_equal_approx(active) and is_equal_approx(idle.x - width * 0.5, ceilf(ring.x + 9.0 + 3.0))
+		and is_equal_approx(idle.y, ring.y), label + "single cooldown and idle badge share a position at zoom " + str(zoom))
+	unit._body_bounds = saved_bounds
+
 func rank_visuals(mode: String) -> void:
 	var label := mode + " rank visual: "
 	var unit = soldier("MTNK", "ally", Vector2(2100, 2400))
@@ -193,6 +207,7 @@ func rank_visuals(mode: String) -> void:
 	for zoom in [0.5, 1.0, 2.0, 4.0]:
 		Iso.apply_to(battle.camera, zoom)
 		battle.camera.force_update_scroll()
+		check_cooldown_gap(unit, zoom, label)
 		if DisplayServer.get_name() != "headless":
 			var pixels := await rank_photo(unit, mode + "-elite-zoom-" + str(zoom))
 			check(native_rank_matches(pixels, 2), label + "elite renders original PIPS 15 pixels at zoom " + str(zoom))
@@ -214,12 +229,15 @@ func rank_visuals(mode: String) -> void:
 		label + "silent restored rank has badge without replaying promotion")
 	Iso.apply_to(battle.camera, 1.0)
 	battle.camera.force_update_scroll()
+	var saved_bounds: Rect2 = plane._body_bounds
+	plane._body_bounds = Rect2() # Exercise the fallback before any body is drawn.
 	plane.logistics.air_lift = 0.0
 	var ground: Vector2 = RankIndicator.screen_center(plane, battle.hp_overlay)
 	plane.logistics.air_lift = 1.0
 	var air: Vector2 = RankIndicator.screen_center(plane, battle.hp_overlay)
 	check(is_equal_approx(ground.y - air.y, plane._visual_lift()) and is_equal_approx(ground.x, air.x),
-		label + "aircraft badge follows actual flight height")
+		label + "aircraft badge follows actual flight height before the body is drawn")
+	plane._body_bounds = saved_bounds
 	var enemy = soldier("MTNK", "enemy", Vector2(3000, 3000))
 	battle.fog = preload("res://scripts/world/fog_of_war.gd").new()
 	battle.add_child(battle.fog)

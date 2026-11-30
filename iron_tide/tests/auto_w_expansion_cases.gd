@@ -18,6 +18,16 @@ static func run(t) -> void:
 		for id in entry.cards:
 			if GameData.get_skill(id).type=="active":t.check(Auto.supported(id) or Auto.MANUAL_ONLY.has(id),"every hero reward W has explicit policy "+id)
 	for id in Auto.Expansion.SUPPORTED:t.check(not Auto.hint(id).is_empty(),"new Auto W exposes trigger explanation "+id)
+	# Even a non-area card used to seed the shared bucket snapshot. Moving a
+	# target across buckets in the same epoch must not recapture membership.
+	var probe=t.make("MTNK","ap_tracer_mark")
+	var moved=t.make("E2","","enemy",probe.position+Vector2(1000,0))
+	t.check(not Auto.evaluate(probe) and t.battle.has_meta("auto_w_contacts"),"idle non-area W preserves first snapshot seed")
+	moved.position=probe.position+Vector2(30,0)
+	t.check(not Auto.contacts(probe,probe.position,110.0).has(moved),"same epoch keeps original enemy bucket membership")
+	t.battle.remove_meta("auto_w_contacts")
+	t.check(Auto.contacts(probe,probe.position,110.0).has(moved),"fresh snapshot sees enemy in new bucket")
+	t.clear_actors()
 	var u=t.make("MTNK","ap_tracer_mark")
 	var enemy=t.make("E2","","enemy",u.position+Vector2(150,0));t.arm(u,enemy)
 	t.check(not Auto.evaluate(u),"tracer rejects infantry target")

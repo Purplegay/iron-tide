@@ -53,7 +53,7 @@ func exercise_flight(mode: String, id: String) -> void:
 		check(not unit.flight.jumpjet and unit.flight.height == 1500.0, prefix + "YR General FlightLevel 1500")
 	if id in ["SHAD", "JUMPJET"]:
 		check(unit.flight.jumpjet and unit.flight.height == 500.0, prefix + "YR JumpjetHeight 500")
-		check(is_equal_approx(unit.flight.horizontal_speed, 30.0 * 15.0 * 55.0 / 256.0), prefix + "JumpjetSpeed 30 has independent lepton conversion")
+		check(is_equal_approx(unit.flight.horizontal_speed, 30.0 * 15.0 * 55.0 / 256.0), prefix + "Jumpjet cruise uses retail lepton conversion")
 	if id == "JUMPJET":
 		check(absf(unit._visual_lift() - 500.0 * 30.0 / 256.0) <= 2.5001, prefix + "visual sway stays within 2.5 pixels of source cruise height")
 	else:

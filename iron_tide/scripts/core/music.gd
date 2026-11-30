@@ -33,6 +33,7 @@ var uprising_triggered := false
 var _red_alert := false
 var _results := false
 var exploring := false
+var threatened := false
 var _yuriko_quiet := false
 var exploration_id := ""
 var cue := ""
@@ -63,6 +64,7 @@ func load_settings() -> void:
 	if config.load(SETTINGS) == OK:
 		enabled = bool(config.get_value("music", "enabled", true))
 		volume = clampf(float(config.get_value("music", "volume", 0.28)), 0.0, 1.0)
+	_apply_volume()
 
 func _save_settings() -> void:
 	var config := ConfigFile.new()
@@ -84,7 +86,7 @@ func load_tracks() -> void:
 		if _expected_title.is_empty(): _expected_title = str(item.get("title", ""))
 		if ResourceLoader.exists(str(item.get("file", ""))): tracks.append(item)
 
-func set_context(next: String, player_faction := "", start_exploring := false, map_track := "", saved_combat := "", mood := "battle", yuriko_quiet := false) -> void:
+func set_context(next: String, player_faction := "", start_exploring := false, map_track := "", saved_combat := "", mood := "battle", yuriko_quiet := false, start_threatened := false) -> void:
 	var reset := context != "battle" or (not player_faction.is_empty() and faction != player_faction)
 	if not player_faction.is_empty() and faction != player_faction:
 		_halt()
@@ -102,6 +104,7 @@ func set_context(next: String, player_faction := "", start_exploring := false, m
 			_red_alert = false
 			_results = false
 			exploring = start_exploring
+			threatened = start_exploring and start_threatened
 			exploration_id = map_track
 			_yuriko_quiet = yuriko_quiet
 			stage = _base_stage()
@@ -134,7 +137,8 @@ func set_battle_stage(next_stage: String) -> void:
 
 func _base_stage() -> String:
 	if _yuriko_quiet and _requested_stage == "battle": return "yuriko_tension"
-	return "explore" if exploring else _requested_stage
+	if exploring: return "threat" if threatened else "explore"
+	return _requested_stage
 
 func set_yuriko_quiet(quiet: bool) -> void:
 	if context != "battle" or _results or _yuriko_quiet == quiet: return
@@ -148,10 +152,14 @@ func end_yuriko_music() -> void:
 	if cue.is_empty() and stage in ["yuriko", "yuriko_tension"]:
 		_apply_stage(_base_stage())
 
-func engage() -> void:
-	if context != "battle" or not exploring or _results: return
-	exploring = false
-	if cue.is_empty(): _apply_stage(_requested_stage)
+func set_contact_stage(contact: String) -> void:
+	if context != "battle" or _results: return
+	var next_exploring := contact != "combat"
+	var next_threatened := contact in ["threat", "post_combat"]
+	if exploring == next_exploring and threatened == next_threatened: return
+	exploring = next_exploring
+	threatened = next_threatened
+	if cue.is_empty(): _apply_stage(_base_stage())
 
 func play_cue(kind: String) -> void:
 	if context != "battle" or _results: return
@@ -295,20 +303,27 @@ func set_enabled(value: bool) -> void:
 
 func set_volume(value: float) -> void:
 	volume = clampf(value, 0.0, 1.0)
-	if volume == 0.0:
-		_gain = 0.0
-		player.volume_linear = 0.0
-		outgoing.volume_linear = 0.0
+	_apply_volume()
 	_save_settings()
 	changed.emit()
+
+func _apply_volume() -> void:
+	# Apply user gain to both tracks immediately; track fades and ducking stay independent.
+	var bus := AudioServer.get_bus_index(BUS)
+	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(volume * volume, 0.0001)))
+	AudioServer.set_bus_mute(bus, volume == 0.0)
 
 func current_title() -> String:
 	if current_index >= 0 and current_index < tracks.size(): return str(tracks[current_index].get("title", "背景音乐"))
 	return "待放入 " + _expected_title if not _expected_title.is_empty() else "该阵营未配置战斗音乐"
 
 func target_gain() -> float:
+	return volume * volume * _target_mix_gain()
+
+func _target_mix_gain() -> float:
 	if not enabled or context not in ["battle","camp"]: return 0.0
-	var gain := volume * 0.8
+	if get_tree().has_group(&"hollywood_cg_audio"): return 0.0
+	var gain := 0.8
 	if get_tree().paused: gain *= 0.55
 	if Ra2Sfx._eva_player.playing or Ra2Sfx.unit_voice_active(): gain *= 0.35
 	return gain
@@ -321,7 +336,7 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	var elapsed := clampf((now - _last_tick) / 1000.0, 0.0, 0.1)
 	_last_tick = now
-	var target := target_gain()
+	var target := _target_mix_gain()
 	_gain = move_toward(_gain, target, elapsed * (2.0 if target < _gain else 0.4))
 	_mix = minf(1.0, _mix + elapsed / CROSSFADE)
 	player.volume_linear = _gain * _mix

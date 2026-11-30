@@ -68,7 +68,7 @@ func _build() -> void:
 	var t1 := kit.make_label("设 置", 30, kit.COL_ACCENT_2)
 	t1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(t1)
-	var t2 := kit.make_label("操控手感 · 显示 · 背景音乐", 13, kit.COL_GOLD)
+	var t2 := kit.make_label("操控手感 · 显示 · 声音", 13, kit.COL_GOLD)
 	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(t2)
 	vb.add_child(kit.divider())

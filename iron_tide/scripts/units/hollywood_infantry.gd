@@ -2,6 +2,30 @@ extends RefCounted
 
 const FPS := BattleClock.RULE_TICKS_PER_SECOND
 const SUPPRESSION := 30.0 / FPS
+const PRONE_RULES = preload("res://data/yr_infantry_prone.json")
+
+static func prone_profile(id: String) -> Dictionary:
+	return PRONE_RULES.data.units.get(id, {})
+
+static func prone_sequence(seq: Dictionary, profile: Dictionary) -> Dictionary:
+	if not profile.has("clips") or seq.is_empty(): return seq
+	var result := seq.duplicate()
+	result.merge(profile.clips, true)
+	return result
+
+static func clear_prone(u) -> void:
+	if u.special.erase("prone_left"):
+		u.special.erase("prone_transition")
+		u._request_pose_redraw()
+
+static func hit(u, warhead: String) -> void:
+	if u._deployed or u.embarked_in != null or u.is_air_target() or u._swimming(): return
+	if u.special.has("psi_elapsed") or u.special.has("cheer_elapsed") or u.special.has("furnace_prone"): return
+	if GameData.warhead_combat_rule(warhead).get("temporal", false): return
+	# A first hit only drops stationary infantry. Further hits extend a stance
+	# the unit is already in, even while it is moving.
+	if not u.special.has("prone_left") and not u.velocity.is_zero_approx(): return
+	suppress(u)
 
 static func begin_pulse(u) -> bool:
 	if AlliedAbilities.frozen(u): return false
@@ -10,6 +34,7 @@ static func begin_pulse(u) -> bool:
 		start_folding(u)
 		return true
 	if float(u.special.get("psi_reload",0))>0: return false
+	clear_prone(u)
 	u.order_stop(false)
 	u._cancel_burst()
 	u.special.psi_elapsed = 0.0
@@ -40,8 +65,10 @@ static func fire_pulse(u) -> void:
 			if damage > 0: target.receive_hit(damage,"bullet",{},u,wh,u.position,gun.damage)
 
 static func suppress(u) -> void:
-	if not u.special.has("prone_left"): u.special.prone_transition = float(u._seq.Down.per)/FPS
+	if not u.special.has("prone_left"):
+		u.special.prone_transition = float(u._seq.get("Down", {}).get("per", 0)) / FPS if u.native_prone_transitions else 0.0
 	u.special.prone_left = SUPPRESSION
+	u._request_pose_redraw()
 
 static func tick(u,delta:float) -> bool:
 	if u.special.has("psi_reload"):
@@ -62,12 +89,15 @@ static func tick(u,delta:float) -> bool:
 		u._request_pose_redraw()
 		return true
 	if u.special.has("prone_left"):
-		u.special.prone_left -= delta
-		u.special.prone_transition = maxf(0,float(u.special.get("prone_transition",0))-delta)
-		if u.special.prone_left <= 0:
-			u.special.erase("prone_left")
-			u.special.erase("prone_transition")
-		u._request_pose_redraw()
+		if not u.native_prone_enabled or u._deployed or u.is_air_target() or u._swimming() or u.special.has("furnace_prone"):
+			clear_prone(u)
+		else:
+			u.special.prone_left -= delta
+			u.special.prone_transition = maxf(0,float(u.special.get("prone_transition",0))-delta)
+			if u.special.prone_left <= 0:
+				clear_prone(u)
+			else:
+				u._request_pose_redraw()
 	if u.special.has("cheer_elapsed"):
 		u.special.cheer_elapsed += delta
 		u._request_pose_redraw()
@@ -79,9 +109,10 @@ static func pose(u) -> String:
 		if u.special.psi_elapsed>=u.special.psi_fold_at: return "Undeploy"
 		return "Deploy" if frame<int(u._seq.Deploy.per) else "Deployed"
 	if u.special.has("prone_left"):
-		if u.special.prone_transition > 0: return "Down"
-		if u.special.prone_left < float(u._seq.Up.per)/FPS: return "Up"
-		if u._fire_anim_time >= 0: return "FireProne"
+		if u.native_prone_transitions:
+			if float(u.special.get("prone_transition", 0.0)) > 0.0: return "Down"
+			if u.special.prone_left < float(u._seq.Up.per) / FPS: return "Up"
+		if u._fire_anim_time >= 0.0 and u._seq.has("FireProne"): return "FireProne"
 		return "Crawl" if u._moving() else "Prone"
 	if u.special.has("cheer_elapsed"): return "Cheer"
 	if u.special.get("shoveling",false): return "Shovel"

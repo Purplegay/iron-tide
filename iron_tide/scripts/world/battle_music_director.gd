@@ -6,6 +6,11 @@ const PUSH_WINDOW := 120.0
 const YURIKO_QUIET_KILLS := 10
 const YURIKO_COMBAT_KILLS := 20
 const QUIET_WINDOW := 20.0
+const POLL := 0.5
+const CONTACT_WINDOW := 20.0
+const COMBAT_IDLE := 60.0
+const VISIBLE_COUNT := 3
+const NO_CONTACT := -1000.0
 
 static func yuriko_quiet(score: Dictionary) -> bool:
 	if int(score.get("yuriko_kills", 0)) >= YURIKO_COMBAT_KILLS: return true
@@ -15,6 +20,7 @@ static func state(world) -> Dictionary:
 	return world.allied_state.get_or_add(KEY, {
 		"time": 0.0, "entered": 0.0, "last_advantage_exit": -PUSH_WINDOW,
 		"advantage": false, "structures": [], "family": "battle",
+		"contact": "base", "contact_entered": 0.0,
 	})
 
 static func begin(world, restored: bool) -> void:
@@ -23,9 +29,17 @@ static func begin(world, restored: bool) -> void:
 	if restored and (score.has("yuriko_kills") or score.has("yuriko_last_contact")) and preload("res://scripts/units/yuriko.gd").hero(world) == null:
 		clear_yuriko_score(score)
 	var mood := str(score.get("mood", "victory" if score.advantage else "battle"))
+	# Older saves only distinguished exploration from combat. Preserve their current music.
+	if not score.has("contact"):
+		score.contact = "combat" if score.get("engaged", false) else "base"
+		score.contact_entered = score.entered
+		if score.contact == "combat": score.outgoing_at = score.time
+	# Actor instance IDs are only valid in the live scene, not across loads.
+	if world.has_meta(KEY): world.remove_meta(KEY)
 	Music.set_meta("director_state", score)
 	Music.set_context("results" if world.ended else "battle", world.roster_faction("ally"),
-		not score.get("engaged", false), score.get("map_track", ""), score.get("combat_id", ""), mood, yuriko_quiet(score))
+		score.contact != "combat", score.get("map_track", ""), score.get("combat_id", ""), mood,
+		yuriko_quiet(score), score.contact in ["threat", "post_combat"])
 	if world.ended: return
 	score.combat_id = Music.combat_id
 	score.map_track = Music.exploration_id
@@ -36,25 +50,68 @@ static func superweapon_used(world, side: String) -> void:
 	if world.ended or Music.context != "battle" or side == "neutral": return
 	if side != "ally" and BattleRequest.friendly("ally", side): return
 	Music.play_cue("superweapon_used" if side == "ally" else "enemy_superweapon")
-	engage(state(world))
+	var score := state(world)
+	mark_yuriko_contact(score, float(score.time) + POLL - world._music_check_left)
 
 static func exchange(world, attacker, target) -> void:
 	var score = world.allied_state.get(KEY)
-	if score == null: return
-	if not Music.exploring:
-		var last_contact = score.get("yuriko_last_contact")
-		if last_contact == null or last_contact == score.time: return
+	if score == null or world.ended or world.paused or Music.context != "battle": return
 	if not (attacker is Unit or attacker is Building) or not (target is Unit or target is Building): return
-	if attacker.side != "ally" and target.side != "ally": return
+	var outgoing: bool = attacker.side == "ally"
+	if not outgoing and target.side != "ally": return
 	if attacker.side == "neutral" or target.side == "neutral" or BattleRequest.friendly(attacker.side, target.side): return
-	engage(score)
+	var direction := "outgoing_at" if outgoing else "incoming_at"
+	var now: float = float(score.time) + POLL - world._music_check_left
+	score[direction] = now
+	mark_yuriko_contact(score, now)
+	# Active combat only needs the last contact for the disengagement check.
+	if score.contact == "combat": return
+	var canvas_actor := attacker as Node2D
+	if not canvas_actor.get_viewport_rect().has_point(canvas_actor.get_global_transform_with_canvas().origin): return
+	var recent := visible_contacts(world, direction)
+	var actor_id: int = attacker.get_instance_id()
+	recent.erase(actor_id)
+	recent[actor_id] = now
+	# Only the most recent three distinct attackers can affect the threshold.
+	if recent.size() > VISIBLE_COUNT: recent.erase(recent.keys()[0])
 
-static func engage(score: Dictionary) -> void:
-	score.engaged = true
-	Music.engage()
-	if score.has("yuriko_last_contact"):
-		score.yuriko_last_contact = score.time
+static func visible_contacts(world, direction: String) -> Dictionary:
+	if not world.has_meta(KEY): world.set_meta(KEY, {"outgoing_at": {}, "incoming_at": {}})
+	return world.get_meta(KEY)[direction]
+
+static func has_visible_contact(world, direction: String, now: float) -> bool:
+	if not world.has_meta(KEY): return false
+	var recent := visible_contacts(world, direction)
+	return recent.size() >= VISIBLE_COUNT and float(recent.values()[0]) >= now - CONTACT_WINDOW
+
+static func mark_yuriko_contact(score: Dictionary, now: float) -> void:
+	if score.has("yuriko_last_contact") and score.yuriko_last_contact != now:
+		score.yuriko_last_contact = now
 		Music.set_yuriko_quiet(yuriko_quiet(score))
+
+static func update_contact(world, score: Dictionary, now: float) -> void:
+	var contact: String = score.contact
+	var outgoing_at := float(score.get("outgoing_at", NO_CONTACT))
+	var incoming_at := float(score.get("incoming_at", NO_CONTACT))
+	var elapsed := now - float(score.contact_entered)
+	var next := contact
+	if contact == "combat":
+		if score.mood != "victory" and elapsed >= CONTACT_WINDOW and maxf(outgoing_at, incoming_at) < now - COMBAT_IDLE:
+			next = "post_combat"
+	elif (contact == "base" or elapsed >= CONTACT_WINDOW) and has_visible_contact(world, "outgoing_at", now) and has_visible_contact(world, "incoming_at", now):
+		next = "combat"
+	elif contact == "base" and minf(outgoing_at, incoming_at) >= now - CONTACT_WINDOW:
+		next = "threat"
+	if next == contact: return
+	score.contact = next
+	score.contact_entered = now
+	if next == "combat":
+		score.entered = now
+		if world.has_meta(KEY): world.remove_meta(KEY)
+	Music.set_contact_stage(next)
+	if next == "post_combat":
+		score.mood = "battle"
+		Music.set_battle_stage("battle")
 
 static func trigger_uprising(world) -> void:
 	if world.ended: return
@@ -62,7 +119,7 @@ static func trigger_uprising(world) -> void:
 	if score.family == "uprising": return
 	score.family = "uprising"
 	Music.uprising_triggered = true
-	if score.get("engaged", false) and score.get("mood", "battle") == "battle" and Music.cue.is_empty():
+	if score.contact == "combat" and score.get("mood", "battle") == "battle" and Music.cue.is_empty():
 		Music.play_cue("uprising")
 
 static func clear_yuriko_score(score: Dictionary) -> void:
@@ -92,7 +149,7 @@ static func death(world, victim, killer) -> void:
 			var total := int(score.get("yuriko_kills", 0)) + 1
 			score.yuriko_kills = total
 			if total == YURIKO_QUIET_KILLS:
-				score.yuriko_last_contact = score.time if score.get("engaged", false) else float(score.time) - QUIET_WINDOW
+				score.yuriko_last_contact = maxf(float(score.get("outgoing_at", NO_CONTACT)), float(score.get("incoming_at", NO_CONTACT)))
 			if total == YURIKO_QUIET_KILLS or total == YURIKO_COMBAT_KILLS:
 				Music.set_yuriko_quiet(yuriko_quiet(score))
 	if victim is Building:
@@ -109,7 +166,7 @@ static func trim_window(events: Array, cutoff: float) -> void:
 		events.pop_front()
 
 static func tick(world, delta: float) -> void:
-	if world.ended or world.paused or Music.context != "battle": return
+	if world.ended or world.paused or world.get_tree().paused or Music.context != "battle": return
 	var score := state(world)
 	score.time = float(score.time) + delta
 	var now: float = score.time
@@ -121,7 +178,8 @@ static func tick(world, delta: float) -> void:
 	var lost_structures: Array = score.get_or_add("lost_structures", [])
 	trim_window(lost_structures, now - PUSH_WINDOW)
 	if score.has("yuriko_last_contact"): Music.set_yuriko_quiet(yuriko_quiet(score))
-	if not score.get("engaged", false): return
+	update_contact(world, score, now)
+	if score.contact != "combat": return
 	var mood := str(score.get("mood", "battle"))
 	var next := "battle"
 	if (losses.size() >= 3 and 2 * kills.size() <= losses.size()) or (lost_structures.size() >= 5 and lost_structures.size() > score.structures.size()):

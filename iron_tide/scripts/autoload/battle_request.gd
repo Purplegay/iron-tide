@@ -12,10 +12,13 @@ func refresh_houses() -> void:
 	for i in rows.size(): house_teams[Houses.id(i)] = rows[i].team
 
 func friendly(a: String, b: String) -> bool:
-	return a == b or (house_teams.has(a) and house_teams.get(b) == house_teams[a])
+	if a == b: return true
+	if house_teams.is_empty(): return false
+	var ta = house_teams.get(a)
+	return ta != null and ta == house_teams.get(b)
 
 func is_house(side: String) -> bool:
-	return side in ["ally","enemy"] or house_teams.has(side)
+	return side == "ally" or side == "enemy" or house_teams.has(side)
 
 func is_ai_house(side: String) -> bool:
 	return side == "enemy" or (side != "ally" and house_teams.has(side))

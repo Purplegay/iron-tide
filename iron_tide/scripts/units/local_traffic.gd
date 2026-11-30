@@ -28,35 +28,43 @@ static func passing(unit: Unit) -> bool:
 	return unit.special.has(CONGESTION) and unit.special[CONGESTION].get("passing", false)
 
 func tick_congestion(unit: Unit, delta: float) -> void:
-	if unit.is_air or unit.is_naval or unit.embarked_in != null or unit._dead: return
-	if not unit.has_move_order and (Engine.get_physics_frames() + unit.get_instance_id()) % 30 == 0:
-		settle_overlapping_vehicle(unit)
+	if unit.is_air or unit.embarked_in != null or unit._dead: return
 	var state: Dictionary = unit.special.get(CONGESTION, EMPTY_CONGESTION)
+	var is_infantry := not unit.is_naval and AlliedAbilities.infantry(unit)
+	if is_infantry and state.is_empty(): return
+	if not is_infantry and not unit.is_naval and not unit.has_move_order and (Engine.get_physics_frames() + unit.get_instance_id()) % 30 == 0:
+		settle_overlapping_vehicle(unit)
 	if state.get("passing", false):
 		# Never restore a solid body while another friendly hull still overlaps it.
 		var world = unit._navigation_world()
 		var contacts: Array = world.neighborhood.nearby(unit.position, unit.radius + world.neighborhood.max_unit_radius + 4.0, true) if world != null else nearby
 		for other in contacts:
 			if not is_instance_valid(other) or not other is Unit: continue
-			if unit.position.distance_squared_to(other.position) >= pow(unit.radius + other.radius + 4.0, 2): continue
-			if _ground_friend(unit,other):
+			var lim: float = unit.radius + other.radius + 4.0
+			if unit.position.distance_squared_to(other.position) >= lim * lim: continue
+			if _congestion_friend(unit, other):
 				state.clear_seconds = 0.0
 				return
 		state.clear_seconds = float(state.get("clear_seconds",0.0)) + delta
 		if state.clear_seconds >= 0.35 and (not unit.has_move_order or unit.position.distance_to(state.origin) >= 24.0):
 			unit.special.erase(CONGESTION)
 		return
-	if not unit.has_move_order or unit.hold_position or unit._deployed or unit.repairing or unit._stun_timer > 0.0 or AlliedAbilities.frozen(unit):
-		unit.special.erase(CONGESTION)
+	if is_infantry or not unit.has_move_order or unit.hold_position or unit._deployed or unit.repairing or unit._stun_timer > 0.0 or AlliedAbilities.frozen(unit):
+		if not state.is_empty(): unit.special.erase(CONGESTION)
 		return
 	var blocked := false
 	for i in unit.get_slide_collision_count():
 		var other = unit.get_slide_collision(i).get_collider()
-		if _ground_friend(unit,other) and not friendly_unit_pair(unit,other) and unit.position.distance_squared_to(other.position) < pow(unit.radius+other.radius+8.0,2): blocked=true; break
-	if not blocked:
+		if _congestion_friend(unit, other) and not _friendly_pair_policy(unit, other):
+			var lim: float = unit.radius + other.radius + 8.0
+			if unit.position.distance_squared_to(other.position) < lim * lim:
+				blocked = true
+				break
+	# Sea and amphibious traffic use actual contacts, not the ground steering query.
+	if not blocked and not unit.is_naval:
 		blocked = _congestion_blocker_ahead(unit)
 	if not blocked:
-		unit.special.erase(CONGESTION)
+		if not state.is_empty(): unit.special.erase(CONGESTION)
 		return
 	if state.is_empty() or unit.position.distance_to(state.origin) >= 8.0:
 		unit.special[CONGESTION] = {"origin":unit.position,"seconds":0.0,"passing":false}
@@ -89,8 +97,9 @@ func _congestion_blocker_ahead(unit: Unit) -> bool:
 		if not is_instance_valid(other) or not other is Unit or other == unit: continue
 		if (other.collision_layer & 1) == 0: continue
 		var offset: Vector2 = other.position-origin
-		if offset.dot(direction)<=0.0 or offset.length_squared()>=pow(unit.radius+other.radius+8.0,2): continue
-		if _ground_friend(unit,other) and not friendly_unit_pair(unit,other): return true
+		var lim: float = unit.radius + other.radius + 8.0
+		if offset.dot(direction)<=0.0 or offset.length_squared()>=lim*lim: continue
+		if _ground_friend(unit,other) and not _friendly_pair_policy(unit,other): return true
 	return false
 
 # Resolve a parked hull intersection locally, preserving the unit's current orders.
@@ -137,8 +146,29 @@ static func friendly_unit_pair(unit: Unit, other: Unit) -> bool:
 	if not BattleRequest.friendly(unit.side,other.side): return false
 	return _friendly_pair_policy(unit,other)
 
+# Traffic may share space after a real jam, but a ship must not gain a new
+# exception against a land unit unless it is an amphibious hull at land contact.
+static func _congestion_domain(unit: Unit, other: Unit) -> bool:
+	if unit.is_air or other.is_air: return false
+	if unit.special.has("hollywood_on_deck") != other.special.has("hollywood_on_deck"): return false
+	if unit.is_naval == other.is_naval: return true
+	var hull := unit if unit.is_naval else other
+	var ground := other if unit.is_naval else unit
+	if not hull.is_amphibious: return false
+	var world := hull._navigation_world()
+	if world == null or world.path_service == null: return false
+	var path := world.path_service
+	var point := ground.global_position
+	if path.near_deck(point, ground.radius): return false
+	if path.native_map_id == "yr_sov01": return (path.native_flags(point) & 1) != 0
+	return not path.in_water(point)
+
+static func _congestion_friend(unit: Unit, other) -> bool:
+	return is_instance_valid(other) and other is Unit and other != unit and not other._dead \
+		and other.embarked_in == null and BattleRequest.friendly(unit.side, other.side) and _congestion_domain(unit, other)
+
 static func _friendly_pair_policy(unit: Unit, other: Unit) -> bool:
-	if not unit.is_air and not other.is_air and not unit.is_naval and not other.is_naval and (passing(unit) or passing(other)): return true
+	if (passing(unit) or passing(other)) and _congestion_domain(unit, other): return true
 	if not unit.is_air and not other.is_air and not unit.is_naval and not other.is_naval and (preload("res://scripts/units/base_escape.gd").active(unit) or preload("res://scripts/units/base_escape.gd").active(other)):return true
 	if (unit.side == "ally" and BattleRequest.is_ai_house(other.side)) \
 		or (other.side == "ally" and BattleRequest.is_ai_house(unit.side)):
@@ -214,18 +244,19 @@ func _can_reuse_candidates(unit: Unit, world: Battle, radius: float, mask: int) 
 		return false
 	if mask != _query_mask or radius > _query_radius:
 		return false
-	if query_origin.distance_squared_to(unit.global_position) > 24.0 * 24.0:
+	var position := unit.global_position
+	if query_origin.distance_squared_to(position) > 24.0 * 24.0:
 		return false
 	var index = world.neighborhood
 	if index.max_unit_radius > _query_max_radius:
 		return false
-	if not index.unit_region_unchanged(_query_region, unit.global_position, radius + index.max_unit_radius):
+	if not index.unit_region_unchanged(_query_region, position, radius + index.max_unit_radius):
 		return false
 	for candidate in _query_watch:
 		if not is_instance_valid(candidate) or not candidate is Unit:
 			continue
 		var actor: Unit = candidate
-		if (actor.collision_layer & mask) != 0 and unit.global_position.distance_squared_to(actor.global_position) <= pow(radius + actor.radius, 2.0):
+		if (actor.collision_layer & mask) != 0 and position.distance_squared_to(actor.global_position) <= pow(radius + actor.radius, 2.0):
 			return false
 	return true
 
@@ -238,7 +269,7 @@ func _rebuild_candidates(unit: Unit, world: Battle, radius: float, mask: int) ->
 	if world != null and world.units.size() >= 96:
 		var index = world.neighborhood
 		var reach: float = radius + index.max_unit_radius
-		for candidate in index.nearby(query_position, reach, true):
+		for candidate in index.traffic_region(query_position, reach, _query_region):
 			if not is_instance_valid(candidate) or not candidate is Unit or candidate == unit:
 				continue
 			var actor: Unit = candidate
@@ -248,7 +279,6 @@ func _rebuild_candidates(unit: Unit, world: Battle, radius: float, mask: int) ->
 				nearby.append(actor)
 			else:
 				_query_watch.append(actor)
-		_query_region = index.unit_region_stamp(query_position, reach)
 		_query_max_radius = index.max_unit_radius
 	else:
 		shape.radius = radius
@@ -265,15 +295,17 @@ func _rebuild_candidates(unit: Unit, world: Battle, radius: float, mask: int) ->
 
 func apply(unit:Unit, _delta: float) -> void:
 	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(26)
+	if not unit.is_air and not unit.is_naval and AlliedAbilities.infantry(unit):
+		if _query_world != null or not nearby.is_empty(): invalidate_query()
+		return
 	ensure_candidates(unit)
-	if not unit.is_air and not unit.is_naval and AlliedAbilities.infantry(unit): return
+	# Passing ground units never steer away from friendly hulls. Keep the
+	# refreshed query for turn planning and the tick that restores collision.
+	if not unit.is_air and not unit.is_naval and passing(unit): return
 	var speed: float = unit.velocity.length()
 	var forward: Vector2 = unit.velocity.normalized()
 	var remaining: float = unit.global_position.distance_to(unit.move_target)
 	var look := minf(maxf(60.0, speed * 0.8), remaining)
-	# Passing ground units never steer away from friendly hulls. Keep the
-	# refreshed query for turn planning and the tick that restores collision.
-	if not unit.is_air and not unit.is_naval and passing(unit): return
 	var check_lane: bool = not unit.is_air and not unit.is_naval and speed > 1.0 and remaining > 30.0
 	var position: Vector2 = unit.global_position
 	var actor_radius: float = unit.radius
@@ -334,8 +366,9 @@ func _exact_avoidance_contacts(unit: Unit, point: Vector2, direction: Vector2, l
 				buckets = index.traffic_contact_buckets(point, direction, lane_look, reach)
 				rank_candidates = true
 	var selected: Array = []
-	var ranked := PackedInt32Array()
-	var by_rank: Dictionary = {}
+	var ranked = null
+	var by_rank = null
+	var first_rank := -1
 	var actor_radius := unit.radius
 	for bucket: Array in buckets:
 		for candidate in bucket:
@@ -359,12 +392,19 @@ func _exact_avoidance_contacts(unit: Unit, point: Vector2, direction: Vector2, l
 			if other.hp <= 0.0 or other.embarked_in != null or other.is_air != air or other.is_naval != naval: continue
 			if not BattleRequest.friendly(other.side,owner): continue
 			var entry := [other,offset,clearance,distance_squared,along,lateral,in_lane]
-			if rank_candidates:
+			if not rank_candidates:
+				selected.append(entry)
+			elif first_rank < 0:
+				first_rank = rank
+				selected.append(entry)
+			else:
+				if ranked == null:
+					ranked = PackedInt32Array([first_rank])
+					by_rank = {first_rank: selected[0]}
+					selected.clear()
 				ranked.append(rank)
 				by_rank[rank] = entry
-			else:
-				selected.append(entry)
-	if rank_candidates:
+	if ranked != null:
 		ranked.sort()
 		for rank in ranked:
 			selected.append(by_rank[rank])
@@ -412,13 +452,14 @@ func stalled_blockers(unit: Unit, waypoint: Vector2) -> Array:
 		if (other.collision_layer & _query_mask) == 0: continue
 		if not BattleRequest.friendly(other.side,unit.side) or other.is_air or other.is_naval != unit.is_naval or other._deployed:
 			continue
-		if friendly_unit_pair(unit,other): continue
+		if _friendly_pair_policy(unit,other): continue
 		if other.has_move_order or other._local_traffic.yield_target.is_finite() or other.velocity.length_squared() > 64.0:
 			continue
 		var clearance: float = unit.radius + other.radius + 8.0
-		var closest := Geometry2D.get_closest_point_to_segment(other.global_position, unit.global_position, waypoint)
-		if closest.distance_squared_to(other.global_position) <= clearance * clearance: blocked = true
-		blockers.append({"position":other.global_position, "radius":clearance})
+		var point: Vector2 = other.global_position
+		var closest := Geometry2D.get_closest_point_to_segment(point, unit.global_position, waypoint)
+		if closest.distance_squared_to(point) <= clearance * clearance: blocked = true
+		blockers.append({"position":point, "radius":clearance})
 	if blocked:
 		blockers.append_array(neutrals)
 		return blockers

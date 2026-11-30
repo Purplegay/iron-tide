@@ -1,0 +1,80 @@
+{
+  "provenance": {
+    "rulesmd.ini": {
+      "source": "expandmd01.mix > 0x8218f9f4",
+      "sha256": "3d341ef8a13a4b5ab24af2eef48ac94931ac2bb87d950fe3330a07e2d25672ef"
+    },
+    "artmd.ini": {
+      "source": "ra2md.mix > localmd.mix > 0x5b47d8d5",
+      "sha256": "e1f0378394313c04ebbd5073f47785ee3e46f1b3c62d65724e8f3c310ee7ba31"
+    },
+    "anim.pal": {
+      "source": "ra2.mix > cache.mix > 0xa64c5120",
+      "sha256": "341e85171041e7c8be53d5533d96a9bf86b402d9d67335713369354aaa5707af"
+    },
+    "virusd.shp": {
+      "source": "ra2md.mix > conqmd.mix > 0xd167cdf5",
+      "sha256": "5cf2a67b43793d3570705ff59f8c1d398da5075c64896678ce2d736e31f78552"
+    },
+    "txgasg.shp": {
+      "source": "ra2md.mix > conqmd.mix > 0x53670b2d",
+      "sha256": "ea33f417a83f59d36dae502a1108e5430d5cd80a44cb784158ab72db96a7b461"
+    }
+  },
+  "death": {
+    "scorch": "yes",
+    "layer": "ground",
+    "report": "VirusVictimSwell",
+    "spawnsparticle": "VirusCloud1",
+    "numparticles": "3"
+  },
+  "active": {
+    "image": "TXGASG",
+    "maxdc": "30",
+    "maxec": "1000",
+    "damage": "5",
+    "warhead": "VirusGas",
+    "startframe": "0",
+    "endstateai": "20",
+    "windeffect": "0",
+    "behaveslike": "Gas",
+    "stateaiadvance": "4",
+    "nextparticle": "VirusCloudD1"
+  },
+  "tail": {
+    "image": "TXGASG",
+    "maxdc": "60",
+    "maxec": "50",
+    "damage": "5",
+    "warhead": "VirusGas",
+    "startframe": "0",
+    "endstateai": "20",
+    "windeffect": "0",
+    "behaveslike": "Gas",
+    "stateaiadvance": "4",
+    "deleteonstatelimit": "yes"
+  },
+  "warhead": {
+    "verses": {
+      "none": 1,
+      "flak": 1,
+      "plate": 1,
+      "light": 0.5,
+      "medium": 0.5,
+      "heavy": 0.5,
+      "wood": 0,
+      "steel": 0,
+      "concrete": 0,
+      "special_1": 1,
+      "special_2": 0
+    },
+    "inf_death": 8,
+    "cell_spread": 1,
+    "prone_damage": 3,
+    "extra": {
+      "ProneDamage": "300%",
+      "PercentAtMax": "1",
+      "Poison": "yes"
+    }
+  }
+}

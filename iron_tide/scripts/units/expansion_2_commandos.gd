@@ -27,7 +27,7 @@ static func tick(unit,dt:float) -> void:
 	var s:Dictionary=unit.special.get(KEY,{})
 	if s.is_empty():return
 	var had_rhythm:bool=s.has("rhythm_left")
-	for key in ["c4_guard","c4_cd","escape_cd","radio_grace","rhythm_left","rhythm_cd"]:R.timer(s,key,dt)
+	R.timers(s,["c4_guard","c4_cd","escape_cd","radio_grace","rhythm_left","rhythm_cd"],dt)
 	if had_rhythm and not s.has("rhythm_left"):unit._recompute_bonuses()
 	if s.has("shield"):
 		s.shield.left-=dt

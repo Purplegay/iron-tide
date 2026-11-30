@@ -60,6 +60,15 @@ static func run(world, request: Dictionary) -> String:
 			if refresh: world._refresh_pathing()
 			world._emit_selection()
 			return "已移除 %d 个 GM 生成单位" % count
+		"delete":
+			var count:=0
+			for unit in world.selected_units.duplicate():
+				if is_instance_valid(unit):
+					world.selected_units.erase(unit);world.units.erase(unit)
+					for key in world.control_groups:world.control_groups[key].erase(unit)
+					unit.queue_free();count+=1
+			world._emit_selection()
+			return "已删除 %d 个选中单位" % count if count>0 else "请先框选要删除的单位"
 		"health", "rank", "reset", "stop":
 			var count:=0
 			for unit in world.selected_units:

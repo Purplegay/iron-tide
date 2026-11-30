@@ -137,9 +137,9 @@ static func reserve_crossings(lake: Rect2, point: Vector2) -> bool:
 			if point.distance_to(hut_point(span, east)) < 115: return true
 	return false
 
-static func repair(hut) -> void:
+static func repair(hut) -> bool:
 	var world = hut.battle
-	if bool(hut.special.get("bridge_repaired", false)) or not hut.special.has("bridge_span"): return
+	if bool(hut.special.get("bridge_repaired", false)) or not hut.special.has("bridge_span"): return false
 	var span: Rect2 = hut.special.bridge_span
 	hut.special.bridge_repaired = true
 	load("res://scripts/world/bridge_damage.gd").reset_health(world,span)
@@ -147,6 +147,7 @@ static func repair(hut) -> void:
 	if not world.allied_state.repaired_bridges.has(span): world.allied_state.repaired_bridges.append(span)
 	refresh_crossings(world)
 	hut.queue_redraw()
+	return true
 
 static func break_bridge(hut) -> void:
 	if hut.battle.allied_state.get("expedition_bridge_guard",false):return

@@ -19,6 +19,7 @@ var cd_left: float = 0.0
 var active_left: float = 0.0
 
 var _effects: PackedStringArray = PackedStringArray()
+const CLOCK_ROUNDING_EPSILON := 1e-9
 
 
 static func cooldown_text(seconds:float) -> String:
@@ -62,9 +63,11 @@ func is_instant() -> bool:
 
 func tick(p_delta: float) -> void:
 	if cd_left > 0.0:
-		cd_left = maxf(0.0, cd_left - p_delta)
+		cd_left -= p_delta
+		if cd_left <= CLOCK_ROUNDING_EPSILON: cd_left = 0.0
 	if active_left > 0.0:
-		active_left = maxf(0.0, active_left - p_delta)
+		active_left -= p_delta
+		if active_left <= CLOCK_ROUNDING_EPSILON: active_left = 0.0
 
 
 func ready() -> bool:

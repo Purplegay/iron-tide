@@ -23,32 +23,16 @@ static func populate(w) -> void:
 			continue
 		var ground:Vector2=w.path_service.nearest_reachable(p,p,false,8)
 		if not ground.is_finite(): continue
-		var u=w.spawn_unit(id,side,ground)
+		var u=w.spawn_unit(id,side,ground,null,false,false)
 		if u:
 			u.order_stop(false)
 			u.special.hollywood_house=row.house
+			u.special.hollywood_retail_spawn=p
 			w.Hollywood.RetailSequences.prisoner_tag(u,row.house,int(row.x),int(row.y))
 			var star:String=w.Hollywood.star_guard_label(id,int(row.x),int(row.y))
 			if not star.is_empty():u.special.hollywood_star_guard=star
 			u.hp=u.max_hp*float(row.hp)
 			if side=="neutral": u.set_fire_stance("none")
-
-static func assign_guards(w,difficulty:int) -> void:
-	for b in w.buildings:
-		if b.side!="enemy" or b.building_id not in ["NATBNK","YAGRND","YABRCK"]: continue
-		var bunker:bool = b.building_id=="NATBNK"
-		if bunker and difficulty==0: continue
-		var nearest = null
-		var best := INF
-		for u in w.units:
-			if u.side!="enemy" or u.unit_id!=("LTNK" if bunker else "INIT") or u.embarked_in!=null or u.special.has("hollywood_patrol"): continue
-			var distance:float = u.position.distance_squared_to(b.position)
-			if distance<best:
-				nearest=u
-				best=distance
-		if nearest==null: continue
-		if bunker: preload("res://scripts/units/civilian_orders.gd").enter(nearest,b)
-		else: nearest.special.hollywood_patrol=b.position
 
 # Keep historical indices 0..5 for saved in-progress teams.
 const ASSAULTS = preload("res://data/maps/hollywood_retail_ai.json").data
@@ -82,7 +66,22 @@ static func eligible(w,row:Array) -> bool:
 			if (actor.unit_id if actor is Unit else actor.building_id)==spec.entity:count+=1
 	return threshold_passes(spec,count,difficulty)
 
+const TOTAL_AI_TEAM_CAP := 40 # Retail ALL02UMD [General] TotalAITeamCap=40,40,40.
+
+static func active_ai_team_count(w, s: Dictionary) -> int:
+	var count := 0
+	for group in s.get("retail_groups", []):
+		if group.get("members", []).any(func(u): return w.actor_alive(u)):
+			count += 1
+	for house in ["YuriCountry", "Yuri2"]:
+		var orders: Dictionary = s.get("retail_order_" + house, {})
+		if orders.has("index"):
+			count += 1
+	return count
+
 static func tick(w,s:Dictionary,elapsed:float) -> void:
+	w.CampaignEconomy.ensure(w)
+	w.CampaignEconomy.tick_base_nodes(w, elapsed)
 	advance_retail_groups(w,s,elapsed)
 	advance_retail_attacks(w,s)
 	preload("res://scripts/world/slave_mining.gd").tick(w,elapsed)
@@ -96,6 +95,9 @@ static func tick(w,s:Dictionary,elapsed:float) -> void:
 			continue
 		orders.wait=float(orders.wait)-elapsed
 		if orders.wait>0:continue
+		if active_ai_team_count(w, s) >= TOTAL_AI_TEAM_CAP:
+			orders.wait = 5.0
+			continue
 		var candidates:=[]
 		var weights:=PackedFloat32Array()
 		for i in ASSAULTS.size():

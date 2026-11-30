@@ -46,7 +46,33 @@
     "report": "BruteSmashAttack",
     "ra2_aa": false
    },
-   "desc": "近身攻击步兵和车辆。用步兵火力在它靠近前将它击倒。"
+   "desc": "近身攻击步兵和车辆。用步兵火力在它靠近前将它击倒。",
+   "elite_weapon": {
+    "name": "PunchE",
+    "damage": 100,
+    "cooldown": 4,
+    "range": 77,
+    "attack_type": "bullet",
+    "projectile_speed": 0,
+    "ra2_warhead": "YR_S07_Battering",
+    "ra2_projectile": "InvisibleLow",
+    "report": "BruteSmashAttack",
+    "ra2_aa": false,
+    "ra2_weapon_id": "YR_PunchE"
+   },
+   "elite_secondary_weapon": {
+    "name": "SmashE",
+    "damage": 100,
+    "cooldown": 4,
+    "range": 60.50000000000001,
+    "attack_type": "bullet",
+    "projectile_speed": 0,
+    "ra2_warhead": "YR_S07_Smashing",
+    "ra2_projectile": "InvisibleLow",
+    "report": "BruteSmashAttack",
+    "ra2_aa": false,
+    "ra2_weapon_id": "YR_SmashE"
+   }
   },
   "VIRUS": {
    "id": "VIRUS",
@@ -67,7 +93,7 @@
    "speed": 60,
    "move": {
     "speed_units": 4,
-    "crushable": false
+    "crushable": true
    },
    "immune_to_psionics": false,
    "weapon": {
@@ -82,7 +108,20 @@
     "report": "VirusAttack",
     "ra2_aa": false
    },
-   "desc": "远距离狙击步兵。"
+   "desc": "远距离狙击步兵。",
+   "elite_weapon": {
+    "name": "VirusgunE",
+    "damage": 125,
+    "cooldown": 5.333333333333333,
+    "range": 880,
+    "attack_type": "bullet",
+    "projectile_speed": 0,
+    "ra2_warhead": "YR_S07_Virus",
+    "ra2_projectile": "InvisibleLow",
+    "report": "VirusAttack",
+    "ra2_aa": false,
+    "ra2_weapon_id": "YR_VirusgunE"
+   }
   },
   "YURIPR": {
    "id": "YURIPR",
@@ -198,7 +237,8 @@
     "ra2_warhead": "YR_S07_LocomotorBeam",
     "ra2_projectile": "InvisibleHigh",
     "report": "MagnetronAttack",
-    "ra2_aa": false
+    "ra2_aa": false,
+    "min_range": 165
    },
    "secondary_weapon": {
     "name": "MagneShake",
@@ -212,7 +252,21 @@
     "report": "MagnetronMagneShake",
     "ra2_aa": false
    },
-   "desc": "用磁力拖近车辆，用震荡攻击建筑。"
+   "desc": "用磁力拖近车辆，用震荡攻击建筑。",
+   "elite_weapon": {
+    "name": "MagneticBeamE",
+    "damage": 10000,
+    "cooldown": 1.3333333333333333,
+    "range": 660,
+    "attack_type": "bullet",
+    "projectile_speed": 0,
+    "ra2_warhead": "YR_S07_LocomotorBeam",
+    "ra2_projectile": "InvisibleHigh",
+    "report": "MagnetronAttack",
+    "ra2_aa": false,
+    "min_range": 165,
+    "ra2_weapon_id": "YR_MagneticBeamE"
+   }
   },
   "CAOS": {
    "id": "CAOS",
@@ -259,7 +313,8 @@
     "ra2_projectile": "InvisibleAll",
     "ra2_aa": true
    },
-   "desc": "释放混乱气体，让附近的地面部队攻击自己人。"
+   "desc": "释放混乱气体，让附近的地面部队攻击自己人。",
+   "build_time_multiplier": 1.1
   },
   "DISK": {
    "id": "DISK",
@@ -307,7 +362,20 @@
     "report": "KirovAttack",
     "ra2_aa": false
    },
-   "desc": "用激光对空对地，靠近电厂或矿场可干扰敌方经济。"
+   "desc": "用激光对空对地，靠近电厂或矿场可干扰敌方经济。",
+   "elite_weapon": {
+    "name": "DiskLaserE",
+    "damage": 90,
+    "cooldown": 5.333333333333333,
+    "range": 385,
+    "attack_type": "bullet",
+    "projectile_speed": 0,
+    "ra2_warhead": "YR_S07_DiskWH",
+    "ra2_projectile": "InvisibleAll",
+    "report": "FloatingDiscAttack",
+    "ra2_aa": true,
+    "ra2_weapon_id": "YR_DiskLaserE"
+   }
   }
  },
  "buildings": {
@@ -329,18 +397,20 @@
    "foundation": "2x2",
    "radius": 35,
    "builds": [],
-   "capturable": false,
+   "capturable": true,
    "power": -100,
-   "powered": false,
-   "desc": "摧毁信标，解救对应基地。"
+   "powered": true,
+   "desc": "摧毁信标，解救对应基地。",
+   "detect_disguise": true
   },
   "CATRAN03": {
    "id": "CATRAN03",
    "name": "尤里的城堡",
    "ra2": true,
    "faction": "yuri",
-   "hp": 1000,
-   "ra2_armor": "wood",
+   "hp": 5000,
+   "ra2_armor": "concrete",
+   "click_repairable": true,
    "sight": 330,
    "cost": 0,
    "role": "structure",
@@ -355,7 +425,8 @@
    "capturable": false,
    "power": 0,
    "powered": false,
-   "desc": "摧毁城堡，结束尤里的抵抗。"
+   "desc": "摧毁城堡，结束尤里的抵抗。",
+   "base_normal": false
   },
   "YAPSYT": {
    "id": "YAPSYT",
@@ -377,8 +448,9 @@
    "builds": [],
    "capturable": false,
    "power": -100,
-   "powered": false,
-   "desc": "控制附近的敌方地面部队。摧毁塔可解放被控制的部队。"
+   "powered": true,
+   "desc": "控制附近的敌方地面部队。摧毁塔可解放被控制的部队。",
+   "detect_disguise": true
   },
   "CASLAB": {
    "id": "CASLAB",
@@ -400,7 +472,7 @@
    "builds": [],
    "capturable": true,
    "unsellable": true,
-   "base_normal": false,
+   "base_normal": true,
    "power": 0,
    "powered": false,
    "desc": "派工程师占领后可在己方建造场建造巨炮。失去实验室后不能再建造新的巨炮。"
@@ -470,8 +542,12 @@
    "inf_death": 10,
    "cell_spread": 0,
    "extra": {
-    "MindControl": "no"
-   }
+    "MindControl": "no",
+    "Wall": "yes",
+    "Wood": "yes"
+   },
+   "wall": true,
+   "wood": true
   },
   "YR_S07_Smashing": {
    "verses": {
@@ -490,8 +566,12 @@
    "inf_death": 10,
    "cell_spread": 0,
    "extra": {
-    "MindControl": "no"
-   }
+    "MindControl": "no",
+    "Wall": "yes",
+    "Wood": "yes"
+   },
+   "wall": true,
+   "wood": true
   },
   "YR_S07_Virus": {
    "verses": {
@@ -550,8 +630,11 @@
    "inf_death": 6,
    "cell_spread": 5,
    "extra": {
-    "MindControl": "no"
-   }
+    "MindControl": "no",
+    "PercentAtMax": ".85",
+    "AffectsAllies": "no"
+   },
+   "percent_at_max": 0.85
   },
   "YR_S07_Controller": {
    "verses": {
@@ -650,8 +733,10 @@
    "inf_death": 1,
    "cell_spread": 0,
    "extra": {
-    "MindControl": "no"
-   }
+    "MindControl": "no",
+    "ProneDamage": "70%"
+   },
+   "prone_damage": 0.7
   },
   "YR_S07_DiskWH": {
    "verses": {

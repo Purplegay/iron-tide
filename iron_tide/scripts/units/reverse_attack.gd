@@ -54,7 +54,7 @@ static func tick(unit, delta: float) -> void:
 static func steer(unit, delta: float) -> void:
 	if unit.velocity.length_squared() < 0.01: return
 	var wanted: float = (-unit.velocity).angle()
-	var rate := deg_to_rad(float(unit._mv("rot",0.0)))
+	var rate: float = unit.turn_rate_rad()
 	unit._drive_heading = rotate_toward(unit._hull_prev,wanted,rate*delta) if rate > 0 else wanted
 	unit.hull_angle = unit._drive_heading
 	var error := absf(angle_difference(unit.hull_angle,wanted))

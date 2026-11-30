@@ -85,6 +85,25 @@ func _build() -> void:
 	var expedition := _add_menu_button(play_modes, "肉鸽远征", "compass", "招募部队，率领幸存者连闯 %d 关" % preload("res://scripts/expedition/catalog.gd").TOTAL, func(): get_tree().change_scene_to_file("res://scenes/expedition.tscn"))
 	var attention = preload("res://scripts/expedition/attention.gd")
 	preload("res://scripts/ui/attention_dot.gd").mark(expedition, attention.any(Expedition.state), attention.summary(Expedition.state))
+	var warzone_unlocked := GM.is_warzone_slg_unlocked()
+	var warzone_lock_reason := "「战区指挥」暂未开放，敬请期待。"
+	var warzone_btn := _add_menu_button(
+		play_modes,
+		"战区指挥",
+		"expedition_map" if warzone_unlocked else "lock",
+		"虚构大地图 SLG · 回合调兵与即时战斗" if warzone_unlocked else "已锁定 · 暂未开放",
+		func():
+			if GM.is_warzone_slg_unlocked():
+				get_tree().change_scene_to_file("res://scenes/warzone.tscn")
+	)
+	warzone_btn.name = "WarzoneMenuButton"
+	warzone_btn.disabled = not warzone_unlocked
+	if not warzone_unlocked:
+		warzone_btn.tooltip_text = warzone_lock_reason
+		var warzone_wrap := warzone_btn.get_parent()
+		if warzone_wrap != null and warzone_wrap.get_child_count() >= 2 and warzone_wrap.get_child(1) is Label:
+			(warzone_wrap.get_child(1) as Label).add_theme_color_override("font_color", Color(0.86, 0.72, 0.42))
+	preload("res://scripts/ui/lock_badge.gd").mark(warzone_btn, not warzone_unlocked, "已锁定", warzone_lock_reason)
 	var load_button := kit.make_button("读取对局存档", 16)
 	load_button.icon = MenuIcon.texture("folder")
 	load_button.add_theme_constant_override("icon_max_width", 22)

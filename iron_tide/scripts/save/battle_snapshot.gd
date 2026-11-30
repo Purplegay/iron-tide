@@ -133,6 +133,12 @@ func capture(world) -> Dictionary:
 			context["head_briefing_clip"] = film.clip_id
 		elif not world.allied_state.get("head_intro_done", true):
 			context["head_briefing_clip"] = world.allied_state.get("head_resume_clip", "S07_P01E")
+	if context.mission_id == "yr_time_shift" and world.allied_state.has("time_shift"):
+		var film = world.get_node_or_null("HollywoodFilm")
+		if film != null and not film.is_queued_for_deletion() and film.clip_id in ["S01_F00E", "S01_P01E", "S01_P02E", "S01_P03E"]:
+			context["time_shift_briefing_clip"] = film.clip_id
+		elif not str(world.allied_state.time_shift.get("resume_film_clip", "")).is_empty():
+			context["time_shift_briefing_clip"] = str(world.allied_state.time_shift.resume_film_clip)
 	for key in Schema.GM_FIELDS: context.gm[key] = GM.get(key)
 	return {"records": records, "context": context, "special_rules": BattleSaves.digest(var_to_bytes(preload("res://scripts/world/special_rules.gd").data())),
 		"death_rules": BattleSaves.digest(var_to_bytes(preload("res://scripts/core/yr_death_rules.gd").data()))}
@@ -194,7 +200,7 @@ func restore(world, snapshot: Dictionary) -> void:
 		if record.kind in ["unit", "building"]:
 			var data: Dictionary = decode(record.fields.data)
 			var side: String = record.fields.side
-			if record.kind == "unit": object.setup(data, side, record.position)
+			if record.kind == "unit": object.setup(data, side, record.position, layout)
 			else: object.setup(data, side, record.position, world, true)
 		if record.kind == "ore": object.resource_kind = record.fields.resource_kind
 		if record.kind == "obstacle": object.radius = record.fields.radius
@@ -210,6 +216,7 @@ func restore(world, snapshot: Dictionary) -> void:
 		world.skirmish_ai.tuning = GameData.skirmish_ai_tuning(world.skirmish_ai.difficulty)
 		world.skirmish_ai._build_unit_pool()
 	LightningStorm.restore(world)
+	if world.allied_state.has("yr_virus_clouds"): preload("res://scripts/world/yr_virus_cloud.gd").restore(world)
 	if not world.allied_state.get("yr_vehicle_debris", []).is_empty(): preload("res://scripts/core/yr_vehicle_debris.gd").restore(world)
 	for index in range(1, records.size()):
 		var record: Dictionary = records[index]
@@ -225,7 +232,8 @@ func restore(world, snapshot: Dictionary) -> void:
 			object.collision_mask = record.collision[1]
 		if object is Unit or object is Building:
 			GameData.apply_hollywood_fx(object.data)
-			if world.mission.get("id") in ["yr_head_games","yr_allied_finale","yr_allied_first"]: object.refresh_house_color()
+			# Campaign paint can depend on native house fields decoded after actor setup.
+			if world.mission.get("id") in ["yr_head_games","yr_allied_finale","yr_allied_first","yr_time_shift"]: object.refresh_house_color()
 		if object is Unit:
 			if world.mission.get("id") == "yr_hollywood" and object.side == "enemy" and object.special.has("hollywood_house") and object.unit_id in preload("res://scripts/world/hollywood_bases.gd").RESIDENTS:
 				object.side = "neutral"
@@ -278,7 +286,7 @@ func restore(world, snapshot: Dictionary) -> void:
 			object._refresh_weapon_derived()
 			if object.unit_id == "BORIS": preload("res://scripts/units/soviet_specials.gd").restore_boris_reload(object)
 			AlliedAbilities.refresh_ifv_art(object)
-			object.velocity = record.velocity
+			object.velocity = object.rebase_restored_movement(record.velocity)
 			object.path_field = null
 			object._path_epoch = -1
 		if object is Building:
@@ -400,6 +408,7 @@ func restore(world, snapshot: Dictionary) -> void:
 	if world.allied_state.has("time_shift"):
 		var phase:int=world.allied_state.time_shift.phase
 		world.TimeShift.bounds(world,1 if phase==3 else 2 if phase==4 else 0,phase in [1,2])
+		world.TimeShift.Story.recover_base_miner(world)
 		world.TimeShift.sync_crossing_visual(world, world.allied_state.time_shift)
 	world._update_depth_order()
 	if world.fog != null:
@@ -415,6 +424,7 @@ func restore(world, snapshot: Dictionary) -> void:
 		world.fog.mask_image = null
 		world.fog.texture = null
 		world.fog.rebuild()
+	preload("res://scripts/world/building_craters.gd").restore(world)
 	# Restore world tokens before returning to the paused battle; no talent time advances.
 	for unit in world.units:
 		if unit.special.get("academy_hero")=="FV":
@@ -443,5 +453,9 @@ func restore(world, snapshot: Dictionary) -> void:
 		var clip = context.get("head_briefing_clip", "")
 		if clip in ["S07_F00E", "S07_P01E"]:
 			world.allied_state.head_resume_clip = clip
+	if context.mission_id == "yr_time_shift" and world.allied_state.has("time_shift"):
+		var clip: String = str(context.get("time_shift_briefing_clip", ""))
+		if clip in ["S01_F00E", "S01_P01E", "S01_P02E", "S01_P03E"]:
+			world.allied_state.time_shift.resume_film_clip = clip
 	world.hud.pause_after_load()
 	Ra2Sfx.stop_all()

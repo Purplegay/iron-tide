@@ -45,7 +45,7 @@ static func tick(unit,dt:float) -> void:
 		return
 	var before:=speed(unit)
 	var was_hidden:=hidden(unit)
-	for key in ["shore_speed","shore_cloak","escort_cd"]:R.timer(s,key,dt)
+	R.timers(s,["shore_speed","shore_cloak","escort_cd"],dt)
 	var rows:Array=s.get("escort_buffs",[])
 	for row:Dictionary in rows.duplicate():
 		row.left-=dt

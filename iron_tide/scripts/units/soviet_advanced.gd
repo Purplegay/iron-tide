@@ -1,5 +1,6 @@
 extends RefCounted
 const DreadFlight = preload("res://scripts/units/dread_missile.gd")
+const RELOAD_ROUNDING_EPSILON := 1e-9
 
 static func can_infest(target) -> bool:
 	if not AlliedAbilities.alive(target) or not target is Unit: return false
@@ -74,10 +75,15 @@ static func tick_racks(unit, delta: float) -> void:
 				racks[i] = preload("res://scripts/units/expansion_2_armor.gd").rack_remaining(unit,missile,racks[i])
 			else:
 				unit.special.erase(slot_key)
-				racks[i] = maxf(0.0, float(racks[i]) - delta)
-		unit.special.launcher_rof = maxf(0.0, float(unit.special.launcher_rof) - delta)
+				racks[i] = _reload_remaining(float(racks[i]), delta)
+		unit.special.launcher_rof = _reload_remaining(float(unit.special.launcher_rof), delta)
 		unit._cd_timer = maxf(unit.special.launcher_rof, racks.min())
 	sync_rack(unit)
+
+# A rack must reach exact zero for slot selection and the empty-ammo model.
+static func _reload_remaining(left: float, delta: float) -> float:
+	var remaining := left - delta
+	return remaining if remaining > RELOAD_ROUNDING_EPSILON else 0.0
 
 static func vacate_rack(missile) -> void:
 	var flight: Dictionary = missile.special.get("flight", {})
@@ -160,7 +166,9 @@ static func fly(missile, delta: float) -> void:
 	else:
 		state.elapsed += delta
 		var raising := clampf(float(state.elapsed) / float(state.windup), 0, 1)
-		var progress := clampf((float(state.elapsed) - float(state.windup)) / float(state.duration), 0, 1)
+		# Boomer cruise missiles use this path; preserve the pre-flight rise.
+		var pace := float(state.get("pace", 2.0 if missile.unit_id == "CMISL" else 1.0))
+		var progress := clampf((float(state.elapsed) - float(state.windup)) * pace / float(state.duration), 0, 1)
 		missile.position = Vector2(state.origin).lerp(state.aim, progress)
 		missile.logistics.air_lift = 1.0 + raising * (15.0 * (1.0 - progress) + float(state.altitude) * sin(progress * PI))
 		missile.queue_redraw()

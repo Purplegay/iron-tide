@@ -2392,6 +2392,21 @@ func _refresh_selection_live(refresh_commands := true) -> void:
 		return
 	_update_sel_panel_tint(float(first.hp) / maxf(1.0, float(first.max_hp)))
 	_refresh_veterancy_live(first)
+	var rank_dirty := false
+	for e in _strip_icons:
+		var ic = e.get("icon")
+		if not is_instance_valid(ic): continue
+		var members: Array = e.get("members", [e.get("unit")])
+		var min_rank := 3
+		var alive := 0
+		for u in members:
+			if is_instance_valid(u) and u.hp > 0.0:
+				alive += 1
+				min_rank = mini(min_rank, u.veteran_level)
+		if ic.veteran_rank != (min_rank if alive > 0 else 0):
+			rank_dirty = true
+			break
+	if rank_dirty: _refresh_strip_live()
 	_refresh_shield_live(first)
 	_refresh_economy_status(first)
 	if sel_hp_bar != null and is_instance_valid(sel_hp_bar):
@@ -2578,7 +2593,7 @@ func _show_building_info(b) -> void:
 	if b.side == "ally" and (b.is_hq or b.data.get("tags", []).has("purifier") or b.building_id == "GAROBO"):
 		_add_economy_status()
 		_refresh_economy_status(b)
-	if b.side == "ally" and str(b.building_id) in ["GACNST", "NACNST","YAREFN"]:
+	if b.side == "ally" and str(b.building_id) in ["GACNST", "NACNST", "YACNST", "YAREFN"]:
 		var repack: Button = kit.make_button("收起矿场  J" if b.building_id=="YAREFN" else "收起基地车  J", 14)
 		repack.custom_minimum_size.y = 48
 		var icon := GameData.ra2_cameo_path(ConstructionRepack.vehicle_type(b))
@@ -4388,6 +4403,16 @@ func _leave() -> void:
 		else:
 			Events.emit_message("无法保存远征，仍停留在战场", Color.TOMATO)
 		return
+	if preload("res://scripts/warzone/rules.gd").active():
+		if battle != null and not battle.ended:
+			battle.allied_state.warzone_outcome = "evacuated"
+			battle.end_battle(false)
+			return
+		get_tree().paused = false
+		BattleClock.leave_battle()
+		BattleRequest.reset()
+		get_tree().change_scene_to_file("res://scenes/warzone.tscn")
+		return
 	if battle != null and not battle.ended:
 		battle.end_battle(false)
 	get_tree().paused = false
@@ -4492,7 +4517,7 @@ func _rebuild_ability_bar() -> void:
 			ability_panel.show()
 			var occupants: Array = building.special.get("occupants", [])
 			var capacity := preload("res://scripts/units/civilian_orders.gd").slots(building)
-			var hint := "选中步兵，右键进驻" if occupants.is_empty() else "点击头像撤出"
+			var hint := ("选中坦克，右键进驻" if building.building_id == "NATBNK" else "选中步兵，右键进驻") if occupants.is_empty() else "点击头像撤出"
 			ability_title.text = "驻军 %d / %d　%s" % [occupants.size(), capacity, hint]
 			if building.data.has("extra_power"):
 				ability_title.text = "%s　%s" % [_defense_status(building), "右键派步兵进入" if occupants.is_empty() else "点击头像撤出"]

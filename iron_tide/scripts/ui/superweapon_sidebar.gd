@@ -9,6 +9,9 @@ const WEAPONS := {
 	"SpyPlane": ["侦察机","SPYPICON"],
 	"AmerParaDrop": ["美国大兵空降","APARICON"],
 	"ParaDrop": ["机场伞兵援助","PARAICON"],
+	"PsychicReveal": ["心灵探测","PSISICON"],
+	"PsychicDominator": ["心灵控制器","PUPTICON"],
+	"GeneticConverter": ["基因突变器","GTNCICON"],
 }
 const WIDTH := 84
 const HEIGHT := 40

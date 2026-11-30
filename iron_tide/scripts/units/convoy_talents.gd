@@ -80,11 +80,15 @@ static func tick(u,dt:float) -> void:
 	s.pulse=0.0
 	if u.unit_id=="HARV":
 		var node=u.resource_node
-		if not is_instance_valid(node) and u.velocity.length()<1:
-			for ore in u.get_tree().get_nodes_in_group("resource_nodes"):
-				if u._battle_world().is_ancestor_of(ore) and not ore.is_empty() and ore.position.distance_to(pos)<=CELL:
-					node=ore;break
-		u.sight=s.base_sight+(2*CELL if is_instance_valid(node) and not node.is_empty() and node.position.distance_to(pos)<=CELL and u.velocity.length()<1 else 0)
+		var still:bool=u.velocity.length()<1
+		if not is_instance_valid(node) and still:
+			var world=u._battle_world()
+			if world!=null:
+				var ores:Array=world.ore_neighborhood.nearby(u.global_position,CELL+world.ore_neighborhood.max_unit_radius) if not world.ore_neighborhood.membership.is_empty() else u.get_tree().get_nodes_in_group("resource_nodes")
+				for ore in ores:
+					if is_instance_valid(ore) and world.is_ancestor_of(ore) and not ore.is_empty() and ore.position.distance_to(pos)<=CELL:
+						node=ore;break
+		u.sight=s.base_sight+(2*CELL if still and is_instance_valid(node) and not node.is_empty() and node.position.distance_to(pos)<=CELL else 0)
 	if u.unit_id=="HARV" and a<5:return
 	if u.unit_id=="FV" and a<3 and b<3 and not s.has("lamp"):return
 	var friends:Array=[]

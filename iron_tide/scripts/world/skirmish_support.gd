@@ -11,10 +11,66 @@ static func consider(ai, launcher, visible: Array) -> void:
 				for i in 8:
 					var at: Vector2 = target.position + Vector2.from_angle(i * TAU / 8.0) * 230
 					if world.position_visible_to(ai.house_id, at) and launcher.fire_superweapon(at): return
-		"PsychicDominator", "GeneticConverter":
+		"GeneticConverter":
+			var mutator_r: float = preload("res://scripts/world/yuri_support.gd").MUTATOR_RADIUS
+			var best_point := Vector2.INF
+			var best_score := 0.0
 			for target in visible:
-				if launcher.sw_type() == "GeneticConverter" and not AlliedAbilities.infantry(target): continue
-				if launcher.fire_superweapon(target.position): return
+				if not target is Unit or target.embarked_in != null or not AlliedAbilities.infantry(target) or target.unit_id == "BRUTE": continue
+				if target.special.get("expedition_mission_unit", false): continue
+				var pt: Vector2 = target.position
+				var score := 0.0
+				for other in visible:
+					if not other is Unit or other.embarked_in != null or not AlliedAbilities.infantry(other) or other.unit_id == "BRUTE": continue
+					if other.special.get("expedition_mission_unit", false): continue
+					if pt.distance_to(other.position) <= mutator_r:
+						score += float(other.data.get("cost", 200))
+				for own in world.units:
+					if not world.actor_alive(own) or own.embarked_in != null or not BattleRequest.friendly(own.side, ai.house_id) or not AlliedAbilities.infantry(own): continue
+					if pt.distance_to(own.position) <= mutator_r:
+						if own.unit_id == "BRUTE":
+							if own.hp < own.max_hp * 0.7: score += 100.0
+						else:
+							score -= float(own.data.get("cost", 200)) * 2.0
+				if score > best_score:
+					best_score = score
+					best_point = pt
+			if best_point.is_finite() and best_score >= 400.0:
+				launcher.fire_superweapon(best_point)
+		"PsychicDominator":
+			var ys = preload("res://scripts/world/yuri_support.gd")
+			var mind_r: float = ys.DOMINATOR_MIND_RADIUS
+			var blast_r: float = ys.DOMINATOR_BLAST_RADIUS
+			var best_point := Vector2.INF
+			var best_score := 0.0
+			for target in visible:
+				if target is Unit and (target.is_air or target.embarked_in != null): continue
+				var pt: Vector2 = target.position
+				var score := 0.0
+				for other in visible:
+					var d: float = pt.distance_to(other.position)
+					if d > blast_r: continue
+					var cost := float(other.data.get("cost", 200))
+					if other is Unit:
+						if other.is_air or other.embarked_in != null or other.special.get("expedition_mission_unit", false): continue
+						if d <= mind_r and not AlliedAbilities.flag(other, "ImmuneToPsionics"):
+							score += cost * 2.0
+						else:
+							score += cost * 0.5
+					elif other is Building:
+						var dmg := Ra2Damage.target_damage(1000.0, "DominatorWH", other, d)
+						score += cost * clampf(dmg / maxf(1.0, other.max_hp), 0.0, 1.0)
+				for own in world.buildings:
+					if not world.actor_alive(own) or not BattleRequest.friendly(own.side, ai.house_id): continue
+					var d: float = pt.distance_to(own.position)
+					if d <= blast_r:
+						var dmg := Ra2Damage.target_damage(1000.0, "DominatorWH", own, d)
+						score -= float(own.data.get("cost", 400)) * clampf(dmg / maxf(1.0, own.max_hp), 0.0, 1.0) * 2.5
+				if score > best_score:
+					best_score = score
+					best_point = pt
+			if best_point.is_finite() and best_score >= 600.0:
+				launcher.fire_superweapon(best_point)
 		"SpyPlane", "PsychicReveal":
 			if world.fog == null: return
 			var goal:Vector2=ai.objective()

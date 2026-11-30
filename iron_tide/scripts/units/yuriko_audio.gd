@@ -22,6 +22,7 @@ static func start(u,kind:String,attack:=true) -> void:
 	var path:=NodePath("YurikoAudio"+kind)
 	if u.has_node(path):return
 	var player:=AudioStreamPlayer2D.new()
+	player.bus=Ra2Sfx.UNIT_BUS
 	player.name=String(path)
 	u.add_child(player)
 	Events.battle_ended.connect(player.stop.unbind(1),CONNECT_ONE_SHOT)

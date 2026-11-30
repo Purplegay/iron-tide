@@ -29,11 +29,12 @@ func inspect(node: Node, label: String) -> void:
 	check(controls != null, label + " shared music settings exist")
 	if controls == null: return
 	var viewport := get_viewport().get_visible_rect()
-	for widget in [controls.toggle, controls.slider, controls.title, controls.next_button]:
+	for widget in [controls.toggle, controls.slider, controls.unit_slider, controls.unit_percent, controls.title, controls.next_button]:
 		check(widget.is_visible_in_tree() and viewport.encloses(widget.get_global_rect()), label + " music control visible within viewport: " + widget.get_class())
-	check(controls.next_button.text == "重播" and controls.next_button.disabled == (Music.tracks.is_empty() or Music.context != "battle"), label + " replay requires an active battle and a local track")
+	var next_text := "下一首" if Music.stage == "explore" else "重播"
+	check(controls.next_button.text == next_text and controls.next_button.disabled == (Music.tracks.is_empty() or Music.context != "battle"), label + " track control requires an active battle and a local track")
 	if Music.context != "battle" and not Music.tracks.is_empty():
-		check(controls.title.text.contains("开战后播放"), label + " menu explains playback timing")
+		check(controls.title.text.contains("进入地图后播放"), label + " menu explains playback timing")
 
 func find_controls(node: Node) -> Node:
 	if node.get_script() == preload("res://scripts/ui/music_controls.gd"):

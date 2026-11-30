@@ -13,6 +13,7 @@ var overlay_layer: CanvasLayer
 var call_log := preload("res://scripts/world/battle_call_log.gd").new()
 var frame_pacing := preload("res://scripts/world/battle_frame_pacing.gd").new()
 var expedition_runtime
+var warzone_runtime
 var crash_trace := preload("res://scripts/world/battle_crash_trace.gd").new()
 
 func _ready() -> void:
@@ -65,6 +66,12 @@ func _ready() -> void:
 			hud.minimap.objectives=expedition_runtime.tasks
 			expedition_runtime.install_hud(overlay_layer)
 			if not restored_expedition and not Expedition.checkpoint(battle):expedition_runtime.show_error(Expedition.error)
+	elif preload("res://scripts/warzone/rules.gd").active():
+		warzone_runtime = preload("res://scripts/warzone/battle_runtime.gd").new()
+		battle.add_child(warzone_runtime)
+		if warzone_runtime.setup(battle):
+			hud.minimap.objectives = warzone_runtime
+			warzone_runtime.install_hud(overlay_layer)
 	var autosave := preload("res://scripts/save/battle_autosave.gd").new()
 	autosave.setup(battle, crash_trace)
 	autosave.name="BattleAutosave"
@@ -145,6 +152,9 @@ func _show_result(result: Dictionary) -> void:
 	if preload("res://scripts/expedition/rules.gd").active():
 		_show_expedition_result(result)
 		return
+	if preload("res://scripts/warzone/rules.gd").active():
+		_show_warzone_result(result)
+		return
 	if result_overlay != null and is_instance_valid(result_overlay):
 		result_overlay.queue_free()
 	var win := bool(result.get("win", false))
@@ -217,7 +227,7 @@ func _show_result(result: Dictionary) -> void:
 	var again := kit.make_button("重新挑战", 15)
 	again.pressed.connect(func():
 		BattleClock.leave_battle()
-		get_tree().reload_current_scene())
+		load("res://scripts/ui/battle_loading.gd").open(get_tree()))
 	row.add_child(again)
 	var to_lobby := kit.make_button("选择关卡", 15)
 	to_lobby.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/lobby.tscn" if BattleRequest.skirmish else "res://scenes/campaign_command.tscn"))
@@ -268,3 +278,41 @@ func _return_expedition() -> void:
 	get_tree().paused=false
 	BattleClock.leave_battle()
 	get_tree().change_scene_to_file("res://scenes/expedition.tscn")
+
+func _show_warzone_result(result: Dictionary) -> void:
+	if is_instance_valid(result_overlay):
+		result_overlay.queue_free()
+	var root := CenterContainer.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.process_mode = Node.PROCESS_MODE_ALWAYS
+	overlay_layer.add_child(root)
+	result_overlay = root
+	var box := kit.make_panel(Color("#101923"), kit.COL_GOLD, 8, 2, 18)
+	box.custom_minimum_size = Vector2(560, 260)
+	root.add_child(box)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	box.add_child(column)
+	var summary: Dictionary = result.get("warzone_summary", Warzone.state.get("last_battle_summary", {}))
+	var outcome := str(summary.get("outcome", "victory" if result.get("win", false) else "defeat"))
+	var heading := "战区交战胜利" if outcome == "victory" else ("战术撤离完成" if outcome == "evacuated" else "战区交战失利")
+	var heading_col: Color = kit.COL_OK if outcome == "victory" else (kit.COL_GOLD if outcome == "evacuated" else kit.COL_WARN)
+	column.add_child(kit.make_label(heading, 28, heading_col))
+	column.add_child(kit.make_label(str(summary.get("title", "战区交战")), 15, kit.COL_ACCENT_2))
+	column.add_child(kit.divider())
+	var detail := kit.make_label(str(summary.get("summary", "真实战损与地图态势已同步至战区大地图。")), 15, kit.COL_TEXT)
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(detail)
+	if summary.has("avg_hp"):
+		column.add_child(kit.make_label("幸存部队平均耐久：%d%% · 老兵等级与受损状态已保留" % int(round(float(summary.avg_hp) * 100.0)), 14, kit.COL_GOLD))
+	column.add_child(kit.make_label("注：战场临时生产的单位不带出，返回后可在大地图继续决策下一回合。", 12, kit.COL_DIM))
+	var back_btn := kit.make_button("返回战区大地图", 18)
+	back_btn.pressed.connect(_return_warzone)
+	column.add_child(back_btn)
+	back_btn.grab_focus()
+
+func _return_warzone() -> void:
+	get_tree().paused = false
+	BattleClock.leave_battle()
+	BattleRequest.reset()
+	get_tree().change_scene_to_file("res://scenes/warzone.tscn")

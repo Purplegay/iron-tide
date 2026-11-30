@@ -1,0 +1,1318 @@
+{
+  "provenance": {
+    "rulesmd.ini": {
+      "source": "expandmd01.mix > 0x8218f9f4",
+      "sha256": "3d341ef8a13a4b5ab24af2eef48ac94931ac2bb87d950fe3330a07e2d25672ef"
+    },
+    "artmd.ini": {
+      "source": "ra2md.mix > localmd.mix > 0x5b47d8d5",
+      "sha256": "e1f0378394313c04ebbd5073f47785ee3e46f1b3c62d65724e8f3c310ee7ba31"
+    }
+  },
+  "units": {
+    "E1": {
+      "retail_id": "E1",
+      "image": "GI",
+      "sequence": "GISequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 260,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 276,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 212,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "bceaee9c270d6382d80d509f2c4b2893c10565f779096b3add37a4d5321e8be1"
+    },
+    "E2": {
+      "retail_id": "E2",
+      "image": "CONS",
+      "sequence": "ConSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 260,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 276,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 212,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "b60c5527b82a6e317e4958344443c4bbd9b2139e693f4641c470ff3f15f1f9f1"
+    },
+    "SHK": {
+      "retail_id": "SHK",
+      "image": "SHK",
+      "sequence": "ConSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 260,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 276,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 212,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "7d46dcfc1509ce6684c89782be388f7a438f8946bd187300bd0490a48f8f4122"
+    },
+    "ENGINEER": {
+      "retail_id": "ENGINEER",
+      "image": "ENGINEER",
+      "sequence": "EngineerSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 212,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 228,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 164,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "f8eb0dc0156a877028ac2ed57bf2e71a9445ffcb6ef6a4caf3b0dbb7b111834c"
+    },
+    "JUMPJET": {
+      "retail_id": "JUMPJET",
+      "image": "ROCK",
+      "sequence": "RocketeerSequence",
+      "fearless": true,
+      "fraidycat": false,
+      "crawls": false
+    },
+    "GHOST": {
+      "retail_id": "GHOST",
+      "image": "SEAL",
+      "sequence": "SealSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 260,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 276,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 212,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "d113e3a3b1914ad08ce76617c7c247baba40c2ea3d45af9c022b11c2b981926e"
+    },
+    "YURI": {
+      "retail_id": "YURI",
+      "image": "YURI",
+      "sequence": "YuriSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 260,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 276,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 212,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "8d5964c758cb6e51699ec0118a323c9ab096ac37df060bf3024ecbac0bfd9a3f"
+    },
+    "IVAN": {
+      "retail_id": "IVAN",
+      "image": "IVAN",
+      "sequence": "IvanSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 212,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 228,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 164,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "4a78fb72494d380cdd34fa89bebf7f4c6c2270724202c3b6811340af66bc7959"
+    },
+    "DESO": {
+      "retail_id": "DESO",
+      "image": "DESO",
+      "sequence": "DesoSequence",
+      "fearless": true,
+      "fraidycat": false,
+      "crawls": true
+    },
+    "SOV_DOG": {
+      "retail_id": "DOG",
+      "image": "DOG",
+      "sequence": "DogSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false
+    },
+    "CIV1": {
+      "retail_id": "CIV1",
+      "image": "CIV1",
+      "sequence": "Civ2Sequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": false
+    },
+    "CIV2": {
+      "retail_id": "CIV2",
+      "image": "CIV2",
+      "sequence": "Civ2Sequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": false
+    },
+    "CIV3": {
+      "retail_id": "CIV3",
+      "image": "CIV3",
+      "sequence": "TechSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": false
+    },
+    "CTECH": {
+      "retail_id": "CTECH",
+      "image": "CIV3",
+      "sequence": "TechSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false,
+      "clips": {
+        "Prone": {
+          "start": 182,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 180,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "68bafef09a00fc721b6c580be94d2bdbf8d39da6f12fff5051d347ff44c0b204"
+    },
+    "WEEDGUY": {
+      "retail_id": "WEEDGUY",
+      "image": "WEEDGUY",
+      "sequence": "",
+      "fearless": true,
+      "fraidycat": false,
+      "crawls": true
+    },
+    "CLEG": {
+      "retail_id": "CLEG",
+      "image": "CLEG",
+      "sequence": "ClegSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true
+    },
+    "SPY": {
+      "retail_id": "SPY",
+      "image": "SPY",
+      "sequence": "SpySequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 164,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 180,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "6d7eb5a0ebd9795fcf4a82208ea154a39f615fd0df8732174095513f3f52710e"
+    },
+    "CCOMAND": {
+      "retail_id": "CCOMAND",
+      "image": "CCOMAND",
+      "sequence": "ComandoSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 260,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 276,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 212,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "5aba156dbbf64e84b794a2659216086566caf113cdeab3c1e414bc09cfb4549a"
+    },
+    "PTROOP": {
+      "retail_id": "PTROOP",
+      "image": "PTROOP",
+      "sequence": "PsiTroopSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 260,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 276,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 212,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "a0344e19daceed8ae1642a58eab79a9dea20829f272e70fe0650b3f781e937ee"
+    },
+    "CIVAN": {
+      "retail_id": "CIVAN",
+      "image": "CIVAN",
+      "sequence": "CIvanSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 212,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 228,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 164,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "48569d57cf5a77fe611a000ea8db14992160d0515d4e4b9bf22c03198c010523"
+    },
+    "YURIPR": {
+      "retail_id": "YURIPR",
+      "image": "YURIX",
+      "sequence": "YuriXSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "art_gap": "Down/Up overlap deploy, cheer or shadow frames",
+      "clips": {
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 217,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "9c9845b46e5bb57e94631e8b8322815a0b43de37a3d412d61292f92a9477dc4f"
+    },
+    "SNIPE": {
+      "retail_id": "SNIPE",
+      "image": "SNIPE",
+      "sequence": "ConSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 260,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 276,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 212,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "63efb2566adb05586ec96e7a65845f5c97cce46d0678be9e4cf965490858437b"
+    },
+    "COW": {
+      "retail_id": "COW",
+      "image": "COW",
+      "sequence": "AnimalSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": false
+    },
+    "ALL": {
+      "retail_id": "ALL",
+      "image": "ALL",
+      "sequence": "AnimalSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false
+    },
+    "TANY": {
+      "retail_id": "TANY",
+      "image": "TANY",
+      "sequence": "TanyaSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 260,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 276,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 212,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "a7ad3cecbfa4765774b9b6e72d69854ab997ae9a748f990ad7d23fc292b42feb"
+    },
+    "FLAKT": {
+      "retail_id": "FLAKT",
+      "image": "FLAKT",
+      "sequence": "FlakSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false,
+      "clips": {
+        "Down": {
+          "start": 213,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 165,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 165,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 229,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 245,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "2be57b9db70eefa6630f9c19abfb96715cc3da58de57a6c8fef08523851e64d9"
+    },
+    "TERROR": {
+      "retail_id": "TERROR",
+      "image": "TRST",
+      "sequence": "TerroristSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false
+    },
+    "SENGINEER": {
+      "retail_id": "SENGINEER",
+      "image": "ENGINEER",
+      "sequence": "EngineerSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 212,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 228,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 164,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "f8eb0dc0156a877028ac2ed57bf2e71a9445ffcb6ef6a4caf3b0dbb7b111834c"
+    },
+    "DOG": {
+      "retail_id": "ADOG",
+      "image": "ADOG",
+      "sequence": "DogSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false
+    },
+    "VLADIMIR": {
+      "retail_id": "VLADIMIR",
+      "image": "VLADIMIR",
+      "sequence": "E1Sequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 260,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 276,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 212,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "ffb5a7c7c1349411d1a04427277cb0c62bec0f4430572e6532037e328cdd6a81"
+    },
+    "PENTGEN": {
+      "retail_id": "PENTGEN",
+      "image": "PENTGEN",
+      "sequence": "GenSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 198,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 134,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 134,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 182,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 214,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "9e940c20d8a374648ef5e750aab2eb4661505a1e806f7929e139e05c6363f28a"
+    },
+    "PRES": {
+      "retail_id": "PRES",
+      "image": "PRES",
+      "sequence": "CivSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": true
+    },
+    "SSRV": {
+      "retail_id": "SSRV",
+      "image": "SSRV",
+      "sequence": "CivGunSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Prone": {
+          "start": 182,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 182,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "1fa2284d5696988daba0acc1dc99209051f4bdf293f8de7680c49e11bb0f6ffa"
+    },
+    "CIVA": {
+      "retail_id": "CIVA",
+      "image": "CIVA",
+      "sequence": "CivGunSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": true
+    },
+    "CIVB": {
+      "retail_id": "CIVB",
+      "image": "CIVB",
+      "sequence": "CivGunSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": true
+    },
+    "CIVC": {
+      "retail_id": "CIVC",
+      "image": "CIVC",
+      "sequence": "CivGunSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": true
+    },
+    "CIVBBP": {
+      "retail_id": "CIVBBP",
+      "image": "CIVBBP",
+      "sequence": "CivSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": true
+    },
+    "CIVBFM": {
+      "retail_id": "CIVBFM",
+      "image": "CIVBFM",
+      "sequence": "CivSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": true
+    },
+    "CIVBF": {
+      "retail_id": "CIVBF",
+      "image": "CIVBF",
+      "sequence": "CivSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": true
+    },
+    "CIVBTM": {
+      "retail_id": "CIVBTM",
+      "image": "CIVBTM",
+      "sequence": "CivSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": true
+    },
+    "CIVSFM": {
+      "retail_id": "CIVSFM",
+      "image": "CIVSFM",
+      "sequence": "CivGunSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": true
+    },
+    "CIVSF": {
+      "retail_id": "CIVSF",
+      "image": "CIVSF",
+      "sequence": "CivGunSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": true
+    },
+    "CIVSTM": {
+      "retail_id": "CIVSTM",
+      "image": "CIVSTM",
+      "sequence": "CivGunSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": true
+    },
+    "POLARB": {
+      "retail_id": "POLARB",
+      "image": "POLARB",
+      "sequence": "AnimalSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false
+    },
+    "JOSH": {
+      "retail_id": "JOSH",
+      "image": "JOSH",
+      "sequence": "AnimalSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false
+    },
+    "YENGINEER": {
+      "retail_id": "YENGINEER",
+      "image": "ENGINEER",
+      "sequence": "EngineerSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 212,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 228,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 164,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "f8eb0dc0156a877028ac2ed57bf2e71a9445ffcb6ef6a4caf3b0dbb7b111834c"
+    },
+    "GGI": {
+      "retail_id": "GGI",
+      "image": "GGI",
+      "sequence": "GuardianGISequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 164,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 180,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 252,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "736bb542838bb62e556f9fabdf26b2ac2bd49068e35228d836fe8eac44fa7744"
+    },
+    "INIT": {
+      "retail_id": "INIT",
+      "image": "INIT",
+      "sequence": "LangIdleMDSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 169,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 91,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 91,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 185,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 257,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "c7b2fdf98d87597933298f4a648d668194891b952ca7d29bf651d6a88fd4e04c"
+    },
+    "BORIS": {
+      "retail_id": "BORIS",
+      "image": "BORIS",
+      "sequence": "BorisSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false,
+      "clips": {
+        "Down": {
+          "start": 265,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 91,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 281,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 217,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "00c67236fb55c3992d3bd0ab55279adc058b83aa4105f5cd095ae8b9441db02e"
+    },
+    "BRUTE": {
+      "retail_id": "BRUTE",
+      "image": "BRUTE",
+      "sequence": "BruteSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false
+    },
+    "VIRUS": {
+      "retail_id": "VIRUS",
+      "image": "VIRUS",
+      "sequence": "GenericMDSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": true,
+      "clips": {
+        "Down": {
+          "start": 164,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "Prone": {
+          "start": 86,
+          "per": 1,
+          "stride": 6,
+          "facings": 8
+        },
+        "Crawl": {
+          "start": 86,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        },
+        "Up": {
+          "start": 180,
+          "per": 2,
+          "stride": 2,
+          "facings": 8
+        },
+        "FireProne": {
+          "start": 252,
+          "per": 6,
+          "stride": 6,
+          "facings": 8
+        }
+      },
+      "shp_sha256": "b9787cc16efb0cc56c18a1b25906abe67117cbd1ff730a30aefdeebdb9b29bcb"
+    },
+    "CLNT": {
+      "retail_id": "CLNT",
+      "image": "CIVC",
+      "sequence": "CivGunSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": true
+    },
+    "ARND": {
+      "retail_id": "ARND",
+      "image": "ARND",
+      "sequence": "HeroTwoSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": true
+    },
+    "STLN": {
+      "retail_id": "STLN",
+      "image": "STLN",
+      "sequence": "HeroOneSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": true
+    },
+    "CAML": {
+      "retail_id": "CAML",
+      "image": "CAML",
+      "sequence": "AnimalSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false
+    },
+    "EINS": {
+      "retail_id": "EINS",
+      "image": "EINS",
+      "sequence": "EinsSequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": false
+    },
+    "MUMY": {
+      "retail_id": "MUMY",
+      "image": "MUMY",
+      "sequence": "MummySequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": false
+    },
+    "RMNV": {
+      "retail_id": "RMNV",
+      "image": "RMNV",
+      "sequence": "SpySequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": true
+    },
+    "LUNR": {
+      "retail_id": "LUNR",
+      "image": "LUNR",
+      "sequence": "RocketeerSequence",
+      "fearless": true,
+      "fraidycat": false,
+      "crawls": false
+    },
+    "DNOA": {
+      "retail_id": "DNOA",
+      "image": "DNOA",
+      "sequence": "TrexSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false
+    },
+    "DNOB": {
+      "retail_id": "DNOB",
+      "image": "DNOB",
+      "sequence": "BrontSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false
+    },
+    "SLAV": {
+      "retail_id": "SLAV",
+      "image": "SLAV",
+      "sequence": "SlaveSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false
+    },
+    "WWLF": {
+      "retail_id": "WWLF",
+      "image": "MUMY",
+      "sequence": "MummySequence",
+      "fearless": false,
+      "fraidycat": true,
+      "crawls": false
+    },
+    "YDOG": {
+      "retail_id": "YDOG",
+      "image": "DOG",
+      "sequence": "DogSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false
+    },
+    "YADOG": {
+      "retail_id": "YADOG",
+      "image": "ADOG",
+      "sequence": "DogSequence",
+      "fearless": false,
+      "fraidycat": false,
+      "crawls": false
+    }
+  }
+}

@@ -283,7 +283,7 @@
         "BombSight": "4",
         "Pip": "Blue",
         "Engineer": "yes",
-        "ForbiddenHouses": "Russians,Confederation,Africans,Arabs",
+        "ForbiddenHouses": "Russians,Confederation,Africans,Arabs,YuriCountry",
         "AllowedToStartInMultiplayer": "no",
         "VoiceSelect": "EngAllSelect",
         "VoiceMove": "EngAllMove",
@@ -1848,7 +1848,8 @@
         "ImmuneToVeins": "yes",
         "VeteranAbilities": "STRONGER,FIREPOWER,ROF,SIGHT,SCATTER",
         "EliteAbilities": "SELF_HEAL,STRONGER,FIREPOWER,ROF",
-        "IFVMode": "4"
+        "IFVMode": "4",
+        "BuildLimit": "1"
       }
     },
     "FLAKT": {
@@ -2132,7 +2133,7 @@
         "DefaultToGuardArea": "yes",
         "Pip": "white",
         "DetectDisguise": "yes",
-        "ForbiddenHouses": "Russians,Confederation,Africans,Arabs",
+        "ForbiddenHouses": "Russians,Confederation,Africans,Arabs,YuriCountry",
         "VoiceSelect": "DogSelect",
         "VoiceMove": "DogMove",
         "VoiceAttack": "DogAttackCommand",
@@ -5278,7 +5279,7 @@
         "Underwater": "yes",
         "GuardRange": "4",
         "Sensors": "yes",
-        "SensorsSight": "4",
+        "SensorsSight": "8",
         "CrateGoodie": "no",
         "AllowedToStartInMultiplayer": "no",
         "ROT": "6",

@@ -8,6 +8,16 @@ static func slots(building) -> int:
 static func civilian_garrison(building) -> bool:
 	return building is Building and slots(building) > 0 and (building.building_id == "CAHSE01" or "civilian" in building.data.get("tags", []))
 
+const NON_BUNKERABLE := ["V3", "DRON", "BFRT", "CAOS", "MIND", "DTRUCK", "SMIN", "CMIN", "HARV", "AMCV", "SMCV", "PCV", "SCHP", "ZEP"]
+
+static func bunkerable(unit) -> bool:
+	if AlliedAbilities.infantry(unit) or unit.is_air or unit.is_naval or unit.is_harvester: return false
+	if not unit.deploy_building_id().is_empty() or unit.unit_id in NON_BUNKERABLE: return false
+	if unit.weapon.is_empty(): return false
+	if unit.unit_id in ["LTNK", "YTNK", "MTNK", "HTNK", "TNKD", "SREF", "MGTK", "TTNK", "APOC", "ROBO", "TELE", "FV", "HTK"]: return true
+	var native := preload("res://scripts/core/yr_death_rules.gd").type_data(unit.unit_id)
+	return str(native.get("bunkerable", "yes")).to_lower() != "no" and str(native.get("turret", "yes")).to_lower() == "yes"
+
 static func can_enter(unit, target) -> bool:
 	if not target is Building or slots(target) == 0 or unit.embarked_in != null: return false
 	var neutral_house: bool = civilian_garrison(target) and target.side == "neutral"
@@ -16,7 +26,7 @@ static func can_enter(unit, target) -> bool:
 	var eligible := AlliedAbilities.infantry(unit) and (AlliedAbilities.flag(unit,"Occupier") or str(native.get("occupier","no")).to_lower() == "yes")
 	if target.data.has("extra_power"):
 		return AlliedAbilities.infantry(unit) and float(native.get("size",1)) <= float(target.data.size_limit) and target.is_operational() and target.special.get("occupants",[]).size() < slots(target)
-	if target.building_id == "NATBNK": eligible = unit.unit_id == "LTNK" or unit.unit_id=="TTNK" and BattleRequest.mission_id=="yr_head_games"
+	if target.building_id == "NATBNK": eligible = bunkerable(unit)
 	return eligible \
 		and target.is_operational() and target.hp > target.max_hp * 0.25 and target.special.get("occupants", []).size() < slots(target)
 
@@ -26,6 +36,7 @@ static func can_repair(unit, target) -> bool:
 
 static func enter(unit, target) -> void:
 	if not can_enter(unit, target): return
+	var selection_affected: bool = target.battle.selected_building == target or target.battle.selected_units.has(unit) or target.battle.inspected_drones.has(unit)
 	if target.side == "neutral": AlliedAbilities.change_side(target, unit.side)
 	unit.order_stop()
 	unit.set_stowed(target)
@@ -33,7 +44,12 @@ static func enter(unit, target) -> void:
 	target.special.occupants.append(unit)
 	target.queue_redraw()
 	unit.position = target.position
-	target.battle._emit_selection()
+	if target.data.has("extra_power"):
+		target.battle._update_power()
+		preload("res://scripts/world/yuri_support.gd").play_building_fx(target.battle, "bio_reactor", target.position, Vector2.INF, float(target.data.extra_power))
+	elif target.building_id == "NATBNK":
+		preload("res://scripts/world/yuri_support.gd").play_building_fx(target.battle, "bunker_enter", target.position)
+	if selection_affected: target.battle._emit_selection()
 
 static func withdraw(building, unit) -> void:
 	if not AlliedAbilities.alive(building) or building.side != "ally" or building.battle.paused or building.battle.ended: return
@@ -50,6 +66,12 @@ static func evacuate(building, destroyed := false, report_blocked := false) -> v
 			Events.emit_message("出口受阻，仍有 %d 名驻军等待撤出" % remaining)
 
 static func _evacuate(building, leaving: Array, destroyed: bool) -> void:
+	var selection_affected: bool = building.battle.selected_building == building
+	if not selection_affected:
+		for u in leaving:
+			if building.battle.selected_units.has(u) or building.battle.inspected_drones.has(u):
+				selection_affected = true
+				break
 	var occupants: Array = building.special.get("occupants", [])
 	var released_occupant := false
 	for unit in leaving:
@@ -76,12 +98,14 @@ static func _evacuate(building, leaving: Array, destroyed: bool) -> void:
 		building.attack_target = null
 		ForceFire.clear(building)
 	building.queue_redraw()
+	if building.data.has("extra_power"):
+		building.battle._update_power()
 	if civilian_garrison(building) and occupants.is_empty() and not destroyed and building.side != "neutral":
 		var announce: bool = released_occupant and building.side == "ally"
 		AlliedAbilities.change_side(building, "neutral")
 		if announce:
 			Ra2Sfx.play_player_eva(building.battle, "EVA_StructureAbandoned")
-	building.battle._emit_selection()
+	if selection_affected: building.battle._emit_selection()
 
 static func tick_building(building) -> void:
 	if not building.special.has("occupants") or slots(building) == 0: return
@@ -95,6 +119,7 @@ static func tick_building(building) -> void:
 		evacuate(building)
 		return
 	if building.special.occupants.size() != old_count:
+		if building.data.has("extra_power"): building.battle._update_power()
 		if building.special.occupants.is_empty(): building.queue_redraw()
 		if building.battle.selected_building == building: building.battle._emit_selection()
 

@@ -12,6 +12,7 @@ var media: Dictionary
 var paused_world := false
 var completed: Callable
 var presentation_tick: Callable
+var followup_started: Callable
 var subtitle := Label.new()
 var radar: Control
 var dock: ColorRect
@@ -25,15 +26,18 @@ var replay_still: TextureRect
 var replay_dragging := false
 var replay_length := 0.0
 var replay_video_length := 0.0
+var hollywood_followup: AudioStreamPlayer
+const HOLLYWOOD_CONTINUATIONS := {"A02_P01E":"xa2ev01", "A02_P02E":"cevau54"}
+const HOLLYWOOD_CG_AUDIO_GROUP := &"hollywood_cg_audio"
 
-static func show_clip(world, id: String, after := Callable(), on_time := Callable()) -> void:
-	if not _open(world,id,after,false,on_time) and after.is_valid(): after.call()
+static func show_clip(world, id: String, after := Callable(), on_time := Callable(), on_followup := Callable()) -> void:
+	if not _open(world,id,after,false,on_time,on_followup) and after.is_valid(): after.call()
 
 static func show_replay(parent: Node, id: String, after: Callable) -> bool:
 	if MetaProgress.campaign_cg.get(id) != true: return false
 	return _open(parent,id,after,true)
 
-static func _open(parent: Node, id: String, after: Callable, is_replay: bool, on_time := Callable()) -> bool:
+static func _open(parent: Node, id: String, after: Callable, is_replay: bool, on_time := Callable(), on_followup := Callable()) -> bool:
 	var sources := Catalog.media(id)
 	if sources.is_empty() or not ResourceLoader.exists(sources.video): return false
 	var stream := load(sources.video) as VideoStream
@@ -43,6 +47,7 @@ static func _open(parent: Node, id: String, after: Callable, is_replay: bool, on
 	film.clip_id = id
 	film.completed = after
 	film.presentation_tick = on_time
+	film.followup_started = on_followup
 	film.replay = is_replay
 	film.media = sources
 	film.player.stream = stream
@@ -56,6 +61,8 @@ func start() -> void:
 	var opening := not replay and clip_id in OPENING_CLIPS
 	layer = 50
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if clip_id.begins_with("A02_"):
+		add_to_group(HOLLYWOOD_CG_AUDIO_GROUP)
 	if full:
 		var background := ColorRect.new()
 		background.color = Color.BLACK
@@ -119,7 +126,7 @@ func start() -> void:
 		player.volume = 0.0
 		player.speed_scale = 1.0 / Engine.time_scale
 		mission_audio.play()
-	if opening or presentation_tick.is_valid(): player.speed_scale = 1.0 / Engine.time_scale
+	if opening or presentation_tick.is_valid() or clip_id.begins_with("A02_"): player.speed_scale = 1.0 / Engine.time_scale
 	player.play()
 	if replay:
 		_add_replay_timeline()
@@ -130,6 +137,15 @@ func start() -> void:
 		if video_length <= 0.0: video_length = 120.0 if full else 30.0
 		# The audio clock is authoritative for the two separately timed radar briefs.
 		if _has_radio_audio() and duration > 0.0: video_length = 0.0
+		if HOLLYWOOD_CONTINUATIONS.has(clip_id):
+			var voice := load("res://assets/ra2/hollywood/" + str(HOLLYWOOD_CONTINUATIONS[clip_id]) + ".wav") as AudioStream
+			if voice != null:
+				hollywood_followup = AudioStreamPlayer.new()
+				hollywood_followup.stream = voice
+				hollywood_followup.volume_db = Ra2Sfx.EVA_VOLUME_DB
+				hollywood_followup.finished.connect(finish)
+				add_child(hollywood_followup)
+				video_length += voice.get_length()
 		opening_radio_deadline_ms = Time.get_ticks_msec() + int(1000.0 * (maxf(3.0, maxf(duration, video_length)) + 3.0))
 	_update_subtitle()
 
@@ -234,7 +250,7 @@ func _process(_delta: float) -> void:
 	if opening_radio_deadline_ms > 0 and Time.get_ticks_msec() >= opening_radio_deadline_ms:
 		finish()
 		return
-	if mission_audio != null or presentation_tick.is_valid() or (not replay and clip_id in OPENING_CLIPS): player.speed_scale = 1.0 / Engine.time_scale
+	if mission_audio != null or presentation_tick.is_valid() or (not replay and clip_id in OPENING_CLIPS) or clip_id.begins_with("A02_"): player.speed_scale = 1.0 / Engine.time_scale
 	if (clip_id.begins_with("S01_") or clip_id in ["A01_P01E","A07_P01E"]) and is_instance_valid(radar) and not is_instance_valid(radio_dock):
 		radio_dock=get_parent().hud._radio_dock
 		if is_instance_valid(radio_dock):previous_radio_visibility=radio_dock.visible;radio_dock.hide()
@@ -244,6 +260,14 @@ func _process(_delta: float) -> void:
 	if player.is_playing() or hold_radio_frame or replay_still != null: _update_subtitle()
 
 func _video_finished() -> void:
+	if is_queued_for_deletion():return
+	if hollywood_followup != null:
+		_add_radio_still()
+		var line: String = HOLLYWOOD_CONTINUATIONS[clip_id]
+		subtitle.text = "伊娃：" + preload("res://scripts/world/hollywood_dialogue.gd").LINES[line]
+		if followup_started.is_valid(): followup_started.call()
+		hollywood_followup.play()
+		return
 	if clip_id in ["A01_P01E","A07_P01E"] and mission_audio!=null and mission_audio.playing:
 		if replay:
 			_show_replay_still()
@@ -276,7 +300,7 @@ func _update_subtitle(seconds := -1.0) -> void:
 
 func _align_radar() -> void:
 	var rect := radar.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, radar.size)
-	if clip_id in OPENING_CLIPS and (not radar.is_visible_in_tree() or rect.size.x < 48.0 or rect.size.y < 48.0):
+	if (clip_id in OPENING_CLIPS or clip_id=="A02_P03E") and (not radar.is_visible_in_tree() or rect.size.x < 48.0 or rect.size.y < 48.0):
 		# A collapsed radar must not hide a briefing that has locked the field.
 		var bounds := get_viewport().get_visible_rect()
 		var extent := Vector2(210,165).min(bounds.size * 0.35)
@@ -287,7 +311,9 @@ func _align_radar() -> void:
 func finish() -> void:
 	if is_queued_for_deletion(): return
 	if mission_audio != null: mission_audio.stop()
+	if hollywood_followup != null: hollywood_followup.stop()
 	player.stop()
+	if is_in_group(HOLLYWOOD_CG_AUDIO_GROUP): remove_from_group(HOLLYWOOD_CG_AUDIO_GROUP)
 	queue_free()
 	if paused_world:
 		get_tree().paused = false

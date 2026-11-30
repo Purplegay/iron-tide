@@ -1,8 +1,5 @@
 extends RefCounted
 const PROFILE := "res://assets/ra2/american_paradrop.json"
-# Keep the release visible long enough to read the drop and landing.
-# At the 1500-lepton release height, the local 15-tick clock gives about 8.3 s.
-const DESCENT_SPEED_MULTIPLIER := 4.0
 static var rules: Dictionary = {}
 
 static func profile() -> Dictionary:
@@ -127,7 +124,7 @@ static func descend(unit, delta: float) -> void:
 	var world = unit._battle_world()
 	if world.paused or world.ended or world.get_tree().paused: return
 	unit.special.para_age += delta
-	var fall_pixels_per_second: float = float(profile().fall_leptons) * BattleClock.RULE_TICKS_PER_SECOND * unit.flight.HEIGHT_PIXEL * DESCENT_SPEED_MULTIPLIER
+	var fall_pixels_per_second: float = float(profile().fall_leptons) * BattleClock.RULE_TICKS_PER_SECOND * unit.flight.HEIGHT_PIXEL
 	unit.special.para_height = move_toward(float(unit.special.para_height), 0.0, fall_pixels_per_second * delta)
 	if unit.special.para_height <= 0:
 		var landing := open_ground(world,unit.position,unit)

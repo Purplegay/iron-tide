@@ -8,7 +8,10 @@ const OUTSIDE_RANGE_PENALTY := 16.0
 const OUTSIDE_RANGE_SCORE_CEILING := 10.0 - OUTSIDE_RANGE_PENALTY
 
 static func score(shooter, target, weapon: Dictionary, current) -> float:
-	var distance: float = shooter.global_position.distance_to(target.global_position)
+	return score_at_distance(shooter, target, weapon, current, shooter.global_position.distance_to(target.global_position))
+
+# Keep the measured distance query-local; no per-actor cache or invalidation.
+static func score_at_distance(shooter, target, weapon: Dictionary, current, distance: float) -> float:
 	if distance < float(weapon.get("min_range", 0.0)):
 		return -INF
 	var armor = target.get("ra2_armor")

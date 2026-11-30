@@ -91,8 +91,11 @@ static func field_conceals(unit, observer: String) -> bool:
 			break
 	if not covered: return false
 	for detector in tree.get_nodes_in_group("disguise_detectors"):
-		if detector.side == observer and detector.embarked_in == null and AlliedAbilities.alive(detector) and world.is_ancestor_of(detector) \
-			and detector.global_position.distance_squared_to(unit.global_position) <= detector.sight * detector.sight:
+		if detector.side != observer or not AlliedAbilities.alive(detector) or not world.is_ancestor_of(detector): continue
+		if detector is Building:
+			if not detector.is_operational(): continue
+		elif detector.embarked_in != null: continue
+		if detector.global_position.distance_squared_to(unit.global_position) <= detector.sight * detector.sight:
 			return false
 	return true
 

@@ -3,6 +3,7 @@ const Native = preload("res://scripts/world/native_maps.gd")
 const BRIEFING_SIGHT := 7.0 * Native.CELL
 const Film = preload("res://scripts/ui/hollywood_film.gd")
 const CASH_CRATE := preload("res://assets/maps/yr/field_crate.png")
+const CrateVolume = preload("res://scripts/world/crate_volume.gd")
 const ID := "yr_hollywood"
 const TIMERS = preload("res://data/maps/campaign_timer_drivers.json").data.all02
 const RETAIL_DRIVERS = preload("res://data/maps/hollywood_drivers.json").data
@@ -76,9 +77,9 @@ static func place(w,id:String,tile:Vector2i,house:String):
 		b._buildup_play=-1.0
 	return b
 
-static func spawn(w,id:String,side:String,p:Vector2):
+static func spawn(w,id:String,side:String,p:Vector2,auto_order:=true):
 	var ground:Vector2=w.path_service.nearest_reachable(p,p,false,8)
-	return w.spawn_unit(id,side,ground) if ground.is_finite() else null
+	return w.spawn_unit(id,side,ground,null,false,auto_order) if ground.is_finite() else null
 
 static func move(w,u,p:Vector2) -> void:
 	var route:PackedVector2Array=w.path_for_unit(u,p)
@@ -103,7 +104,6 @@ static func setup(w) -> void:
 	RetailSequences.setup_closure_sites(w)
 	var bases_script = preload("res://scripts/world/hollywood_bases.gd")
 	bases_script.populate(w)
-	bases_script.assign_guards(w,int(BattleRequest.skirmish_config.get("difficulty",1)))
 	for row in VISITS:
 		if str(row[4])=="": continue
 		var at:=Vector2i(int(row[1]),int(row[2]))
@@ -117,9 +117,28 @@ static func setup(w) -> void:
 			hero.fire_stance="none"
 	s.star_guards_bound=true
 	bind_retail_sources(w,s)
+	_prewarm_convoy_art()
 	var shot:Dictionary=RETAIL_DRIVERS.extra["0B97536C"]
 	w.center_on(cell(int(shot.at[0]),int(shot.at[1])))
-	if shot.enable.has("0930F29C"):Film.show_clip(w,"A02_F00E",func(): transmit(w,"xa2ev01","伊娃"))
+	if shot.enable.has("0930F29C"):Film.show_clip(w,"A02_F00E")
+
+static func _prewarm_convoy_art() -> void:
+	var ids := {"MTNK": true}
+	for group_id in ["096947BC", "0967DE9C"]:
+		for crew in RETAIL_DRIVERS.batch16[group_id].crews:
+			for member in crew.members:
+				ids[str(member[1])] = true
+	for uid in ids:
+		var art := RA2Art.art(uid)
+		RA2Art.art(uid + "_shd")
+		var turret := str(art.get("turret", ""))
+		if not turret.is_empty():
+			var tur_art := RA2Art.art(turret)
+			if bool(art.get("split_shadow", false)):
+				RA2Art.art(str(tur_art.get("key", "")) + "_shd")
+		var ud := GameData.get_unit(uid)
+		var icon := str(ud.get("icon", ""))
+		if not icon.is_empty(): RA2Art.art(icon)
 
 # ALL02UMD OverlayPack: walls are map obstacles, not base objectives.
 static func place_retail_walls(w) -> void:
@@ -161,50 +180,98 @@ static func grinder_attacked(w,actor) -> void:
 	var row:Dictionary=RETAIL_DRIVERS.extra[id]
 	if not row.enable.is_empty():s.get_or_add("star_awakened",{})["阿诺" if id=="07F7DACC" else "史泰龙"]=row.enable[0]
 
-static func start_patrols(w) -> void:
-	w.allied_state.hollywood.patrols_started = true
-	var level:=clampi(int(BattleRequest.skirmish_config.get("difficulty",1)),0,2)
-	for id in ["093C2ADC","092C9D5C","0B0F83EC","04EF835C"]:
-		var row:Dictionary=RETAIL_DRIVERS.batch16[id]
-		if int(row.mask[level])!=0:spawn_retail_guard_crews(w,row)
-	for u in w.units:
-		if not w.actor_alive(u) or u.side != "enemy" or u.embarked_in != null or not u.special.has("hollywood_patrol"): continue
-		var anchor:Vector2 = u.special.hollywood_patrol
-		var outward:Vector2 = anchor.direction_to(u.position)
-		var end:Vector2 = w.path_service.nearest_reachable(u.position + outward * 220, u.position)
-		if end.distance_to(u.position) > u.ARRIVE_EPS: u.order_patrol(end)
-	spawn_retail_guard_crews(w,RETAIL_DRIVERS.extra["0D0983FC"],"teams")
-	spawn_retail_guard_crews(w,RETAIL_DRIVERS.batch16["06C3CCCC"])
-	spawn_retail_guard_crews(w,RETAIL_DRIVERS.batch16["0B8E13AC"])
+# Original opening timers run during the field briefing, not all on Return_Control.
+# A preset action-4 team recruits nearby preplaced units from its actual house;
+# action 7 brings in a new team. Keep only the cursor/timer in the save.
+const OPENING_GUARDS := ["0B8E13AC","0D0983FC","06C3CCCC","093C2ADC","0B0F83EC","04EF835C","092C9D5C"]
 
-static func spawn_retail_guard_crews(w,row:Dictionary,field:String="crews") -> void:
-	var garrison=preload("res://scripts/units/civilian_orders.gd")
-	for crew in row[field]:
-		if crew.at==null:continue
-		var entry:=cell(int(crew.at[0]),int(crew.at[1]))
-		var n:=0
-		for member in crew.members:
-			for i in int(member[0]):
-				var u=spawn(w,member[1],"enemy",entry+Vector2.RIGHT.rotated(n*2.4)*n*24.0)
+static func opening_guards_tick(w,s:Dictionary,dt:float) -> void:
+	if s.get("patrols_started",false):return
+	var level:=clampi(int(BattleRequest.skirmish_config.get("difficulty",1)),0,2)
+	s.guard_time=float(s.get("guard_time",0.0))+dt
+	var trigger:=int(s.get("guard_trigger",0))
+	while trigger<OPENING_GUARDS.size():
+		var id:String=OPENING_GUARDS[trigger]
+		var row:Dictionary=RETAIL_DRIVERS.extra[id] if id=="0D0983FC" else RETAIL_DRIVERS.batch16[id]
+		var crews:Array=row.get("crews",row.get("teams",[]))
+		if int(row.mask[level])!=0 and (id!="093C2ADC" or RETAIL_DRIVERS.briefing["0B97536C"].enable.has(id)):
+			if s.guard_time<float(row.delay):return
+			var index:=int(s.get("guard_crew",0))
+			if index<crews.size():
+				assemble_opening_crew(w,row,crews[index])
+				s.guard_crew=index+1
+				return # Bound synchronous spawn and first-leg path work per frame.
+		trigger+=1
+		s.guard_trigger=trigger
+		s.guard_crew=0
+	s.erase("guard_time")
+	s.erase("guard_trigger")
+	s.erase("guard_crew")
+	s.patrols_started=true
+
+static func assemble_opening_crew(w,row:Dictionary,crew:Dictionary) -> void:
+	if crew.at==null:return
+	var entry:=cell(int(crew.at[0]),int(crew.at[1]))
+	var house:String="Yuri2" if crew.house=="Yuri2Country" else crew.house
+	var reservations = _guard_site_reservations(w) if int(crew.enter)!=0 or crew.site!=null else null
+	var n:=0
+	for member in crew.members:
+		for i in int(member[0]):
+			var u = null
+			if int(crew.action)==4:
+				var best:float=pow(5.0*Native.CELL,2.0)
+				for candidate in w.units:
+					if not w.actor_alive(candidate) or candidate.side!="enemy" or candidate.unit_id!=member[1] or candidate.embarked_in!=null:continue
+					if candidate.special.get("hollywood_house")!=house or not candidate.special.has("hollywood_retail_spawn") or candidate.special.has("hollywood_guard_trigger") or candidate.special.has("hollywood_prisoner_tag") or candidate.special.has("hollywood_star_guard"):continue
+					var distance:float=entry.distance_squared_to(candidate.special.hollywood_retail_spawn)
+					if distance<best:best=distance;u=candidate
+			else:
+				u=spawn(w,member[1],"enemy",entry+Vector2.RIGHT.rotated(n*2.4)*n*24.0,false)
 				n+=1
-				if u==null:continue
-				u.special.hollywood_house="YuriCountry"
-				u.special.hollywood_guard_trigger=row.id
-				if int(crew.get("enter",0))!=0:
-					var best=null
-					var nearest:=INF
-					var type:String={61:"NATBNK",62:"YAPOWR",63:"NABNKR"}.get(int(crew.enter),"")
-					for b in w.buildings:
-						if not w.actor_alive(b) or b.side!="enemy" or b.building_id!=type or not garrison.can_enter(u,b):continue
-						var d:float=u.position.distance_squared_to(b.position)
-						if d<nearest:nearest=d;best=b
-					if best!=null and u.order_interaction("allied_garrison",best,false):continue
-				if row.id=="06C3CCCC" and u.unit_id=="LTNK" and not crew.route.is_empty():
-					u.special.hollywood_studio_patrol=true
-					var leg:Array=crew.route[0]
-					u.order_patrol(cell(int(leg[0]),int(leg[1])))
-				else:
-					for leg in crew.route:u.queue_waypoint(cell(int(leg[0]),int(leg[1])),null,bool(leg[2]))
+			if u==null:continue
+			u.special.hollywood_house=house
+			u.special.hollywood_guard_trigger=row.id
+			u.special.hollywood_guard_team=crew.id
+			order_opening_guard(w,u,row,crew,reservations)
+
+static func _guard_site_reservations(w) -> Dictionary:
+	var counts := {}
+	for guard in w.units:
+		if not w.actor_alive(guard) or guard.embarked_in!=null:continue
+		var reserved = guard.special.get("hollywood_guard_site")
+		if reserved!=null:counts[reserved]=int(counts.get(reserved,0))+1
+	return counts
+
+static func order_opening_guard(w,u,row:Dictionary,crew:Dictionary,reservations = null) -> void:
+	var garrison=preload("res://scripts/units/civilian_orders.gd")
+	var enter:=int(crew.enter)
+	if enter!=0 or crew.site!=null:
+		var counts:Dictionary = reservations if reservations is Dictionary else _guard_site_reservations(w)
+		var best=null
+		var nearest:=INF
+		var site:Vector2=cell(int(crew.site[0]),int(crew.site[1])) if crew.site!=null else u.position
+		var type:String={61:"NATBNK",62:"YAPOWR",63:"NABNKR"}.get(enter,"")
+		var max_dist2:float=pow(5.0*Native.CELL,2.0)
+		var house:String=str(u.special.hollywood_house)
+		for b in w.buildings:
+			if not w.actor_alive(b) or (not type.is_empty() and b.building_id!=type):continue
+			if b.side!="neutral" and b.special.get("hollywood_house")!=house:continue
+			var d:float=site.distance_squared_to(b.position)
+			if d>=nearest or (type.is_empty() and d>max_dist2):continue
+			if not garrison.can_enter(u,b):continue
+			if int(counts.get(b,0)) + b.special.get("occupants",[]).size()>=garrison.slots(b):continue
+			nearest=d
+			best=b
+		if best!=null and u.order_interaction("allied_garrison",best,false):
+			u.special.hollywood_guard_site=best
+			counts[best]=int(counts.get(best,0))+1
+			return
+	if row.id=="06C3CCCC" and u.unit_id=="LTNK" and not crew.route.is_empty():
+		u.special.hollywood_studio_patrol=true
+		var leg:Array=crew.route[0]
+		u.order_patrol(cell(int(leg[0]),int(leg[1])))
+	else:
+		for leg in crew.route:u.queue_waypoint(cell(int(leg[0]),int(leg[1])),null,bool(leg[2]))
 
 # ALL02UMD scripted reinforcements are independent of paid factory AI.
 static func difficulty_attacks(w,s:Dictionary,elapsed:float) -> void:
@@ -260,9 +327,9 @@ static func intro(w,s:Dictionary,dt:float) -> void:
 	if not resume_clip.is_empty():
 		s.erase("resume_briefing_clip")
 		match resume_clip:
-			"A02_F00E": Film.show_clip(w, resume_clip, func(): transmit(w,"xa2ev01","伊娃"))
-			"A02_P01E": Film.show_clip(w, resume_clip)
-			"A02_P02E": Film.show_clip(w, resume_clip, func(): transmit(w,"xa2ev02","伊娃"))
+			"A02_F00E": Film.show_clip(w, resume_clip)
+			"A02_P01E": airport_film(w,s)
+			"A02_P02E": grinder_film(w,s)
 		return
 	s.intro+=dt
 	if s.has("retail_pointer_left"):
@@ -276,34 +343,28 @@ static func intro(w,s:Dictionary,dt:float) -> void:
 	if s.shot == 0 and not s.get("airport_report",false) and not w.has_node("HollywoodFilm"):
 		s.airport_report = true
 		if RETAIL_DRIVERS.briefing["0930F29C"].enable.has("0895FDFC") and RETAIL_DRIVERS.extra["0895FDFC"].enable.has("093093FC"):
-			Film.show_clip(w,"A02_P01E",func():
-				var row:Dictionary=RETAIL_DRIVERS.briefing["093093FC"]
-				if row.enable.has("099AEA1C"):
-					var at:Array=RETAIL_DRIVERS.briefing["099AEA1C"].at
-					Events.emit_radar_ping(cell(int(at[0]),int(at[1])),"campaign_site")
-				if row.enable.has("099AFF3C"):s.retail_pointer_left=float(RETAIL_DRIVERS.briefing["099AFF3C"].delay))
-	if s.shot==0 and s.intro>=7 and not w.has_node("HollywoodFilm"):
+			airport_film(w,s)
+	if s.shot==0 and not w.has_node("HollywoodFilm"):
 		s.shot=1
 		flash_buildings(w,"YAGRND",int(RETAIL_DRIVERS.briefing["0930C5CC"].frames))
-		center_briefing(w,s)
 		if RETAIL_DRIVERS.extra["0930CDEC"].enable.has("0930C5CC") and RETAIL_DRIVERS.briefing["0930C5CC"].enable.has("0932705C"):
-			Film.show_clip(w,"A02_P02E",func(): transmit(w,"xa2ev02","伊娃"))
-		for team in RETAIL_DRIVERS.extra["0462733C"].teams:
-			if team.at==null:continue
-			for member in team.members:
-				var citizen=spawn(w,member[1],"neutral",cell(int(team.at[0]),int(team.at[1])))
-				if citizen!=null:citizen.set_fire_stance("none")
+			grinder_film(w,s)
+		else:
+			center_briefing(w,s)
+		_start_briefing_grinder_queue(w,s)
 		crowd(w,s)
-	if s.shot==1 and w.has_node("HollywoodFilm"):return
-	if s.shot==1 and s.intro>=12:
-		s.shot=3
-		if RETAIL_DRIVERS.briefing["091B6F3C"].enable.has("088509DC"):transmit(w,"cevau54","伊娃")
-	if s.shot in [1,3] and s.intro>=15:
+		return
+	if s.shot==1 and w.has_node("HollywoodFilm"):
+		_tick_briefing_grinder_demo(w,s,dt)
+		return
+	if s.shot in [1,3]:
 		s.shot=2
 		s.briefing=false
+		s.erase("briefing_yuri")
+		s.erase("briefing_demo_poll")
+		crowd(w,s)
 		s.retail_yuri2_active=RETAIL_DRIVERS.briefing["043842DC"].enable.has("0921C8DC") and RETAIL_DRIVERS.extra["0921C8DC"].enable.has("0463917C")
 		s.retail_yuri2_delay=float(RETAIL_DRIVERS.lifecycle["0BCF2BEC"].delay)
-		start_patrols(w)
 		var ret:Array=RETAIL_DRIVERS.briefing["04384E4C"].at
 		if RETAIL_DRIVERS.briefing["04384E4C"].enable.has("043842DC"):w.center_on(cell(int(ret[0]),int(ret[1])))
 		var home:Vector2=w.player_start()
@@ -321,10 +382,75 @@ static func intro(w,s:Dictionary,dt:float) -> void:
 		w.fog.rebuild()
 		for p in RETAIL_DRIVERS.extra["0CDDB12C"].reveal:w.fog._reveal("ally",cell(int(p[0]),int(p[1])),180.0,3.0)
 		w.center_on(home)
-		if mcv: w.select_unit(mcv,false); w._emit_selection()
+		if mcv:
+			w.select_unit(mcv,false)
+			# Cinematic selection updates the HUD but is not a player voice command.
+			w._sel_voice_sig=str(mcv.get_instance_id())+","
+			w._emit_selection()
+		w.hud.wave_label.text="摧毁回收厂（剩余 %d 座）" % int(s.remaining)
 		Ra2Sfx.play_player_eva(w,"EVA_BattlefieldControlOnline")
 		w.hud.show_field_transmission("伊娃","战场控制系统已上线。","")
 		Events.emit_message("机场车队已抵达。选中基地车，按 J 展开。派工程师占领洛杉矶国际机场，即可获得伞兵援助。")
+
+static func airport_film(w,s:Dictionary) -> void:
+	w.center_on(briefing_point(s))
+	Film.show_clip(w,"A02_P01E",func():
+		var row:Dictionary=RETAIL_DRIVERS.briefing["093093FC"]
+		if row.enable.has("099AEA1C"):
+			var at:Array=RETAIL_DRIVERS.briefing["099AEA1C"].at
+			Events.emit_radar_ping(cell(int(at[0]),int(at[1])),"campaign_site")
+		if row.enable.has("099AFF3C"):s.retail_pointer_left=float(RETAIL_DRIVERS.briefing["099AFF3C"].delay))
+
+static func grinder_film(w,s:Dictionary) -> void:
+	s.erase("briefing_yuri")
+	center_briefing(w,s)
+	Film.show_clip(w,"A02_P02E",Callable(),Callable(),func():
+		if not s.get("briefing",false): return
+		s.briefing_yuri=true
+		center_briefing(w,s))
+
+static func _start_briefing_grinder_queue(w,s:Dictionary) -> void:
+	var plant0=null
+	for b in w.buildings:
+		if w.actor_alive(b) and b.special.get("hollywood_plant")=="0":
+			plant0=b
+			break
+	if plant0==null:return
+	var spec:Dictionary=RETAIL_DRIVERS.extra["0462733C"]
+	var points:Array=ResidentQueue.slots(w,plant0,cell(109,124))
+	plant0.special.civilian_queue_wait=float(spec.delay)
+	var existing:int=w.units.filter(func(u):return w.actor_alive(u) and u.special.get("hollywood_civilian")=="0").size()
+	if existing>0:return
+	for team in spec.teams:
+		if team.at==null:continue
+		for member in team.members:
+			var origin:Vector2=points[1] if points.size()>1 else cell(int(team.at[0]),int(team.at[1]))
+			var citizen=spawn(w,member[1],"neutral",origin)
+			if citizen!=null:
+				citizen.special.hollywood_civilian="0"
+				citizen.display_name="被控制的居民"
+				citizen.set_fire_stance("none")
+				if not points.is_empty(): move(w,citizen,points[0])
+
+static func _tick_briefing_grinder_demo(w,s:Dictionary,dt:float) -> void:
+	ResidentQueue.tick_entries(w,dt)
+	if s.get("briefing_yuri",false):return
+	var poll:float=float(s.get("briefing_demo_poll",0.25))-dt
+	if poll>0.0:
+		s.briefing_demo_poll=poll
+		return
+	var elapsed:float=0.25-poll
+	s.briefing_demo_poll=0.25
+	var plant0=null
+	for b in w.buildings:
+		if w.actor_alive(b) and b.side=="enemy" and b.special.get("hollywood_plant")=="0" and not b.special.get("hollywood_infiltrated",false):
+			plant0=b
+			break
+	if plant0==null:return
+	var line0:Array=w.units.filter(func(u):return w.actor_alive(u) and u.special.get("hollywood_civilian")=="0")
+	ResidentQueue.advance(w,plant0,line0,elapsed)
+	if line0.size()<ResidentQueue.LENGTH:
+		crowd(w,s)
 
 static func crowd(w,s:Dictionary) -> void:
 	var streets := {"0":cell(109,124),"1":cell(136,79),"2":cell(201,105)}
@@ -562,8 +688,9 @@ static func plants_tick(w,s:Dictionary,allies:Array,elapsed:float) -> void:
 		s.crates.append(point)
 		var tile:=crate_tile(point)
 		for unit in allies:
-			if crate_collector(unit) and crate_tile(unit.position)==tile:
+			if crate_collector(unit) and CrateVolume.touches_or_same_cell(unit,point,Native.CELL):
 				unit.special.hollywood_crate_underfoot=tile
+		CrateVolume.sync_cash_crates(w,"hollywood",s.crates,"资金箱")
 		s.plants.erase(key)
 		# All four Grinder*_Gone triggers enable the same one-second taunt.
 		if not s.get("yuri_leave_played",false) and not s.has("yuri_leave_left"):
@@ -578,6 +705,8 @@ static func plants_tick(w,s:Dictionary,allies:Array,elapsed:float) -> void:
 		var key:String=u.special.hollywood_civilian
 		if not s.plants.has(key):
 			u.special.erase("hollywood_civilian")
+			u.special.erase("hollywood_entering_plant")
+			u.special.erase("hollywood_enter_elapsed")
 			u.special.hollywood_rescued=true
 			u.display_name="获救的居民"
 			u.order_stop(false)
@@ -596,20 +725,31 @@ static func crate_collector(u) -> bool:
 
 # Pickup is positional, so do not sample it at the half-second mission polling rate.
 static func collect_cash_crates(w,s:Dictionary) -> void:
-	if s.crates.is_empty():return
+	var crates:Array=s.crates
+	CrateVolume.sync_cash_crates(w,"hollywood",crates,"资金箱")
+	if crates.is_empty():return
 	for unit in w.units:
 		if not w.actor_alive(unit) or unit.side!="ally" or not crate_collector(unit):continue
-		var tile:=crate_tile(unit.position)
-		if unit.special.get("hollywood_crate_underfoot")==tile:continue
-		unit.special.erase("hollywood_crate_underfoot")
-		for p in s.crates:
-			if crate_tile(p)!=tile:continue
-			s.crates.erase(p)
+		var underfoot=unit.special.get("hollywood_crate_underfoot",null)
+		if underfoot!=null:
+			var still_touching:=false
+			for p in crates:
+				if crate_tile(p)==underfoot and CrateVolume.touches_or_same_cell(unit,p,Native.CELL):
+					still_touching=true
+					break
+			if still_touching:continue
+			unit.special.erase("hollywood_crate_underfoot")
+		for p in crates:
+			if not CrateVolume.touches_or_same_cell(unit,p,Native.CELL):continue
+			crates.erase(p)
 			Ra2Fx.play(w.effects_root, p, "MONEY")
+			Ra2Sfx.play("Bonus", p)
+			CrateVolume.play_pickup_pulse(w, p)
 			w.add_funds(CASH_REWARD)
 			Events.emit_message("已回收 %d 资金。" % CASH_REWARD)
+			CrateVolume.sync_cash_crates(w,"hollywood",crates,"资金箱")
 			break
-		if s.crates.is_empty():return
+		if crates.is_empty():return
 
 static func radar_online(w) -> bool:
 	return w.allied_state.get("hollywood",{}).get("radar",false)
@@ -629,7 +769,8 @@ static func update_radar(w,s:Dictionary,elapsed:=0.0) -> void:
 			s.radar_ping_left=120.0
 
 static func briefing_point(s:Dictionary) -> Vector2:
-	var row:Dictionary=RETAIL_DRIVERS.briefing["093093FC" if s.shot==0 else "0930C5CC"]
+	var id:String="093093FC" if s.shot==0 else ("091B6F3C" if s.get("briefing_yuri",false) else "0930C5CC")
+	var row:Dictionary=RETAIL_DRIVERS.briefing[id]
 	return cell(int(row.at[0]),int(row.at[1]))
 
 static func center_briefing(w,s:Dictionary) -> void:
@@ -670,13 +811,10 @@ static func draw_supplies(w) -> void:
 			var src:=RA2Art.fx_rect(arrow,frame)
 			var size:=src.size*1.5
 			w.hp_overlay.draw_texture_rect_region(arrow.tex,Rect2(Iso.dir(cell(113,177))-size/2,size),src)
-	for p in w.allied_state.hollywood.get("crates",[]):
-		if not w.position_visible_to("ally",p):continue
-		var pos:=Iso.dir(p)
-		var size := CASH_CRATE.get_size()
-		var top_left := pos - Vector2(size.x * 0.5, size.y - 10.0)
-		w.hp_overlay.draw_texture(CASH_CRATE, top_left)
-		w.hp_overlay.draw_string(ThemeDB.fallback_font,Vector2(pos.x - 25, top_left.y - 4),"资金箱")
+	var crates:Array=w.allied_state.hollywood.get("crates",[])
+	CrateVolume.sync_cash_crates(w,"hollywood",crates,"资金箱")
+	for p in crates:
+		CrateVolume.draw_cash_label(w, p, "资金箱")
 
 # ALL02UMD 094D821C: an existing player-owned NADEPT, not a construction site.
 static func repair_depot_taunt(w,s:Dictionary) -> void:
@@ -803,12 +941,14 @@ static func tick(w,dt:float) -> void:
 	var s:Dictionary=w.allied_state.hollywood
 	if not s.has("plants"):return
 	if s.get("cameo_left",0.)>0: s.cameo_left=maxf(0.,s.cameo_left-dt)
+	if s.phase==1:opening_guards_tick(w,s,dt)
 	if s.briefing:intro(w,s,dt);return
 	if s.phase==3:
 		RetailSequences.cleanup(w,s,dt)
 		finish_timeline(w,s,dt)
 		return
 	RetailSequences.voice_tick(s,dt)
+	ResidentQueue.tick_entries(w,dt)
 	collect_cash_crates(w,s)
 	discover_dinosaur(w,s)
 	s.poll-=dt
@@ -816,7 +956,6 @@ static func tick(w,dt:float) -> void:
 	var elapsed:=0.5-float(s.poll)
 	s.poll=.5
 	difficulty_attacks(w,s,elapsed)
-	if not s.get("patrols_started",false): start_patrols(w)
 	var allies:Array=w.units.filter(func(u):return w.actor_alive(u) and u.side=="ally" and not u.is_air and u.embarked_in==null)
 	if allies.is_empty() and not w.units.any(func(u):return w.actor_alive(u) and u.side=="ally") and not w.buildings.any(func(b):return w.actor_alive(b) and b.side=="ally"):
 		s.retail_loss_left=float(s.get("retail_loss_left",RETAIL_DRIVERS.lifecycle["0460D72C"].delay))-elapsed

@@ -10,7 +10,7 @@ static func targets(ai) -> Array:
 	var result := []
 	for actors: Array in [world.units, world.buildings]:
 		for actor in actors:
-			if is_instance_valid(actor) and actor is Building and WallArt.is_wall(actor.data): continue
+			if is_instance_valid(actor) and actor is Building and (actor as Building).is_wall_type: continue
 			if not world.actor_alive(actor) or not BattleRequest.is_house(actor.side) or BattleRequest.friendly(actor.side,owner):
 				continue
 			if world.actor_visible_to(owner, actor):
@@ -49,7 +49,7 @@ static func naval_basin(yard) -> Dictionary:
 	var nav = yard.battle.path_service
 	var cached: Dictionary = yard.get_meta(&"ai_basin", {})
 	if cached.get("epoch", -1) == nav.epoch: return cached
-	var hull := GameData.get_unit("SUB" if yard.building_id == "NAYARD" else "DEST")
+	var hull := GameData.get_unit("SUB" if yard.building_id == "NAYARD" else ("BSUB" if yard.building_id == "YAYARD" else "DEST"))
 	var point := ProductionExit.origin(yard, hull)
 	if not point.is_finite() or nav.is_blocked(point, true):
 		point = ProductionExit.water_berth(yard, float(hull.radius), ProductionExit.direction(yard), true)
@@ -107,17 +107,20 @@ static func train_navy(ai, reserve:float, priority := false, contacts: Dictionar
 		var least_represented := INF
 		var cheapest := ""
 		var lowest_price := INF
+		var ferry_cap := 2 if world.map_layout() in ["strait", "island_cross"] else 1
 		for id: String in yard.buildable:
 			if not yard.can_queue(id): continue
-			var price: float = world.production_price(GameData.get_unit(id), ai.house_id)
-			if price < lowest_price:
+			var data := GameData.get_unit(id)
+			var unarmed_ferry: bool = data.get("weapon", {}).is_empty() and (id in ["LCRF", "SAPC", "YHVR"] or int(data.get("transport_capacity", 0)) > 0 or int(GameData.ra2_source_units.get(id, {}).get("extra", {}).get("Passengers", 0)) > 0)
+			if unarmed_ferry and count(ai, id) >= ferry_cap: continue
+			var price: float = world.production_price(data, ai.house_id)
+			if not unarmed_ferry and price < lowest_price:
 				cheapest = id
 				lowest_price = price
 			if price > budget: continue
-			var data := GameData.get_unit(id)
 			var weight := 1.0 + 0.4 * (Tactics.tech_tier(id) - 1) + minf(2.0,Tactics.counter_score(data, opponents) / 10.0)
-			if data.get("weapon", {}).is_empty() and data.get("transport_capacity",0) > 0: weight *= 0.35
-			if id in ["SUB", "DEST"]: weight += 1.5
+			if unarmed_ferry: weight *= 0.35
+			if id in ["SUB", "DEST", "BSUB"]: weight += 1.5
 			var score := (float(count(ai,id)) + 0.7) / weight
 			if score < least_represented:
 				next_ship = id
@@ -154,6 +157,37 @@ static func staff_soviet_defense(ai) -> void:
 		if assigned < wanted and nearest != null:
 			if world.ai_dispatch.defer_job(world,nearest,"interaction",{"action":action,"target":building}): return
 			if AlliedAbilities.use(nearest,action,building):
+				ai._army.erase(nearest)
+				return
+
+# Garrison idle Yuri Initiates into Bio Reactors when power margin is tight.
+static func staff_yuri_power(ai) -> void:
+	var world = ai.battle
+	var Power = preload("res://scripts/world/skirmish_power.gd")
+	if not world.side_power_low(ai.house_id) and Power.margin(ai) >= 100.0: return
+	for building in world.buildings:
+		if not world.actor_alive(building) or building.side != ai.house_id or building.under_construction: continue
+		if not building.data.has("extra_power") or not building.is_operational(): continue
+		var slots: int = int(building.data.get("garrison_slots", 0))
+		var assigned: int = building.special.get("occupants", []).size()
+		if assigned >= slots: continue
+		var nearest = null
+		var distance := 750.0
+		for u in world.units:
+			if not world.actor_alive(u) or u.side != ai.house_id or u.embarked_in != null: continue
+			if u.special.get("action") == "allied_garrison" and u.special.get("target") == building:
+				assigned += 1
+				continue
+			if u.unit_id != "INIT": continue
+			if u.special.has("yr_skirmish_team") or u.special.has("action") or u.special.has("ai_oil_post") or u.repairing or u.attack_ordered or is_instance_valid(u.attack_target): continue
+			if not AlliedAbilities.can_order(u, building, "allied_garrison"): continue
+			var d: float = u.position.distance_to(building.position)
+			if d < distance:
+				distance = d
+				nearest = u
+		if assigned < slots and nearest != null:
+			if world.ai_dispatch.defer_job(world, nearest, "interaction", {"action": "allied_garrison", "target": building}): return
+			if AlliedAbilities.use(nearest, "allied_garrison", building):
 				ai._army.erase(nearest)
 				return
 
@@ -225,7 +259,7 @@ static func naval_orders(ai, ship, visible: Array) -> void:
 	if target != null:
 		var in_range: bool = ship.position.distance_to(target.position) <= OpenTopped.command_range(ship, target)
 		var can_chase: bool = target is Unit and ai.battle.on_water(target.position) and ai.battle.path_service.same_zone(ship.position, target.position, true)
-		if in_range or can_chase or ship.unit_id == "DRED":
+		if in_range or can_chase or ship.unit_id in ["DRED", "BSUB"]:
 			order_attack(ship,target)
 		else:
 			var coast := water_point(ai.battle,ship.position,target.position)
@@ -300,7 +334,7 @@ static func preferred(ai, unit, visible: Array):
 				continue
 			var reach := OpenTopped.command_range(unit, target)
 			if distance > reach:
-				var firing_point := preload("res://scripts/units/dread_missile.gd").firing_position(unit,target) if unit.unit_id == "DRED" else water_point(ai.battle, unit.position, target.position, reach)
+				var firing_point := preload("res://scripts/units/dread_missile.gd").firing_position(unit,target) if unit.unit_id in ["DRED", "BSUB"] else water_point(ai.battle, unit.position, target.position, reach)
 				if not firing_point.is_finite() or firing_point.distance_to(target.position) > reach:
 					continue
 		score = value
@@ -360,7 +394,7 @@ static func claim_oil(ai) -> void:
 	if point.is_finite(): oil.manage(ai, point, mid, threats, sites.is_empty())
 	var suspended: bool = float(ai.ai_state.get("oil_retry_left", 0)) > 0
 	if suspended: sites.erase(mid)
-	var engineer_id := "SENGINEER" if ai.enemy_base == "soviet" else "ENGINEER"
+	var engineer_id := "SENGINEER" if ai.enemy_base == "soviet" else ("YENGINEER" if ai.enemy_base == "yuri" else "ENGINEER")
 	for unit in world.units:
 		if world.actor_alive(unit) and unit.side == ai.house_id and unit.special.get("action") == "allied_engineer":
 			if mid != null and unit.special.get("target") == mid and (suspended or not threats.is_empty()):
@@ -407,9 +441,11 @@ static func spy(ai, unit, visible: Array) -> void:
 		if not AlliedAbilities.can_order(unit, target, "allied_infiltrate"): continue
 		var score := 20.0
 		if target.is_refinery(): score = 80.0
-		elif target.building_id in ["GATECH","NATECH"]:
-			var stolen := "stolen_%s_%s" % [ai.house_id,"RequiresStolenAlliedTech" if target.building_id == "GATECH" else "RequiresStolenSovietTech"]
-			score = 90.0 if not ai.battle.allied_state.get(stolen, false) else 0.0
+		elif target.building_id in ["GATECH","NATECH","YATECH"]:
+			var key := "RequiresStolenAlliedTech" if target.building_id == "GATECH" else ("RequiresStolenSovietTech" if target.building_id == "NATECH" else "RequiresStolenThirdTech")
+			var blocked_third: bool = target.building_id == "YATECH" and preload("res://scripts/rules/field_commission.gd").HIDDEN.has("PTROOP")
+			var stolen := "stolen_%s_%s" % [ai.house_id, key]
+			score = 90.0 if (not blocked_third and not ai.battle.allied_state.get(stolen, false)) else 0.0
 		elif not target.superweapon.is_empty(): score = 50.0 + target.sw_progress() * 60.0
 		if score > priority: priority = score; chosen = target
 	if chosen == null: return

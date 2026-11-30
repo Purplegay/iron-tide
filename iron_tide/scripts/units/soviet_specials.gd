@@ -7,6 +7,7 @@ const SILO_OFFSET := Vector2(0,-22) # artmd NAMISL PrimaryFirePixelOffset=0,44 p
 const HEIGHT_PIXEL := preload("res://scripts/units/unit_flight.gd").HEIGHT_PIXEL
 const RadField=preload("res://scripts/world/radiation_field.gd")
 const Growth=preload("res://scripts/units/radiation_growth.gd")
+const TargetVisual=preload("res://scripts/units/temporal_visual.gd")
 const CELL := Ra2Damage.PX_PER_CELL
 const IRON_RADIUS := 1.4 * CELL
 const TPS := 15.0
@@ -100,7 +101,8 @@ static func tick_world(world, delta: float) -> void:
 		if world.position_visible_to("ally",launch.point): Ra2Fx.play(world.effects_root,launch.point,"NUKEBALL")
 		var damage_scale: float = launch.get("damage_scale", 1.0)
 		Death.queue_blast(world, launch.point, launch.side, float(payload.damage) * damage_scale, payload.warhead, str(payload.get("report","")))
-		if not launch.get("no_radiation",false):add_radiation(world, launch.point, Ra2Damage.cells(payload.warhead), float(payload.radlevel), launch.side, null, damage_scale)
+		var rad_level := 100.0 if (not world.skirmish and world.mission.get("id") == "yr_allied_first") else float(payload.radlevel)
+		if not launch.get("no_radiation",false):add_radiation(world, launch.point, Ra2Damage.cells(payload.warhead), rad_level, launch.side, null, damage_scale)
 	if launches.is_empty(): world.allied_state.erase("soviet_nukes")
 
 static func sync_radiation(world) -> void:
@@ -154,6 +156,10 @@ static func target_radius(type: String) -> float:
 	match type:
 		"IronCurtain": return IRON_RADIUS
 		"MultiMissile": return Ra2Damage.cells(Rules.data().weapons.NUKEPAYLOAD.warhead) * CELL
+		"ForceShield": return 220.0
+		"PsychicReveal": return 825.0
+		"PsychicDominator": return 385.0
+		"GeneticConverter": return 275.0
 	return 0.0
 
 static func can_aim_at(source, point: Vector2) -> bool:
@@ -257,10 +263,8 @@ static func tick_actor(actor, delta: float) -> void:
 
 static func sync_tint(actor) -> void:
 	var color := Color.WHITE
-	if actor.special.has("airstrike_mark"):
-		var mark: Dictionary = actor.special.airstrike_mark
-		var strength := lerpf(0.25,0.78,1.0-float(mark.left)/float(mark.duration))
-		color = Color(1.0+strength,1.0-strength,1.0-strength)
+	if actor is Building and (actor.special.has("airstrike_mark") or actor.has_meta(TargetVisual.STATE)):
+		TargetVisual.sync(actor)
 	if actor.special.has("iron_left"):
 		# IronCurtainColor=0. Preserve separate force-shield/completion self_modulate.
 		var brightness := 0.28 + 0.18*cos(float(actor.special.iron_left)*TAU)
@@ -323,13 +327,12 @@ static func draw_status(actor) -> void:
 			grip.show()
 	elif grip != null:
 		grip.hide()
-	if actor.special.has("airstrike_mark"):
-		var spotter = actor.special.airstrike_mark.spotter
-		var world = actor.battle if actor is Building else actor._battle_world()
-		if AlliedAbilities.alive(spotter) and world != null and world.actor_visible_to("ally", spotter) and world.actor_visible_to("ally",actor):
-			var dot := Iso.dir(actor.art_center() - actor.global_position)
-			if not actor.special.airstrike_mark.get("boris_independent",false):actor.draw_line(Iso.dir(spotter._weapon_muzzle() - actor.global_position), dot, Color.RED, 1.4, true)
-			actor.draw_circle(dot, 2.4, Color.RED)
+	if actor is Building and actor.special.has("airstrike_mark"):
+		var spotter = visible_designator(actor)
+		if spotter != null:
+			# rulesmd [Flare]: IsLine=yes, IsHouseColor=yes. No endpoint sprite.
+			actor.draw_line(Iso.dir(spotter._weapon_muzzle() - actor.global_position),
+				Iso.dir(actor.art_center() - actor.global_position), spotter._col, -1.0)
 	if actor.special.has("ivan_bomb"):
 		var left: float = actor.special.ivan_bomb.left
 		var center := Iso.dir(actor.art_center() - actor.global_position)
@@ -497,6 +500,16 @@ static func squeeze(host, delta: float) -> void:
 		host.receive_hit(CombatMath.full_damage(gun, host.armor, squid.bonuses, null, host.ra2_armor), "melee", squid.bonuses, squid, gun.ra2_warhead)
 
 
+static func visible_designator(target: Building) -> Unit:
+	var mark: Dictionary = target.special.get("airstrike_mark", {})
+	if mark.get("boris_independent", false): return null
+	var spotter = mark.get("spotter")
+	var world = target.battle
+	if AlliedAbilities.alive(spotter) and world != null and world.actor_visible_to("ally", spotter) and world.actor_visible_to("ally", target):
+		return spotter
+	return null
+
+
 static func boris_airstrike_target(unit, target) -> bool:
 	return unit.unit_id == "BORIS" and is_instance_valid(target) and target is Building and not target.is_explosive_barrel()
 
@@ -559,7 +572,6 @@ static func _advance_mark(target, delta: float) -> void:
 			else: unit.attack_target = null
 	else:
 		mark.left = maxf(0.0, mark.left - delta)
-		sync_tint(target)
 		if mark.left <= 0 and not mark.has("jets"):
 			mark.jets = []
 			_dispatch_migs(unit, target, mark.jets)

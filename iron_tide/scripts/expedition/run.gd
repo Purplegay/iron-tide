@@ -546,9 +546,9 @@ func settle(world,win:bool) -> bool:
 	reward+=field_reward+front_reward
 	next.field_contacts=next.get("field_contacts",[]).duplicate(true)
 	for contact:Dictionary in field.get("contacts",[]):
-		var profile:Dictionary=preload("res://scripts/expedition/contact_catalog.gd").PEOPLE.get(contact.id,{})
-		if profile.has("permit"):
-			var unit_id:String=profile.permit
+		var catalog_mod=preload("res://scripts/expedition/contact_catalog.gd")
+		var profile:Dictionary=catalog_mod.PEOPLE.get(contact.id,{})
+		for unit_id:String in catalog_mod.permits_of(profile):
 			var permits:Array=next.get_or_add("training_permits",[])
 			if unit_id not in permits:
 				permits.append(unit_id)

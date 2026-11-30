@@ -38,7 +38,7 @@ static func silenced(unit) -> bool:
 static func tick(unit,dt:float) -> void:
 	if not active(unit) or not AlliedAbilities.alive(unit):return
 	var s:Dictionary=unit.special[KEY]
-	for key in ["swim_shield_cd","flash_cd","chain_cd","last_cloak","last_lock"]:R.timer(s,key,dt)
+	R.timers(s,["swim_shield_cd","flash_cd","chain_cd","last_cloak","last_lock"],dt)
 	if s.has("swim_shield"):
 		s.swim_shield.left-=dt
 		if s.swim_shield.left<=0:s.erase("swim_shield")

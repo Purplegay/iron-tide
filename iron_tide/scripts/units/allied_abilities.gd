@@ -7,8 +7,11 @@ const STOLEN_LABS := {"GATECH": "RequiresStolenAlliedTech", "NATECH": "RequiresS
 # Both factories in a production category grant the same training benefit.
 const TRAINING_SITES := {"GAPILE":"GAPILE", "NAHAND":"GAPILE", "GAWEAP":"GAWEAP", "NAWEAP":"GAWEAP", "YAWEAP":"GAWEAP", "YABRCK":"GAPILE"}
 const STATUS_TIMERS := ["blackout", "reveal", "chrono_left"]
-const SPY_REFINERIES := ["GAREFN", "NAREFN"]
+const SPY_REFINERIES := ["GAREFN", "NAREFN", "YAREFN"]
 const SPY_POWER := ["GAPOWR", "NAPOWR", "NANRCT", "YAPOWR"]
+const NON_COMBAT_UNITS := {"SPY": true, "ENGINEER": true, "SENGINEER": true, "YENGINEER": true}
+const ANTI_INFANTRY_ONLY_UNITS := {"DOG": true, "SOV_DOG": true, "SNIPE": true}
+const HEAD_GAMES_UNITS := {"VIRUS": true, "TELE": true, "CAOS": true}
 const ChronoFx = preload("res://scripts/world/chrono_miner_fx.gd")
 const TemporalVisual = preload("res://scripts/units/temporal_visual.gd")
 
@@ -22,7 +25,12 @@ static func source(actor) -> Dictionary:
 	return GameData.ra2_source_units.get(actor.unit_id, EMPTY_LOOKUP).get("extra", {})
 
 static func flag(unit, key: String) -> bool:
-	if key=="ImmuneToPsionics" and unit.data.get("immune_to_psionics",false): return true
+	if key=="ImmuneToPsionics":
+		if unit.data.get("immune_to_psionics",false): return true
+		if unit is Building:
+			var row := preload("res://scripts/core/yr_death_rules.gd").type_data(unit.building_id)
+			return str(row.get("immunetopsionics", "yes")).to_lower() != "no"
+	if key=="DetectDisguise" and unit.data.get("detect_disguise",false): return true
 	return GameData._ra2_flag(source(unit).get(key, false))
 
 static func alive(actor) -> bool:
@@ -188,7 +196,53 @@ static func use(unit, id: String, target = null, point := Vector2.INF) -> bool:
 	unit.attack_target = null
 	unit.special.action = id
 	unit.special.target = target
+	if id in ["allied_engineer", "allied_bridge"] and target is Building and not BattleRequest.friendly(target.side, unit.side):
+		var civilian := preload("res://scripts/units/civilian_orders.gd")
+		unit.special.fog_target_point = target.global_position
+		unit.special.fog_target_radius = target.radius
+		unit.special.fog_target_cursor = "repair" if (id == "allied_bridge" or civilian.civilian_garrison(target)) else "enter"
+		unit.special.fog_target_footprint = target.footprint_poly()
 	Ra2Sfx.play_voice(unit.data, "attack" if id == "allied_c4" else "move", unit.global_position, 250)
+	return true
+
+static func is_engineer(unit) -> bool:
+	return unit is Unit and unit.unit_id in ["ENGINEER", "SENGINEER", "YENGINEER"]
+
+static func can_use_fog_engineer(unit) -> bool:
+	return alive(unit) and is_engineer(unit) and unit.embarked_in == null and unit._stun_timer <= 0.0 and not frozen(unit)
+
+static func building_capturable(target) -> bool:
+	if not target is Building: return false
+	var row: Dictionary = GameData.ra2_source_buildings.get(target.building_id, {})
+	if target.data.get("hollywood_art", false) and not target.data.has("capturable") and not row.has("capturable"):
+		var native := preload("res://scripts/core/yr_death_rules.gd")
+		return native.flag(native.type_data(target.building_id), "capturable")
+	return target.data.get("capturable", row.get("capturable", false)) == true
+
+static func use_fog_engineer(unit, site: Dictionary) -> bool:
+	if preload("res://scripts/units/tanya_talents.gd").locked(unit): return false
+	if not can_use_fog_engineer(unit): return false
+	var world = unit._battle_world()
+	if world == null: return false
+	var fog_point = site.get("point")
+	var cursor: String = str(site.get("cursor", ""))
+	if not fog_point is Vector2 or not fog_point.is_finite() or cursor not in ["enter", "repair"]: return false
+	if world.position_visible_to(unit.side, fog_point):
+		var match_info := _find_visible_fog_engineer_target(unit, world, fog_point, null, cursor)
+		if match_info.is_empty(): return false
+		return use(unit, str(match_info.action), match_info.target)
+	if not world.position_explored_by(unit.side, fog_point): return false
+	var radius := maxf(1.0, float(site.get("radius", 32.0)))
+	var footprint: PackedVector2Array = site.get("footprint", PackedVector2Array()) if site.get("footprint") is PackedVector2Array else PackedVector2Array()
+	unit.order_move(_fog_approach(unit, fog_point, radius, footprint))
+	unit.attack_target = null
+	unit.special.action = "allied_engineer"
+	unit.special.erase("target")
+	unit.special.fog_target_point = fog_point
+	unit.special.fog_target_radius = radius
+	unit.special.fog_target_cursor = cursor
+	unit.special.fog_target_footprint = footprint
+	Ra2Sfx.play_voice(unit.data, "move", unit.global_position, 250)
 	return true
 
 static func can_order(unit, target, id: String) -> bool:
@@ -217,7 +271,7 @@ static func _action_allowed(unit, target, id: String) -> bool:
 		"ivan_bridge":
 			return unit.unit_id in ["IVAN", "CIVAN"] and target is Building and target.special.get("bridge_repaired", false) and preload("res://scripts/units/soviet_specials.gd").accepts_bomb(unit, target)
 		"tesla_charge": return preload("res://scripts/units/tesla_support.gd").accepts(unit,target)
-		"yuri_recycle": return target is Building and target.building_id == "YAGRND" and target.side == unit.side and target.battle.skirmish and target.is_operational() and unit.embarked_in == null and not unit.is_air and not unit.is_naval and unit.logistics.passengers.is_empty()
+		"yuri_recycle": return target is Building and target.building_id == "YAGRND" and target.side == unit.side and target.battle.skirmish and target.is_operational() and unit.embarked_in == null and not unit.is_air and not unit.is_naval and unit.logistics.passengers.is_empty() and not unit.special.get("expedition_mission_unit", false)
 		"allied_garrison": return preload("res://scripts/units/civilian_orders.gd").can_enter(unit, target)
 		"allied_bridge": return preload("res://scripts/units/civilian_orders.gd").can_repair(unit, target)
 		"allied_disguise":
@@ -231,11 +285,7 @@ static func _action_allowed(unit, target, id: String) -> bool:
 			if not target is Building or target.under_construction: return false
 			if preload("res://scripts/units/civilian_orders.gd").civilian_garrison(target) and target.side in [unit.side, "neutral"]: return target.hp < target.max_hp
 			if BattleRequest.friendly(target.side,unit.side): return target.hp < target.max_hp
-			var row: Dictionary = GameData.ra2_source_buildings.get(target.building_id, {})
-			if target.data.get("hollywood_art", false) and not target.data.has("capturable") and not row.has("capturable"):
-				var native := preload("res://scripts/core/yr_death_rules.gd")
-				return native.flag(native.type_data(target.building_id), "capturable")
-			return target.data.get("capturable", row.get("capturable", false)) == true
+			return building_capturable(target)
 		"allied_c4":
 			return CommandoCombat.building_c4(unit, target) and (unit.fire_stance != "none" or unit.attack_ordered or unit.special.get("c4_explicit",false))
 		"allied_infiltrate":
@@ -268,6 +318,10 @@ static func cancel(unit) -> void:
 	CommandoCombat.cancel_entry(unit)
 	unit.special.erase("action")
 	unit.special.erase("target")
+	unit.special.erase("fog_target_point")
+	unit.special.erase("fog_target_radius")
+	unit.special.erase("fog_target_cursor")
+	unit.special.erase("fog_target_footprint")
 	unit.special.erase("c4_resume")
 	unit.special.erase("c4_explicit")
 	unit.special.erase("commando_resume")
@@ -285,9 +339,11 @@ static func consume(unit) -> void:
 
 static func change_side(actor, owner: String, refresh_world := true, keep_garrison := false) -> void:
 	if actor.side == owner: return
+	var old_side: String = actor.side
 	actor.special.erase("dominator_source")
 	var world = actor._battle_world() if actor is Unit else actor.battle
 	if actor is Building:
+		release_control(actor)
 		if not keep_garrison and actor.data.has("garrison_slots") and not actor.special.get("occupants", []).is_empty():
 			preload("res://scripts/units/civilian_orders.gd").evacuate(actor,true)
 		if actor.side=="enemy" and world.mission.get("id")=="yr_head_games" and actor.building_id in ["NACNST","GACNST","YACNST"]:
@@ -322,10 +378,10 @@ static func change_side(actor, owner: String, refresh_world := true, keep_garris
 			actor.special.oil_claimed = true
 			world.credit_side(world.economy_owner(actor), float(actor.data.oil_startup))
 		if owner == "ally":
-			Ra2Sfx.play_player_eva(world, "EVA_OilRefineryCaptured")
+			Ra2Sfx.play_player_eva(world, "EVA_TechBuildingCaptured")
 			Events.emit_message("已占领科技钻油井，可在附近建造")
 	if actor is Building and actor.building_id=="CAMACH" and owner=="ally" and world.mission.get("id")=="yr_allied_finale":
-		Ra2Sfx.play_player_eva(world,"EVA_MachineShopCaptured")
+		Ra2Sfx.play_player_eva(world, "EVA_TechBuildingCaptured")
 		Events.emit_message("已占领机械维修厂，受损的己方车辆会持续恢复耐久。")
 	actor.attack_target = null
 	for group in ["allies", "enemies", "ally_targets", "enemy_targets"]: actor.remove_from_group(group)
@@ -340,24 +396,116 @@ static func change_side(actor, owner: String, refresh_world := true, keep_garris
 		if owner == "enemy" and not actor.is_harvester and actor.deploy_building_id().is_empty(): world.skirmish_ai._army.append(actor)
 	if actor is Unit and actor.embarked_in != null:
 		BattleRequest.sync_unit_target_groups(actor,false)
+	var selection_affected: bool = world.selected_units.has(actor) or world.selected_building == actor or world.inspected_drones.has(actor)
 	actor.refresh_house_color()
 	actor.set_selected(false)
 	world.selected_units.erase(actor)
 	if world.selected_building == actor: world.selected_building = null
 	if refresh_world:
-		refresh_after_side_changes(world)
+		var ally_affected := old_side == "ally" or owner == "ally"
+		refresh_after_side_changes(world, selection_affected or ally_affected, ally_affected)
 
-static func refresh_after_side_changes(world) -> void:
+static func refresh_after_side_changes(world, refresh_selection := true, refresh_production := true) -> void:
 	world._update_power()
-	world._emit_selection()
-	Events.production_queue_changed.emit()
+	if refresh_selection: world._emit_selection()
+	if refresh_production: Events.production_queue_changed.emit()
+
+static func _fog_approach(unit, point: Vector2, radius: float, footprint := PackedVector2Array()) -> Vector2:
+	var direction: Vector2 = point.direction_to(unit.global_position)
+	if direction.is_zero_approx(): direction = Vector2.RIGHT
+	if footprint.size() >= 3:
+		var local: Vector2 = unit.global_position - point
+		var best := Vector2.ZERO
+		var best_d := INF
+		for i in footprint.size():
+			var seg := Geometry2D.get_closest_point_to_segment(local, footprint[i], footprint[(i + 1) % footprint.size()])
+			var d := local.distance_squared_to(seg)
+			if d < best_d:
+				best_d = d
+				best = seg
+		return point + best + direction * (unit.radius + 10.0)
+	return point + direction * (radius + unit.radius + 10.0)
+
+static func _fog_engineer_matches_intent(unit, target: Building, action: String, expected_cursor: String) -> bool:
+	if expected_cursor.is_empty(): return true
+	var civilian := preload("res://scripts/units/civilian_orders.gd")
+	var actual_cursor := "repair" if (action == "allied_bridge" or BattleRequest.friendly(target.side, unit.side) or (target.side == "neutral" and civilian.civilian_garrison(target))) else "enter"
+	return actual_cursor == expected_cursor
+
+static func _find_visible_fog_engineer_target(unit, world, fog_point: Vector2, preferred, expected_cursor: String) -> Dictionary:
+	var candidates: Array = []
+	if alive(preferred) and preferred is Building and preferred.global_position.distance_squared_to(fog_point) <= 4.0:
+		candidates.append(preferred)
+	for b in world.buildings:
+		if b != preferred and alive(b) and b.global_position.distance_squared_to(fog_point) <= 4.0:
+			candidates.append(b)
+	var civilian := preload("res://scripts/units/civilian_orders.gd")
+	for cand: Building in candidates:
+		if not world.actor_visible_to(unit.side, cand): continue
+		var real_action := "allied_bridge" if civilian.can_repair(unit, cand) else "allied_engineer"
+		if not can_order(unit, cand, real_action): continue
+		if not _fog_engineer_matches_intent(unit, cand, real_action, expected_cursor): continue
+		return {"target": cand, "action": real_action}
+	return {}
+
+## Returns -1 when a live visible building is bound and ready for normal entry,
+## 1 while still marching toward the explored fog memory, or 0 when cancelled.
+static func _resolve_fog_engineer(unit, target, delta: float) -> int:
+	var world = unit._battle_world()
+	var fog_point = unit.special.get("fog_target_point")
+	if world == null or not fog_point is Vector2 or not fog_point.is_finite() or not is_engineer(unit):
+		cancel(unit)
+		return 0
+	if world.position_visible_to(unit.side, fog_point):
+		var match_info := _find_visible_fog_engineer_target(unit, world, fog_point, target, str(unit.special.get("fog_target_cursor", "")))
+		if match_info.is_empty():
+			cancel(unit)
+			unit.velocity = Vector2.ZERO
+			unit.has_move_order = false
+			return 0
+		unit.special.target = match_info.target
+		unit.special.action = match_info.action
+		return -1
+	if not world.position_explored_by(unit.side, fog_point):
+		cancel(unit)
+		unit.velocity = Vector2.ZERO
+		unit.has_move_order = false
+		return 0
+	var radius := maxf(1.0, float(unit.special.get("fog_target_radius", 32.0)))
+	var footprint: PackedVector2Array = unit.special.get("fog_target_footprint", PackedVector2Array()) if unit.special.get("fog_target_footprint") is PackedVector2Array else PackedVector2Array()
+	var destination := _fog_approach(unit, fog_point, radius, footprint)
+	var reach: float = unit.radius + 24.0
+	if unit.global_position.distance_to(destination) > reach:
+		unit._go_to(destination, delta, 4.0)
+		unit._face_if_moving()
+		unit._move_water_safe()
+		return 1
+	# Reached the remembered site without regaining real vision (e.g. gap shroud): never capture blind.
+	cancel(unit)
+	unit.velocity = Vector2.ZERO
+	unit.has_move_order = false
+	return 0
 
 static func tick_action(unit, delta: float) -> bool:
 	var target = unit.special.get("target")
 	var action: String = unit.special.get("action", "")
 	if action.is_empty(): return false
 	if action == "allied_c4": return CommandoCombat.tick_c4(unit, delta)
-	if not can_order(unit, target, action): cancel(unit); return false
+	if not can_order(unit, target, action):
+		if action in ["allied_engineer", "allied_bridge"] and unit.special.has("fog_target_point"):
+			var resolved := _resolve_fog_engineer(unit, target, delta)
+			if resolved >= 0: return resolved == 1
+			target = unit.special.get("target")
+			action = unit.special.get("action", "")
+		else:
+			cancel(unit)
+			return false
+	elif action in ["allied_engineer", "allied_bridge"] and unit.special.has("fog_target_cursor") and target is Building \
+			and not _fog_engineer_matches_intent(unit, target, action, str(unit.special.get("fog_target_cursor", ""))):
+		cancel(unit)
+		unit.velocity = Vector2.ZERO
+		unit.has_move_order = false
+		return false
 	if action=="allied_engineer" and target is Unit and target.special.has("peregrine") and target.special.has("hero_wreck"):
 		return preload("res://scripts/units/peregrine_service.gd").engineer_tick(unit,target,delta)
 	if action == "tesla_charge":
@@ -383,16 +531,18 @@ static func tick_action(unit, delta: float) -> bool:
 	unit.velocity = Vector2.ZERO
 	unit.has_move_order = false
 	if action == "yuri_recycle":
-		var salvage: int = int(preload("res://scripts/core/yr_death_rules.gd").type_data(unit.unit_id).get("soylent",unit.data.get("cost",0)/2))
-		target.battle.credit_side(unit.side,salvage)
+		var salvage: int = int(preload("res://scripts/core/yr_death_rules.gd").type_data(unit.unit_id).get("soylent", unit.data.get("cost", 0)))
+		target.battle.credit_side(unit.side, salvage)
 		target.play_special()
+		preload("res://scripts/world/yuri_support.gd").play_building_fx(target.battle, "grinder", target.art_center(), target.position, salvage)
 		consume(unit)
 		return true
 	if action == "allied_garrison":
 		preload("res://scripts/units/civilian_orders.gd").enter(unit, target)
 		return true
 	if action == "allied_bridge":
-		preload("res://scripts/world/civilian_sites.gd").repair(target)
+		if preload("res://scripts/world/civilian_sites.gd").repair(target) and unit.side == "ally":
+			Ra2Sfx.play_player_eva(target.battle, "EVA_BridgeRepaired")
 		consume(unit)
 		return true
 	if action == "allied_repair":
@@ -428,7 +578,11 @@ static func tick_action(unit, delta: float) -> bool:
 			if unit.side=="enemy" and target.battle.mission.get("id")=="yr_allied_finale":
 				if unit.special.has("finale_oil_wp") and target.building_id=="CAOILD": target.special.allied_finale_room="Yuri3"
 				elif unit.special.has("finale_engineer_rush"): target.special.allied_finale_room=unit.special.allied_finale_room
+			var previous_side: String = target.side
 			change_side(target, unit.side)
+			var already_announced: bool = target.building_id == "CAOILD" or (target.building_id == "CAMACH" and target.battle.mission.get("id") == "yr_allied_finale")
+			if unit.side == "ally" and not already_announced:
+				Ra2Sfx.play_player_eva(target.battle, "EVA_TechBuildingCaptured" if previous_side == "neutral" else "EVA_BuildingCaptured")
 	elif action == "allied_infiltrate":
 		resolve_infiltration(unit, target)
 		return true
@@ -445,21 +599,44 @@ static func resolve_infiltration(unit, target) -> void:
 	cancel(unit)
 	consume(unit)
 	if target.special.has("hollywood_plant") and thief == "ally": target.special.hollywood_infiltrated = true
+	var result := "EVA_BuildingInfiltrated"
+	var warning := ""
 	if id in SPY_REFINERIES:
 		var percent := clampf(float(GameData.allied_capabilities.get("general", {}).get("SpyMoneyStealPercent", 0.5)), 0.0, 1.0)
 		if not world.skirmish and world.mission.get("id") in ["yr_time_shift","yr_hollywood","yr_head_games"]: percent=0.05 # Retail map [General] overrides.
-		world.transfer_spy_funds(world.economy_owner(target), world.economy_owner(unit), percent, at)
+		var stolen: float = world.transfer_spy_funds(world.economy_owner(target), world.economy_owner(unit), percent, at)
+		if stolen > 0.0:
+			result = "EVA_BuildingInfCashStolen"
+			warning = "EVA_CashStolen"
 	elif id in SPY_POWER:
 		world.allied_state["blackout_" + victim] = float(GameData.allied_capabilities.get("general", {}).get("SpyPowerBlackout", 1000)) / 15.0
+		result = "EVA_BuildingInfiltratedPowerSabotaged"
+		warning = "EVA_PowerSabotaged"
 	elif STOLEN_LABS.has(id):
-		world.allied_state["stolen_" + thief + "_" + str(STOLEN_LABS[id])] = true
+		var key := "stolen_" + thief + "_" + str(STOLEN_LABS[id])
+		if not world.allied_state.get(key, false):
+			result = "EVA_BuildingInfTechStolen"
+			warning = "EVA_TechnologyStolen"
+		world.allied_state[key] = true
 		Events.production_queue_changed.emit()
 		if thief == "ally":
 			Events.emit_message("实验室渗透成功：已窃取科技，前往兵营查看解锁单位。", Color(0.5, 1.0, 0.75))
 	elif TRAINING_SITES.has(id):
-		world.allied_state["training_" + thief + "_" + str(TRAINING_SITES[id])] = true
+		var key := "training_" + thief + "_" + str(TRAINING_SITES[id])
+		if not world.allied_state.get(key, false):
+			result = "EVA_NewTechnologyAcquired"
+		world.allied_state[key] = true
 	else:
-		preload("res://scripts/units/spy_operations.gd").resolve(world, target, victim)
+		match preload("res://scripts/units/spy_operations.gd").resolve(world, target, victim):
+			"radar":
+				result = "EVA_BuildingInfRadarSabotaged"
+				warning = "EVA_RadarSabotaged"
+			"superweapon":
+				warning = "EVA_BuildingInfiltrated"
+	if thief == "ally":
+		Ra2Sfx.play_player_eva(world, result)
+	elif victim == "ally" and not warning.is_empty():
+		Ra2Sfx.play_player_eva(world, warning)
 
 static func enter_infiltration_target(unit, target, delta: float) -> bool:
 	var footprint: PackedVector2Array = target.footprint_poly()
@@ -482,21 +659,38 @@ static func enter_infiltration_target(unit, target, delta: float) -> bool:
 	return Geometry2D.is_point_in_polygon(unit.global_position - target.global_position, footprint)
 
 static func tick_actor(actor, delta: float) -> void:
-	if actor is Unit:
+	var is_unit := actor is Unit
+	if is_unit:
 		var unit: Unit = actor
-		if unit.unit_id == Ra3Mirage.ID or unit.has_meta(Ra3Mirage.CloakVisual.STATE) or unit.get_tree().has_group(Ra3Mirage.SOURCE_GROUP):
+		var uid: String = unit.unit_id
+		if uid == Ra3Mirage.ID or unit.has_meta(Ra3Mirage.CloakVisual.STATE) or unit.get_tree().has_group(Ra3Mirage.SOURCE_GROUP):
 			Ra3Mirage.tick(unit, delta)
-		if unit.unit_id in [Ra3Expansion.FUTURE, Ra3Expansion.HARBINGER]: Ra3Expansion.tick(unit, delta)
-	if not alive(actor): return
-	var state: Dictionary=actor.special
-	if state.has("c4_left") or ((state.has("chrono_left") or state.has("temporal_by")) and frozen(actor)): actor.queue_redraw()
-	for key in STATUS_TIMERS:
-		if state.has(key):
-			var before: float = state[key]
-			state[key] = maxf(0.0, before - delta)
-			if before > 0.0 and state[key] == 0.0: actor.queue_redraw()
-	if actor is Unit and actor.unit_id == "MGTK": update_mirage_tree(actor)
-	if state.has("c4_left"):
+		if uid == Ra3Expansion.FUTURE or uid == Ra3Expansion.HARBINGER: Ra3Expansion.tick(unit, delta)
+	if not is_instance_valid(actor) or actor.is_queued_for_deletion() or actor.hp <= 0.0 or actor._dead: return
+	var state: Dictionary = actor.special
+	if state.is_empty() or (state.size() == 1 and (state.has("progression_v1") or state.has("progression_v2"))):
+		if is_unit and actor.unit_id == "MGTK": update_mirage_tree(actor)
+		if actor.has_meta(TemporalVisual.STATE) or actor.has_meta("time_fracture"):
+			TemporalVisual.sync(actor)
+		return
+	var has_c4 := state.has("c4_left")
+	var has_chrono := state.has("chrono_left")
+	var has_temporal := state.has("temporal_by")
+	if has_c4 or ((has_chrono or has_temporal) and frozen(actor)): actor.queue_redraw()
+	if state.has("blackout"):
+		var b_before: float = state.blackout
+		state.blackout = maxf(0.0, b_before - delta)
+		if b_before > 0.0 and state.blackout == 0.0: actor.queue_redraw()
+	if state.has("reveal"):
+		var r_before: float = state.reveal
+		state.reveal = maxf(0.0, r_before - delta)
+		if r_before > 0.0 and state.reveal == 0.0: actor.queue_redraw()
+	if has_chrono:
+		var c_before: float = state.chrono_left
+		state.chrono_left = maxf(0.0, c_before - delta)
+		if c_before > 0.0 and state.chrono_left == 0.0: actor.queue_redraw()
+	if is_unit and actor.unit_id == "MGTK" and not state.has("mirage_tree"): update_mirage_tree(actor)
+	if has_c4:
 		if state.get("c4_secondary",false) and not preload("res://scripts/units/tanya_operations.gd").chain_valid(actor):
 			for key in ["c4_left","c4_owner","c4_secondary","c4_side"]:state.erase(key)
 			TemporalVisual.sync(actor);return
@@ -513,12 +707,15 @@ static func tick_actor(actor, delta: float) -> void:
 	if state.has("controller"):
 		if not alive(state.controller):
 			_clear_mind_control(actor)
-			state=actor.special
-	if state.has("temporal_by"):
+			state = actor.special
+			has_temporal = state.has("temporal_by")
+			has_c4 = state.has("c4_left")
+	if has_temporal:
 		var owner = state.temporal_by
 		if not alive(owner) or owner.special.get("temporal_target") != actor:
 			state.erase("temporal_by")
-	if state.has("temporal_by") or state.has("c4_left") or actor.has_meta(TemporalVisual.STATE) or actor.has_meta("time_fracture"):
+			has_temporal = false
+	if has_temporal or has_c4 or actor.has_meta(TemporalVisual.STATE) or actor.has_meta("time_fracture"):
 		TemporalVisual.sync(actor)
 
 static func frozen(actor) -> bool:
@@ -553,23 +750,30 @@ static func teleport(unit, point: Vector2) -> bool:
 	Ra2Sfx.play_voice(unit.data, "move", point, 250)
 	return true
 
-static func valid_weapon_target(unit: Unit, target, w: Dictionary, ordinary_visibility := false) -> bool:
-	if Ra3Mirage.field_active(unit): return false
-	if not alive(target) or float(w.get("damage", 0)) < 0.0 or frozen(unit): return false
-	if unit.unit_id in ["SPY", "ENGINEER", "SENGINEER", "YENGINEER"]: return false
-	if alive(target.special.get("temporal_by")) and target.special.temporal_by != unit and Unit.TankHero.rank(target,true)<4: return false
-	if unit.unit_id in ["DOG", "SOV_DOG", "SNIPE"] and not infantry(target): return false
+static func valid_weapon_target(unit: Unit, target, w: Dictionary, ordinary_visibility := false, live_checked := false) -> bool:
+	var uid: String = unit.unit_id
+	if uid == Ra3Mirage.ID and Ra3Mirage.field_active(unit): return false
+	if (not live_checked and not alive(target)) or float(w.get("damage", 0)) < 0.0 or frozen(unit): return false
+	if NON_COMBAT_UNITS.has(uid): return false
+	var ts: Dictionary = target.special
+	if not ts.is_empty():
+		var tb = ts.get("temporal_by")
+		if tb != null and alive(tb) and tb != unit and Unit.TankHero.rank(target, true) < 4: return false
+	if ANTI_INFANTRY_ONLY_UNITS.has(uid) and not infantry(target): return false
 	var flags: Dictionary = GameData.warhead_combat_rule(str(w.get("ra2_warhead", "")))
-	var mind_control: bool = flags.get("mind_control", false)
-	var temporal: bool = flags.get("temporal", false)
-	if (mind_control or temporal) and target.special.get("expedition_protected",false):return false
-	if target is ForceFirePoint and (mind_control or temporal): return false
-	if unit.unit_id in ["VIRUS","TELE","CAOS"] and not preload("res://scripts/units/head_games_weapons.gd").eligible(unit,target): return false
+	var mind_control := false
+	var temporal := false
+	if not flags.is_empty():
+		mind_control = flags.get("mind_control", false)
+		temporal = flags.get("temporal", false)
+		if (mind_control or temporal) and ts.get("expedition_protected", false): return false
+		if target is ForceFirePoint and (mind_control or temporal): return false
+	if HEAD_GAMES_UNITS.has(uid) and not preload("res://scripts/units/head_games_weapons.gd").eligible(unit, target): return false
 	if mind_control:
-		if BattleRequest.friendly(target.side,unit.side): return false
-		if not (target is Unit or unit.unit_id=="YURIPR" and target is Building): return false
-		if target is Unit and target.is_air or flag(target,"ImmuneToPsionics") or target.special.has("controller"): return false
-		if unit.unit_id!="MIND" and alive(unit.special.get("controlled")): return false
+		if BattleRequest.friendly(target.side, unit.side): return false
+		if not (target is Unit or uid == "YURIPR" and target is Building): return false
+		if target is Unit and target.is_air or flag(target, "ImmuneToPsionics") or ts.has("controller"): return false
+		if uid != "MIND" and alive(unit.special.get("controlled")): return false
 	if temporal:
 		if target is Unit and (target.is_air or GameData.unit_blocks_warp(target.unit_id)): return false
 	if not ordinary_visibility and target is Unit and concealed(target, unit.side) and not (unit.attack_ordered and unit.attack_target == target): return false
@@ -619,6 +823,11 @@ static func _clear_mind_control(target) -> void:
 	Ra2Sfx.play("MindCleared")
 
 static func release_control(unit) -> void:
+	if unit.special.has("tower_links"):
+		for link in unit.special.tower_links:
+			if alive(link) and link.special.get("controller") == unit:
+				_clear_mind_control(link)
+		unit.special.erase("tower_links")
 	if unit.special.has("mind_links"):
 		for link in unit.special.mind_links:
 			if alive(link) and link.special.get("controller")==unit:
@@ -678,7 +887,10 @@ static func concealed(unit: Unit, observer: String) -> bool:
 	if preload("res://scripts/units/tanya_operations.gd").detects(world,observer,unit):return false
 	if unit.get_tree().has_group(&"psychic_sensors") and preload("res://scripts/world/yuri_support.gd").reveals(world,observer,unit.position): return false
 	for other in unit.get_tree().get_nodes_in_group("disguise_detectors"):
-		if other.side != observer or other.embarked_in != null or not alive(other) or not world.is_ancestor_of(other): continue
+		if other.side != observer or not alive(other) or not world.is_ancestor_of(other): continue
+		if other is Building:
+			if not other.is_operational(): continue
+		elif other.embarked_in != null: continue
 		if other.sight > 0.0 and other.global_position.distance_squared_to(unit.global_position) <= other.sight * other.sight: return false
 	if unit.unit_id == "MGTK":
 		# Contact exposure is local; keep group/owner/liveness checks live.

@@ -12,6 +12,7 @@ const AI = preload("res://scripts/world/allied_finale_ai.gd")
 const Branches = preload("res://scripts/world/allied_finale_branches.gd")
 const OpeningDrop = preload("res://scripts/world/american_paradrop.gd")
 const CASH_CRATE = preload("res://assets/maps/yr/field_crate.png")
+const CrateVolume = preload("res://scripts/world/crate_volume.gd")
 const SOLO_CRATE_MONEY := 5000 # Retail rulesmd.ini General.SoloCrateMoney.
 const WarpRing = preload("res://scripts/world/chrono_miner_fx.gd")
 const ENEMIES := ["YuriCountry", "Yuri2", "Yuri3"]
@@ -40,6 +41,14 @@ static func setup(world) -> void:
 		sprite.transform = Transform2D(Iso.eff_angle(),Iso.up()*1.30,0,sprite.position)
 		sprite.z_index = DepthLayers.entity_z(sprite.position,world.map_size)
 		scenery.add_child(sprite)
+	if world.get_node_or_null("AlliedFinaleSmudges") == null:
+		var smudges := Sprite2D.new()
+		smudges.name = "AlliedFinaleSmudges"
+		smudges.centered = false
+		smudges.texture = preload("res://assets/maps/yr/yr_all07smd_smudges.png")
+		smudges.scale = Vector2.ONE * world.map_size / smudges.texture.get_width()
+		smudges.z_index = DepthLayers.DECAL
+		world.add_child(smudges)
 	if not BattleSaves.pending.is_empty(): return
 	var d := Driver.new()
 	d.start(MAP, int(BattleRequest.skirmish_config.get("difficulty", 1)))
@@ -67,7 +76,7 @@ static func setup(world) -> void:
 		b.refresh_house_color()
 	# NativeMaps creates scenery before mission setup, without the Structures health field.
 	for row in Field.data.structures:
-		if not row[8] or row[1]!="Neutral": continue
+		if not row[8] or row[1] not in ["Neutral", "Russians"]: continue
 		var origin := position(row[4],row[5])
 		var def: Dictionary = Places.data(MAP).site_types.get(row[2],{})
 		var dims := str(def.get("foundation","1x1")).split("x")
@@ -78,7 +87,15 @@ static func setup(world) -> void:
 				break
 	for list in [Field.data.units, Field.data.infantry]:
 		for row in list:
-			if not row[8] or row[1] not in ENEMIES: continue
+			if not row[8]: continue
+			if row[1] == "Neutral" and row[2] == "POLARB":
+				var bear = world.spawn_unit("POLARB", "neutral", position(row[4], row[5]))
+				if bear != null:
+					bear.hp = bear.max_hp * float(row[3]) / 256.0
+					bear.order_stop()
+					bear.set_fire_stance("defend")
+				continue
+			if row[1] not in ENEMIES: continue
 			var id: String = row[2]
 			if GameData.get_unit(id).is_empty():
 				record_missing(world, id)
@@ -307,6 +324,8 @@ static func tick(world, delta: float) -> void:
 		for site in world.buildings:
 			if Branches.belongs(world, site, Branches.MAIN): configure_superweapon(site, s)
 		s.retail_superweapons_applied = true
+	if stage == 0:
+		pick_crates(world, s)
 	s.elapsed = float(s.elapsed) + delta
 	if float(s.elapsed) < 0.12: return
 	var d := Driver.new()
@@ -367,11 +386,14 @@ static func tick(world, delta: float) -> void:
 		command = d.advance(0.0, func(r,e): return query(world,s,r,e),gate,opening_delays)
 	s.script = d.snapshot()
 	if not world.ended and int(s.get("media_stage",0))==0:
+		world.CampaignEconomy.ensure(world)
 		AI.tick(world,s,elapsed)
 		if int(s.phase) >= 3: AI.fire_superweapons(world)
 		Branches.oil_orders(world)
 		Branches.defense_orders(world)
 		Branches.third_build(world)
+		world.CampaignEconomy.tick_base_nodes(world, elapsed)
+		world.CampaignEconomy.tick_all07_slave_miners(world, elapsed)
 		pick_crates(world,s)
 		extra_dialogue(world,s)
 
@@ -408,24 +430,27 @@ static func extra_dialogue(world,s: Dictionary) -> void:
 
 static func pick_crates(world, s: Dictionary) -> void:
 	var crates: Dictionary = s.get("cash_crates",{})
+	CrateVolume.sync_cash_crates(world,"allied_finale",crates.values(),"资金箱")
 	if crates.is_empty(): return
 	for u in world.units:
 		if not world.actor_alive(u) or u.side!="ally" or u.is_air or u.is_naval or u.embarked_in!=null: continue
-		var tile := Vector2i((u.position/Places.CELL).floor())
-		if not crates.has(tile): continue
-		var point: Vector2 = crates[tile]
-		crates.erase(tile)
-		Ra2Fx.play(world.effects_root, point, "MONEY")
-		world.add_funds(SOLO_CRATE_MONEY)
-		Events.emit_message("拾取资金箱：+%d 资金" % SOLO_CRATE_MONEY)
-		if crates.is_empty(): return
+		for tile in crates.keys():
+			var point: Vector2 = crates[tile]
+			if not CrateVolume.touches_or_same_cell(u,point,Places.CELL): continue
+			crates.erase(tile)
+			Ra2Fx.play(world.effects_root, point, "MONEY")
+			Ra2Sfx.play("Bonus", point)
+			CrateVolume.play_pickup_pulse(world, point)
+			world.add_funds(SOLO_CRATE_MONEY)
+			Events.emit_message("拾取资金箱：+%d 资金" % SOLO_CRATE_MONEY)
+			CrateVolume.sync_cash_crates(world,"allied_finale",crates.values(),"资金箱")
+			if crates.is_empty(): return
 
 static func draw_cash_crates(world) -> void:
 	var crates: Dictionary = world.allied_state.allied_finale.get("cash_crates",{})
-	var size := CASH_CRATE.get_size()
+	CrateVolume.sync_cash_crates(world,"allied_finale",crates.values(),"资金箱")
 	for p in crates.values():
-		if not world.position_visible_to("ally",p): continue
-		world.hp_overlay.draw_texture(CASH_CRATE,Iso.dir(p)-Vector2(size.x*0.5,size.y-10.0))
+		CrateVolume.draw_cash_label(world, p, "资金箱")
 
 const OPENING_ROWS := ["0de26e5c","0de1124c","06c3397c","0de086ac","094e805c","0bb2e0fc","0e6533ec"]
 
@@ -552,7 +577,9 @@ static func apply(world, s: Dictionary, d, command: Dictionary) -> bool:
 			if command.fields[2]=="0" and d.definition.waypoints.has(command.fields[7]):
 				var uv: Array = d.definition.waypoints[command.fields[7]].uv
 				var p := position(uv[0],uv[1])
-				s.get_or_add("cash_crates",{})[Vector2i((p/Places.CELL).floor())]=p
+				var crates: Dictionary = s.get_or_add("cash_crates",{})
+				crates[Vector2i((p/Places.CELL).floor())]=p
+				CrateVolume.sync_cash_crates(world,"allied_finale",crates.values(),"资金箱")
 			else: s.unsupported["%s:108"%command.trigger]=true
 		107, 125:
 			var spawn: Dictionary = d.resolve_spawn(command)

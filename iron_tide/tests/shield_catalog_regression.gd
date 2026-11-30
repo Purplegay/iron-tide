@@ -49,14 +49,14 @@ func shield_case(spec:Array) -> void:
 	View.summary(unit);check(unit.special==saved,label+" presentation does not mutate combat state")
 	battle.select_unit(unit,false);battle._emit_selection();screen.hud._refresh_selection();screen.hud._refresh_selection_live(false)
 	if unit.unit_id=="DMISL":check(battle.selected_units.is_empty(),"missile remains unselectable; world readout still exposes escort shield")
-	else:check(screen.hud.sel_shield_label.visible and screen.hud.sel_shield_label.text.begins_with("护盾 20"),label+" real HUD displays shield")
+	else:check(screen.hud.sel_shield_label.visible and screen.hud.sel_shield_label.text.begins_with("20") and not screen.hud.sel_shield_label.text.contains("护盾"),label+" real HUD displays shield without Chinese prefix")
 	unit.receive_hit(5,"bullet")
 	var remains:=View.amount(unit)
 	check(unit.hp==10000 and remains>0 and remains<20,label+" real receiver debits shield before health")
 	var hit_shield := View.summary(unit,false)
 	check(is_equal_approx(hit_shield.amount,remains) and hit_shield.fraction<world_shield.fraction,label+" blue world bar shrinks as shield absorbs damage")
 	screen.hud._refresh_selection_live(false)
-	if unit.unit_id!="DMISL":check(screen.hud.sel_shield_label.text.begins_with("护盾 "+HpBar.shield_number(remains)),label+" HUD follows actual debit")
+	if unit.unit_id!="DMISL":check(screen.hud.sel_shield_label.text.begins_with(HpBar.shield_number(remains)) and not screen.hud.sel_shield_label.text.contains("护盾"),label+" HUD follows actual debit without Chinese prefix")
 	var codec=BattleSaves.Snapshot.new();var path:=output_dir.path_join(str(SPECS.find(spec))+".bin")
 	var file=FileAccess.open(path,FileAccess.WRITE);file.store_var(codec.capture(battle),false);file.close()
 	file=FileAccess.open(path,FileAccess.READ);var snap=file.get_var(false);file.close();codec.restore(battle,snap)
@@ -109,16 +109,19 @@ func yuriko_countdown() -> void:
 	battle.select_unit(unit,false);battle._emit_selection();screen.hud._refresh_selection();screen.hud._refresh_selection_live(false)
 	var panel: Label = screen.hud.sel_shield_label
 	var timer := panel.get_parent().get_node_or_null("PsiShieldCountdown") as Label
-	check(timer != null and timer.visible and timer.text == "灵能护盾 5 秒" and not panel.visible,"real selected HUD shows the dedicated countdown instead of shield HP")
+	check(timer != null and timer.visible and timer.text == "5s" and not panel.visible,"real selected HUD shows the dedicated numeric countdown instead of shield HP")
 	unit.receive_hit(20.0,"bullet")
 	check(unit.hp == saved_hp and View.summary(unit,false).psi_left == 4.2,"absorbing a hit does not spend countdown time")
 	psi.tick(unit,1.3);screen.hud._refresh_selection_live(false)
-	check(timer != null and timer.visible and timer.text == "灵能护盾 3 秒","actual Yuriko timer updates the HUD")
+	check(timer != null and timer.visible and timer.text == "3s","actual Yuriko timer updates the HUD")
 	unit.special.progression_v1={"scrap":[10.0]}
 	screen.hud._refresh_selection_live(false)
-	check(timer != null and timer.visible and panel.visible and panel.text == "护盾 10","actual shield HP coexists with the countdown")
+	check(timer != null and timer.visible and panel.visible and panel.text == "10","actual shield HP coexists with the countdown without Chinese prefix")
 	psi.tick(unit,3.0);screen.hud._refresh_selection_live(false)
 	check(timer != null and not timer.visible and View.summary(unit,false).psi_left == 0.0 and panel.visible,"countdown vanishes on expiry without hiding other shields")
+	for side_name in ["ally", "enemy", "neutral"]:
+		check(HpBar.world_fill(side_name, 1.0) == HpBar.TIER_HI and HpBar.world_fill(side_name, 0.5) == HpBar.TIER_MID and HpBar.world_fill(side_name, 0.2) == HpBar.TIER_LOW, side_name + " world health bar uses RA3 green/yellow/red tiers")
+	check(HpBar.readout("ally", 100.0, 120.0, 50.0) == "100/120" and HpBar.psi_countdown(4.2) == "5s", "world HP readout omits shield text and psi countdown omits Chinese")
 	await finish()
 
 func capacitor_marker() -> void:

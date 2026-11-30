@@ -277,8 +277,11 @@ func show_mission(index:int,list:ItemList,detail:VBoxContainer) -> void:
 	if key=="contact":
 		add_text(detail,"联络人签发的本轮许可",16,UiKit.COL_SIDE_MISSION)
 		for person:Dictionary in Contacts.PEOPLE.values():
-			if person.has("permit"):
-				add_text(detail,"%s · %s　→　%s"%[person.country,str(person.name).get_slice(" · ",0),GameData.get_unit(person.permit).name],15,UiKit.COL_TEXT)
+			var permits: Array = Contacts.permits_of(person)
+			if not permits.is_empty():
+				var unit_names := PackedStringArray()
+				for uid: String in permits: unit_names.append(GameData.get_unit(uid).name)
+				add_text(detail,"%s · %s　→　%s"%[person.country,str(person.name).get_slice(" · ",0),"、".join(unit_names)],15,UiKit.COL_TEXT)
 	for id: String in HeroStories.BOOK:
 		if id in MetaProgress.Academy.Stars.IDS and MetaProgress.Academy.hero_build_count(MetaProgress,id)==0:continue
 		if id=="YURIKO" and not preload("res://scripts/units/yuriko_school.gd").recruit_ready():continue

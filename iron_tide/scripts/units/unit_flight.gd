@@ -5,7 +5,7 @@ extends RefCounted
 const LEPTONS_PER_CELL := 256.0
 const WORLD_CELL := 55.0
 const HEIGHT_PIXEL := 30.0 / LEPTONS_PER_CELL
-const TICKS := 15.0
+const TICKS := BattleClock.RULE_TICKS_PER_SECOND
 const DEFAULT_FLIGHT_LEVEL := 1500.0
 
 var unit: Unit
@@ -40,12 +40,13 @@ func setup(actor) -> void:
 	var row: Dictionary = GameData.ra2_source_units.get(unit.unit_id, {})
 	var raw: Dictionary = {}
 	for key in row.get("extra", {}): raw[str(key).to_lower()] = row.extra[key]
-	jumpjet = str(row.get("locomotor", "")).contains("92612C46") or GameData._ra2_flag(raw.get("jumpjet", false))
+	var movement: Dictionary = unit.yr_movement
+	jumpjet = movement.get("locomotor", "") == "jumpjet" or str(row.get("locomotor", "")).contains("92612C46") or GameData._ra2_flag(raw.get("jumpjet", false))
 	balloon = GameData._ra2_flag(raw.get("balloonhover", false))
 	landable = GameData._ra2_flag(raw.get("landable", not balloon))
 	# Extension helicopters / winged creatures have no YR source profile.
 	# Preserve their authored speed and airborne idle behavior, using hover motion.
-	if row.is_empty() and unit.is_air:
+	if row.is_empty() and movement.is_empty() and unit.is_air:
 		jumpjet = true
 		balloon = true
 		landable = false
@@ -55,15 +56,15 @@ func setup(actor) -> void:
 		height = float(raw.get("jumpjetheight", 500))
 		climb = float(raw.get("jumpjetclimb", 5)) * TICKS
 		turn_rate = float(raw.get("jumpjetturnrate", 4)) * TAU / 256.0 * TICKS
-		horizontal_speed = float(raw.get("jumpjetspeed", 14)) * TICKS * WORLD_CELL / LEPTONS_PER_CELL
+		horizontal_speed = unit.base_speed if not movement.is_empty() else float(raw.get("jumpjetspeed", 14)) * TICKS * WORLD_CELL / LEPTONS_PER_CELL
 		# Accel changes lepton/tick speed each logic tick. Converting to world/s²
 		# needs both time factors; one factor stretched the ramp by 15 times.
-		acceleration = float(raw.get("jumpjetaccel", 2)) * TICKS * TICKS * WORLD_CELL / LEPTONS_PER_CELL
+		acceleration = float(movement.get("jump_accel", raw.get("jumpjetaccel", 2))) * TICKS * TICKS * WORLD_CELL / LEPTONS_PER_CELL
 		no_wobbles = GameData._ra2_flag(raw.get("jumpjetnowobbles", false))
 		wobble = float(raw.get("jumpjetwobbles", 0.15))
 		deviation = float(raw.get("jumpjetdeviation", 40))
-		if row.is_empty():
-			horizontal_speed = maxf(1.0, float(unit.data.get("speed", unit.move_speed)))
+		if row.is_empty() and movement.is_empty():
+			horizontal_speed = maxf(1.0, unit.base_speed)
 			acceleration = horizontal_speed * 2.0
 			climb = 300.0
 			no_wobbles = true
@@ -122,8 +123,8 @@ func altitude(target: float, delta: float) -> void:
 
 func max_speed() -> float:
 	if not jumpjet: return unit.move_speed * preload("res://scripts/units/electric_cards.gd").return_speed(unit)
-	# Keep veterancy / extension buffs while consuming JumpjetSpeed, not Speed.
-	var base := maxf(1.0, float(unit.data.get("speed", unit.move_speed)))
+	# Keep veterancy / extension buffs on top of the flight cruise baseline.
+	var base := maxf(1.0, unit.base_speed)
 	return horizontal_speed * unit.move_speed / base
 
 func face(destination: Vector2, delta: float) -> void:
@@ -153,7 +154,7 @@ func travel(destination: Vector2, delta: float, arrival := 5.0) -> bool:
 	# Radius matters while turning, not while flying directly toward the goal.
 	# The braking-distance cap above still handles the straight-line arrival.
 	if angle > deg_to_rad(20.0):
-		desired = minf(desired, maxf(top * 0.12, distance * turn_rate * 0.65))
+		desired = minf(desired, distance * turn_rate * 0.65)
 	desired *= maxf(0.0 if jumpjet else 0.15, cos(angle))
 	var speed := move_toward(unit.velocity.length(), desired, acceleration * delta)
 	speed = minf(speed, distance / maxf(delta, 0.001))
@@ -184,7 +185,11 @@ func process_combat(delta: float) -> void:
 	var target = unit.attack_target
 	var valid: bool = AlliedAbilities.alive(target) and (unit.attack_ordered or unit.fire_stance != "none") and unit._automatic_target_allowed(target) and unit._weapon_domain_valid(target)
 	var in_range: bool = valid and unit.position.distance_to(target.position) <= unit.attack_range and unit.position.distance_to(target.position) >= unit.min_range
-	var pursuing: bool = valid and (unit._can_pursue_attacker(target,unit.attack_range) or preload("res://scripts/units/ai_engagement.gd").air_pursuit(unit,target))
+	# Retaliation can establish a pursuit origin even without a later chase.
+	# Ordinary air pursuit is read-only; ask it only when its answer matters.
+	var pursuing: bool = valid and unit._can_pursue_attacker(target,unit.attack_range)
+	if valid and not pursuing and (unit.unit_id == "ZEP" or (not unit.attack_ordered and ((unit.has_move_order and not unit.attack_move) or (not in_range and not unit.hold_position)))):
+		pursuing = preload("res://scripts/units/ai_engagement.gd").air_pursuit(unit,target,true)
 	if valid and (unit.attack_ordered or unit.attack_move or not unit.has_move_order or pursuing):
 		if unit.unit_id=="ZEP" and (in_range or unit.attack_ordered or pursuing) and not unit.hold_position and unit.position.distance_to(target.position)>8.0:
 			travel(target.position,delta)

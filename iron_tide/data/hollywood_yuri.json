@@ -178,7 +178,7 @@
   "YAPOWR": {
    "id": "YAPOWR",
    "name": "生物反应炉",
-   "desc": "满血时提供 300 电力。选中己方步兵右键进入，每人增加 100 电力，最多 5 人。点击炉内头像可撤出。",
+   "desc": "满血时提供 150 电力。选中己方步兵右键进入，每人增加 100 电力，最多 5 人。点击炉内头像可撤出。",
    "ra2": true,
    "role": "structure",
    "role_name": "建筑",
@@ -188,7 +188,7 @@
    "ra2_armor": "wood",
    "hp": 700,
    "cost": 600,
-   "power": 300,
+   "power": 150,
    "powered": false,
    "sight": 220,
    "radius": 24,
@@ -293,7 +293,7 @@
    "hp": 750,
    "cost": 1000,
    "power": -50,
-   "powered": false,
+   "powered": true,
    "sight": 550,
    "radius": 24,
    "tags": [
@@ -302,7 +302,8 @@
    "builds": [],
    "base_normal": true,
    "capturable": true,
-   "buildup": "NAPSISMK"
+   "buildup": "NAPSISMK",
+   "detect_disguise": true
   },
   "CAOILD": {
    "id": "CAOILD",
@@ -374,7 +375,8 @@
     "ra2_warhead": "YR_HOL_RHINAPE",
     "ra2_aa": false,
     "projectile_speed": 1100,
-    "report": "TankDestroyerAttack"
+    "report": "TankDestroyerAttack",
+    "burst": 2
    },
    "move": {
     "turret": true,
@@ -383,7 +385,7 @@
     "speed_units": 7,
     "movement_zone": "Destroyer"
    },
-   "build_time_multiplier": 1
+   "build_time_multiplier": 1.5
   },
   "INIT": {
    "id": "INIT",

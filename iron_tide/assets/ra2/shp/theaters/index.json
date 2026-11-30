@@ -44,25 +44,6 @@
   "layers": {
    "YAGRND": [
     {
-     "kind": "idleanim",
-     "image": "YAGRND_A",
-     "shadow": true,
-     "loopStart": 0,
-     "loopEnd": 10,
-     "frames": 11,
-     "rate": 300,
-     "loopCount": -1,
-     "dmg": {
-      "image": "YAGRND_A",
-      "shadow": true,
-      "loopStart": 0,
-      "loopEnd": 10,
-      "frames": 11,
-      "rate": 400,
-      "loopCount": -1
-     }
-    },
-    {
      "kind": "idleanimtwo",
      "image": "YAGRND_C",
      "shadow": true,
@@ -86,15 +67,15 @@
      "image": "YAGRND_B",
      "shadow": true,
      "loopStart": 0,
-     "loopEnd": 1,
+     "loopEnd": 0,
      "frames": 96,
      "rate": 400,
      "loopCount": -1,
      "dmg": {
       "image": "YAGRND_B",
       "shadow": true,
-      "loopStart": 49,
-      "loopEnd": 50,
+      "loopStart": 48,
+      "loopEnd": 48,
       "frames": 96,
       "rate": 400,
       "loopCount": -1
@@ -117,6 +98,25 @@
       "frames": 96,
       "rate": 400,
       "loopCount": 1
+     }
+    },
+    {
+     "kind": "idleanim",
+     "image": "YAGRND_A",
+     "shadow": false,
+     "loopStart": 0,
+     "loopEnd": 10,
+     "frames": 11,
+     "rate": 300,
+     "loopCount": -1,
+     "dmg": {
+      "image": "YAGRND_A",
+      "shadow": false,
+      "loopStart": 0,
+      "loopEnd": 10,
+      "frames": 11,
+      "rate": 400,
+      "loopCount": -1
      }
     }
    ],
@@ -518,25 +518,6 @@
   "layers": {
    "YAGRND": [
     {
-     "kind": "idleanim",
-     "image": "YAGRND_A",
-     "shadow": true,
-     "loopStart": 0,
-     "loopEnd": 10,
-     "frames": 11,
-     "rate": 300,
-     "loopCount": -1,
-     "dmg": {
-      "image": "YAGRND_A",
-      "shadow": true,
-      "loopStart": 0,
-      "loopEnd": 10,
-      "frames": 11,
-      "rate": 400,
-      "loopCount": -1
-     }
-    },
-    {
      "kind": "idleanimtwo",
      "image": "YAGRND_C",
      "shadow": true,
@@ -560,15 +541,15 @@
      "image": "YAGRND_B",
      "shadow": true,
      "loopStart": 0,
-     "loopEnd": 1,
+     "loopEnd": 0,
      "frames": 96,
      "rate": 400,
      "loopCount": -1,
      "dmg": {
       "image": "YAGRND_B",
       "shadow": true,
-      "loopStart": 49,
-      "loopEnd": 50,
+      "loopStart": 48,
+      "loopEnd": 48,
       "frames": 96,
       "rate": 400,
       "loopCount": -1
@@ -591,6 +572,25 @@
       "frames": 96,
       "rate": 400,
       "loopCount": 1
+     }
+    },
+    {
+     "kind": "idleanim",
+     "image": "YAGRND_A",
+     "shadow": false,
+     "loopStart": 0,
+     "loopEnd": 10,
+     "frames": 11,
+     "rate": 300,
+     "loopCount": -1,
+     "dmg": {
+      "image": "YAGRND_A",
+      "shadow": false,
+      "loopStart": 0,
+      "loopEnd": 10,
+      "frames": 11,
+      "rate": 400,
+      "loopCount": -1
      }
     }
    ],
@@ -992,25 +992,6 @@
   "layers": {
    "YAGRND": [
     {
-     "kind": "idleanim",
-     "image": "YAGRND_A",
-     "shadow": true,
-     "loopStart": 0,
-     "loopEnd": 10,
-     "frames": 11,
-     "rate": 300,
-     "loopCount": -1,
-     "dmg": {
-      "image": "YAGRND_A",
-      "shadow": true,
-      "loopStart": 0,
-      "loopEnd": 10,
-      "frames": 11,
-      "rate": 400,
-      "loopCount": -1
-     }
-    },
-    {
      "kind": "idleanimtwo",
      "image": "YAGRND_C",
      "shadow": true,
@@ -1034,15 +1015,15 @@
      "image": "YAGRND_B",
      "shadow": true,
      "loopStart": 0,
-     "loopEnd": 1,
+     "loopEnd": 0,
      "frames": 96,
      "rate": 400,
      "loopCount": -1,
      "dmg": {
       "image": "YAGRND_B",
       "shadow": true,
-      "loopStart": 49,
-      "loopEnd": 50,
+      "loopStart": 48,
+      "loopEnd": 48,
       "frames": 96,
       "rate": 400,
       "loopCount": -1
@@ -1065,6 +1046,25 @@
       "frames": 96,
       "rate": 400,
       "loopCount": 1
+     }
+    },
+    {
+     "kind": "idleanim",
+     "image": "YAGRND_A",
+     "shadow": false,
+     "loopStart": 0,
+     "loopEnd": 10,
+     "frames": 11,
+     "rate": 300,
+     "loopCount": -1,
+     "dmg": {
+      "image": "YAGRND_A",
+      "shadow": false,
+      "loopStart": 0,
+      "loopEnd": 10,
+      "frames": 11,
+      "rate": 400,
+      "loopCount": -1
      }
     }
    ],
@@ -1466,25 +1466,6 @@
   "layers": {
    "YAGRND": [
     {
-     "kind": "idleanim",
-     "image": "YAGRND_A",
-     "shadow": true,
-     "loopStart": 0,
-     "loopEnd": 10,
-     "frames": 11,
-     "rate": 300,
-     "loopCount": -1,
-     "dmg": {
-      "image": "YAGRND_A",
-      "shadow": true,
-      "loopStart": 0,
-      "loopEnd": 10,
-      "frames": 11,
-      "rate": 400,
-      "loopCount": -1
-     }
-    },
-    {
      "kind": "idleanimtwo",
      "image": "YAGRND_C",
      "shadow": true,
@@ -1508,15 +1489,15 @@
      "image": "YAGRND_B",
      "shadow": true,
      "loopStart": 0,
-     "loopEnd": 1,
+     "loopEnd": 0,
      "frames": 96,
      "rate": 400,
      "loopCount": -1,
      "dmg": {
       "image": "YAGRND_B",
       "shadow": true,
-      "loopStart": 49,
-      "loopEnd": 50,
+      "loopStart": 48,
+      "loopEnd": 48,
       "frames": 96,
       "rate": 400,
       "loopCount": -1
@@ -1539,6 +1520,25 @@
       "frames": 96,
       "rate": 400,
       "loopCount": 1
+     }
+    },
+    {
+     "kind": "idleanim",
+     "image": "YAGRND_A",
+     "shadow": false,
+     "loopStart": 0,
+     "loopEnd": 10,
+     "frames": 11,
+     "rate": 300,
+     "loopCount": -1,
+     "dmg": {
+      "image": "YAGRND_A",
+      "shadow": false,
+      "loopStart": 0,
+      "loopEnd": 10,
+      "frames": 11,
+      "rate": 400,
+      "loopCount": -1
      }
     }
    ],
@@ -1940,25 +1940,6 @@
   "layers": {
    "YAGRND": [
     {
-     "kind": "idleanim",
-     "image": "YAGRND_A",
-     "shadow": true,
-     "loopStart": 0,
-     "loopEnd": 10,
-     "frames": 11,
-     "rate": 300,
-     "loopCount": -1,
-     "dmg": {
-      "image": "YAGRND_A",
-      "shadow": true,
-      "loopStart": 0,
-      "loopEnd": 10,
-      "frames": 11,
-      "rate": 400,
-      "loopCount": -1
-     }
-    },
-    {
      "kind": "idleanimtwo",
      "image": "YAGRND_C",
      "shadow": true,
@@ -1982,15 +1963,15 @@
      "image": "YAGRND_B",
      "shadow": true,
      "loopStart": 0,
-     "loopEnd": 1,
+     "loopEnd": 0,
      "frames": 96,
      "rate": 400,
      "loopCount": -1,
      "dmg": {
       "image": "YAGRND_B",
       "shadow": true,
-      "loopStart": 49,
-      "loopEnd": 50,
+      "loopStart": 48,
+      "loopEnd": 48,
       "frames": 96,
       "rate": 400,
       "loopCount": -1
@@ -2013,6 +1994,25 @@
       "frames": 96,
       "rate": 400,
       "loopCount": 1
+     }
+    },
+    {
+     "kind": "idleanim",
+     "image": "YAGRND_A",
+     "shadow": false,
+     "loopStart": 0,
+     "loopEnd": 10,
+     "frames": 11,
+     "rate": 300,
+     "loopCount": -1,
+     "dmg": {
+      "image": "YAGRND_A",
+      "shadow": false,
+      "loopStart": 0,
+      "loopEnd": 10,
+      "frames": 11,
+      "rate": 400,
+      "loopCount": -1
      }
     }
    ],
@@ -2414,25 +2414,6 @@
   "layers": {
    "YAGRND": [
     {
-     "kind": "idleanim",
-     "image": "YAGRND_A",
-     "shadow": true,
-     "loopStart": 0,
-     "loopEnd": 10,
-     "frames": 11,
-     "rate": 300,
-     "loopCount": -1,
-     "dmg": {
-      "image": "YAGRND_A",
-      "shadow": true,
-      "loopStart": 0,
-      "loopEnd": 10,
-      "frames": 11,
-      "rate": 400,
-      "loopCount": -1
-     }
-    },
-    {
      "kind": "idleanimtwo",
      "image": "YAGRND_C",
      "shadow": true,
@@ -2456,15 +2437,15 @@
      "image": "YAGRND_B",
      "shadow": true,
      "loopStart": 0,
-     "loopEnd": 1,
+     "loopEnd": 0,
      "frames": 96,
      "rate": 400,
      "loopCount": -1,
      "dmg": {
       "image": "YAGRND_B",
       "shadow": true,
-      "loopStart": 49,
-      "loopEnd": 50,
+      "loopStart": 48,
+      "loopEnd": 48,
       "frames": 96,
       "rate": 400,
       "loopCount": -1
@@ -2487,6 +2468,25 @@
       "frames": 96,
       "rate": 400,
       "loopCount": 1
+     }
+    },
+    {
+     "kind": "idleanim",
+     "image": "YAGRND_A",
+     "shadow": false,
+     "loopStart": 0,
+     "loopEnd": 10,
+     "frames": 11,
+     "rate": 300,
+     "loopCount": -1,
+     "dmg": {
+      "image": "YAGRND_A",
+      "shadow": false,
+      "loopStart": 0,
+      "loopEnd": 10,
+      "frames": 11,
+      "rate": 400,
+      "loopCount": -1
      }
     }
    ],

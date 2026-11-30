@@ -106,6 +106,12 @@ func refresh_outfit() -> void:
 	actor.queue_redraw()
 
 func show_unit(id: String, talent := "", level := 0) -> void:
+	_show_unit(id, GameData.get_unit(id), talent, level, false)
+
+func show_loading_unit(data: Dictionary) -> void:
+	_show_unit(str(data.id), data.duplicate(true), "", 0, true)
+
+func _show_unit(id: String, data: Dictionary, talent: String, level: int, loading: bool) -> void:
 	if actor != null: actor.free()
 	if primary != null: primary.free()
 	if secondary != null: secondary.free()
@@ -120,10 +126,10 @@ func show_unit(id: String, talent := "", level := 0) -> void:
 	view_mode = ViewMode.SPIN
 	idle_seconds = 0.0
 	mouse_filter = Control.MOUSE_FILTER_PASS if demo.is_empty() else Control.MOUSE_FILTER_IGNORE
-	var data := GameData.get_unit(id)
 	if data.is_empty(): return
 	actor = DisplayUnit.new()
 	actor.set_meta("stack_preview",true)
+	if loading: actor.set_meta("loading_preview", true)
 	actor.setup(data, "ally", Vector2.ZERO)
 	actor.collision_layer = 0
 	actor.collision_mask = 0
@@ -142,6 +148,19 @@ func show_unit(id: String, talent := "", level := 0) -> void:
 		actor.attack_target = primary
 	_visibility()
 	_animate()
+	if loading:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_process(false)
+		actor.process_mode = Node.PROCESS_MODE_DISABLED
+		for group in actor.get_groups(): actor.remove_from_group(group)
+		view_heading = -0.5
+		actor.velocity = Vector2.ZERO
+		_display_heading()
+		if actor.yuriko_model != null:
+			actor.yuriko_model.sync_actor(actor, 0.0)
+			viewport.canvas_transform.origin = Vector2(SIZE) * 0.5 + Vector2(0, 12)
+			viewport.canvas_transform.x *= 0.55
+			viewport.canvas_transform.y *= 0.55
 
 func set_track_preview(enabled: bool) -> void:
 	track_sample.visible = enabled and demo.is_empty() and VehicleTracks.supports_tire_skin(unit_id)
@@ -375,7 +394,7 @@ func reverse_demo_geometry() -> Dictionary:
 	var end:Vector2=inverse*Vector2(65,58)
 	var start:float=center.direction_to(inverse*MAIN_POINT).angle()
 	var heading:float=end.direction_to(center).angle()
-	var rate:=deg_to_rad(float(actor._mv("rot",0.0)))
+	var rate:float=actor.turn_rate_rad()
 	return {"center":center,"end":end,"start":start,"heading":heading,"turn":absf(angle_difference(start,heading))/rate if rate>0 else 0.0}
 
 const PoolTalents = preload("res://scripts/ui/pool_talent_demo.gd")

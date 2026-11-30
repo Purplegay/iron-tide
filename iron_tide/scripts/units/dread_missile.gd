@@ -66,6 +66,7 @@ static func advance(missile, state: Dictionary, delta: float) -> bool:
 	var ticks := delta * TICKS
 	while ticks > 0.00001:
 		preload("res://scripts/world/battle_call_counters.gd").iterations(61, 1)
+		# Rack and flight consume the same rule ticks; substep to preserve the trajectory.
 		var step := minf(1.0, ticks)
 		ticks -= step
 		state.elapsed += step / TICKS

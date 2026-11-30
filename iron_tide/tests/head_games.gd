@@ -1058,6 +1058,9 @@ func run() -> void:
 			check(capture.call(factory), "苏军工程师占领 " + factory_id)
 			world.select_building(factory)
 			for id in GameData.HEAD_PRODUCTS[factory_id]:
+				if id == "YURIPR":
+					check(not GameData.mission_tech_block_reason("YURIPR").is_empty() and not factory.queue_block_reason("YURIPR").is_empty(), "原图尤里改 12 级科技封锁")
+					continue
 				world.hud.prod_tab=world.hud._unit_cat(GameData.get_unit(id))
 				world.hud._refresh_production()
 				world.hud._update_production_live()

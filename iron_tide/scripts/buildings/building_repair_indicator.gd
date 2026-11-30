@@ -18,7 +18,7 @@ func bind(actor) -> void:
 		for row in metadata.frames: textures.append(load(ROOT + row.file))
 
 func active() -> bool:
-	return AlliedAbilities.alive(building) and building.side == "ally" and building.repairing \
+	return is_instance_valid(building) and building.repairing and building.side == "ally" and AlliedAbilities.alive(building) \
 		and building.hp < building.max_hp and not building.under_construction \
 		and building._buildup_play < 0.0 and not AlliedAbilities.frozen(building)
 
@@ -31,9 +31,6 @@ func advance(delta: float) -> void:
 	if not building.repair_waiting_funds and world != null and not world.paused and not world.ended and not get_tree().paused:
 		elapsed = fposmod(elapsed + maxf(0.0, delta), FRAME_SECONDS * textures.size())
 	queue_redraw()
-
-func _process(delta: float) -> void:
-	advance(delta)
 
 func frame_index() -> int:
 	return int(elapsed / FRAME_SECONDS) % textures.size()

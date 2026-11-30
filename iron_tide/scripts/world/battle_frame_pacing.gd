@@ -1,7 +1,6 @@
 extends Node
-## Fixed wall-clock simulation cadence. Render/input remain independent.
-## Allow up to sixty-four total physics steps after a hitch; a one-step cap loses game time
-## as soon as a complete frame exceeds 66.7 ms. Short weapon events stay local.
+## Target 15 physics steps per wall-clock second. Keep render/input responsive:
+## do not batch catch-up steps into one rendered frame. Overload can slow simulation.
 const LOGIC_HZ := 15
 const CHASE_SECONDS := [0.35, 0.55, 0.8, 1.1]
 const FOG_SECONDS := [0.10, 0.16, 0.24, 0.32]
@@ -100,7 +99,7 @@ func _ready() -> void:
 	_restore_hz = Engine.physics_ticks_per_second
 	_restore_limit = Engine.max_physics_steps_per_frame
 	Engine.physics_ticks_per_second = LOGIC_HZ
-	Engine.max_physics_steps_per_frame = 64
+	Engine.max_physics_steps_per_frame = 1
 	process_physics_priority = 1000
 	_logic_hist.resize(5001)
 	get_tree().physics_frame.connect(_begin_step)

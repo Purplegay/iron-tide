@@ -68,4 +68,22 @@ func exercise(mode: String) -> void:
 	check(mover.position.distance_to(start_point)>100,prefix+" real physics gets past the friendly guard",mover.position)
 	check(guard.position==Vector2(514,900) and guard.hp==guard.max_hp,prefix+" real escape does not push or damage guard")
 	check(mover.collision_mask==7 and mover.get_collision_exceptions().is_empty(),prefix+" no permanent physics layer or exception leak")
+	# The runtime applies this pair policy only to the temporary physics exception.
+	var ship = battle.spawn_unit("SUB", "ally", Vector2(480, 1040))
+	var escort = battle.spawn_unit("HYD", "ally", Vector2(514, 1040))
+	var carrier = battle.spawn_unit("SAPC", "ally", Vector2(480, 940))
+	var tank = battle.spawn_unit("MTNK", "ally", Vector2(514, 940))
+	check(ship.is_naval and escort.is_naval and carrier.is_naval and carrier.is_amphibious and not tank.is_naval, prefix + "test hulls have their actual locomotor domains")
+	check(not Traffic.friendly_unit_pair(ship, escort) and not Traffic.friendly_unit_pair(carrier, tank), prefix + "naval and beach traffic are solid before escape")
+	for hull in [ship, carrier]:
+		hull.special[Traffic.CONGESTION] = {"passing": true, "origin": hull.position, "clear_seconds": 0.0}
+	check(Traffic.friendly_unit_pair(ship, escort), prefix + "congested ship may temporarily pass a friendly ship")
+	check(Traffic.friendly_unit_pair(carrier, tank) and Traffic.friendly_unit_pair(tank, carrier), prefix + "amphibious hull and same-level friendly tank can share a land contact")
+	check(not Traffic.friendly_unit_pair(ship, tank), prefix + "non-amphibious ship may not ghost through a land unit")
+	tank.special["hollywood_on_deck"] = true
+	check(not Traffic.friendly_unit_pair(carrier, tank), prefix + "beach exception does not cross a bridge layer")
+	tank.special.erase("hollywood_on_deck")
+	escort.side = "enemy"
+	tank.side = "enemy"
+	check(not Traffic.friendly_unit_pair(ship, escort) and not Traffic.friendly_unit_pair(carrier, tank), prefix + "hostile ships and tanks stay solid during escape")
 	await finish()

@@ -3,6 +3,13 @@ extends RefCounted
 const IDS := ["yr_isleland","yr_ice_age","yr_crctbrd","yr_deepfrze","yr_riverram","yr_mojosprt","yr_unrepent","yr_irvineca","yr_monsterm","yr_transylv","yr_highexpr","yr_moonpatr", "yr_hidvally", "yr_dunepatr", "yr_dryheat", "yr_groundze", "yr_fourcorners", "yr_tourofegypt", "yr_bayopigs", "yr_pacific", "yr_seaofiso", "yr_tsunami", "yr_potomac", "yr_amazon", "yr_lostlake", "yr_shrapnel", "yr_arena", "yr_oceansid", "yr_hills", "yr_valley", "yr_dustbowl", "yr_newhghts", "yr_hailmary", "yr_grinder"]
 const NAMES := ["尤复 · Islands on the Land","尤复 · Ice Age","尤复 · Circuit Board","尤复 · 深度冻结","尤复 · 狂暴河流","尤复 · 魔力之魂","尤复 · 不屈战区","尤复 · 尔湾战区","尤复 · 巨兽战区","尤复 · 古堡战区","尤复 · 高爆战区","尤复 · 月面战区", "尤复 · 隐秘山谷", "尤复 · 沙丘巡逻", "尤复 · 干热沙地", "尤复 · 零点城区", "尤复 · 四角战区", "尤复 · 埃及之旅", "红警2 · 猪湾", "红警2 · 太平洋高地", "红警2 · 隔绝之海", "红警2 · 海啸", "红警2 · 波托马克河", "红警2 · 亚马孙河谷", "红警2 · 失落之湖", "红警2 · 弹片山", "红警2 · 竞技场", "红警2 · 海滨", "红警2 · 丘陵", "红警2 · 宝石谷", "红警2 · 沙尘盆地", "红警2 · 新高地", "红警2 · 孤注一掷", "红警2 · 绞肉机"]
 const CELL := 55.0
+const RAMP_CORNERS := [
+	[0,0,0,0],[0,1,1,0],[0,0,1,1],[1,0,0,1],[1,1,0,0],
+	[0,0,1,0],[0,0,0,1],[1,0,0,0],[0,1,0,0],[0,1,1,1],
+	[1,0,1,1],[1,1,0,1],[1,1,1,0],
+	[0,1,2,1],[1,0,1,2],[2,1,0,1],[1,2,1,0],
+	[0,1,0,1],[1,0,1,0],[0,1,0,1],[1,0,1,0],
+]
 static var _cache:Dictionary={}
 
 static func has(id:String) -> bool:return id in ["yr_all02umd","yr_sov07","yr_sov01","yr_all07smd","yr_all01umd"] or id in IDS
@@ -13,9 +20,16 @@ static func data(id:String) -> Dictionary:
 		var row:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/%s.json"%id))
 		if id == "yr_sov07": preload("res://scripts/world/head_games_sites.gd").native_catalog(row)
 		var mask:=PackedByteArray();mask.resize(int(row.side)*int(row.side))
+		var movement_land := PackedByteArray(); movement_land.resize(mask.size())
+		var ramp_mask := PackedByteArray(); ramp_mask.resize(mask.size())
+		var elevation_mask := PackedByteArray(); elevation_mask.resize(mask.size()); elevation_mask.fill(255)
 		row.ore_ground = {}
 		for tile:Array in row.cells:
 			var kind:=int(tile[2])
+			var index := int(tile[1])*int(row.side)+int(tile[0])
+			movement_land[index] = kind
+			elevation_mask[index] = int(tile[3])
+			ramp_mask[index] = int(tile[6]) if tile.size() > 6 else 0
 			if kind in [11, 12, 13, 14]: row.ore_ground[Vector2i(tile[0],tile[1])] = true
 			# FinalAlert Defines.h: 0x0c is dirt road, NOT rock; 0x0f is impassable.
 			# FinalAlert Loading.cpp also classifies the 0x0a shore type as water.
@@ -108,9 +122,102 @@ static func data(id:String) -> Dictionary:
 					var tile: Array = terrain[bank]
 					if int(tile[2]) == 11 and ((id == "yr_all02umd" and int(tile[3]) == 4 and int(tile[4]) in [277,279]) or (id == "yr_hills" and int(tile[4]) in [821,823,824,826])):
 						row.deck_entries[bank] = true
+		var bridge_cell_mask := PackedByteArray(); bridge_cell_mask.resize(mask.size())
+		for bcell: Vector2i in row.bridge_base:
+			bridge_cell_mask[bcell.y * int(row.side) + bcell.x] = 1
+		if row.has("deck_entries"):
+			for ecell: Vector2i in row.deck_entries:
+				bridge_cell_mask[ecell.y * int(row.side) + ecell.x] = 1
 		row.mask=mask
+		row.movement_land = movement_land
+		row.ramp_mask = ramp_mask
+		row.elevation_mask = elevation_mask
+		row.bridge_cell_mask = bridge_cell_mask
 		_cache[id]=row
 	return _cache[id]
+
+static func slope_edge_passable(row: Dictionary, a: Vector2i, b: Vector2i) -> bool:
+	if a == b or row.is_empty(): return true
+	var side := int(row.side)
+	if a.x < 0 or a.y < 0 or a.x >= side or a.y >= side or b.x < 0 or b.y < 0 or b.x >= side or b.y >= side:
+		return true
+	var ia := a.y * side + a.x
+	var ib := b.y * side + b.x
+	var bmask: PackedByteArray = row.bridge_cell_mask
+	if bmask[ia] != 0 or bmask[ib] != 0: return true
+	var emask: PackedByteArray = row.elevation_mask
+	var za := int(emask[ia])
+	var zb := int(emask[ib])
+	if za == 255 or zb == 255: return true
+	var rmask: PackedByteArray = row.ramp_mask
+	var ra := int(rmask[ia])
+	var rb := int(rmask[ib])
+	if za == zb and ra == 0 and rb == 0: return true
+	if ra >= RAMP_CORNERS.size() or rb >= RAMP_CORNERS.size(): return absi(za - zb) <= 1
+	var ca: Array = RAMP_CORNERS[ra]
+	var cb: Array = RAMP_CORNERS[rb]
+	var du := b.x - a.x
+	var dv := b.y - a.y
+	if du == 0 and dv == 1:
+		return (za + int(ca[1]) == zb + int(cb[0])) and (za + int(ca[2]) == zb + int(cb[3]))
+	if du == 0 and dv == -1:
+		return (za + int(ca[0]) == zb + int(cb[1])) and (za + int(ca[3]) == zb + int(cb[2]))
+	if du == 1 and dv == 0:
+		return (za + int(ca[0]) == zb + int(cb[3])) and (za + int(ca[1]) == zb + int(cb[2]))
+	if du == -1 and dv == 0:
+		return (za + int(ca[3]) == zb + int(cb[0])) and (za + int(ca[2]) == zb + int(cb[1]))
+	if du == 1 and dv == 1: return za + int(ca[1]) == zb + int(cb[3])
+	if du == 1 and dv == -1: return za + int(ca[0]) == zb + int(cb[2])
+	if du == -1 and dv == 1: return za + int(ca[2]) == zb + int(cb[0])
+	if du == -1 and dv == -1: return za + int(ca[3]) == zb + int(cb[1])
+	return absi(za - zb) <= 1
+
+static func slope_gradient(layout: String, world_pos: Vector2) -> Vector2:
+	if not has(layout): return Vector2.ZERO
+	var row: Dictionary = data(layout)
+	var side := int(row.side)
+	var cx := floori(world_pos.x / CELL)
+	var cy := floori(world_pos.y / CELL)
+	if cx < 0 or cy < 0 or cx >= side or cy >= side: return Vector2.ZERO
+	var idx := cy * side + cx
+	if (row.bridge_cell_mask as PackedByteArray)[idx] != 0: return Vector2.ZERO
+	var ramp := int((row.ramp_mask as PackedByteArray)[idx])
+	if ramp <= 0 or ramp >= RAMP_CORNERS.size(): return Vector2.ZERO
+	var c: Array = RAMP_CORNERS[ramp]
+	# Corner order [NE, SE, SW, NW]: +u points east (NE/SE), +v points south (SE/SW).
+	var du := float(int(c[0]) + int(c[1]) - int(c[2]) - int(c[3])) * 0.5
+	var dv := float(int(c[1]) + int(c[2]) - int(c[0]) - int(c[3])) * 0.5
+	return Vector2(du, dv)
+
+static func cliff_blocks_los(layout: String, from_pos: Vector2, to_pos: Vector2) -> bool:
+	if not has(layout): return false
+	var row: Dictionary = data(layout)
+	var side := int(row.side)
+	var ca := Vector2i(floori(from_pos.x / CELL), floori(from_pos.y / CELL))
+	var cb := Vector2i(floori(to_pos.x / CELL), floori(to_pos.y / CELL))
+	if ca == cb or ca.x < 0 or ca.y < 0 or ca.x >= side or ca.y >= side or cb.x < 0 or cb.y < 0 or cb.x >= side or cb.y >= side:
+		return false
+	var emask: PackedByteArray = row.elevation_mask
+	var za := int(emask[ca.y * side + ca.x])
+	var zb := int(emask[cb.y * side + cb.x])
+	if za == 255 or zb == 255: return false
+	var ceiling := maxi(za, zb) + 2
+	var dist := from_pos.distance_to(to_pos)
+	var steps := int(dist / (CELL * 0.5))
+	if steps < 2: return false
+	var bmask: PackedByteArray = row.bridge_cell_mask
+	for i in range(1, steps):
+		var p := from_pos.lerp(to_pos, float(i) / float(steps))
+		var cx := floori(p.x / CELL)
+		var cy := floori(p.y / CELL)
+		if (cx == ca.x and cy == ca.y) or (cx == cb.x and cy == cb.y): continue
+		if cx < 0 or cy < 0 or cx >= side or cy >= side: continue
+		var idx := cy * side + cx
+		if bmask[idx] != 0: continue
+		var zm := int(emask[idx])
+		if zm != 255 and zm >= ceiling:
+			return true
+	return false
 
 static func size_for(id:String) -> float:return float(data(id).side)*CELL
 

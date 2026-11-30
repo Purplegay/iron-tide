@@ -106,6 +106,7 @@ func run_decisions(dt: float, nbuild: int = 0) -> void:
 			_try_build()
 			Economy.manage(self)
 			if enemy_base == "soviet": Operations.staff_soviet_defense(self)
+			elif enemy_base == "yuri": Operations.staff_yuri_power(self)
 			Retail.tick(self,_retail_elapsed)
 			_retail_elapsed = 0.0
 			_recruit_idle()
@@ -131,7 +132,7 @@ func _refill_idle_lines(dt: float) -> void:
 	for producer in battle.buildings:
 		if not battle.actor_alive(producer) or producer.side != house_id or producer.is_refinery() or producer.buildable.is_empty(): continue
 		if producer.production.is_empty() and not producer.exit_blocked and producer.is_operational():
-			if producer.building_id in ["GAYARD","NAYARD"] and Operations.naval_basin(producer).interval > 1: continue
+			if producer.building_id in ["GAYARD","NAYARD","YAYARD"] and Operations.naval_basin(producer).interval > 1: continue
 			_try_train()
 			return
 
@@ -157,11 +158,12 @@ func _try_train(construction_reserve := 0.0) -> void:
 		var kirovs := Tactics.visible_kirovs(battle,house_id)
 		if naval_turn==0 and kirovs==0:Operations.train_navy(self,reserve,true)
 		var factory_id: String = battle.roster_id("GAWEAP",house_id)
-		var tech := "APOC" if enemy_base == "soviet" else "SREF"
-		var main := "HTNK" if enemy_base == "soviet" else "MTNK"
+		var tech := "APOC" if enemy_base == "soviet" else ("TELE" if enemy_base == "yuri" else "SREF")
+		var main := "HTNK" if enemy_base == "soviet" else ("LTNK" if enemy_base == "yuri" else "MTNK")
 		var tech_factory = null
 		var escort_count := 3 if difficulty == 0 else 1
-		var need_aa_vehicle := kirovs>0 and Operations.count(self,"HTK" if enemy_base=="soviet" else "FV") < Tactics.mobile_aa_quota(kirovs)
+		var aa_vehicle := "HTK" if enemy_base == "soviet" else ("YTNK" if enemy_base == "yuri" else "FV")
+		var need_aa_vehicle := kirovs>0 and Operations.count(self, aa_vehicle) < Tactics.mobile_aa_quota(kirovs)
 		if not need_aa_vehicle and _unit_pool.has(tech) and Operations.count(self,main) >= escort_count and Operations.count(self,tech) == 0:
 			for producer in battle.buildings:
 				if battle.actor_alive(producer) and producer.side==house_id and producer.building_id==factory_id and producer.is_operational() and producer.production.is_empty() and producer.can_queue(tech):

@@ -37,6 +37,8 @@ var native_variant := -1
 var _ore_variant := 1
 var _drawn_frame := -2
 var _drawn_radius := -1.0
+var _movement_cell := Vector2i(-1, -1)
+const NativeOre = preload("res://scripts/world/native_ore.gd")
 ## (M6) 矿点认领（弱引用）：采集车分流用，避免多车扎堆同一堆矿。车销毁后自动失效。
 var _claim: WeakRef = null
 
@@ -68,6 +70,7 @@ func _enter_tree() -> void:
 	if world != null:
 		world.radar_ore_revision += 1
 		world.ore_neighborhood.register(self, radius, false)
+		_sync_movement_cell(world)
 		set_notify_local_transform(true)
 
 func _notification(what: int) -> void:
@@ -76,12 +79,22 @@ func _notification(what: int) -> void:
 		if world != null:
 			world.radar_ore_revision += 1
 			world.ore_neighborhood.relocate(self)
+			_sync_movement_cell(world)
 
 func _exit_tree() -> void:
 	var world := get_parent() as Battle
 	if world != null:
 		world.radar_ore_revision += 1
 		world.ore_neighborhood.remove(self)
+		if world.native_movement_ore.get(_movement_cell) == self: world.native_movement_ore.erase(_movement_cell)
+
+func _sync_movement_cell(world: Battle) -> void:
+	if BattleRequest.native_ore_map().is_empty(): return
+	var cell := NativeOre.cell_at(global_position)
+	if world.native_movement_ore.get(cell) == self: return
+	if world.native_movement_ore.get(_movement_cell) == self: world.native_movement_ore.erase(_movement_cell)
+	_movement_cell = cell
+	world.native_movement_ore[cell] = self
 
 func _ready() -> void:
 	add_to_group("resource_nodes")

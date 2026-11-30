@@ -2,6 +2,7 @@ extends RefCounted
 ## State and actor tags survive battle snapshots. Positions are world coordinates.
 const BASIC_NAMES:={"contact":"救援联络人","cache":"回收遗留军需","intel":"截获前线情报"}
 const Assign=preload("res://scripts/expedition/field_assignments.gd")
+const CrateVolume=preload("res://scripts/world/crate_volume.gd")
 static var NAMES:=names()
 static func names() -> Dictionary:
 	var result:=CORE.duplicate()
@@ -11,7 +12,7 @@ const CORE:={"radio":"失真的呼救","box":"黑匣子接力","fuel":"油罐车
 const CALLS:=["白桦","云雀"]
 const REACH:=150.0
 const REPAIR_RADIUS:=410.0
-const BOX_HALF_WIDTH:=14.0
+const BOX_HALF_WIDTH:=CrateVolume.PICKUP_RADIUS
 var world
 var _box_holder
 
@@ -211,6 +212,7 @@ func drop_box(o:Dictionary,u) -> void:
 	var p:Vector2=world.path_service.nearest_reachable(u.position,origin,false,24)
 	o.cargo=p if p.is_finite() else u.position
 	o.phase="open"
+	CrateVolume.play_pickup_pulse(world,o.cargo,Color("#8cdfff"))
 
 func box_holder(id:String):
 	if not is_instance_valid(_box_holder) or not world.actor_alive(_box_holder) or _box_holder.special.get("field_box","")!=id:
@@ -231,9 +233,12 @@ func try_pick_box(o:Dictionary) -> void:
 	if closest==null:return
 	for u in world.units:
 		if world.actor_alive(u):u.special.erase("field_box_dropped")
+	var pickup_at:Vector2=o.cargo
 	_box_holder=closest
 	closest.special.field_box=o.id
 	o.phase="carry";o.cargo=closest.position;o.pulse=0.0
+	Ra2Sfx.play("Bonus",pickup_at)
+	CrateVolume.play_pickup_pulse(world,pickup_at,Color("#8cdfff"))
 	Events.emit_message("%s 已拾取黑匣子，送回蓝色交付点。" % closest.display_name,UiKit.COL_SIDE_MISSION)
 
 func black_box(o:Dictionary,data:Dictionary,seconds:float) -> void:

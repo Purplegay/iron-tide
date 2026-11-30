@@ -110,17 +110,20 @@ func _expand_to(wanted: int) -> void:
 				var nc := _routing_cost[ni]
 				if nc < 0.0:
 					continue
+				var neighbor_integration := integ[ni]
 				var diagonal := dx != 0 and dy != 0
 				# Corner clearance gates travel. The gradient considers every open neighbour.
 				if not diagonal or (_routing_cost[cy * cols + nx] >= 0.0 and _routing_cost[ny * cols + cx] >= 0.0):
 					var step := DIAG if diagonal else 1.0
 					var nd := cur_cost + step * nc
-					if nd < integ[ni] - 1e-4:
+					if nd < neighbor_integration - 1e-4:
 						integ[ni] = nd
+						# Read back the stored float32, exactly as the gradient did before.
+						neighbor_integration = integ[ni]
 						_heap_push(ni, nd)
 				# Only this neighbour's cost can change during this iteration.
-				if integ[ni] < best - 1e-4:
-					best = integ[ni]
+				if neighbor_integration < best - 1e-4:
+					best = neighbor_integration
 					direction = Vector2(dx, dy)
 		if direction != Vector2.ZERO:
 			flow[cur] = direction.normalized()

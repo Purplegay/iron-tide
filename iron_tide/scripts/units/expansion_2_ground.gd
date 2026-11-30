@@ -12,7 +12,7 @@ static func eligible(unit) -> bool:
 
 static func tick(unit,dt:float) -> void:
 	var s:Dictionary=unit.special.get(KEY,{})
-	for key in ["mirage_guard","mirage_gap_cd","prism_guard_cd"]:R.timer(s,key,dt)
+	R.timers(s,["mirage_guard","mirage_gap_cd","prism_guard_cd"],dt)
 	if s.has("ranging_left"):
 		R.timer(s,"ranging_left",dt)
 		if not s.has("ranging_left"):s.erase("ranging_target");s.ranging_hits=0

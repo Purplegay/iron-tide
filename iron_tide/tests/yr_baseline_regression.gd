@@ -144,11 +144,11 @@ func progression(mode: String) -> void:
 	for pair in [["structure_queue", 9], ["structure_queue_2", 18], ["structure_queue_3", 27]]:
 		check(tech.unlock(pair[0], "ally") and tech.structure_capacity("ally") == pair[1], prefix + "tier capacity " + str(pair[1]))
 	MetaProgress.unlocked_technologies.clear()
-	MetaProgress.grant("credits", 9000)
+	MetaProgress.grant("cores", 9000)
 	for id in ["structure_queue", "structure_queue_2", "structure_queue_3"]:
 		check(MetaProgress.research_technology(id), prefix + "durable research " + id)
-	var funds := MetaProgress.balance("credits")
-	check(not MetaProgress.research_technology("structure_queue_3") and MetaProgress.balance("credits") == funds, prefix + "duplicate purchase cannot spend")
+	var funds := MetaProgress.balance("cores")
+	check(not MetaProgress.research_technology("structure_queue_3") and MetaProgress.balance("cores") == funds, prefix + "duplicate purchase cannot spend")
 	MetaProgress.unlocked_technologies.clear()
 	MetaProgress.load_save()
 	check(MetaProgress.technology_owned("structure_queue_3"), prefix + "capacity upgrade survives disk reload")
@@ -162,7 +162,8 @@ func progression(mode: String) -> void:
 	check(battle.structure_queue_block_reason("GAWALL").is_empty(), prefix + "defense capacity remains independent")
 	var ui = load("res://scripts/ui/technology_tree.gd").new()
 	add_child(ui)
-	check(ui.cards.has("structure_queue_2") and ui.cards.has("structure_queue_3"), prefix + "permanent upgrade UI exposes both new tiers")
+	var sq_card: Dictionary = ui.cards.get("structure_queue", {})
+	check(sq_card.has("levels") and is_instance_valid(sq_card.levels) and sq_card.levels.item_count == 4, prefix + "permanent upgrade UI exposes all three tiers")
 	ui.free()
 
 func capture(label: String, pos: Vector2) -> void:

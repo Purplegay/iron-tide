@@ -13,6 +13,10 @@ static func nearby(unit):
 	var best = null
 	var radius: float = unit.data.charge_weapon.range
 	for coil in world.buildings:
+		# Other building types can never pass accepts(). Keep the original
+		# array order (the later coil wins ties) and evaluate live state here.
+		if not is_instance_valid(coil) or not coil is Building: continue
+		if not coil.data.has("charged_weapon") or coil.side != unit.side: continue
 		if not world.actor_alive(coil) or not accepts(unit, coil): continue
 		var distance: float = unit.position.distance_to(coil.position)
 		if distance <= radius:

@@ -15,10 +15,13 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Iron Tide RTS"
-config/version="0.33"
+config/version="0.35"
 config/description="红警3 风格的 RTS 原型：兵种克制 + 局外养成（挂机老家）+ 可视化数值编译器 + GM 后台"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0.0862745, 0.0627451, 0.0627451, 1)
+boot_splash/image="res://assets/ui/boot_splash_ra3_star.png"
+boot_splash/stretch_mode=0
 config/icon="res://icon.svg"
 config/windows_native_icon="res://icon.ico"
 
@@ -36,6 +39,7 @@ Ra2Sfx="*res://scripts/core/ra2_sfx.gd"
 Music="*res://scripts/core/music.gd"
 BattleSaves="*res://scripts/save/battle_saves.gd"
 Expedition="*res://scripts/expedition/run.gd"
+Warzone="*res://scripts/warzone/manager.gd"
 
 [debug]
 

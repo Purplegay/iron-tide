@@ -60,8 +60,58 @@ func _ready() -> void:
 	check(early_rows[0].due==90 and early_rows[1].due==90 and early_rows[2].due==180 and early_rows[3].due==270 and early_rows[4].due==400 and early_rows[5].due==20,"10 percent reduction applies to first three non-hero batches")
 	R.accelerate(rows,{"research":{"army":10}})
 	check(rows[0].due==88 and rows[1].due==88 and rows[2].due==176 and rows[3].due==264 and rows[4].due==400 and rows[5].due==20,"first three batches")
+	check_intel_preview()
 	print("POOL_RESEARCH checks=",checks," failures=",errors)
 	get_tree().quit(int(errors>0))
+
+func check_intel_preview() -> void:
+	const Campaign=preload("res://scripts/expedition/campaign.gd")
+	for uid in ["HTNK","HTK","TTNK","APOC"]:
+		var parts:Dictionary=R.GreenModel.preview_parts(uid)
+		check(not parts.is_empty() and not parts.tur.is_empty() and parts.tur_src.has_area(),"turreted green model includes turret: "+uid)
+		check(parts.frame==parts.tur_frame and parts.vis.has_area(),"turret facing aligns with hull: "+uid)
+	for uid in ["V3","ZEP","E2","SHK","FLAKT","DESO","DRON"]:
+		var parts:Dictionary=R.GreenModel.preview_parts(uid)
+		check(not parts.is_empty() and parts.vis.has_area(),"green model renders visible bounds: "+uid)
+		if str(parts.art.get("kind",""))=="shp":
+			check(parts.vis.size.x<parts.src.size.x and parts.vis.size.y<parts.src.size.y,"shp preview crops transparent margin: "+uid)
+	var screen = load("res://scenes/expedition.tscn").instantiate()
+	add_child(screen)
+	var holder := VBoxContainer.new()
+	add_child(holder)
+	# Standard elite stage 16 at intel rank 5: single-line unit labels and flow layout.
+	var standard_route := {"task":"supply","elite":true,"elite_tactic":"armor_column"}
+	R.intel_panel(screen, holder, {"stage":16,"research":{"intel":5}}, standard_route)
+	var labels:Array = holder.find_children("*","Label",true,false)
+	var rhino_labels := labels.filter(func(l): return l.text == "犀牛坦克 ×8")
+	check(rhino_labels.size()==1 and rhino_labels[0].autowrap_mode==TextServer.AUTOWRAP_OFF,"unit name and count stay on a single line")
+	check(labels.any(func(l): return l.text=="首批敌援 · 约45秒") and labels.any(func(l): return l.text=="第二批敌援"),"rank 5 shows first wave time and second wave caption")
+	check(holder.find_children("*","HFlowContainer",true,false).size()==2,"wave rows use HFlowContainer")
+	for child in holder.get_children():
+		holder.remove_child(child)
+		child.queue_free()
+	# Defend stage 19 elite at intel rank 10: matches defense_wave, side-by-side expansion, elite markings without black-box leak.
+	var defend_route := {"task":"defend","elite":true,"elite_tactic":"armor_column"}
+	check(Campaign.wave_intel(19, defend_route).contains("天启坦克"),"black-box wave intel matches defend wave composition")
+	R.intel_panel(screen, holder, {"stage":19,"research":{"intel":10}}, defend_route)
+	var defend_labels:Array = holder.find_children("*","Label",true,false)
+	check(defend_labels.any(func(l): return l.text.begins_with("天启坦克 ×")),"defend wave 1 previews APOC from defense_wave")
+	check(defend_labels.any(func(l): return l.text.begins_with("基洛夫空艇 ×")),"defend wave 2 previews ZEP from defense_wave")
+	check(not defend_labels.any(func(l): return l.text.contains("黑匣子情报")),"rank 9 elite summary does not leak black-box text")
+	check(defend_labels.any(func(l): return l.text.begins_with("精英标记 · 装甲纵队")),"rank 9 shows elite tactic mark summary")
+	var hboxes:Array = holder.find_children("*","HBoxContainer",true,false)
+	check(hboxes.size()==1 and hboxes[0].get_child_count()==2 and (hboxes[0].get_child(0).size_flags_horizontal & Control.SIZE_EXPAND_FILL)==Control.SIZE_EXPAND_FILL and (hboxes[0].get_child(1).size_flags_horizontal & Control.SIZE_EXPAND_FILL)==Control.SIZE_EXPAND_FILL,"rank 10 side-by-side columns expand evenly")
+	var models:Array = holder.find_children("*","Control",true,false).filter(func(n): return n is R.GreenModel)
+	check(models.any(func(m): return m.id=="APOC" and m.elite_marked) and models.any(func(m): return m.id=="SHK" and not m.elite_marked),"rank 9 marks elite-tactic vehicles without marking infantry")
+	for child in holder.get_children():
+		holder.remove_child(child)
+		child.queue_free()
+	# Escort stage 14 at intel rank 8: shows 70s raid and 95s base wave.
+	R.intel_panel(screen, holder, {"stage":14,"research":{"intel":8}}, {"task":"escort","elite":false,"elite_tactic":""})
+	var escort_labels:Array = holder.find_children("*","Label",true,false)
+	check(escort_labels.any(func(l): return l.text=="首批敌援 · 约70秒") and escort_labels.any(func(l): return l.text=="第二批敌援 · 约95秒"),"escort preview keeps 70s and 95s timings")
+	holder.free()
+	screen.free()
 
 func check_logistics() -> void:
 	var opening := [0,50,50,50,100,100,100,100,130,130,130]

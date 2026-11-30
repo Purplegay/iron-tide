@@ -66,21 +66,33 @@ func _touch_unit_cell(cell: Vector2i) -> void:
 	else:
 		_unit_cell_revisions.erase(cell)
 
-# Snapshot every covered cell, including empty cells, without changing query order.
-func unit_region_stamp(point: Vector2, reach: float) -> Dictionary:
-	if not is_finite(reach):
-		return {"first":Vector2i.ZERO,"last":Vector2i.ZERO,"versions":{},"global":unit_membership_revision,"all":true}
-	var margin := Vector2.ONE * reach
-	var first := Vector2i(((point - margin) / CELL).floor())
-	var last := Vector2i(((point + margin) / CELL).floor())
-	var all_units := (last.x - first.x + 1) * (last.y - first.y + 1) > membership.size()
-	var versions := {}
+# Query and journal the very same cells in one synchronous pass. Empty cells
+# still need their revision: a new occupant there invalidates the snapshot.
+func traffic_region(point: Vector2, reach: float, stamp: Dictionary) -> Array:
+	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(40)
+	var first := Vector2i.ZERO
+	var last := Vector2i.ZERO
+	var all_units := not is_finite(reach)
+	var count := 0
 	if not all_units:
-		for y in range(first.y, last.y + 1):
-			for x in range(first.x, last.x + 1):
-				var cell := Vector2i(x, y)
-				versions[cell] = _unit_cell_revisions.get(cell, 0)
-	return {"first":first,"last":last,"versions":versions,"global":unit_membership_revision,"all":all_units}
+		var margin := Vector2.ONE * reach
+		first = Vector2i(((point - margin) / CELL).floor())
+		last = Vector2i(((point + margin) / CELL).floor())
+		count = (last.x - first.x + 1) * (last.y - first.y + 1)
+		all_units = count > membership.size()
+	var versions := {}
+	stamp.merge({"first":first,"last":last,"versions":versions,"global":unit_membership_revision,"all":all_units}, true)
+	if all_units:
+		return unit_membership.keys()
+	var result: Array = []
+	preload("res://scripts/world/battle_call_counters.gd").iterations(40, count)
+	for y in range(first.y, last.y + 1):
+		for x in range(first.x, last.x + 1):
+			var cell := Vector2i(x, y)
+			versions[cell] = _unit_cell_revisions.get(cell, 0)
+			var bucket = unit_buckets.get(cell)
+			if bucket != null: result.append_array(bucket)
+	return result
 
 func unit_region_unchanged(stamp: Dictionary, point: Vector2, reach: float) -> bool:
 	if stamp.is_empty(): return false
@@ -103,6 +115,29 @@ func unit_region_unchanged(stamp: Dictionary, point: Vector2, reach: float) -> b
 	# Unrelated distant changes need not be rechecked by the next consumer.
 	stamp["global"] = unit_membership_revision
 	return true
+
+func nearby_structures(point: Vector2, reach: float) -> Array:
+	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(40)
+	if not is_finite(reach):
+		var all: Array = []
+		for bucket in structure_buckets.values(): all.append_array(bucket)
+		return all
+	var margin := Vector2.ONE * reach
+	var first := Vector2i(((point - margin) / CELL).floor())
+	var last := Vector2i(((point + margin) / CELL).floor())
+	var count := (last.x - first.x + 1) * (last.y - first.y + 1)
+	if count > structure_buckets.size() * 2 + 16:
+		var all: Array = []
+		for bucket in structure_buckets.values(): all.append_array(bucket)
+		return all
+	var result: Array = []
+	preload("res://scripts/world/battle_call_counters.gd").iterations(40, count)
+	for y in range(first.y, last.y + 1):
+		for x in range(first.x, last.x + 1):
+			var bucket = structure_buckets.get(Vector2i(x, y))
+			if bucket != null:
+				result.append_array(bucket)
+	return result
 
 func nearby(point: Vector2, reach: float, units_only := false) -> Array:
 	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(40)

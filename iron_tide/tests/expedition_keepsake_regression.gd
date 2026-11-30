@@ -17,8 +17,8 @@ func _ready() -> void:
 	var expected_limits:=[0,1,1,2,2,3,3,3,3,3,4,4]
 	for index in expected_limits.size():
 		check(Gifts.slot_limit(index+1)==expected_limits[index],"keepsake capacity for cycle %d"%(index+1))
-	check(Gifts.ITEMS.size()==13 and Gifts.ITEMS.size()==Guide.Stories.PEOPLE.size(),"each of the thirteen commanders grants a keepsake")
-	check(Gifts.ICON_SHEET.get_size()==Vector2(832,64),"thirteen complete icon cells")
+	check(Gifts.ITEMS.size()==16 and Gifts.ITEMS.size()==Guide.Stories.PEOPLE.size(),"each of the sixteen commanders grants a keepsake")
+	check(Gifts.ICON_SHEET.get_size()==Vector2(1024,64),"sixteen complete icon cells")
 	for person:String in Gifts.ITEMS:
 		check(Guide.Stories.PEOPLE.has(person),"keepsake belongs to a field contact "+person)
 		var gift:Dictionary=Gifts.ITEMS[person]
@@ -34,7 +34,7 @@ func _ready() -> void:
 	if not instantiate_battle():get_tree().quit(1);return
 	check(Expedition.settle(battle,true) and Expedition.state.phase=="complete","final victory actually grants account receipt")
 	await finish()
-	check(Expedition.start("美国","",864) and Expedition.state.reunion_contacts.size()==13,"completed expedition and earlier rescues enable reunions")
+	check(Expedition.start("美国","",864) and Expedition.state.reunion_contacts.size()==16,"completed expedition and earlier rescues enable reunions")
 	check(Expedition.choose(0) and Expedition.launch(0),"launch first reunion")
 	if not instantiate_battle():get_tree().quit(1);return
 	var ops = screen.expedition_runtime.field_ops
@@ -70,7 +70,7 @@ func _ready() -> void:
 	notice.add_report_rows(report_rows,"different-run",Expedition.state.stage)
 	check(report_rows.get_child_count()==0,"gift receipts are isolated by run and stage")
 	notice.add_report_rows(report_rows,Expedition.state.id,Expedition.state.stage)
-	check(report_rows.get_child_count()==13,"stage report lists all new permanent gifts after reload")
+	check(report_rows.get_child_count()==16,"stage report lists all new permanent gifts after reload")
 	report_rows.free()
 	await finish()
 	check(Expedition.start("美国","",865) and Expedition.choose(0),"prepare camp")
@@ -222,13 +222,13 @@ func check_reunion_upgrades() -> void:
 			check(Gifts.guide_for_run("yusuf",timer_fixture).contains("冷却 240 秒") and Gifts.guide_for_run("yusuf",timer_fixture).contains("96 秒"),"distinct normal and joint cooldowns in tooltip")
 		MetaProgress.load_save()
 		check(Gifts.rank("sami")==level, "published rank survives disk reload")
-	check(titles.size()==52, "four unique reunions per commander")
+	check(titles.size()==Gifts.ITEMS.size()*4, "four unique reunions per commander")
 	var next := {"id":"after-cap","cycle":16,"stage":2,"reunion_contacts":Gifts.ITEMS.keys()}
 	for id: String in Gifts.ITEMS:
 		check(not Gifts.inscribe(id,next,false,[id]) and Gifts.receipts(id).size()==5, "hard cap "+id)
 	var rows := VBoxContainer.new()
 	preload("res://scripts/expedition/keepsake_notice.gd").add_report_rows(rows,"revisit-7",7)
-	check(rows.get_child_count()==13, "reports show earned upgrades in the original stage")
+	check(rows.get_child_count()==16, "reports show earned upgrades in the original stage")
 	rows.free()
 	# Re-enter a later cycle with one gift at rank 4. Deliver through the battlefield rescue event.
 	new_ready("美国",1)
@@ -320,7 +320,7 @@ func check_camp_gift_buttons(expected: Array) -> void:
 	camp.free()
 
 func check_opening_cooldowns(carried: Array) -> bool:
-	var expected := [0,5,15,30,50,75,105,140,150,150,150,150,150] if timer_max else [0,10,30,60,100,150,210,280,300,300,300,300,300]
+	var expected := [0,5,15,30,50,75,105,140,150,150,150,150,150,150,150,150] if timer_max else [0,10,30,60,100,150,210,280,300,300,300,300,300,300,300,300]
 	var orders: Dictionary = screen.expedition_runtime.keepsake_orders
 	get_tree().paused=false
 	battle.paused=false
@@ -680,4 +680,15 @@ func check_order(kind:String) -> void:
 			check(order.fire_at(stage_origin) and dummy.special.has("keepsake_photo"),"mirror tags target")
 			order.advance(1.1)
 			check(dummy.hp<before,"mirror ambush resolves")
+		"marta":
+			var patient = troops.BRUTE
+			patient.position = stage_origin
+			patient.hp = patient.max_hp * 0.40
+			check(order.fire_at(stage_origin) and patient.hp > patient.max_hp * 0.65 and dummy.hp < before, "antidote mist heals ally and hurts enemy")
+		"karlo":
+			check(order.fire_at(stage_origin) and order.state.events.size() == 3, "three gatling suppression waves queued")
+			order.advance(1.5)
+			check(dummy.hp < before and not order.state.has("events"), "three gatling waves resolve")
+		"elias":
+			check(order.fire_at(stage_origin) and dummy.hp < before and dummy._stun_timer > 0.0, "magnetic pull hurts and stuns vehicle")
 	check(order.state.has("cooldown") and not order.fire_at(stage_origin),"cooldown blocks a second activation "+kind)

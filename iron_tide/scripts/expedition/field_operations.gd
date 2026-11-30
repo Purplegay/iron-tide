@@ -486,15 +486,17 @@ func _draw() -> void:
 		if Missions.NAMES.has(objective.kind):
 			if (not objective.done and not objective.failed) or objective.get("phase","")=="station":
 				for m:Dictionary in missions.marks(objective):
-					# The crate draws its own title. Only the ground box needs a range ring.
+					# The crate draws its own grounded footprint and title; keep only a subtle outer locator ring.
 					var is_box:bool=objective.kind=="box" and m.key==objective.id
 					if is_box and objective.phase=="carry":
 						continue
 					var repair:bool=objective.kind=="fuel" and objective.get("phase","")=="station"
 					var site=missions.outpost(objective) if repair and objective.has("outpost") else null
 					if repair and objective.has("outpost") and (site==null or site.side!="ally"):continue
+					if is_box:
+						draw_arc(m.position,58.0,0,TAU,48,Color(UiKit.COL_SIDE_MISSION,0.32),1.8)
+						continue
 					draw_arc(m.position,Missions.REPAIR_RADIUS if repair else Missions.REACH,0,TAU,64,Color("91d9a9") if repair else Color(UiKit.COL_SIDE_MISSION,0.85),3)
-					if is_box:continue
 					var transform_to_screen:=get_global_transform_with_canvas()
 					draw_set_transform_matrix(transform_to_screen.affine_inverse())
 					var anchor:Vector2=transform_to_screen*Vector2(m.position)+Vector2(0,-44)

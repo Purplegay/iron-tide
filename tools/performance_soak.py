@@ -39,6 +39,7 @@ def main():
     parser.add_argument('--isolated-desktop', action='store_true', help='Windows graphics on a private desktop that is never activated; includes render timing and CPU telemetry')
     parser.add_argument('--render-size', default='1600x900', help='Isolated desktop client size, e.g. 3840x2160; report records actual size')
     parser.add_argument('--hide-effects', action='store_true', help='Graphical diagnostic only: hide effects/projectile roots while keeping their logic running')
+    parser.add_argument('--include-auto-w', action='store_true', help='Dedicated Auto W measurement only; system benchmarks suppress Auto W by default')
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--profile', action='store_true')
     parser.add_argument('--native-profile', action='store_true', help='Godot debugger timings for every executed GDScript function; diagnostic only')
@@ -317,6 +318,7 @@ def main():
     env['IRON_FIXED_WORKLOAD'] = '1' if args.fixed_workload else '0'
     env['IRON_ISOLATED_DESKTOP'] = '1' if args.isolated_desktop else '0'
     env['IRON_HIDE_EFFECTS'] = '1' if args.hide_effects else '0'
+    env['IRON_DISABLE_AUTO_W'] = '0' if args.include_auto_w else '1'
     # The shipping build leaves the diagnostic call log off; probes opt in so that
     # result.json keeps its bridge-traffic report and performance_calls export.
     # An explicit IRON_TIDE_CALL_LOG in the caller's environment still wins, so a
@@ -356,6 +358,8 @@ def main():
         if args.scan_loops:
             world_scan_probe.summarize(output)
         report = json.loads((output / 'result.json').read_text('utf8'))
+        if report.get('runtime', {}).get('auto_w_disabled') != (not args.include_auto_w):
+            raise RuntimeError('Recorded Auto W benchmark mode differs from the requested mode')
         if args.meta:
             expected_meta = json.loads(args.meta.read_text('utf8'))
             for source_key, report_key in [('unit_cosmetics', 'cosmetics'), ('attachment_positions', 'attachment_positions')]:

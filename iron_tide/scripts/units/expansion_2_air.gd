@@ -4,22 +4,24 @@ const R=preload("res://scripts/units/expansion_rules.gd")
 const KEY:="progression_v2"
 const OBSERVE:="ps_low_observation"
 const HOVER:="hover_sighting"
+const AIR_UNITS := {"JUMPJET": true, "SHAD": true, "SCHP": true}
+const EMPTY: Dictionary = {}
 
 static func state(unit) -> Dictionary:
 	return unit.special.get_or_add(KEY,{"side":unit.side})
 
 static func observes(unit) -> bool:
-	return unit.unit_id in ["JUMPJET","SHAD","SCHP"] and unit.passive.get("id")==OBSERVE
+	return AIR_UNITS.has(unit.unit_id) and not unit.passive.is_empty() and unit.passive.get("id")==OBSERVE
 
 static func eligible(unit) -> bool:
-	if not is_instance_valid(unit) or unit.unit_id not in ["JUMPJET","SHAD","SCHP"]:return false
+	if not is_instance_valid(unit) or not AIR_UNITS.has(unit.unit_id):return false
 	return R.active(unit) and (observes(unit) or (unit.unit_id=="JUMPJET" and R.talent_rank(unit,HOVER)>=0))
 
 static func airborne(unit) -> bool:
 	return unit.is_air_target() and unit.embarked_in==null and not unit.special.has("para_height")
 
 static func still(unit) -> bool:
-	return not unit._moving() and unit.position.distance_squared_to(unit.special.get(KEY,{}).get("air_position",unit.position))<=.0001
+	return not unit._moving() and unit.position.distance_squared_to(unit.special.get(KEY,EMPTY).get("air_position",unit.position))<=.0001
 
 static func tick(unit,dt:float) -> void:
 	if not eligible(unit):return
@@ -39,8 +41,9 @@ static func firing(unit) -> void:
 	state(unit).air_observe=0.0;unit.queue_redraw()
 
 static func hovering(unit) -> bool:
-	var s:Dictionary=unit.special.get(KEY,{})
-	return unit.unit_id=="JUMPJET" and R.talent_rank(unit,HOVER)>=0 and s.get("side",unit.side)==unit.side and airborne(unit) and still(unit) and float(s.get("hover_age",0))>=P.number("mechanic/air_observation","hover_prepare")-.000001
+	if unit.unit_id != "JUMPJET": return false
+	var s:Dictionary=unit.special.get(KEY,EMPTY)
+	return R.talent_rank(unit,HOVER)>=0 and s.get("side",unit.side)==unit.side and airborne(unit) and still(unit) and float(s.get("hover_age",0))>=P.number("mechanic/air_observation","hover_prepare")-.000001
 
 static func shot(unit,bonus:Dictionary) -> void:
 	if hovering(unit):bonus.expansion_hover_damage=R.talent(unit,HOVER,"damage")
@@ -51,14 +54,15 @@ static func impact(target,source,amount:float,bonus:Dictionary) -> float:
 	return amount*(1.0+float(bonus.expansion_hover_damage))
 
 static func sight(unit) -> float:
-	var s:Dictionary=unit.special.get(KEY,{})
-	if not eligible(unit) or not observes(unit) or not airborne(unit) or s.get("side",unit.side)!=unit.side:return 0.0
+	if not eligible(unit) or not observes(unit) or not airborne(unit): return 0.0
+	var s:Dictionary=unit.special.get(KEY,EMPTY)
+	if s.get("side",unit.side)!=unit.side:return 0.0
 	return R.value(unit,OBSERVE,"sight")*R.CELL if float(s.get("air_observe",0))>=P.number("mechanic/air_observation","observe_prepare")-.000001 else 0.0
 
 static func entries(unit) -> Array:
 	if not eligible(unit):return []
 	const V=preload("res://scripts/units/expansion_visual.gd")
-	var s:Dictionary=unit.special.get(KEY,{})
+	var s:Dictionary=unit.special.get(KEY,EMPTY)
 	var out:Array=[]
 	if observes(unit) and airborne(unit):out.append(V.row("低空观察 · 视野增加" if sight(unit)>0 else "低空观察 · 停火观察",maxf(0,P.number("mechanic/air_observation","observe_prepare")-float(s.get("air_observe",0))),false,"sight"))
 	if unit.unit_id=="JUMPJET" and R.talent_rank(unit,HOVER)>=0 and airborne(unit):out.append(V.row("悬停校枪 · 普通直击强化" if hovering(unit) else "悬停校枪 · 静止校准",maxf(0,P.number("mechanic/air_observation","hover_prepare")-float(s.get("hover_age",0))),false,"attack"))

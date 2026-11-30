@@ -18,7 +18,8 @@
   "chrono_return_seconds": 1.0666666666666667,
   "storage": {
     "CMIN": 20,
-    "HARV": 40
+    "HARV": 40,
+    "SMIN": 20
   },
   "adapter": {
     "harvest_units_per_second": 0.88,

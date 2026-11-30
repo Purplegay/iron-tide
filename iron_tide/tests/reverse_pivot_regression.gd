@@ -24,7 +24,7 @@ func exercise(mode:String) -> void:
 			var before:Vector2=tank.position
 			var angle:float=tank.hull_angle
 			tank._physics_process(1.0/60.0)
-			bounded_turn=bounded_turn and absf(angle_difference(angle,tank.hull_angle))<=deg_to_rad(float(tank._mv("rot",0)))/60+0.0001
+			bounded_turn=bounded_turn and absf(angle_difference(angle,tank.hull_angle))<=tank.turn_rate_rad()/60+0.0001
 			var moved:Vector2=tank.position-before
 			if moved.length()>0.001:
 				correct_motion=correct_motion and moved.normalized().dot(-Vector2.from_angle(tank.hull_angle))>0.999 and moved.normalized().dot(route)>0.999
@@ -32,7 +32,7 @@ func exercise(mode:String) -> void:
 				observed_turn=true
 				turn_heals=turn_heals or tank.special.has("reverse_heal_left")
 		check(tank.position.distance_to(destination)<0.1 and not tank.special.has(Talents.REVERSE),"reaches requested point "+str(direction))
-		check(correct_motion and bounded_turn,"native turn rate and rearward-only translation "+str(direction))
+		check(correct_motion and bounded_turn,"shared hull turn rate and rearward-only translation "+str(direction))
 		check(not turn_heals and (observed_turn or direction==4),"pivot grants no heal "+str(direction))
 		clear_units()
 	var tank=make("MTNK","ally",origin);tank.hull_angle=0

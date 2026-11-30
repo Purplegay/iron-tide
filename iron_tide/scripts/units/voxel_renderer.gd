@@ -61,7 +61,7 @@ static func atlas(data: Dictionary) -> Atlas:
 	return prepared
 
 static func draw(unit: Unit, radius: float) -> bool:
-	if not TYPES.has(unit.unit_id) or unit.is_naval or not unit._seq.is_empty() or unit._ra3_model!=null or unit.casemate_thruster!=null or unit._rock_t>0.0: return false
+	if not TYPES.has(unit.unit_id) or unit.is_naval or not unit._seq.is_empty() or unit._ra3_model!=null or unit.casemate_thruster!=null or unit._rock_t>0.0 or unit.has_slope_pose(): return false
 	if unit.special.get("hero_skin",false) or unit.special.has(Unit.Furnace.STANCE): return false
 	if unit.unit_id in ["TTNK","SREF"] and unit.yr_finish!=null: return false
 	if unit.unit_id=="HARV" and unit.side=="ally" and unit.cosmetic_outfit().get("skin")=="night_shift": return false

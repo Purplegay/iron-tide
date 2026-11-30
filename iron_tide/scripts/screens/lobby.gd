@@ -356,7 +356,7 @@ func _start_skirmish() -> void:
 		"victory_condition": "annihilation" if _victory_opt.selected == 1 else "short",
 		"fog_of_war": _fog_check.button_pressed,
 	})
-	get_tree().change_scene_to_file("res://scenes/battle.tscn")
+	load("res://scripts/ui/battle_loading.gd").open(get_tree())
 
 func _on_mode_selected(index: int) -> void:
 	var ra2 := index == 0

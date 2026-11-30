@@ -273,7 +273,7 @@ func cancel_drag() -> void:
 
 func objective_marks() -> Array:
 	var result:Array=[]
-	if not is_instance_valid(battle) or LightningStorm.radar_jammed(battle,"ally"):return result
+	if not is_instance_valid(battle) or campaign_radar_offline() or LightningStorm.radar_jammed(battle,"ally"):return result
 	var campaign_marks: Array = CampaignMarks.marks(battle, true)
 	if campaign_marks.is_empty() and not is_instance_valid(objectives): return result
 	var projection := _world_to_minimap()
@@ -341,7 +341,56 @@ func show_radio_contact(id:String) -> void:
 		_radio_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_radio_portrait.stretch_mode = TextureRect.STRETCH_SCALE
 		var shader := Shader.new()
-		shader.code = "shader_type canvas_item; uniform vec2 crop = vec2(1.0); uniform vec2 pivot = vec2(0.5); uniform float lift; void vertex(){ UV = pivot + (UV - pivot) * crop - vec2(0.0, lift); }"
+		shader.code = """shader_type canvas_item;
+uniform vec2 region_pos = vec2(0.0);
+uniform vec2 region_size = vec2(1.0);
+uniform vec2 fit_min = vec2(0.0);
+uniform vec2 fit_size = vec2(1.0);
+uniform vec2 frame_size = vec2(1.0);
+varying vec4 v_modulate;
+
+void vertex() {
+	v_modulate = COLOR;
+}
+
+vec2 portrait_uv(vec2 p) {
+	return region_pos + clamp(p, vec2(0.002), vec2(0.998)) * region_size;
+}
+
+void fragment() {
+	vec2 local_uv = (UV - region_pos) / max(region_size, vec2(0.0001));
+	vec2 p_uv = (local_uv - fit_min) / max(fit_size, vec2(0.0001));
+	bool inside = p_uv.x >= 0.0 && p_uv.x <= 1.0 && p_uv.y >= 0.0 && p_uv.y <= 1.0;
+	if (inside) {
+		vec4 col = texture(TEXTURE, portrait_uv(p_uv));
+		vec2 box_px = fit_size * frame_size;
+		vec2 px = p_uv * box_px;
+		float edge = min(min(px.x, box_px.x - px.x), min(px.y, box_px.y - px.y));
+		float border = 1.0 - smoothstep(0.5, 1.6, edge);
+		col.rgb = mix(col.rgb, vec3(0.56, 0.90, 0.88), border * 0.55);
+		COLOR = col * v_modulate;
+	} else {
+		vec2 bg_uv = vec2(local_uv.x, 0.5 + (local_uv.y - 0.5) * 0.65);
+		vec2 o = vec2(0.045, 0.045);
+		vec3 blur = (
+			texture(TEXTURE, portrait_uv(bg_uv)).rgb +
+			texture(TEXTURE, portrait_uv(bg_uv + vec2( o.x, 0.0))).rgb +
+			texture(TEXTURE, portrait_uv(bg_uv + vec2(-o.x, 0.0))).rgb +
+			texture(TEXTURE, portrait_uv(bg_uv + vec2(0.0,  o.y))).rgb +
+			texture(TEXTURE, portrait_uv(bg_uv + vec2(0.0, -o.y))).rgb +
+			texture(TEXTURE, portrait_uv(bg_uv + vec2( o.x,  o.y))).rgb +
+			texture(TEXTURE, portrait_uv(bg_uv + vec2(-o.x, -o.y))).rgb +
+			texture(TEXTURE, portrait_uv(bg_uv + vec2( o.x, -o.y))).rgb +
+			texture(TEXTURE, portrait_uv(bg_uv + vec2(-o.x,  o.y))).rgb
+		) / 9.0;
+		float scan = 0.93 + 0.07 * sin(local_uv.y * frame_size.y * 1.5708);
+		float dist_x = abs(local_uv.x - 0.5) * 2.0;
+		float vig = 1.0 - 0.35 * smoothstep(0.35, 1.0, dist_x);
+		vec3 wing = mix(vec3(0.05, 0.08, 0.11), blur * 0.34, 0.55) * scan * vig;
+		COLOR = vec4(wing, 1.0) * v_modulate;
+	}
+}
+"""
 		var crop := ShaderMaterial.new()
 		crop.shader = shader
 		_radio_portrait.material = crop
@@ -368,19 +417,28 @@ func _frame_radio_portrait() -> void:
 	var frame := _radio_portrait.size
 	if image == null or frame.x <= 0 or frame.y <= 0: return
 	var source := image.get_size()
-	var scale_factor := maxf(frame.x / source.x, frame.y / source.y)
-	var visible_y := clampf(frame.y / (source.y * scale_factor), 0.0, 1.0)
-	var lift := minf(0.12 * visible_y, (1.0 - visible_y) * 0.5)
-	var material_crop := _radio_portrait.material as ShaderMaterial
-	material_crop.set_shader_parameter("crop", frame / (source * scale_factor))
-	var pivot := Vector2(0.5,0.5)
+	if source.x <= 0 or source.y <= 0: return
+	# Fit the full portrait intact inside the outer pulse border so hats, heads, and chins are never cropped.
+	var pad := 5.0 if minf(frame.x, frame.y) > 40.0 else 0.0
+	var inner := Vector2(maxf(frame.x - pad * 2.0, 1.0), maxf(frame.y - pad * 2.0, 1.0))
+	var fit_scale := minf(inner.x / source.x, inner.y / source.y)
+	var fit_px := source * fit_scale
+	var fit_size := Vector2(clampf(fit_px.x / frame.x, 0.0, 1.0), clampf(fit_px.y / frame.y, 0.0, 1.0))
+	var fit_min := (Vector2.ONE - fit_size) * 0.5
+	var region_pos := Vector2.ZERO
+	var region_size := Vector2.ONE
 	if image is AtlasTexture:
 		var tile := image as AtlasTexture
 		var sheet := tile.atlas.get_size()
-		pivot = tile.region.get_center() / sheet
-		lift *= tile.region.size.y / sheet.y
-	material_crop.set_shader_parameter("pivot", pivot)
-	material_crop.set_shader_parameter("lift", lift)
+		if sheet.x > 0 and sheet.y > 0:
+			region_pos = tile.region.position / sheet
+			region_size = tile.region.size / sheet
+	var material_crop := _radio_portrait.material as ShaderMaterial
+	material_crop.set_shader_parameter("region_pos", region_pos)
+	material_crop.set_shader_parameter("region_size", region_size)
+	material_crop.set_shader_parameter("fit_min", fit_min)
+	material_crop.set_shader_parameter("fit_size", fit_size)
+	material_crop.set_shader_parameter("frame_size", frame)
 
 func _sync_radio_visibility() -> void:
 	var active := not radio_contact_id.is_empty() and not LightningStorm.radar_jammed(battle, "ally")
@@ -412,7 +470,8 @@ func _draw() -> void:
 		draw_string(ThemeDB.fallback_font, Vector2(12, 24), "雷达受风暴干扰", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.7, 0.8, 0.9))
 		return
 	if campaign_radar_offline():
-		draw_string(ThemeDB.fallback_font,Vector2(12,24),"雷达离线 · 需要空指部供电",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color.SILVER)
+		var tip := "雷达离线 · 需要空指部供电" if battle.allied_state.has("hollywood") else "雷达离线 · 需要雷达设施供电"
+		draw_string(ThemeDB.fallback_font,Vector2(12,24),tip,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color.SILVER)
 		return
 	draw_set_transform_matrix(projection)
 	draw_colored_polygon(_world_edge, Color(0.09, 0.11, 0.14))
@@ -446,22 +505,64 @@ func _draw() -> void:
 			var center := projection * point
 			var size := Vector2.ONE * maxf(4.0, float(row.radius) * k * 1.6)
 			draw_rect(Rect2(center - size * 0.5, size), (row.radar as Color).darkened(0.45))
+	# 建筑与单位绘制共用友方集合与迷雾快速裁剪
+	var ally_friends := {"ally": true}
+	var teams: Dictionary = BattleRequest.house_teams
+	if not teams.is_empty():
+		var ally_team = teams.get("ally")
+		if ally_team != null:
+			for s_key: String in teams:
+				if teams[s_key] == ally_team:
+					ally_friends[s_key] = true
+	var use_actor_col: bool = (not BattleRequest.skirmish and BattleRequest.mission_id == "yr_time_shift") or HouseColor.allied_first() or HouseColor.head_games() or HouseColor.allied_finale()
+	var is_hollywood_mission: bool = not BattleRequest.skirmish and BattleRequest.mission_id == "yr_hollywood"
+	var fog_ref = battle.fog
+	var use_fog_fast: bool = fog_ref != null and fog_ref.visible_cells.has("ally")
+	var ally_cells: PackedByteArray = fog_ref.visible_cells.ally if use_fog_fast else PackedByteArray()
+	var fog_w: int = fog_ref.width if use_fog_fast else 0
+	var has_buoys: bool = battle.get_tree().has_group(Unit.FactionCards.BUOYS)
+	var col_neutral := Color(0.65, 0.65, 0.6)
+	var col_b_ally := Color(0.4, 0.7, 1.0)
+	var col_b_enemy := Color(1.0, 0.45, 0.4)
+	var col_u_ally := Color(0.55, 0.85, 1.0)
+	var col_u_enemy := Color(1.0, 0.55, 0.45)
 	# 建筑
-	for b in battle.buildings:
-		if not is_instance_valid(b) or not battle.actor_alive(b) or not battle.actor_visible_to("ally", b):
-			continue
+	for entry in battle.buildings:
+		if not is_instance_valid(entry): continue
+		var b: Building = entry
+		if b.is_queued_for_deletion() or b.hp <= 0.0 or b._dead: continue
+		var b_side: String = b.side
+		var is_friendly: bool = ally_friends.has(b_side)
+		if not is_friendly:
+			if use_fog_fast:
+				var bp := b.global_position
+				if bp.x < 0.0 or bp.y < 0.0 or bp.x >= map or bp.y >= map or ally_cells[int(bp.y / 40.0) * fog_w + int(bp.x / 40.0)] == 0:
+					var bs: Dictionary = b.special
+					if bs.is_empty() or (not bs.has("reed_watch") and not bs.has("contact_reporters")):
+						continue
+			if not battle.actor_visible_to("ally", b): continue
 		var p2: Vector2 = projection * b.global_position
-		var col := Color(0.65, 0.65, 0.6) if b.side == "neutral" else Color(0.4, 0.7, 1.0) if BattleRequest.friendly(b.side,"ally") else Color(1.0, 0.45, 0.4)
-		var sz: float = max(4.0, float(b.radius) * k * 1.6)
-		if (not BattleRequest.skirmish and BattleRequest.mission_id=="yr_time_shift") or HouseColor.allied_first() or HouseColor.head_games() or HouseColor.allied_finale() or HouseColor.hollywood_enemy(b.side): col = b._col
+		var col := b._col if (use_actor_col or (is_hollywood_mission and b_side == "enemy")) else (col_neutral if b_side == "neutral" else (col_b_ally if is_friendly else col_b_enemy))
+		var sz: float = maxf(4.0, b.radius * k * 1.6)
 		draw_rect(Rect2(p2 - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), col)
 	# 单位
-	for u in battle.units:
-		if not is_instance_valid(u) or not battle.actor_alive(u) or not battle.actor_visible_to("ally", u):
-			continue
+	for entry in battle.units:
+		if not is_instance_valid(entry): continue
+		var u: Unit = entry
+		if u.is_queued_for_deletion() or u.hp <= 0.0 or u._dead or u.embarked_in != null: continue
+		var u_side: String = u.side
+		var is_friendly: bool = ally_friends.has(u_side)
+		if not is_friendly:
+			if use_fog_fast:
+				var up := u.global_position
+				if up.x < 0.0 or up.y < 0.0 or up.x >= map or up.y >= map or ally_cells[int(up.y / 40.0) * fog_w + int(up.x / 40.0)] == 0:
+					if not has_buoys or not u.is_naval:
+						var us: Dictionary = u.special
+						if us.is_empty() or (not us.has("reed_watch") and not us.has("contact_reporters")):
+							continue
+			if not battle.actor_visible_to("ally", u): continue
 		var p3: Vector2 = projection * u.global_position
-		var col2 := Color(0.55, 0.85, 1.0) if BattleRequest.friendly(u.side,"ally") else Color(1.0, 0.55, 0.45)
-		if (not BattleRequest.skirmish and BattleRequest.mission_id=="yr_time_shift") or HouseColor.allied_first() or HouseColor.head_games() or HouseColor.allied_finale() or HouseColor.hollywood_enemy(u.side): col2 = u._col
+		var col2 := u._col if (use_actor_col or (is_hollywood_mission and u_side == "enemy")) else (col_u_ally if is_friendly else col_u_enemy)
 		draw_circle(p3, 1.8, col2)
 	# 雷达事件闪烁（B3）：受袭红环 / 建成黄环，随时间扩散淡出
 	for pg in _pings:
@@ -490,7 +591,13 @@ func _draw() -> void:
 func campaign_radar_offline() -> bool:
 	if not is_instance_valid(battle): return false
 	if battle.allied_state.get("allied_first",{}).get("phase") == 3: return true
-	return battle.allied_state.has("hollywood") and not battle.Hollywood.radar_online(battle)
+	if battle.allied_state.has("hollywood"):
+		return not battle.Hollywood.radar_online(battle)
+	if not battle.skirmish and battle.mission.get("free_radar", true) == false:
+		if battle.side_power_low("ally"): return true
+		return not battle.buildings.any(func(b):
+			return battle.actor_alive(b) and b.side == "ally" and b.building_id in ["NARADR", "GAAIRC", "AMRADR", "GASPYSAT"] and b.is_operational())
+	return false
 
 func _draw_camera_outline() -> void:
 	if campaign_radar_offline():return

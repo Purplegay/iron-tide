@@ -163,7 +163,10 @@ static func props(world,s:Dictionary) -> void:
 				for b in world.buildings:
 					if world.actor_alive(b) and b.special.get("shift_base",false):AlliedAbilities.change_side(b,"ally")
 				var ref=world.buildings.filter(func(b):return world.actor_alive(b) and b.building_id=="NAREFN" and b.side=="ally")
-				if not ref.is_empty():world.spawn_unit("HARV","ally",world.TimeShift.wp(140),ref[0])
+				if not ref.is_empty():
+					var radius := float(GameData.get_unit("HARV").get("radius", 8.0))
+					var arrival := base_miner_arrival(world, ref[0], radius)
+					if arrival.is_finite(): world.spawn_unit("HARV", "ally", arrival, ref[0])
 				world.TimeShift.announce_radar_objectives(world)
 				world.TimeShift.Staging.run(world,s,"0962D87C")
 				if FLEET.boatLoss.enable:s.s01_boat_loss_armed=true
@@ -249,9 +252,63 @@ static func spawn_mixed_team(world,primary:bool) -> Array:
 		u.order_move(via,true,null,world.path_for_unit(u,via))
 	return members
 
+# The imported waypoint is outside the playable land mask. Use the refinery's
+# approach on this map, not a generic permission to drive through invalid terrain.
+static func base_miner_arrival(world, refinery, radius: float, miner = null) -> Vector2:
+	var stage: Vector2 = refinery.refinery_dock_point(radius) + refinery.refinery_dock_direction() * Unit.DOCK_STAGE_BACK
+	var routes: PathService = world.path_service
+	for ring in range(7):
+		for i in (1 if ring == 0 else 16):
+			var p := stage + Vector2.from_angle(TAU * i / 16.0) * (ring * 27.5)
+			if (routes.native_flags(p) & 1) == 0 or routes.is_blocked(p): continue
+			if routes.nearest_reachable(stage, p, false, 2).distance_to(stage) > Unit.DOCK_STOP: continue
+			if not preload("res://scripts/world/economy_cycle.gd").miner_landing_clear(world, p, radius + 3.0, miner): continue
+			return p
+	return Vector2.INF
+
+static func recover_base_miner(world) -> void:
+	var s: Dictionary = world.allied_state.time_shift
+	if int(s.phase) != 4 or not s.get("base_found", false): return
+	var origin: Vector2 = world.TimeShift.wp(140)
+	for miner in world.units:
+		if not world.actor_alive(miner) or miner.side != "ally" or miner.unit_id != "HARV" or miner.embarked_in != null: continue
+		if miner.position.distance_squared_to(origin) > 1.0 or miner._domain_ok(miner.global_position): continue
+		var refinery = miner.home_base
+		if not world.actor_alive(refinery) or refinery.side != "ally" or not refinery.is_refinery():
+			refinery = null
+			for b in world.buildings:
+				if world.actor_alive(b) and b.side == "ally" and b.is_refinery():
+					refinery = b
+					break
+		if refinery == null: continue
+		var arrival := base_miner_arrival(world, refinery, miner.radius, miner)
+		if not arrival.is_finite(): continue
+		miner.position = arrival
+		miner.velocity = Vector2.ZERO
+		miner._clear_field()
+		miner._stuck_reset()
+		miner.reset_physics_interpolation()
+		world.neighborhood.relocate(miner)
+		if miner.has_move_order: miner._repath_now()
+
 # 05D695EC: waypoint 459 -> defenses -> any. 09350DBC: type 9
 # (NAPOWR; packed selector 131081) -> infantry -> any.
 const GLOBAL_BUILDING_TYPES := {0:"GAPOWR",1:"GAREFN",2:"GACNST",3:"GAPILE",9:"NAPOWR",11:"NAHAND",15:"NAREFN",23:"GAYARD",25:"NACNST",56:"CAMACH",61:"NAYARD",64:"GTGCAN",69:"CATHOSP",70:"CAAIRP",71:"CAOILD"}
+
+# These retail teams are entirely ground units. A legal weapon target is not
+# necessarily reachable: the pathfinder may return a partial path to this shore.
+static func mixed_attack_reachable(world,u,target) -> bool:
+	var reach:float=u.attack_range
+	if reach<=0.0:return false
+	var contact:Vector2=CommandoCombat.contact_point(u,target)
+	if u.position.distance_squared_to(contact)<=reach*reach:return true
+	var routes:PathService=world.movement_service(u)
+	if routes.same_zone(u.position,u._attack_approach(target)):return true
+	# A building footprint or the opposite bank can be blocked but still have
+	# a firing square within range on our own connected land.
+	var end:=routes.nearest_reachable(contact,u.position,false,ceili(reach/PathService.CELL))
+	var edge:Vector2=target.closest_footprint_point(end) if target is Building else contact
+	return end.distance_squared_to(edge)<=reach*reach
 
 static func mixed_target(world,u,category:int,building_index:=-1):
 	var best=null
@@ -266,8 +323,35 @@ static func mixed_target(world,u,category:int,building_index:=-1):
 		if category==7 and not (target is Building and (target.data.get("tags",[]).has("defense") or not target.data.get("weapon",{}).is_empty())):continue
 		if category==4 and not (target is Unit and AlliedAbilities.infantry(target)):continue
 		var d:float=u.position.distance_squared_to(target.position)
-		if d<distance:best=target;distance=d
+		if d<distance and mixed_attack_reachable(world,u,target):best=target;distance=d
 	return best
+
+# A soldier restored beside a civilian can already be inside the planner's
+# safety circle. Accept the terrain route only if it leaves that circle without
+# moving closer and does not cross another reported civilian. Physical collision
+# and terrain checks still apply during movement.
+static func recover_mixed_departure(world,u,target) -> void:
+	if u._path_pts.size()>=2 or not u.has_move_order or not u.velocity.is_zero_approx():return
+	var goal:Vector2=u._attack_approach(target)
+	var blockers:Array=u._local_traffic.campaign_neutral_blockers(u,world,goal)
+	if blockers.is_empty() or not blockers.any(func(b):return u.position.distance_squared_to(b.position)<b.radius*b.radius):return
+	var routes:PathService=world.movement_service(u)
+	var path:=routes.find_path(u.position,goal)
+	if path.size()<2:return
+	var contact:Vector2=CommandoCombat.contact_point(u,target)
+	if target is Building:contact=target.closest_footprint_point(path[-1])
+	if path[-1].distance_to(contact)>u.attack_range:return
+	for b in blockers:
+		var outside:bool=u.position.distance_squared_to(b.position)>=b.radius*b.radius
+		for i in range(1,path.size()):
+			var a:=path[i-1]
+			var z:=path[i]
+			if outside:
+				if Geometry2D.get_closest_point_to_segment(b.position,a,z).distance_squared_to(b.position)<b.radius*b.radius:return
+			elif (a-b.position).dot(z-a)<0.0:return
+			outside=z.distance_squared_to(b.position)>=b.radius*b.radius
+		if not outside:return
+	u.set_agent_path(path)
 
 static func mixed_orders(world) -> void:
 	for u in world.units:
@@ -280,7 +364,13 @@ static func mixed_orders(world) -> void:
 				if not u.has_move_order:u.order_move(via,true,null,world.path_for_unit(u,via))
 				continue
 			stage=1
-		if u.attack_ordered and world.actor_alive(u.attack_target) and u.attack_target.side=="ally":continue
+		if u.attack_ordered:
+			var target=u.attack_target
+			if world.actor_alive(target) and target.side=="ally" and u.attack_domain_valid(target) and mixed_attack_reachable(world,u,target):
+				recover_mixed_departure(world,u,target)
+				continue
+			# Also release stale attack orders restored from existing saves.
+			u.order_stop(false)
 		var primary:bool=u.special.shift_mixed_primary
 		var categories:Array=[7,1] if primary else [-1,4,1]
 		while stage<=categories.size():

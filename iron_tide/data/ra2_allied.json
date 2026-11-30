@@ -37,7 +37,7 @@
         "locomotor": "{4A582744-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 7,
-      "sight": 300,
+      "sight": 275,
       "tags": [
         "infantry"
       ],
@@ -196,7 +196,7 @@
         "locomotor": "{4A582744-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 7,
-      "sight": 240,
+      "sight": 220,
       "tags": [
         "infantry"
       ],
@@ -249,7 +249,7 @@
         "locomotor": "{92612C46-F71F-11d1-AC9F-006008055BB5}"
       },
       "radius": 13,
-      "sight": 400,
+      "sight": 440,
       "tags": [
         "air"
       ],
@@ -367,7 +367,7 @@
         "locomotor": "{4A582744-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 7,
-      "sight": 480,
+      "sight": 440,
       "tags": [
         "infantry"
       ],
@@ -488,7 +488,7 @@
         "locomotor": "{4A582744-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 7,
-      "sight": 540,
+      "sight": 495,
       "tags": [
         "infantry"
       ],
@@ -507,9 +507,9 @@
         "burst_delay": 0.12,
         "aoe": 0,
         "min_range": 0,
-        "ra2_weapon_id": "BadTeeth",
+        "ra2_weapon_id": "GoodTeeth",
         "ra2_warhead": "ParasiteDog",
-        "ra2_projectile": "DOGJUMP",
+        "ra2_projectile": "ADOGJUMP",
         "ra2_aa": false,
         "report": "DogAttack"
       },
@@ -574,7 +574,7 @@
         "locomotor": "{4A582747-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 7,
-      "sight": 480,
+      "sight": 440,
       "tags": [
         "infantry"
       ],
@@ -595,7 +595,7 @@
         "min_range": 0,
         "ra2_weapon_id": "NeutronRifle",
         "ra2_warhead": "ChronoBeam",
-        "ra2_projectile": "InvisibleLow",
+        "ra2_projectile": "InvisibleMedium",
         "ra2_aa": false,
         "report": "ChronoLegionAttack"
       },
@@ -694,7 +694,7 @@
         "locomotor": "{4A582744-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 7,
-      "sight": 540,
+      "sight": 495,
       "tags": [
         "infantry"
       ],
@@ -748,7 +748,7 @@
         "locomotor": "{4A582747-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 7,
-      "sight": 480,
+      "sight": 440,
       "tags": [
         "infantry"
       ],
@@ -866,7 +866,7 @@
         "locomotor": "{4A582744-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 7,
-      "sight": 480,
+      "sight": 440,
       "tags": [
         "infantry"
       ],
@@ -877,7 +877,7 @@
       "weapon": {
         "name": "MindControl",
         "attack_type": "bullet",
-        "damage": 10,
+        "damage": 1,
         "cooldown": 13.33,
         "range": 385,
         "projectile_speed": 1100,
@@ -987,7 +987,7 @@
         "locomotor": "{4A582744-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 7,
-      "sight": 480,
+      "sight": 440,
       "tags": [
         "infantry"
       ],
@@ -1099,14 +1099,14 @@
         "accelerates": false,
         "turret": false,
         "crusher": false,
-        "crushable": true,
+        "crushable": false,
         "weight": 0,
         "movement_zone": "AmphibiousDestroyer",
         "speed_type": "Amphibious",
         "locomotor": "{4A582744-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 7,
-      "sight": 480,
+      "sight": 440,
       "tags": [
         "infantry"
       ],
@@ -1195,7 +1195,8 @@
       "tech_level": 9,
       "movement_zone": "amphibiousdestroyer",
       "image": "TANY",
-      "cameo": "TANYICON"
+      "cameo": "TANYICON",
+      "buildlimit": 1
     },
     {
       "id": "AMCV",
@@ -1225,7 +1226,7 @@
         "locomotor": "{4A582741-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 18,
-      "sight": 240,
+      "sight": 330,
       "tags": [
         "vehicle"
       ],
@@ -1276,7 +1277,7 @@
         "locomotor": "{4A582741-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 15,
-      "sight": 320,
+      "sight": 440,
       "tags": [
         "vehicle"
       ],
@@ -1391,7 +1392,7 @@
         "locomotor": "{2BEA74E1-7CCA-11d3-BE14-00104B62A16C}"
       },
       "radius": 26,
-      "sight": 280,
+      "sight": 385,
       "tags": [
         "naval",
         "ship"
@@ -1457,7 +1458,7 @@
         "locomotor": "{2BEA74E1-7CCA-11d3-BE14-00104B62A16C}"
       },
       "radius": 26,
-      "sight": 280,
+      "sight": 385,
       "tags": [
         "naval",
         "ship"
@@ -1573,7 +1574,7 @@
         "locomotor": "{2BEA74E1-7CCA-11d3-BE14-00104B62A16C}"
       },
       "radius": 26,
-      "sight": 320,
+      "sight": 440,
       "tags": [
         "naval",
         "ship"
@@ -1690,7 +1691,7 @@
         "locomotor": "{4A582742-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 26,
-      "sight": 240,
+      "sight": 330,
       "tags": [
         "naval",
         "ship"
@@ -1755,7 +1756,7 @@
         "locomotor": "{92612C46-F71F-11d1-AC9F-006008055BB5}"
       },
       "radius": 13,
-      "sight": 350,
+      "sight": 385,
       "tags": [
         "air"
       ],
@@ -1777,7 +1778,7 @@
         "ra2_weapon_id": "BlackHawkCannon",
         "ra2_warhead": "SA",
         "ra2_projectile": "QuadShell",
-        "ra2_aa": false,
+        "ra2_aa": true,
         "report": "BlackOpsAttack"
       },
       "elite_weapon": {
@@ -1794,7 +1795,7 @@
         "ra2_weapon_id": "BlackHawkCannonE",
         "ra2_warhead": "SSA",
         "ra2_projectile": "QuadShell",
-        "ra2_aa": false,
+        "ra2_aa": true,
         "report": "BlackOpsAttack"
       },
       "voice": {
@@ -1869,7 +1870,7 @@
         "locomotor": "{2BEA74E1-7CCA-11d3-BE14-00104B62A16C}"
       },
       "radius": 26,
-      "sight": 160,
+      "sight": 220,
       "tags": [
         "naval",
         "ship"
@@ -1988,7 +1989,7 @@
         "locomotor": "{4A582741-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 15,
-      "sight": 320,
+      "sight": 440,
       "tags": [
         "vehicle"
       ],
@@ -2105,7 +2106,7 @@
         "dock": "NAREFN,GAREFN"
       },
       "radius": 15,
-      "sight": 160,
+      "sight": 220,
       "tags": [
         "harvester",
         "vehicle"
@@ -2162,7 +2163,7 @@
         "locomotor": "{4A582741-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 15,
-      "sight": 320,
+      "sight": 440,
       "tags": [
         "vehicle"
       ],
@@ -2278,7 +2279,7 @@
         "locomotor": "{4A582741-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 15,
-      "sight": 360,
+      "sight": 495,
       "tags": [
         "vehicle"
       ],
@@ -2360,7 +2361,7 @@
         "locomotor": "{4A582741-9839-11d1-B709-00A024DDAFD1}"
       },
       "radius": 15,
-      "sight": 320,
+      "sight": 440,
       "tags": [
         "vehicle"
       ],
@@ -2475,7 +2476,7 @@
         "locomotor": "{2BEA74E1-7CCA-11d3-BE14-00104B62A16C}"
       },
       "radius": 14,
-      "sight": 280,
+      "sight": 385,
       "tags": [
         "naval",
         "ship"
@@ -2583,7 +2584,7 @@
         "dock": "GAAIRC,AMRADR"
       },
       "radius": 13,
-      "sight": 400,
+      "sight": 440,
       "tags": [
         "air"
       ],
@@ -2697,7 +2698,7 @@
         "dock": "GAAIRC,AMRADR"
       },
       "radius": 13,
-      "sight": 400,
+      "sight": 440,
       "tags": [
         "air"
       ],
@@ -2807,7 +2808,8 @@
       "ra2": true,
       "foundation": "4x4",
       "buildup": "GACNSTMK",
-      "tech_level": -1
+      "tech_level": -1,
+      "undeploys_into": "AMCV"
     },
     {
       "id": "GAPOWR",
@@ -3259,7 +3261,7 @@
       ],
       "tech_level": 4,
       "power": -25,
-      "powered": true,
+      "powered": false,
       "water_bound": true
     },
     {

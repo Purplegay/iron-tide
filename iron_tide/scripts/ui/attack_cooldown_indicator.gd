@@ -1,7 +1,8 @@
 extends RefCounted
 ## Presentation only; reads the normal-attack timer, never advances combat.
 static var world_batch: MultiMeshInstance2D
-const RADIUS := 6.0
+const Layout = preload("res://scripts/ui/cooldown_layout.gd")
+const RADIUS := Layout.RADIUS
 const Gunship=preload("res://scripts/units/ra3_gunship_mounts.gd")
 const Garrison=preload("res://scripts/units/civilian_orders.gd")
 const PALETTE:={"bullet":Color("#ffda61"),"shell":Color("#ffa447"),"rocket":Color("#ff645e"),
@@ -13,8 +14,8 @@ const PALETTE:={"bullet":Color("#ffda61"),"shell":Color("#ffa447"),"rocket":Colo
 
 # Top row: rocket and front grenade. Bottom row: left and right grenade.
 const REAPER_SLOTS:=["rocket","grenade1","grenade3","grenade2"]
-const MULTI_RADIUS:=4.5
-const MULTI_PITCH:=14.0
+const MULTI_RADIUS := Layout.MULTI_RADIUS
+const MULTI_PITCH := Layout.MULTI_PITCH
 
 static func reaper_state(actor,rank:int,operational:bool) -> Dictionary:
 	var mounts:Dictionary=actor.special.get("soviet_mounts",{})
@@ -152,10 +153,9 @@ static func building_state(building: Building) -> Dictionary:
 	return slot("building",building._cd,building.special.get("card_reload_duration",building.cooldown-float(building.data.get("fire_delay",0))),weapon_color(building.weapon))
 
 static func screen_center(unit, canvas: Node2D) -> Vector2:
-	var transform := canvas.get_global_transform_with_canvas()
 	var camera: Camera2D = unit.get_viewport().get_camera_2d()
 	var zoom: float = camera.zoom.x if camera != null else 1.0
-	# Match draw_hp_bar's anchor. Rank chevrons occupy the opposite (left) end.
+	# Keep the cooldown ring at the health bar's right end.
 	var half_width: float
 	var height: float
 	if unit is Building:
@@ -165,18 +165,22 @@ static func screen_center(unit, canvas: Node2D) -> Vector2:
 		var bar: Rect2 = unit.hp_bar_rect()
 		half_width = bar.end.x
 		height = bar.get_center().y
-	return transform * canvas.to_local(unit.presentation_position() if unit is Unit else unit.global_position) + Vector2(half_width * zoom + RADIUS + 4.0, height * zoom)
+	return Layout.center(canvas, unit.presentation_position() if unit is Unit else unit.global_position,
+		half_width, height, zoom)
 
-static func paint(unit, canvas: Node2D) -> void:
+static func screen_right_edge(center: Vector2, info: Dictionary = {}) -> Vector2:
+	return Layout.right_edge(center, info.mounts.size() if info.has("mounts") else 0)
+
+static func paint(unit, canvas: Node2D) -> Vector2:
 	var info := state(unit)
-	if info.is_empty(): return
+	if info.is_empty(): return Vector2.INF
 	var center := screen_center(unit, canvas)
 	if world_batch != null and world_batch.get_parent() == canvas and world_batch.used + info.get("mounts",[info]).size() <= world_batch.multimesh.instance_count:
 		if info.has("mounts"):
 			for i in info.mounts.size():
 				world_batch.append(center+mount_offset(i,info.mounts.size()),MULTI_RADIUS,info.mounts[i])
 		else: world_batch.append(center,RADIUS,info)
-		return
+		return screen_right_edge(center, info)
 	canvas.draw_set_transform_matrix(canvas.get_global_transform_with_canvas().affine_inverse())
 	if info.has("mounts"):
 		for i in info.mounts.size():
@@ -184,9 +188,10 @@ static func paint(unit, canvas: Node2D) -> void:
 			paint_ring(canvas,center+offset,MULTI_RADIUS,info.mounts[i])
 	else:paint_ring(canvas,center,RADIUS,info)
 	Iso.begin(canvas)
+	return screen_right_edge(center, info)
 
 static func mount_offset(index:int,count:int) -> Vector2:
-	var columns:=3 if count>=5 else 2
+	var columns := Layout.columns(count)
 	return Vector2(index%columns,floori(float(index)/columns))*MULTI_PITCH
 
 # Cache the screen-space ring face. Only the changing reload arc needs new geometry.

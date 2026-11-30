@@ -16,7 +16,7 @@ static func endpoint(unit,target) -> bool:
 static func tick(unit,dt:float) -> void:
 	if unit.unit_id not in ["SHK","HTK"]:return
 	var s:Dictionary=unit.special.get(KEY,{})
-	for key in ["polar_cd","polar_window","flak_arm"]:R.timer(s,key,dt)
+	R.timers(s,["polar_cd","polar_window","flak_arm"],dt)
 	if s.has("flak_arm") and s.flak_arm<=.000001:s.erase("flak_arm")
 	if not s.has("polar_window"):s.erase("polar_first")
 	if s.has("polar_first") and not endpoint(unit,s.polar_first):s.erase("polar_first");s.erase("polar_window")

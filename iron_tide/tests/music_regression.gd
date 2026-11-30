@@ -62,7 +62,7 @@ func _ready() -> void:
 	Music.set_volume(0.5)
 	Music.set_context("battle")
 	await get_tree().create_timer(1.0).timeout
-	check(is_equal_approx(Music.target_gain(), 0.4), "battle gain leaves space for effects")
+	check(is_equal_approx(Music.target_gain(), 0.2), "battle gain uses the squared user setting and leaves space for effects")
 	var full_gain: float = Music.target_gain()
 	Ra2Sfx.play_voice(GameData.get_unit("E1"), "select", Vector2.INF, 0)
 	check(Ra2Sfx.unit_voice_active() and Music.target_gain() < full_gain * 0.5, "actual unit response ducks music")
@@ -143,6 +143,18 @@ func _ready() -> void:
 	print("MUSIC checks=", checks.size(), " failed=", failed)
 	get_tree().quit(0 if failed == 0 else 1)
 
+func start_visible_combat(world, scout, opponent) -> void:
+	world.camera.global_position = scout.global_position
+	world.camera.force_update_scroll()
+	world.reveal_attack(scout, opponent)
+	world.reveal_attack(opponent, scout)
+	for i in 2:
+		var friendly = world.spawn_unit("E1", "ally", scout.position + Vector2(0, 30 + i * 30))
+		var hostile = world.spawn_unit("E2", "enemy", opponent.position + Vector2(0, 30 + i * 30))
+		world.reveal_attack(friendly, hostile)
+		world.reveal_attack(hostile, friendly)
+	preload("res://scripts/world/battle_music_director.gd").tick(world, 0.5)
+
 func exercise_yuriko_tension() -> void:
 	var director := preload("res://scripts/world/battle_music_director.gd")
 	BattleRequest.configure_skirmish(MatchRules.EXTENDED, {"country":"美国", "map_size":2400})
@@ -153,7 +165,7 @@ func exercise_yuriko_tension() -> void:
 	var hero = world.spawn_unit("YURIKO", "ally", Vector2(600,600))
 	var scout = world.spawn_unit("E1", "ally", Vector2(650,600))
 	var opponent = world.spawn_unit("E2", "enemy", Vector2(800,600))
-	world.reveal_attack(hero, opponent)
+	start_visible_combat(world, hero, opponent)
 	var combat_track := Music.combat_id
 	world.spawn_unit("E2", "enemy", opponent.position)._die(scout)
 	world.spawn_unit("E1", "ally", scout.position)._die(hero)
@@ -231,6 +243,7 @@ func exercise_yuriko_tension() -> void:
 	check(Music.stage == "yuriko_tension", "incoming fire after twenty keeps Yuriko music")
 	hero._die()
 	check(Music.stage == "battle" and Music.player.stream != stream and Music.combat_id == combat_track, "Yuriko death without a killer immediately restores the combat recording")
+	world.reveal_attack(scout, opponent)
 	director.tick(world, 21.0)
 	check(Music.stage == "battle" and not director.state(world).has("yuriko_kills"), "quiet time after death keeps the battlefield score")
 	hero = world.spawn_unit("YURIKO", "ally", scout.position)
@@ -324,7 +337,7 @@ func exercise_soviet() -> void:
 	check(Music.stage=="explore","Iraqi map starts with exploration")
 	var scout=screen.battle.spawn_unit("E2","ally",Vector2(320,400))
 	var enemy=screen.battle.spawn_unit("E1","enemy",Vector2(390,400))
-	screen.battle.reveal_attack(scout,enemy)
+	start_visible_combat(screen.battle, scout, enemy)
 	var expected := Music.player.stream.resource_path
 	check(Music.faction=="soviet" and expected.get_file() in ["red-rock-for-mother-russia.mp3","battleground-of-the-bear.mp3"],"Iraqi player against Allied opponent starts Soviet track")
 	await get_tree().create_timer(1.0).timeout
@@ -367,8 +380,11 @@ func exercise_soviet() -> void:
 	check(Music.combat_id=="soviet_combat_1" and Music.stage=="victory" and Music.player.playing and Music.player.stream==SOVIET_TRIUMPH, "restore Red Rock advantage directly into Soviet Combat 1 - Triumphal")
 	screen.battle.paused = false
 	get_tree().paused = false
-	director.tick(screen.battle, 121.)
+	director.tick(screen.battle, 100.)
 	enemy = screen.battle.spawn_unit("E1","enemy",Vector2(900,720))
+	scout = screen.battle.spawn_unit("E2", "ally", Vector2(750, 480))
+	screen.battle.reveal_attack(enemy, scout)
+	director.tick(screen.battle, 21.)
 	for i in 5:
 		var plant=screen.battle._place_building("NAPOWR","ally",Vector2(700+i*100,950),true)
 		plant._die(enemy)

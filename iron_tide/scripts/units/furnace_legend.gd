@@ -36,6 +36,7 @@ static func cast(unit, ability) -> bool:
 		burst(unit)
 		unit.special.erase(STANCE)
 	else:
+		unit.HollywoodInfantry.clear_prone(unit)
 		var card := GameData.get_skill(ACTIVE)
 		var rank := rank_of(ACTIVE)
 		var shield_ready: bool = ability.ready()

@@ -166,7 +166,7 @@ func hit_case(id: String, target_id: String, side: String, instant: bool, deploy
 	if victim is Unit: victim._grant_veteran(target_rank, false)
 	check(victim.max_hp == base_hp, prefix + "veteran armor does not inflate Strength")
 	if deploy: shooter.set_deployed(true)
-	if prone: victim.set_deployed(true)
+	if prone: victim.HollywoodInfantry.suppress(victim)
 	# Neutralize extension-only buffs while retaining native veterancy.
 	shooter.bonuses["attack_bonus"] = 1.0
 	victim.bonuses["defense_bonus"] = defense

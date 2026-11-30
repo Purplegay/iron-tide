@@ -197,16 +197,16 @@ func _ready() -> void:
 		var shown=hero(id,0,0,Vector2(600,600))
 		var hud=screen.hud
 		battle.select_unit(shown,false);battle._emit_selection()
-		check(hud.sel_shield_label.visible and hud.sel_shield_label.text=="护盾 %s / %s" % [HpBar.shield_number(0),HpBar.shield_number(shown.max_hp*0.5)],id+" expanded HUD displays empty shield and real cap")
+		check(hud.sel_shield_label.visible and hud.sel_shield_label.text=="%s / %s" % [HpBar.shield_number(0),HpBar.shield_number(shown.max_hp*0.5)],id+" expanded HUD displays empty shield and real cap without Chinese prefix")
 		Hero.tick(shown,3);hud._refresh_selection_live(false)
 		var label_id:int=hud.sel_shield_label.get_instance_id()
-		check(hud.sel_shield_label.text=="护盾 %s / %s" % [HpBar.shield_number(shown.max_hp*0.15),HpBar.shield_number(shown.max_hp*0.5)],id+" HUD follows actual shield gain")
+		check(hud.sel_shield_label.text=="%s / %s" % [HpBar.shield_number(shown.max_hp*0.15),HpBar.shield_number(shown.max_hp*0.5)],id+" HUD follows actual shield gain")
 		hud._toggle_unit_menu()
 		check(hud._compact_vitals.is_ancestor_of(hud.sel_shield_label) and hud.sel_shield_label.visible,id+" collapse retains shield number alongside health and experience")
 		for frame in 4:await get_tree().process_frame
 		check(hud._compact_vitals.get_global_rect().encloses(hud.sel_shield_label.get_global_rect()),id+" collapsed shield text fits inside live compact container")
 		Shield.absorb(shown,7.5);hud._refresh_selection_live(false)
-		check(hud.sel_shield_label.get_instance_id()==label_id and hud.sel_shield_label.text.begins_with("护盾 "+HpBar.shield_number(Shield.amount(shown))+" /"),id+" collapsed shield updates damage without rebuilding controls")
+		check(hud.sel_shield_label.get_instance_id()==label_id and hud.sel_shield_label.text.begins_with(HpBar.shield_number(Shield.amount(shown))+" /"),id+" collapsed shield updates damage without rebuilding controls")
 		shown.special.hero_wreck={};hud._refresh_selection_live(false)
 		check(not hud.sel_shield_label.visible,id+" wreck hides shield number")
 		shown.special.erase("hero_wreck");hud._toggle_unit_menu()
@@ -225,7 +225,7 @@ func _ready() -> void:
 	toggle.echo = false
 	screen.hud._input(toggle)
 	check(not battle.show_all_health and battle.paused==was_paused,"second press restores ordinary HP visibility")
-	check(HpBar.readout("ally",99.5,120,0.2)=="100/120  盾 1","owned unit has integer HP and positive fractional shield")
+	check(HpBar.readout("ally",99.5,120,0.2)=="100/120","owned unit has integer HP without world shield text")
 	for other_side in ["enemy","ai2","neutral"]:
 		check(HpBar.readout(other_side,99.5,120,27.8).is_empty() and HpBar.readout(other_side,120,120,0).is_empty(),"non-owned vitals show bars only, with or without shield: "+other_side)
 	var inspected = battle.spawn_unit("HTNK","enemy",Vector2(830,640))

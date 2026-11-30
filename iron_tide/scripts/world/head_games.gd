@@ -33,6 +33,14 @@ static func setup(world) -> void:
 		sprite.z_index = DepthLayers.entity_z(sprite.position,world.map_size)
 		scenery.add_child(sprite)
 	preload("res://scripts/world/head_games_sites.gd").lights(world)
+	if world.get_node_or_null("HeadGamesSmudges") == null:
+		var smudges := Sprite2D.new()
+		smudges.name = "HeadGamesSmudges"
+		smudges.centered = false
+		smudges.texture = preload("res://assets/maps/yr/yr_sov07_smudges.png")
+		smudges.scale = Vector2.ONE * world.map_size / smudges.texture.get_width()
+		smudges.z_index = DepthLayers.DECAL
+		world.add_child(smudges)
 	if not BattleSaves.pending.is_empty(): return
 	world.HeadEconomy.initialize(world)
 	preload("res://scripts/world/head_games_sites.gd").overlay_walls(world)
@@ -47,9 +55,32 @@ static func setup(world) -> void:
 		building._buildup_play = -1.0 # Retail fixtures are operational from the start.
 		if id == BEACON: building.special.head_games_beacon = row[3]
 		elif int(row[3]) >= 0: assign_wing(building,int(row[3]))
-		if id == "YAGRND": building.special.head_grinder = "sw" if float(row[1])<60 else "ne"
+		if id == "YAGRND":
+			building.special.head_grinder = "sw" if float(row[1])<60 else "ne"
+			building.special.no_crew = true # Retail SOV07UMD [YAGRND] Crewed=no.
 		if id == CASTLE: building.hp = 5000; building.max_hp = 5000
 		if id == "YAWEAP": world.spawn_points.assign([origin+Vector2(0,200)])
+	# Retail SOV07UMD [Aircraft]: 4 pre-placed BadGuy3 House Harriers on the west Allied Airforce HQ.
+	var allied_airfield = null
+	for b in world.buildings:
+		if world.actor_alive(b) and b.building_id == "GAAIRC" and int(b.special.get("head_games_wing", -1)) == 1:
+			allied_airfield = b
+			break
+	if allied_airfield != null:
+		const Dock = preload("res://scripts/buildings/airport_dock.gd")
+		for slot in 4:
+			var pad: Vector2 = Dock.production_point(allied_airfield, "ORCA")
+			if not pad.is_finite(): pad = allied_airfield.position
+			var plane = world.spawn_unit("ORCA", "enemy", pad, allied_airfield)
+			if plane == null: continue
+			assign_wing(plane, 1)
+			plane.logistics.home = allied_airfield
+			plane.logistics.dock_slot = slot
+			plane.logistics.air_state = "parked"
+			plane.logistics.air_lift = 0.0
+			plane.position = plane.logistics.dock_destination()
+			plane.order_stop()
+			plane.set_fire_stance("free")
 	for row in FIELD.data.units:
 		var id := "SOV_DOG" if row[0] == "DOG" else "DOG" if row[0]=="ADOG" else str(row[0])
 		var civilian := id.begins_with("CIV")
@@ -227,13 +258,14 @@ static func spawn_team_at(world,wing:int,origin:Vector2,composition:Dictionary,a
 
 static func field_events(world, delta:float) -> void:
 	var state:Dictionary=world.allied_state
+	grinder_crates_tick(world)
 	state.head_field_poll=float(state.get("head_field_poll",0))-delta
 	if state.head_field_poll>0 or world.fog==null: return
 	state.head_field_poll=0.5
 	retail_hostility_cells(world,state)
 	media_events(world)
 	Orders.tick(world,float(state.get("head_media_clock",0)))
-	grinder_crates_tick(world)
+	world.CampaignEconomy.tick_base_nodes(world, 0.5)
 	grinder_retail_tick(world)
 	if not state.has("head_hello"):
 		for unit in world.units:
@@ -420,32 +452,39 @@ static func grinder_retail_tick(world) -> void:
 # SOV07 action 108 type 0: SoloCrateMoney, at BU (72) or BV (73).
 const GRINDER_CASH := 2500 # SOV07UMD overrides the global 5000 in [CrateRules].
 const GRINDER_CRATE := preload("res://assets/maps/yr/field_crate.png")
+const CrateVolume = preload("res://scripts/world/crate_volume.gd")
 
 static func grinder_crates_tick(world) -> void:
 	var crates:Dictionary=world.allied_state.get("head_grinder_crates",{})
+	CrateVolume.sync_cash_crates(world,"head_games",crates.values(),"资金箱")
 	if crates.is_empty():return
 	for u in world.units:
 		if not world.actor_alive(u) or u.side!="ally" or u.is_air_target() or u.embarked_in!=null:continue
 		for area in crates.keys():
 			var p:Vector2=crates[area]
-			if Vector2i((u.position/55.0).floor())!=Vector2i((p/55.0).floor()):continue
+			if not CrateVolume.touches_or_same_cell(u,p,55.0):continue
 			crates.erase(area)
 			Ra2Fx.play(world.effects_root, p, "MONEY")
+			Ra2Sfx.play("Bonus", p)
+			CrateVolume.play_pickup_pulse(world, p)
 			world.add_funds(GRINDER_CASH)
 			Events.emit_message("已拾取资金箱，获得 %d 资金。" % GRINDER_CASH)
+			CrateVolume.sync_cash_crates(world,"head_games",crates.values(),"资金箱")
+			if crates.is_empty():return
 
 static func draw_grinder_crates(world) -> void:
-	for p in world.allied_state.get("head_grinder_crates",{}).values():
-		if not world.position_visible_to("ally",p):continue
-		var pos:=Iso.dir(p)
-		var size:=GRINDER_CRATE.get_size()
-		world.hp_overlay.draw_texture(GRINDER_CRATE,pos-Vector2(size.x*0.5,size.y-10.0))
+	var crates:Dictionary=world.allied_state.get("head_grinder_crates",{})
+	CrateVolume.sync_cash_crates(world,"head_games",crates.values(),"资金箱")
+	for p in crates.values():
+		CrateVolume.draw_cash_label(world, p, "资金箱")
 
 static func grinder_lost(world,area:String) -> void:
 	if world.allied_state.has("head_grinder_lost_"+area):return
 	world.allied_state["head_grinder_lost_"+area]=true
 	Orders.free_grinder_residents(world,area)
-	world.allied_state.get_or_add("head_grinder_crates",{})[area]=(Vector2(20.5,94.5) if area=="sw" else Vector2(108.5,133.5))*55.0
+	var crates:Dictionary=world.allied_state.get_or_add("head_grinder_crates",{})
+	crates[area]=(Vector2(20.5,94.5) if area=="sw" else Vector2(108.5,133.5))*55.0
+	CrateVolume.sync_cash_crates(world,"head_games",crates.values(),"资金箱")
 	if area=="sw" and world.allied_state.get("s07_grinder_sw_armed",false):grinder_apply(world,"0AA4409C")
 	grinder_apply(world,"0CBE9A3C" if area=="sw" else "06B1C55C")
 

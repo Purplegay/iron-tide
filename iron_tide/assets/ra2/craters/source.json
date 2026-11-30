@@ -1,0 +1,334 @@
+{
+  "rules": "3d341ef8a13a4b5ab24af2eef48ac94931ac2bb87d950fe3330a07e2d25672ef",
+  "cell": [
+    112,
+    80
+  ],
+  "origin": [
+    44,
+    24
+  ],
+  "columns": 4,
+  "small": 10,
+  "large": 2,
+  "theaters": {
+    "TEMPERATE": {
+      "palette": "5d6e40fcd11a592a31494c635d93c21796cfe86a2743f0258b1f7d0aff850795",
+      "shapes": {
+        "CRATER01": {
+          "source": "ra2.mix > temperat.mix > crater01.tem",
+          "sha256": "e1c5c55ae31c66851b408905270a43df9051de140f2b1c6fd9f472b69281d924"
+        },
+        "CRATER02": {
+          "source": "ra2.mix > temperat.mix > crater02.tem",
+          "sha256": "93d898af492bde5d723369730d4317dd5631d66a692744ad3652ab1f0aed3f37"
+        },
+        "CRATER03": {
+          "source": "ra2.mix > temperat.mix > crater03.tem",
+          "sha256": "14521629f12f0ea507b22da3091500034408e16cde9cf4f86ed45842118fe3a9"
+        },
+        "CRATER04": {
+          "source": "ra2.mix > temperat.mix > crater04.tem",
+          "sha256": "1816743b545bc01b68f732e0a6514a8ada3a63eb0381193d474c8a231821cbc9"
+        },
+        "CRATER05": {
+          "source": "ra2.mix > temperat.mix > crater05.tem",
+          "sha256": "89ae918146e639ddd39300748ddf4f477d158a5b3163f29ece8c85900b22795b"
+        },
+        "CRATER06": {
+          "source": "ra2.mix > temperat.mix > crater06.tem",
+          "sha256": "3f4226e9dee3a46518061b6dfcad98eb569105237e5980cec63c161335961e57"
+        },
+        "CRATER07": {
+          "source": "ra2.mix > temperat.mix > crater07.tem",
+          "sha256": "52d10fd85d8a933c4200174969bac9eaf71ba84577a66f9aff0c5845f23cff38"
+        },
+        "CRATER08": {
+          "source": "ra2.mix > temperat.mix > crater08.tem",
+          "sha256": "5cde1393c1af8b9ef9b0e048e02ece196b8340f619367fcbf01d060f50feafd2"
+        },
+        "CRATER09": {
+          "source": "ra2.mix > temperat.mix > crater09.tem",
+          "sha256": "3db950d13e3a01e44c25abd3eb48f865a0a2b695d3f934afa409a726b78a1b5a"
+        },
+        "CRATER10": {
+          "source": "ra2.mix > temperat.mix > crater10.tem",
+          "sha256": "4fc023213e47e1f0bbc2b621b9360ef20534cf30c19fd02729eff474972e42be"
+        },
+        "CRATER11": {
+          "source": "ra2.mix > temperat.mix > crater11.tem",
+          "sha256": "a5a2a761c5ca83d557417a4a51913235b9ba84774204814b7337c655e4baeeea"
+        },
+        "CRATER12": {
+          "source": "ra2.mix > temperat.mix > crater12.tem",
+          "sha256": "1cd2c9ca94f788182968212ddd37b3765b6ba22ca7ccb26914713da671062918"
+        }
+      }
+    },
+    "SNOW": {
+      "palette": "9f411f95251d7e62fbdef34b37a9b8361ea15941621a88010d4e2c06486e67aa",
+      "shapes": {
+        "CRATER01": {
+          "source": "ra2.mix > snow.mix > crater01.sno",
+          "sha256": "aa912145af8451c1d0c2ae060d846214c0e053328afa40b9fd23baa85e96231d"
+        },
+        "CRATER02": {
+          "source": "ra2.mix > snow.mix > crater02.sno",
+          "sha256": "9c3cbb4a7423bf0da2708bf2b9ba7fa11c352461d245feb4c787510a6cb1f9c4"
+        },
+        "CRATER03": {
+          "source": "ra2.mix > snow.mix > crater03.sno",
+          "sha256": "cf7f9e1016cc9b38e6e0576cd74a13c97e6e2fd519eefc05cd378e240c24e7a7"
+        },
+        "CRATER04": {
+          "source": "ra2.mix > snow.mix > crater04.sno",
+          "sha256": "559e1d70dde1b812c39b28178b5e495feb41e93acf627663211bb73e1a6a7530"
+        },
+        "CRATER05": {
+          "source": "ra2.mix > snow.mix > crater05.sno",
+          "sha256": "f584662ad469eb7a3b069b1941670084d4ea0718831f7902f4e482d135a77135"
+        },
+        "CRATER06": {
+          "source": "ra2.mix > snow.mix > crater06.sno",
+          "sha256": "8c4f9cd4c5ac043c3527c600bfb4cb82c246ab4357be0451573136418cdbc61e"
+        },
+        "CRATER07": {
+          "source": "ra2.mix > snow.mix > crater07.sno",
+          "sha256": "902aa4dfc825601e9aa55c87c9afc264e28844a54e6a8fb8dc5e02054ada89b2"
+        },
+        "CRATER08": {
+          "source": "ra2.mix > snow.mix > crater08.sno",
+          "sha256": "cbff116d44783221caa36fcd76e2f81f8fbee8e461e2407e315efb708e2f5db9"
+        },
+        "CRATER09": {
+          "source": "ra2.mix > snow.mix > crater09.sno",
+          "sha256": "d5cdbe05e985f9940da9703ed9ec1b2a5e14bf2a8bd14555edbfb0f086598c83"
+        },
+        "CRATER10": {
+          "source": "ra2.mix > snow.mix > crater10.sno",
+          "sha256": "e8fc7a34cd15d06d9a53e4840f3b6ad725c24b2e205666cd168c718b529776a9"
+        },
+        "CRATER11": {
+          "source": "ra2.mix > snow.mix > crater11.sno",
+          "sha256": "c4ded2abc1b1798cab742c7ef34864fd4dc7727e7d2f23e51a857c2e0c2f256c"
+        },
+        "CRATER12": {
+          "source": "ra2.mix > snow.mix > crater12.sno",
+          "sha256": "c690874f3b510aad24a3c99665a42a5c8339c3be00aff2d0f66edec51c69e874"
+        }
+      }
+    },
+    "URBAN": {
+      "palette": "b1f4c15b7b91130736b4dffeb189ca32621bf606afbc0b2d02eb5584b6921fe3",
+      "shapes": {
+        "CRATER01": {
+          "source": "ra2.mix > isourb.mix > crater01.urb",
+          "sha256": "e3feb9cc270ac9698f152073e360606379b8a82e21bd6d1036e893c31a4f4d4b"
+        },
+        "CRATER02": {
+          "source": "ra2.mix > isourb.mix > crater02.urb",
+          "sha256": "2015e5175d1057b3c7127aea20960021e8c0a35996b4d3061b2496cd5dd11828"
+        },
+        "CRATER03": {
+          "source": "ra2.mix > isourb.mix > crater03.urb",
+          "sha256": "d0d7bb87d7d48f3270baa5fa88c7e3f72c59d71ee5eb1a8f384cb1438d060fa8"
+        },
+        "CRATER04": {
+          "source": "ra2.mix > isourb.mix > crater04.urb",
+          "sha256": "3177258697d387ca0a28b514ef95a360c1e6cb8cb24a1fde7d56340e676e0109"
+        },
+        "CRATER05": {
+          "source": "ra2.mix > isourb.mix > crater05.urb",
+          "sha256": "88ecab8e8449b1580ddb8fc977c7c1b7a8560693633fb2385b3044b0058a7ac0"
+        },
+        "CRATER06": {
+          "source": "ra2.mix > isourb.mix > crater06.urb",
+          "sha256": "0a5488c0b22ef81e794e9e71f63714e6ea7b7d59ee4b7b19002f5abedaf957df"
+        },
+        "CRATER07": {
+          "source": "ra2.mix > isourb.mix > crater07.urb",
+          "sha256": "6fbd2c50d42dbf167d6d2060492f2be0d79bc23949b91a26fa9c16fab91f399c"
+        },
+        "CRATER08": {
+          "source": "ra2.mix > isourb.mix > crater08.urb",
+          "sha256": "4cdde96883e18556f915dc35efa58d2705c4b47426f66180a4fd4d966ef904c3"
+        },
+        "CRATER09": {
+          "source": "ra2.mix > isourb.mix > crater09.urb",
+          "sha256": "74bd7ab7a252831305c845fd56dfeb8b12cfd6a74995f781588378c0c92b3fa6"
+        },
+        "CRATER10": {
+          "source": "ra2.mix > isourb.mix > crater10.urb",
+          "sha256": "68685161775508e144cd63216200ea9acea515130c0340490c1d56e231aa7ae8"
+        },
+        "CRATER11": {
+          "source": "ra2.mix > isourb.mix > crater11.urb",
+          "sha256": "cb8540b4e910b58faf2912d7d138a43e50fdab0914f3e50b072bc398078e61f5"
+        },
+        "CRATER12": {
+          "source": "ra2.mix > isourb.mix > crater12.urb",
+          "sha256": "c4dab13136401fa382fc42fbc68ac7b02a4890f513ab8fc38b25a04b3ffaa66b"
+        }
+      }
+    },
+    "NEWURBAN": {
+      "palette": "1aa49468a9439a5cff3e5f66fae0678501e9dc3ef7a4d90f23127c38ad6e4676",
+      "shapes": {
+        "CRATER01": {
+          "source": "ra2md.mix > urbann.mix > crater01.ubn",
+          "sha256": "f493122e20d65931b30a9a876091bb26e703866660be413106e0ca52baca1b4e"
+        },
+        "CRATER02": {
+          "source": "ra2md.mix > urbann.mix > crater02.ubn",
+          "sha256": "e38f3d6105dc22506da9716a2ca107d276d572f08854ae172565910d50e7d588"
+        },
+        "CRATER03": {
+          "source": "ra2md.mix > urbann.mix > crater03.ubn",
+          "sha256": "f3ef0751ebfea17fe43134e352d49cfe3a08f8276e1d03a7708ca31173706161"
+        },
+        "CRATER04": {
+          "source": "ra2md.mix > urbann.mix > crater04.ubn",
+          "sha256": "52a2f95d7acea7383a26aa6e9ed22eb6eb9efd8277a4de71aa081b1db72a6189"
+        },
+        "CRATER05": {
+          "source": "ra2md.mix > urbann.mix > crater05.ubn",
+          "sha256": "061f021f44c8881a9665ece806f08aa1859f7f6654ca36f385f2317d52d6ea45"
+        },
+        "CRATER06": {
+          "source": "ra2md.mix > urbann.mix > crater06.ubn",
+          "sha256": "3740eb0d1af0ef7f8373f4f329e87fe0ef996ad49adffd739f2fbc359f5ace47"
+        },
+        "CRATER07": {
+          "source": "ra2md.mix > urbann.mix > crater07.ubn",
+          "sha256": "6d27a2bfc3a5b81307ab6dc4df71f2666aa79ec247ecae3bd1fda57c15a0c064"
+        },
+        "CRATER08": {
+          "source": "ra2md.mix > urbann.mix > crater08.ubn",
+          "sha256": "7420c969f5b64eca637b74a88038a7b1359c79eecce09e9de23def838f6d3b37"
+        },
+        "CRATER09": {
+          "source": "ra2md.mix > urbann.mix > crater09.ubn",
+          "sha256": "cc682c37d43dbe8ac02d1fed342bc772e68fcf83c0b291b4c852680b8f6decec"
+        },
+        "CRATER10": {
+          "source": "ra2md.mix > urbann.mix > crater10.ubn",
+          "sha256": "96b0f4834e7205cb5042fd24f947df89876c8116a5eb4bd48e811a52b816e05c"
+        },
+        "CRATER11": {
+          "source": "ra2md.mix > urbann.mix > crater11.ubn",
+          "sha256": "04f54a006347872bc2a9faa0f64ed5308221842ccb68bf97e9038858b536df76"
+        },
+        "CRATER12": {
+          "source": "ra2md.mix > urbann.mix > crater12.ubn",
+          "sha256": "a1a4007b8286904c22d4c3213df43e59a1a4958839ba6d904afb4db53abaf649"
+        }
+      }
+    },
+    "DESERT": {
+      "palette": "5d6e40fcd11a592a31494c635d93c21796cfe86a2743f0258b1f7d0aff850795",
+      "shapes": {
+        "CRATER01": {
+          "source": "ra2md.mix > desert.mix > crater01.des",
+          "sha256": "e1c5c55ae31c66851b408905270a43df9051de140f2b1c6fd9f472b69281d924"
+        },
+        "CRATER02": {
+          "source": "ra2md.mix > desert.mix > crater02.des",
+          "sha256": "93d898af492bde5d723369730d4317dd5631d66a692744ad3652ab1f0aed3f37"
+        },
+        "CRATER03": {
+          "source": "ra2md.mix > desert.mix > crater03.des",
+          "sha256": "14521629f12f0ea507b22da3091500034408e16cde9cf4f86ed45842118fe3a9"
+        },
+        "CRATER04": {
+          "source": "ra2md.mix > desert.mix > crater04.des",
+          "sha256": "1816743b545bc01b68f732e0a6514a8ada3a63eb0381193d474c8a231821cbc9"
+        },
+        "CRATER05": {
+          "source": "ra2md.mix > desert.mix > crater05.des",
+          "sha256": "89ae918146e639ddd39300748ddf4f477d158a5b3163f29ece8c85900b22795b"
+        },
+        "CRATER06": {
+          "source": "ra2md.mix > desert.mix > crater06.des",
+          "sha256": "3f4226e9dee3a46518061b6dfcad98eb569105237e5980cec63c161335961e57"
+        },
+        "CRATER07": {
+          "source": "ra2md.mix > desert.mix > crater07.des",
+          "sha256": "52d10fd85d8a933c4200174969bac9eaf71ba84577a66f9aff0c5845f23cff38"
+        },
+        "CRATER08": {
+          "source": "ra2md.mix > desert.mix > crater08.des",
+          "sha256": "a75d1fa8b8f441e620fb739f83f71307d625d4d16d09eea516661fa84695f9db"
+        },
+        "CRATER09": {
+          "source": "ra2md.mix > desert.mix > crater09.des",
+          "sha256": "18675eeb60e1929e874d4494fbc5582b2c56cd1787e2c39244711df80a5fffc4"
+        },
+        "CRATER10": {
+          "source": "ra2md.mix > desert.mix > crater10.des",
+          "sha256": "f71bc7f72156aeed2bd031defd5c4944bdee13d7b5e8de7945d71b8422fba0c9"
+        },
+        "CRATER11": {
+          "source": "ra2md.mix > desert.mix > crater11.des",
+          "sha256": "a5a2a761c5ca83d557417a4a51913235b9ba84774204814b7337c655e4baeeea"
+        },
+        "CRATER12": {
+          "source": "ra2md.mix > desert.mix > crater12.des",
+          "sha256": "1cd2c9ca94f788182968212ddd37b3765b6ba22ca7ccb26914713da671062918"
+        }
+      }
+    },
+    "LUNAR": {
+      "palette": "cdcbb615ede0d3e289adb0a16ef2b2b420eecd122de413bcc745a5f94939876a",
+      "shapes": {
+        "CRATER01": {
+          "source": "ra2md.mix > lunar.mix > crater01.lun",
+          "sha256": "b47ccc1ccdf66caab498237c347e8b78bd2643115e33a4dd786e4cb35ef58b7a"
+        },
+        "CRATER02": {
+          "source": "ra2md.mix > lunar.mix > crater02.lun",
+          "sha256": "d64fb27ce893b2b04d4d06dbfa4add6a40efe8ad0a02a05d9edbe0c5fb981ed0"
+        },
+        "CRATER03": {
+          "source": "ra2md.mix > lunar.mix > crater03.lun",
+          "sha256": "b9216304c5326f9a6fe96b243e8a1ea08ad78ce989af6300438bd1d42497b485"
+        },
+        "CRATER04": {
+          "source": "ra2md.mix > lunar.mix > crater04.lun",
+          "sha256": "ddc146a6d08ef6d32da680ce2a3cd811feafe6d9ae7bd38cdd7a23ae84fb08a6"
+        },
+        "CRATER05": {
+          "source": "ra2md.mix > lunar.mix > crater05.lun",
+          "sha256": "d71c3731187acdb1ed3dfc052de6115aed00af9aec7743351a98fb8bba58ad9d"
+        },
+        "CRATER06": {
+          "source": "ra2md.mix > lunar.mix > crater06.lun",
+          "sha256": "45e60f5cd9f5f7442eaad2d4feac2082beb3470a2b9781f8e59e0d9aa028d977"
+        },
+        "CRATER07": {
+          "source": "ra2md.mix > lunar.mix > crater07.lun",
+          "sha256": "ac29fe3d36e54638ff56f58b2beed9349ceb7d47cc2795b2bf905310336e4325"
+        },
+        "CRATER08": {
+          "source": "ra2md.mix > lunar.mix > crater08.lun",
+          "sha256": "cd133fa867a913d69cea77db00fd16031b376b61025f356917379de977d7e7d0"
+        },
+        "CRATER09": {
+          "source": "ra2md.mix > lunar.mix > crater09.lun",
+          "sha256": "475eb78f89fed404c442c8e8246c9a9d5ffd6c380f3e991a26535ededb827496"
+        },
+        "CRATER10": {
+          "source": "ra2md.mix > lunar.mix > crater10.lun",
+          "sha256": "3204797ca63c3791fa434dfe0cac083687f0ecd3c46d611bc060ee2938942424"
+        },
+        "CRATER11": {
+          "source": "ra2md.mix > lunar.mix > crater11.lun",
+          "sha256": "0c88646ee283d53637b36f424607ac5b27a4d25976048c902c7d2cfba1b8e020"
+        },
+        "CRATER12": {
+          "source": "ra2md.mix > lunar.mix > crater12.lun",
+          "sha256": "e6cb209b81633e9ae2eb5cfbbada72381cdfc8643cbe4222fcfa432199e9df10"
+        }
+      }
+    }
+  }
+}

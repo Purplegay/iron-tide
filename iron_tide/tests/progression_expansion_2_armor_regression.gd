@@ -9,7 +9,7 @@ func _ready() -> void:
 	MetaProgress.reset_save();await purchases()
 	for level in 4:
 		await archive(level);await armor_rules(level);await split(level,false);await split(level,true)
-	await rocket_boundaries();await armor_boundaries();await saved_flight();await split_boundaries();await classic_armor()
+	await rocket_boundaries();await armor_boundaries();await saved_flight();await intercept_fast_v3();await split_boundaries();await classic_armor()
 	FileAccess.open(output_dir.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failed":failed},"  "))
 	print("EXPANSION_2_ARMOR_RESULT ",checks.size()," checks, ",failed," failed")
 	get_tree().quit(0 if failed==0 else 1)
@@ -226,13 +226,27 @@ func classic_armor() -> void:
 func saved_flight() -> void:
 	setup_rank(3)
 	var gun:=actor("V3","ally",Vector2(700,1200));var building:=structure(Vector2(1450,1200));var rocket=launch(gun,building)
-	leave_rack(rocket);X.tick(gun,.75)
-	var save:Dictionary=BattleSaves.Snapshot.new().capture(battle);BattleSaves.Snapshot.new().restore(battle,save)
+	var codec=BattleSaves.Snapshot.new()
+	var rack_age: float = rocket.special.flight.elapsed
+	codec.restore(battle,codec.capture(battle))
+	gun=battle.units.filter(func(u):return u.unit_id=="V3")[0]
+	rocket=gun.special.raising_missile_0
+	check(rocket.special.flight.phase=="rack" and rocket.special.flight.elapsed==rack_age,"V3 snapshot preserves the unaccelerated rack state")
+	leave_rack(rocket);Native.fly(rocket,.75);X.tick(gun,.75)
+	var air_position: Vector2 = rocket.position
+	var air_age: float = rocket.special.flight.elapsed
+	var path := output_dir.path_join("v3-flight.snapshot")
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	file.store_var(codec.capture(battle));file.close()
+	file=FileAccess.open(path,FileAccess.READ)
+	var save: Dictionary = file.get_var();file.close()
+	codec.restore(battle,save)
 	for u in battle.units:
 		if u.unit_id=="V3":gun=u
 		elif u.unit_id=="V3ROCKET":rocket=u
 	for b in battle.buildings:if b.position.is_equal_approx(Vector2(1450,1200)):building=b
 	check(rocket.special.flight.source==gun and rocket.special.flight.expansion_archive_target==building and rocket.special.flight.expansion_departed,"snapshot preserves real in-flight owner target and one-time departure")
+	check(codec.error.is_empty() and rocket.position==air_position and rocket.special.flight.elapsed==air_age,"binary restore preserves fast V3 trajectory position and time")
 	check(is_equal_approx(Armor.state(gun).bulkhead_shield.left,2.25) and Armor.state(gun).bulkhead_cd==11.25,"snapshot preserves partly consumed shield and cooldown")
 	for step in 1000:
 		if not AlliedAbilities.alive(rocket):break
@@ -243,6 +257,24 @@ func saved_flight() -> void:
 	Armor.state(gun).bulkhead_shield={"hp":1000.0,"left":3.0};gun.side="enemy"
 	gun.receive_hit(100,"bullet",{},building)
 	check(gun.hp<original_hp,"old-side departure shield cannot absorb immediately after capture before next tick")
+	await finish()
+
+func intercept_fast_v3() -> void:
+	setup_rank(0)
+	var gun := actor("V3","ally",Vector2(700,1200))
+	var target := structure(Vector2(1450,1200))
+	var rocket = launch(gun,target)
+	leave_rack(rocket)
+	var aa := actor("AEGIS","enemy",rocket.position+Vector2(180,0))
+	var step := 1.0 / 15.0
+	for volley in 6:
+		if not AlliedAbilities.alive(rocket):break
+		check(normal_shot(aa,rocket),"real Aegis can launch at the airborne V3")
+		for tick in 20:
+			if not AlliedAbilities.alive(rocket) or missiles(aa).is_empty():break
+			Native.fly(rocket,step)
+			for projectile in missiles(aa):projectile._physics_process(step)
+	check(not AlliedAbilities.alive(rocket) and target.hp==100000,"actual AA projectiles intercept the faster V3 before impact")
 	await finish()
 
 func split_boundaries() -> void:

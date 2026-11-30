@@ -19,16 +19,16 @@ const TRAITS := {
 	"special":{"name":"特种行动","steps":[1,2,3,6,9],"icon":"sight","desc":["特种单位生命 +10%","生命 +15%，目标设施伤害 +20%","生命 +20%，目标设施伤害 +30%，交互加速","破袭补给：命中任务目标或生命低于 35% 的敌人，恢复 5% 生命，冷却 6 秒","连锁终结：对生命低于 35% 目标直击 +40%（4 秒冷却）；击杀敌方单位后刷新终结与破袭治疗冷却"]}
 }
 const ROLES := {
-	"fortify":["E1","GGI","SREF","SCHP","V3","DRED","CLEG","R3TESLA"],
-	"mobile":["E2","MTNK","HTNK","MGTK","APOC","R3APOC","R3REAPER","R3MIRAGE","DLPH","SUB"],
-	"support":["FV","HTK","AEGIS","LCRF","SAPC","SHAD","ENGINEER","SENGINEER","FLAKT"]
+	"fortify":["E1","GGI","SREF","SCHP","V3","DRED","CLEG","R3TESLA","VIRUS","TELE"],
+	"mobile":["E2","MTNK","HTNK","MGTK","APOC","R3APOC","R3REAPER","R3MIRAGE","DLPH","SUB","BRUTE","YTNK"],
+	"support":["FV","HTK","AEGIS","LCRF","SAPC","SHAD","ENGINEER","SENGINEER","FLAKT","YTNK"]
 }
 const SCHOOLS := {
 	"siege_team":["E1","E2","GGI","HTNK","MTNK","SHK","SREF","V3","DRED","BEAG"],
-	"pursuit":["E1","E2","MTNK","HTNK","FV","HTK","DEST","ORCA"],
-	"energy":["SHK","TTNK","SREF","R3MIRAGE","R3TESLA","R3FUTURE"],
-	"artillery":["V3","DRED","SCHP","HTNK","APOC","R3APOC","CARRIER","DEST"],
-	"special":["GHOST","TANY","BORIS","CLEG","IVAN","CIVAN","DESO"]
+	"pursuit":["E1","E2","MTNK","HTNK","FV","HTK","DEST","ORCA","YTNK"],
+	"energy":["SHK","TTNK","SREF","R3MIRAGE","R3TESLA","R3FUTURE","TELE"],
+	"artillery":["V3","DRED","SCHP","HTNK","APOC","R3APOC","CARRIER","DEST","TELE"],
+	"special":["GHOST","TANY","BORIS","CLEG","IVAN","CIVAN","DESO","VIRUS","BRUTE"]
 }
 
 static func initialize(run:Dictionary,opening:Dictionary) -> void:

@@ -23,7 +23,19 @@ class Silhouette extends Node2D:
 var records: Dictionary = {}
 var shown: Dictionary = {}
 var _nodes: Dictionary = {}
+var _hit_images: Dictionary = {}
 var _view := Vector2.INF
+
+static func engineer_cursor_for(building: Building) -> String:
+	if building.under_construction or building.special.get("expedition_protected", false): return ""
+	var civilian := preload("res://scripts/units/civilian_orders.gd")
+	if building.building_id == "CABHUT" and building.special.has("bridge_span") and not building.special.get("bridge_repaired", false):
+		return "repair"
+	if civilian.civilian_garrison(building) and building.side == "neutral":
+		return "repair" if building.hp < building.max_hp else ""
+	if not BattleRequest.friendly(building.side, "ally") and AlliedAbilities.building_capturable(building):
+		return "enter"
+	return ""
 
 func observe(building: Building) -> void:
 	var point := building.global_position
@@ -39,7 +51,8 @@ func observe(building: Building) -> void:
 	if (not BattleRequest.skirmish and BattleRequest.mission_id == "yr_time_shift") or HouseColor.allied_first() or HouseColor.head_games() or HouseColor.hollywood_enemy(building.side):
 		radar = building._col
 	records[point] = {"pose": building.fog_pose(), "radius": building.radius, "color": building._col,
-		"radar": radar, "paint": paint, "skin": skin, "hollywood": hollywood, "depth": building.z_index}
+		"radar": radar, "paint": paint, "skin": skin, "hollywood": hollywood, "depth": building.z_index,
+		"engineer_cursor": engineer_cursor_for(building), "footprint": building.footprint_poly()}
 
 func forget(point: Vector2) -> void:
 	records.erase(point)
@@ -87,6 +100,55 @@ func sync_view() -> void:
 	_view = view
 	for node in _nodes.values(): node.queue_redraw()
 
+## Pick a fog-remembered structure purely from the player's last observed memory.
+func pick_engineer_site(world_p: Vector2) -> Dictionary:
+	var best_point := Vector2.INF
+	var best_row: Dictionary = {}
+	var best_d := INF
+	for point: Vector2 in shown:
+		var row: Dictionary = shown[point]
+		var cursor: String = str(row.get("engineer_cursor", ""))
+		if cursor.is_empty(): continue
+		if not _row_hits(world_p, point, row): continue
+		var d := world_p.distance_squared_to(point)
+		if d < best_d:
+			best_d = d
+			best_point = point
+			best_row = row
+	if best_row.is_empty(): return {}
+	return {"point": best_point, "cursor": str(best_row.engineer_cursor), "radius": float(best_row.radius),
+		"footprint": best_row.get("footprint", PackedVector2Array())}
+
+func _row_hits(world_p: Vector2, point: Vector2, row: Dictionary) -> bool:
+	var fp: PackedVector2Array = row.get("footprint", PackedVector2Array())
+	if fp.size() >= 3 and Geometry2D.is_point_in_polygon(world_p - point, fp):
+		return true
+	var pose: Array = row.get("pose", [])
+	if pose.is_empty():
+		return world_p.distance_to(point) <= float(row.get("radius", 0.0)) + 10.0
+	var local := Iso.dir(world_p - point)
+	for layer: Array in pose:
+		var dest: Rect2 = layer[1]
+		if not dest.has_point(local) or dest.size.x <= 0.0 or dest.size.y <= 0.0: continue
+		var src: Rect2 = layer[2]
+		var path: String = layer[0]
+		var img: Image = _hit_image(path)
+		if img == null: return true
+		var px := src.position + Vector2((local.x - dest.position.x) / dest.size.x * src.size.x,
+			(local.y - dest.position.y) / dest.size.y * src.size.y)
+		var ix := clampi(int(px.x), 0, img.get_width() - 1)
+		var iy := clampi(int(px.y), 0, img.get_height() - 1)
+		if img.get_pixel(ix, iy).a * 255.0 >= 20.0:
+			return true
+	return false
+
+func _hit_image(path: String) -> Image:
+	if _hit_images.has(path): return _hit_images[path]
+	var tex: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path, "Texture2D") else null
+	var img: Image = tex.get_image() if tex != null else null
+	_hit_images[path] = img
+	return img
+
 ## Saves contain only numeric values, colors and allowlisted texture paths.
 static func valid(data) -> bool:
 	if not data is Dictionary or data.size() > 20000: return false
@@ -104,6 +166,11 @@ static func valid(data) -> bool:
 			var path: String = layer[0]
 			if (not path.begins_with("res://assets/ra2/") and not path.begins_with("res://assets/maps/") and not path.begins_with("res://assets/ra3/")) or ".." in path or "\\" in path or not path.ends_with(".png"): return false
 			if not layer[1] is Rect2 or not layer[1].is_finite() or not layer[2] is Rect2 or not layer[2].is_finite() or not valid_color(layer[3]): return false
+		if row.has("engineer_cursor") and (not row.engineer_cursor is String or row.engineer_cursor not in ["", "enter", "repair"]): return false
+		if row.has("footprint"):
+			if not row.footprint is PackedVector2Array or row.footprint.size() > 32: return false
+			for vertex in row.footprint:
+				if not vertex.is_finite(): return false
 	return true
 
 static func valid_color(color) -> bool:

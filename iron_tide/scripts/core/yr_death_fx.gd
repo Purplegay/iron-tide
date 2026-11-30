@@ -1,6 +1,8 @@
 extends Node2D
 ## Original SHP media and rates; ballistic paths are a bounded Godot adaptation.
 const Rules = preload("res://scripts/core/yr_death_rules.gd")
+const Craters = preload("res://scripts/world/building_craters.gd")
+const DEFAULT_BUILDING_BLAST := "S_CLSN58"
 var world
 var art: Dictionary = {}
 var texture: Texture2D
@@ -16,6 +18,7 @@ var playback: Array[int] = []
 static var visual_rng := RandomNumberGenerator.new()
 const IDLE_LIMIT := 64
 var retiring := false
+var sprite_scale := 1.0
 
 func retire() -> void:
 	if retiring: return
@@ -40,9 +43,13 @@ func park() -> void:
 	art = {}
 	playback.clear()
 
-static func play(world, point: Vector2, id: String, flying := false):
+static func play(world, point: Vector2, id: String, flying := false, report := true):
 	var entry: Dictionary = Rules.data().animations.get(id.to_upper(), {})
-	if entry.is_empty() or world == null: return null
+	if entry.is_empty() or not is_instance_valid(world) or not is_instance_valid(world.effects_root): return null
+	var path := "res://assets/ra2/death/" + id.to_upper() + ".png"
+	if not ResourceLoader.exists(path, "Texture2D"): return null
+	var sprite := load(path) as Texture2D
+	if sprite == null: return null
 	var idle = world.get_node_or_null("__IdleDeathEffects")
 	var fx
 	if idle != null and idle.get_child_count() > 0:
@@ -59,7 +66,8 @@ static func play(world, point: Vector2, id: String, flying := false):
 	else:
 		fx = load("res://scripts/core/yr_death_fx.gd").new()
 	fx.world = world; fx.art = entry
-	fx.texture = load("res://assets/ra2/death/" + id.to_upper() + ".png")
+	fx.texture = sprite
+	fx.sprite_scale = 1.0
 	fx.position = point; fx.debris = flying; fx.fps = maxf(1.0, float(entry.fps))
 	var raw: Dictionary = entry.raw
 	var count := int(entry.count)
@@ -89,8 +97,57 @@ static func play(world, point: Vector2, id: String, flying := false):
 	world.effects_root.add_child(fx)
 	fx.add_to_group("yr_death_effects")
 	fx.visible = world.position_visible_to("ally", point)
-	if fx.visible and not flying and not str(entry.sound).is_empty(): Ra2Sfx.play(str(entry.sound), point)
+	if report and fx.visible and not flying and not str(entry.sound).is_empty(): Ra2Sfx.play(str(entry.sound), point)
+	fx.queue_redraw()
 	return fx
+
+static func building_destroyed(building) -> void:
+	var world = building.battle
+	if not is_instance_valid(world): return
+	var row := Rules.type_data(building.building_id)
+	var names := Rules.names(row, "explosion")
+	var special_blast := ""
+	for id in ["GTPOWEXP", "TSTLEXP"]:
+		if names.has(id):
+			names.erase(id)
+			special_blast = id
+			break
+	if names.is_empty(): names.append(DEFAULT_BUILDING_BLAST)
+	var bounds: Rect2 = building.footprint_rect()
+	# The reference scatters the listed explosions over the foundation, not a
+	# single random flash. Lay them out over the actual art footprint here.
+	var tiles: Vector2 = (building.foundation_half() * 2.0 / float(Building.BUILD_GRID)).round()
+	var width := clampi(int(tiles.x), 1, 5)
+	var height := clampi(int(tiles.y), 1, 5)
+	if not str(building.data.get("foundation", "")).contains("x"):
+		width = 1
+		height = 1
+	var played_report := false
+	var can_leave_crater: bool = not (building.data.get("water_bound", false) or Rules.flag(row, "waterbound") or WallArt.is_wall(building.data))
+	for y in height:
+		for x in width:
+			var at: Vector2 = building.global_position + bounds.position + bounds.size * (Vector2(x + 0.5, y + 0.5) / Vector2(width, height))
+			var id := names[visual_rng.randi_range(0, names.size() - 1)]
+			# Use the unique power-plant explosion once, while retaining the common
+			# blast elsewhere on its foundation. Do not leave a small site blank.
+			var central := x == (width >> 1) and y == (height >> 1)
+			if central and not special_blast.is_empty(): id = special_blast
+			var fx = play(world, at, id, false, false)
+			if fx == null:
+				id = DEFAULT_BUILDING_BLAST
+				fx = play(world, at, id, false, false)
+			if fx == null: continue
+			fx.sprite_scale = 1.15
+			fx.lift = clampf(building.radius * 0.24, 5.0, 21.0)
+			if fx.visible and not played_report:
+				var sound := str(fx.art.sound)
+				if sound.is_empty(): sound = str(Rules.data().animations[DEFAULT_BUILDING_BLAST].sound)
+				played_report = Ra2Sfx.play(sound, at)
+			if not can_leave_crater: continue
+			var raw: Dictionary = fx.art.raw
+			if (not special_blast.is_empty() and id == special_blast) or Rules.flag(raw, "crater"):
+				var variant := visual_rng.randi_range(10, 11) if Rules.flag(raw, "forcebigcraters") else visual_rng.randi_range(3, 9)
+				Craters.stamp(world, at, variant)
 
 static func destroyed(actor, point := Vector2.INF) -> bool:
 	var world = actor.battle if actor is Building else actor._battle_world()
@@ -109,7 +166,7 @@ static func destroyed(actor, point := Vector2.INF) -> bool:
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(world): queue_free(); return
-	if world.paused or world.ended: return
+	if world.paused: return # A lethal final blow still finishes its cosmetic animation.
 	age += delta
 	var count := int(art.count)
 	if debris:
@@ -132,4 +189,5 @@ func _draw() -> void:
 	Iso.begin(self)
 	var rect: Dictionary = art.rects[frame]
 	var size := Vector2(float(art.cell[0]), float(art.cell[1]))
-	draw_texture_rect_region(texture, Rect2(-size * 0.5 - Vector2(0, lift), size), Rect2(float(rect.x), float(rect.y), float(rect.w), float(rect.h)))
+	var draw_size := size * sprite_scale
+	draw_texture_rect_region(texture, Rect2(-draw_size * 0.5 - Vector2(0, lift), draw_size), Rect2(float(rect.x), float(rect.y), float(rect.w), float(rect.h)))

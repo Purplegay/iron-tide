@@ -31,14 +31,16 @@ func rebuild(source: Dictionary, size: int) -> void:
 		indices.append(index)
 		mask[int(index)] = 1
 
-func expire(source: Dictionary, size: int, clock: float) -> PackedByteArray:
+func expire(source: Dictionary, size: int, clock: float, expired_out = null) -> PackedByteArray:
 	if not is_same(source, table) or source != shadow or mask.size() != size:
 		rebuild(source, size)
 	if legacy_keys:
 		mask.fill(0)
 		preload("res://scripts/world/battle_call_counters.gd").iterations(41, source.size())
 		for index in source.keys():
-			if clock >= float(source[index]): source.erase(index)
+			if clock >= float(source[index]):
+				source.erase(index)
+				if expired_out != null: expired_out.append(index)
 			else: mask[int(index)] = 1
 		shadow = source.duplicate()
 		return mask.duplicate()
@@ -52,6 +54,7 @@ func expire(source: Dictionary, size: int, clock: float) -> PackedByteArray:
 				source.erase(index)
 				shadow.erase(index)
 				mask[int(index)] = 0
+				if expired_out != null: expired_out.append(index)
 		deadlines.erase(deadline)
 	preload("res://scripts/world/battle_call_counters.gd").iterations(41, visited)
 	return mask.duplicate()

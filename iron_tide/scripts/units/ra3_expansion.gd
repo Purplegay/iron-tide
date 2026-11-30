@@ -175,7 +175,9 @@ static func shoot(actor, target) -> void:
 	var point: Vector2=target.position
 	if actor.unit_id==FUTURE:
 		preload("res://scripts/units/ra3_future_state.gd").fired(actor)
-		make_shot(actor,target,point,"neutron")
+		var shot := make_shot(actor,target,point,"neutron")
+		if actor.veteran_level >= 3:
+			preload("res://scripts/core/elite_cannon_fx.gd").heroic_mount(actor, shot.global_position, Iso.dir(Vector2.from_angle(actor.turret_angle)), int(actor.special.ra3_barrel) % 2)
 		Ra2Sfx.play("RA3_EXP_ALL_FutureTank_Weapon1FireMS",actor.position)
 	else:
 		preload("res://scripts/units/ra3_gunship_mounts.gd").fire_direct(actor,target)

@@ -11,6 +11,7 @@ func allowed(_mode: String, country: String, id: String) -> bool:
 
 func exercise_mode(mode: String) -> void:
 	for index in COUNTRIES.size():
+		MetaProgress.academy.get_or_add("hero_builds", {}).clear()
 		var country: String = COUNTRIES[index]
 		var enemy: String = COUNTRIES[(index + 1) % COUNTRIES.size()]
 		BattleRequest.configure_skirmish(mode, {"map_size": 5000, "starting_funds": 20000,

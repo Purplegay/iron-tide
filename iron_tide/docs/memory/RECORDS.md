@@ -252,6 +252,10 @@
 - [框选后持续卡顿排查](SESSION_2026-11-23_SELECTION_CURSOR.md)
 - [车辆界面概念稿](SESSION_2026-11-23_VEHICLE_HUD_CONCEPT.md)
 
+**2026-11-30**
+
+- [战场血条对齐红警3三段色与护盾去汉字显示](SESSION_2026-11-30_RA3_HP_BAR_NO_SHIELD_HANZI.md)
+
 ## 性能测量与渲染
 
 [主题摘要](PERFORMANCE.md)

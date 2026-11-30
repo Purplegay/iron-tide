@@ -24,23 +24,23 @@ func display_case(rank:int) -> void:
 	var shield:float=mirrors[1].hp
 	check(battle.request_ability(index)==1,"real second W grants displayed shield")
 	hud._refresh_selection_live(false)
-	var expected:="护盾 %s / %s"%[HpBar.shield_number(shield),HpBar.shield_number(shield)]
-	check(hud.sel_shield_label.visible and hud.sel_shield_label.text==expected,"HUD displays actual transferred shield without unrelated tank cap")
-	check(is_equal_approx(unit.shield_readout_amount(),shield) and HpBar.readout("ally",unit.hp,unit.max_hp,unit.shield_readout_amount()).ends_with("盾 "+HpBar.shield_number(shield)),"world HP readout includes mirror shield")
+	var expected:="%s / %s"%[HpBar.shield_number(shield),HpBar.shield_number(shield)]
+	check(hud.sel_shield_label.visible and hud.sel_shield_label.text==expected,"HUD displays actual transferred shield without unrelated tank cap or Chinese prefix")
+	check(is_equal_approx(unit.shield_readout_amount(),shield) and HpBar.readout("ally",unit.hp,unit.max_hp,unit.shield_readout_amount())=="%s/%s"%[HpBar.shield_number(unit.hp),HpBar.shield_number(unit.max_hp)],"world HP readout omits shield text while shield bar uses real shield amount")
 	hud._toggle_unit_menu();hud._refresh_selection_live(false)
 	check(hud.sel_shield_label.visible and hud._compact_vitals.is_ancestor_of(hud.sel_shield_label),"compact menu keeps shield number")
 	unit.receive_hit(1,"bullet");hud._refresh_selection_live(false)
 	var remaining:float=R.state(unit).mirror_shield.hp
-	check(remaining<shield and is_equal_approx(unit.shield_readout_amount(),remaining) and hud.sel_shield_label.text=="护盾 %s / %s"%[HpBar.shield_number(remaining),HpBar.shield_number(shield)],"damage updates world and compact HUD from same remaining shield")
+	check(remaining<shield and is_equal_approx(unit.shield_readout_amount(),remaining) and hud.sel_shield_label.text=="%s / %s"%[HpBar.shield_number(remaining),HpBar.shield_number(shield)],"damage updates world and compact HUD from same remaining shield")
 	var codec=BattleSaves.Snapshot.new();codec.restore(battle,codec.capture(battle))
 	for candidate in battle.units:
 		if candidate.special.get("mirror_test_owner",false):unit=candidate;break
 	battle.select_unit(unit,false);battle._emit_selection();hud._refresh_selection_live(false)
-	check(codec.error.is_empty() and is_equal_approx(unit.shield_readout_amount(),remaining) and hud.sel_shield_label.text=="护盾 %s / %s"%[HpBar.shield_number(remaining),HpBar.shield_number(shield)],"restored shield display retains damage and original cap")
+	check(codec.error.is_empty() and is_equal_approx(unit.shield_readout_amount(),remaining) and hud.sel_shield_label.text=="%s / %s"%[HpBar.shield_number(remaining),HpBar.shield_number(shield)],"restored shield display retains damage and original cap")
 	Mirror.absorb(unit,remaining+1);hud._refresh_selection_live(false)
 	check(not hud.sel_shield_label.visible and unit.shield_readout_amount()==0,"broken shield disappears from both readouts")
 	R.state(unit).mirror_shield={"hp":.1,"maximum":shield,"left":.1};hud._refresh_selection_live(false)
-	check(hud.sel_shield_label.text.begins_with("护盾 1 /"),"positive fractional shield never displays zero")
+	check(hud.sel_shield_label.text.begins_with("1 /"),"positive fractional shield never displays zero")
 	Mirror.tick(unit,.1);hud._refresh_selection_live(false)
 	check(not hud.sel_shield_label.visible and unit.shield_readout_amount()==0,"expiry hides shield values")
 	check(HpBar.readout("enemy",100,100,shield).is_empty(),"enemy shield numbers remain hidden")
@@ -48,5 +48,5 @@ func display_case(rank:int) -> void:
 	tank.special.academy_hero="MTNK"
 	tank.special.hero_stationary_shield={"hp":20.0,"left":8.0}
 	battle.select_unit(tank,false);battle._emit_selection();hud._refresh_selection_live(false)
-	check(hud.sel_shield_label.visible and hud.sel_shield_label.text=="护盾 20 / "+HpBar.shield_number(tank.max_hp*.5) and tank.shield_readout_amount()==20,"existing tank shield retains number and half-health cap")
+	check(hud.sel_shield_label.visible and hud.sel_shield_label.text=="20 / "+HpBar.shield_number(tank.max_hp*.5) and tank.shield_readout_amount()==20,"existing tank shield retains number and half-health cap")
 	await finish()

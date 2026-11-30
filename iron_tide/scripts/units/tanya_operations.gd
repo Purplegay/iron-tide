@@ -24,7 +24,10 @@ static func concealed(unit,observer:String) -> bool:
 	var world=R.world(unit)
 	if detects(world,observer,unit):return false
 	for detector in unit.get_tree().get_nodes_in_group("disguise_detectors"):
-		if detector.side!=observer or not AlliedAbilities.alive(detector) or detector.embarked_in!=null or not world.is_ancestor_of(detector):continue
+		if detector.side!=observer or not AlliedAbilities.alive(detector) or not world.is_ancestor_of(detector):continue
+		if detector is Building:
+			if not detector.is_operational():continue
+		elif detector.embarked_in!=null:continue
 		if detector.position.distance_to(unit.position)<=detector.sight and clear_line(world,detector,unit):return false
 	return true
 

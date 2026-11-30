@@ -12,7 +12,7 @@ const Airport = preload("res://scripts/buildings/airport_dock.gd")
 static var _offsets: Array[Vector2] = []
 
 static func supported(building) -> bool:
-	return building.is_refinery() or building.building_id in ["GAYARD", "NAYARD"] or \
+	return building.is_refinery() or building.building_id in ["GAYARD", "NAYARD", "YAYARD"] or \
 		(PORTS.has(building.building_id) and RA2Art.frame_size(building._ra2) == PORTS[building.building_id].size)
 
 static func direction(building) -> Vector2:

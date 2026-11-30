@@ -31,17 +31,26 @@ const UNIT_TYPES := {
 static func state(unit) -> Dictionary:
 	return unit.special.get_or_add(KEY,{"side":unit.side})
 
-static func eligible(unit) -> bool:
+static func eligible(unit, live_checked := false) -> bool:
+	var has_key: bool = unit.special.has(KEY)
+	var has_passive: bool = not unit.passive.is_empty()
 	# Non-player actors cannot own unit talents. Keep live cards and saved effects.
-	if unit.side != "ally" and unit.passive.is_empty() and not unit.special.has(KEY): return false
+	if unit.side != "ally" and not has_passive and not has_key: return false
 	var id: String = unit.unit_id
-	if id in ["ORCA","BEAG"] and Aircraft.eligible(unit):return true
+	if (id == "ORCA" or id == "BEAG") and Aircraft.eligible(unit):return true
 	if id=="DRED" and Dread.enabled(unit):return true
-	if not unit.special.has(KEY) and not UNIT_TYPES.has(id):return false
-	if not R.active(unit):return false
+	if not has_key and not UNIT_TYPES.has(id):return false
+	# Only the immediate caller in generation one supplies this proof.
+	# Timed summons retain their original exclusion; other callers resolve live state.
+	if live_checked:
+		if unit.special.has("expansion_temporary"):return false
+	elif not R.active(unit):return false
 	# Saved effects and the two type-independent cards retain the full tick path.
 	# Only dispatch is narrowed; card ranks, ownership and status remain live.
-	if unit.special.has(KEY) or unit.passive.get("id") in ["ps_mirage_gap","ps_module_shell"]:return true
+	if has_key:return true
+	if has_passive:
+		var pid = unit.passive.get("id")
+		if pid == "ps_mirage_gap" or pid == "ps_module_shell":return true
 	match id:
 		"GHOST","TANY","BORIS":return Infiltration.eligible(unit)
 		"SCHP":return Calibration.equipped(unit) or Air.eligible(unit)
@@ -58,9 +67,9 @@ static func eligible(unit) -> bool:
 		"E1":return R.talent_rank(unit,"position_rotation")>=0
 	return false
 
-static func tick(unit,dt:float) -> void:
-	if not eligible(unit):return
-	var s:=state(unit)
+static func tick(unit,dt:float, live_checked := false) -> void:
+	if not eligible(unit,live_checked):return
+	var s: Dictionary = _tick_state(unit)
 	var was_boosted:=s.has("breather_left")
 	if s.get("side",unit.side)!=unit.side:
 		unit.special.erase(KEY)
@@ -79,8 +88,7 @@ static func tick(unit,dt:float) -> void:
 	Infiltration.tick(unit,dt)
 	Air.tick(unit,dt)
 	Tractor.tick(unit,dt)
-	for key in ["observer_left","breather_left","module_cd","rotation_cd"]:R.timer(s,key,dt)
-	if s.has("module_cd") and s.module_cd<=.000001:s.erase("module_cd")
+	_tick_core_timers(s,dt)
 	if was_boosted and not s.has("breather_left"):unit._recompute_bonuses()
 	if unit._moving() or unit.embarked_in!=null:s.erase("observer_left")
 	if s.has("module_shield"):
@@ -218,9 +226,12 @@ static func can_attack(unit) -> bool:
 	return not R.active(unit) or float(unit.special.get(KEY,EMPTY).get("breather_left",0))<=0.0
 
 static func speed(unit) -> float:
-	if not unit.special.has(KEY):return 1.0
+	var s = unit.special.get(KEY)
+	return speed_from_state(unit, s) if s is Dictionary else 1.0
+
+# The caller has just resolved this actor's live state; do not fetch it again.
+static func speed_from_state(unit, s: Dictionary) -> float:
 	if not R.active(unit):return 1.0
-	var s:Dictionary=unit.special.get(KEY,EMPTY)
 	var factor := 1.0 + float(s.get("breather_speed", 0)) if float(s.get("breather_left", 0)) > 0 else 1.0
 	if unit.unit_id == "DRON" and s.has("pounce_left"):
 		factor *= Drone.speed(unit)
@@ -238,27 +249,30 @@ static func sight(unit) -> float:
 	var s:Dictionary=unit.special.get(KEY,EMPTY)
 	return Air.sight(unit)+(float(s.get("observer_cells",0))*R.CELL if float(s.get("observer_left",0))>0 and not unit._moving() else 0.0)
 
+const CORE_ENTRY_SPECS := [["observer_left","观察哨线"],["breather_left","战线换气 · 停火加速"],["module_cd","模块封装冷却"],["rotation_cd","阵地轮值冷却"]]
+
 static func entries(unit) -> Array:
 	if not unit.special.has(KEY):return []
-	var s:Dictionary=unit.special.get(KEY,EMPTY)
+	var s:Dictionary=unit.special[KEY]
+	var uid: String = unit.unit_id
 	var out:Array=[]
-	out.append_array(Tractor.entries(unit))
+	if s.has(Tractor.ARM): out.append_array(Tractor.entries(unit))
 	out.append_array(Ground.entries(unit))
-	out.append_array(Soviet.entries(unit))
+	if uid == "SHK" or uid == "HTK": out.append_array(Soviet.entries(unit))
 	out.append_array(Drone.entries(unit))
 	out.append_array(Infantry.entries(unit))
 	out.append_array(Armor.entries(unit))
 	out.append_array(Naval.entries(unit))
 	out.append_array(NavalFire.entries(unit))
 	out.append_array(Submarine.entries(unit))
-	out.append_array(Calibration.entries(unit))
+	if s.has("calibration_cd"): out.append_array(Calibration.entries(unit))
 	out.append_array(Convoy.entries(unit))
 	out.append_array(Infiltration.entries(unit))
-	out.append_array(Aircraft.entries(unit))
+	if uid == "ORCA" or uid == "BEAG": out.append_array(Aircraft.entries(unit))
 	out.append_array(Dread.entries(unit))
-	out.append_array(Air.entries(unit))
+	if Air.AIR_UNITS.has(uid): out.append_array(Air.entries(unit))
 	const V=preload("res://scripts/units/expansion_visual.gd")
-	for spec in [["observer_left","观察哨线"],["breather_left","战线换气 · 停火加速"],["module_cd","模块封装冷却"],["rotation_cd","阵地轮值冷却"]]:
+	for spec in CORE_ENTRY_SPECS:
 		if float(s.get(spec[0],0))>0:out.append(V.row(spec[1],s[spec[0]],false,spec[0]))
 	if int(s.get("rotation_charges",0))>0:
 		var item:=V.row("阵地轮值",0,false,"reload");item.stacks=s.rotation_charges;item.limit=P.count("mechanic/core_v2","rotation_count");out.append(item)
@@ -284,3 +298,17 @@ static func draw(unit) -> void:
 	if int(s.get("rotation_charges",0))>0:
 		for i in P.count("mechanic/core_v2","rotation_count"):
 			unit.draw_circle(Vector2(-7+i*7,-unit.radius-8-unit._visual_lift()),2.0,Color.GOLD if i<int(s.rotation_charges) else Color.DIM_GRAY)
+
+const CORE_TIMERS := ["observer_left", "breather_left", "module_cd", "rotation_cd"]
+
+static func _tick_core_timers(s: Dictionary, dt: float) -> void:
+	for key: String in CORE_TIMERS:
+		if not s.has(key): continue
+		var left := maxf(0.0, float(s[key]) - dt)
+		s[key] = left
+		if left <= 0.0 or (key == "module_cd" and left <= .000001): s.erase(key)
+
+# The default dictionary is only needed at first entry, not for every tick.
+static func _tick_state(unit) -> Dictionary:
+	var existing = unit.special.get(KEY)
+	return existing if existing != null else state(unit)

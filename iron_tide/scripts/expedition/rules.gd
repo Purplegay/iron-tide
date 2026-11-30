@@ -54,12 +54,17 @@ static func has_training_permit(id:String,side:String) -> bool:
 	return side=="ally" and id in context().get("training_permits",[]) and active()
 
 static func sync_training_permits(building) -> void:
-	var counterpart:String={"GAPILE":"NAHAND","NAHAND":"GAPILE","GAWEAP":"NAWEAP","NAWEAP":"GAWEAP"}.get(building.building_id,"")
-	if counterpart.is_empty():return
-	for id:String in context().get("training_permits",[]):
-		if GameData.get_unit(id).get("built_at","")!=counterpart:continue
-		if has_training_permit(id,building.side):
-			if id not in building.buildable:building.buildable.append(id)
+	var sources: Array = {
+		"GAPILE": ["NAHAND", "YABRCK"],
+		"NAHAND": ["GAPILE", "YABRCK"],
+		"GAWEAP": ["NAWEAP", "YAWEAP"],
+		"NAWEAP": ["GAWEAP", "YAWEAP"],
+	}.get(building.building_id, [])
+	if sources.is_empty(): return
+	for id: String in context().get("training_permits", []):
+		if GameData.get_unit(id).get("built_at", "") not in sources: continue
+		if has_training_permit(id, building.side):
+			if id not in building.buildable: building.buildable.append(id)
 		else:
 			building.buildable.erase(id)
 

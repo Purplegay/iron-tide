@@ -54,6 +54,18 @@ func check_catalog_and_shop() -> void:
 	var original_buffs:Dictionary=next.buffs.duplicate(true)
 	var original_profile:Dictionary=next.frozen.duplicate(true)
 	for id:String in Relics.ITEMS:
+		var spec:Dictionary=Relics.ITEMS[id]
+		var grade:String=Relics.grade(id)
+		check(spec.has("rarity") and Relics.COLORS.has(grade) and Relics.DROP_WEIGHTS.has(grade),"explicit valid rarity "+id)
+		check(Market.title({"kind":"relic","id":id}).begins_with(grade+" · ") and Relics.description(id).contains(grade+"藏品 · "),"consistent title and description rarity "+id)
+		if spec.family=="究极构筑":check(grade=="传说","ultimate relic is legendary "+id)
+		var expected_weight:float=float(Relics.DROP_WEIGHTS[grade])
+		check(is_equal_approx(Relics.drop_weight(id),expected_weight),"rarity drop weight "+id)
+		if grade!="典藏":check(is_equal_approx(Market.draw_weight({"kind":"relic","id":id}),expected_weight),"market draw weight matches rarity "+id)
+	check(Relics.drop_weight("field_manual")>Relics.drop_weight("bargain_map") and Relics.drop_weight("bargain_map")>Relics.drop_weight("rhino_drum") and Relics.drop_weight("rhino_drum")>Relics.drop_weight("choice_compass") and Relics.drop_weight("choice_compass")>Relics.drop_weight("silent_radio") and is_equal_approx(Relics.drop_weight("chrono_decree"),0.0),"strict monotonic drop weight gradient across rarities")
+	for pair in [["field_manual","普通"],["bargain_map","优质"],["field_procurement","优质"],["rhino_drum","稀有"],["shield_capacitor","稀有"],["choice_compass","史诗"],["formation_warrant","史诗"],["joint_roster","史诗"],["red_alert_warrant","史诗"],["bridge_station","史诗"],["field_dispatch","史诗"],["silent_radio","传说"],["chrono_anchor","传说"],["bastion_heart","传说"],["chrono_decree","典藏"]]:
+		check(Relics.grade(pair[0])==pair[1],"rebalanced rarity "+pair[0]+"="+pair[1])
+	for id:String in Relics.ITEMS:
 		check(not Market.title({"kind":"relic","id":id}).is_empty() and Market.description({"kind":"relic","id":id}).length()>40,"clear title and description "+id)
 		next.shop=[{"kind":"relic","id":id,"price":Relics.ITEMS[id].price,"sold":false,"locked":false}]
 		var before:int=next.supplies

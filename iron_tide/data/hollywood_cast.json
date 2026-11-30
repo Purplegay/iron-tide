@@ -828,7 +828,8 @@
     "movement_zone": "Crusher",
     "crushable": false,
     "turret": true,
-    "rot_units": 5
+    "rot_units": 5,
+    "crusher": true
    },
    "voice": {
     "select": "SlaveMinerSelect",
@@ -1095,7 +1096,7 @@
    "move": {
     "speed_units": 4,
     "movement_zone": "Infantry",
-    "crushable": false
+    "crushable": true
    },
    "voice": {
     "select": "EngYuriSelect",
@@ -1406,7 +1407,7 @@
    "move": {
     "speed_units": 4,
     "movement_zone": "Infantry",
-    "crushable": false
+    "crushable": true
    },
    "voice": {
     "select": "YuriCloneSelect",
@@ -1443,7 +1444,8 @@
     "projectile_speed": 0,
     "report": "YuriDeploy",
     "ra2_aa": false
-   }
+   },
+   "detect_disguise": true
   }
  },
  "buildings": {

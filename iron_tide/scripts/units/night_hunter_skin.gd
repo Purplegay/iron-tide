@@ -266,14 +266,17 @@ func hits(actor,world_point:Vector2) -> bool:
 		if _opaque(body_key,body_rect,region,local):return true
 	return has_gun and _opaque(GUN_KEY,gun_rect,gun_source,local)
 
-func muzzle(actor) -> Vector2:
-	var deployed:bool=actor.is_deployed()
-	var angle:float=actor.turret_angle if deployed else actor.hull_angle
+func muzzle_axis(actor) -> Vector2:
+	var angle:float=actor.turret_angle if actor.is_deployed() else actor.hull_angle
 	var facing:=posmod(roundi((angle-Iso.eff_angle())/TAU*32),32)
 	var yaw:=facing*TAU/32
+	return Vector2(cos(yaw),sin(yaw)*.5)
+
+func muzzle(actor) -> Vector2:
+	var deployed:bool=actor.is_deployed()
 	var forward:=38.0 if deployed else 28.0
 	var height:=9.0 if deployed else 11.0
-	var offset:=Vector2(cos(yaw)*forward,sin(yaw)*forward*.5-height*sqrt(.75))*1.2*visual_scale(actor)
+	var offset:=(muzzle_axis(actor)*forward+Vector2.UP*height*sqrt(.75))*1.2*visual_scale(actor)
 	offset.y-=actor._visual_lift()
 	return actor.global_position+RA2Art.art_dir(offset)
 

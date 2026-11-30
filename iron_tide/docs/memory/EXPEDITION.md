@@ -47,4 +47,6 @@ v0.31.30 远征永久研究增加可研究红点。主菜单和驻防的「远�
 
 坚守目标随建造场→基地车→建造场转移，真正死亡仍失败；任务状态在小地图显示。原文同时保留HUD折叠偏好、基地拥堵修复和目标转移测试。
 
+v0.35（2026-11-30）修复路线卡「战场情报」绿色敌军预览（`scripts/expedition/research.gd`、`scripts/expedition/campaign.gd`）：`GreenModel` 补全独立炮塔叠加（`art.turret` + `draw_offset`，保留原生 `src` 以命中 2× VXL/SHP 细节页），统一前右 3/4 朝向并按车体+炮塔合并可见包围盒居中适配；单位名称+数量改用单行不折行居中标签（不再将 `犀牛坦克 ×8` 折成两行），波次单位容器改用 `HFlowContainer`，Lv.10 并列两栏加 `SIZE_EXPAND_FILL`；新增 `Campaign.preview_wave_units` 让 `defend` 任务的绿模型预览与黑匣子情报对齐 `defense_wave`；Lv.9 精英路线在受战术强化兵种的绿模型上直接标注金框「精英」角标并展示精英战术摘要，移除误拼的「黑匣子情报」文案。Godot 4.7.2 无头隔离存档通过 `expedition_pool_research` 204/204、`expedition_defense_regression` 35/35、`expedition_income_regression` 55/55（`expedition_field_missions_regression` 黑匣子项通过，另有 1 项与本次无关的既有 `outpost starts offline` 失败）；实机窗口视觉观感待实玩确认。
+
 UI观感、移动手感、自然游玩经济与构筑平衡仍需用户确认；脚本推进30关不是自然通关。

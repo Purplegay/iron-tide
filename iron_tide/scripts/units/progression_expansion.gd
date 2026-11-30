@@ -10,20 +10,33 @@ const Contracts=preload("res://scripts/rules/expansion_contracts.gd")
 const Visual=preload("res://scripts/units/expansion_visual.gd")
 const Mirror=preload("res://scripts/units/mirror_fork.gd")
 const Second=preload("res://scripts/units/progression_expansion_2.gd")
+const IdleTick=preload("res://scripts/units/unit_expansion_idle.gd")
+const EXP1_UNITS := {
+	"E1": true, "MTNK": true, "HTNK": true, "MGTK": true, "TTNK": true,
+	"V3": true, "HTK": true, "DLPH": true, "CARRIER": true, "BEAG": true, "DEST": true,
+}
 
-static func tick(unit: Unit,dt:float) -> bool:
-	if not BattleRequest.extensions_enabled() or not AlliedAbilities.alive(unit) or unit.special.has("hero_wreck"):return false
-	Second.tick(unit,dt)
-	if R.temporary(unit):
+static func tick(unit: Unit,dt:float,live_checked := false) -> bool:
+	if not BattleRequest.extensions_enabled():return false
+	if live_checked:
+		if unit._dead:return false
+	elif not AlliedAbilities.alive(unit):return false
+	var spec: Dictionary = unit.special
+	if spec.has("hero_wreck"):return false
+	var has_passive: bool = not unit.passive.is_empty()
+	if unit.side == "ally" or has_passive or spec.has(Second.KEY):
+		Second.tick(unit,dt,true)
+	if spec.has("expansion_temporary"):
 		if Heroes.temporary_tick(unit,dt):return true
 		if Cards.mine_tick(unit,dt):return true
-	if not unit.special.has(R.KEY) and unit.unit_id not in ["E1","MTNK","HTNK","MGTK","TTNK","V3","HTK","DLPH","CARRIER","BEAG","DEST"] and not GameData.get_skill(unit.passive.get("id","")).get("expansion",false):return false
-	var previous_arcs := int(unit.special.get(R.KEY,EMPTY_STATE).get("arc_count",0))
-	var idle := preload("res://scripts/units/unit_expansion_idle.gd").try_tick(unit,dt)
+	var existing = spec.get(R.KEY)
+	if existing == null and not EXP1_UNITS.has(unit.unit_id) and (not has_passive or not GameData.get_skill(unit.passive.get("id","")).get("expansion",false)):return false
+	var previous_arcs := int(existing.get("arc_count",0)) if existing != null else 0
+	var idle := IdleTick.try_tick_with_state(unit,dt,existing)
 	if not idle:
 		Cards.tick(unit,dt);Talents.tick(unit,dt)
 		if Heroes.tick(unit,dt):return true
-	unit._recompute_bonuses()
+		unit._recompute_bonuses()
 	# Idle bookkeeping has no animated overlay; normal movement, turning,
 	# damage, selection and weapon animations keep their own redraw requests.
 	# The fallback low-health smoke still needs its original continuous refresh.
@@ -162,7 +175,8 @@ static func speed(unit: Unit) -> float:
 	if s.has("afterburn"):multiplier*=1.0+s.afterburn.speed
 	if s.has("dive_boost"):multiplier*=1.0+R.talent(unit,"dive_momentum","speed")
 	# Without live second-generation state, its speed factor is exactly one.
-	return multiplier*Second.speed(unit) if unit.special.has(Second.KEY) else multiplier
+	var state_v2 = unit.special.get(Second.KEY)
+	return multiplier * Second.speed_from_state(unit, state_v2) if state_v2 is Dictionary else multiplier
 
 static func info(unit,ab) -> Dictionary:
 	var s:=R.state(unit)

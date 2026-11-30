@@ -230,7 +230,7 @@ static func choose_from(pool:Array,random:RandomNumberGenerator) -> Dictionary:
 	return pool[draw_index(pool,random)].duplicate(true)
 
 static func draw_weight(item:Dictionary) -> float:
-	if item.kind=="relic":return maxf(0.01,float(Relics.ITEMS.get(item.id,{}).get("drop_weight",1.0)))
+	if item.kind=="relic":return maxf(0.01,Relics.drop_weight(item.id))
 	if item.kind in ["unit","special_unit","reinforce"] and str(item.id).begins_with("R3"):return RA3_RECRUIT_WEIGHT
 	return 1.0
 

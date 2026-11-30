@@ -10,6 +10,7 @@ static func sync(actor) -> void:
 	var active: bool = is_instance_valid(owner) and not owner.is_queued_for_deletion() \
 		and not owner._dead and owner.special.get("temporal_target") == actor and not actor._dead
 	var c4: bool = actor is Building and not actor._dead and float(actor.special.get("c4_left", 0.0)) > 0.0
+	var airstrike: bool = actor is Building and not actor._dead and actor.special.has("airstrike_mark")
 	var state: Dictionary = actor.get_meta(STATE, {})
 	var split:bool=active and owner.special.get("temporal_skin")=="time_fracture"
 	if not split and actor.has_meta("time_fracture"):
@@ -19,7 +20,7 @@ static func sync(actor) -> void:
 			actor.remove_child(clock)
 			clock.queue_free()
 		actor.queue_redraw()
-	if not active and not c4:
+	if not active and not c4 and not airstrike:
 		if not state.is_empty():
 			if actor.material == state.effect:
 				actor.material = state.original
@@ -58,6 +59,7 @@ static func sync(actor) -> void:
 		clock.queue_redraw()
 		actor.set_meta("time_fracture",progress)
 		actor.queue_redraw()
+	state.effect.set_shader_parameter("airstrike_high_red", airstrike)
 	state.effect.set_shader_parameter("fracture_ink",split)
 	state.effect.set_shader_parameter("temporal_active", active)
 	state.effect.set_shader_parameter("temporal_progress", progress)

@@ -109,18 +109,35 @@ func set_bridge_damage(flags: Dictionary, broken: Array) -> void:
 	broken_bridge_decks = broken
 	_native_base.clear()
 
+const _NATIVE_MAPS = preload("res://scripts/world/native_maps.gd")
+const _NATIVE_CELL := 55.0
+var _native_query_side: int = 0
+var _native_query_mask: PackedByteArray = PackedByteArray()
+
 func native_flags(point: Vector2) -> int:
-	var native_cell := Vector2i((point / preload("res://scripts/world/native_maps.gd").CELL).floor())
-	if time_shift_area.has_area() and not preload("res://scripts/world/time_shift.gd").region(native_cell,time_shift_area):return 0
-	if bridge_flags.has(native_cell): return int(bridge_flags[native_cell])
+	var cx := floori(point.x / _NATIVE_CELL)
+	var cy := floori(point.y / _NATIVE_CELL)
+	if time_shift_area.has_area() and not preload("res://scripts/world/time_shift.gd").region(Vector2i(cx, cy), time_shift_area): return 0
+	if not bridge_flags.is_empty():
+		var bf = bridge_flags.get(Vector2i(cx, cy))
+		if bf != null: return int(bf)
 	# Keep the immutable map's shared row, not a cached walkability answer.
 	# Damage/repair overrides above and the row's mask are read on every query.
+	if _native_query_id != native_map_id or _native_query_side <= 0:
+		_native_query_row = _NATIVE_MAPS.data(native_map_id)
+		_native_query_id = native_map_id
+		_native_query_side = int(_native_query_row.get("side", 0))
+		_native_query_mask = _native_query_row.get("mask", PackedByteArray())
+	var side := _native_query_side
+	if cx < 0 or cy < 0 or cx >= side or cy >= side: return 0
+	return _native_query_mask[cy * side + cx]
+
+# Shared authored map row only; occupants and damage stay live.
+func native_terrain_row() -> Dictionary:
 	if _native_query_id != native_map_id or _native_query_row.is_empty():
 		_native_query_row = preload("res://scripts/world/native_maps.gd").data(native_map_id)
 		_native_query_id = native_map_id
-	var side := int(_native_query_row.side)
-	if native_cell.x < 0 or native_cell.y < 0 or native_cell.x >= side or native_cell.y >= side:return 0
-	return _native_query_row.mask[native_cell.y * side + native_cell.x]
+	return _native_query_row
 
 # One shared snapshot detects direct grid edits as well as ordinary rebuilds.
 var _passage_cost := PackedFloat32Array()
@@ -806,7 +823,7 @@ func find_path(from: Vector2, to: Vector2, water_mode: bool = false, max_expand:
 	# A clear segment is already the result of path smoothing. Test against the
 	# request's padded grid so deployed units and diagonal corners still block it.
 	var destination:=to if _cell_of(to)==gc else Vector2(gc.x+0.5,gc.y+0.5)*cell
-	if max_expand>=6000 and line_walkable(from,destination,grid):
+	if max_expand>=6000 and line_walkable(from,destination,grid,not water_mode):
 		out.append(destination)
 		return out
 	var reuse := max_expand == 6000 and temporary_blockers.is_empty()
@@ -833,18 +850,22 @@ func find_path(from: Vector2, to: Vector2, water_mode: bool = false, max_expand:
 		var solver: AStarGrid2D = _native_maps[domain]
 		native_path = solver.get_point_path(sc, gc)
 		if not native_path.is_empty(): stats_map_paths += 1
+	if not native_path.is_empty() and not water_mode and not native_map_id.is_empty() and _path_crosses_cliff_seam(native_path):
+		native_path = PackedVector2Array()
 	if not native_path.is_empty():
 		out=native_path
 		out[0]=from
 		out[-1]=destination
 	else:
-		out=_bounded_grid_path(from,to,sc,gc,grid,max_expand,not temporary_blockers.is_empty())
+		out=_bounded_grid_path(from,to,sc,gc,grid,max_expand,not temporary_blockers.is_empty(),not water_mode)
 		if out.size()<2:return out
 		complete=out[-1].is_equal_approx(destination)
-	var route := _smooth_path(out, grid)
+	var route_proof := [true] if reuse and complete else []
+	var route := _smooth_path(out, grid, route_proof, not water_mode)
 	if reuse and complete and route.size() >= 3 and route.size() <= MAX_CORRIDOR_POINTS:
-		for i in range(1,route.size()):
-			if not line_walkable(route[i-1],route[i],grid): return route
+		if not route_proof[0]:
+			for i in range(1,route.size()):
+				if not line_walkable(route[i-1],route[i],grid,not water_mode): return route
 		if _routes_by_goal.size() >= MAX_ROUTE_GOALS and not _routes_by_goal.has(key):
 			_routes_by_goal.erase(_routes_by_goal.keys()[0])
 		var corridors: Array = _routes_by_goal.get_or_add(key,[])
@@ -859,7 +880,27 @@ var _search_scores := PackedFloat32Array()
 var _search_parents := PackedInt32Array()
 var _search_id := 0
 
-func _bounded_grid_path(from:Vector2,to:Vector2,sc:Vector2i,gc:Vector2i,grid:PackedFloat32Array,max_expand:int,temporary:bool) -> PackedVector2Array:
+func _slope_step_allowed(ax: int, ay: int, bx: int, by: int) -> bool:
+	if native_map_id.is_empty(): return true
+	const NM = preload("res://scripts/world/native_maps.gd")
+	var na := Vector2i(floori((ax + 0.5) * cell / NM.CELL), floori((ay + 0.5) * cell / NM.CELL))
+	var nb := Vector2i(floori((bx + 0.5) * cell / NM.CELL), floori((by + 0.5) * cell / NM.CELL))
+	if na == nb: return true
+	return NM.slope_edge_passable(native_terrain_row(), na, nb)
+
+func _path_crosses_cliff_seam(points: PackedVector2Array) -> bool:
+	if native_map_id.is_empty() or points.size() < 2: return false
+	const NM = preload("res://scripts/world/native_maps.gd")
+	var row := native_terrain_row()
+	var prev := Vector2i(floori(points[0].x / NM.CELL), floori(points[0].y / NM.CELL))
+	for i in range(1, points.size()):
+		var cur := Vector2i(floori(points[i].x / NM.CELL), floori(points[i].y / NM.CELL))
+		if cur != prev:
+			if not NM.slope_edge_passable(row, prev, cur): return true
+			prev = cur
+	return false
+
+func _bounded_grid_path(from:Vector2,to:Vector2,sc:Vector2i,gc:Vector2i,grid:PackedFloat32Array,max_expand:int,temporary:bool,check_slopes:bool=false) -> PackedVector2Array:
 	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(66)
 	var out:=PackedVector2Array([from])
 	var si:=sc.y*cols+sc.x
@@ -915,8 +956,12 @@ func _bounded_grid_path(from:Vector2,to:Vector2,sc:Vector2i,gc:Vector2i,grid:Pac
 			var ni := ny * cols + nx
 			if _search_marks[ni] == -_search_id or grid[ni] < 0.0:
 				continue
+			if check_slopes and not _slope_step_allowed(cx, cy, nx, ny):
+				continue
 			if dx != 0 and dy != 0:
 				if grid[cy * cols + nx] < 0.0 or grid[ny * cols + cx] < 0.0:
+					continue
+				if check_slopes and (not _slope_step_allowed(cx, cy, nx, cy) or not _slope_step_allowed(cx, cy, cx, ny)):
 					continue
 			var step := 1.41421356 if (dx != 0 and dy != 0) else 1.0
 			var tentative := current_score + step
@@ -973,7 +1018,7 @@ func _join_route(route: PackedVector2Array, from: Vector2, destination: Vector2,
 	return PackedVector2Array()
 
 ## 视线拉直：RA2 A* 输出后同样会删掉多余的格子拐点。
-func _smooth_path(points: PackedVector2Array, grid: PackedFloat32Array) -> PackedVector2Array:
+func _smooth_path(points: PackedVector2Array, grid: PackedFloat32Array, route_proof: Array, check_slopes: bool = false) -> PackedVector2Array:
 	if points.size() <= 2:
 		return points
 	var res := PackedVector2Array()
@@ -983,16 +1028,20 @@ func _smooth_path(points: PackedVector2Array, grid: PackedFloat32Array) -> Packe
 	while anchor < points.size() - 1 and guard < points.size() * 2:
 		guard += 1
 		var far := anchor + 1
+		var verified := false
 		for j in range(points.size() - 1, anchor, -1):
-			if line_walkable(points[anchor], points[j], grid):
+			if line_walkable(points[anchor], points[j], grid, check_slopes):
 				far = j
+				verified = true
 				break
+		# A forced one-step fallback has not passed the live DDA.
+		if not verified and not route_proof.is_empty(): route_proof[0] = false
 		res.append(points[far])
 		anchor = far
 	return res
 
 ## 遍历线段穿过的每个网格；跨格角时两侧也须可走，与 A* 的禁止切角规则一致。
-func line_walkable(a: Vector2, b: Vector2, grid: PackedFloat32Array) -> bool:
+func line_walkable(a: Vector2, b: Vector2, grid: PackedFloat32Array, check_slopes: bool = false) -> bool:
 	# Keep the DDA crossing order and corner tests, but advance the flat cell
 	# index directly. No cached result: live grid changes are visible per call.
 	var x := clampi(int(floor(a.x / cell)), 0, cols - 1)
@@ -1002,6 +1051,7 @@ func line_walkable(a: Vector2, b: Vector2, grid: PackedFloat32Array) -> bool:
 	var index := y * cols + x
 	if grid[index] < 0.0: return false
 	if x == gx and y == gy: return true
+	var slope_guard := check_slopes and not native_map_id.is_empty()
 	var d := b - a
 	var sx := signi(gx - x)
 	var sy := signi(gy - y)
@@ -1019,6 +1069,8 @@ func line_walkable(a: Vector2, b: Vector2, grid: PackedFloat32Array) -> bool:
 		var edge := (y + (1 if sy > 0 else 0)) * cell
 		ty = (edge - a.y) / d.y
 	while x != gx or y != gy:
+		var px := x
+		var py := y
 		if x == gx: tx = INF
 		if y == gy: ty = INF
 		if absf(tx - ty) < 0.000001:
@@ -1039,6 +1091,7 @@ func line_walkable(a: Vector2, b: Vector2, grid: PackedFloat32Array) -> bool:
 			ty += dy
 		if x < 0 or y < 0 or x >= cols or y >= rows: return false
 		if grid[index] < 0.0: return false
+		if slope_guard and not _slope_step_allowed(px, py, x, y): return false
 	return true
 
 func stats() -> Dictionary:

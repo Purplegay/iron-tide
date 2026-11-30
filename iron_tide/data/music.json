@@ -29,6 +29,6 @@
     {"id":"mykonos","faction":"shared","stage":"explore","title":"Mykonos","file":"res://assets/music/mykonos.mp3","artist":"Tim Wynn"},
     {"id":"the-calm-before","faction":"shared","stage":"explore","title":"The Calm Before","file":"res://assets/music/the-calm-before.mp3","artist":"Tim Wynn"},
     {"id":"the-motherland","faction":"shared","stage":"explore","title":"The Motherland","file":"res://assets/music/the-motherland.mp3","artist":"Tim Wynn"},
-    {"id":"threatened-in-havana","faction":"shared","stage":"explore","title":"Threatened in Havana","file":"res://assets/music/threatened-in-havana.mp3","artist":"Tim Wynn"}
+    {"id":"threatened-in-havana","faction":"shared","stage":"threat","title":"Threatened in Havana","file":"res://assets/music/threatened-in-havana.mp3","artist":"Tim Wynn"}
   ]
 }

@@ -23,7 +23,7 @@ static func tick(unit,dt:float) -> void:
 	var s:Dictionary=unit.special.get(KEY,{})
 	if s.is_empty():return
 	if unit.side!=s.side or not BattleRequest.extensions_enabled():unit.special.erase(KEY);return
-	for key in ["suppressed","suppression_cd","focus_cd"]:R.timer(s,key,dt)
+	R.timers(s,["suppressed","suppression_cd","focus_cd"],dt)
 	for key in ["relay","focus"]:
 		if not s.has(key):continue
 		s[key].left-=dt

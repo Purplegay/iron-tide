@@ -44,30 +44,30 @@ const SHIELD_FILL := Color(0.30, 0.85, 1.0)
 const PSI_SHIELD_INK := Color(0.83, 0.62, 1.0)
 
 static func psi_countdown(left: float) -> String:
-	return "灵能护盾 %d 秒" % ceili(left)
+	return "%ds" % ceili(left)
 
 static func shield_number(amount: float) -> String:
 	return str(maxi(1, roundi(amount))) if amount > 0.0 else "0"
 
-static func readout(side: String, hp: float, maximum: float, shield: float) -> String:
+static func readout(side: String, hp: float, maximum: float, _shield: float = 0.0) -> String:
 	if side != "ally": return ""
-	var text := "%s/%s" % [shield_number(hp), shield_number(maximum)]
-	if shield > 0.0: text += "  护盾 " + shield_number(shield)
-	return text
+	return "%s/%s" % [shield_number(hp), shield_number(maximum)]
 
-static func draw_readout(canvas: CanvasItem, rect: Rect2, side: String, hp: float, maximum: float, shield: float) -> void:
+static func draw_readout(canvas: CanvasItem, rect: Rect2, side: String, hp: float, maximum: float, shield: float = 0.0, protected: bool = false) -> void:
 	var text := "中立" if side == "neutral" else readout(side, hp, maximum, shield)
 	if text.is_empty(): return
-	var baseline := Vector2(rect.get_center().x - 90.0, rect.position.y - (8.0 if shield > 0.0 else 3.0))
+	var has_bar := shield > 0.0 or protected
+	var baseline := Vector2(rect.get_center().x - 90.0, rect.position.y - (8.0 if has_bar else 3.0))
 	var font := ThemeDB.fallback_font
 	canvas.draw_string_outline(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, 180, 12, 3, Color("#071018"))
 	canvas.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, 180, 12, Color.WHITE)
 
-## Shared unit/building overlay. Exact enemy durability stays hidden like HP.
+## Shared unit/building overlay. World shields draw bars only without Chinese labels.
 static func draw_shield(ci: CanvasItem, rect: Rect2, shield: Dictionary, side: String, show_health_text: bool) -> void:
 	var amount := float(shield.amount)
 	var psi_left := float(shield.psi_left)
-	if amount <= 0.0 and not shield.protected and psi_left <= 0.0:return
+	var has_bar := amount > 0.0 or bool(shield.protected)
+	if not has_bar and psi_left <= 0.0: return
 	var bar := Rect2(rect.position + Vector2(0, -5), Vector2(rect.size.x, 3))
 	if amount > 0.0:
 		# A positive sliver must stay visible even on a narrow health bar.
@@ -75,16 +75,10 @@ static func draw_shield(ci: CanvasItem, rect: Rect2, shield: Dictionary, side: S
 		draw_bar(ci, bar, fill, SHIELD_FILL)
 	elif shield.protected:
 		ci.draw_rect(bar, SHIELD_FILL, false, 1.0)
-	var text := ""
-	if side == "ally" and amount > 0.0 and not show_health_text:
-		text = "护盾 " + shield_number(amount)
-	if shield.protected:
-		text += (" · " if not text.is_empty() else "") + "防护中"
-	var y := rect.position.y - (22.0 if show_health_text and side in ["ally", "neutral"] else 8.0)
-	if not text.is_empty():
-		_draw_shield_text(ci, Vector2(rect.get_center().x, y), text, SHIELD_FILL)
-		y -= 14.0
 	if psi_left > 0.0:
+		var y := rect.position.y - (8.0 if has_bar else 3.0)
+		if show_health_text and side in ["ally", "neutral"]:
+			y -= 14.0
 		_draw_shield_text(ci, Vector2(rect.get_center().x, y), psi_countdown(psi_left), PSI_SHIELD_INK)
 
 static func _draw_shield_text(ci: CanvasItem, center: Vector2, text: String, ink: Color) -> void:
@@ -97,11 +91,11 @@ static func _draw_shield_text(ci: CanvasItem, center: Vector2, text: String, ink
 static func rim_for(side: String) -> Color:
 	return RIM_ENEMY if side == "enemy" else NO_RIM
 
-## 面板血条用：按血量三分段取色（红警3 信息栏）。
+## 红警3 三分段血量取色（世界血条与信息栏统一：>2/3 绿、>1/3 黄、≤1/3 红）。
 static func tier_color(frac: float) -> Color:
-	if frac < 0.33:
+	if frac <= 1.0 / 3.0:
 		return TIER_LOW
-	if frac < 0.66:
+	if frac <= 2.0 / 3.0:
 		return TIER_MID
 	return TIER_HI
 
@@ -110,13 +104,9 @@ static func faction_color(side: String) -> Color:
 	if HouseColor.hollywood_enemy(side): return HouseColor.color_for_side(side, "")
 	return ally_fill if side == "ally" else enemy_fill
 
-## 世界血条填充色：满血用阵营色，掉血后向红警式告警红过渡（低血=危险）。
-static func world_fill(side: String, frac: float) -> Color:
-	var c: Color = faction_color(side)
-	if frac < 0.5:
-		var k: float = clampf((0.5 - frac) / 0.35, 0.0, 1.0)
-		c = c.lerp(TIER_LOW, k * 0.8)
-	return c
+## 世界血条填充色：对齐红警3 绿/黄/红三段血色（不再按阵营涂装上色）。
+static func world_fill(_side: String, frac: float) -> Color:
+	return tier_color(frac)
 
 ## 按宽度推算分段数（避免小血条刻线过密）。
 static func seg_count(width: float) -> int:

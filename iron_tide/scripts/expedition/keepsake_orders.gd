@@ -18,7 +18,7 @@ var aim_anchor := Vector2.INF
 var aim_press_screen := Vector2.ZERO
 var aim_cursor_screen := Vector2.ZERO
 const DROP_TIME := 0.55
-const AREA_HINT := {"volkov":"炮击圈内敌军", "seojin":"呼叫四架飞机轰炸圈内敌军", "edith":"追踪圈内敌军，照亮脚下一格，持续 30 秒", "sami":"治疗圈内己方地面部队"}
+const AREA_HINT := {"volkov":"炮击圈内敌军", "seojin":"呼叫四架飞机轰炸圈内敌军", "edith":"追踪圈内敌军，照亮脚下一格，持续 30 秒", "sami":"治疗圈内己方地面部队", "marta":"释放中和药雾治疗友军并伤害敌军", "karlo":"呼叫三轮盖特压制齐射", "elias":"发射磁极脉冲牵引并震慑敌军"}
 var rearm_seconds := 600.0
 const DRIVE_TIME := 1.5
 
@@ -274,6 +274,15 @@ func targets(point:Vector2,radius:float) -> Array:
 		if hostile(actor) and point.distance_to(actor.position)<=radius+actor.radius:hits.append(actor)
 	return hits
 
+func targets_with_air(point:Vector2,radius:float) -> Array:
+	var hits:Array=[]
+	for actor in world.units+world.buildings:
+		if not world.actor_alive(actor) or not BattleRequest.is_house(actor.side) or BattleRequest.friendly("ally",actor.side): continue
+		if actor is Unit and actor.embarked_in!=null: continue
+		if not world.actor_visible_to("ally",actor): continue
+		if point.distance_to(actor.position)<=radius+actor.radius:hits.append(actor)
+	return hits
+
 func reveal_impact(point:Vector2, radius:float) -> void:
 	if is_instance_valid(world.fog):
 		world.fog._reveal("ally", point, radius, world.fog.BLAST_SIGHT_SECONDS)
@@ -405,6 +414,48 @@ func fire_at(point:Vector2,_target=null) -> bool:
 			state.photo_chain_radius=area.chain
 			start_cooldown(rearm_seconds)
 			refresh();return true
+		"marta":
+			reveal_impact(point, area.radius)
+			var patients := aid_targets(point)
+			for unit in patients:
+				unit.heal(unit.max_hp * (0.35 if joint else 0.20))
+			var victims := targets(point, area.radius)
+			for actor in victims:
+				hurt(actor, 390.0 if joint else 260.0)
+			Effects.spawn_impact(point, Color(0.38, 0.96, 0.52), area.radius)
+			if is_instance_valid(world.effects_root):
+				var gas := Ra2Fx.play(world.effects_root, point, "TXGASG", 1.25, true) as Ra2Fx
+				if gas != null: gas.tint = Color(0.42, 1.0, 0.56, 0.85)
+			Ra2Sfx.play("HealCrate")
+			joint = joint and (not patients.is_empty() or not victims.is_empty())
+		"karlo":
+			for i in 3:
+				var strafe := queue_event("gatling_strafe", point, 0.15 + i * 0.4, 165.0 if joint else 110.0)
+				strafe.radius = area.radius
+				strafe.joint = joint
+			joint = false
+		"elias":
+			reveal_impact(point, area.radius)
+			var victims := targets(point, area.radius)
+			Effects.spawn_impact(point, Color(0.75, 0.45, 1.0), area.radius)
+			preload("res://scripts/world/yuri_support.gd").spawn_yuri_fx(world, "dominator", point, area.radius, 0.9, area.radius * 0.32)
+			Ra2Sfx.play("ChronosphereMove", point)
+			for actor in victims:
+				if actor is Unit:
+					var to_center: Vector2 = point - actor.position
+					var step_len := minf(70.0, to_center.length() * 0.45)
+					if step_len > 8.0:
+						var pulled: Vector2 = actor.position + to_center.normalized() * step_len
+						var safe := Ground.open_ground(world, pulled, actor)
+						if safe.is_finite():
+							Effects.spawn_beam(actor.position, safe, Color(0.76, 0.52, 1.0), "tesla", 2.0, 0.35)
+							actor.position = safe
+							actor.reset_physics_interpolation()
+					if not AlliedAbilities.infantry(actor):
+						actor._stun_timer = maxf(actor._stun_timer, 4.5 if joint else 3.0)
+				var base_dmg := 420.0 if joint else 280.0
+				hurt(actor, base_dmg * (2.0 if joint and actor is Building else 1.0), "electric")
+			joint = joint and not victims.is_empty()
 		_:return false
 	finish(joint)
 	return true
@@ -671,7 +722,16 @@ func advance(seconds:float) -> void:
 			continue
 		if event.left>0:continue
 		events.erase(event)
-		if event.kind == "global_clock":
+		if event.kind == "gatling_strafe":
+			var radius := float(event.get("radius", Gifts.ITEMS.karlo.area.radius))
+			reveal_impact(event.at, radius)
+			Effects.spawn_impact(event.at, Color(1.0, 0.78, 0.35), radius)
+			Effects.spawn_sparks(event.at, 12, Color.GOLD)
+			Ra2Sfx.play("GattlingGunAttackLoop2", event.at)
+			for actor in targets_with_air(event.at, radius):
+				hurt(actor, event.power, "bullet")
+				if event.get("joint", false): state.record_pending = true
+		elif event.kind == "global_clock":
 			for unit in clock_targets():
 				if world.actor_visible_to("ally", unit) and world.get_viewport_rect().has_point(world.get_global_transform_with_canvas() * unit.position):
 					Effects.spawn_impact(unit.position, COLOR, 32)
@@ -745,7 +805,7 @@ func _draw() -> void:
 		draw_circle(center,radius,Color(COLOR,0.10))
 		draw_arc(center,radius,0,TAU,96,Color("#152a35"),4,true)
 		draw_arc(center,radius,0,TAU,96,COLOR,2,true)
-		if id == "sami" and Rect2(Vector2.ZERO, Vector2.ONE * world.map_size).has_point(center):
+		if id in ["sami", "marta"] and Rect2(Vector2.ZERO, Vector2.ONE * world.map_size).has_point(center):
 			var pulse := 0.65 + 0.35 * sin(Time.get_ticks_msec() * TAU / 1000.0)
 			for unit in aid_targets(center):
 				draw_arc(unit.position, unit.radius + 9, 0, TAU, 40, Color(0.04, 0.18, 0.10, pulse), 6, true)

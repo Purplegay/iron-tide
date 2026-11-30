@@ -4,9 +4,13 @@ extends RefCounted
 # Sensors=yes / SensorsSight in the installed YR rulesmd.ini (expandmd01.mix).
 # Distances use the same world-cell scale as weapon reach.
 const SENSOR_CELLS := {"DEST": 8, "DLPH": 8, "SUB": 7, "SQD": 8, "BSUB": 8, "CDEST": 8}
+const UNDERWATER_UNITS := {"DLPH": true, "SUB": true, "SQD": true, "BSUB": true}
+const NAVAL_TARGETING_SUB := {1: true, 2: true, 3: true, 4: true, 5: true, 7: true}
 
 static func underwater_type(actor) -> bool:
-	return is_instance_valid(actor) and actor is Unit and actor.unit_id in ["DLPH", "SUB", "SQD", "BSUB"]
+	if not is_instance_valid(actor) or not (actor is Unit): return false
+	var u: Unit = actor
+	return UNDERWATER_UNITS.has(u.unit_id)
 
 static func grip_host(squid):
 	if not (is_instance_valid(squid) and squid is Unit and squid.unit_id=="SQD"):return null
@@ -25,7 +29,7 @@ const DIVE_DEPTH_PIXELS := 7.0
 const DOLPHIN_BREACH_SECONDS := 0.85
 
 static func surface(sub) -> void:
-	if sub.unit_id in ["SUB","DLPH"]:
+	if sub.unit_id in ["SUB","DLPH","BSUB"]:
 		var depth:=dive_fraction(sub)
 		if sub.unit_id=="DLPH" and depth>0.0 and not sub.special.has("rise_depth"):
 			sub.special.dolphin_breach_start=sub._anim
@@ -95,7 +99,7 @@ static func torpedo_aligned(sub, target) -> bool:
 	return offset.length_squared() >= 2.0 * turn_radius * lateral or offset.length() <= target.radius
 
 static func sensor_range(unit) -> float:
-	if Unit.TankHero.rank(unit)>=0:return unit.attack_range
+	if unit.special.has("academy_hero") and Unit.TankHero.rank(unit)>=0:return unit.attack_range
 	return float(SENSOR_CELLS.get(unit.unit_id, 0)) * 55.0
 
 static func sensor_group(side: String) -> StringName:
@@ -121,5 +125,5 @@ static func weapon_allows(unit: Unit, target, known_underwater_type = null) -> b
 	# targets need neither a hero-rank lookup nor a second type test.
 	var underwater: bool = underwater_type(target) if known_underwater_type == null else known_underwater_type
 	if not underwater: return unit.unit_id != "ASW"
-	if Unit.TankHero.rank(unit)>=0:return unit.position.distance_squared_to(target.position)<=unit.attack_range*unit.attack_range
-	return GameData.unit_naval_targeting(unit.unit_id) in [1, 2, 3, 4, 5, 7]
+	if unit.special.has("academy_hero") and Unit.TankHero.rank(unit)>=0:return unit.position.distance_squared_to(target.position)<=unit.attack_range*unit.attack_range
+	return NAVAL_TARGETING_SUB.has(GameData.unit_naval_targeting(unit.unit_id))

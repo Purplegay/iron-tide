@@ -2,11 +2,18 @@ extends RefCounted
 ## Independent Godot policy inspired by aimd.ini's task forces, base guards and
 ## conditional teams. It reads current visible evidence, never grants resources.
 const BASE_DEFENSE_RADIUS := 450.0
-const MIX := {"E1": 1.0, "GGI": 1.1, "MTNK": 2.2, "FV": 1.3, "SREF": 1.5, "MGTK": 1.5, "TNKD": 1.2, "JUMPJET": 0.9}
+const MIX := {
+	"E1": 1.0, "GGI": 1.1, "MTNK": 2.2, "FV": 1.3, "SREF": 1.5, "MGTK": 1.5, "TNKD": 1.2, "JUMPJET": 0.9,
+	"INIT": 1.0, "BRUTE": 1.1, "VIRUS": 1.0, "YURI": 0.9, "YURIPR": 1.2,
+	"LTNK": 2.0, "YTNK": 1.8, "TELE": 1.2, "MIND": 1.1, "CAOS": 0.8, "DISK": 1.5
+}
 
 # Applied after technology and counters, before comparing eligible products.
-const PROCUREMENT := {"GHOST":0.0875, "IVAN":0.0875, "SREF":1.95, "MGTK":1.5, "JUMPJET":1.5, "FV":1.5,
-	"APOC":1.95, "HTK":1.5, "TTNK":1.5, "ZEP":1.5}
+const PROCUREMENT := {
+	"GHOST":0.0875, "IVAN":0.0875, "SREF":1.95, "MGTK":1.5, "JUMPJET":1.5, "FV":1.5,
+	"APOC":1.95, "HTK":1.5, "TTNK":1.5, "ZEP":1.5,
+	"LTNK":1.3, "YTNK":1.4, "TELE":1.3, "MIND":1.2, "DISK":1.5, "YURI":1.1, "YURIPR":1.4
+}
 
 static func fighter(world, unit, owner := "enemy") -> bool:
 	if not is_instance_valid(unit) or unit.side != owner or unit.embarked_in != null: return false
@@ -34,7 +41,7 @@ static func production_contacts(world, owner: String, contacts: Dictionary) -> A
 static func visible_kirovs(world, owner: String) -> int:
 	var count := 0
 	for unit in world.units:
-		if world.actor_alive(unit) and unit.unit_id == "ZEP" and not BattleRequest.friendly(owner, unit.side) and BattleRequest.is_house(unit.side) and unit.is_air_target() and world.actor_visible_to(owner, unit):
+		if is_instance_valid(unit) and unit.unit_id == "ZEP" and world.actor_alive(unit) and not BattleRequest.friendly(owner, unit.side) and BattleRequest.is_house(unit.side) and unit.is_air_target() and world.actor_visible_to(owner, unit):
 			count += 1
 	return count
 
@@ -87,7 +94,8 @@ static func additional_factory(world, owner: String, difficulty: int, owned: Arr
 	var soviet: bool = world.roster_faction(owner) == "soviet"
 	if not owned.has("NATECH" if soviet else world.roster_id("GATECH",owner)) or world.side_power_low(owner): return ""
 	if not owned.has(world.roster_id("GAREFN",owner)): return ""
-	if not world.units.any(func(u): return world.actor_alive(u) and u.side==owner and u.is_harvester): return ""
+	var has_mining: bool = world.roster_faction(owner) == "yuri" or world.units.any(func(u): return world.actor_alive(u) and u.side==owner and (u.is_harvester or u.unit_id == "SMIN"))
+	if not has_mining: return ""
 	var available: float = world.funds_for(owner) - committed(world,owner) - reserve
 	var cap := 3 if difficulty>=3 else 2
 	var factory: String = world.roster_id("GAWEAP",owner)
@@ -123,22 +131,22 @@ static func additional_factory(world, owner: String, difficulty: int, owned: Arr
 
 # Test a duplicate factory against the existing type's actual doors. Keep its
 # siblings' main exits outside the new navigation footprint as well.
-static func expansion_site_ok(world, owner:String, data:Dictionary, point:Vector2) -> bool:
-	if not world.build_spot_ok(point,data,true,owner).ok: return false
+static func expansion_site_ok(world, owner:String, data:Dictionary, point:Vector2, proven_limit: Variant = null) -> bool:
+	if not world.build_spot_ok(point,data,true,owner,null,false,proven_limit).ok: return false
 	if not preload("res://scripts/world/ai_base_access.gd").placement_ok(world,owner,data,point): return false
-	if data.id not in ["GAWEAP","NAWEAP","GAPILE","NAHAND"]: return true
+	if data.id not in ["GAWEAP","NAWEAP","YAWEAP","GAPILE","NAHAND","YABRCK"]: return true
 	var template = null
 	var footprint := Placement.aabb(Building.placement_poly(data),point)
 	for line in world.buildings:
 		if not world.actor_alive(line) or line.side!=owner: continue
 		if line.building_id==data.id: template=line
-		if line.building_id not in ["GAWEAP","NAWEAP","GAPILE","NAHAND"]: continue
+		if line.building_id not in ["GAWEAP","NAWEAP","YAWEAP","GAPILE","NAHAND","YABRCK"]: continue
 		if ProductionExit.supported(line):
-			var unit_data := GameData.get_unit("BFRT" if line.building_id=="GAWEAP" else "GGI")
+			var unit_data := GameData.get_unit("BFRT" if line.building_id=="GAWEAP" else ("TELE" if line.building_id=="YAWEAP" else "GGI"))
 			var port := ProductionExit.origin(line,unit_data)
 			if footprint.grow(float(unit_data.radius)+PathService.CELL).has_point(port): return false
 	if template==null: return true
-	var product := GameData.get_unit({"GAWEAP":"BFRT","NAWEAP":"APOC","GAPILE":"GGI","NAHAND":"SHK"}[data.id])
+	var product := GameData.get_unit({"GAWEAP":"BFRT","NAWEAP":"APOC","YAWEAP":"TELE","GAPILE":"GGI","NAHAND":"SHK","YABRCK":"BRUTE"}[data.id])
 	var radius := float(product.radius)
 	if ProductionExit.supported(template):
 		var origin:Vector2 = point + (ProductionExit.origin(template,product)-template.global_position)
@@ -151,7 +159,7 @@ static func expansion_site_ok(world, owner:String, data:Dictionary, point:Vector
 	return false
 
 static func saving_for_armour(ai, factory_id: String, reserve: float) -> bool:
-	var tank := "HTNK" if ai.enemy_base == "soviet" else "MTNK"
+	var tank := "HTNK" if ai.enemy_base == "soviet" else ("LTNK" if ai.enemy_base == "yuri" else "MTNK")
 	if not ai._unit_pool.has(tank) or ai.funds - committed(ai.battle,ai.house_id) - reserve >= float(GameData.get_unit(tank).cost): return false
 	var infantry := 0
 	for u in ai.battle.units:
@@ -168,19 +176,47 @@ static func tech_tier(uid: String) -> int:
 	var tier := 1
 	for requirement in GameData.ra2_prereq.get(uid, []):
 		if requirement in ["TECH", "GATECH", "NATECH", "YATECH"]: return 3
-		if requirement in ["RADAR", "GAAIRC", "AMRADR", "NARADR", "GADEPT", "NADEPT"]: tier = 2
+		if requirement in ["RADAR", "GAAIRC", "AMRADR", "NARADR", "NAPSIS", "GADEPT", "NADEPT"]: tier = 2
 	return tier
+
+# A procurement score reads a fixed product row. Prepare only the domains
+# present in this synchronous contact list; keep damage and target order live.
+static func _counter_guns(data: Dictionary, airborne: bool) -> Array[Dictionary]:
+	var guns: Array[Dictionary] = []
+	for key in ["weapon", "anti_air_weapon", "deployed_weapon"]:
+		var gun: Dictionary = data.get(key, {})
+		if gun.is_empty() or (airborne and not CombatMath.can_hit_air(gun)) or (not airborne and not bool(gun.get("ra2_ag", true))): continue
+		guns.append(gun)
+	return guns
 
 static func counter_score(data: Dictionary, opponents: Array) -> float:
 	var sum := 0.0
+	var ground: Array[Dictionary]
+	var air: Array[Dictionary]
+	var ground_ready := false
+	var air_ready := false
+	var uid := str(data.get("id", ""))
+	var is_psi := uid in ["YURI", "YURIPR", "MIND"]
+	var is_control := uid in ["TELE", "CAOS"]
 	for target in opponents:
 		var best := 0.0
 		var airborne: bool = target.is_air_target()
-		for key in ["weapon", "anti_air_weapon", "deployed_weapon"]:
-			var gun: Dictionary = data.get(key, {})
-			if gun.is_empty() or (airborne and not CombatMath.can_hit_air(gun)) or (not airborne and not bool(gun.get("ra2_ag", true))): continue
+		if is_psi:
+			if not airborne and not AlliedAbilities.flag(target, "ImmuneToPsionics"):
+				best = 35.0 if uid == "MIND" else (28.0 if uid == "YURIPR" else 22.0)
+			sum += best
+			continue
+		if airborne and not air_ready:
+			air = _counter_guns(data, true)
+			air_ready = true
+		elif not airborne and not ground_ready:
+			ground = _counter_guns(data, false)
+			ground_ready = true
+		for gun: Dictionary in (air if airborne else ground):
 			var damage := CombatMath.full_damage(gun, target.armor, {}, target.bonuses, target.ra2_armor, 0.0, target)
-			best = maxf(best, damage * maxi(1, int(gun.get("burst",1))) / maxf(0.1, float(gun.get("cooldown",1.0))) / maxf(1.0,target.max_hp) * 100.0)
+			var val := damage * maxi(1, int(gun.get("burst",1))) / maxf(0.1, float(gun.get("cooldown",1.0))) / maxf(1.0,target.max_hp) * 100.0
+			if is_control: val = minf(val, 32.0 if uid == "TELE" else 24.0)
+			best = maxf(best, val)
 		sum += best
 	return sum / maxi(1,opponents.size())
 
@@ -292,14 +328,14 @@ static func attack_position(ai, army: Array) -> Vector2:
 		center/=army.size()
 	var fighters: Array = army.filter(func(u): return fighter(ai.battle,u,ai.house_id))
 	for target in ai.battle.units + ai.battle.buildings:
-		if is_instance_valid(target) and target is Building and WallArt.is_wall(target.data): continue
+		if is_instance_valid(target) and target is Building and (target as Building).is_wall_type: continue
 		if not ai.battle.actor_alive(target) or not BattleRequest.is_house(target.side) or BattleRequest.friendly(ai.house_id,target.side) or not ai.battle.actor_visible_to(ai.house_id, target): continue
 		var priority := 30.0
 		if target is Building:
 			priority = 90.0
 			if target.is_refinery(): priority = 120.0
-			elif target.building_id == "GAWEAP": priority = 130.0
-			elif target.building_id in ["GAWEAT", "GACSPH", "NAMISL", "NAIRON"]: priority = 180.0
+			elif target.building_id in ["GAWEAP", "NAWEAP", "YAWEAP"]: priority = 130.0
+			elif target.building_id in ["GAWEAT", "GACSPH", "NAMISL", "NAIRON", "YAGNTC", "YAPPET"]: priority = 180.0
 		elif target.is_harvester: priority = 110.0
 		priority += 15.0 * (1.0 - target.hp / maxf(1.0, target.max_hp))
 		var distance: float = center.distance_to(target.global_position)

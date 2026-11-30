@@ -70,6 +70,11 @@ func run():
 		screen=load("res://scenes/battle.tscn").instantiate()
 		add_child(screen)
 	var world=screen.battle
+	var auto_w_disabled := preload("res://scripts/units/auto_w.gd").benchmark_suppressed()
+	if auto_w_disabled != (OS.get_environment("IRON_DISABLE_AUTO_W") == "1"):
+		push_error("Auto W benchmark isolation mismatch")
+		get_tree().quit(2)
+		return
 	if OS.get_environment("IRON_HIDE_EFFECTS")=="1":
 		world.effects_root.hide()
 		world.projectiles_root.hide()
@@ -186,7 +191,7 @@ func run():
 			"sample_fields":["viewport_render_cpu_ms","viewport_render_gpu_ms","draw_calls"],"samples":graphics_samples,"effects_hidden":OS.get_environment("IRON_HIDE_EFFECTS")=="1",
 			"scope":"Viewport render timings, not full-frame CPU; private desktop presentation differs from the user's active desktop.",
 			"render_thread_model":ProjectSettings.get_setting("rendering/driver/threads/thread_model"),"last_frame_draw_calls":Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)}
-	result.runtime={"editor":OS.has_feature("editor"),"engine":Engine.get_version_info().string,
+	result.runtime={"editor":OS.has_feature("editor"),"engine":Engine.get_version_info().string,"auto_w_disabled":auto_w_disabled,
 		"physics_hz":Engine.physics_ticks_per_second,"max_physics_steps_per_frame":Engine.max_physics_steps_per_frame}
 	if cpu_placement != null: result.runtime.cpu_policy = cpu_placement.report.duplicate(true)
 	result.meta_profile={"cosmetics":MetaProgress.unit_cosmetics.duplicate(true),"attachment_positions":MetaProgress.attachment_positions.duplicate(true)}
@@ -194,8 +199,11 @@ func run():
 	all_samples.sort()
 	if not all_samples.is_empty():
 		var total_ms := 0.0
-		for sample in all_samples: total_ms+=float(sample)
-		result.frame_stats={"frames":all_samples.size(),"mean_ms":total_ms/all_samples.size(),"p50_ms":all_samples[ceili(all_samples.size()*.50)-1],"p95_ms":all_samples[ceili(all_samples.size()*.95)-1],"p99_ms":all_samples[ceili(all_samples.size()*.99)-1],"max_ms":all_samples.back()}
+		var slow_30 := 0
+		for sample in all_samples:
+			total_ms += float(sample)
+			slow_30 += int(float(sample) > 1000.0 / 30.0)
+		result.frame_stats={"slow_over_33_33_ms":slow_30,"frames":all_samples.size(),"mean_ms":total_ms/all_samples.size(),"p50_ms":all_samples[ceili(all_samples.size()*.50)-1],"p95_ms":all_samples[ceili(all_samples.size()*.95)-1],"p99_ms":all_samples[ceili(all_samples.size()*.99)-1],"max_ms":all_samples.back()}
 	logic_samples.sort()
 	if not logic_samples.is_empty():
 		var total_logic_ms := 0.0

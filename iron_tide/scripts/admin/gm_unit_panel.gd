@@ -49,7 +49,7 @@ func _ready() -> void:
 	if not GM.has_battle_tools():
 		button("进入单位测试场（无 AI、无胜负结算）","LaunchUnitLab",func():
 			BattleRequest.configure_skirmish(MatchRules.EXTENDED,{"map_size":3200,"starting_funds":50000,"country":"美国","enemy_base":"allied","difficulty":0,"fog_of_war":false,"gm_unit_lab":true})
-			get_tree().change_scene_to_file("res://scenes/battle.tscn"))
+			load("res://scripts/ui/battle_loading.gd").open(get_tree()))
 
 func _remember_choice(index: int) -> void:
 	if index < 0 or index >= ids.size(): return

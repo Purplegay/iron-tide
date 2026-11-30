@@ -35,6 +35,7 @@ func play_event(event: String, looping := false) -> AudioStreamPlayer2D:
 		stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
 		stream.loop_begin=0; stream.loop_end=stream.data.size()/(2*(2 if stream.stereo else 1))
 	var player := AudioStreamPlayer2D.new()
+	player.bus = Ra2Sfx.UNIT_BUS
 	player.stream=stream; player.max_distance=float(spec.max_range)*Ra3Mirage.WORLD_SCALE
 	player.panning_strength=0.6
 	player.pitch_scale=1.0+randf_range(float(spec.PitchShift[0]),float(spec.PitchShift[1]))/100.0

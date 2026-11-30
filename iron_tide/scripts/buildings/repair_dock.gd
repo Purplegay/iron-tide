@@ -39,6 +39,21 @@ static func queue_rank(unit, depot) -> int:
 		rank += 1
 	return rank
 
+static func _queue_state(unit, depot) -> Vector2i:
+	var rank := 0
+	var own_turn := false
+	var pad_busy := false
+	for other in candidates(depot.battle):
+		if not depot.battle.actor_alive(other): continue
+		var queued: bool = other.repairing and other.repair_depot == depot
+		if not own_turn and queued:
+			if other == unit: own_turn = true
+			else: rank += 1
+		if not pad_busy and other != unit:
+			pad_busy = other.special.get("repair_exit_depot") == depot or (queued and other.special.get("repair_stage", "") == "inside")
+		if own_turn and pad_busy: break
+	return Vector2i(rank,int(pad_busy))
+
 static func step(unit, depot, point: Vector2, delta: float) -> bool:
 	var offset: Vector2 = point - unit.position
 	if offset.length() <= 2.0:
@@ -80,8 +95,12 @@ static func tick(unit, delta: float) -> void:
 	# These read-only queries stay valid until this unit moves or changes stage;
 	# every such branch below returns. Other actors still query live occupancy.
 	var inside: bool = unit.special.get("repair_stage", "approach") == "inside"
-	var rank := 0 if inside else queue_rank(unit, depot)
-	var pad_busy := false if inside else occupied(unit, depot)
+	var rank := 0
+	var pad_busy := false
+	if not inside:
+		var state := _queue_state(unit,depot)
+		rank = state.x
+		pad_busy = state.y != 0
 	# A large vehicle in a narrow legacy layout must not reserve the whole
 	# facility forever. Retry later (or immediately after topology changes).
 	if inside or (rank==0 and not pad_busy):

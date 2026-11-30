@@ -18,9 +18,13 @@ static func shot(unit, target, gun: Dictionary) -> bool:
 				MagnetPull.start(unit, target, gun)
 			return true
 		"ChaosAttack":
+			# AreaFire: the native CDGAS sprite expands from the firing vehicle.
+			# Keep the existing target-centred gameplay effect independent of the art.
+			var cloud := Ra2Fx.play(world.effects_root, unit.global_position, "CDGAS") as Ra2Fx
+			if cloud != null: cloud.visible = world.position_visible_to("ally", unit.global_position)
 			for victim in world.units.duplicate():
 				if not world.actor_alive(victim) or victim.side != target.side or not eligible(unit,victim): continue
-				if victim.position.distance_to(target.position)>110: continue
+				if victim.position.distance_to(target.position)>165.0: continue
 				for other in world.units:
 					if world.actor_alive(other) and other!=victim and victim.side==other.side and other.position.distance_to(victim.position)<450:
 						victim.order_target(other,true,false)
@@ -44,11 +48,15 @@ static func shot(unit, target, gun: Dictionary) -> bool:
 					var message := "敌方镭射幽浮从我方采矿场偷走 %s 资金。" if loss else "镭射幽浮从敌方采矿场偷到 %s 资金。"
 					Events.emit_message(message % shown, color)
 					Effects.spawn_text(target.art_center(), ("−" if loss else "+") + shown, color, Vector2(0, -20))
+			elif not target.weapon.is_empty() or target.building_id in ["YAGGUN", "YAPSYT"]:
+				var was_drained := float(target.special.get("disk_drain_left", 0.0)) > 0.0
+				target.special.disk_drain_left = maxf(4.0, float(target.special.get("disk_drain_left", 0.0)))
+				target.queue_redraw()
+				if not was_drained and target.side == "ally":
+					Events.emit_message("敌方镭射幽浮瘫痪了我方防御设施！", Color(1.0, 0.67, 0.35))
 			Effects.spawn_beam(unit._disc_center(), target.art_center(), Color.VIOLET, "laser", 3.0, 0.8, "", null, false, false, false, unit.global_position, target.global_position)
 			unit._disc_trace("drain.created", target)
 			return true
-		"Virusgun":
-			if target is Unit: target.special.virus_shooter = unit
 	return false
 
 static func tick(unit, delta: float) -> void:
@@ -62,25 +70,25 @@ static func tick(unit, delta: float) -> void:
 		unit.special.mind_links = links
 		if links.size()>3: unit.receive_hit(12.0*(links.size()-3)*delta,"bullet")
 
-static func virus_death(unit, killer) -> void:
-	if not AlliedAbilities.alive(killer) or killer != unit.special.get("virus_shooter"): return
-	var world = unit._battle_world()
-	for victim in world.units.duplicate():
-		if victim != unit and world.actor_alive(victim) and AlliedAbilities.infantry(victim) and victim.position.distance_to(unit.position)<=75:
-			victim.receive_hit(20,"bullet",{},killer)
-
 static func tower(tower_building, delta: float) -> void:
-	if tower_building.battle.paused or not tower_building.is_operational(): return
+	if tower_building.battle.paused: return
 	var state: Dictionary = tower_building.special
-	state.tower_reload = float(state.get("tower_reload",0.0))-delta
-	if state.tower_reload > 0: return
-	state.tower_reload = 1.0
+	if not tower_building.is_operational():
+		if state.has("tower_links") and not (state.tower_links as Array).is_empty():
+			AlliedAbilities.release_control(tower_building)
+		return
+	state.tower_reload = maxf(0.0, float(state.get("tower_reload", 0.0)) - delta)
+	if state.tower_reload > 0.0: return
 	var links: Array = state.get("tower_links",[]).filter(func(t):return AlliedAbilities.alive(t) and t.special.get("controller")==tower_building)
 	state.tower_links = links
 	if links.size()>=3: return
 	for unit in tower_building.battle.units:
 		if not AlliedAbilities.alive(unit) or unit.is_air or unit.embarked_in!=null or unit.side=="neutral" or BattleRequest.friendly(unit.side,tower_building.side): continue
+		if NavalContact.underwater_type(unit) or AlliedAbilities.concealed(unit, tower_building.side): continue
+		if unit.special.get("expedition_mission_unit", false): continue
 		if AlliedAbilities.flag(unit,"ImmuneToPsionics") or unit.special.has("controller") or unit.position.distance_to(tower_building.position)>385: continue
 		links.append(unit)
 		AlliedAbilities.apply_mind_control(tower_building, unit)
+		preload("res://scripts/world/yuri_support.gd").play_building_fx(tower_building.battle, "psychic_capture", unit.position, tower_building.art_center())
+		state.tower_reload = 100.0 / 15.0
 		break

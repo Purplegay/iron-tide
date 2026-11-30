@@ -143,7 +143,7 @@ func check_group_deploy_priority(mode: String) -> void:
 		second.deploy()
 		screen.hud._ability_btns[2].pressed.emit()
 		check(gi.is_deployed() and ggi.is_deployed(), mode + " E button deploys mixed group with deployed leader")
-		check(gi.is_prone() and not ggi.is_prone() and ggi._active_weapon().ra2_weapon_id == "YR_MissileLauncher", mode + " mixed infantry retain their distinct deployed stances and weapons")
+		check(gi.is_prone() == (mode == MatchRules.EXTENDED) and not ggi.is_prone() and ggi._active_weapon().ra2_weapon_id == "YR_MissileLauncher", mode + " mixed infantry retain their distinct deployed stances and weapons")
 		await key(KEY_E)
 		check(not gi.is_deployed() and not ggi.is_deployed(), mode + " fully deployed GI and GGI stand together on next E")
 	# Same-type selection follows the same priority, without touching other types.

@@ -37,24 +37,31 @@ static func blocks_order(world, unit, order: Dictionary) -> bool:
 	return not record.is_empty() and (order.kind!="attack" or order.get("target")!=record.target)
 
 static func eligible(world, unit, victim, target) -> bool:
-	if not world.actor_alive(unit) or unit==victim or unit.side!=victim.side: return false
-	if unit.embarked_in!=null or unit.is_harvester or unit.repairing or unit._deployed \
-			or unit.special.has("action") or unit.special.has("ai_deploy_mission") \
-			or unit.special.has("hero_wreck") or unit.special.get("ai_transport_reserved",false) \
-			or not unit.deploy_building_id().is_empty() or unit.unit_id in ["SHAD","DTRUCK"] \
-			or is_instance_valid(unit.logistics.carrier_owner) or unit._burst_left>0 \
-			or AlliedAbilities.frozen(unit): return false
-	if unit.position.distance_squared_to(victim.position)>RADIUS*RADIUS or not unit.attack_domain_valid(target): return false
-	if world.actor_alive(unit.attack_target) and unit.attack_target!=target: return false
-	if unit.logistics.ammo_max>0 and (unit.logistics.ammo<=0 or unit.logistics.air_state not in ["parked","flying"]): return false
-	if unit.logistics.ammo_max>0 and unit.logistics.air_state=="parked" and unit.logistics.ammo<unit.logistics.ammo_max: return false
+	if not is_instance_valid(unit) or unit == victim or unit.side != victim.side: return false
+	var u: Unit = unit
+	if u.is_queued_for_deletion() or u.hp <= 0.0 or u._dead: return false
+	if u.position.distance_squared_to(victim.position) > RADIUS * RADIUS: return false
+	if u.embarked_in != null or u.is_harvester or u.repairing or u._deployed \
+			or u.unit_id == "SHAD" or u.unit_id == "DTRUCK" or u._burst_left > 0 \
+			or (u.logistics.carrier_owner != null and is_instance_valid(u.logistics.carrier_owner)): return false
+	if u.logistics.ammo_max > 0:
+		var astate: String = u.logistics.air_state
+		if u.logistics.ammo <= 0 or (astate != "parked" and astate != "flying"): return false
+		if astate == "parked" and u.logistics.ammo < u.logistics.ammo_max: return false
+	var s: Dictionary = u.special
+	if not s.is_empty():
+		if s.has("action") or s.has("ai_deploy_mission") or s.has("hero_wreck") or s.get("ai_transport_reserved", false): return false
+		if (s.has("chrono_left") or s.has("temporal_by")) and AlliedAbilities.frozen(u): return false
+	if not u.deploy_building_id().is_empty(): return false
+	if u.attack_target != null and world.actor_alive(u.attack_target) and u.attack_target != target: return false
+	if not u.attack_domain_valid(target): return false
 	# Do not dispatch ground reinforcements across water or disconnected islands.
 	# Building centers are blocked cells: test the reachable firing edge instead.
-	if not unit.is_air and not unit.is_amphibious and world.path_service!=null:
-		var reach := OpenTopped.command_range(unit,target)
-		if CommandoCombat.distance_to(unit,target)>reach:
-			var point: Vector2 = target.position.move_toward(unit.position,maxf(16.0,reach*0.8))
-			if not world.path_service.same_zone(unit.position,point,unit.is_naval): return false
+	if not u.is_air and not u.is_amphibious and world.path_service != null:
+		var reach := OpenTopped.command_range(u, target)
+		if CommandoCombat.distance_to(u, target) > reach:
+			var point: Vector2 = target.position.move_toward(u.position, maxf(16.0, reach * 0.8))
+			if not world.path_service.same_zone(u.position, point, u.is_naval): return false
 	return true
 
 static func tick(ai, dt: float) -> void:
@@ -66,23 +73,29 @@ static func tick(ai, dt: float) -> void:
 	if wait>0: return
 	state.ai_air_relief_wait = INTERVAL
 	var world = ai.battle
+	var house: String = ai.house_id
 	# One bounded roster pass only while a distress call exists.
 	var roster: Array = []
 	var assigned := 0
-	for unit in world.units:
-		if not world.actor_alive(unit) or unit.side!=ai.house_id: continue
-		if not assignment(world,unit).is_empty(): assigned+=1
-		else: roster.append(unit)
+	for entry in world.units:
+		if not is_instance_valid(entry): continue
+		var u: Unit = entry
+		if u.side != house or u.is_queued_for_deletion() or u.hp <= 0.0 or u._dead: continue
+		if u.special.has(ASSIGNMENT) and not assignment(world, u).is_empty(): assigned += 1
+		else: roster.append(u)
 	for victim in calls.keys():
 		var call: Dictionary = calls[victim]
 		var target = call.get("target")
-		if not world.actor_alive(victim) or victim.side!=ai.house_id or victim._anim>=float(call.until) \
-				or not world.actor_alive(target) or BattleRequest.friendly(ai.house_id,target.side) \
-				or not world.actor_visible_to(ai.house_id,target):
+		if not world.actor_alive(victim) or victim.side!=house or victim._anim>=float(call.until) \
+				or not world.actor_alive(target) or BattleRequest.friendly(house,target.side) \
+				or not world.actor_visible_to(house,target):
 			calls.erase(victim)
 			continue
 		if assigned>=MAX_RESPONDERS: continue
-		var candidates: Array = roster.filter(func(unit): return eligible(world,unit,victim,target))
+		var candidates: Array = []
+		for u in roster:
+			if eligible(world, u, victim, target):
+				candidates.append(u)
 		candidates.sort_custom(func(a,b): return a.position.distance_squared_to(victim.position)<b.position.distance_squared_to(victim.position))
 		for unit in candidates:
 			unit.special[ASSIGNMENT] = {"victim":victim,"target":target,"until":unit._anim+LIFE}

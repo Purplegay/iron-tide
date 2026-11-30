@@ -37,6 +37,9 @@ static func overlay_walls(world) -> void:
 static func native_catalog(row:Dictionary) -> void:
 	row.structures.append(["CAFARM01",-.5,101.5])
 	row.site_types.CAFARM01 = {"strength":400,"armor":"wood","sight":4,"foundation":"2x2","canbeoccupied":"yes","maxnumberoccupants":6}
+	# Retail SOV07UMD [CAPARS04]/[CAPARS06] Strength=1000 override without changing yr_sov07.json hash.
+	if row.site_types.has("CAPARS04"): row.site_types.CAPARS04.strength = "1000"
+	if row.site_types.has("CAPARS06"): row.site_types.CAPARS06.strength = "1000"
 	var health := {}
 	for site in RETAIL.data.sites:
 		if site[4]=="Civilian House": health[Vector2(site[1],site[2])] = site[3]

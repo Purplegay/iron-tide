@@ -1,4 +1,4 @@
-extends HBoxContainer
+extends VBoxContainer
 
 const Army=preload("res://scripts/expedition/army.gd")
 const Plan=preload("res://scripts/expedition/reinforcement_plan.gd")
@@ -29,26 +29,39 @@ class Slot extends Button:
 		if _can_drop_data(at,payload):board.move(payload.unit,self)
 
 func _ready() -> void:
-	add_theme_constant_override("separation",14)
+	size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	add_theme_constant_override("separation",10)
 	var run:Dictionary=Expedition.state
 	plan=Army.deployment(run)
 	for unit:Dictionary in plan.field+plan.reserve:
 		if not str(unit.get("hero","")).is_empty():continue
 		var due:=Plan.delay_for(unit.id,"",run,str(unit.get("variant","")))
 		times[unit.id]=minf(float(times.get(unit.id,INF)),due)
-	var left:=section("本关出战")
-	left.get_parent().size_flags_stretch_ratio=1.6
-	var slots:=GridContainer.new()
-	left.add_child(slots)
-	slots.add_theme_constant_override("h_separation",6)
-	slots.add_theme_constant_override("v_separation",6)
-	slots.resized.connect(func():slots.columns=clampi(floori(slots.size.x/200.0),1,3))
+	var active:=section("本关出战")
+	var slots:=make_grid(active,280.0,4)
 	var cells:=Expedition.formation_slots()
 	for i in cells.size():tile(slots,cells[i],i)
-	var right:=section("预备兵种")
+	var reserve:=section("预备兵种")
+	var reserves:=make_grid(reserve,220.0,6)
 	for id:String in Army.available(run):
-		if id not in cells:tile(right,id,-1)
-	tile(right,"",-1)
+		if id not in cells:tile(reserves,id,-1)
+	tile(reserves,"",-1)
+
+func make_grid(parent:VBoxContainer,card_width:float,max_columns:int) -> GridContainer:
+	var grid:=GridContainer.new()
+	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation",6)
+	grid.add_theme_constant_override("v_separation",6)
+	parent.add_child(grid)
+	var update:=func():
+		var viewport_w:=get_viewport_rect().size.x
+		var available:=grid.size.x if grid.size.x>0.0 else maxf(0.0,viewport_w-76.0)
+		var cap:=2 if viewport_w<=1024.0 else max_columns
+		var min_cols:=1 if viewport_w<=1024.0 else 2
+		grid.columns=clampi(floori((available+6.0)/(card_width+6.0)),min_cols,cap)
+	grid.resized.connect(update)
+	update.call()
+	return grid
 
 func section(title:String) -> VBoxContainer:
 	var panel:=UiKit.make_panel(UiKit.COL_PANEL,UiKit.COL_LINE)
@@ -65,6 +78,7 @@ func tile(parent:Control,id:String,index:int) -> void:
 	button.unit_id=id
 	button.slot_index=index
 	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	button.custom_minimum_size.y=54
 	button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	button.toggle_mode=true
@@ -86,7 +100,9 @@ func tile(parent:Control,id:String,index:int) -> void:
 		portrait.custom_minimum_size=Vector2(44,36)
 		portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		button.add_child(portrait)
-		portrait.position=Vector2(4,6)
+		portrait.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+		portrait.offset_left=4;portrait.offset_right=48
+		portrait.offset_top=-18;portrait.offset_bottom=18
 		button.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		# Keep the button's normal, hover and selection backgrounds.
 		for state in ["normal","hover","pressed","hover_pressed","focus"]:

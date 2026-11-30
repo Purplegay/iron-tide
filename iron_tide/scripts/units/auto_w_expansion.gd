@@ -23,9 +23,9 @@ static func ground_target(actor,target,reach:float) -> bool:
 	if target is Unit and (target.is_air_target() or target.embarked_in!=null):return false
 	return R.world(actor).actor_visible_to(actor.side,target) and actor.position.distance_to(R.point(actor,target))<=reach
 
-static func evaluate(actor,index:int,hurt:bool,can_fire:bool,enemies:Array) -> bool:
-	var ability:Ability=actor.ability_at(index)
-	var id:=ability.id
+static func evaluate(actor, index: int, hurt: bool, can_fire: bool, cells: Dictionary) -> bool:
+	var ability: Ability = actor.ability_at(index)
+	var id := ability.id
 	var state:Dictionary=actor.special.get(R.KEY,{})
 	var target=actor.attack_target
 	var offensive:bool=actor.fire_stance!="none" or actor.attack_ordered
@@ -44,13 +44,13 @@ static func evaluate(actor,index:int,hurt:bool,can_fire:bool,enemies:Array) -> b
 			var mark:Dictionary=target.special.get(R.KEY,{}).get("mark",{})
 			trigger=mark.is_empty() or float(mark.get("left",0))<=0 or int(mark.get("charges",0))<=0 or mark.get("side")!=actor.side
 		"ap_tidal_decoy":
-			trigger=hurt and not state.has("dive") and enemies.any(func(e):return e is Unit and e.is_naval)
+			trigger=hurt and not state.has("dive") and nearby_enemies(actor, cells).any(func(e):return e is Unit and e.is_naval)
 		"ap_seismic_anchor":
 			if offensive and actor._deployed and not actor.special.has("siege_progress") and actor.logistics.air_lift<=.001 and ground_target(actor,target,actor.attack_range):return actor.use_ability(index,R.point(actor,target))
 		"ap_bomb_nests":
-			trigger=offensive and actor.is_air_target() and not state.has("nests") and enemies.any(func(e):return actor.position.distance_to(R.point(actor,e))<=R.CELL)
+			trigger=offensive and actor.is_air_target() and not state.has("nests") and nearby_enemies(actor, cells).any(func(e):return actor.position.distance_to(R.point(actor,e))<=R.CELL)
 		"ap_ink_mine":
-			trigger=offensive and not AlliedAbilities.alive(actor.special.get("squid")) and enemies.any(func(e):return e is Unit and e.is_naval and not NavalContact.submerged(e) and actor.position.distance_to(e.position)<=R.CELL)
+			trigger=offensive and not AlliedAbilities.alive(actor.special.get("squid")) and nearby_enemies(actor, cells).any(func(e):return e is Unit and e.is_naval and not NavalContact.submerged(e) and actor.position.distance_to(e.position)<=R.CELL)
 		"ap_mirror_fork":
 			trigger=Mirror.living(actor).is_empty() and (can_fire or (hurt and actor.has_move_order and actor._moving()))
 		"ap_watch_posts":
@@ -61,3 +61,6 @@ static func evaluate(actor,index:int,hurt:bool,can_fire:bool,enemies:Array) -> b
 			var full:bool=actor.passive.get("id")=="ps_spine_scrap" and state.get("scrap",[]).size()>=int(R.value(actor,"ps_spine_scrap","count"))
 			if offensive and not state.has("crown") and (full or actor.hp>=actor.max_hp*.7) and ground_target(actor,target,6*R.CELL):return actor.use_ability(index,R.point(actor,target))
 	return actor.use_ability(index) if trigger else false
+
+static func nearby_enemies(actor, cells: Dictionary) -> Array:
+	return preload("res://scripts/units/auto_w.gd").contacts(actor, actor.position, 2 * Ra2Damage.PX_PER_CELL, cells)

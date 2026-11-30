@@ -10,6 +10,7 @@ static func shot(actor, gun: Dictionary, reload: float) -> void:
 	if player == null:
 		player = new()
 		player.name = "GatlingReport"
+		player.bus = Ra2Sfx.UNIT_BUS
 		actor.add_child(player)
 	player.sustain(str(gun.report), reload)
 

@@ -14,6 +14,8 @@ var recording := false
 var used := 0
 var width := SCREEN_WIDTH
 var color := COLOR
+static var _active_actor: CanvasItem = null
+static var _active_outline = null
 
 class Layer extends Node2D:
 	var texture: Texture2D
@@ -31,6 +33,9 @@ static func eligible(actor) -> bool:
 	return actor.has_meta(ATTACK_META) or actor.has_meta(FRIEND_META) or (actor is Unit and actor.selected)
 
 static func clear(actor) -> void:
+	if is_same(_active_actor, actor):
+		_active_actor = null
+		_active_outline = null
 	if actor is Unit and actor._ra3_model!=null:actor._ra3_model.release_body_mask()
 	var outline = actor.get_node_or_null("SelectionOutline")
 	if outline != null and (outline.visible or outline.recording):
@@ -43,7 +48,9 @@ static func clear(actor) -> void:
 			child.visible = false
 
 static func begin(actor) -> void:
-	if not eligible(actor): clear(actor); return
+	if not eligible(actor):
+		clear(actor)
+		return
 	var outline = actor.get_node_or_null("SelectionOutline")
 	if outline == null:
 		outline = load("res://scripts/ui/unit_selection_outline.gd").new()
@@ -60,11 +67,12 @@ static func begin(actor) -> void:
 	outline.transform = pose
 	var transform: Transform2D = actor.get_global_transform_with_canvas() * pose
 	outline.width = SCREEN_WIDTH / maxf(0.1, transform.x.length())
+	_active_actor = actor
+	_active_outline = outline
 
 static func capture(actor: CanvasItem, texture: Texture2D, destination: Rect2, source: Rect2, alpha := 1.0) -> void:
-	if not eligible(actor): return
-	var outline = actor.get_node_or_null("SelectionOutline")
-	if outline == null or not outline.recording or not eligible(actor) or texture == null or alpha <= 0.01 or not source.has_area() or not destination.has_area(): return
+	var outline = _active_outline if is_same(_active_actor, actor) else null
+	if outline == null or not is_instance_valid(outline) or not outline.recording or texture == null or alpha <= 0.01 or not source.has_area() or not destination.has_area(): return
 	var layer: Layer
 	if outline.used == outline.get_child_count():
 		layer = Layer.new()
@@ -102,11 +110,15 @@ static func capture(actor: CanvasItem, texture: Texture2D, destination: Rect2, s
 	layer.last_alpha = alpha
 
 static func end(actor) -> void:
-	var outline = actor.get_node_or_null("SelectionOutline")
-	if outline == null: return
+	var matched := is_same(_active_actor, actor)
+	var outline = _active_outline if matched else actor.get_node_or_null("SelectionOutline")
+	if matched:
+		_active_actor = null
+		_active_outline = null
+	if outline == null or not is_instance_valid(outline): return
 	outline.recording = false
 	for i in range(outline.used, outline.get_child_count()):
 		var layer = outline.get_child(i)
 		layer.visible = false; layer.texture = null
 		layer.material.set_shader_parameter("silhouette_texture", null)
-	outline.visible = outline.used > 0 and eligible(actor)
+	outline.visible = outline.used > 0 and (matched or eligible(actor))

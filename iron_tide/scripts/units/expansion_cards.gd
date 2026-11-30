@@ -53,7 +53,7 @@ static func mine(unit,point:Vector2,kind:String,delay:float):
 static func tick(unit,dt:float) -> void:
 	preload("res://scripts/units/mirror_fork.gd").tick(unit,dt)
 	var s:=R.state(unit)
-	for key in ["tracer_arm","relay_cd","relay_left","arc_idle","deck_cd","drone_cd","dive","speed_left"]:R.timer(s,key,dt)
+	R.timers(s,["tracer_arm","relay_cd","relay_left","arc_idle","deck_cd","drone_cd","dive","speed_left"],dt)
 	if not s.has("speed_left"):s.erase("speed_bonus")
 	if not s.has("arc_idle"):s.arc_count=0;s.erase("arc_target")
 	if s.has("mark"):

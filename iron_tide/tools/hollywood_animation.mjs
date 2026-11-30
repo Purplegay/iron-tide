@@ -44,11 +44,13 @@ export function exportAnimations(game, catalog, variants){
    const l={kind,...layer(a[kind])};if(a[kind+'damaged'])l.dmg=layer(a[kind+'damaged']);
    if(id==='YAPOWR'){const half=l.frames/2;Object.assign(l,{loopStart:0,loopEnd:half-1});Object.assign(l.dmg,{loopStart:half,loopEnd:l.frames-1});}
    if(['YACNST_B','YAGRND_B'].includes(l.image) && ['productionanim','specialanim'].includes(kind)){const half=l.frames/2;Object.assign(l,{loopStart:0,loopEnd:half-1});Object.assign(l.dmg,{loopStart:half,loopEnd:l.frames-1});}
+   if(id==='YAGRND' && kind==='activeanim'){const half=l.frames/2;Object.assign(l,{loopStart:0,loopEnd:0});Object.assign(l.dmg,{loopStart:half,loopEnd:half});}
+   if(id==='YAGRND' && kind==='idleanim'){l.shadow=false;if(l.dmg)l.dmg.shadow=false;}
    if(id==='YAWEAP' && kind.includes('door') || id==='YAWEAP' && kind.includes('deploying')){l.dmg={...l,loopStart:1,loopEnd:1};}
    if(id==='NATBNK'&&l.dmg){for(const st of [l,l.dmg]){const start=Number(section(st===l?a[kind]:a[kind+'damaged']).start||0);st.loopStart=start;st.loopEnd=Math.min(st.frames-1,start+9);}}
    separateBuildingHealthRanges(l);layers.push(l);
   }
-  if(id==='YAPOWR')layers.push(layers.shift());
+  if(id==='YAPOWR' || id==='YAGRND')layers.push(layers.shift());
   if(layers.length){
    if(variants)variants.layers[id]=layers;
    else save('assets/ra2/bldanim/'+id+'.json',{id,layers});

@@ -78,7 +78,7 @@ func reload() -> void:
 		unit_index[str(u.get("id", ""))] = u
 	for b in buildings:
 		building_index[str(b.get("id", ""))] = b
-	building_index["CAOUTP"]={"id":"CAOUTP","name":"科技前哨站","role":"structure","cost":0,"build_time":1,"hp":2000,"armor":"structure","radius":72,"sight":550,"tags":["structure"],"foundation":"4x3","builds":[],"ra2":true}
+	building_index["CAOUTP"]={"id":"CAOUTP","name":"科技前哨站","role":"structure","cost":0,"build_time":1,"hp":2000,"armor":"structure","ra2_armor":"concrete","radius":72,"sight":330,"tags":["structure"],"foundation":"4x3","builds":[],"capturable":true,"ra2":true,"weapon":{"damage":25.0,"cooldown":50.0/15.0,"range":330.0,"min_range":55.0,"projectile_speed":660.0,"attack_type":"rocket","burst":2,"burst_delay":0.12,"ra2_weapon_id":"HoverMissile","report":"SeawolfAttack","ra2_warhead":"HE","ra2_projectile":"AAHeatSeeker2","ra2_aa":true}}
 
 	var fac := _load_json("factions.json")
 	factions = _as_dict_array(fac.get("factions", []))
@@ -154,6 +154,7 @@ func reload() -> void:
 	yuriko.unit.voice=raw_docs["ra3_yuriko_sounds.json"].voice
 	unit_index["YURIKO"] = yuriko.unit
 	ra2_art["YURIKO"] = {"cameo":"res://assets/ra3/yuriko/Portrait_Japan_Yuriko_01.png"}
+	ra2_warheads["virusgas"] = preload("res://data/yr_virus_cloud.json").data.warhead
 	rebuild_static_combat_rules()
 
 ## Scoped YR additions. Prefixed combat/audio IDs preserve original RA2 definitions.
@@ -247,12 +248,47 @@ func apply_hollywood_fx(definition: Dictionary) -> void:
 const ALL01_SHARED_UNITS := ["CRUISE","TUG","COP","CBLC"]
 
 func get_unit(id: String) -> Dictionary:
+	if id == "CIVA" and not BattleRequest.skirmish and BattleRequest.mission_id == "yr_hollywood":
+		return {
+			"id": "CIVA", "name": "德州平民", "ra2": true, "role": "infantry", "faction": "civilian",
+			"tags": ["infantry", "civilian"], "hp": 500, "armor": "flak", "ra2_armor": "flak",
+			"radius": 10, "speed": 75, "sight": 440, "cost": 0, "crushable": true, "fraidycat": false,
+			"move": {"speed_units": 5, "movement_zone": "Infantry", "crushable": true},
+			"weapon": {"name": "DoublePistols", "damage": 25, "range": 275.0, "cooldown": 1.0, "burst": 2, "attack_type": "bullet", "projectile_speed": 0, "ra2_warhead": "HollowPoint", "ra2_projectile": "InvisibleLow", "ra2_aa": false}
+		}
+	if id == "POLARB" and not BattleRequest.skirmish and BattleRequest.mission_id == "yr_allied_finale":
+		return {
+			"id": "POLARB", "name": "北极熊", "ra2": true, "role": "infantry", "faction": "civilian",
+			"tags": ["infantry", "civilian"], "hp": 200, "armor": "unarmored", "ra2_armor": "none",
+			"radius": 11, "speed": 60, "sight": 110, "cost": 0, "crushable": false,
+			"move": {"speed_units": 4, "movement_zone": "Infantry", "crushable": false},
+			"weapon": {"name": "BearBite", "damage": 30, "range": 82.5, "cooldown": 2.0, "burst": 1, "attack_type": "bullet", "projectile_speed": 0, "ra2_warhead": "HollowPoint", "ra2_projectile": "InvisibleLow", "ra2_aa": false}
+		}
 	if not BattleRequest.skirmish and (BattleRequest.mission_id=="yr_time_shift" or (BattleRequest.mission_id=="yr_allied_first" and id in ALL01_SHARED_UNITS)) and not unit_index.has(id) and not hollywood_yuri.units.has(id):
 		var units01:Dictionary=preload("res://data/time_shift_assets.json").data.units
-		if units01.has(id):return units01[id].duplicate(true)
+		if units01.has(id):
+			var u01: Dictionary = units01[id].duplicate(true)
+			if id == "CBLC":
+				var sp: float = 3.0 if BattleRequest.mission_id == "yr_time_shift" else 4.0
+				u01.speed = sp * 15.0
+				if u01.has("move"): u01.move.speed_units = sp
+			return u01
 	# Escape-only fallbacks neither change the production roster/hash nor mask
 	# a future fully implemented Soviet/Yuri definition with the same original ID.
-	if not BattleRequest.skirmish and hollywood_yuri.units.has(id): return hollywood_yuri.units[id].duplicate(true)
+	if not BattleRequest.skirmish and hollywood_yuri.units.has(id):
+		var yuri_def: Dictionary = hollywood_yuri.units[id].duplicate(true)
+		if BattleRequest.mission_id == "yr_time_shift" and id == "YTNK":
+			var aa_rofs := {"AAGattling": 20.0 / 15.0, "AAGattling2": 16.0 / 15.0, "AAGattling3": 12.0 / 15.0}
+			if yuri_def.has("secondary_weapon") and aa_rofs.has(str(yuri_def.secondary_weapon.get("name", ""))):
+				yuri_def.secondary_weapon.damage = 100
+				yuri_def.secondary_weapon.cooldown = aa_rofs[str(yuri_def.secondary_weapon.name)]
+			if yuri_def.has("guns"):
+				for gun in yuri_def.guns:
+					var gname := str(gun.get("name", ""))
+					if aa_rofs.has(gname):
+						gun.damage = 100
+						gun.cooldown = aa_rofs[gname]
+		return yuri_def
 	if not unit_index.has(id):
 		if hollywood_yuri.units.has(id): return hollywood_yuri.units[id].duplicate(true)
 		if naval_support_units.has(id): return naval_support_units[id].duplicate(true)
@@ -261,6 +297,33 @@ func get_unit(id: String) -> Dictionary:
 	if id == "CARRIER" and not result.is_empty():
 		result = result.duplicate(true)
 		result["weapon"] = spawned_weapon("HornetLauncher")
+	if not BattleRequest.skirmish and not result.is_empty():
+		if BattleRequest.mission_id == "yr_allied_first":
+			if id == "ORCA":
+				result = result.duplicate(true)
+				result.hp = 175
+			elif id == "DRED":
+				result = result.duplicate(true)
+				if result.has("weapon"): result.weapon.damage = 20
+				if result.has("rocket"): result.rocket.damage = 20
+			elif id == "APOC":
+				result = result.duplicate(true)
+				if result.has("weapon"):
+					result.weapon.damage = 50
+					result.weapon.cooldown = 80.0 / 15.0
+					result.weapon.range = 10.0 * 55.0
+		elif BattleRequest.mission_id == "yr_time_shift" and id == "YTNK":
+			result = result.duplicate(true)
+			var aa_rofs := {"AAGattling": 20.0 / 15.0, "AAGattling2": 16.0 / 15.0, "AAGattling3": 12.0 / 15.0}
+			if result.has("secondary_weapon") and aa_rofs.has(str(result.secondary_weapon.get("name", ""))):
+				result.secondary_weapon.damage = 100
+				result.secondary_weapon.cooldown = aa_rofs[str(result.secondary_weapon.name)]
+			if result.has("guns"):
+				for gun in result.guns:
+					var gname := str(gun.get("name", ""))
+					if aa_rofs.has(gname):
+						gun.damage = 100
+						gun.cooldown = aa_rofs[gname]
 	return result
 
 func spawned_weapon(id: String) -> Dictionary:
@@ -285,6 +348,7 @@ func get_building(id: String) -> Dictionary:
 	base.foundation = src.foundation
 	base.hp = src.hp
 	base.ra2_armor = src.armor
+	if src.has("sight"): base.sight = float(src.sight) * 55.0
 	if src.has("art_id"): base.art_id = src.art_id
 	if src.has("hollywood_art"): base.hollywood_art = true
 	if src.neutral:
@@ -307,7 +371,7 @@ func _building_definition(id: String) -> Dictionary:
 			garrison.garrison_weapons = get_building("NABNKR").garrison_weapons
 			return garrison
 		if id.begins_with("CAPOWR0"):
-			return {"id":id, "name":"任务发电厂", "ra2":true, "art_id":"CAPOWR", "hp":600, "power":200, "sight":220, "radius":25, "foundation":"1x1", "armor":"structure", "ra2_armor":"wood", "capturable":true, "base_normal":false, "cost":0}
+			return {"id":id, "name":"任务发电厂", "ra2":true, "art_id":"CAPOWR", "hp":800, "power":200, "sight":330, "radius":25, "foundation":"2x2", "armor":"structure", "ra2_armor":"concrete", "capturable":true, "unsellable":true, "base_normal":false, "cost":0}
 		if id=="CATHOSP":
 			var hospital: Dictionary = preload("res://data/time_shift_assets.json").data.defs[id].duplicate(true)
 			hospital.unsellable = true
@@ -321,14 +385,22 @@ func _building_definition(id: String) -> Dictionary:
 			if not fixed.is_empty(): return fixed
 	if BattleRequest.mission_id=="yr_time_shift" and not BattleRequest.skirmish:
 		var defs:Dictionary=preload("res://data/time_shift_assets.json").data.defs
-		if defs.has(id) and (id.begins_with("CATIME") or id=="YAPPPT" or not building_index.has(id) and not hollywood_yuri.buildings.has(id)):return defs[id].duplicate(true)
+		if defs.has(id) and (id.begins_with("CATIME") or id in ["YAPPPT","YAPPET"] or not building_index.has(id) and not hollywood_yuri.buildings.has(id)):return defs[id].duplicate(true)
 	if (not BattleRequest.skirmish or not building_index.has(id)) and hollywood_yuri.buildings.has(id):
 		var definition: Dictionary = hollywood_yuri.buildings[id].duplicate(true)
+		if id == "YAPOWR" and not BattleRequest.skirmish and BattleRequest.mission_id == "yr_hollywood":
+			definition.power = 300
+			definition.desc = "满血时提供 300 电力。选中己方步兵右键进入，每人增加 100 电力，最多 5 人。点击炉内头像可撤出。"
+		if id == "YAPPET" and not BattleRequest.skirmish and BattleRequest.mission_id == "yr_allied_first":
+			definition.power = -1000
 		if id == "NACLON" and not BattleRequest.skirmish and BattleRequest.mission_id == "yr_head_games":
 			definition.capturable = true # Mission-specific concession; retail NACLON is not capturable.
 			definition.desc = "可用工程师占领。" + str(definition.desc)
 		return definition
 	var result := MatchRules.entity_data(BattleRequest.rules_mode, building_index.get(id, {}), ra2_source_buildings.get(id, {}))
+	if not BattleRequest.skirmish and BattleRequest.mission_id == "yr_time_shift" and id == "NAPOWR" and not result.is_empty():
+		result = result.duplicate(true)
+		result.power = 250
 	if not BattleRequest.skirmish and BattleRequest.mission_id=="yr_allied_first" and id in ["GTGCAN","GASPYSAT"] and not result.is_empty():
 		result = result.duplicate(true)
 		result.hp = 2000 if id=="GTGCAN" else 1000
@@ -447,7 +519,7 @@ func units_from_building(faction: String, building_id: String) -> Array[Dictiona
 		var products: Array = hollywood_yuri.buildings[building_id].builds.duplicate()
 		if BattleRequest.mission_id=="yr_head_games": products.append_array(HEAD_PRODUCTS[building_id])
 		if BattleRequest.mission_id=="yr_allied_finale" and building_id=="YAWEAP":
-			for id in ["DISK","TELE","MIND","CAOS"]:
+			for id in ["DISK","TELE","MIND","CAOS","SMIN"]:
 				if not products.has(id): products.append(id)
 		if BattleRequest.mission_id=="yr_allied_finale" and building_id=="YABRCK":
 			for id in ["BRUTE","VIRUS","ENGINEER"]:
@@ -534,6 +606,8 @@ func s07_volunteer_product(id: String) -> bool:
 func unit_production_block_reason(id: String, battle_state: Dictionary = {}, owner_side: String = "ally") -> String:
 	if s07_volunteer_product(id):
 		return "" if owner_side == "ally" and battle_state.has("head_volunteers") else "需先找到并接管当地志愿军"
+	if not BattleRequest.skirmish and BattleRequest.mission_id == "yr_head_games" and owner_side == "ally" and id in ["ENGINEER", "YENGINEER", "DOG", "ADOG"]:
+		return "本关玩家不可训练此单位"
 	var mission_reason := mission_tech_block_reason(id)
 	if not mission_reason.is_empty(): return mission_reason
 	if id in preload("res://scripts/rules/hollywood_heroes.gd").IDS:
@@ -713,15 +787,15 @@ func ra2_prereq_ok(id: String, owned: Array, battle_state: Dictionary = {}, owne
 
 func production_prerequisites(id: String, battle_state: Dictionary = {}, owner_side: String = "ally") -> Array:
 	if s07_volunteer_product(id): return [S07_VOLUNTEER_PRODUCTS[id], "RADAR"]
-	if id == "GTGCAN" and not BattleRequest.skirmish and BattleRequest.mission_id == "yr_hollywood":
+	if id == "GTGCAN" and not BattleRequest.skirmish and BattleRequest.mission_id in ["yr_hollywood", "yr_allied_finale"]:
 		return ["RADAR", "GACNST"]
 	var result: Array = ra2_prereq.get(id, []).duplicate()
 	if preload("res://scripts/expedition/rules.gd").has_training_permit(id, owner_side):
 		for index in result.size():
 			match str(result[index]):
-				"GAPILE", "NAHAND": result[index] = "BARRACKS"
-				"GAWEAP", "NAWEAP": result[index] = "EXPEDITION_FACTORY"
-				"NARADR": result[index] = "RADAR"
+				"GAPILE", "NAHAND", "YABRCK": result[index] = "BARRACKS"
+				"GAWEAP", "NAWEAP", "YAWEAP": result[index] = "EXPEDITION_FACTORY"
+				"NARADR", "NAPSIS": result[index] = "RADAR"
 	if id in FieldCommission.PRODUCTS and FieldCommission.enabled() and not stolen_technology_unlocked(id, battle_state, owner_side) and not result.has("TECH"):
 		result.append("TECH")
 	return result
@@ -793,7 +867,8 @@ func _country_names(ids: Array) -> String:
 func ra2_country_block_reason(id: String, country: String, foreign_producer := false) -> String:
 	# SOV07 overrides the retail country restriction with RequiredHouses=Player.
 	if s07_volunteer_product(id): return ""
-	if id == "GTGCAN" and not BattleRequest.skirmish and BattleRequest.mission_id == "yr_hollywood":
+	if id == "DESO" and not BattleRequest.skirmish and BattleRequest.mission_id == "yr_head_games": return ""
+	if id == "GTGCAN" and not BattleRequest.skirmish and BattleRequest.mission_id in ["yr_hollywood", "yr_allied_finale"]:
 		return "" if country == "Americans" else "本关只有美国可以建造巨炮"
 	var source_id := id
 	# The allied runtime catalog retains DOG as its legacy dog identifier.
@@ -884,7 +959,9 @@ func _load_ra2_rules() -> void:
 			"armor": "air", "ra2_armor": str(hornet.armor), "speed": float(hornet.speed) * 15.0,
 			"radius": 8.0, "sight": float(hornet.sight) * 55.0, "movement_zone": "fly",
 			"move": {"rot": float(hornet.extra.get("ROT", 3)) * 21.09375, "turret": false},
-			"weapon": spawned_weapon(str(hornet.primary)), "built_at": ""}
+			"immune_to_psionics": _ra2_flag(hornet.extra.get("ImmuneToPsionics")),
+			"weapon": spawned_weapon(str(hornet.primary)),
+			"elite_weapon": spawned_weapon(str(hornet.get("elite_primary", "HornetBombE"))), "built_at": ""}
 
 	naval_support_units.clear()
 	var cargo: Dictionary = ra2_source_units["PDPLANE"]
@@ -1362,17 +1439,20 @@ func rebuild_static_combat_rules() -> void:
 		_weapon_combat_rules[id] = rule
 	_unit_land_blocked.clear()
 	_unit_naval_targeting.clear()
+	_unit_open_topped.clear()
 	_unit_warp_blocked.clear()
 	_unit_sonic_type_immune.clear()
 	var overrides: Dictionary = allied_capabilities.get("units", {})
 	for id in ra2_source_units:
 		var e: Dictionary = ra2_source_units[id].get("extra", {})
+		if not overrides.has(id) and _ra2_flag(e.get("OpenTopped", false)): _unit_open_topped[id] = true
 		_unit_land_blocked[id] = int(e.get("LandTargeting", 0)) == 1
 		_unit_naval_targeting[id] = int(e.get("NavalTargeting", 0))
 		_unit_sonic_type_immune[id] = _ra2_flag(e.get("TypeImmune"))
 		_unit_warp_blocked[id] = str(e.get("Warpable", "yes")).to_lower() in ["no", "false", "0"]
 	for id in overrides:
 		# AlliedAbilities.source replaces (not merges) the source row.
+		if _ra2_flag(overrides[id].get("OpenTopped", false)): _unit_open_topped[id] = true
 		_unit_warp_blocked[id] = str(overrides[id].get("Warpable", "yes")).to_lower() in ["no", "false", "0"]
 
 func projectile_combat_rule(id: String) -> Dictionary:
@@ -1392,6 +1472,12 @@ func weapon_combat_rule(id: String) -> Dictionary:
 
 func weapon_is_sonic(id: String) -> bool:
 	return weapon_combat_rule(id).get("sonic", false)
+
+# Immutable retail type capability compiled alongside naval and land targeting.
+var _unit_open_topped: Dictionary = {}
+
+func unit_open_topped(id: String) -> bool:
+	return _unit_open_topped.has(id)
 
 func unit_blocks_land_targeting(id: String) -> bool:
 	return _unit_land_blocked.get(id, false)

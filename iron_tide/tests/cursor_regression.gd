@@ -60,6 +60,21 @@ func exercise_mode(mode: String) -> void:
 	await point(Vector2(650, 400))
 	check(cursor.state == "select" and cursor.sprite.visible, prefix + "friendly hover displays original select cursor")
 	check(cursor.sprite.position == Vector2(623, 379), prefix + "select hotspot centered on actual pointer")
+	check(not cursor._name_plate.visible, prefix + "unit name is delayed on pointer entry")
+	var old_speed := Engine.time_scale
+	Engine.time_scale = 3.0
+	cursor.refresh(cursor.NAME_DELAY * 2.0)
+	check(not cursor._name_plate.visible, prefix + "3x does not accelerate real-time hover delay")
+	cursor.refresh(cursor.NAME_DELAY * 3.0)
+	Engine.time_scale = old_speed
+	check(cursor._name_plate.visible and cursor._name_label.text == tank.display_name, prefix + "friendly unit uses the live display name")
+	check(cursor._name_plate.mouse_filter == Control.MOUSE_FILTER_IGNORE and cursor._name_label.mouse_filter == Control.MOUSE_FILTER_IGNORE, prefix + "name tip never intercepts battlefield input")
+	var corner := Vector2(stage.size) - Vector2(2, 2)
+	cursor._refresh_hover_name(tank, corner, 0.0)
+	cursor._refresh_hover_name(tank, corner, cursor.NAME_DELAY + 0.01)
+	check(cursor._name_plate.visible and stage.get_visible_rect().encloses(Rect2(cursor._name_plate.position, cursor._name_plate.get_combined_minimum_size())), prefix + "name is kept inside viewport at bottom right")
+	cursor.elapsed = 0.0
+	cursor.refresh(0.0)
 	# Exercise the exact Windows cursor image preparation without installing a desktop pointer.
 	var selected_frame:AtlasTexture=cursor.sprite.texture
 	var native_image:Image=cursor._native_frame(selected_frame)
@@ -72,6 +87,28 @@ func exercise_mode(mode: String) -> void:
 	check(battle.selected_units == [tank], prefix + "cursor does not consume actual single selection")
 	await point(Vector2(850, 400))
 	check(cursor.state == "attack", prefix + "selected armed unit over enemy uses attack cursor")
+	check(not cursor._name_plate.visible, prefix + "switching units clears the previous name immediately")
+	cursor.refresh(cursor.NAME_DELAY + 0.01)
+	check(cursor._name_plate.visible and cursor._name_label.text == enemy.display_name, prefix + "visible enemy unit can be identified without issuing an order")
+	# Pickability alone does not prove that the underlying identity is known.
+	enemy.special.disguise = "E2"
+	cursor._refresh_hover_name(enemy, stage.get_mouse_position(), 0.0)
+	check(not cursor._name_plate.visible, prefix + "enemy disguise does not leak true name")
+	enemy.special.erase("disguise")
+	cursor.refresh(0.0)
+	check(cursor._name_plate.visible, prefix + "name returns when disguise is removed")
+	var hp: float = enemy.hp
+	enemy.hp = 0.0
+	cursor.refresh(0.0)
+	check(not cursor._name_plate.visible, prefix + "dead actor immediately loses its name")
+	enemy.hp = hp
+	cursor.refresh(0.0)
+	cursor.refresh(cursor.NAME_DELAY + 0.01)
+	battle.dragging = true
+	cursor.refresh(0.0)
+	check(not cursor._name_plate.visible, prefix + "drag selection clears the name")
+	battle.dragging = false
+	cursor.refresh(0.0)
 	check(not tank.attack_ordered, prefix + "hover does not issue an attack")
 	await photo(mode + "-attack")
 	await mouse_button(Vector2(850, 400), true, false, MOUSE_BUTTON_RIGHT)
@@ -114,7 +151,7 @@ func exercise_mode(mode: String) -> void:
 	check(cursor.sprite.position == stage.get_mouse_position(), prefix + "arrow hotspot at tip")
 	battle.select_unit(tank, false)
 	await point(Vector2(1050, 350))
-	check(cursor.state == "move", prefix + "selected unit on ground shows movement cursor")
+	check(cursor.state == "move" and not cursor._name_plate.visible, prefix + "empty ground shows movement cursor without a name")
 	battle.arm_command("attack_move")
 	cursor.refresh(0.0)
 	check(cursor.state == "attack_move", prefix + "attack-move has distinct original icon")
@@ -128,11 +165,11 @@ func exercise_mode(mode: String) -> void:
 		check(cursor.sprite.texture.get_size() == Vector2(55, 43) and cursor.sprite.position == Vector2(623, 379), prefix + "cursor size/hotspot independent of zoom " + str(zoom))
 	var button: Button = screen.hud.deck_tabs_btns["building"]
 	await point(button.get_global_rect().get_center())
-	check(not cursor.sprite.visible and cursor.state.is_empty(), prefix + "HUD restores ordinary pointer")
+	check(not cursor.sprite.visible and cursor.state.is_empty() and not cursor._name_plate.visible, prefix + "HUD restores ordinary pointer and clears world name")
 	await point(Vector2(650, 400))
 	battle.paused = true
 	cursor.refresh(0.0)
-	check(not cursor.sprite.visible, prefix + "pause hides world cursor")
+	check(not cursor.sprite.visible and not cursor._name_plate.visible, prefix + "pause hides world cursor and name")
 	battle.paused = false
 	battle._on_window_focus_exited()
 	cursor.refresh(0.0)
@@ -158,7 +195,8 @@ func exercise_mode(mode: String) -> void:
 		battle.fog.rebuild()
 		battle.hover_entity = enemy
 		await point(Vector2(850, 400))
-		check(not battle.actor_visible_to("ally", enemy) and cursor.state == "move", prefix + "unseen enemy does not leak through stale hover cursor")
+		cursor.refresh(cursor.NAME_DELAY + 0.01)
+		check(not battle.actor_visible_to("ally", enemy) and cursor.state == "move" and not cursor._name_plate.visible, prefix + "unseen enemy does not leak through stale hover cursor or name")
 	check(not cursor._owns_pointer, prefix + "offscreen validation does not hide user's desktop cursor")
 	if DisplayServer.get_name()!="headless":
 		await check_superweapon_preview()
@@ -177,6 +215,10 @@ func exercise_mode(mode: String) -> void:
 	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw
 	await point(stage.get_canvas_transform() * lab.art_center())
 	check(cursor.state == "boris_airstrike", prefix + "Boris designates enemy building with MiG cursor", cursor.state)
+	cursor.refresh(cursor.NAME_DELAY + 0.01)
+	check(cursor._name_plate.visible and cursor._name_label.text == lab.display_name, prefix + "visible building shows its display name")
+	cursor.refresh(0.0)
+	cursor.elapsed = 0.0
 	cursor.refresh(4.0 / 15.0)
 	check(cursor.frame == 1 and cursor.sprite.texture.atlas.resource_path.ends_with("boris_airstrike.png"), prefix + "original airstrike animation advances")
 	await photo(mode + "-boris-airstrike")

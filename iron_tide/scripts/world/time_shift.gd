@@ -62,6 +62,14 @@ static func bounds(world,era:int, inland:=false) -> void:
 	world._refresh_pathing()
 
 static func scenery(world) -> void:
+	if world.get_node_or_null("TimeShiftSmudges") == null:
+		var smudges := Sprite2D.new()
+		smudges.name = "TimeShiftSmudges"
+		smudges.centered = false
+		smudges.texture = preload("res://assets/maps/yr/yr_sov01_smudges.png")
+		smudges.scale = Vector2.ONE * world.map_size / smudges.texture.get_width()
+		smudges.z_index = DepthLayers.DECAL
+		world.add_child(smudges)
 	var root:=Node2D.new()
 	root.name="SanFranciscoScenery"
 	world.add_child(root)
@@ -341,7 +349,10 @@ static func change_era(world,era:int) -> void:
 		for row in FIELD.data.units:
 			if row[0] in ["DNOAA","DNOB"]:
 				var animal=world.spawn_unit("DNOA" if row[0]=="DNOAA" else "DNOB","neutral",Vector2(row[1],row[2])*55)
-				if animal!=null and row[0]=="DNOAA":animal.special.shift_rexy=true;animal.hp=3500;animal.max_hp=3500
+				if animal!=null and row[0]=="DNOAA":
+					animal.special.shift_rexy=true;animal.hp=3500;animal.max_hp=3500
+					animal.base_speed=150.0;animal.move_speed=150.0;animal._base_speed=150.0 # Retail SOV01UMD [DNOAA] Speed=10.
+					if animal.data.has("move"): animal.data.move.speed_units=10
 	else:
 		Cleanup.restore_grid_plants(world)
 		Story.return_city(world)
@@ -442,6 +453,12 @@ static func finish_power_grid(world,s:Dictionary) -> void:
 static func tick(world,delta:float) -> void:
 	if world.ended or world.paused or not world.allied_state.has("time_shift"):return
 	var s:Dictionary=world.allied_state.time_shift
+	var resume_clip: String = str(s.get("resume_film_clip", ""))
+	if not resume_clip.is_empty():
+		s.erase("resume_film_clip")
+		if not world.has_node("HollywoodFilm"):
+			scenario_film(world, resume_clip)
+			return
 	if s.has("loss_left") or s.has("loss_warning_left"):
 		finish_loss(world,s,delta)
 		return

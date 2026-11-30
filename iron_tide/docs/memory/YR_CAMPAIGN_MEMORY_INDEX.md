@@ -4,12 +4,13 @@
 
 | 要查的内容 | 第一站 | 可复用的经验与限制 |
 |---|---|---|
+| 五关原版对齐与三批补全 | [五关原版对齐与三批补全交接](SESSION_2026-11-30_FIVE_MISSION_PARITY_FIXES.md) | 覆盖五关资金/难度差/科技与国家权限（含盟军三关敌方锁定 `YuriCountry` 修 `YENGINEER` 生产拦截）、`YAPOWR` 隔离、ALL07 `FreeRadar=no`/北极熊 `POLARB`/3 段字幕/分房 TL11/`[54,0]→[11,11]`、ALL02 `[CIVA]`/`TotalAITeamCap=40`、SOV01 播片冷读、三关 Smudge、分房经济、`NodeCount` 重建、普通斜坡通行边+载具俯仰+2 级峭壁直射阻断，以及 3 关 23 组崖壁竖向拉伸数学抗奇异核重烘（0 review / 0 regression）；无头 53+13+11 项、ALL07 全部 4 组冷读、ALL02 全 6 高桥 3 车编队、SOV07 低桥双向+水路、50 图斜坡审计及有头修前/修后同机位对比与 7 项实机特写全部完成归档。 |
 | 固定盖特机炮弹道 | [隐形瞬发、空地切换与旧档恢复](SESSION_2026-11-27_GATLING_INVISIBLE_PROJECTILES.md) | 六把空地枪不再画飞行圆点；保留炮口火光和命中特效。峭壁与高差阻挡未实现。 |
 | 尤复资金箱拾取动画 | [零售 MONEY.SHP 与三关接入](SESSION_2026-11-27_YR_CASH_PICKUP_FX.md) | 按 `[Powerups] Money` 取动画，只在到账时从箱格单次播放；不改变箱子生成和关卡金额。 |
 | 盟军 07 尤里建筑逃生 | [兵种归属修复、12 类建筑回归](SESSION_2026-11-27_ALLIED_FINALE_BUILDING_CREW.md) | 按现有房归属决定逃生兵种；含两座任务超武、两类无逃生防御塔及转属前后。 |
 | 谭雅爆破载具 | [载具闪光与零售 Sapper 依据](SESSION_2026-11-27_SAPPER_VEHICLE_FLASH.md) | Sapper 用 Mechanical 即时结算；载具先短亮后播原死亡爆炸，和建筑 C4 倒计时分离。闪光时长为移植近似。 |
 | 战役中立居民挡路 | [中立单位避障](SESSION_2026-11-27_CAMPAIGN_NEUTRAL_TRAFFIC.md) | 地面规划纳入可见同层实体的局部临时占位；保留任务角色与碰撞，架空桥面不套用街面规则。 |
-| 苏军 01《时空转移》 | [原图触发器](SOV01_TRIGGER_INDEX.md)、[运行复核](SESSION_2026-11-26_SOV01_RUNTIME_AUDIT.md) | 验证时代切换和旋涡断点、工程师到门才转属、失厂和增援；桥边水面舰艇及潜艇用于识别描边回归。`tests/time_shift.tscn`。不与盟军首关混用。 |
+| 苏军 01《时空转移》 | [原图触发器](SOV01_TRIGGER_INDEX.md)、[运行复核](SESSION_2026-11-26_SOV01_RUNTIME_AUDIT.md)、[存档 2 海岸新兵卡住](SESSION_2026-11-30_SLOT2_COAST_INFANTRY.md) | 验证时代切换和旋涡断点、工程师到门才转属、失厂和增援；桥边水面舰艇及潜艇用于识别描边回归。`tests/time_shift.tscn`。不与盟军首关混用。 |
 | 盟军 02《好莱坞与虚荣》 | [原图触发器](HOLLYWOOD_TRIGGER_INDEX.md)、[原图字段审计](SESSION_2026-11-25_HOLLYWOOD_FIELD_AUDIT.md)、[运行复查](SESSION_2026-11-26_HOLLYWOOD_RUNTIME_REVIEW.md) | 从旧试演到零售地图替换；重点查各房、剧情人物、回收厂和支线、占领工厂、字幕、断桥及分层移动。`tests/hollywood_campaign.tscn`。原图字段盘点不算逐项执行通过。 |
 | 苏军 07《首脑游戏》 | [开场解说同步](SESSION_2026-11-27_SOV07_BRIEFING_SYNC.md)、[原图触发器](SOV07_TRIGGER_INDEX.md)、[原图脚本](SESSION_2026-11-25_SOV07_SCRIPT_AUDIT.md)、[实装](SESSION_2026-11-25_SOV07_SCRIPT_IMPLEMENTATION.md)、[运行复查](SESSION_2026-11-26_SOV07_RUNTIME_REVIEW.md) | 整关模板；图外基地车到航点再展开、各房和两翼解放、占领生产、回收路线、核弹井台词条件、短片续音和连续影片断点。`tests/head_games.tscn`。共用敌方资金与 AI 选队间隔等是旧近似。 |
 | 盟军 01 `ALL01UMD`《Time Lapse》 | [收尾 20 条任务、2 支地图小队与海崖重烘](SESSION_2026-11-27_ALLIED01_CLOSING.md)、[开场与增援 50 条任务、15 支地图队伍](SESSION_2026-11-27_ALLIED01_MAP65.md)、[驻军与环境 50 条任务、15 支地图队伍](SESSION_2026-11-27_ALLIED01_MAP50.md)、[上批 40 条任务与 20 支地图小队](SESSION_2026-11-27_ALLIED01_MAP40.md)、[上批 30 条任务与 16 支地图小队](SESSION_2026-11-27_ALLIED01_MAP30.md)、[上批 24 条任务与原图舰队](SESSION_2026-11-27_ALLIED01_RETAIL24.md)、[防空 AI 与生产触发器](SESSION_2026-11-27_ALLIED01_AIR_DEFENSE.md)、[装甲、地图 AI、桥梁与全图复核](SESSION_2026-11-27_ALLIED01_DRIVERS_FIELD.md)、[驻军疏散、核电站与抵达通讯](SESSION_2026-11-27_ALLIED01_TRANSITION.md)、[供电、穿越与毁机回归](SESSION_2026-11-27_ALLIED01_POWER_SEQUENCE.md)、[电厂配对接手交接](SESSION_2026-11-27_ALLIED01_PLANT_PAIRS_HANDOFF.md)、[任务驱动名单](ALL01UMD_DRIVER_INVENTORY.md)、[当前脚本漏项](SESSION_2026-11-26_ALLIED01_SCRIPT_GAPS.md)、[医院支线复核](SESSION_2026-11-26_ALLIED01_HOSPITAL.md)、[脚本核查表](ALL01UMD_SCRIPT_RECHECK.tsv)、[装甲任务 AI](SESSION_2026-11-26_ALLIED01_ARMOR_AI.md)、[装甲与谭雅阶段](SESSION_2026-11-26_ALLIED01_ARMOR_GATE.md)、[完整度复查](SESSION_2026-11-26_ALLIED01_COMPLETENESS_RECHECK.md)、[首关原图交接](SESSION_2026-11-26_ALLIED01_HANDOFF.md) | 已有可结算主线；穿越后按难度出两支装甲，清除后才派谭雅。原图触发器 334/334、本图小队 91/91 已接入。各条件的自然可达性、现场验证和既有近似见各批逐项记录。从旧存档验通关不算新开局整关验收。 |
@@ -102,6 +103,8 @@
 
 ## 苏军首关
 
+- [恶魔岛读取存档后的阵营色](SESSION_2026-11-30_SOV01_ALCATRAZ_HOUSE_COLORS.md)：修复后用改动前写出的隔离存档冷读，心灵控制器和反应炉恢复尤里紫，同场盟军电厂保持蓝色。
+
 - [苏军 01《时空转移》](SESSION_2026-11-25_SOV01_TIME_SHIFT.md)
 - [苏军第一关的坦克碾压围栏](SESSION_2026-11-26_FENCE_CRUSH.md)
 - [苏军第一关恶魔岛岸崖](SESSION_2026-11-26_SOV01_ALCATRAZ_CLIFF.md)
@@ -117,6 +120,10 @@
 - [苏军第一关《时空转移》原图事件索引](SOV01_TRIGGER_INDEX.md)
 
 ## 盟军好莱坞
+
+- [开场部队回收厂动画与实景演示修复](SESSION_2026-11-30_HOLLYWOOD_GRINDER_DEMO.md)：修复 `YAGRND` 待机抽搐/中心核心被遮挡/多层黑影、`A02_P02E` 期间居民实际平滑进厂粉碎及 `cevau54` 切镜至尤里复制人；实机窗口观感与混音待验。
+
+- [开场 CG、续音、困难驻军与交控卡顿](SESSION_2026-11-30_HOLLYWOOD_OPENING.md)：三难度正式出击、七条守备触发、三个电影断点冷读；实机声画和全画质帧率待验。
 
 - [指挥室关卡简报与其他盟军任务统一](SESSION_2026-11-27_HOLLYWOOD_CAMPAIGN_BRIEFING.md)
 

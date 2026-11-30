@@ -57,7 +57,7 @@ static func restore(unit) -> void:
 	unit.logistics.home=null;unit.logistics.dock_slot=-1
 	unit.logistics.air_state="flying"
 	unit.flight.jumpjet=true;unit.flight.balloon=true;unit.flight.landable=false
-	unit.flight.horizontal_speed=float(unit.data.get("speed",unit._base_speed))
+	unit.flight.horizontal_speed=Unit.YrMovement.base_speed(unit.yr_movement, float(unit.data.get("speed", 100.0)))
 	Service.restore(unit)
 
 static func tick(unit,dt:float) -> bool:

@@ -5133,7 +5133,10 @@
               false
             ]
           ],
-          "enter": 0
+          "action": 4,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": null
         },
         {
           "id": "0960071C",
@@ -5179,7 +5182,10 @@
               false
             ]
           ],
-          "enter": 0
+          "action": 4,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": null
         }
       ],
       "cue": "",
@@ -5219,7 +5225,13 @@
             ]
           ],
           "route": [],
-          "enter": 0
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": [
+            135,
+            108
+          ]
         },
         {
           "id": "092C050C",
@@ -5234,7 +5246,13 @@
             ]
           ],
           "route": [],
-          "enter": 0
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": [
+            135,
+            116
+          ]
         }
       ],
       "cue": "",
@@ -5274,7 +5292,10 @@
             ]
           ],
           "route": [],
-          "enter": 61
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 61,
+          "site": null
         },
         {
           "id": "0A0A42CC",
@@ -5289,7 +5310,10 @@
             ]
           ],
           "route": [],
-          "enter": 61
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 61,
+          "site": null
         },
         {
           "id": "060E1EFC",
@@ -5304,7 +5328,10 @@
             ]
           ],
           "route": [],
-          "enter": 61
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 61,
+          "site": null
         },
         {
           "id": "07ABF46C",
@@ -5319,7 +5346,10 @@
             ]
           ],
           "route": [],
-          "enter": 61
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 61,
+          "site": null
         },
         {
           "id": "07ABF33C",
@@ -5334,7 +5364,10 @@
             ]
           ],
           "route": [],
-          "enter": 61
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 61,
+          "site": null
         },
         {
           "id": "07ABF20C",
@@ -5349,7 +5382,10 @@
             ]
           ],
           "route": [],
-          "enter": 61
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 61,
+          "site": null
         },
         {
           "id": "07ABF0DC",
@@ -5364,7 +5400,10 @@
             ]
           ],
           "route": [],
-          "enter": 61
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 61,
+          "site": null
         },
         {
           "id": "08CC9E2C",
@@ -5379,7 +5418,10 @@
             ]
           ],
           "route": [],
-          "enter": 61
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 61,
+          "site": null
         },
         {
           "id": "060F620C",
@@ -5394,7 +5436,10 @@
             ]
           ],
           "route": [],
-          "enter": 61
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 61,
+          "site": null
         }
       ],
       "cue": "",
@@ -5434,7 +5479,10 @@
             ]
           ],
           "route": [],
-          "enter": 62
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 62,
+          "site": null
         },
         {
           "id": "0915F2CC",
@@ -5449,7 +5497,10 @@
             ]
           ],
           "route": [],
-          "enter": 62
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 62,
+          "site": null
         },
         {
           "id": "0915F19C",
@@ -5464,7 +5515,10 @@
             ]
           ],
           "route": [],
-          "enter": 62
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 62,
+          "site": null
         },
         {
           "id": "0915DEFC",
@@ -5479,7 +5533,10 @@
             ]
           ],
           "route": [],
-          "enter": 62
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 62,
+          "site": null
         },
         {
           "id": "0915DDCC",
@@ -5494,7 +5551,10 @@
             ]
           ],
           "route": [],
-          "enter": 62
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 62,
+          "site": null
         },
         {
           "id": "0915DC9C",
@@ -5509,7 +5569,10 @@
             ]
           ],
           "route": [],
-          "enter": 62
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 62,
+          "site": null
         },
         {
           "id": "0915DB6C",
@@ -5524,7 +5587,10 @@
             ]
           ],
           "route": [],
-          "enter": 62
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 62,
+          "site": null
         },
         {
           "id": "0915DA3C",
@@ -5539,7 +5605,10 @@
             ]
           ],
           "route": [],
-          "enter": 62
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 62,
+          "site": null
         }
       ],
       "cue": "",
@@ -5579,7 +5648,13 @@
             ]
           ],
           "route": [],
-          "enter": 0
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": [
+            183,
+            93
+          ]
         },
         {
           "id": "092BD7CC",
@@ -5594,7 +5669,13 @@
             ]
           ],
           "route": [],
-          "enter": 0
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": [
+            165,
+            95
+          ]
         },
         {
           "id": "092B952C",
@@ -5609,7 +5690,10 @@
             ]
           ],
           "route": [],
-          "enter": 0
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 64,
+          "site": null
         },
         {
           "id": "092BFC8C",
@@ -5624,7 +5708,10 @@
             ]
           ],
           "route": [],
-          "enter": 0
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 64,
+          "site": null
         },
         {
           "id": "092BFB5C",
@@ -5639,7 +5726,10 @@
             ]
           ],
           "route": [],
-          "enter": 0
+          "action": 7,
+          "house": "YuriCountry",
+          "enter": 64,
+          "site": null
         }
       ],
       "cue": "",
@@ -5923,7 +6013,10 @@
               true
             ]
           ],
-          "enter": 0
+          "action": 4,
+          "house": "Confederation",
+          "enter": 0,
+          "site": null
         },
         {
           "id": "0B97441C",
@@ -6008,7 +6101,10 @@
               true
             ]
           ],
-          "enter": 0
+          "action": 4,
+          "house": "Nod",
+          "enter": 0,
+          "site": null
         },
         {
           "id": "08D7197C",
@@ -6044,7 +6140,10 @@
               true
             ]
           ],
-          "enter": 0
+          "action": 4,
+          "house": "Arabs",
+          "enter": 0,
+          "site": null
         },
         {
           "id": "08D0E64C",
@@ -6070,7 +6169,10 @@
               true
             ]
           ],
-          "enter": 0
+          "action": 4,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": null
         },
         {
           "id": "04C973AC",
@@ -6116,7 +6218,10 @@
               true
             ]
           ],
-          "enter": 0
+          "action": 4,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": null
         },
         {
           "id": "0BC7E21C",
@@ -6152,7 +6257,10 @@
               false
             ]
           ],
-          "enter": 0
+          "action": 4,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": null
         },
         {
           "id": "0961CCEC",
@@ -6182,7 +6290,10 @@
               false
             ]
           ],
-          "enter": 0
+          "action": 4,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": null
         },
         {
           "id": "095FFDFC",
@@ -6208,7 +6319,10 @@
               false
             ]
           ],
-          "enter": 0
+          "action": 4,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": null
         },
         {
           "id": "095FF47C",
@@ -6264,7 +6378,10 @@
               false
             ]
           ],
-          "enter": 0
+          "action": 4,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": null
         },
         {
           "id": "095F8EFC",
@@ -6290,7 +6407,10 @@
               false
             ]
           ],
-          "enter": 0
+          "action": 4,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": null
         }
       ],
       "cue": "",
@@ -6909,7 +7029,11 @@
               "YURI"
             ]
           ],
-          "route": []
+          "route": [],
+          "action": 4,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": null
         },
         {
           "id": "0C71EEFC",
@@ -6927,7 +7051,11 @@
               "YURI"
             ]
           ],
-          "route": []
+          "route": [],
+          "action": 4,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": null
         },
         {
           "id": "0D09087C",
@@ -6949,7 +7077,11 @@
               "YURI"
             ]
           ],
-          "route": []
+          "route": [],
+          "action": 4,
+          "house": "YuriCountry",
+          "enter": 0,
+          "site": null
         },
         {
           "id": "091027DC",
@@ -6967,7 +7099,11 @@
               "YURI"
             ]
           ],
-          "route": []
+          "route": [],
+          "action": 4,
+          "house": "Yuri2Country",
+          "enter": 0,
+          "site": null
         },
         {
           "id": "0910213C",
@@ -6981,7 +7117,11 @@
               "YTNK"
             ]
           ],
-          "route": []
+          "route": [],
+          "action": 4,
+          "house": "Yuri2Country",
+          "enter": 0,
+          "site": null
         },
         {
           "id": "09103DEC",
@@ -6995,7 +7135,11 @@
               "LTNK"
             ]
           ],
-          "route": []
+          "route": [],
+          "action": 4,
+          "house": "Yuri2Country",
+          "enter": 0,
+          "site": null
         }
       ]
     }

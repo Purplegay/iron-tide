@@ -426,7 +426,7 @@
     },
     "QuadShell": {
       "id": "QuadShell",
-      "aa": false,
+      "aa": true,
       "aa_raw": "no",
       "image": "none",
       "inviso": true,
@@ -440,7 +440,8 @@
         "AG": "yes",
         "SubjectToElevation": "no",
         "SubjectToCliffs": "no",
-        "SubjectToWalls": "no"
+        "SubjectToWalls": "no",
+        "AA": "yes"
       }
     },
     "SQDJUMP": {

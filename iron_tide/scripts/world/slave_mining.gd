@@ -114,7 +114,7 @@ static func deployed(w,site,dt:float) -> void:
 			if waits[index]>0: continue
 			var pos:Vector2=site._spawn_point(site.data.worker)
 			if not pos.is_finite(): continue
-			worker=w.spawn_unit(site.data.worker,site.side,pos)
+			worker=w.spawn_unit(site.data.worker,site.side,pos,null,false,false)
 			if worker==null: continue
 			worker.set_fire_stance("none")
 			crew[index]=worker

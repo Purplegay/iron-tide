@@ -139,36 +139,148 @@ static func accelerate(rows:Array,run:Dictionary) -> void:
 		if index<3 and level>=[1,3,5][index]:row.due*=.88 if level>=[7,9,10][index] else .90
 
 class GreenModel extends Control:
-	var id:String
+	const TINT := Color(0.35, 1.0, 0.48)
+	const PAD := 4.0
+	const MAX_SCALE := 1.5
+	const SHP_FACING := 5
+	static var _bounds_cache: Dictionary = {}
+	var id: String
+	var elite_marked := false
+
+	func _init() -> void:
+		clip_contents = true
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	static func _vxl_frame(art: Dictionary) -> int:
+		var facings := maxi(1, int(art.get("facings", 8)))
+		return posmod(int(facings * 6 / 8) + int(art.get("facing_offset", 0)), facings)
+
+	static func _unit_frame(unit_id: String, art: Dictionary) -> int:
+		if str(art.get("kind", "")) == "vxl":
+			return _vxl_frame(art)
+		var guard := RA2Art.seq_frame(RA2Art.seq(unit_id), "Guard", SHP_FACING, 0)
+		return guard if guard >= 0 else 0
+
+	static func preview_parts(unit_id: String) -> Dictionary:
+		var art := RA2Art.art(unit_id)
+		if art.is_empty():
+			return {}
+		var frame := _unit_frame(unit_id, art)
+		var src := RA2Art.src_rect(art, frame)
+		var tur_id := str(art.get("turret", ""))
+		var tur := RA2Art.art(tur_id) if tur_id != "" else {}
+		var tur_frame := _vxl_frame(tur) if not tur.is_empty() else -1
+		var tur_src := RA2Art.src_rect(tur, tur_frame) if not tur.is_empty() else Rect2()
+		var tur_offset := Vector2.ZERO
+		if not tur.is_empty():
+			var raw_offset: Array = tur.get("draw_offset", [0, 0])
+			if raw_offset.size() >= 2:
+				tur_offset = Vector2(float(raw_offset[0]), float(raw_offset[1]))
+		var vis: Rect2 = _bounds_cache.get(unit_id, Rect2())
+		if not vis.has_area():
+			vis = RA2Art.visible_sprite_rect(art, Rect2(Vector2.ZERO, src.size), src)
+			if not vis.has_area():
+				vis = Rect2(Vector2.ZERO, src.size)
+			if not tur.is_empty() and tur_src.has_area():
+				var tur_vis := RA2Art.visible_sprite_rect(tur, Rect2(tur_offset, tur_src.size), tur_src)
+				if tur_vis.has_area():
+					vis = vis.merge(tur_vis)
+			_bounds_cache[unit_id] = vis
+		return {
+			"art": art,
+			"frame": frame,
+			"src": src,
+			"tur": tur,
+			"tur_frame": tur_frame,
+			"tur_src": tur_src,
+			"tur_offset": tur_offset,
+			"vis": vis,
+		}
+
 	func _draw() -> void:
-		var art:=RA2Art.art(id)
-		if art.is_empty():return
-		var frame:=maxi(0,RA2Art.seq_frame(RA2Art.seq(id),"Guard",2,0))
-		var src:=RA2Art.src_rect(art,frame)
-		var fitted:Vector2=src.size*minf(size.x/maxf(1,src.size.x),size.y/maxf(1,src.size.y))
-		RA2Art.draw_sprite(self,art,Rect2((size-fitted)*.5,fitted),src,Color(.35,1,.48))
+		var parts := preview_parts(id)
+		if parts.is_empty():
+			return
+		RA2Art.begin_detail_draw(self)
+		var vis: Rect2 = parts.vis
+		var inner := Rect2(Vector2(PAD, PAD), (size - Vector2(PAD * 2.0, PAD * 2.0)).max(Vector2.ONE))
+		var scale := minf(MAX_SCALE, minf(inner.size.x / maxf(1.0, vis.size.x), inner.size.y / maxf(1.0, vis.size.y)))
+		var origin := inner.position + (inner.size - vis.size * scale) * 0.5 - vis.position * scale
+		var body_src: Rect2 = parts.src
+		RA2Art.draw_sprite(self, parts.art, Rect2(origin, body_src.size * scale), body_src, TINT)
+		var tur: Dictionary = parts.tur
+		if not tur.is_empty():
+			var tur_src: Rect2 = parts.tur_src
+			var tur_offset: Vector2 = parts.tur_offset
+			RA2Art.draw_sprite(self, tur, Rect2(origin + tur_offset * scale, tur_src.size * scale), tur_src, TINT)
+		if elite_marked:
+			var font := get_theme_default_font()
+			if font != null:
+				var badge := "精英"
+				var fs := 10
+				var tw := font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 6.0
+				var badge_box := Rect2(size.x - tw - 2.0, 2.0, tw, float(fs) + 4.0)
+				draw_rect(badge_box, Color(0.18, 0.13, 0.03, 0.92))
+				draw_rect(badge_box, UiKit.COL_GOLD, false, 1.0)
+				draw_string(font, badge_box.position + Vector2(3.0, float(fs) + 1.0), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.COL_GOLD)
 
 static func intel_panel(screen,box,run:Dictionary,route:Dictionary) -> void:
 	var level:=rank(run,"intel")
 	if level==0:return
 	const Campaign=preload("res://scripts/expedition/campaign.gd")
-	var escort:bool=route.task=="escort"
-	var counts:Dictionary={}
-	
+	const EliteTactics=preload("res://scripts/expedition/elite_tactics.gd")
+	var escort:bool=str(route.get("task",""))=="escort"
+	var elite:bool=bool(route.get("elite",false))
+	var tactic_id:String=str(route.get("elite_tactic",""))
+	var tactic_spec:Dictionary=EliteTactics.ITEMS.get(tactic_id,{}) if elite else {}
+	var elite_group:String=str(tactic_spec.get("group","")) if level>=9 and elite else ""
+	var shell:=UiKit.make_panel(Color("#0c181d"),Color("#2c5f4e"),6,1,10)
+	shell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	box.add_child(shell)
+	var content:=VBoxContainer.new()
+	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation",8)
+	shell.add_child(content)
 	var layout:Container=HBoxContainer.new() if level==10 else VBoxContainer.new()
-	box.add_child(layout)
+	layout.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	layout.add_theme_constant_override("separation",10 if level==10 else 8)
+	content.add_child(layout)
+	var counts:Dictionary={}
 	for wave in (2 if level>=5 else 1):
 		counts.clear()
-		var convoy_wave:=escort and wave==0
-		for id in Campaign.wave_units(run.stage,route.elite,"" if convoy_wave else route.get("elite_tactic",""),convoy_wave):counts[id]=int(counts.get(id,0))+1
+		for id in Campaign.preview_wave_units(run.stage,route,wave):
+			counts[id]=int(counts.get(id,0))+1
 		var section:=VBoxContainer.new()
+		section.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		section.add_theme_constant_override("separation",6)
 		layout.add_child(section)
 		var caption:="主要任务敌军" if level<3 else ("首批敌援" if wave==0 else "第二批敌援")
 		if level>=(4 if wave==0 else 8):caption+=" · 约%d秒"%(([70,95] if escort else [45,90])[wave])
-		section.add_child(screen.label(caption))
-		var row:=HBoxContainer.new();section.add_child(row)
+		section.add_child(screen.label(caption,14,Color("#8ce8b0")))
+		var row:=HFlowContainer.new()
+		row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("h_separation",8)
+		row.add_theme_constant_override("v_separation",8)
+		section.add_child(row)
+		var show_count:bool=level>=(3 if wave==0 else 7)
 		for id:String in counts:
-			var cell:=VBoxContainer.new();row.add_child(cell)
-			var model:=GreenModel.new();model.id=id;model.custom_minimum_size=Vector2(64,44);cell.add_child(model)
-			cell.add_child(screen.label(str(GameData.get_unit(id).name)+(" ×%d"%counts[id] if level>=(3 if wave==0 else 7) else ""),13))
-	if level>=9 and route.elite:box.add_child(screen.label("精英部队 · "+str(Campaign.wave_intel(run.stage,route)),14,UiKit.COL_GOLD))
+			var unit_data:Dictionary=GameData.get_unit(id)
+			var unit_name:String=str(unit_data.get("name",id))
+			var marked:bool=not elite_group.is_empty() and GameData.unit_production_category(unit_data)==elite_group
+			var card:=UiKit.make_panel(Color("#0a1416"),UiKit.COL_GOLD if marked else Color("#2d6e4e"),4,1,5)
+			card.tooltip_text=unit_name+(" ×%d"%counts[id] if show_count else "")+("\n受精英战术「%s」强化"%str(tactic_spec.get("name","")) if marked else "")
+			row.add_child(card)
+			var cell:=VBoxContainer.new()
+			cell.add_theme_constant_override("separation",3)
+			card.add_child(cell)
+			var model:=GreenModel.new()
+			model.id=id
+			model.elite_marked=marked
+			model.custom_minimum_size=Vector2(76,48)
+			model.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+			cell.add_child(model)
+			var name_label:=UiKit.make_label(unit_name+(" ×%d"%counts[id] if show_count else ""),13,UiKit.COL_GOLD if marked else Color.WHITE)
+			name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			cell.add_child(name_label)
+	if level>=9 and elite and not tactic_spec.is_empty():
+		content.add_child(screen.label("精英标记 · %s：%s"%[str(tactic_spec.name),str(tactic_spec.desc)],13,UiKit.COL_GOLD))

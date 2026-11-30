@@ -487,8 +487,9 @@ func add_unit_source(box:VBoxContainer,run:Dictionary,id:String) -> void:
 	if not names.has(faction) or faction==GameData.ra2_country_side(run.country):return
 	var details:=PackedStringArray(["兵种来源：%s"%names[faction]])
 	if id in run.get("training_permits",[]):
-		for person:Dictionary in preload("res://scripts/expedition/contact_catalog.gd").PEOPLE.values():
-			if person.get("permit","")==id:
+		var catalog_mod = preload("res://scripts/expedition/contact_catalog.gd")
+		for person:Dictionary in catalog_mod.PEOPLE.values():
+			if id in catalog_mod.permits_of(person):
 				details.append("%s提供了训练许可。"%person.name)
 				break
 	if int(run.stage)>=11:
@@ -982,7 +983,7 @@ func resume() -> void:
 	if Expedition.prepare_battle():enter_battle()
 	else:notice.text=Expedition.error
 func enter_battle() -> void:
-	get_tree().paused=false;get_tree().change_scene_to_file("res://scenes/battle.tscn")
+	get_tree().paused=false;load("res://scripts/ui/battle_loading.gd").open(get_tree())
 func leave() -> void:get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 func sell_equipment(id:String) -> void:result(Expedition.sell_equipment(id))

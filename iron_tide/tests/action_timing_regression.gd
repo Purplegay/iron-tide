@@ -16,15 +16,15 @@ func boundaries() -> void:
 		var placed:Building=battle._place_building("GAPOWR","ally",point,true)
 		var funds:float=battle.funds
 		check(not placed.is_operational(),"placed structure waits for makeup")
-		placed._process(.45)
+		placed._process(.225)
 		check(is_equal_approx(placed._buildup_play,.9) and not placed.is_operational(),"quarter playback retains native saved cursor")
 		var saved:Dictionary=BattleSaves.Snapshot.new().capture(battle)
 		BattleSaves.Snapshot.new().restore(battle,saved)
 		for actor in battle.buildings:
 			if actor.building_id=="GAPOWR" and actor.position==point:placed=actor;break
 		check(is_instance_valid(placed) and is_equal_approx(placed._buildup_play,.9),"restore retains exact buildup progress")
-		placed._process(1.34)
-		check(not placed.is_operational(),"buildup cannot complete before 1.8 game seconds")
+		placed._process(.665)
+		check(not placed.is_operational(),"buildup cannot complete before 0.9 game seconds")
 		placed._process(.02)
 		check(placed.is_operational() and placed._buildup_play<0,"buildup completion enables structure")
 		check(battle.funds==funds,"playback neither charges nor refunds money")
@@ -84,7 +84,7 @@ func _ready() -> void:
 			var row:Dictionary={"fps_cap":fps,"speed":speed,"hz":Engine.physics_ticks_per_second,"step_cap":Engine.max_physics_steps_per_frame,"build_wall":build_wall,"bomb_wall":bomb_wall,"process_game_seconds":process_elapsed,"physics_game_seconds":physics_elapsed,"flight":flight}
 			rows.append(row)
 			var tolerance:=maxf(0.25,2.0/fps)
-			check(absf(build_wall-1.8/speed)<tolerance,"buildup follows game time at FPS cap",row)
+			check(absf(build_wall-0.9/speed)<tolerance,"buildup follows game time at FPS cap",row)
 			check(absf(bomb_wall-(40.0/30.0)/speed)<tolerance,"bomb follows game time at FPS cap",row)
 			print("TIMING ",JSON.stringify(row))
 			await finish()

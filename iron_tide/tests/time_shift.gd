@@ -43,10 +43,32 @@ func check_grid_transfer(w,s:Dictionary,expected:int) -> void:
 		var plant=plants[id]
 		check(plant.side=="enemy" and plant.special.get("time_shift_native_house")=="Americans" and not plant.special.has("s01_grid_transfer_target"),"原厂只转给 Americans "+id)
 
+func check_alcatraz_colors(world) -> void:
+	var state: Dictionary = world.allied_state.time_shift
+	check(int(state.phase) == 4, "返城后的恶魔岛阶段")
+	var purple := Color.from_hsv(201.0/255,201.0/255,189.0/255)
+	var counts := {"YAPPPT": 0, "NANRCT": 0, "YAGGUN": 0}
+	for b in world.buildings:
+		if not world.actor_alive(b) or not counts.has(b.building_id) or b.side != "enemy": continue
+		if b.building_id == "YAGGUN" and b.special.get("time_shift_native_house") != "YuriCountry": continue
+		counts[b.building_id] += 1
+		check(b.special.get("time_shift_native_house") == "YuriCountry" and b.material is ShaderMaterial and b.material.get_shader_parameter("target_color").is_equal_approx(purple), "尤里建筑使用紫色房色 %s %s" % [b.building_id,b.position])
+	check(counts.YAPPPT == 1 and counts.NANRCT == 1 and counts.YAGGUN > 0, "覆盖返城阶段的未完工心灵控制器、核子反应炉和原图尤里盖特机炮")
+	var plants := original_grid(world)
+	check(not plants.is_empty() and plants.values().all(func(b): return b.side == "enemy" and b.material.get_shader_parameter("target_color").is_equal_approx(Color.from_hsv(153.0/255,214.0/255,212.0/255))), "同场盟军电厂仍为蓝色")
+
 func run() -> void:
 	var tree:=get_tree()
 	reparent(tree.root)
 	var args := OS.get_cmdline_user_args()
+	if "--cold-alcatraz-colors" in args:
+		var loaded := BattleSaves.load_into_scene("slot3")
+		check(loaded.ok,"从磁盘恢复返城后的战场")
+		if loaded.ok:
+			await tree.scene_changed
+			check_alcatraz_colors(tree.current_scene.battle)
+		tree.quit(failures)
+		return
 	if "--cold-grid-archive" in args or "--cold-grid-before" in args or "--cold-grid-after" in args:
 		var archive:bool="--cold-grid-archive" in args
 		var finished:bool="--cold-grid-after" in args
@@ -261,6 +283,20 @@ func run() -> void:
 	var w=tree.current_scene.battle
 	var m=w.TimeShift
 	var s:Dictionary=w.allied_state.time_shift
+	if "--seed-alcatraz-colors" in args:
+		var film = w.get_node_or_null("HollywoodFilm")
+		if film != null: film.finish()
+		s.phase=2
+		m.begin_crossing(w,s,1)
+		m.advance_crossing(w,s,2.8)
+		await tree.process_frame
+		grid_return(w,s)
+		m.Cleanup.advance_grid_transfer(w,s,6.3)
+		await tree.process_frame
+		check_alcatraz_colors(w)
+		check(BattleSaves.save_slot(w,"slot3").ok,"写盘保存返城后的战场")
+		tree.quit(failures)
+		return
 	if "--seed-grid-transfer" in args or "--six-grid-transfer" in args:
 		var all_six:bool="--six-grid-transfer" in args
 		var plants:=original_grid(w)
@@ -1504,6 +1540,8 @@ func run() -> void:
 	scout.position=(Vector2(trigger[0],trigger[1])+Vector2.ONE*0.5)*55
 	m.tick(w,1)
 	check(s.get("base_found",false) and w._player_hq()!=null,"进入原版格子接管苏军基地")
+	var miners: Array = w.units.filter(func(u):return w.actor_alive(u) and u.side == "ally" and u.unit_id == "HARV")
+	check(miners.size() == 1 and miners[0]._domain_ok(miners[0].position) and is_instance_valid(miners[0].home_base), "接管基地后矿车在可通行地面出场并绑定精炼厂")
 	check(w.hud.minimap.objective_marks()[0].position==s.dominator.position and w.CampaignMarks.marks(w,false)[0].actor==s.dominator,"接管后两处均改标恶魔岛目标")
 	var bridge=w.buildings.filter(func(b):return w.actor_alive(b) and b.building_id=="CASANF04")[0]
 	bridge.receive_hit(100000)

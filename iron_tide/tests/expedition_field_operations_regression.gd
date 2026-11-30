@@ -121,8 +121,12 @@ func _ready() -> void:
 		press.pressed = false
 		minimap._gui_input(press)
 		check(not minimap._dragging,"releasing on the portrait ends navigation")
-		var crop:Vector2=face.material.get_shader_parameter("crop")
-		check(is_equal_approx(crop.x,1.0) and crop.y<1 and float(face.material.get_shader_parameter("lift"))>0,"wide radar crops the source portrait with headroom")
+		var fit_min:Vector2=face.material.get_shader_parameter("fit_min")
+		var fit_size:Vector2=face.material.get_shader_parameter("fit_size")
+		var box_px:Vector2=fit_size*face.size
+		var source_px:Vector2=face.texture.get_size()
+		check(fit_min.x>0.0 and fit_min.y>=0.0 and fit_min.x+fit_size.x<=1.001 and fit_min.y+fit_size.y<=1.001,"wide radar keeps the full portrait inside the frame without cropping")
+		check(is_equal_approx(box_px.x/maxf(box_px.y,0.001),source_px.x/maxf(source_px.y,0.001)),"radar portrait preserves source aspect ratio")
 		minimap._process(minimap.RADIO_PULSE_SECONDS*0.5*Engine.time_scale)
 		check(frame.modulate.a<0.4 and face.modulate.a==1.0,"frame dims while the portrait stays steady")
 		minimap._process(minimap.RADIO_PULSE_SECONDS*0.5*Engine.time_scale)

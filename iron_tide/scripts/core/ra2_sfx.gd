@@ -4,6 +4,10 @@ extends Node
 ## 口径：Weapon Report=<sound id> → [sound.ini] 的 <id> → Sounds=[...] → 随机取一个 wav。
 ## Volume= 归一为线性 0..1；Range= 单位格 → px(max_distance)。
 
+signal unit_volume_changed
+
+const UNIT_BUS := &"UnitSfx"
+const AUDIO_SETTINGS := "user://audio_settings.cfg"
 const POOL_SIZE := 32
 const PX_PER_CELL := 55.0
 const COMMAND_VOICE_KINDS := ["created", "move_attack", "move_special", "select_mirage", "select_battle", "select_under_fire", "retreat", "select", "move", "attack", "attack_special", "attack_beam", "feedback", "harvest", "enter", "capture", "deploy_command", "secondary_attack", "select_deactivated", "select_enslaved"]
@@ -21,6 +25,7 @@ var _global_cursor := 0
 var _yuriko_layers: Array[Node] = []
 var _yuriko_next: Dictionary = {}
 var _master_linear := 1.0
+var unit_volume := 1.0
 var _voice_lock: Dictionary = {}            # sound id -> 上次播放 msec（语音节流）
 var a_plays := 0                            # 诊断：成功播放次数
 var a_misses := 0                           # 诊断：无音频/空 id 次数
@@ -45,16 +50,21 @@ var a_eva_misses := 0                       # 诊断：没有该事件/音频的
 var a_eva_queued := 0                       # 诊断：排队次数
 
 func _ready() -> void:
+	if AudioServer.get_bus_index(UNIT_BUS) < 0:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, UNIT_BUS)
+		AudioServer.set_bus_send(AudioServer.get_bus_index(UNIT_BUS), &"Master")
+	load_unit_volume()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for i in POOL_SIZE:
 		var p := AudioStreamPlayer2D.new()
-		p.bus = "Master"
+		p.bus = UNIT_BUS
 		p.attenuation = 1.0
 		p.panning_strength = 0.6
 		add_child(p)
 		_pool.append(p)
 		var global_player := AudioStreamPlayer.new()
-		global_player.bus = "Master"
+		global_player.bus = UNIT_BUS
 		add_child(global_player)
 		_global_pool.append(global_player)
 	_eva_player = AudioStreamPlayer.new()
@@ -62,7 +72,10 @@ func _ready() -> void:
 	add_child(_eva_player)
 
 func _process(_dt: float) -> void:
-	if _eva_player and not _eva_player.playing and not _eva_queue.is_empty():
+	if not is_instance_valid(_eva_player):return
+	var cg_audio := get_tree().has_group(&"hollywood_cg_audio")
+	if _eva_player.stream_paused != cg_audio: _eva_player.stream_paused = cg_audio
+	if not cg_audio and not _eva_player.playing and not _eva_queue.is_empty():
 		var nxt: Dictionary = _eva_queue.pop_front()
 		_start_eva(nxt)
 
@@ -138,10 +151,23 @@ func play_enemy_superweapon_alert(world, weapon_type: String) -> void:
 		play_player_eva(world, SUPERWEAPON_ALERT_VOICES[weapon_type], 0)
 		return
 	var player := _take_global_player()
+	player.bus = &"Master"
 	player.stream = _stream("uwarning.wav")
 	player.set_meta("unit_voice", false)
 	player.volume_db = _linear_to_db(maxf(0.0001, _master_linear))
 	player.play()
+
+func play_player_promotion(world) -> void:
+	# Retail UpgradeVeteran and UpgradeElite both use gupgrad1 at Volume=50.
+	if play_player_eva(world, "EVA_UnitPromoted"):
+		var cue := _stream("gupgrad1.wav")
+		if cue != null:
+			var player := _take_global_player()
+			player.bus = UNIT_BUS
+			player.stream = cue
+			player.set_meta("unit_voice", false)
+			player.volume_db = _linear_to_db(maxf(0.0001, 0.5 * _master_linear))
+			player.play()
 
 func play_player_eva(world, event: String, min_gap_ms: int = 1200) -> bool:
 	var faction: String = world.roster_faction() if is_instance_valid(world) else "allied"
@@ -165,7 +191,7 @@ func play_eva(event: String, side: String = "allied", min_gap_ms: int = 1200) ->
 	var pri := int(EVA_PRI.get(str(spec.get("priority", "NORMAL")).to_upper(), 1))
 	return _queue_eva(key, str(f.get("file", "")), pri, min_gap_ms)
 
-func _queue_eva(key: String, file: String, pri: int, min_gap_ms: int) -> bool:
+func _queue_eva(key: String, file: String, pri: int, min_gap_ms: int, wait_for_current := false) -> bool:
 	var now := Time.get_ticks_msec()
 	# 同事件 min_gap_ms 内去重（生产循环 / 反复受击等易刷屏）
 	if now - int(_eva_last.get(key, -999999)) < min_gap_ms:
@@ -173,7 +199,7 @@ func _queue_eva(key: String, file: String, pri: int, min_gap_ms: int) -> bool:
 	_eva_last[key] = now
 	var item := {"event": key, "file": file, "pri": pri}
 	# Higher-priority alerts interrupt. Ordinary announcements of equal priority queue in order.
-	if _eva_player.playing and _eva_cur_pri >= pri:
+	if get_tree().has_group(&"hollywood_cg_audio") or (_eva_player.playing and (wait_for_current or _eva_cur_pri >= pri)):
 		# Keep simultaneous ordinary lines intelligible and coalesce repeats.
 		if key != REINFORCEMENTS_ARRIVED.to_upper():
 			for waiting in _eva_queue:
@@ -193,6 +219,7 @@ func stop_eva() -> void:
 	_eva_cur_pri = -1
 	if is_instance_valid(_eva_player):
 		_eva_player.stop()
+		_eva_player.stream_paused = false
 
 func _start_eva(item: Dictionary) -> void:
 	var s := _stream_eva(str(item.get("file", "")))
@@ -215,7 +242,7 @@ func play_victory_eva(faction: String) -> void:
 
 func play_hollywood_line(clip: String) -> void:
 	if eva_enabled and clip in ["xa2ev01", "xa2ev02", "xa2ev03", "xa2ev04", "xa2ev05", "xa2ev06", "xa2yu01", "xa2gg01", "xa2ar01", "xa2sl01", "cevau71", "cevau54", "cevau92", "cevau93", "xs3yu05"]:
-		_queue_eva(clip, "hollywood/" + clip, 4, 0)
+		_queue_eva(clip, "hollywood/" + clip, 4, 0, true)
 
 func play_time_shift_line(clip:String) -> bool:
 	return eva_enabled and _queue_eva(clip,"time_shift/"+clip,4,0)
@@ -231,6 +258,27 @@ func _stream_eva(file_name: String) -> AudioStreamWAV:
 	if file_name.begins_with("time_shift/") or file_name.begins_with("hollywood/") or file_name.begins_with("head_games/"):
 		return _cached_stream(file_name, "res://assets/ra2/" + file_name + ".wav")
 	return _cached_stream("eva:" + file_name, GameData.ra2_eva_path(file_name))
+
+func load_unit_volume() -> void:
+	var config := ConfigFile.new()
+	config.load(AUDIO_SETTINGS)
+	unit_volume = clampf(float(config.get_value("units", "volume", 1.0)), 0.0, 1.0)
+	_apply_unit_volume()
+	unit_volume_changed.emit()
+
+func set_unit_volume(value: float) -> void:
+	unit_volume = clampf(value, 0.0, 1.0)
+	_apply_unit_volume()
+	var config := ConfigFile.new()
+	config.load(AUDIO_SETTINGS)
+	config.set_value("units", "volume", unit_volume)
+	config.save(AUDIO_SETTINGS)
+	unit_volume_changed.emit()
+
+func _apply_unit_volume() -> void:
+	var bus := AudioServer.get_bus_index(UNIT_BUS)
+	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(unit_volume * unit_volume, 0.0001)))
+	AudioServer.set_bus_mute(bus, unit_volume == 0.0)
 
 func set_master_linear(v: float) -> void:
 	_master_linear = clampf(v, 0.0, 2.0)
@@ -262,7 +310,10 @@ func _cached_stream(key: String, path: String) -> AudioStreamWAV:
 func play(id: String, pos := Vector2.INF, unit_voice: bool = false) -> bool:
 	return _play_sound(id, pos, unit_voice, false)
 
-func _play_sound(id: String, pos: Vector2, unit_voice: bool, yuriko: bool) -> bool:
+func play_interface(id: String) -> bool:
+	return _play_sound(id, Vector2.INF, false, false, &"Master")
+
+func _play_sound(id: String, pos: Vector2, unit_voice: bool, yuriko: bool, bus: StringName = UNIT_BUS) -> bool:
 	if id.strip_edges() == "":
 		a_misses += 1
 		return false
@@ -286,6 +337,7 @@ func _play_sound(id: String, pos: Vector2, unit_voice: bool, yuriko: bool) -> bo
 		var p := AudioStreamPlayer2D.new() if yuriko else _take_player()
 		if yuriko:
 			p.panning_strength = 0.6
+			p.bus = UNIT_BUS
 			_track_yuriko_layer(p)
 		p.stream = s
 		p.set_meta("unit_voice", unit_voice)
@@ -296,13 +348,14 @@ func _play_sound(id: String, pos: Vector2, unit_voice: bool, yuriko: bool) -> bo
 	else:
 		var p := AudioStreamPlayer.new() if yuriko else _take_global_player()
 		if yuriko: _track_yuriko_layer(p)
+		p.bus = bus
 		p.stream = s
 		p.set_meta("unit_voice", unit_voice)
 		p.volume_db = volume_db
 		p.play()
 	a_plays += 1
 	# Native RA3 Multisound is concurrent layers, not a single random pool.
-	for layer in spec.get("layers", []): _play_sound(str(layer), pos, unit_voice, yuriko)
+	for layer in spec.get("layers", []): _play_sound(str(layer), pos, unit_voice, yuriko, bus)
 	return true
 
 func _track_yuriko_layer(player: Node) -> void:
@@ -343,6 +396,7 @@ func start_attached_loop(actor, node_name: String, group: String, sound: String)
 	if original == null: return
 	var audio := AudioStreamPlayer2D.new()
 	audio.name = node_name
+	audio.bus = UNIT_BUS
 	var loop := original.duplicate() as AudioStreamWAV
 	loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	loop.loop_end = roundi(loop.get_length() * loop.mix_rate)
@@ -452,6 +506,7 @@ func stats() -> Dictionary:
 
 ## Only active tagged voices duck music; reusing a pool slot for a weapon clears it.
 func unit_voice_active() -> bool:
+	if unit_volume == 0.0: return false
 	if not _yuriko_layers.is_empty(): return true
 	for players in [_global_pool, _pool]:
 		for player in players:

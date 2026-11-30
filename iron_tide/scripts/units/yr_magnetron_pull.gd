@@ -29,15 +29,14 @@ static func landing_clear(unit, world, at: Vector2) -> bool:
 		if at.distance_squared_to(other.global_position) < pow(unit.radius + other.radius, 2.0): return false
 	return true
 
-static func landing_point(unit, world, origin: Vector2) -> Vector2:
+static func landing_point(unit, world, _origin: Vector2) -> Vector2:
 	var at: Vector2 = unit.global_position
 	if landing_clear(unit, world, at): return at
-	# Check nearby ground before using the last launch point as a fallback.
-	for ring in range(1, 9):
-		for direction in 8:
-			var probe := at + Vector2.from_angle(direction * TAU / 8.0) * ring * CELL * 0.5
-			if landing_clear(unit, world, probe): return probe
-	return origin if landing_clear(unit, world, origin) else Vector2.INF
+	# Allow only a tiny local nudge around the drop spot; never rescue a unit dropped over deep water or structures back to origin.
+	for direction in 8:
+		var probe := at + Vector2.from_angle(direction * TAU / 8.0) * CELL * 0.35
+		if landing_clear(unit, world, probe): return probe
+	return Vector2.INF
 
 static func tick(unit, delta: float) -> void:
 	var world = unit._battle_world()

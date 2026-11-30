@@ -343,7 +343,15 @@ func exercise_completion(mode: String) -> void:
 	check(indicator.state(boris).is_empty(), prefix+"active designation has no frozen reload ring")
 	var lab_hp: float = lab.hp
 	Special.tick_actor(lab, 2.0)
-	check(lab.modulate.r > lab.modulate.g and lab.special.airstrike_mark.jets.size()==2 and lab.hp == lab_hp, prefix+"flare starts red designation and dispatches without damaging building")
+	var marked_material := lab.material as ShaderMaterial
+	check(marked_material != null and marked_material.get_shader_parameter("airstrike_high_red") == true and lab.modulate == Color.WHITE and lab.special.airstrike_mark.jets.size()==2 and lab.hp == lab_hp, prefix+"flare sets per-building HighRed without darkening or damaging it")
+	check(Special.visible_designator(lab) == boris, prefix+"visible sustained line uses the actual spotter and its house color")
+	lab.special.airstrike_mark.boris_independent = true
+	check(Special.visible_designator(lab) == null and marked_material.get_shader_parameter("airstrike_high_red") == true, prefix+"independent sortie keeps target highlight without a line")
+	lab.special.airstrike_mark.erase("boris_independent")
+	lab.refresh_house_color()
+	marked_material = lab.material as ShaderMaterial
+	check(marked_material != null and marked_material.get_shader_parameter("airstrike_high_red") == true, prefix+"house color refresh preserves the active highlight")
 	if graphical:
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
@@ -363,7 +371,7 @@ func exercise_completion(mode: String) -> void:
 	var abort_count:=Ra2Sfx.a_plays
 	for jet in cancelled_wing: jet._physics_process(0.1)
 	check(Ra2Sfx.a_plays==abort_count+1 and Ra2Sfx._pool.any(func(channel):return channel.stream==Ra2Sfx._stream("yr_full/vmigdib.wav")),prefix+"cancelled pair plays one original mission-aborted radio")
-	check(not lab.special.has("airstrike_mark") and lab.modulate == Color.WHITE and actor("BPLN","ally") == null, prefix+"moving cancels designation and clears tint")
+	check(not lab.special.has("airstrike_mark") and lab.material != marked_material and lab.modulate == Color.WHITE and actor("BPLN","ally") == null, prefix+"moving cancels designation and restores the original material")
 	var rifle_victim = battle.spawn_unit("E2","enemy",boris.position+Vector2(45,0))
 	var rifle_hp:float = rifle_victim.hp
 	check(aim(boris,rifle_victim) and rifle_victim.hp < rifle_hp, prefix+"cancelled designation immediately fires AKM and damages infantry")

@@ -311,17 +311,26 @@ static func tick(world, s: Dictionary, delta: float, candidate_pool: Array = [])
 					u.special.finale_engineer_rush=job.script
 			jobs.erase(room)
 			continue
-		# Script 11 changes mission; argument 11 is Area Guard. Use the
-		# team waypoint as the post (with a reachable slot per member).
-		if not job.script.is_empty() and int(job.script[0][0])==11 and int(job.script[0][1])==11:
+		# Script 11 changes mission; argument 11 is Area Guard. Covers both direct [11,11]
+		# with team entry waypoint and third-house [54,0] (Gather at Base) -> [11,11].
+		var has_area_guard: bool = job.script.any(func(step): return int(step[0])==11 and int(step[1])==11) and not job.script.any(func(step): return int(step[0])==0)
+		if has_area_guard:
 			var entry_code: String = job.get("entry", "")
 			if entry_code.is_empty():
 				for rule in Data.data.rules:
 					if rule.id==job.id: entry_code=rule.team.get("entry", ""); break
 			var index_wp := 0
 			for letter in entry_code: index_wp=index_wp*26+letter.unicode_at(0)-64
+			var post := Vector2.INF
 			if index_wp>0:
-				var post := waypoint(world,index_wp-1)
+				post = waypoint(world,index_wp-1)
+			else:
+				# Gather at Base (54,0) -> Area Guard (11,11): anchor on this room's production hub.
+				for b in world.buildings:
+					if world.actor_alive(b) and b.side=="enemy" and b.special.get("allied_finale_room")==room and b.building_id in ["YACNST","YAWEAP","YABRCK"]:
+						post = b.position
+						break
+			if post.is_finite():
 				var reserved: Array[Vector2] = []
 				for u in job.members:
 					if not world.actor_alive(u) or u.side!="enemy": continue
@@ -380,7 +389,12 @@ static func engineer_rush(world,u) -> void:
 		# Keep capturable structures intact while escorts clear nearby defenders.
 		if not u.has_move_order: u.order_move(pick.position+Vector2(80,0),true)
 
+const ROOM_TECH_LEVEL := {"YuriCountry": 10, "Yuri2": 11, "Yuri3": 10} # Retail ALL07SMD per-house TechLevel.
+
 static func room_can_supply(world, room: String, uid: String) -> bool:
+	var limit: int = int(ROOM_TECH_LEVEL.get(room, 10))
+	if uid == "YURIPR" and limit < 11:
+		return false
 	for b in world.buildings:
 		if not world.actor_alive(b) or b.side!="enemy" or b.under_construction or b.special.get("allied_finale_room")!=room: continue
 		if b.buildable.has(uid) and b.queue_block_reason(uid).is_empty(): return true

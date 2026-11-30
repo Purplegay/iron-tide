@@ -55,4 +55,8 @@ func exercise(mode:String) -> void:
 	codec.restore(battle,snapshot)
 	var restored=battle.units.filter(func(u):return u.unit_id=="BPLN" and u.special.has("strike_run"))
 	check(not restored.is_empty() and is_equal_approx(restored[0].special.strike_run.inbound_speed_factor,2.0 if mode==MatchRules.EXTENDED else 1.0),prefix+"readback keeps frozen arrival factor")
+	if not restored.is_empty():
+		var live_target: Building = restored[0].special.strike_run.target
+		var material := live_target.material as ShaderMaterial
+		check(live_target.special.has("airstrike_mark") and material != null and material.get_shader_parameter("airstrike_high_red") == true and live_target.modulate == Color.WHITE,prefix+"restored inbound strike reconstructs HighRed on its building")
 	await finish()

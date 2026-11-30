@@ -74,6 +74,20 @@ const EMPTY := {"amount":0.0,"fraction":0.0,"protected":false,"psi_left":0.0,"vi
 
 static func summary(unit, panel := true) -> Dictionary:
 	if unit._dead or unit.hp<=0 or unit.special.has("hero_wreck"):return EMPTY
+	if not panel:
+		var s: Dictionary = unit.special
+		if unit is Building:
+			if not s.has("brutal_shield") and not s.has("iron_left") and not s.has("force_shield_left"):
+				return EMPTY
+		elif s.is_empty():
+			return EMPTY
+		elif not s.has("convoy_rescue_shield") and not s.has("furnace_prone") and not s.has(Unit.TankHero.Shield.KEY) \
+				and not s.has("progression_v2") and not s.has("expedition_shield") and not s.has("boris_radio_shield") \
+				and not s.has("commando_hero_v2") and not s.has("peregrine") and not s.has("leizhu") \
+				and not s.has("iron_left") and not s.has("rescue_shield") and not s.has("psi_shield"):
+			var v1 = s.get("progression_v1")
+			if v1 == null or (not v1.has("mirror_shield") and not v1.has("scrap")):
+				return EMPTY
 	var rows:=entries(unit);var current:=0.0;var maximum:=0.0;var known:=true
 	var details:=PackedStringArray()
 	for row in rows:
@@ -94,7 +108,7 @@ static func summary(unit, panel := true) -> Dictionary:
 	var stationary:bool=unit is Unit and (unit.special.has(Unit.Furnace.STANCE) or Unit.TankHero.active(unit))
 	if stationary and Unit.TankHero.Shield.amount(unit)<=0:maximum+=Unit.TankHero.Shield.maximum(unit)
 	for label in protection:details.append(label+"：不消耗护盾耐久")
-	var text:="护盾 "+HpBar.shield_number(current) if current>0 or stationary else ""
+	var text:=HpBar.shield_number(current) if current>0 or stationary else ""
 	if not text.is_empty() and known:text+=" / "+HpBar.shield_number(maximum)
 	if not protection.is_empty():text+=(" · " if not text.is_empty() else "")+"防护中"
 	# Older shields without a stored maximum use the HP scale rather than

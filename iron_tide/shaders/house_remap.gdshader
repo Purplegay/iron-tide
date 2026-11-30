@@ -33,6 +33,7 @@ uniform float strength : hint_range(0.0, 1.0) = 1.0;     // 混合强度（1 = �
 uniform bool psi_lift = false;
 uniform bool fracture_ink = false;
 uniform bool temporal_active = false;
+uniform bool airstrike_high_red = false;
 uniform float temporal_progress : hint_range(0.0, 1.0) = 0.0;
 uniform float temporal_phase = 0.0;
 uniform float c4_flash : hint_range(0.0, 1.0) = 0.0;
@@ -114,7 +115,7 @@ void fragment() {
 				float value = paint_mode == 3 ? shade : 0.25 + 0.75 * shade;
 				rgb = house_paint(value) * max(draw_tint.r, max(draw_tint.g, draw_tint.b));
 			}
-		} else if (paint_mode == 0 && !fixed_exhaust && sim >= cos_tol && lv > 0.0 && (unit_skin < 6 || textureSize(TEXTURE,0).x > 8)) {
+		} else if (paint_mode == 0 && !fixed_exhaust && sim >= cos_tol && lv > 0.0 && ((!airstrike_high_red && unit_skin < 6) || textureSize(TEXTURE,0).x > 8)) {
 			vec3 paint = textureSize(TEXTURE, 0).x > 8 ? house_paint(lv) : target_color * lv;
 			rgb = mix(rgb, paint, strength);
 		}
@@ -195,6 +196,12 @@ void fragment() {
 				&& (abs(draw_tint.r - 0.45) < 0.003 || abs(draw_tint.r - 0.82) < 0.003)) {
 			float relief = dot(texture(TEXTURE,UV).rgb,vec3(0.299,0.587,0.114));
 			rgb = mix(draw_tint.rgb * 0.55,vec3(0.94,1.0,1.0),smoothstep(0.18,0.72,relief));
+		}
+		// rulesmd LaserTargetColor=4, ColorAdd.HighRed=24,0,0 (RGB565 OR).
+		// Apply after house remap; don't recolor untextured markers or black shadow draws.
+		if (airstrike_high_red && textureSize(TEXTURE, 0).x > 8 && length(draw_tint.rgb) > 0.0) {
+			int red5 = int(clamp(rgb.r, 0.0, 1.0) * 31.0 + 0.5);
+			rgb.r = min(1.0, rgb.r + float((red5 | 24) - red5) / 31.0);
 		}
 		float alpha = src.a;
 		if (temporal_active && sprite_tint > 0.5 && textureSize(TEXTURE, 0).x > 8 && len > 0.12) {

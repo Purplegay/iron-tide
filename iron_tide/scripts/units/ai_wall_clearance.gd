@@ -6,7 +6,7 @@ const GOAL := "ai_wall_goal"
 const PROBE := "ai_wall_probe"
 
 static func wall(target) -> bool:
-	return is_instance_valid(target) and target is Building and WallArt.is_wall(target.data)
+	return is_instance_valid(target) and target is Building and (target as Building).is_wall_type
 
 static func allowed(unit, target) -> bool:
 	if not BattleRequest.is_ai_house(unit.side) or not wall(target): return true
@@ -41,6 +41,9 @@ static func restore(unit) -> void:
 
 static func update(unit) -> bool:
 	if not BattleRequest.is_ai_house(unit.side): return false
+	return update_ai(unit)
+
+static func update_ai(unit) -> bool:
 	if wall(unit.attack_target) and not unit.special.has(STATE):
 		# Discard old AI orders from saves made before walls were excluded.
 		unit.order_stop(false)
@@ -56,8 +59,10 @@ static func update(unit) -> bool:
 	var goal:Vector2=previous.get("goal",unit.special.get(GOAL,unit.move_target))
 	if previous.is_empty():
 		if not unit.has_move_order: return false
-		if AlliedAbilities.alive(unit.attack_target) and unit._weapon_target_valid(unit.attack_target): return false
-		if unit.attack_ordered and AlliedAbilities.alive(unit.attack_target): goal=unit._attack_approach(unit.attack_target)
+		var target = unit.attack_target
+		var alive := AlliedAbilities.alive(target)
+		if alive and unit._weapon_target_valid(target): return false
+		if unit.attack_ordered and alive: goal=unit._attack_approach(target)
 	var probe:Dictionary=unit.special.get(PROBE,{})
 	var epoch:int=world.path_service.epoch
 	if probe.get("epoch",-1)==epoch and probe.get("goal",Vector2.INF)==goal and unit._anim<float(probe.get("next",0)):
@@ -86,7 +91,8 @@ static func reaches(path:PackedVector2Array,goal:Vector2) -> bool:
 static func wall_in_reach(unit: Unit, world: Battle) -> bool:
 	var fixed_range := unit.unit_id not in ["DRED", "DEST"] and not unit.data.has("anti_air_weapon") and unit.logistics.passengers.is_empty()
 	var nearby: Array
-	if world.wall_cells.size() <= 32:
+	var registry := world.wall_cells.size() <= 32
+	if registry:
 		nearby = world.wall_cells.values()
 	elif fixed_range:
 		nearby = world.neighborhood.nearby(unit.global_position, unit.attack_range + world.neighborhood.max_footprint + 0.01)
@@ -94,12 +100,13 @@ static func wall_in_reach(unit: Unit, world: Battle) -> bool:
 		# A target-dependent weapon has no single safe spatial query radius.
 		return true
 	for actor in nearby:
-		if not actor is Building or not world.actor_alive(actor) or not WallArt.is_wall(actor.data): continue
+		if not is_instance_valid(actor) or not actor is Building: continue
+		if not registry and not WallArt.is_wall(actor.data): continue
 		var wall: Building = actor
 		if BattleRequest.friendly(unit.side, wall.side): continue
 		var reach := unit.attack_range if fixed_range else OpenTopped.command_range(unit, wall)
 		var extent := reach + wall.footprint_radius() + 0.01
-		if unit.global_position.distance_squared_to(wall.global_position) <= extent * extent: return true
+		if unit.global_position.distance_squared_to(wall.global_position) <= extent * extent and world.actor_alive(wall): return true
 	return false
 
 static func find_blocker(unit,world,goal:Vector2):

@@ -1,6 +1,7 @@
 extends "res://tests/allied_abilities_regression.gd"
 
 const Indicator = preload("res://scripts/ui/veterancy_indicator.gd")
+const Cooldown = preload("res://scripts/ui/attack_cooldown_indicator.gd")
 
 class RankCanvas extends Node2D:
 	var actors: Array = []
@@ -65,6 +66,19 @@ func check_icons(viewport: SubViewport, canvas: RankCanvas, label: String) -> vo
 		check(bad_alpha == 0, "%s rank%d retains original transparent silhouette" % [label, rank], bad_alpha)
 		check(gold >= 8, "%s rank%d draws gold badge rather than a white rectangle" % [label, rank], gold)
 
+func check_world_badge_gap(unit, texture: Texture2D, label: String) -> void:
+	var canvas: Node2D = battle.hp_overlay
+	var ring := Cooldown.screen_center(unit, canvas)
+	var width := roundf(texture.get_width() * 0.75)
+	for count in [2, 4, 5, 8]:
+		var mounts := []
+		mounts.resize(count)
+		var edge := Cooldown.screen_right_edge(ring, {"mounts": mounts})
+		var center := Indicator.screen_center(unit, canvas, width, edge)
+		var expected_left := ceilf(ring.x + (14.0 if count < 5 else 28.0) + 7.0 + 3.0)
+		check(is_equal_approx(center.x - width * 0.5, expected_left) and is_equal_approx(ring.y, center.y),
+			label + " 75%%-size badge clears all cooldowns with %d mounts" % count)
+
 func check_rank_surfaces() -> void:
 	for id in ["R3APOC","R3TESLA","R3REAPER","R3MIRAGE","R3FUTURE","R3HARBINGER","MTNK"]:
 		var unit=actor(id,"ally",Vector2(1400,1400))
@@ -88,6 +102,8 @@ func check_rank_surfaces() -> void:
 				var folder:="soviet" if id in ["R3APOC","R3TESLA","R3REAPER"] else "mirage/uprising"
 				path="res://assets/ra3/%s/rank%d.png"%[folder,rank]
 			check(state.badge.resource_path==path and hud.sel_rank_icon.texture==state.badge and tile.rank_badge==state.badge,"%s rank %d agrees across battlefield, selection details and portrait"%[id,rank])
+			if cap==3:
+				check_world_badge_gap(unit, state.badge, "%s rank %d" % [id, rank])
 			if rank==2 and cap==3:check("英雄" in hud.sel_xp_label.text,id+" next promotion is heroic")
 			if rank==3:check("英雄" in hud.sel_xp_label.text and unit.veterancy_status().maxed,id+" heroic star agrees with max rank")
 	for faction in ["soviet","allied"]:

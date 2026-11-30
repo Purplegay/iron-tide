@@ -4,7 +4,7 @@ extends RefCounted
 ## reload, veterancy and target; the carrier is never replaced with an IFV weapon.
 
 static func active(unit: Unit) -> bool:
-	return unit.embarked_in is Unit and AlliedAbilities.alive(unit.embarked_in) and AlliedAbilities.flag(unit.embarked_in, "OpenTopped")
+	return unit.embarked_in is Unit and AlliedAbilities.alive(unit.embarked_in) and GameData.unit_open_topped(unit.embarked_in.unit_id)
 
 static func weapon(unit: Unit, base: Dictionary) -> Dictionary:
 	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(75)
@@ -46,15 +46,17 @@ static func tick(unit: Unit, delta: float) -> void:
 	unit.attack_ordered = carrier.attack_ordered
 	unit._return_timer = carrier._return_timer
 	unit.special.retaliation_target = carrier.special.get("retaliation_target")
-	unit._refresh_weapon_derived()
-	if AlliedAbilities.channel(unit, delta): return
+	var derived_target = unit.attack_target
+	var derived_weapon := unit._refresh_weapon_derived()
+	var read_only_channel := unit.special.get("temporal_target") == null
+	if not read_only_channel and AlliedAbilities.channel(unit, delta): return
 	# A passenger unable to hit the carrier's target keeps a different target.
 	# That is not a fresh order every physics tick. Retry on the normal scan
 	# cadence, but react immediately when the carrier receives a new target.
 	var ordered_target = carrier.attack_target if carrier.attack_ordered else null
 	var commanded: bool = AlliedAbilities.alive(ordered_target) and not is_same(unit._cargo_command_target,ordered_target)
 	unit._cargo_command_target=ordered_target
-	if unit._think_timer <= 0.0 or commanded or (is_instance_valid(unit.attack_target) and not unit._weapon_target_valid(unit.attack_target)):
+	if unit._think_timer <= 0.0 or commanded or (is_instance_valid(unit.attack_target) and not unit._weapon_target_valid(unit.attack_target, derived_weapon if read_only_channel and is_same(derived_target,unit.attack_target) else {})):
 		unit._think_timer = unit.TARGET_REFRESH
 		unit.attack_ordered = carrier.attack_ordered
 		if carrier.attack_ordered and unit._weapon_target_valid(carrier.attack_target):
@@ -104,7 +106,7 @@ static func command_range(carrier: Unit, target = null, resolved_weapon: Diction
 			reach += ceilf(minf(half_size.x,half_size.y)) * Ra2Damage.PX_PER_CELL
 	# A caller may supply the result of the same synchronous eligibility branch.
 	# Never retain it across updates: capability/state changes remain live.
-	if not (AlliedAbilities.flag(carrier, "OpenTopped") if open_topped == null else open_topped): return reach
+	if not (GameData.unit_open_topped(carrier.unit_id) if open_topped == null else open_topped): return reach
 	# The optional result belongs to this synchronous query only. A zero-range
 	# valid weapon is distinct from having no eligible weapon at all.
 	var valid := target == null or carrier._weapon_domain_valid(target, false, gun)
@@ -116,7 +118,7 @@ static func command_range(carrier: Unit, target = null, resolved_weapon: Diction
 		# The dictionary belongs to this one synchronous target scan. Membership,
 		# domain, cover and visibility are still checked for every target.
 		var reuse: bool = query_weapons.get("enabled",false) and query_weapon_reusable(passenger)
-		var key: int = passenger.get_instance_id()
+		var key: int = passenger.get_instance_id() if reuse else 0
 		if reuse and query_weapons.has(key):
 			passenger_gun = query_weapons[key]
 			preload("res://scripts/world/battle_call_counters.gd").iterations(73,1)
@@ -153,7 +155,7 @@ static func search_bound(carrier: Unit) -> float:
 	return reach
 
 static func cargo_can_attack(carrier: Unit, target) -> bool:
-	if carrier.logistics.passengers.is_empty() or not AlliedAbilities.flag(carrier, "OpenTopped"): return false
+	if carrier.logistics.passengers.is_empty() or not GameData.unit_open_topped(carrier.unit_id): return false
 	for passenger in carrier.logistics.passengers:
 		if AlliedAbilities.alive(passenger) and passenger.side == carrier.side and passenger._weapon_domain_valid(target): return true
 	return false

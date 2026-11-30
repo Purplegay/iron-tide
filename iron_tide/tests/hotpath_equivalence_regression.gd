@@ -44,7 +44,7 @@ func exercise_bonuses() -> void:
 				speed *= 1.25
 				speed *= 1.0 - clampf(unit.buff_value("electric_slow"),0.0,0.8)
 				speed = Unit.TankHero.speed(unit,speed)
-				unit._recompute_base_bonuses()
+				unit._recompute_bonuses()
 				check(is_equal_approx(attack,unit.bonuses.attack_bonus) and is_equal_approx(defense,unit.bonuses.defense_bonus) and is_equal_approx(speed,unit.move_speed),prefix+"single-pass buffs equal original formula %s/%s/%s" % [id,deployed,variant])
 		unit.special.clear()
 		check(not AlliedAbilities.frozen(unit),prefix+"ordinary actor has no freeze")
