@@ -65,10 +65,11 @@ road_edges = {(u+du, v+dv) for u,v,_,_,tid,_,ramp in row['cells']
 from collections import defaultdict
 vertex_levels = defaultdict(list)
 cliff_edges = set()
+use_cliff_edges = row['id'] in ('yr_all01umd', 'yr_all02umd', 'yr_all07smd', 'yr_sov07')
 for u,v,_,z,tid,sub,ramp in row['cells']:
     for (du,dv), height in zip(((1,0),(1,1),(0,1),(0,0)), corners[ramp]):
         vertex_levels[u+du,v+dv].append(z+height)
-    if theater['tiles'][tid]['name'].lower().startswith('cliff'):
+    if use_cliff_edges and theater['tiles'][tid]['name'].lower().startswith('cliff'):
         cliff_edges.update((u+du,v+dv) for du in range(-2,3) for dv in range(-2,3))
 # Alcatraz uses WClifx coastal faces as well as inland Cliff pieces.
 # Ease multi-level cliff discontinuities over the artwork's footprint. When a
@@ -99,7 +100,7 @@ for u,v,_,z,tid,sub,ramp in row['cells']:
     if (u,v) in cliff_edges and row['id'] != 'yr_sov01':
         levels = [vertex_levels[u+du,v+dv] for du,dv in ((1,0),(1,1),(0,1),(0,0))]
         a,b,c,d = (sum(values)/len(values)-z for values in levels)
-        if not ramp and not south_bank and row['id'] in ('yr_all02umd','yr_sov07','yr_all07smd'):
+        if not south_bank:
             for radius in (2, 3, 4):
                 if abs(2.0 - (c - a)) > 0.45:
                     break
