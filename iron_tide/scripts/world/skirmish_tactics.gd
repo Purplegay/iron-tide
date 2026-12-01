@@ -23,19 +23,20 @@ static func fighter(world, unit, owner := "enemy") -> bool:
 	var u: Unit = unit
 	if u.side != owner or u._dead or u.hp <= 0.0 or u.embarked_in != null or u.is_harvester or u.is_naval or u.unit_id == "SHAD" or u.logistics.ammo_max != 0 or u.is_queued_for_deletion(): return false
 	var s: Dictionary = u.special
-	var s_non_v1 := false
+	var has_wmod := false
 	if not s.is_empty():
+		var s_sync := u._special_keys_snap.size() == s.size()
+		has_wmod = (not s_sync) or (u._special_flags & Unit._SF_WEAPON_MOD) != 0
 		if not (s.size() == 1 and s.has("progression_v1")):
-			s_non_v1 = true
 			if s.has("expedition_objective") or s.has("yr_skirmish_team") or s.has("ai_oil_post") or s.has("field_convoy"): return false
 			if s.get("ai_transport_reserved", false): return false
 			var act = s.get("action")
 			if act == "tesla_charge" or act == "allied_garrison": return false
 			if u.unit_id == "BFRT" and u._anim < float(s.get("ai_crew_wait", -1.0)):
 				if u.logistics.used_capacity() < u.logistics.capacity: return false
-	if not u.deploy_building_id().is_empty(): return false
-	if not s_non_v1 and not u._deployed and u.veteran_level < 2 and not u._has_anti_air_weapon and u.logistics.passengers.is_empty() \
-		and not Unit.VARIABLE_PLATFORM_IDS.has(u.unit_id) and not Unit.NATIVE_WEAPON_RESOLVERS.has(u.unit_id):
+	if u._has_deploy_building: return false
+	if not has_wmod and not u._deployed and u.veteran_level < 2 and not u._has_anti_air_weapon and u.logistics.passengers.is_empty() \
+		and (u._uid_flags & (Unit._UF_VARIABLE_PLATFORM | Unit._UF_NO_SHARE_OR_NATIVE)) == 0:
 		return not u.weapon.is_empty() and float(u.weapon.get("damage", 0)) > 0.0
 	return float(u._active_weapon().get("damage", 0)) > 0.0
 
@@ -43,10 +44,13 @@ static func visible_opponents(world, owner := "enemy") -> Array:
 	var result: Array = []
 	var teams: Dictionary = BattleRequest.house_teams
 	if world is Battle and not teams.is_empty():
+		var w: Battle = world
+		var obs_slot := BattleRequest.slot_for_side(owner)
+		var vis_cells: PackedByteArray = w.fog.visible_cells.get(owner, w._empty_bytes) if w.fog != null else w._empty_bytes
 		for side_name: String in teams:
 			if BattleRequest.friendly(owner, side_name): continue
-			for u in world._units_for_side(side_name):
-				if is_instance_valid(u) and not u._dead and u.hp > 0.0 and not u.is_queued_for_deletion() and u.side == side_name and world.actor_visible_to(owner, u):
+			for u in w._units_for_side(side_name):
+				if is_instance_valid(u) and not u._dead and u.hp > 0.0 and not u.is_queued_for_deletion() and u.side == side_name and w.actor_visible_to_slot(obs_slot, owner, u, null, false, null, vis_cells):
 					result.append(u)
 	else:
 		for u in world.units:
@@ -65,10 +69,13 @@ static func visible_kirovs(world, owner: String) -> int:
 	var count := 0
 	var teams: Dictionary = BattleRequest.house_teams
 	if world is Battle and not teams.is_empty():
+		var w: Battle = world
+		var obs_slot := BattleRequest.slot_for_side(owner)
+		var vis_cells: PackedByteArray = w.fog.visible_cells.get(owner, w._empty_bytes) if w.fog != null else w._empty_bytes
 		for side_name: String in teams:
 			if BattleRequest.friendly(owner, side_name): continue
-			for unit in world._units_for_side(side_name):
-				if is_instance_valid(unit) and unit.unit_id == "ZEP" and not unit._dead and unit.hp > 0.0 and not unit.is_queued_for_deletion() and unit.side == side_name and unit.is_air_target() and world.actor_visible_to(owner, unit):
+			for unit in w._units_for_side(side_name):
+				if is_instance_valid(unit) and unit.unit_id == "ZEP" and not unit._dead and unit.hp > 0.0 and not unit.is_queued_for_deletion() and unit.side == side_name and unit.is_air_target() and w.actor_visible_to_slot(obs_slot, owner, unit, null, false, null, vis_cells):
 					count += 1
 	else:
 		for unit in world.units:
@@ -104,10 +111,13 @@ static func air_defense_order(world, owner:String, difficulty:int, owned:Array) 
 	if count==0 and owned.has(factory_id) and owned.has(world.roster_id("GAREFN",owner)): return id
 	var teams: Dictionary = BattleRequest.house_teams
 	if world is Battle and not teams.is_empty():
+		var w: Battle = world
+		var obs_slot := BattleRequest.slot_for_side(owner)
+		var vis_cells: PackedByteArray = w.fog.visible_cells.get(owner, w._empty_bytes) if w.fog != null else w._empty_bytes
 		for side_name: String in teams:
 			if BattleRequest.friendly(owner, side_name): continue
-			for u in world._units_for_side(side_name):
-				if is_instance_valid(u) and not u._dead and u.hp > 0.0 and not u.is_queued_for_deletion() and u.side == side_name and u.is_air_target() and world.actor_visible_to(owner, u):
+			for u in w._units_for_side(side_name):
+				if is_instance_valid(u) and not u._dead and u.hp > 0.0 and not u.is_queued_for_deletion() and u.side == side_name and u.is_air_target() and w.actor_visible_to_slot(obs_slot, owner, u, null, false, null, vis_cells):
 					return id
 	else:
 		for u in world.units:

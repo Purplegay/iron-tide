@@ -179,8 +179,9 @@ func apply(world,s: Dictionary,cmd: Dictionary) -> bool:
 				"Mis_xA1_TanyaSwimHint": mission.tanya_brief(world)
 				"Mis_xA1_EvaProtectTimeMach": mission.speech(world,"伊娃","时光机正遭到攻击，保护它！","xa1ev06")
 				"Unit_Eva_TechHospital":
-					mission.speech(world,"伊娃","发现科技医院，派工程师占领可治疗己方步兵。")
-					Ra2Sfx.play_hollywood_line("cevau92")
+					Ra2Sfx.play_hollywood_line("cevau92", func():
+						if is_instance_valid(world) and world.hud != null:
+							world.hud.show_field_transmission("伊娃","发现科技医院，派工程师占领可治疗己方步兵。",""))
 				"EVA_ReinforcementsHaveArrived":
 					Ra2Sfx.play_player_eva(world,arg,0)
 					if cmd.trigger==ARRIVED: s.erase("engineer_drop_pending")

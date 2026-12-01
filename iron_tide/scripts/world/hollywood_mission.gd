@@ -66,8 +66,17 @@ static func hospital_heal(site, delta:float) -> void:
 			u.heal(float(rules.selfhealinfantryamount) * pulses)
 
 static func transmit(w,clip:String,who:String) -> void:
-	w.hud.show_field_transmission(who,preload("res://scripts/world/hollywood_dialogue.gd").LINES[clip],"")
-	if clip != "": Ra2Sfx.play_hollywood_line(clip)
+	var text: String = preload("res://scripts/world/hollywood_dialogue.gd").LINES[clip]
+	var show_sub := func():
+		if is_instance_valid(w) and w.hud != null:
+			if w.hud.has_method("show_voice_transmission"):
+				w.hud.show_voice_transmission(who, text, "")
+			else:
+				w.hud.show_field_transmission(who, text, "")
+	if clip != "":
+		Ra2Sfx.play_hollywood_line(clip, show_sub)
+	else:
+		show_sub.call()
 
 static func place(w,id:String,tile:Vector2i,house:String):
 	var b=w._place_building(id,"enemy",retail_site_center(id,tile),true)

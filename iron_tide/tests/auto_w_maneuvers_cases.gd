@@ -18,7 +18,7 @@ static func gates(t,actor) -> void:
 			"paused":t.battle.paused=true
 			"manual_pick":t.battle.cast_slot=1
 			"stunned":actor._stun_timer=2
-			"frozen":actor.special.chrono_left=1
+			"frozen":actor.special.chrono_left=1;AlliedAbilities.register_frozen_candidate(actor)
 		t.check(not Auto.evaluate(actor),"maneuver respects "+gate+" "+ab.id)
 		t.battle.allied_state.auto_w_preferences={};ab.cd_left=0;t.battle.paused=false;t.battle.cast_slot=-1;actor._stun_timer=0;actor.special.erase("chrono_left")
 

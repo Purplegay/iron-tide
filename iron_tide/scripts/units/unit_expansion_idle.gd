@@ -29,20 +29,18 @@ static func try_tick(unit: Unit, delta: float) -> bool:
 
 static func try_tick_with_state(unit: Unit, delta: float, existing) -> bool:
 	if not unit.passive.is_empty() and unit.passive.get("id") == "ps_spine_scrap": return false
-	var is_ally := unit.side == "ally"
+	var is_ally := unit._is_ally
 	if is_ally:
 		# Every ordinary unit may have bookkeeping-only state. Hero/summon
 		# handlers and autonomous talents must still run on the current tick.
 		var sp: Dictionary = unit.special
 		if not sp.is_empty() and (sp.has("academy_hero") or sp.has("expansion_temporary")): return false
-		# Most types cannot equip either autonomous talent. Read the live
-		# definition once; eligible types still use the full rank/ownership rules.
-		var options: Dictionary = MetaProgress.talent_options(unit.unit_id)
-		if (options.has("mirage_afterheat") and Rules.talent_rank(unit,"mirage_afterheat")>=0) or (options.has("ground_capacitor") and Rules.talent_rank(unit,"ground_capacitor")>=0):return false
+		var uid: String = unit.unit_id
+		if (uid == "MGTK" and Rules.talent_rank(unit, "mirage_afterheat") >= 0) or (uid == "TTNK" and Rules.talent_rank(unit, "ground_capacitor") >= 0): return false
 	var state: Dictionary = existing if existing != null else unit.special.get_or_add("progression_v1", {})
 	var sz := state.size()
 	if sz > 8 or float(state.get("prism_damage", 0.0)) != 0.0: return false
-	if not ((sz == 8 and state.has_all(INERT_KEY_LIST_8)) or (sz == 2 and state.has("arc_count") and state.has("shot_idle")) or (sz == 4 and state.has_all(INERT_KEY_LIST_4)) or INERT_KEYS.has_all(state.keys())): return false
+	if sz > 0 and not ((sz == 8 and state.has_all(INERT_KEY_LIST_8)) or (sz == 2 and state.has("arc_count") and state.has("shot_idle")) or (sz == 4 and state.has_all(INERT_KEY_LIST_4)) or (sz == 6 and state.has_all(INERT_KEY_LIST_6)) or INERT_KEYS.has_all(state.keys())): return false
 	# These are the only writes performed by Cards/Talents/Heroes.tick for
 	# this state: no timed effects, no player talent, no autonomous scrap passive.
 	state.arc_count = 0

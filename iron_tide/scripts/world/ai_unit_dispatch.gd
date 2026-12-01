@@ -285,7 +285,7 @@ static func _apply(world, unit, order: Dictionary) -> void:
 	if not retail_order_allowed(world,unit,order): return
 	if order.get("air_relief",false) and preload("res://scripts/world/air_relief.gd").assignment(world,unit).is_empty(): return
 	if preload("res://scripts/world/air_relief.gd").blocks_order(world,unit,order): return
-	if unit.embarked_in != null or unit.repairing or AlliedAbilities.frozen(unit): return
+	if unit.embarked_in != null or unit.repairing or (not AlliedAbilities._frozen_candidates.is_empty() and AlliedAbilities.frozen(unit)): return
 	match order.kind:
 		"rally":
 			preload("res://scripts/world/skirmish_assembly.gd").park(world,unit,order.point)

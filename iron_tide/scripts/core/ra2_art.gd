@@ -747,6 +747,8 @@ static func building_anims(id: String) -> Array:
 
 const _INV_TAU := 1.0 / TAU
 static var _facing_axes: Dictionary = {}
+static var _facing_axes_32 := PackedVector2Array()
+static var _facing_axes_8 := PackedVector2Array()
 
 static func facing_index(world_angle: float, facings: int) -> int:
 	if facings <= 1:
@@ -754,34 +756,40 @@ static func facing_index(world_angle: float, facings: int) -> int:
 	var a_eff := world_angle - (0.0 if not Iso.USE_YAW else (-Iso.ANGLE if Iso.MIRROR else Iso.ANGLE))
 	var sx := cos(a_eff)
 	var sy := sin(a_eff) * Iso.K
-	var len_sq := sx * sx + sy * sy
-	if len_sq < 0.000001:
+	if sx * sx + sy * sy < 0.000001:
 		return 0
-	var inv_len := 1.0 / sqrt(len_sq)
-	sx *= inv_len
-	sy *= inv_len
 	# Undo the baked 2:1 projection to locate the adjacent art facings.
 	# Their projected angular spacing is uneven, so compare in screen space.
 	var phase := (PI * 0.25 - atan2(sx, -2.0 * sy)) * float(facings) * _INV_TAU
 	var first := posmod(floori(phase), facings)
 	var second := (first + 1) % facings
-	var axes = _facing_axes.get(facings)
-	if axes == null:
-		var arr := PackedVector2Array()
-		arr.resize(facings)
-		var step := TAU / float(facings)
-		for i in facings:
-			var az := PI * 0.25 - float(i) * step
-			arr[i] = Vector2(sin(az), -0.5 * cos(az)).normalized()
-		_facing_axes[facings] = arr
-		axes = arr
+	var axes: PackedVector2Array
+	if facings == 32 and not _facing_axes_32.is_empty():
+		axes = _facing_axes_32
+	elif facings == 8 and not _facing_axes_8.is_empty():
+		axes = _facing_axes_8
+	else:
+		var cached = _facing_axes.get(facings)
+		if cached == null:
+			var arr := PackedVector2Array()
+			arr.resize(facings)
+			var step := TAU / float(facings)
+			for i in facings:
+				var az := PI * 0.25 - float(i) * step
+				arr[i] = Vector2(sin(az), -0.5 * cos(az)).normalized()
+			_facing_axes[facings] = arr
+			if facings == 32: _facing_axes_32 = arr
+			elif facings == 8: _facing_axes_8 = arr
+			axes = arr
+		else:
+			axes = cached
 	var af: Vector2 = axes[first]
 	var a := sx * af.x + sy * af.y
 	var bf: Vector2 = axes[second]
 	var b := sx * bf.x + sy * bf.y
 	var best := first if a > b else second
 	if a == b: best = mini(first, second)
-	return posmod(best + FACING_OFFSET, facings)
+	return best if FACING_OFFSET == 0 else posmod(best + FACING_OFFSET, facings)
 
 
 # =====================================================================

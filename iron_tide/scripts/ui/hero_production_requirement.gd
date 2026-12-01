@@ -26,6 +26,17 @@ func show_requirement(hero:String,count:int) -> void:
 			units.append(unit_link(id))
 		action="累计主动生产以下任一机型"
 		arrival="达标从下一局生效。扩展遭遇战中，盟军玩家首次生产上述机型时额外赠送游隼，原机保留，游隼不占机场位。"
+	elif hero in ["TNKD","TERROR"]:
+		var direct := int(MetaProgress.academy.get("hero_builds",{}).get(hero,0))
+		var alt := Academy.pair6_alt_count(MetaProgress,hero)
+		var alt_goal := Academy.pair6_alt_goal(hero)
+		var unlocked := count >= goal
+		var unit_name:String = GameData.get_unit(hero).name
+		if hero=="TNKD":
+			text="%s　·　双路径任一解锁：累计生产 %s %d / %d，或累计生产任意盟军战斗地面载具 %d / %d。扩展遭遇战：德国建成战车工厂直接免费赠送钨锋；其余盟军国家需建成战车工厂 + 空指部并付费生产 3 辆盟军战斗载具后增援出场（每局限 1 辆）。"%["已解锁" if unlocked else "尚未解锁",unit_link(hero),direct,goal,alt,alt_goal]
+		else:
+			text="%s　·　双路径任一解锁：累计训练 %s %d / %d，或累计训练任意苏联战斗步兵 %d / %d。扩展遭遇战：古巴建成兵营直接免费赠送燃芯；其余苏联国家需建成兵营 + 雷达并付费训练 5 名苏联战斗步兵后增援出场（每局限 1 名，绝不自杀）。"%["已解锁" if unlocked else "尚未解锁",unit_link(hero),direct,goal,alt,alt_goal]
+		return
 	else:
 		units.append(unit_link(hero))
 		var unit_name:String=GameData.get_unit(hero).name

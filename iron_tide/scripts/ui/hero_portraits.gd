@@ -9,8 +9,10 @@ const PATHS:Dictionary={
 	"HTNK": "res://assets/ui/heroes/htnk.png",
 	"ORCA": "res://assets/ui/heroes/orca.png",
 	"TTNK": "res://assets/ui/heroes/ttnk.png",
+	"TNKD": "res://assets/ui/heroes/tnkd.png",
+	"TERROR": "res://assets/ui/heroes/terror.png",
 }
-const DRIVER_IDS := ["MTNK", "HTNK", "ORCA", "TTNK", "FV", "HARV"]
+const DRIVER_IDS := ["MTNK", "HTNK", "ORCA", "TTNK", "FV", "HARV", "TNKD"]
 
 const DRIVER_UNLOCK_HINT := "驾驶员头像 · 随这位英雄完成任意一章同行委托并获胜后解锁。"
 

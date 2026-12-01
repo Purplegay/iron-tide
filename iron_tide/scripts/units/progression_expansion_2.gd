@@ -21,6 +21,21 @@ const Tractor=preload("res://scripts/units/expansion_2_tractor.gd")
 const KEY:="progression_v2"
 const ACTIVE:=["ap_anchor_pin","ap_observer_line","ap_battle_breather","ap_prism_cross","ap_flak_fan","ap_lure_pounce","ap_escort_water","ap_gun_ballast","ap_overload_seal","ap_tractor_warhead"]
 const EMPTY:Dictionary={}
+const _V2_GROUND := 1 << 0
+const _V2_INF := 1 << 1
+const _V2_ARMOR := 1 << 2
+const _V2_NAVAL := 1 << 3
+const _V2_INFIL := 1 << 4
+const _V2_CORE := 1 << 5
+const _V2_KEY_BITS := {
+	"mirage_guard": _V2_GROUND, "mirage_gap_cd": _V2_GROUND, "prism_guard_cd": _V2_GROUND,
+	"ranging_left": _V2_GROUND, "ranging_target": _V2_GROUND, "prism_shield": _V2_GROUND, "prism_cross": _V2_GROUND,
+	"relocate_left": _V2_INF, "relocate_cd": _V2_INF, "advance_left": _V2_INF, "advance_cd": _V2_INF, "shard_cd": _V2_INF, "following_mark": _V2_INF,
+	"archive_left": _V2_ARMOR, "bulkhead_cd": _V2_ARMOR, "armor_incoming": _V2_ARMOR, "archive_target": _V2_ARMOR, "bulkhead_shield": _V2_ARMOR,
+	"water_hit": _V2_NAVAL, "water_guards": _V2_NAVAL, "ballast_left": _V2_NAVAL,
+	"shore_speed": _V2_INFIL, "shore_cloak": _V2_INFIL, "escort_cd": _V2_INFIL, "escort_buffs": _V2_INFIL,
+	"observer_left": _V2_CORE, "breather_left": _V2_CORE, "module_cd": _V2_CORE, "rotation_cd": _V2_CORE, "module_shield": _V2_CORE,
+}
 const UNIT_TYPES := {
 	"E1": true, "E2": true, "SNIPE": true, "FLAKT": true, "FV": true, "GGI": true,
 	"SREF": true, "MGTK": true, "SHK": true, "HTK": true, "DRON": true, "V3": true,
@@ -75,27 +90,32 @@ static func tick(unit,dt:float, live_checked := false) -> void:
 		unit.special.erase(KEY)
 		if was_boosted or s.has("pounce_left") or s.has("relocate_left") or s.has("advance_left") or s.has("ballast_left") or s.has("shore_speed") or s.has("escort_buffs"):unit._recompute_bonuses()
 		return
+	var bits := 0
+	for k in s:
+		var b = _V2_KEY_BITS.get(k)
+		if b != null: bits |= int(b)
 	var uid: String = unit.unit_id
-	Ground.tick(unit,dt)
+	if (bits & _V2_GROUND) != 0: Ground.tick(unit,dt)
 	if uid == "SHK" or uid == "HTK": Soviet.tick(unit,dt)
 	if uid == "DRON" or s.has("hunt_tears"): Drone.tick(unit,dt)
-	Infantry.tick(unit,dt)
-	Armor.tick(unit,dt)
-	Naval.tick(unit,dt)
+	if (bits & _V2_INF) != 0 or uid == "E2": Infantry.tick(unit,dt)
+	if (bits & _V2_ARMOR) != 0 or uid == "APOC": Armor.tick(unit,dt)
+	if (bits & _V2_NAVAL) != 0: Naval.tick(unit,dt)
 	if uid == "AEGIS" or s.has("cross_cd"): NavalFire.tick(unit,dt)
 	if s.has("pressure_cd") or s.has("pressure_shield"): Submarine.tick(unit,dt)
 	if s.has("calibration_cd"): Calibration.tick(unit,dt)
 	if uid == "MTNK" or uid == "HTNK" or uid == "FV" or uid == "HTK": Convoy.tick(unit,dt)
-	Infiltration.tick(unit,dt)
+	if (bits & _V2_INFIL) != 0 or uid == "GHOST": Infiltration.tick(unit,dt)
 	if Air.AIR_UNITS.has(uid): Air.tick(unit,dt)
 	if s.has(Tractor.ARM): Tractor.tick(unit,dt)
-	_tick_core_timers(s,dt)
-	if was_boosted and not s.has("breather_left"):unit._recompute_bonuses()
-	if unit._moving() or unit.embarked_in!=null:s.erase("observer_left")
-	if s.has("module_shield"):
-		s.module_shield.left-=dt
-		if s.module_shield.left<=0.000001:
-			s.erase("module_shield");unit.queue_redraw()
+	if (bits & _V2_CORE) != 0:
+		_tick_core_timers(s,dt)
+		if was_boosted and not s.has("breather_left"):unit._recompute_bonuses()
+		if unit._moving() or unit.embarked_in!=null:s.erase("observer_left")
+		if s.has("module_shield"):
+			s.module_shield.left-=dt
+			if s.module_shield.left<=0.000001:
+				s.erase("module_shield");unit.queue_redraw()
 	if unit.unit_id=="FV":
 		crew_changed(unit)
 		if AlliedAbilities.alive(s.get("crew")):s.crew_age=minf(P.number("mechanic/core_v2","crew_prepare"),float(s.get("crew_age",0))+dt)

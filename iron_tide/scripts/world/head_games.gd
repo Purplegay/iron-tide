@@ -213,8 +213,13 @@ static func finish_briefing(world) -> void:
 	Events.emit_message("选中基地车，按 J 展开建造场。")
 
 static func line(world,id:String,speaker:String,text:String) -> void:
-	world.hud.show_field_transmission(speaker,text,"")
-	Ra2Sfx.play_head_games_line(id)
+	var show_sub := func():
+		if is_instance_valid(world) and world.hud != null:
+			if world.hud.has_method("show_voice_transmission"):
+				world.hud.show_voice_transmission(speaker, text, "")
+			else:
+				world.hud.show_field_transmission(speaker, text, "")
+	Ra2Sfx.play_head_games_line(id, show_sub)
 
 static func briefing(world) -> void:
 	if world.has_node("HollywoodFilm"): return

@@ -19,8 +19,30 @@ const SUPPORTED := ["ap_convoy_press","ap_bilge_repair", "ap_wing_guard", "ap_sm
 const INTERVAL := 0.25
 const CELL := 256.0
 const INV_CELL := 1.0 / CELL
+const _CELL_STRIDE := 65536
+const _CELL_BIAS := 32768
+const _META_THINK: StringName = &"auto_w_think"
+const _META_CONTACTS: StringName = &"auto_w_contacts"
 const EMPTY_DICT: Dictionary = {}
 const EMPTY_ARR: Array = []
+const _TACTICAL_NEEDS_FIRE := {
+	"ap_gun_ballast": true,
+	"ap_observer_line": true,
+	"ap_tractor_warhead": true,
+}
+const _EXPANSION_NEEDS_FIRE := {
+	"ap_flak_fan": true,
+	"ap_anchor_pin": true,
+	"ap_tracer_mark": true,
+	"ap_mirror_fork": true,
+	"ap_watch_posts": true,
+	"ap_north_twin": true,
+}
+static var _clock_scale: float = -1.0
+static var _clock_hz: int = -1
+static var _cached_inv_div: float = 1.0
+static var _cached_think_steps: int = 2
+static var _cached_fire_window: float = INTERVAL
 static var _sets_ready := false
 static var _supported_set: Dictionary = {}
 static var _maneuver_set: Dictionary = {}
@@ -206,49 +228,138 @@ static func record_hit(actor, damage: float, source) -> void:
 	var attacker = source.shooter() if is_instance_valid(source) and source is Projectile else source
 	if is_instance_valid(attacker) and (attacker is Unit or attacker is Building) and AlliedAbilities.alive(attacker) and not BattleRequest.friendly(attacker.side,actor.side): actor.special.auto_w_attacker = attacker
 
+static func _sync_clock() -> void:
+	var ts := Engine.time_scale
+	var hz_i := Engine.physics_ticks_per_second
+	if ts == _clock_scale and hz_i == _clock_hz:
+		return
+	_clock_scale = ts
+	_clock_hz = hz_i
+	var div := maxf(1.0, ts / BattleClock.NORMAL_SCALE)
+	_cached_inv_div = 1.0 / div
+	var hz := maxf(1.0, float(hz_i))
+	var step_rule := maxf(0.0, ts) / hz
+	if step_rule <= 0.0:
+		_cached_think_steps = maxi(1, roundi(INTERVAL * hz))
+		_cached_fire_window = INTERVAL
+	else:
+		var think_step := step_rule * _cached_inv_div
+		_cached_think_steps = maxi(1, ceili(INTERVAL / maxf(0.0001, think_step)))
+		_cached_fire_window = maxf(INTERVAL, _cached_think_steps * step_rule + 0.001)
+
+static func think_divisor() -> float:
+	_sync_clock()
+	return 1.0 / _cached_inv_div
+
+static func _think_steps() -> int:
+	_sync_clock()
+	return _cached_think_steps
+
+static func firing_window() -> float:
+	_sync_clock()
+	return _cached_fire_window
+
+static func _resolve_unit_w(u: Unit) -> int:
+	var skills := u.skills
+	var n := skills.size()
+	if n == 0:
+		return -1
+	var cached_idx := u._auto_w_slot
+	if cached_idx >= 0:
+		if cached_idx < n and is_same(skills[cached_idx], u._auto_w_ab):
+			return cached_idx
+	elif cached_idx == -1:
+		if n == u._auto_w_sig_len and u.special.has("academy_hero") == u._auto_w_sig_hero and is_same(skills[0], u._auto_w_ab):
+			return -1
+	var idx := UnitSkillLayout.index(u, 1)
+	u._auto_w_slot = idx
+	if idx >= 0 and idx < n:
+		u._auto_w_ab = skills[idx]
+	else:
+		u._auto_w_ab = skills[0]
+		u._auto_w_sig_len = n
+		u._auto_w_sig_hero = u.special.has("academy_hero")
+	return idx
+
 static func tick(actor, delta: float) -> bool:
 	if _benchmark_suppressed: return false
 	var _call_log_scope = _COUNTERS.enter(29) if _COUNTERS.owner != 0 else null
+	if actor is Unit:
+		var u: Unit = actor
+		var s: Dictionary = u.special
+		if not s.is_empty() and s.has("auto_w_hit_left"):
+			s.auto_w_hit_left = maxf(0.0, float(s.auto_w_hit_left) - delta)
+		if not u._is_ally or not BattleRequest.extensions_enabled(): return false
+		_sync_clock()
+		var uid_i := u._cached_instance_id if u._cached_instance_id != 0 else u.get_instance_id()
+		var left := float(u.get_meta(_META_THINK, float(uid_i % 15) / 60.0)) - delta * _cached_inv_div
+		u.set_meta(_META_THINK, left if left > 0.0 else INTERVAL)
+		if left > 0.0: return false
+		if u.embarked_in == null and u.skills.is_empty(): return false
+		return evaluate(u)
 	if actor.special.has("auto_w_hit_left"):
-		actor.special.auto_w_hit_left = maxf(0, float(actor.special.auto_w_hit_left) - delta)
+		actor.special.auto_w_hit_left = maxf(0.0, float(actor.special.auto_w_hit_left) - delta)
 	# evaluate() checks the live card, owner, tech and preference on the think tick.
 	if actor.side != "ally" or not BattleRequest.extensions_enabled(): return false
-	var left := float(actor.get_meta("auto_w_think", float(actor.get_instance_id() % 15) / 60.0)) - delta / maxf(1.0, Engine.time_scale)
-	actor.set_meta("auto_w_think", left if left > 0 else INTERVAL)
-	return evaluate(actor) if left <= 0 else false
+	_sync_clock()
+	var left_b := float(actor.get_meta(_META_THINK, float(actor.get_instance_id() % 15) / 60.0)) - delta * _cached_inv_div
+	actor.set_meta(_META_THINK, left_b if left_b > 0.0 else INTERVAL)
+	return evaluate(actor) if left_b <= 0.0 else false
+
+static func _hostile_sides() -> Array[String]:
+	var sides: Array[String] = []
+	var ht := BattleRequest.house_teams
+	if ht.is_empty():
+		sides.append("enemy")
+		return sides
+	if not BattleRequest.friendly("enemy", "ally"):
+		sides.append("enemy")
+	for s_key in ht:
+		var s := str(s_key)
+		if s == "enemy" or s == "ally" or s == "neutral": continue
+		if not BattleRequest.friendly(s, "ally"):
+			sides.append(s)
+	return sides
 
 static func contact_cells(world) -> Dictionary:
-	var epoch := Engine.get_physics_frames() / maxi(1, roundi(INTERVAL * Engine.physics_ticks_per_second))
-	var cache: Dictionary = world.get_meta("auto_w_contacts", EMPTY_DICT)
+	_sync_clock()
+	var epoch := Engine.get_physics_frames() / _cached_think_steps
+	var cache: Dictionary = world.get_meta(_META_CONTACTS, EMPTY_DICT)
 	if cache.get("epoch", -1) != epoch:
 		var cells := {}
-		for target in world.units:
-			if not is_instance_valid(target): continue
-			var u: Unit = target
-			if u.is_queued_for_deletion() or u.hp <= 0.0 or u._dead: continue
-			var p: Vector2 = u.global_position
-			var cell := Vector2i(floori(p.x * INV_CELL), floori(p.y * INV_CELL))
-			var bucket = cells.get(cell)
-			if bucket == null: cells[cell] = [u]
-			else: bucket.append(u)
-		for target in world.buildings:
-			if not is_instance_valid(target): continue
-			var b: Building = target
-			if b.is_queued_for_deletion() or b.hp <= 0.0 or b._dead: continue
-			var p: Vector2 = b.global_position
-			var cell := Vector2i(floori(p.x * INV_CELL), floori(p.y * INV_CELL))
-			var bucket = cells.get(cell)
-			if bucket == null: cells[cell] = [b]
-			else: bucket.append(b)
+		for hs in _hostile_sides():
+			for target in world._units_for_side(hs):
+				if not is_instance_valid(target): continue
+				var u: Unit = target
+				if u._dead or u.hp <= 0.0 or u.is_queued_for_deletion(): continue
+				if u.embarked_in != null or u.is_air_target(): continue
+				var p: Vector2 = u.global_position
+				var cell := (floori(p.x * INV_CELL) + _CELL_BIAS) * _CELL_STRIDE + (floori(p.y * INV_CELL) + _CELL_BIAS)
+				var bucket = cells.get(cell)
+				if bucket == null: cells[cell] = [u]
+				else: bucket.append(u)
+			for target in world._buildings_for_side(hs):
+				if not is_instance_valid(target): continue
+				var b: Building = target
+				if b._dead or b.hp <= 0.0 or b.is_queued_for_deletion(): continue
+				var p: Vector2 = b.global_position
+				var cell := (floori(p.x * INV_CELL) + _CELL_BIAS) * _CELL_STRIDE + (floori(p.y * INV_CELL) + _CELL_BIAS)
+				var bucket = cells.get(cell)
+				if bucket == null: cells[cell] = [b]
+				else: bucket.append(b)
 		cache = {"epoch": epoch, "cells": cells}
-		world.set_meta("auto_w_contacts", cache)
+		world.set_meta(_META_CONTACTS, cache)
 	return cache.cells
 
 static func contacts(actor, center: Vector2, radius: float, prepared_cells = null) -> Array:
 	var world = world_of(actor)
 	var cells: Dictionary = contact_cells(world) if prepared_cells == null else prepared_cells
 	var result: Array = []
+	if cells.is_empty(): return result
 	var aside: String = actor.side
+	var is_battle := world is Battle
+	var obs_slot: int = actor._side_slot if is_battle else -1
+	var vis_cells: PackedByteArray = (world.fog.visible_cells.get(aside, world._empty_bytes) if world.fog != null else world._empty_bytes) if is_battle else PackedByteArray()
 	var r2 := radius * radius
 	# Building foundation edges can be inside the query while their center is outside.
 	var margin := radius + 256.0
@@ -256,122 +367,200 @@ static func contacts(actor, center: Vector2, radius: float, prepared_cells = nul
 	var low_y := floori((center.y - margin) * INV_CELL)
 	var high_x := floori((center.x + margin) * INV_CELL)
 	var high_y := floori((center.y + margin) * INV_CELL)
+	var cx := center.x
+	var cy := center.y
 	for x in range(low_x, high_x + 1):
+		var row_key := (x + _CELL_BIAS) * _CELL_STRIDE + _CELL_BIAS
 		for y in range(low_y, high_y + 1):
-			var bucket = cells.get(Vector2i(x, y))
+			var bucket = cells.get(row_key + y)
 			if bucket == null: continue
 			for target in bucket:
 				if not is_instance_valid(target): continue
-				var is_unit := target is Unit
-				if is_unit:
+				if target is Unit:
 					var u: Unit = target
-					if u.is_queued_for_deletion() or u.hp <= 0.0 or u._dead: continue
-					if u.embarked_in != null or u.is_air_target(): continue
-					var uside: String = u.side
-					if (uside != "ally" and uside != "enemy" and not BattleRequest.house_teams.has(uside)) or BattleRequest.friendly(uside, aside): continue
-					if center.distance_squared_to(u.global_position) > r2: continue
-					if world.actor_visible_to(aside, u): result.append(u)
+					if u._dead or u.hp <= 0.0 or u.is_queued_for_deletion(): continue
+					if u._is_ally or u._is_neutral or u.embarked_in != null or u.is_air_target(): continue
+					var up: Vector2 = u.global_position
+					var dx := up.x - cx
+					var dy := up.y - cy
+					if dx * dx + dy * dy > r2: continue
+					if (world.actor_visible_to_slot(obs_slot, aside, u, null, false, null, vis_cells) if is_battle else world.actor_visible_to(aside, u)): result.append(u)
 				else:
 					var b: Building = target
-					if b.is_queued_for_deletion() or b.hp <= 0.0 or b._dead: continue
-					var bside: String = b.side
-					if (bside != "ally" and bside != "enemy" and not BattleRequest.house_teams.has(bside)) or BattleRequest.friendly(bside, aside): continue
+					if b._dead or b.hp <= 0.0 or b.is_queued_for_deletion(): continue
+					if b._is_ally or b._is_neutral: continue
 					if center.distance_squared_to(b.closest_footprint_point(center)) > r2: continue
-					if world.actor_visible_to(aside, b): result.append(b)
+					if (world.actor_visible_to_slot(obs_slot, aside, b, null, false, null, vis_cells) if is_battle else world.actor_visible_to(aside, b)): result.append(b)
 	return result
 
+static func has_ground_enemies(actor, center: Vector2, radius: float, needed: int, exclude = null, prepared_cells = null) -> bool:
+	if needed <= 0: return true
+	var world = world_of(actor)
+	var cells: Dictionary = contact_cells(world) if prepared_cells == null else prepared_cells
+	if cells.is_empty(): return false
+	var aside: String = actor.side
+	var is_battle := world is Battle
+	var obs_slot: int = actor._side_slot if is_battle else -1
+	var vis_cells: PackedByteArray = (world.fog.visible_cells.get(aside, world._empty_bytes) if world.fog != null else world._empty_bytes) if is_battle else PackedByteArray()
+	var r2 := radius * radius
+	var margin := radius + 256.0
+	var low_x := floori((center.x - margin) * INV_CELL)
+	var low_y := floori((center.y - margin) * INV_CELL)
+	var high_x := floori((center.x + margin) * INV_CELL)
+	var high_y := floori((center.y + margin) * INV_CELL)
+	var cx := center.x
+	var cy := center.y
+	var found := 0
+	for x in range(low_x, high_x + 1):
+		var row_key := (x + _CELL_BIAS) * _CELL_STRIDE + _CELL_BIAS
+		for y in range(low_y, high_y + 1):
+			var bucket = cells.get(row_key + y)
+			if bucket == null: continue
+			for target in bucket:
+				if exclude != null and is_same(target, exclude): continue
+				if not is_instance_valid(target): continue
+				if target is Unit:
+					var u: Unit = target
+					if u._dead or u.hp <= 0.0 or u.is_queued_for_deletion(): continue
+					if u._is_ally or u._is_neutral or u.embarked_in != null or u.is_air_target(): continue
+					var up: Vector2 = u.global_position
+					var dx := up.x - cx
+					var dy := up.y - cy
+					if dx * dx + dy * dy > r2: continue
+					if (world.actor_visible_to_slot(obs_slot, aside, u, null, false, null, vis_cells) if is_battle else world.actor_visible_to(aside, u)):
+						found += 1
+						if found >= needed: return true
+				else:
+					var b: Building = target
+					if b._dead or b.hp <= 0.0 or b.is_queued_for_deletion(): continue
+					if b._is_ally or b._is_neutral: continue
+					if center.distance_squared_to(b.closest_footprint_point(center)) > r2: continue
+					if (world.actor_visible_to_slot(obs_slot, aside, b, null, false, null, vis_cells) if is_battle else world.actor_visible_to(aside, b)):
+						found += 1
+						if found >= needed: return true
+	return false
+
 static func firing_soon(unit) -> bool:
-	if unit.fire_stance == "none" and not unit.attack_ordered: return false
 	var target = unit.attack_target
-	if not AlliedAbilities.alive(target) or BattleRequest.friendly(target.side,unit.side): return false
-	if not unit._battle_world().actor_visible_to(unit.side, target): return false
-	if not unit._weapon_target_valid(target) or not unit._weapon_aligned(target) or not unit.logistics.can_start_volley(): return false
+	if target == null: return false
+	if unit.fire_stance == "none" and not unit.attack_ordered: return false
+	_sync_clock()
+	var window := _cached_fire_window
 	if unit.unit_id == "R3APOC":
-		var mount: Dictionary = unit.special.get("soviet_mounts", {}).get("R3APOC", {})
-		return not unit.special.get("soviet_mode", false) and float(mount.get("left", 0)) <= INTERVAL and int(mount.get("used", 0)) == 0
-	return unit._cd_timer <= INTERVAL and unit._burst_left == 0
+		var mount: Dictionary = unit.special.get("soviet_mounts", EMPTY_DICT).get("R3APOC", EMPTY_DICT)
+		if unit.special.get("soviet_mode", false) or float(mount.get("left", 0.0)) > window or int(mount.get("used", 0)) != 0:
+			return false
+	elif unit._burst_left != 0 or unit._cd_timer > window:
+		return false
+	if not AlliedAbilities.alive(target) or BattleRequest.friendly(target.side, unit.side): return false
+	var world = unit._battle_world()
+	if not (world.actor_visible_to_slot(unit._side_slot, unit.side, target) if world is Battle else world.actor_visible_to(unit.side, target)): return false
+	return unit._weapon_target_valid(target) and unit._weapon_aligned(target) and unit.logistics.can_start_volley()
 
 static func evaluate(actor) -> bool:
 	if _benchmark_suppressed: return false
 	var _call_log_scope = _COUNTERS.enter(30) if _COUNTERS.owner != 0 else null
 	if not is_instance_valid(actor): return false
 	var is_building := actor is Building
-	# Cargo cannot cast W. Keep the think/hit clocks in tick(), but reject this
-	# state before resolving equipped cards, technology and preferences.
-	if not is_building and actor is Unit and actor.embarked_in != null:
-		if _COUNTERS.owner != 0: _COUNTERS.iterations(79,1)
-		return false
-	if actor.side != "ally" or not BattleRequest.extensions_enabled(): return false
-	if actor.is_queued_for_deletion() or actor.hp <= 0.0 or actor._dead: return false
-	var world = actor.battle if is_building else actor._battle_world()
-	if world == null or not world.production_technology.is_unlocked(TECH, "ally"): return false
-	if not preference_enabled(actor, world): return false
-	if world.paused or world.ended or world.get_tree().paused or world.cast_slot >= 0 or not world.command_mode.is_empty(): return false
-	var index := -1
-	var ability: Ability
-	var id := ""
-	if is_building:
-		id = TESLA.card_id(actor) if TESLA.available(actor) else ""
-	else:
-		index = UnitSkillLayout.index(actor, 1)
-		ability = actor.ability_at(index)
-		if ability == null: return false
-		id = ability.id
+	if not is_building:
+		if not (actor is Unit): return false
+		var u: Unit = actor
+		# Cargo cannot cast W. Keep the think/hit clocks in tick(), but reject this
+		# state before resolving equipped cards, technology and preferences.
+		if u.embarked_in != null:
+			if _COUNTERS.owner != 0: _COUNTERS.iterations(79,1)
+			return false
+		if not u._is_ally or not BattleRequest.extensions_enabled(): return false
+		if u._dead or u.hp <= 0.0 or u.is_queued_for_deletion(): return false
+		if u.skills.is_empty(): return false
+		var index := _resolve_unit_w(u)
+		if index < 0: return false
+		var ability: Ability = u.skills[index]
+		if ability == null or ability.active_left > 0.0 or ability.cd_left > 0.0: return false
+		if u._stun_timer > 0.0 or u.repairing: return false
+		var id := ability.id
+		if not _sets_ready: _ensure_sets()
+		if not _supported_set.has(id): return false
+		var world = u._battle_world()
+		if world == null: return false
+		var ally_nodes = world.production_technology.unlocked.get("ally")
+		if ally_nodes == null or not ally_nodes.has(TECH): return false
+		if world.paused or world.ended or world.cast_slot >= 0 or not world.command_mode.is_empty(): return false
+		if not preference_enabled(u, world): return false
+		if world.get_tree().paused: return false
+		if not AlliedAbilities._frozen_candidates.is_empty() and id != "ap_chrono_return" and AlliedAbilities.frozen(u): return false
+		if u._has_powered_by and not u.power_disabled_reason().is_empty(): return false
+		var s: Dictionary = u.special
+		if not s.is_empty():
+			if s.has("hero_wreck") or s.has("walker_jump") or s.has("para_height") or s.get("gm_stationary", false): return false
+		if not u.ability_ready(index): return false
+		if id == "ap_convoy_press": return preload("res://scripts/units/convoy_cards.gd").automatic(u, ability)
+		if Unit.PoolCards.ACTIVES.has(id): return Unit.PoolCards.automatic(u, ability, index)
+		var hurt := not s.is_empty() and float(s.get("auto_w_hit_left", 0.0)) > 0.0
+		if _maneuver_set.has(id):
+			var visible_contacts: Array = contacts(u, u.position, preload("res://scripts/rules/progression_parameters.gd").number("mechanic/faction", "buoy_range")) if id == "ap_buoy" and not s.has("buoy_left") else EMPTY_ARR
+			return Maneuvers.evaluate(u, index, hurt, visible_contacts)
+		if _tactical_set.has(id):
+			return Tactical.evaluate(u, index, firing_soon(u) if _TACTICAL_NEEDS_FIRE.has(id) else false)
+		if _expansion_set.has(id):
+			# Preserve first-query bucket membership within the epoch, even when
+			# this card does not need to traverse the snapshot itself.
+			return Expansion.evaluate(u, index, hurt, firing_soon(u) if _EXPANSION_NEEDS_FIRE.has(id) else false, contact_cells(world))
+		var trigger := false
+		match id:
+			"ap_bilge_repair": trigger = u.hp < u.max_hp * 0.85
+			"ap_wing_guard": trigger = hurt and u.is_air_target()
+			"ap_smoke": trigger = hurt and u.hp < u.max_hp * 0.7
+			"ap_overdrive": trigger = u.has_move_order and u._moving() and u.global_position.distance_squared_to(u.move_target) > (5.0 * Ra2Damage.PX_PER_CELL) * (5.0 * Ra2Damage.PX_PER_CELL)
+			"ap_focus_fire", "ap_twin": trigger = firing_soon(u)
+			"ap_tesla_chain":
+				if firing_soon(u):
+					trigger = has_ground_enemies(u, u.attack_target.global_position, 2.0 * Ra2Damage.PX_PER_CELL, 1, u.attack_target)
+			"ap_shock_pulse":
+				if u.fire_stance == "none" and not u.attack_ordered: return false
+				trigger = has_ground_enemies(u, u.global_position, ability.radius, 1 if u.hp < u.max_hp * 0.4 else 2)
+			"ap_slope":
+				if hurt and not u._moving():
+					var attacker = s.get("auto_w_attacker")
+					if AlliedAbilities.alive(attacker) and (world.actor_visible_to_slot(u._side_slot, u.side, attacker) if world is Battle else world.actor_visible_to(u.side, attacker)):
+						trigger = absf(angle_difference(u.hull_angle, u.global_position.angle_to_point(attacker.global_position))) <= PI / 3.0
+			"ap_decoy": trigger = hurt and u.has_move_order and u._moving() and not s.has("echo_cloaked") and not s.has("decoy_origin")
+			"reaper_split_fire":
+				if not SPLIT.engaged(u) or SPLIT.secondary(u) != null: return false
+				var best = null
+				var radius := float(SPLIT.Pose.definitions.rounds.grenade.max_range) * 1.5 + float(s.get("hero_range_aura", 0))
+				for target in contacts(u, u.global_position, radius):
+					if not SPLIT.valid_enemy(u, target) or SPLIT.choose_side(u, target) < 0: continue
+					if u.hp < u.max_hp * 0.8 and u.hp < target.hp * 2: continue
+					if best == null or target.hp < best.hp or (target.hp == best.hp and target.get_instance_id() < best.get_instance_id()): best = target
+				return SPLIT.assign(u, best) if best != null else false
+		return u.use_ability(index) if trigger else false
+	var b: Building = actor
+	if not b._is_ally or not BattleRequest.extensions_enabled(): return false
+	if b._dead or b.hp <= 0.0 or b.is_queued_for_deletion(): return false
+	var tp = b.special.get(TESLA.STATE)
+	if tp == null or float(tp.left) > 0.0: return false
+	var id := str(tp.get("id", TESLA.ID))
 	if not _sets_ready: _ensure_sets()
-	if not _supported_set.has(id) or (AlliedAbilities.frozen(actor) and id != "ap_chrono_return"): return false
-	if is_building:
-		if not TESLA.ready(actor): return false
-		if id=="ap_focus_fire":
-			if actor.data.has("garrison_weapons"):
-				for occupant in actor.special.get("occupants",EMPTY_ARR):
-					if AlliedAbilities.alive(occupant) and occupant._cd_timer<=INTERVAL and AlliedAbilities.alive(occupant.attack_target) and preload("res://scripts/units/civilian_orders.gd").order_block_reason(actor,occupant.attack_target).is_empty():return TESLA.use(actor)
-				return false
-			return TESLA.use(actor) if actor._cd<=INTERVAL and actor._valid_weapon_target(actor.attack_target) and actor.is_operational() and (actor._turret_turn_speed<=0 or actor._turret_art.aligned(actor.attack_target.global_position-actor.global_position)) else false
-		var enemies := contacts(actor, actor.global_position, 275.0)
-		return TESLA.use(actor) if enemies.size() >= (1 if actor.hp < actor.max_hp * 0.4 else 2) else false
-	if actor.embarked_in != null or actor._stun_timer > 0 or actor.repairing or not actor.power_disabled_reason().is_empty(): return false
-	var s: Dictionary = actor.special
-	if s.has("hero_wreck") or s.has("walker_jump") or s.has("para_height") or s.get("gm_stationary",false): return false
-	if ability.is_active() or not actor.ability_ready(index): return false
-	if id=="ap_convoy_press":return preload("res://scripts/units/convoy_cards.gd").automatic(actor,ability)
-	if Unit.PoolCards.ACTIVES.has(id): return Unit.PoolCards.automatic(actor, ability, index)
-	var hurt := float(s.get("auto_w_hit_left", 0)) > 0
-	if _maneuver_set.has(id):
-		var visible_contacts:Array=contacts(actor,actor.position,preload("res://scripts/rules/progression_parameters.gd").number("mechanic/faction","buoy_range")) if id=="ap_buoy" and not s.has("buoy_left") else EMPTY_ARR
-		return Maneuvers.evaluate(actor,index,hurt,visible_contacts)
-	if _tactical_set.has(id):return Tactical.evaluate(actor,index,firing_soon(actor))
-	if _expansion_set.has(id):
-		# Preserve first-query bucket membership within the epoch, even when
-		# this card does not need to traverse the snapshot itself.
-		return Expansion.evaluate(actor, index, hurt, firing_soon(actor), contact_cells(world))
-	var trigger := false
-	match id:
-		"ap_bilge_repair": trigger = actor.hp < actor.max_hp * 0.85
-		"ap_wing_guard": trigger = hurt and actor.is_air_target()
-		"ap_smoke": trigger = hurt and actor.hp < actor.max_hp * 0.7
-		"ap_overdrive": trigger = actor.has_move_order and actor._moving() and actor.global_position.distance_to(actor.move_target) > 5 * Ra2Damage.PX_PER_CELL
-		"ap_focus_fire", "ap_twin": trigger = firing_soon(actor)
-		"ap_tesla_chain":
-			if firing_soon(actor):
-				trigger = contacts(actor, actor.attack_target.global_position, 2 * Ra2Damage.PX_PER_CELL).any(func(target): return target != actor.attack_target)
-		"ap_shock_pulse":
-			if actor.fire_stance == "none" and not actor.attack_ordered: return false
-			trigger = contacts(actor, actor.global_position, ability.radius).size() >= (1 if actor.hp < actor.max_hp * 0.4 else 2)
-		"ap_slope":
-			var attacker = actor.special.get("auto_w_attacker")
-			if hurt and not actor._moving() and AlliedAbilities.alive(attacker) and world.actor_visible_to(actor.side, attacker):
-				trigger = absf(angle_difference(actor.hull_angle, actor.global_position.angle_to_point(attacker.global_position))) <= PI / 3.0
-		"ap_decoy": trigger = hurt and actor.has_move_order and actor._moving() and not actor.special.has("echo_cloaked") and not actor.special.has("decoy_origin")
-		"reaper_split_fire":
-			if not SPLIT.engaged(actor) or SPLIT.secondary(actor) != null: return false
-			var best = null
-			var radius := float(SPLIT.Pose.definitions.rounds.grenade.max_range) * 1.5 + float(actor.special.get("hero_range_aura",0))
-			for target in contacts(actor, actor.global_position, radius):
-				if not SPLIT.valid_enemy(actor,target) or SPLIT.choose_side(actor,target)<0: continue
-				if actor.hp < actor.max_hp * 0.8 and actor.hp < target.hp * 2: continue
-				if best == null or target.hp < best.hp or (target.hp == best.hp and target.get_instance_id() < best.get_instance_id()): best = target
-			return SPLIT.assign(actor, best) if best != null else false
-	return actor.use_ability(index) if trigger else false
+	if not _supported_set.has(id): return false
+	var bworld = b.battle
+	if bworld == null: return false
+	var b_ally_nodes = bworld.production_technology.unlocked.get("ally")
+	if b_ally_nodes == null or not b_ally_nodes.has(TECH): return false
+	if bworld.paused or bworld.ended or bworld.cast_slot >= 0 or not bworld.command_mode.is_empty(): return false
+	if not preference_enabled(b, bworld): return false
+	if bworld.get_tree().paused: return false
+	if not AlliedAbilities._frozen_candidates.is_empty() and id != "ap_chrono_return" and AlliedAbilities.frozen(b): return false
+	if not b.is_operational(): return false
+	if id == "ap_focus_fire":
+		_sync_clock()
+		var window := _cached_fire_window
+		if b.data.has("garrison_weapons"):
+			for occupant in b.special.get("occupants", EMPTY_ARR):
+				if AlliedAbilities.alive(occupant) and occupant._cd_timer <= window and AlliedAbilities.alive(occupant.attack_target) and preload("res://scripts/units/civilian_orders.gd").order_block_reason(b, occupant.attack_target).is_empty(): return TESLA.use(b)
+			return false
+		return TESLA.use(b) if b._cd <= window and b._valid_weapon_target(b.attack_target) and (b._turret_turn_speed <= 0 or b._turret_art.aligned(b.attack_target.global_position - b.global_position)) else false
+	return TESLA.use(b) if has_ground_enemies(b, b.global_position, 275.0, 1 if b.hp < b.max_hp * 0.4 else 2) else false
 
 static func supported(id:String) -> bool:
 	if not _sets_ready: _ensure_sets()

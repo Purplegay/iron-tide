@@ -152,13 +152,15 @@ static func _fast_empty_world_status(unit) -> bool:
 		return false
 	var s: Dictionary = u.special
 	if not s.is_empty():
-		if u._special_keys_snap.size() != s.size(): return false
+		if u._sk_len != s.size(): return false
 		if (u._special_flags & (Unit._SF_BUFF_ENTRY | Unit._SF_NATIVE_STATUS)) != 0: return false
 		if (u._special_flags & Unit._SF_FOG_REBUILD) != 0 and s.has("expansion_temporary"): return false
 		if (u._special_flags & Unit._SF_PROG_V1) != 0:
 			var st: Dictionary = s[_EXP_RULES.KEY]
 			var sz := st.size()
-			if not (sz <= 8 and int(st.get("arc_count", 0)) == 0 and ((sz == 8 and st.has_all(_EXP_IDLE.INERT_KEY_LIST_8)) or (sz == 2 and st.has("arc_count") and st.has("shot_idle")) or _EXP_IDLE.INERT_KEYS.has_all(st.keys()))):
+			if sz > 8 or int(st.get("arc_count", 0)) != 0:
+				return false
+			if sz > 0 and not ((sz == 8 and st.has_all(_EXP_IDLE.INERT_KEY_LIST_8)) or (sz == 2 and st.has("arc_count") and st.has("shot_idle")) or (sz == 4 and st.has_all(_EXP_IDLE.INERT_KEY_LIST_4)) or (sz == 6 and st.has_all(_EXP_IDLE.INERT_KEY_LIST_6)) or _EXP_IDLE.INERT_KEYS.has_all(st.keys())):
 				return false
 	return true
 

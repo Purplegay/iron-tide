@@ -1,7 +1,7 @@
 extends RefCounted
 const R=preload("res://scripts/units/expansion_rules.gd")
 const Pool=preload("res://scripts/rules/hero_contract_pool.gd")
-const GOALS={"FV":[2,3],"HARV":[12,3],"TTNK":[25.0,6000.0],"E1":[60.0,40.0],"MTNK":[20.0,25.0],"HTNK":[20.0,8000.0],"TANY":[60.0,8.0],"BORIS":[60.0,10.0],"ORCA":[20.0,12.0]}
+const GOALS={"FV":[2,3],"HARV":[12,3],"TTNK":[25.0,6000.0],"E1":[60.0,40.0],"MTNK":[20.0,25.0],"HTNK":[20.0,8000.0],"TANY":[60.0,8.0],"BORIS":[60.0,10.0],"ORCA":[20.0,12.0],"TNKD":[25.0,12000.0],"TERROR":[20.0,10000.0]}
 
 static func purchase(meta,id:String) -> bool:
 	var row:=Pool.for_hero(id)
@@ -14,7 +14,7 @@ static func cards() -> Dictionary:
 	return result
 
 static func eligible(world,id:String,settling:=false) -> bool:
-	if id in ["ORCA","TTNK","FV","HARV"] and not BattleRequest.combat_context.get("expedition",{}).is_empty():return false
+	if id in ["ORCA","TTNK","FV","HARV","TNKD","TERROR"] and not BattleRequest.combat_context.get("expedition",{}).is_empty():return false
 	return world!=null and MetaProgress.Academy.eligible(world) and BattleRequest.combat_context.get("hero_contracts",{}).has(id) and (settling or not MetaProgress.stats.get("player_production",{}).get("settled",{}).has(world.match_id))
 
 static func progress(world,id:String) -> Dictionary:
@@ -71,7 +71,7 @@ static func settle(meta,world,win:bool) -> void:
 		quest.second=minf(GOALS[id][1],float(quest.second)+float(p.second))
 		var survivor=null
 		for unit in world.units:
-			if AlliedAbilities.alive(unit) and unit.special.get("academy_hero")==id and (id not in ["TANY","BORIS","ORCA","TTNK","FV","HARV"] or unit.side=="ally") and not unit.special.has("hero_wreck") and not R.state(unit).has("succession"):survivor=unit;break
+			if AlliedAbilities.alive(unit) and unit.special.get("academy_hero")==id and (id not in ["TANY","BORIS","ORCA","TTNK","FV","HARV","TNKD","TERROR"] or unit.side=="ally") and not unit.special.has("hero_wreck") and not R.state(unit).has("succession"):survivor=unit;break
 		if win and BattleRequest.victory_difficulty()>=1 and survivor!=null:
 			var valid:bool=(id=="MTNK" and p.first>=5) or (id=="HTNK" and p.defenses>=2)
 			if id=="HARV":valid=p.get("delivered",false)
@@ -79,6 +79,8 @@ static func settle(meta,world,win:bool) -> void:
 			if id=="BORIS":valid=int(p.get("sorties",0))>=2
 			if id=="TTNK":valid=p.first>=4
 			if id=="ORCA":valid=p.get("targets",{}).size()>=3
+			if id=="TNKD":valid=p.first>=4
+			if id=="TERROR":valid=int(p.get("escapes",0))>=2 or int(p.get("defenses",0))>=2
 			if id=="E1" and p.damage>0:
 				var guards:=0
 				for unit in world.units:

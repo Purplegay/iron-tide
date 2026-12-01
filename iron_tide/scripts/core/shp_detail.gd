@@ -2,7 +2,7 @@ extends RefCounted
 const EMPTY_STATE:Dictionary={}
 ## Offline palette-preserving 2x frames. Logical geometry stays in native pixels.
 const ROOT := "res://assets/ra2/detail/"
-const CACHE_BYTES := 64 * 1024 * 1024
+const CACHE_BYTES := 256 * 1024 * 1024
 const Outline = preload("res://scripts/ui/unit_selection_outline.gd")
 const SignatureFx = preload("res://scripts/core/yr_signature_fx.gd")
 const TemporalVisual = preload("res://scripts/units/temporal_visual.gd")
@@ -173,7 +173,9 @@ static func draw(canvas: CanvasItem, art: Dictionary, target: Rect2, source: Rec
 			refs[page_file] = texture
 			if not had_refs:
 				canvas.set_meta(META_TEX, refs)
-	if TemporalVisual._active_ids.is_empty() and not is_same(Outline._active_actor, canvas) and waterline >= destination.end.y:
+	if TemporalVisual._active_ids.is_empty() and waterline >= destination.end.y:
+		if is_same(Outline._active_actor, canvas) and tint.r + tint.g + tint.b > 0.01:
+			Outline.capture_active(texture, destination, uv_rect, tint.a)
 		canvas.draw_texture_rect_region(texture, destination, uv_rect, tint)
 		return true
 	draw_region(canvas, texture, destination, uv_rect, tint, waterline)
@@ -183,7 +185,7 @@ static func draw_region(canvas:CanvasItem,texture:Texture2D,dest:Rect2,uv:Rect2,
 	if not TemporalVisual._active_ids.is_empty() and canvas.has_meta(META_FRACTURE) and tint.r>0.1:
 		SignatureFx.ghosts(canvas,texture,dest,uv,canvas.get_meta(META_FRACTURE))
 	if is_same(Outline._active_actor, canvas) and tint.r+tint.g+tint.b>0.01:
-		Outline.capture(canvas,texture,dest,uv,tint.a)
+		Outline.capture_active(texture,dest,uv,tint.a)
 	if waterline>=dest.end.y:
 		canvas.draw_texture_rect_region(texture,dest,uv,tint)
 		return

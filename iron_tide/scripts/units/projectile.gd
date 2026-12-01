@@ -68,20 +68,24 @@ var _arc_z: float = 0.0
 const ROT_DEG_PER_TICK := 360.0 / 256.0
 const ROF_FPS := 15.0
 
-func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_bonus: Dictionary, p_side: String, p_source = null) -> void:
-	_credit_source = weakref(p_source) if is_instance_valid(p_source) else null
+func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_bonus: Dictionary, p_side: String, p_source = null, own_bonus: bool = false) -> void:
+	var src_valid := is_instance_valid(p_source)
+	var src_unit: Unit = p_source as Unit if src_valid else null
+	_credit_source = weakref(p_source) if src_valid else null
 	global_position = p_from
 	target = p_target
 	damage = p_damage
 	base_damage = float(p_weapon.get("damage", p_damage))
 	attack_type = str(p_weapon.get("attack_type", "bullet"))
 	aoe = float(p_weapon.get("aoe", 0.0))
-	attacker_bonus = p_bonus.duplicate(true)
+	attacker_bonus = p_bonus if own_bonus else p_bonus.duplicate(true)
 	if CombatMath.FinalDamage.active() and not attacker_bonus.has("reference_weapon"):attacker_bonus.reference_weapon=p_weapon.duplicate(true)
-	attacker_bonus.impact_weapon = p_weapon.get("ra2_weapon_id","")
+	var weapon_id := str(p_weapon.get("ra2_weapon_id", ""))
+	attacker_bonus.impact_weapon = weapon_id
 	owner_side = p_side
 	speed = max(60.0, float(p_weapon.get("projectile_speed", 800.0)))
-	target_point = p_target.global_position if is_instance_valid(p_target) else p_from
+	var target_valid := is_instance_valid(p_target)
+	target_point = p_target.global_position if target_valid else p_from
 	ra2_warhead = str(p_weapon.get("ra2_warhead", ""))
 	# RA2 口径：溅射半径由弹头 CellSpread=（单位＝格）决定，覆盖引擎手写的 aoe
 	if ra2_warhead != "":
@@ -89,63 +93,66 @@ func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_b
 		if cs > 0.0:
 			aoe = cs * 55.0
 	set_colors()
-	if p_source is Unit and p_source.special.get("expansion_temporary",{}).get("kind")=="twin":front_color=Color(.8,.95,1);tail_color=Color(.3,.7,1)
+	var src_sp_has := src_unit != null and not src_unit.special.is_empty()
+	if src_sp_has and src_unit.special.get("expansion_temporary",{}).get("kind")=="twin":front_color=Color(.8,.95,1);tail_color=Color(.3,.7,1)
 	# YR BallisticScatter is measured in cells. Adapt the aimed offset to the
 	# continuous battlefield before constructing the arc or invisible impact.
-	if p_weapon.get("flak_scatter", false):
+	var has_flak_scatter: bool = p_weapon.get("flak_scatter", false)
+	if has_flak_scatter:
 		var cells := float(preload("res://scripts/core/yr_death_rules.gd").data().combat.ballisticscatter)
 		var distance_factor := clampf(p_from.distance_to(target_point) / maxf(1.0, p_weapon.range), 0.0, 1.0)
 		var radius := cells * Ra2Damage.PX_PER_CELL * distance_factor
 		if p_weapon.ra2_aa: radius *= 2.0
 		var scattered := target_point + Vector2.from_angle(randf() * TAU) * randf_range(0.0, radius)
-		var world = p_source._battle_world() if is_instance_valid(p_source) and p_source.has_method("_battle_world") else null
-		if is_instance_valid(p_source) and p_source is Building: world = p_source.battle
+		var world = src_unit._battle_world() if src_unit != null else (p_source.battle if src_valid and p_source is Building else (p_source._battle_world() if src_valid and p_source.has_method("_battle_world") else null))
 		if world != null and Rect2(Vector2.ZERO, Vector2.ONE * world.map_size).has_point(scattered):
 			target_point = scattered
 	var projectile_id := str(p_weapon.get("ra2_projectile", ""))
 	_apply_ra2_projectile(projectile_id)
-	if ra2_homing and p_source is Unit and p_source.unit_id == "SUB":
-		_heading = Vector2.from_angle(p_source.hull_angle)
+	if ra2_homing and src_unit != null and src_unit.unit_id == "SUB":
+		_heading = Vector2.from_angle(src_unit.hull_angle)
 	var projectile_rules: Dictionary = GameData.projectile_combat_rule(projectile_id)
 	splinters = {"weapon": projectile_rules.get("shrapnel_weapon", ""), "count": projectile_rules.get("shrapnel_count", 0), "visited": []}
-	if p_source is Unit and p_source.unit_id=="HTNK" and target is Building and str(attacker_bonus.impact_weapon).trim_prefix("YR_SOV_") in ["120mm","120mmE"] and Unit.YRTalents.enabled(p_source,Unit.YRTalents.SPLIT):
-		splinters[Unit.YRTalents.SPLIT]=Unit.YRTalents.value(p_source,Unit.YRTalents.SPLIT)*0.01
-	if p_source is Unit and p_source.unit_id == "SREF":
-		if Unit.Training.scale(p_source) > 1.0:
-			splinters.native_prism = Unit.Training.scale(p_source)
-			splinters.native_prism_root = base_damage
-		if p_source.yr_finish!=null:splinters.corona_glass=true
+	if src_unit != null:
+		var suid := src_unit.unit_id
+		if suid=="HTNK" and target is Building and weapon_id.trim_prefix("YR_SOV_") in ["120mm","120mmE"] and Unit.YRTalents.enabled(src_unit,Unit.YRTalents.SPLIT):
+			splinters[Unit.YRTalents.SPLIT]=Unit.YRTalents.value(src_unit,Unit.YRTalents.SPLIT)*0.01
+		elif suid == "SREF":
+			var tr_scale := Unit.Training.scale(src_unit)
+			if tr_scale > 1.0:
+				splinters.native_prism = tr_scale
+				splinters.native_prism_root = base_damage
+			if src_unit.yr_finish!=null:splinters.corona_glass=true
 	var look:=Effects.Looks.current(p_source)
-	if p_source is Unit and p_source.special.get("hero_skin",false):
-		var commando_look:=Unit.CommandoFx.primary_style(p_source,p_weapon)
+	if src_sp_has and src_unit.special.get("hero_skin",false):
+		var commando_look:=Unit.CommandoFx.primary_style(src_unit,p_weapon)
 		if not commando_look.is_empty():look=commando_look
 	if look=="molten_duet":
 		if p_weapon.get("name") in ["120mmx","120mmxE"]:
 			var barrel:=posmod(int(p_weapon.burst)-int(p_source._burst_left),2)
 			splinters.weapon_look="molten_red" if barrel==0 else "molten_gold"
 	elif not look.is_empty():splinters.weapon_look=look
-	if is_instance_valid(p_target) and p_target is Unit: splinters.impact_air = p_target.is_air_target()
+	if target_valid and p_target is Unit: splinters.impact_air = (p_target as Unit).is_air_target()
 	if p_weapon.get("hero_air_shell", false):
 		splinters.hero_air_shell = true
 		ra2_aa = true
 	splinters.visual_target_lift = Visual.target_lift(self)
-	if p_weapon.get("ra2_projectile") == "BlimpBombP" and is_instance_valid(p_source) and p_source is Unit:
+	if projectile_id == "BlimpBombP" and src_unit != null:
 		splinters.bomb_drop = true
-		var mount: Array = p_source.data.get("bomb_flh",[-50,0,-140])
-		var forward := Vector2.from_angle(p_source.hull_angle)
-		target_point = p_source.global_position + (forward * float(mount[0]) + forward.orthogonal() * float(mount[1])) * (Ra2Damage.PX_PER_CELL / 256.0)
+		var mount: Array = src_unit.data.get("bomb_flh",[-50,0,-140])
+		var forward := Vector2.from_angle(src_unit.hull_angle)
+		target_point = src_unit.global_position + (forward * float(mount[0]) + forward.orthogonal() * float(mount[1])) * (Ra2Damage.PX_PER_CELL / 256.0)
 		var pixel := preload("res://scripts/units/unit_flight.gd").HEIGHT_PIXEL
-		var height := maxf(0.0, p_source._visual_lift() / pixel + float(mount[2]))
+		var height := maxf(0.0, src_unit._visual_lift() / pixel + float(mount[2]))
 		_arc_to = target_point
 		_arc_from = target_point + RA2Art.art_dir(Vector2.UP * height * pixel)
 		global_position = _arc_from
 		_heading = forward
 		splinters.drop_height = height
 		splinters.drop_accel = projectile_rules.get("drop_accel", 1.0)
-		splinters.drop_speed = maxf(1.0,float(GameData.ra2_weapon(str(p_weapon.ra2_weapon_id)).get("speed",20)))
-	if p_weapon.get("flak_scatter", false): splinters.flak_airburst = ra2_aa
+		splinters.drop_speed = maxf(1.0,float(GameData.ra2_weapon(weapon_id).get("speed",20)))
+	if has_flak_scatter: splinters.flak_airburst = ra2_aa
 	if ForceFire.active(p_source, p_target): splinters["force_fire"] = true
-	var weapon_id := str(p_weapon.get("ra2_weapon_id", ""))
 	is_sonic = GameData.weapon_is_sonic(weapon_id)
 	if is_sonic:
 		var raw := GameData.ra2_weapon(weapon_id)

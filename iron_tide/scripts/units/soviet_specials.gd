@@ -418,6 +418,8 @@ static func squid_target(target) -> bool:
 static func shoot(unit, target, weapon: Dictionary) -> bool:
 	match unit.unit_id:
 		"DTRUCK", "TERROR":
+			if unit.unit_id == "TERROR" and preload("res://scripts/units/sparkcore_hero.gd").active(unit):
+				return preload("res://scripts/units/sparkcore_hero.gd").fire_basic(unit, target)
 			unit.hp = 0.0
 			unit._die()
 			return true

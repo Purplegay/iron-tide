@@ -125,9 +125,9 @@ func start() -> void:
 		add_child(mission_audio)
 		mission_audio.stream = load(media.audio)
 		player.volume = 0.0
-		player.speed_scale = 1.0 / Engine.time_scale
+		player.speed_scale = 1.0 / maxf(0.001, Engine.time_scale)
 		mission_audio.play()
-	if not replay or presentation_tick.is_valid(): player.speed_scale = 1.0 / Engine.time_scale
+	if not replay or presentation_tick.is_valid(): player.speed_scale = 1.0 / maxf(0.001, Engine.time_scale)
 	player.play()
 	if replay:
 		_add_replay_timeline()
@@ -184,7 +184,7 @@ func _add_replay_timeline() -> void:
 	_update_replay_timeline(0.0)
 
 func _has_radio_audio() -> bool:
-	return mission_audio != null and clip_id in ["A01_P01E", "A07_P01E"]
+	return mission_audio != null and mission_audio.stream != null
 
 func _replay_audio_finished() -> void:
 	if replay_still != null:
@@ -251,7 +251,7 @@ func _process(_delta: float) -> void:
 	if opening_radio_deadline_ms > 0 and Time.get_ticks_msec() >= opening_radio_deadline_ms:
 		finish()
 		return
-	if not replay or mission_audio != null or presentation_tick.is_valid(): player.speed_scale = 1.0 / Engine.time_scale
+	if not replay or mission_audio != null or presentation_tick.is_valid(): player.speed_scale = 1.0 / maxf(0.001, Engine.time_scale)
 	if (clip_id.begins_with("S01_") or clip_id in ["A01_P01E","A07_P01E"]) and is_instance_valid(radar) and not is_instance_valid(radio_dock):
 		radio_dock=get_parent().hud._radio_dock
 		if is_instance_valid(radio_dock):previous_radio_visibility=radio_dock.visible;radio_dock.hide()
@@ -269,19 +269,23 @@ func _video_finished() -> void:
 		if followup_started.is_valid(): followup_started.call()
 		hollywood_followup.play()
 		return
-	if clip_id in ["A01_P01E","A07_P01E"] and mission_audio!=null and mission_audio.playing:
+	if _has_radio_audio() and mission_audio.playing:
 		if replay:
 			_show_replay_still()
 		else:
 			hold_radio_frame = true
 			_add_radio_still()
-			mission_audio.finished.connect(finish,CONNECT_ONE_SHOT)
+			if not mission_audio.finished.is_connected(finish):
+				mission_audio.finished.connect(finish, CONNECT_ONE_SHOT)
 		return
 	finish()
 
 func _add_radio_still() -> TextureRect:
+	var still_path := str(media.video).get_basename() + "_hold.png"
+	if not ResourceLoader.exists(still_path):
+		return null
 	var still := TextureRect.new()
-	still.texture = load(str(media.video).get_basename() + "_hold.png")
+	still.texture = load(still_path)
 	still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	still.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	still.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -315,6 +319,9 @@ func finish() -> void:
 	if hollywood_followup != null: hollywood_followup.stop()
 	player.stop()
 	if is_in_group(HOLLYWOOD_CG_AUDIO_GROUP): remove_from_group(HOLLYWOOD_CG_AUDIO_GROUP)
+	# Vacate the "HollywoodFilm" node name immediately so chained clips mounted from
+	# `completed` or `call_deferred` never get auto-renamed to @CanvasLayer@*.
+	name = "_ClosingHollywoodFilm"
 	queue_free()
 	if paused_world:
 		get_tree().paused = false

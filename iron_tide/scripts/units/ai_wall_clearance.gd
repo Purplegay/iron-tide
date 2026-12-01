@@ -164,7 +164,7 @@ static func find_blocker(unit,world,goal:Vector2):
 				nearest=entry
 				first=candidate
 		if first!=null: break
-	if first==null or BattleRequest.friendly(unit.side,first.side) or not world.actor_visible_to(unit.side,first): return null
+	if first==null or BattleRequest.friendly(unit.side,first.side) or not world.actor_visible_to_slot(unit._side_slot,unit.side,first): return null
 	if not unit.attack_domain_valid(first): return null
 	var distance:=CommandoCombat.distance_to(unit,first)
 	if distance<unit.min_range or distance>OpenTopped.command_range(unit,first): return null

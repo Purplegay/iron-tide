@@ -77,7 +77,7 @@ static func inspect(ai, lane: Dictionary, now: float) -> void:
 		if unit._dead or unit.hp <= 0.0 or unit.is_queued_for_deletion() or unit.side!=ai.house_id or unit.is_air or unit.is_naval or unit.embarked_in!=null: continue
 		if not lane.rect.grow(60.0).has_point(unit.position): continue
 		nearby=true
-		if moved>=2 or unit.is_harvester or unit.repairing or unit.special.has("action") or AlliedAbilities.frozen(unit) or world.actor_alive(unit.attack_target): continue
+		if moved>=2 or unit.is_harvester or unit.repairing or unit.special.has("action") or (not AlliedAbilities._frozen_candidates.is_empty() and AlliedAbilities.frozen(unit)) or world.actor_alive(unit.attack_target): continue
 		var old: Vector2=unit.special.get("ai_access_position",unit.position)
 		var stalled: bool=unit.position.distance_to(old)<8.0
 		unit.special.ai_access_position=unit.position

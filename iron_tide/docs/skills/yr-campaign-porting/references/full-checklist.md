@@ -35,8 +35,24 @@
   3. **写房号后立即刷色**：凡在 `spawn_unit()` / `_place_building()` 后写入关卡房号/翼号（如 `allied_first_room`、`allied_finale_room`、`head_games_wing`、`time_shift_native_house`）的入口，必须紧跟 `refresh_house_color()`；跨制式单位（如尤里房下的 `ENGINEER` / `PDPLANE`）漏刷会永久停留在撞色避让红或错误阵营色。
   4. **六类派生与状态迁移路径必继承房号**：① **空降**（`american_paradrop.gd`：运输机 `PDPLANE` 与每名落伞步兵均写入房号并刷新，降落伞在 `unit._draw()` 中复用伞兵材质自动变色）；② **建筑被毁逃兵**（`building_crew.gd`：继承原建筑房号/翼号并刷色，避免逃兵变色或解放该翼后滞留敌方）；③ **基地车展开与转属**（`battle.gd` / `allied_abilities.gd`：展开建造厂继承 MCV 房号并刷色）；④ **中立民房驻军进出**（`civilian_orders.gd`：进驻同步驻军房号并改色，全员撤出/阵亡恢复中立时还原原基础房号与中立灰）；⑤ **子单位与弹体**（`unit_logistics.gd` 航母 `HORNET` / 驱逐舰 `ASW`、`soviet_advanced.gd` 无畏 `DMISL` / `V3ROCKET` 继承母体房号）；⑥ **覆盖围墙与中立障碍**（放置时标注中立房号并刷新，防 `_col`、小地图与迷雾残影变红）。
   5. **玩家涂装与原图房色边界**：明确区分原图固定房色与保留玩家自选涂装的对象（如玩家自产、直接占领设施），保持既有选色与存档契约不回归。
+- **全仓共享战役钩子对照表（新关强制逐项核对，杜绝遗漏返工）**：
+  1. `scripts/world/battle.gd`：`roster_faction()`（**漏挂会致苏军/尤里关展开基地后侧栏混入盟军建造、错播盟军 BGM 与伊娃语音**）、`_countries` 国家锁定、`_check_end()` 无建造厂早退保护（防无基地车开局误判失败）、`spawn_unit()`/`deploy_construction_vehicle()` 等房名继承键。
+  2. `scripts/world/building.gd`：敌方分房工厂前置校验（仅看本房 `AI.room_ids()`，并放行他国特色单位如德军 `TNKD`，防止多个敌房跨房串科技）、原图 `[SuperWeapon]` 充能时长覆写及未移交超武的静默开关（防提前广播倒计时）。
+  3. `scripts/world/fog_building_memory.gd`：补齐 `HouseColor.<mission>()` 分支，防止迷雾残影小地图/雷达退化为错误房色。
+  4. `scripts/world/civilian_orders.gd`：补齐 `_sync_garrison_room` / `_restore_garrison_room` 的本关房名键，防止进出民房后丢失房号与房色。
+  5. `scripts/world/yuri_support.gd`：补齐 `cloning_house()` 本关分房映射。
+  6. `scripts/world/battle_snapshot.gd` + `scripts/ui/battle_screen.gd`：冷读恢复运行期覆写属性（中立可占领设施 `data.capturable`、覆层围墙属性、`reed_watch`、房色刷新与播片恢复），并为老存档提供幂等自动迁移。
+  7. `scripts/world/allied_abilities.gd`：核对原图 `[General]` 规则覆写（如 `SpyMoneyStealPercent`、`DefaultMirageDisguises` 剧场伪装树池）以及敌方工程师占领中立设施时的房名同步。
+- **原图覆写段、迷雾残影与先遣释控**：
+  1. **零售 `.map` 非几何覆写段开工必导**：开工先用脚本全量列出原图除地形/对象外的全部 INI 覆写段，逐项核对 `[General]`、`[CrateRules]`、`[SuperWeapon]` 与各 `[建筑/单位ID]` 覆写（`TechLevel`、`ForbiddenHouses`、`RechargeTime`、`CanBeOccupied=no`、`SuperWeapon=none`、`RevealToAll` 等），禁止只凭 `rulesmd.ini` 推断。
+  2. **简报揭示目标防退化为不可点选贴图**：原版黑幕制下简报 `Action 17` 揭示的前哨/核心建筑应持续可见可攻；在战争迷雾中若仅靠限时 `fog._reveal`，到期后真实建筑会被隐藏、仅留 `fog.building_memory` 静态残影，玩家悬停不出红准星且无法右键攻击。应对简报揭示的敌方目标建筑显式设置引擎原生 `b.special.reed_watch = true`，且所有临时 `fog._reveal` 时长严控 `<= 5.0s`（绝不触碰存档上限 `MAX_HELD_SIGHT_SECONDS = 10.0s`）。
+  3. **玩家先遣增援严禁沿用敌方脚本锁控**：零售 `Player Starters` 脚本里的 `op 3`（Move）和 `op 11,5`（Guard → `hold_position = true`）若不加区分直接跑在玩家单位上，会导致交控后脚本每帧抢控或把玩家坦克锁死原地。必须在简报自然结束、手动跳过或玩家下令时立即 `release_player_teams()`（释放前补刷未执行的 `op 39` Local 旗标），且永不对玩家单位置 `hold_position = true`。
+- **覆层围墙、自定义建筑与脚本 opcode 硬门槛**：
+  1. **覆层围墙/沙袋双属性**：批量放置 `GAWALL`/`GASAND`/铁丝网等覆层障碍时，必须同时设置 `native_wall_pitch = Places.CELL`（防止贴图按 40px 网格断成孤柱）与 `allied_first_overlay = true`（确保玩家可右键点选拆除，避免挡射界却拆不掉），放完统一刷新寻路。
+  2. **自定义 `site_types` 建筑装配完整度**：非 `GameData.building_index` 的原图专属建筑（如实验室、谷仓、油桶、旗帜）禁止裸挂 `Building.new()`，必须挂入 `enemy_root`、设置 `DepthLayers.entity_z(b.depth_anchor(), map_size)`、调用 `world.invalidate_building_membership()`，按需初始化可驻军 `occupants`/`fire_ports` 并显式遵守原图 `CanBeOccupied=no`（如 `CALAB`）防误驻军。
+  3. **脚本 `ScriptTypes` opcode 全量盘点与航点真实对象核对**：开工统计全图全部脚本 opcode，补齐实际用到的非基础指令（如 `op 8` 载具卸兵、`op 14/34` 多兵种进载具、`op 21` 警戒、`op 46/47` 定向攻/移敌建筑、`op 53/54` 集结、`op 56/58` 回防己方建筑），禁止 `_: ip += 1` 静默吞掉；`Action 4 CreateTeam` 须加亡国房守卫防止已灭绝敌房凭空刷兵。驻军/交互脚本必须按航点坐标核对场内真实建筑 ID（严禁凭印象硬编码），一律调用引擎正式接口（如 `CivilianOrders.can_enter()`/`enter()`）并在无头测试中真实触发执行，杜绝不存在的方法名潜伏到实机崩溃。
 - **美术与中文**：本体、炮塔、特效、声音、生产卡、动画层与特殊单位状态按本关实际定义查。新增或重烘同批做高光：体素核对 VPL 法线、朝向、双倍贴图，SHP 保留原画明暗并核对双倍细节页；实际战场加载。房色与识别描边分开（己黄、友白、攻击目标红）；未选中移开鼠标也查。新增单位交付带中文名的全员实机截图。目标、卡片、台词、字幕和按钮用自然中文，按实际资源标明支付或免费。
-- **CG、语音与雷达**：从 `Basic`、任务动作、`evamd.ini`、`soundmd.ini` 追到实际媒体。分别验战前、战中、战后、全屏与雷达小窗、字幕、短片后的续音、自然结束与跳过、倍速时画音进度和交还操控；续音中途截完整窗口。测试目标点公开/隐藏、雷达供电/干扰、标点/闪烁/回跳、镜头与小窗输入穿透，不泄露迷雾内未公开目标。CG 收藏/结算标记按既有规则，不能以解锁成功代替战场播放成功。
+- **CG、语音与雷达**：从 `Basic`、任务动作、`evamd.ini`、`soundmd.ini` 追到实际媒体。分别验战前、战中、战后、全屏与雷达小窗、字幕、短片后的续音、自然结束与跳过、倍速时画音进度和交还操控；续音中途截完整窗口。**播片完成回调严禁依赖无强引用的临时 `RefCounted` 对象**（会被 GC 静默回收导致 `media_stage` 永不归零、开局永久锁死），必须使用强持有闭包或场景节点方法；凡零售 `.bik` 可转码时，同批交付 `.ogv`、收藏封面 `.webp` 与经原声听写并用 `silencedetect` 校准时间轴的中文字幕，并在有头截图验证字幕真渲染。测试目标点公开/隐藏、雷达供电/干扰、标点/闪烁/回跳、镜头与小窗输入穿透，不泄露迷雾内未公开目标。CG 收藏/结算标记按既有规则，不能以解锁成功代替战场播放成功。
 - **胜负和存档**：覆盖正常胜利、全灭、任务专属失败、中断/提前达成分支；从真实出击一路验到返回。检查摧毁来源、失去基地车或关键单位、占领/角色死亡、任务计时与收尾。关键阶段、转属、增援与连续影片之间（前段回调后、后段挂载前）分点写档，独立进程恢复，再继续打到终局；目标、触发、生成、语音与奖励不重发不漏发。脚本动作确认及世界副作用应在同一保存边界或使用幂等令牌。
 
 ## 容易漏掉的分支回归

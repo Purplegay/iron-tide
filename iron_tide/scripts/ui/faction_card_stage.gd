@@ -28,7 +28,7 @@ func configure_caster() -> void:
 	var definition:=GameData.get_skill(card)
 	var id:String=str(definition.allowed_units[0]) if Scope.exclusive(definition) else str(definition.get("demo_model",""))
 	if definition.get("effect","")=="field_commission":id=str(definition.get("objective_unit",id))
-	var hero:bool=card in ["ap_leizhu_court","ps_leizhu_charge","ap_peregrine_hunt","ps_peregrine_rearm"]
+	var hero:bool=card in ["ap_leizhu_court","ps_leizhu_charge","ap_peregrine_hunt","ps_peregrine_rearm","ap_tungsten_lance","ps_tungsten_gauge","ap_sparkcore_breach","ps_sparkcore_reserve"]
 	var stale_preview:bool=is_instance_valid(caster_model) and caster_model.actor.special.has("expansion_2_preview_card") and caster_model.actor.special.expansion_2_preview_card!=card
 	if id==caster_model_id and hero==caster_model_is_hero and is_instance_valid(caster_model) and not stale_preview:return
 	if is_instance_valid(caster_model):caster_model.free()
@@ -42,6 +42,8 @@ func configure_caster() -> void:
 	caster_model.show_unit(id)
 	if hero:
 		if id=="ORCA":preload("res://scripts/units/peregrine_visual.gd").install_preview(caster_model.actor)
+		elif id=="TNKD":preload("res://scripts/units/tungsten_art.gd").install_preview(caster_model.actor)
+		elif id=="TERROR":preload("res://scripts/units/sparkcore_art.gd").install_preview(caster_model.actor)
 		else:preload("res://scripts/units/leizhu_art.gd").install_preview(caster_model.actor)
 	caster_model.hide()
 	caster_model.set_process(false)
@@ -100,6 +102,7 @@ func configure(id: String, value: float, text: String, rank:=0) -> void:
 	if card=="ps_peregrine_rearm":duration=12.0
 	if card=="ap_leizhu_court":duration=float(GameData.get_skill(card).values.life[rank])+2
 	if card=="ps_leizhu_charge":duration=15.0
+	if card in ["ap_tungsten_lance","ps_tungsten_gauge","ap_sparkcore_breach","ps_sparkcore_reserve"]:duration=6.0
 	if card in preload("res://scripts/ui/convoy_demo.gd").CARDS:duration=12 if card=="ps_convoy_heat" else 9
 	if GameData.get_skill(card).get("expansion2",false):duration=preload("res://scripts/ui/expansion_2_demo.gd").duration(card)
 	if GameData.get_skill(card).get("effect","")=="field_commission": duration=3.2+value*0.8

@@ -21,6 +21,7 @@ const _UNIT_STATUS = preload("res://scripts/ui/unit_status.gd")
 const _BEHIND_TEX = preload("res://assets/maps/yr/behind.png")
 const _FogOfWar = preload("res://scripts/world/fog_of_war.gd")
 const _FOG_CELL := 40.0
+const _INV_FOG_CELL := 1.0 / _FOG_CELL
 const _SN_LEIZHU_DETECTORS := &"leizhu_detectors"
 const _SN_REAPER_MOUNT := ^"ReaperMount"
 const _SN_COMBATANTS := &"combatants"
@@ -38,6 +39,8 @@ const SELECTION_CLICK_SLOP := 14.0  # 屏幕像素；不随相机缩放或等距
 
 var pending_pose_redraws: Array[Unit] = []
 var radar_ore_revision := 0
+var radar_ore_struct_revision := 0
+var radar_ore_dirty_nodes: Array = []
 var native_movement_ore: Dictionary = {}
 var attack_target_outlines := preload("res://scripts/ui/attack_target_outlines.gd").new()
 var ore_neighborhood := preload("res://scripts/world/battle_neighborhood.gd").new()
@@ -550,7 +553,12 @@ func setup(p_mission_id: String, p_hud) -> void:
 		for unit in units:
 			if is_instance_valid(unit) and unit.side=="enemy":unit.order_stop();unit.fire_stance="none"
 		hud.call_deferred("_toggle_gm")
-	BattleClock.set_speed(DisplayPreferences.battle_speeds[0])
+	var initial_speed: float = DisplayPreferences.battle_speeds[0]
+	if not BattleSaves.pending.is_empty():
+		var saved_ff: float = float(BattleSaves.pending.get("context", {}).get("battle_speed", initial_speed))
+		if DisplayPreferences.battle_speeds.has(saved_ff):
+			initial_speed = saved_ff
+	BattleClock.set_speed(initial_speed)
 
 	Events.funds_changed.emit(funds)
 	Events.emit_message("★ %s — %s" % [mission.get("name", ""), mission.get("subtitle", "")], Color(0.7, 0.85, 1.0))
@@ -1057,6 +1065,7 @@ func _place_building(bid: String, side: String, pos: Vector2, instant: bool = fa
 	return b
 
 func strategic_site_completed(site: Building, announce: bool) -> void:
+	preload("res://scripts/rules/pair6_reinforcements.gd").building_ready(self, site)
 	if announce and mission.get("id")==HeadGames.ID: HeadGames.superweapon_built(self,site)
 	if not site.broadcasts_superweapon(): return
 	if fog != null: fog.rebuild()
@@ -1261,6 +1270,7 @@ func spawn_unit(uid: String, side: String, pos: Vector2, producer = null, from_q
 var _depth_buildings_dirty := true
 var _depth_buildings_angle := NAN
 var _depth_buildings_map := -1.0
+var _depth_epoch := 1
 
 func _update_depth_order() -> void:
 	var angle := Iso.eff_angle()
@@ -1273,7 +1283,8 @@ func _update_depth_order() -> void:
 	var proj_bias := -half_map * (ax + ay)
 	var overpass = ground.overpass if ground is Ground else null
 	var has_overpass := overpass != null
-	var has_bridges: bool = not path_service.bridge_decks.is_empty() or not path_service.native_map_id.is_empty()
+	var ps := path_service
+	var has_bridges: bool = ps.has_any_decks() if ps != null else false
 	var factories: Array[Building] = []
 	var factories_ready := false
 	var depth_offset := DepthLayers.DEPTH_OFFSET
@@ -1282,24 +1293,41 @@ func _update_depth_order() -> void:
 	const SF_AIR_LIFT := Unit._SF_AIR_LIFT
 	const SF_TRAFFIC := Unit._SF_TRAFFIC
 	const SF_DEPTH := Unit._SF_AIR_LIFT | Unit._SF_TRAFFIC
-	if _depth_buildings_dirty or _depth_buildings_angle != angle or _depth_buildings_map != map_size:
+	var geom_changed := _depth_buildings_angle != angle or _depth_buildings_map != map_size
+	if _depth_buildings_dirty or geom_changed:
 		_depth_buildings_dirty = false
 		_depth_buildings_angle = angle
 		_depth_buildings_map = map_size
+		if geom_changed:
+			_depth_epoch += 1
 		var center := Vector2(half_map, half_map)
 		for b in buildings:
 			if is_instance_valid(b):
-				b.z_index = DepthLayers.projected_z(b.depth_anchor(), axis, center, extent)
+				var bz := DepthLayers.projected_z(b.depth_anchor(), axis, center, extent)
+				if b.z_index != bz: b.z_index = bz
+	var epoch := _depth_epoch
 	for candidate in units:
 		if not is_instance_valid(candidate): continue
 		var u: Unit = candidate
-		if u.occluded_by_bridge:
-			u.occluded_by_bridge = false
 		var is_air := u.is_air
 		var s: Dictionary = u.special
 		var s_has := not s.is_empty()
 		var s_flags: int = u._special_flags if (not s_has or u._special_keys_snap.size() == s.size()) else -1
 		var check_special := s_has and (s_flags < 0 or (s_flags & SF_DEPTH) != 0)
+		if not is_air and not has_overpass and not (has_bridges and u.is_naval) and not u.repairing and not u.is_harvester and not check_special and not (s_has and s.has("production_exit_stage")):
+			if u.occluded_by_bridge: u.occluded_by_bridge = false
+			if u._depth_epoch == epoch:
+				continue
+			var p_fast: Vector2 = u.global_position
+			var z_fast := depth_offset + roundi(clampf((p_fast.x * ax + p_fast.y * ay + proj_bias) * inv_extent, -1.0, 1.0) * depth_half)
+			if u._depth_z != z_fast:
+				u._depth_z = z_fast
+				u.z_index = z_fast
+			u._depth_epoch = epoch
+			continue
+		u._depth_epoch = -1
+		if u.occluded_by_bridge:
+			u.occluded_by_bridge = false
 		var air_target := false
 		if is_air:
 			air_target = u.is_air_target()
@@ -1307,21 +1335,28 @@ func _update_depth_order() -> void:
 			if s.has("para_height") or (s.has(Unit.MagnetPull.KEY) and float(s[Unit.MagnetPull.KEY].height) > 0.01):
 				air_target = true
 		if air_target:
-			u.z_index = air_z
+			if u._depth_z != air_z:
+				u._depth_z = air_z
+				u.z_index = air_z
 			continue
 		var p: Vector2 = u.global_position
 		var z := depth_offset + roundi(clampf((p.x * ax + p.y * ay + proj_bias) * inv_extent, -1.0, 1.0) * depth_half)
-		u.z_index = z
+		var target_z := z
 		if has_overpass and not is_air:
+			u.z_index = target_z
 			u.occluded_by_bridge = overpass.sort_unit(u)
-		if has_bridges and u.is_naval and path_service.near_deck(p, u.radius + 48.0):
-			u.z_index = DepthLayers.WATER + 1 + int(z / 24)
-			if not has_overpass and not u.is_amphibious and path_service.in_naval_water(u.position):
-				u.occluded_by_bridge = path_service.near_deck(u.position)
+			target_z = u.z_index
+		if has_bridges and u.is_naval and ps.near_deck(p, u.radius + 48.0):
+			target_z = DepthLayers.WATER + 1 + int(z / 24)
+			if not has_overpass and not u.is_amphibious and ps.in_naval_water(u.position):
+				u.occluded_by_bridge = ps.near_deck(u.position)
 		if s_has and str(s.get("production_exit_stage", "")) == "ramp":
 			var rollout_factory = s.get("production_exit_factory")
 			if is_instance_valid(rollout_factory):
-				u.z_index = rollout_factory.z_index + 1
+				target_z = rollout_factory.z_index + 1
+				if u._depth_z != target_z:
+					u._depth_z = target_z
+					u.z_index = target_z
 				continue
 		if is_air:
 			var deck = null
@@ -1335,7 +1370,7 @@ func _update_depth_order() -> void:
 			elif u.is_harvester and u._is_unloading:
 				deck = u.home_base
 			if deck != null and is_instance_valid(deck):
-				u.z_index = maxi(u.z_index, deck.z_index + 1)
+				target_z = maxi(target_z, deck.z_index + 1)
 			else:
 				if not factories_ready:
 					factories_ready = true
@@ -1346,7 +1381,7 @@ func _update_depth_order() -> void:
 				# Non-airport aircraft can emerge through a factory roof hatch.
 				for factory in factories:
 					if Geometry2D.is_point_in_polygon(u.position - factory.position, factory.footprint_poly()):
-						u.z_index = maxi(u.z_index, factory.z_index + 1)
+						target_z = maxi(target_z, factory.z_index + 1)
 		elif u.repairing or u.is_harvester or check_special:
 			var deck = null
 			if u.repairing and s.get("repair_stage") == "inside":
@@ -1356,7 +1391,10 @@ func _update_depth_order() -> void:
 			elif u.is_harvester and u._is_unloading:
 				deck = u.home_base
 			if deck != null and is_instance_valid(deck):
-				u.z_index = maxi(u.z_index, deck.z_index + 1)
+				target_z = maxi(target_z, deck.z_index + 1)
+		if u._depth_z != target_z:
+			u._depth_z = target_z
+			u.z_index = target_z
 
 func _player_target() -> Vector2:
 	for b in buildings:
@@ -1672,9 +1710,29 @@ func _update_power() -> void:
 		s07_wing_power = wing_grids
 	else:
 		s07_wing_power.clear()
-	enemy_power = grids.enemy
+	var eg: Dictionary = grids.enemy
+	enemy_power["produced"] = eg.produced
+	enemy_power["drain"] = eg.drain
+	enemy_power["low"] = eg.low
+	var slot_cap: int = BattleRequest._next_side_slot
+	if _house_power_by_slot.size() < slot_cap:
+		_house_power_by_slot.resize(slot_cap)
 	for owner in house_ai:
-		if owner != "enemy" and grids.has(owner): house_ai[owner].power = grids[owner]
+		if owner != "enemy" and grids.has(owner):
+			var ng: Dictionary = grids[owner]
+			var hs: Dictionary = house_ai[owner]
+			var existing = hs.get("power")
+			if existing is Dictionary:
+				existing["produced"] = ng.produced
+				existing["drain"] = ng.drain
+				existing["low"] = ng.low
+				ng = existing
+			else:
+				hs["power"] = ng
+			var sl := BattleRequest.slot_for_side(str(owner))
+			if sl >= _house_power_by_slot.size():
+				_house_power_by_slot.resize(sl + 1)
+			_house_power_by_slot[sl] = ng
 	if GM.infinite_power:
 		prod = maxf(prod, drain)
 	power_produced = prod
@@ -1720,11 +1778,28 @@ const BLACKOUT_KEYS := {
 	"ally": "blackout_ally", "enemy": "blackout_enemy",
 	"ai2": "blackout_ai2", "ai3": "blackout_ai3", "ai4": "blackout_ai4", "ai5": "blackout_ai5"
 }
+var _house_power_by_slot: Array = []
 
 func side_power_blackout(owner_side: String) -> bool:
 	var bk = BLACKOUT_KEYS.get(owner_side)
 	if bk == null: bk = "blackout_" + owner_side
 	return allied_state.has(bk) and float(allied_state[bk]) > 0.0
+
+func side_power_low_slot(owner_slot: int, owner_side: String, bk: String) -> bool:
+	if allied_state.has(bk) and float(allied_state[bk]) > 0.0: return true
+	if owner_slot == BattleRequest.SLOT_ALLY: return power_low
+	if owner_slot == BattleRequest.SLOT_ENEMY: return bool(enemy_power.low)
+	if owner_slot >= 0 and owner_slot < _house_power_by_slot.size():
+		var cached = _house_power_by_slot[owner_slot]
+		if cached is Dictionary:
+			return bool((cached as Dictionary).get("low", false))
+	var ha = allied_state.get("house_ai")
+	if ha != null:
+		var hs = (ha as Dictionary).get(owner_side)
+		if hs != null:
+			var pw = (hs as Dictionary).get("power")
+			if pw != null: return bool((pw as Dictionary).get("low", false))
+	return false
 
 func side_power_low(owner_side: String) -> bool:
 	var bk = BLACKOUT_KEYS.get(owner_side)
@@ -1869,6 +1944,7 @@ func _process(delta: float) -> void:
 	Unit.TankHero.tick_world(self,delta)
 	if allied_state.has("hero_reinforcements"):preload("res://scripts/rules/hero_reinforcements.gd").tick(self,delta)
 	if allied_state.has("leizhu_reinforcements"):preload("res://scripts/rules/leizhu_reinforcements.gd").tick(self,delta)
+	if allied_state.has("pair6_reinforcements"):preload("res://scripts/rules/pair6_reinforcements.gd").tick(self,delta)
 	preload("res://scripts/units/expansion_cards.gd").world_tick(self,delta)
 	preload("res://scripts/units/boris_fire_control.gd").world_tick(self,delta)
 	if allied_state.has("peregrine_hunters"):preload("res://scripts/units/peregrine_cards.gd").world_tick(self,delta)
@@ -2097,6 +2173,7 @@ func zoom_camera(factor: float) -> void:
 	var ratio: float = z / camera.zoom.x
 	var w_before: Vector2 = ct.affine_inverse() * sp
 	var w_after: Vector2 = ct.affine_inverse() * ((sp - ctr) / ratio + ctr)
+	view_zoom = z
 	camera.zoom = Iso.cam_zoom(z)
 	camera.position += w_before - w_after
 	clamp_camera_to_map()
@@ -2944,7 +3021,7 @@ func _issue_move_slots(units: Array, assigned: Dictionary, p: Vector2, p_queue: 
 			u.clear_queue()
 			var report_stance := not reported_stances.has(u.unit_id)
 			u.order_move(slot, p_attack_move, null, pts, report_stance)
-			if u._deployed and report_stance and u.embarked_in == null and not AlliedAbilities.frozen(u):
+			if u._deployed and report_stance and u.embarked_in == null and (AlliedAbilities._frozen_candidates.is_empty() or not AlliedAbilities.frozen(u)):
 				reported_stances[u.unit_id] = true
 			if is_finite(final_heading):
 				if u.has_move_order:
@@ -4831,68 +4908,98 @@ func actor_alive(actor) -> bool:
 		return not building.is_queued_for_deletion() and building.hp > 0.0 and not building._dead
 	return not actor.is_queued_for_deletion() and actor.hp > 0.0 and not actor._dead
 
+var _empty_bytes := PackedByteArray()
+
 func actor_visible_to(observer: String, actor, viewer = null, ordinary_visibility := false, known_underwater_type = null) -> bool:
+	return actor_visible_to_slot(-1, observer, actor, viewer, ordinary_visibility, known_underwater_type, _empty_bytes)
+
+func actor_visible_to_slot(obs_slot: int, observer: String, actor, viewer = null, ordinary_visibility := false, known_underwater_type = null, pre_cells: PackedByteArray = _empty_bytes) -> bool:
 	if not is_instance_valid(actor):
 		return false
-	var u: Unit = actor as Unit
-	var is_unit := u != null
+	var is_unit := actor is Unit
+	var u: Unit = actor if is_unit else null
 	if is_unit and u.embarked_in != null:
 		return false
-	var a_side: String = u.side if is_unit else actor.side
-	if a_side == observer:
-		return true
-	var teams: Dictionary = BattleRequest.house_teams
-	if not teams.is_empty():
-		var ta = teams.get(a_side)
-		if ta != null and ta == teams.get(observer):
+	var is_bldg := not is_unit and actor is Building
+	if obs_slot >= 0 and (is_unit or is_bldg):
+		var a_slot: int = u._side_slot if is_unit else (actor as Building)._side_slot
+		if a_slot == obs_slot:
 			return true
+		var teams_d: Dictionary = BattleRequest.house_teams
+		if not teams_d.is_empty():
+			if BattleRequest._team_by_slot_count != teams_d.size():
+				BattleRequest.sync_team_slots()
+			var tbs: PackedInt32Array = BattleRequest._team_by_slot
+			var tbs_len := tbs.size()
+			if a_slot < tbs_len and obs_slot < tbs_len:
+				var ta_i := tbs[a_slot]
+				if ta_i >= 0 and ta_i == tbs[obs_slot]:
+					return true
+			else:
+				var a_s: String = u.side if is_unit else (actor as Building).side
+				var ta = teams_d.get(a_s)
+				if ta != null and ta == teams_d.get(observer):
+					return true
+	else:
+		var a_side: String = u.side if is_unit else actor.side
+		if a_side == observer:
+			return true
+		var teams: Dictionary = BattleRequest.house_teams
+		if not teams.is_empty():
+			var ta = teams.get(a_side)
+			if ta != null and ta == teams.get(observer):
+				return true
 	var s: Dictionary = u.special if is_unit else actor.special
-	var s_has := not s.is_empty()
+	var s_empty := s.is_empty()
 	var check_dive_cloak := false
-	if not ordinary_visibility and s_has:
-		var has_any_dc := not AlliedAbilities._dive_cloak_ids.is_empty()
-		var u_sync := is_unit and u._special_keys_snap.size() == s.size()
-		if u_sync:
+	if not ordinary_visibility and not s_empty:
+		if is_unit and u._sk_len == s.size():
 			var sf: int = u._special_flags
-			if (sf & Unit._SF_VISIBLE) != 0:
-				if observer == "ally" and s.has("reed_watch"): return true
-				if s.has("contact_reporters") and Unit.FactionCards.contact_exposes(actor,observer):return true
-				if u.unit_id == "GHOST" and s.has("progression_v2") and preload("res://scripts/units/expansion_2_infiltration.gd").hidden(actor) and preload("res://scripts/units/tanya_operations.gd").concealed(actor,observer):return false
-				if s.has("commando_hero_v2") and preload("res://scripts/units/tanya_talents.gd").hidden(actor) and preload("res://scripts/units/tanya_operations.gd").concealed(actor,observer):return false
-				if s.has("echo_cloaked") and not preload("res://scripts/units/tanya_operations.gd").detects(self,observer,actor):return false
-			if has_any_dc and (sf & Unit._SF_PROG_V1) != 0:
-				check_dive_cloak = true
+			if (sf & (Unit._SF_VISIBLE | Unit._SF_PROG_V1)) != 0:
+				if (sf & Unit._SF_VISIBLE) != 0:
+					var obs_is_ally := (obs_slot == BattleRequest.SLOT_ALLY) if obs_slot >= 0 else (observer == "ally")
+					if obs_is_ally and s.has("reed_watch"): return true
+					if s.has("contact_reporters") and Unit.FactionCards.contact_exposes(actor,observer):return true
+					if u.unit_id == "GHOST" and s.has("progression_v2") and preload("res://scripts/units/expansion_2_infiltration.gd").hidden(actor) and preload("res://scripts/units/tanya_operations.gd").concealed(actor,observer):return false
+					if s.has("commando_hero_v2") and preload("res://scripts/units/tanya_talents.gd").hidden(actor) and preload("res://scripts/units/tanya_operations.gd").concealed(actor,observer):return false
+					if s.has("echo_cloaked") and not preload("res://scripts/units/tanya_operations.gd").detects(self,observer,actor):return false
+				if (sf & Unit._SF_PROG_V1) != 0 and not AlliedAbilities._dive_cloak_ids.is_empty():
+					check_dive_cloak = true
 		elif s.size() == 1:
 			if s.has("progression_v1"):
-				check_dive_cloak = has_any_dc
+				if not AlliedAbilities._dive_cloak_ids.is_empty():
+					check_dive_cloak = true
 			elif not s.has("brutal_shield"):
-				if observer == "ally" and s.has("reed_watch"): return true
+				var obs_is_ally := (obs_slot == BattleRequest.SLOT_ALLY) if obs_slot >= 0 else (observer == "ally")
+				if obs_is_ally and s.has("reed_watch"): return true
 				if s.has("contact_reporters") and Unit.FactionCards.contact_exposes(actor,observer):return true
 				if is_unit and u.unit_id == "GHOST" and s.has("progression_v2") and preload("res://scripts/units/expansion_2_infiltration.gd").hidden(actor) and preload("res://scripts/units/tanya_operations.gd").concealed(actor,observer):return false
 				if is_unit and s.has("commando_hero_v2") and preload("res://scripts/units/tanya_talents.gd").hidden(actor) and preload("res://scripts/units/tanya_operations.gd").concealed(actor,observer):return false
 				if s.has("echo_cloaked") and not preload("res://scripts/units/tanya_operations.gd").detects(self,observer,actor):return false
 		else:
-			if observer == "ally" and s.has("reed_watch"): return true
+			var obs_is_ally := (obs_slot == BattleRequest.SLOT_ALLY) if obs_slot >= 0 else (observer == "ally")
+			if obs_is_ally and s.has("reed_watch"): return true
 			if s.has("contact_reporters") and Unit.FactionCards.contact_exposes(actor,observer):return true
 			if is_unit and u.unit_id == "GHOST" and s.has("progression_v2") and preload("res://scripts/units/expansion_2_infiltration.gd").hidden(actor) and preload("res://scripts/units/tanya_operations.gd").concealed(actor,observer):return false
 			if is_unit and s.has("commando_hero_v2") and preload("res://scripts/units/tanya_talents.gd").hidden(actor) and preload("res://scripts/units/tanya_operations.gd").concealed(actor,observer):return false
 			if s.has("echo_cloaked") and not preload("res://scripts/units/tanya_operations.gd").detects(self,observer,actor):return false
-			if has_any_dc and s.has("progression_v1"):
+			if not AlliedAbilities._dive_cloak_ids.is_empty() and s.has("progression_v1"):
 				check_dive_cloak = true
 	if viewer != null and viewer is Unit:
 		var vu: Unit = viewer
-		var scout = vu if vu.unit_id == "DEST" else vu.logistics.carrier_owner
-		if scout != null and is_instance_valid(scout):
-			var sv1 = scout.special.get("progression_v1")
-			if sv1 != null:
-				var track = sv1.get("tracking")
-				if track is Dictionary and track.get("left",0)>0 and is_same(track.get("target"),actor) and AlliedAbilities.alive(scout):
-					if check_dive_cloak:
-						var v1 = s.get("progression_v1")
-						if v1 != null and float(v1.get("dive_cloak",0))>0 and not preload("res://scripts/units/tanya_operations.gd").detects(self,observer,actor):return false
-					return true
+		if (vu._uid_flags & Unit._UF_DEST) != 0 or vu.is_air:
+			var scout: Unit = vu if (vu._uid_flags & Unit._UF_DEST) != 0 else vu.logistics.carrier_owner
+			if scout != null and is_instance_valid(scout):
+				var sv1 = scout.special.get("progression_v1")
+				if sv1 != null:
+					var track = sv1.get("tracking")
+					if track is Dictionary and track.get("left",0)>0 and is_same(track.get("target"),actor) and AlliedAbilities.alive(scout):
+						if check_dive_cloak:
+							var v1 = s.get("progression_v1")
+							if v1 != null and float(v1.get("dive_cloak",0))>0 and not preload("res://scripts/units/tanya_operations.gd").detects(self,observer,actor):return false
+						return true
 	var is_uw: bool = (is_unit and u._is_underwater_type) if known_underwater_type == null else bool(known_underwater_type)
-	var submerged: bool = is_uw and (not s_has or not s.has("dive_remaining"))
+	var submerged := is_uw and (s_empty or not s.has("dive_remaining"))
 	if submerged and get_tree().has_group(Unit.FactionCards.BUOYS) and Unit.FactionCards.sees_buoy(self,observer,actor,viewer):
 		if check_dive_cloak:
 			var v1 = s.get("progression_v1")
@@ -4900,11 +5007,11 @@ func actor_visible_to(observer: String, actor, viewer = null, ordinary_visibilit
 		return true
 	var f: _FogOfWar = fog
 	if f != null:
-		var p: Vector2 = u.global_position if is_unit else actor.global_position
+		var p: Vector2 = u.global_position if is_unit else (actor as Building).global_position if is_bldg else actor.global_position
 		if p.x < 0.0 or p.y < 0.0 or p.x >= map_size or p.y >= map_size:
 			return false
-		var cells = f.visible_cells.get(observer)
-		if cells == null or (cells as PackedByteArray)[int(p.y / _FOG_CELL) * f.width + int(p.x / _FOG_CELL)] == 0:
+		var cells = pre_cells if not pre_cells.is_empty() else f.visible_cells.get(observer)
+		if cells == null or (cells as PackedByteArray)[int(p.y * _INV_FOG_CELL) * f.width + int(p.x * _INV_FOG_CELL)] == 0:
 			return false
 	if check_dive_cloak:
 		var v1 = s.get("progression_v1")
@@ -5279,17 +5386,19 @@ func _draw_hp_overlay() -> void:
 	var show_all_hp := show_all_health
 	var inspect_tgt = health_inspection_target
 	var sel_bld = selected_building
+	var ally_cells: PackedByteArray = fog.visible_cells.get("ally", _empty_bytes) if fog != null else _empty_bytes
 	for candidate in units:
 		if not is_instance_valid(candidate): continue
 		var u: Unit = candidate
 		if u._dead or u.hp <= 0.0 or u.is_queued_for_deletion(): continue
 		var us: Dictionary = u.special
 		var u_slot := u._side_slot
-		if not us.is_empty() and ((u._special_flags & Unit._SF_OVERLAY) != 0 or u._special_keys_snap.size() != us.size()):
+		var u_sync := us.is_empty() or u._sk_len == us.size()
+		if not us.is_empty() and ((u._special_flags & Unit._SF_OVERLAY) != 0 or not u_sync):
 			if us.has("controller") or us.has("dominator_source") or (has_beacons and us.has("head_games_wing")):
 				_PSYCHIC_SUPPORT.draw_control(self, hp_overlay, u, beacons)
 			# Bookmarks are drawn on the target even when their owner is offscreen.
-			if us.has(Unit.YRTalents.BOOK) and (u.embarked_in == null and ((u_slot < af_len and ally_friend_slots[u_slot] != 0) or actor_visible_to("ally", u))):
+			if us.has(Unit.YRTalents.BOOK) and (u.embarked_in == null and ((u_slot < af_len and ally_friend_slots[u_slot] != 0) or actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", u, null, false, null, ally_cells))):
 				Unit.YRTalents.paint_bookmark(hp_overlay, self, u)
 		if u.embarked_in != null: continue
 		var u_bar := Rect2()
@@ -5305,16 +5414,23 @@ func _draw_hp_overlay() -> void:
 			var b_l := sp_x + u_bar.position.x * zoom
 			var b_t := sp_y + u_bar.position.y * zoom
 			if b_l + u_bar.size.x * zoom <= s_l or b_l >= s_r or b_t + u_bar.size.y * zoom <= s_t or b_t >= s_b: continue
-		if not (u_slot < af_len and ally_friend_slots[u_slot] != 0) and not actor_visible_to("ally", u): continue
-		var display_origin := Iso.dir(u.presentation_position())
-		if u.occluded_by_bridge and u.is_visible_in_tree() and not u.is_air_target():
-			# Retail BEHIND uses frames 1..17 of the 18-frame SHP.
-			var frame := 1 + floori(Engine.get_physics_frames() * (15.0 * 200.0 / 256.0) / Engine.physics_ticks_per_second) % 17
-			var size := Vector2(55, 43)
-			var source := Rect2(Vector2(frame % 6, frame / 6) * size, size)
-			hp_overlay.draw_texture_rect_region(_BEHIND_TEX, Rect2(display_origin - size * 0.5, size), source)
-		u.draw_hp_bar(hp_overlay, display_origin, show_all_hp or is_same(inspect_tgt, u) or (u.selected and single_selected), u_bar if has_u_bar else Rect2())
-		_UNIT_STATUS.draw_world(u, hp_overlay, display_origin, now_ms)
+		if not (u_slot < af_len and ally_friend_slots[u_slot] != 0) and not actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", u, null, false, null, ally_cells): continue
+		var need_behind: bool = u.occluded_by_bridge and u.is_visible_in_tree() and not u.is_air_target()
+		var show_u_val: bool = show_all_hp or is_same(inspect_tgt, u) or (u.selected and single_selected)
+		var need_hp: bool = show_u_val or u.hp < u.max_hp or u.selected or u._hp_flash > 0.0 or u.shield_sprite != null or (not us.is_empty() and (not u_sync or (u._special_flags & Unit._SF_SHIELD) != 0))
+		var need_status: bool = not (now_ms < u.world_status_due and u.world_status_icons.is_empty() and (us.is_empty() or (u_sync and (u._special_flags & Unit._SF_ALLIED_TICK) == 0)))
+		if need_behind or need_hp or need_status:
+			var display_origin := Iso.dir(u.presentation_position())
+			if need_behind:
+				# Retail BEHIND uses frames 1..17 of the 18-frame SHP.
+				var frame := 1 + floori(Engine.get_physics_frames() * (15.0 * 200.0 / 256.0) / Engine.physics_ticks_per_second) % 17
+				var size := Vector2(55, 43)
+				var source := Rect2(Vector2(frame % 6, frame / 6) * size, size)
+				hp_overlay.draw_texture_rect_region(_BEHIND_TEX, Rect2(display_origin - size * 0.5, size), source)
+			if need_hp:
+				u.draw_hp_bar(hp_overlay, display_origin, show_u_val, u_bar if has_u_bar else Rect2())
+			if need_status:
+				_UNIT_STATUS.draw_world(u, hp_overlay, display_origin, now_ms)
 		var cooldown_edge := Vector2.INF
 		if u._is_ally and (u.selected or u._cd_timer > 0.0 or not u.logistics.passengers.is_empty() or not u.logistics.squadron.is_empty() or (u._uid_flags & (Unit._UF_BORIS | Unit._UF_R3REAPER | Unit._UF_R3APOC)) != 0 or u._is_harbinger or u._is_soviet_ra3):
 			cooldown_edge = AttackCooldownIndicator.paint(u, hp_overlay)
@@ -5344,7 +5460,7 @@ func _draw_hp_overlay() -> void:
 			on_screen = bl + b_bar.size.x * zoom > s_l and bl < s_r and bt + b_bar.size.y * zoom > s_t and bt < s_b
 		if not on_screen and not (b.selected or b.hovered): continue
 		var b_slot := b._side_slot
-		if not (b_slot < af_len and ally_friend_slots[b_slot] != 0) and not actor_visible_to("ally", b): continue
+		if not (b_slot < af_len and ally_friend_slots[b_slot] != 0) and not actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", b, null, false, null, ally_cells): continue
 		if on_screen:
 			b.draw_hp_bar(hp_overlay, Iso.dir(bp), show_all_hp or is_same(inspect_tgt, b) or is_same(sel_bld, b), b_bar)
 			if (b._bid_flags & Building._BF_R3REAPERTURRET) != 0:

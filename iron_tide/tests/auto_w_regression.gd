@@ -135,7 +135,7 @@ func check_guards() -> void:
 			"repair":u.repairing=true
 			"stationary":u.special.gm_stationary=true
 			"casting":battle.cast_slot=1
-			"frozen":u.special.chrono_left=1.0
+			"frozen":u.special.chrono_left=1.0;AlliedAbilities.register_frozen_candidate(u)
 			"embarked":u.embarked_in=battle
 			"dead":u.hp=0
 		check(not Auto.evaluate(u),"guard blocks "+condition)
@@ -143,15 +143,58 @@ func check_guards() -> void:
 		u.special.erase("chrono_left");u.embarked_in=null;u.hp=6000
 	u.set_meta("auto_w_think",0.2)
 	var old_scale := Engine.time_scale
-	Engine.time_scale = 3.0
+	var old_hz := Engine.physics_ticks_per_second
+	Engine.time_scale = BattleClock.NORMAL_SCALE * 3.0
 	var hit_left := float(u.special.auto_w_hit_left)
 	Auto.tick(u,0.3)
 	check(is_equal_approx(u.special.auto_w_hit_left, hit_left - 0.3),"3x damage memory follows simulation time")
 	check(u.ability_at(UnitSkillLayout.index(u,1)).cd_left==0,"3x auto check is throttled in real time")
 	Auto.tick(u,0.33)
-	Engine.time_scale = old_scale
 	check(u.ability_at(UnitSkillLayout.index(u,1)).cd_left>0,"scheduled check uses actual cast")
 	clear_actors()
+	# Verify Yuri speed 4 (NORMAL_SCALE=2.0) 1x/1.5x at 15 Hz: 1x is never halved,
+	# and firing_soon never misses a shot across think-cycle phases.
+	Engine.physics_ticks_per_second = 15
+	for speed in [1.0, 1.5]:
+		Engine.time_scale = BattleClock.NORMAL_SCALE * speed
+		var step_rule := Engine.time_scale / float(Engine.physics_ticks_per_second)
+		var u_cadence = make("E2","ap_smoke"); u_cadence.hp = 6000; Auto.record_hit(u_cadence, 1, null)
+		u_cadence.set_meta("auto_w_think", Auto.INTERVAL)
+		check(not Auto.tick(u_cadence, step_rule), "%.1fx 15Hz waits past first step" % speed)
+		check(Auto.tick(u_cadence, step_rule) and u_cadence.ability_at(UnitSkillLayout.index(u_cadence,1)).cd_left > 0.0, "%.1fx 15Hz fires on second physics step" % speed)
+		clear_actors()
+		for initial_cd in [0.05, 0.15, 0.26, 0.28, 0.35, 0.42, 0.55, 0.80]:
+			var shooter = make("E2","ap_focus_fire")
+			var dummy = make("HTNK","","enemy",shooter.position + Vector2(120, 0))
+			arm(shooter, dummy)
+			shooter._cd_timer = initial_cd
+			shooter.set_meta("auto_w_think", 0.0)
+			var fired_with_buff := false
+			for _step in 12:
+				Auto.tick(shooter, step_rule)
+				shooter._cd_timer -= step_rule
+				if shooter._cd_timer <= 0.0:
+					fired_with_buff = shooter.ability_at(UnitSkillLayout.index(shooter,1)).cd_left > 0.0
+					break
+			check(fired_with_buff, "%.1fx 15Hz firing_soon never misses shot at cd=%.2f" % [speed, initial_cd])
+			clear_actors()
+		for reload_cd in [0.50, 0.65, 0.90, 1.25]:
+			var shooter2 = make("E2","ap_focus_fire")
+			var dummy2 = make("HTNK","","enemy",shooter2.position + Vector2(120, 0))
+			arm(shooter2, dummy2)
+			shooter2._cd_timer = reload_cd
+			shooter2.set_meta("auto_w_think", Auto.INTERVAL)
+			var fired_with_buff2 := false
+			for _step in 16:
+				Auto.tick(shooter2, step_rule)
+				shooter2._cd_timer -= step_rule
+				if shooter2._cd_timer <= 0.0:
+					fired_with_buff2 = shooter2.ability_at(UnitSkillLayout.index(shooter2,1)).cd_left > 0.0
+					break
+			check(fired_with_buff2, "%.1fx 15Hz mid-cycle reload never misses shot at cd=%.2f" % [speed, reload_cd])
+			clear_actors()
+	Engine.physics_ticks_per_second = old_hz
+	Engine.time_scale = old_scale
 	u=make("DEST","ap_buoy")
 	check(Auto.enabled(u) and not Auto.evaluate(u),"search buoy waits for known underwater contact")
 	clear_actors()

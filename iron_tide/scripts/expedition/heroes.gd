@@ -17,7 +17,7 @@ static func available(run:Dictionary) -> Array:
 	var result:Array=[]
 	var faction:=GameData.ra2_country_side(str(run.country))
 	for id:String in MetaProgress.Academy.HEROES:
-		if (id in MetaProgress.Academy.Commandos.IDS or id in ["ORCA","TTNK","FV","HARV"]) and int(run.get("stage",1))<5:continue
+		if (id in MetaProgress.Academy.Commandos.IDS or id in ["ORCA","TTNK","FV","HARV","TNKD","TERROR"]) and int(run.get("stage",1))<5:continue
 		var eligible:bool=id in run.get("frozen",{}).get("hollywood_roster",[]) if id in MetaProgress.Academy.Stars.IDS else GameData.get_unit(id).get("faction","")==faction
 		if eligible and id not in owned(run):result.append(id)
 	return result

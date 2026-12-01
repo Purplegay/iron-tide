@@ -184,6 +184,51 @@ func run_base_audit() -> void:
 	w._update_power()
 	var price_after: float = w.production_price(htnk_def, "ally")
 	expect(indp != null and pwr1 != null and pwr2 != null and price_after < price_before * 0.8, "工业工厂 NAINDP 生效：犀牛坦克造价 %.0f -> %.0f (75折)" % [price_before, price_after])
+	# Verify full Soviet production tech tree across ALL 4 unit tabs (infantry / vehicle / air / naval): 0 Allied/Yuri units!
+	var tech_offsets := {
+		"NAHAND": Vector2(-240, 260),
+		"NAREFN": Vector2(-360, 260),
+		"NAWEAP": Vector2(-480, 260),
+		"NARADR": Vector2(-240, 380),
+		"NADEPT": Vector2(-480, 380),
+		"NATECH": Vector2(-360, 380),
+	}
+	for tid in tech_offsets.keys():
+		var tb = w._place_building(tid, "ally", w.DejaVu.AI.waypoint(w, 98) + tech_offsets[tid], true)
+		if tb != null: tb._buildup_play = -1.0
+	w._update_power()
+	await get_tree().process_frame
+	var foreign_units := []
+	var tab_shown := {}
+	var tab_ok := {}
+	for utab in ["infantry", "vehicle", "air", "naval"]:
+		h.select_prod_tab(utab)
+		await get_tree().process_frame
+		var shown_ids := []
+		var ok_ids := []
+		for uid in h._unit_catalog():
+			var ud := GameData.get_unit(str(uid))
+			if not h._cat_match(ud): continue
+			shown_ids.append(str(uid))
+			if str(ud.get("faction", "")) != "soviet":
+				foreign_units.append("%s:%s" % [utab, str(uid)])
+			var st: Dictionary = h._unit_state(str(uid))
+			if bool(st.get("ok", false)):
+				ok_ids.append(str(uid))
+		tab_shown[utab] = shown_ids
+		tab_ok[utab] = ok_ids
+	expect(foreign_units.is_empty(), "完整苏军科技树下 步兵/载具/空军/海军 四页签零盟军与零尤里单位 (外族=%s)" % str(foreign_units))
+	var inf_ok: Array = tab_ok.get("infantry", [])
+	var veh_ok: Array = tab_ok.get("vehicle", [])
+	var air_ok: Array = tab_ok.get("air", [])
+	var nav_ok: Array = tab_ok.get("naval", [])
+	expect("E2" in inf_ok and "SOV_DOG" in inf_ok and "SENGINEER" in inf_ok and "FLAKT" in inf_ok and "SHK" in inf_ok and "IVAN" in inf_ok, "步兵页签可正常训练苏俄全线步兵 (ok=%s)" % str(inf_ok))
+	expect("HARV" in veh_ok and "HTNK" in veh_ok and "HTK" in veh_ok and "V3" in veh_ok and "DRON" in veh_ok and "TTNK" in veh_ok and "APOC" in veh_ok and "SMCV" in veh_ok, "载具页签可正常建造苏俄全线战车含基地车 (ok=%s)" % str(veh_ok))
+	expect("ZEP" in air_ok, "空军页签可正常建造基洛夫空艇 ZEP (ok=%s)" % str(air_ok))
+	expect(nav_ok.is_empty(), "海军页签因 NAYARD techlevel=12 零可建舰艇 (ok=%s)" % str(nav_ok))
+	var all_ok_units := inf_ok + veh_ok + air_ok + nav_ok
+	for banned_u in ["BORIS", "TANY", "YURI", "ENGINEER", "YENGINEER", "SCHP", "DESO"]:
+		expect(not (banned_u in all_ok_units), "全单位页签正确禁训非本关/异族/他国特色单位 %s (all_ok=%s)" % [banned_u, str(all_ok_units)])
 	# Verify explosive barrel CAMISC01/CAMISC02 can be right-click picked AND detonates to damage nearby unit
 	var barrels: Array = w.buildings.filter(func(b): return w.actor_alive(b) and b.is_explosive_barrel())
 	expect(not barrels.is_empty(), "战场存在可引爆油桶 CAMISC01/02 (%d)" % barrels.size())
@@ -429,14 +474,65 @@ func run_natural_opening() -> void:
 	var s: Dictionary = w.allied_state.deja_vu
 	expect(w.DejaVu.is_input_locked(w), "自然开场：简报阶段锁定输入")
 	expect(w.get_node_or_null("DejaVuBriefingBar") != null, "自然开场：提供可见的跳过简报按钮")
-	# Advance through compact 21.5s briefing naturally in 0.5s ticks
+	# Simulate real 1x gameplay (Engine.time_scale == 2.0 -> 0.5 real second = 1.0 scaled delta)
+	# and verify every consecutive Zofia briefing speech starts strictly AFTER the previous WAV finishes.
+	var prev_voice_count := 0
+	var voice_wall_at := {}
+	var wall_clock := 0.0
 	var step := 0
-	while not bool(s.get("briefing_done", false)) and step < 60:
+	while not bool(s.get("briefing_done", false)) and step < 120:
 		step += 1
-		w.DejaVu.tick(w, 0.5)
-	expect(bool(s.get("briefing_done", false)) and step <= 50, "自然开场：紧凑 21.5s 导览自然推进完成（步数=%d）" % step)
+		var real_dt := 0.5
+		wall_clock += real_dt
+		w.DejaVu.tick(w, real_dt * Engine.time_scale)
+		while prev_voice_count < s.voice_log.size():
+			var key: String = str(s.voice_log[prev_voice_count])
+			voice_wall_at[key] = wall_clock
+			prev_voice_count += 1
+	expect(bool(s.get("briefing_done", false)) and wall_clock >= 30.0 and wall_clock <= 34.0, "自然开场：1x 墙钟 31.3s 导览自然推进完成（真实墙钟=%.1fs 步数=%d）" % [wall_clock, step])
 	expect(not w.DejaVu.is_input_locked(w), "自然开场：简报结束后自动解除锁控")
-	expect("Mis_xS2_ZofiaBriefing01" in s.voice_log and "Mis_xS2_ZofiaBriefing03" in s.voice_log and "EVA_BattlefieldControlOnline" in s.voice_log, "自然开场：零售索菲亚简报语音与联机播报均入队列")
+	var expected_order := ["Mis_xS2_ZofiaBriefing01", "Mis_xS2_ZofiaBriefing03", "Mis_xS2_ZofiaBriefing04", "Mis_xS2_ZofiaBriefing02", "EVA_BattlefieldControlOnline"]
+	expect(s.voice_log == expected_order, "自然开场：5 条零售索菲亚简报与联机语音按顺序触发（实际=%s）" % str(s.voice_log))
+	var voice_lengths := {
+		"Mis_xS2_ZofiaBriefing01": 6.13,
+		"Mis_xS2_ZofiaBriefing03": 10.61,
+		"Mis_xS2_ZofiaBriefing04": 6.69,
+		"Mis_xS2_ZofiaBriefing02": 5.53,
+	}
+	var gaps_ok := true
+	var gap_summary := []
+	for i in range(expected_order.size() - 1):
+		var cur_k: String = expected_order[i]
+		var nxt_k: String = expected_order[i + 1]
+		var span: float = float(voice_wall_at.get(nxt_k, 0.0)) - float(voice_wall_at.get(cur_k, 0.0))
+		var need: float = float(voice_lengths.get(cur_k, 0.0))
+		gap_summary.append("%s->%s:%.1fs/%.2fs" % [cur_k.right(2), nxt_k.right(2), span, need])
+		if span < need:
+			gaps_ok = false
+	expect(gaps_ok, "自然开场：每条语音墙钟间隔均严格大于前一句 WAV 长度，零抢话零堆叠 (%s)" % ", ".join(gap_summary))
+
+	# Verify single-channel FIFO voice controller: rapid concurrent battle cues never spawn multiple AudioStreamPlayers
+	var voice_nodes_before: Array = get_tree().get_nodes_in_group(&"deja_vu_voice")
+	expect(voice_nodes_before.size() == 1, "单通道语音宿主仅存在 1 个 AudioStreamPlayer（实际=%d）" % voice_nodes_before.size())
+	var ctrl = w.get_node_or_null("DejaVuVoice")
+	expect(ctrl != null, "战场挂载唯一 DejaVuVoice 队列控制器")
+	if ctrl != null:
+		ctrl.clear_all()
+		expect(not Ra2Sfx.campaign_voice_active(), "清队后 campaign_voice_active 归零，释放全局 EVA 通道")
+		w.DejaVu._play_voice(w, "Unit_Sofia_BattleFortress")
+		w.DejaVu._play_voice(w, "Unit_Sofia_MirageTank")
+		w.DejaVu._play_voice(w, "Unit_Sofia_IndustrialPlant")
+		var voice_nodes_concurrent: Array = get_tree().get_nodes_in_group(&"deja_vu_voice")
+		expect(voice_nodes_concurrent.size() == 1, "同帧并发触发 3 条战斗语音时依然仅 1 个播放器，零重名叠音泄漏（实际=%d）" % voice_nodes_concurrent.size())
+		expect(ctrl.current_key == "Unit_Sofia_BattleFortress" and ctrl.queue.size() == 2, "第 1 条立即播放，后 2 条严格按 FIFO 入队等待 (cur=%s q=%d)" % [ctrl.current_key, ctrl.queue.size()])
+		expect(Ra2Sfx.campaign_voice_active(), "播放任务语音期间 Ra2Sfx.campaign_voice_active=true，普通 EVA 自动暂停让位")
+		ctrl._on_finished()
+		expect(ctrl.current_key == "Unit_Sofia_MirageTank" and ctrl.queue.size() == 1, "第 1 条播完后自动顺延播放第 2 条 (cur=%s q=%d)" % [ctrl.current_key, ctrl.queue.size()])
+		ctrl._on_finished()
+		expect(ctrl.current_key == "Unit_Sofia_IndustrialPlant" and ctrl.queue.size() == 0, "第 2 条播完后自动顺延播放第 3 条 (cur=%s q=%d)" % [ctrl.current_key, ctrl.queue.size()])
+		ctrl._on_finished()
+		expect(ctrl.current_key == "" and ctrl.queue.is_empty() and not Ra2Sfx.campaign_voice_active(), "全部播完后队列清空并归还 EVA 通道")
+
 	var player_units: Array = w.units.filter(func(u): return w.actor_alive(u) and u.side == "ally")
 	expect(player_units.size() >= 18, "自然开场：先遣装甲与步兵增援到位（实际=%d）" % player_units.size())
 	if not player_units.is_empty():
@@ -444,6 +540,32 @@ func run_natural_opening() -> void:
 		var dst: Vector2 = u.position + Vector2(120, 0)
 		u.order_move(dst, false)
 		expect(u.has_move_order, "自然开场：交控后第一条玩家移动命令生效")
+
+	# Verify 1.5x battle speed does NOT compress briefing wall-clock timing, and skip_briefing clears queued speech
+	var env15 := await launch_from_menu(1, true)
+	if not env15.is_empty():
+		var w15 = env15.battle
+		var s15: Dictionary = w15.allied_state.deja_vu
+		BattleClock.set_speed(1.5)
+		var wall15 := 0.0
+		var step15 := 0
+		while not bool(s15.get("briefing_done", false)) and step15 < 120:
+			step15 += 1
+			wall15 += 0.5
+			w15.DejaVu.tick(w15, 0.5 * Engine.time_scale)
+		BattleClock.set_speed(1.0)
+		expect(bool(s15.get("briefing_done", false)) and wall15 >= 30.0 and wall15 <= 34.0, "1.5x 倍速下开场简报依然按 31.3s 墙钟节奏推进，不抢跑不堆音（墙钟=%.1fs）" % wall15)
+
+	# Verify skip_briefing immediately stops active briefing speech and clears queued lines
+	var env_skip := await launch_from_menu(1, true)
+	if not env_skip.is_empty():
+		var ws = env_skip.battle
+		ws.DejaVu.tick(ws, 0.5 * Engine.time_scale)
+		ws.DejaVu._play_voice(ws, "Mis_xS2_ZofiaBriefing03")
+		var ctrl_skip = ws.get_node_or_null("DejaVuVoice")
+		expect(ctrl_skip != null and Ra2Sfx.campaign_voice_active(), "跳过前简报语音正在播放且占用任务语音通道")
+		ws.DejaVu.skip_briefing(ws)
+		expect(ctrl_skip != null and ctrl_skip.queue.is_empty() and not ctrl_skip.player.playing and not Ra2Sfx.campaign_voice_active(), "跳过简报后立即停止语音、清空队列并归还 EVA 通道")
 
 func run_defeat() -> void:
 	var env := await launch_from_menu(1, true)

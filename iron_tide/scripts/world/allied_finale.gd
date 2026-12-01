@@ -144,13 +144,19 @@ static func resume_media(world) -> void:
 const VOICE_GROUP := &"allied_finale_voice"
 
 static func speech(world, sample: String, text: String, speaker := "伊娃") -> void:
-	world.hud.show_field_transmission(speaker, text, "")
 	var file := "res://assets/ra2/sfx/allied_finale/%s.wav" % sample
-	var voice := AudioStreamPlayer.new()
-	voice.stream = load(file) as AudioStream
-	if voice.stream == null:
-		voice.free()
+	var stream := load(file) as AudioStream
+	var show_sub := func():
+		if is_instance_valid(world) and world.hud != null:
+			if world.hud.has_method("show_voice_transmission"):
+				world.hud.show_voice_transmission(speaker, text, "")
+			else:
+				world.hud.show_field_transmission(speaker, text, "")
+	if stream == null:
+		show_sub.call()
 		return
+	var voice := AudioStreamPlayer.new()
+	voice.stream = stream
 	voice.volume_db = Ra2Sfx.EVA_VOLUME_DB
 	voice.set_meta("allied_finale_voice",sample)
 	voice.add_to_group(VOICE_GROUP)
@@ -163,7 +169,9 @@ static func speech(world, sample: String, text: String, speaker := "伊娃") -> 
 		Ra2Sfx.sync_eva_hold())
 	if busy:
 		voice.set_meta("allied_finale_queued", true)
+		voice.set_meta("allied_finale_on_start", show_sub)
 	else:
+		show_sub.call()
 		voice.play()
 	Ra2Sfx.sync_eva_hold()
 
@@ -493,6 +501,7 @@ static func opening_action(world,s: Dictionary,command: Dictionary) -> bool:
 			s.opening_house_switch_seen=true
 		21:
 			if fields[2]=="EVA_BattlefieldControlOnline":
+				Ra2Sfx.drop_queued_eva("EVA_EstablishBattlefieldControl")
 				speech(world,"ceva120","战场控制已上线。分别占领苏军建造场和磁能反应炉。")
 			elif fields[2]=="EVA_EstablishBattlefieldControl": Ra2Sfx.play_player_eva(world,fields[2],0)
 			# A07_p01 is supplied by the radar clip's separate retail audio.

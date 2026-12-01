@@ -10,6 +10,7 @@ var speaker:Label
 var body:Label
 var waiting:Array[Dictionary]=[]
 var _playback:Tween
+var _current_is_synced := false
 
 func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -45,15 +46,32 @@ func transmit(who:String,message:String,contact_id:String) -> void:
 					portrait_id = matched_ft
 				elif voice != who.get_slice(" · ", 0):
 					portrait_id = ""
-		waiting.append({"speaker":voice,"message":text,"contact_id":portrait_id})
+		waiting.append({"speaker":voice,"message":text,"contact_id":portrait_id,"synced":false})
+	if not visible:_show_next()
+
+## Used by serialized campaign speech callbacks when the audio actually begins playing.
+## Replaces the previous finished voice caption immediately so higher battle speeds never
+## leave subtitles lagging behind live speech, while preserving normal queued text lines.
+func transmit_synced(who:String,message:String,contact_id:String) -> void:
+	var entry := {"speaker":who,"message":message,"contact_id":contact_id,"synced":true}
+	if visible and _current_is_synced and waiting.is_empty():
+		if _playback != null:
+			_playback.kill()
+			_playback = null
+		waiting.append(entry)
+		_show_next()
+		return
+	waiting.append(entry)
 	if not visible:_show_next()
 
 func _show_next() -> void:
 	if waiting.is_empty():
+		_current_is_synced = false
 		speaker_changed.emit("")
 		hide()
 		return
 	var entry:Dictionary=waiting.pop_front()
+	_current_is_synced = bool(entry.get("synced", false))
 	var is_ft := FutureTechStory.is_npc(entry.contact_id)
 	add_theme_stylebox_override("panel",UiKit.panel_style(Color("#0e1c2cf0") if is_ft else Color("#102029e8"),Color("#9ad8ff") if is_ft else Color("#528c8e"),2,1,9))
 	speaker.add_theme_color_override("font_color",FutureTechStory.CYAN if is_ft else UiKit.COL_SIDE_MISSION)

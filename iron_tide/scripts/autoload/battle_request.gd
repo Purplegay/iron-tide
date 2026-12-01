@@ -13,6 +13,8 @@ var _side_slots: Dictionary = {
 	"ally": 0, "enemy": 1, "ai2": 2, "ai3": 3, "ai4": 4, "ai5": 5, "ai6": 6, "ai7": 7, "neutral": 8,
 }
 var _next_side_slot: int = 9
+var _team_by_slot := PackedInt32Array([-1, -1, -1, -1, -1, -1, -1, -1, -1])
+var _team_by_slot_count: int = 0
 var _foes_group_cache: Dictionary = {
 	"ally": "opponents_of_ally", "enemy": "opponents_of_enemy",
 	"ai2": "opponents_of_ai2", "ai3": "opponents_of_ai3",
@@ -33,7 +35,20 @@ func slot_for_side(s: String) -> int:
 	var assigned := _next_side_slot
 	_next_side_slot += 1
 	_side_slots[s] = assigned
+	_team_by_slot.append(-1)
 	return assigned
+
+func sync_team_slots() -> void:
+	_team_by_slot.resize(_next_side_slot)
+	_team_by_slot.fill(-1)
+	for s_key in house_teams:
+		var sl := slot_for_side(str(s_key))
+		if sl >= _team_by_slot.size():
+			var prev := _team_by_slot.size()
+			_team_by_slot.resize(sl + 1)
+			for k in range(prev, sl + 1): _team_by_slot[k] = -1
+		_team_by_slot[sl] = int(house_teams[s_key])
+	_team_by_slot_count = house_teams.size()
 
 func ally_friend_slots() -> PackedByteArray:
 	var out := PackedByteArray()
@@ -56,8 +71,11 @@ func ally_friend_slots() -> PackedByteArray:
 func refresh_houses() -> void:
 	house_teams.clear()
 	var rows: Array = skirmish_config.get("houses", [])
-	if not skirmish or rows.size() <= 2 or not Houses.valid(rows,str(skirmish_config.get("map_layout","")),rules_mode==MatchRules.RA2): return
+	if not skirmish or rows.size() <= 2 or not Houses.valid(rows,str(skirmish_config.get("map_layout","")),rules_mode==MatchRules.RA2):
+		sync_team_slots()
+		return
 	for i in rows.size(): house_teams[Houses.id(i)] = rows[i].team
+	sync_team_slots()
 
 func friendly(a: String, b: String) -> bool:
 	if a == b: return true
@@ -256,7 +274,7 @@ func freeze_combat_context() -> void:
 	combat_context.hero_loadouts={}
 	combat_context.commando_hero_unlocked={}
 	combat_context.reinforcement_hero_unlocked={}
-	for id in ["ORCA","TTNK","HARV"]:
+	for id in ["ORCA","TTNK","HARV","TNKD","TERROR"]:
 		combat_context.reinforcement_hero_unlocked[id]=extensions_enabled() and MetaProgress.Academy.hero_build_count(MetaProgress,id)>=MetaProgress.Academy.hero_requirement(id)
 	for id in MetaProgress.Academy.Commandos.IDS:
 		combat_context.commando_hero_unlocked[id]=extensions_enabled() and MetaProgress.Academy.hero_build_count(MetaProgress,id)>=MetaProgress.Academy.hero_requirement(id)

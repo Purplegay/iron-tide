@@ -6,6 +6,7 @@ static func sample(id:String,rank:int,time:float) -> Dictionary:
 	if id in ["ap_leizhu_court","ps_leizhu_charge"]:return preload("res://scripts/ui/leizhu_card_demo.gd").sample(id,rank,time)
 	if id in ["ap_peregrine_hunt","ps_peregrine_rearm"]:return preload("res://scripts/ui/peregrine_card_demo.gd").sample(id,rank,time)
 	if id in ["ap_boris_corridor","ps_boris_receipt"]:return preload("res://scripts/ui/boris_card_demo.gd").sample(id,rank,time)
+	if id in preload("res://scripts/ui/pair6_card_demo.gd").CARDS:return preload("res://scripts/ui/pair6_card_demo.gd").sample(id,rank,time)
 	var card:=GameData.get_skill(id)
 	if id==ACTIVE:
 		return {"damage":200.0*float(card.values.damage[rank]),"cooldown":float(card.cooldown_by_rank[rank]),"active":time>=.5 and time<3.1,"text":"示例攻击200 · 每枚 %.0f伤害（护甲前） · 第三枚被敌人击毁，不爆炸"%(200.0*float(card.values.damage[rank]))}
@@ -17,6 +18,7 @@ static func draw(stage) -> String:
 	if stage.card in ["ap_leizhu_court","ps_leizhu_charge"]:return preload("res://scripts/ui/leizhu_card_demo.gd").draw(stage)
 	if stage.card in ["ap_peregrine_hunt","ps_peregrine_rearm"]:return preload("res://scripts/ui/peregrine_card_demo.gd").draw(stage)
 	if stage.card in ["ap_boris_corridor","ps_boris_receipt"]:return preload("res://scripts/ui/boris_card_demo.gd").draw(stage)
+	if stage.card in preload("res://scripts/ui/pair6_card_demo.gd").CARDS:return preload("res://scripts/ui/pair6_card_demo.gd").draw(stage)
 	var t:float=stage.elapsed
 	var state:=sample(stage.card,stage.preview_rank,t)
 	var a:Vector2=stage.A

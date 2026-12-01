@@ -554,7 +554,7 @@ func _layout_radio_dock() -> void:
 	_radio_dock.offset_right = right - w
 	_radio_dock.offset_bottom = -24.0
 
-func show_field_transmission(who:String,message:String,contact_id:String) -> void:
+func _ensure_field_radio() -> void:
 	if not is_instance_valid(field_radio):
 		field_radio=FieldRadio.new()
 		field_radio.speaker_changed.connect(minimap.show_radio_contact)
@@ -566,7 +566,15 @@ func show_field_transmission(who:String,message:String,contact_id:String) -> voi
 		field_radio.size_flags_vertical = Control.SIZE_SHRINK_END
 		_radio_dock.add_child(field_radio)
 		_layout_hud()
+
+func show_field_transmission(who:String,message:String,contact_id:String) -> void:
+	_ensure_field_radio()
 	field_radio.transmit(who,message,contact_id)
+	Events.emit_message("%s：%s"%[who,message],kit.COL_SIDE_MISSION)
+
+func show_voice_transmission(who:String,message:String,contact_id:String) -> void:
+	_ensure_field_radio()
+	field_radio.transmit_synced(who,message,contact_id)
 	Events.emit_message("%s：%s"%[who,message],kit.COL_SIDE_MISSION)
 
 func show_skirmish_difficulty() -> void:
@@ -4444,6 +4452,12 @@ func set_warzone_defense_editor_mode(enabled: bool) -> void:
 		_minimap_frame.visible = true
 
 func _leave() -> void:
+	if battle != null and bool(battle.get("grand_sector_mode")):
+		var gs_rt = battle.get_parent().get("grand_sector_runtime") if battle.get_parent() != null else null
+		if is_instance_valid(gs_rt) and gs_rt.has_method("request_exit_to_world"):
+			get_tree().paused = false
+			gs_rt.request_exit_to_world()
+			return
 	if preload("res://scripts/expedition/rules.gd").active() and battle != null and not battle.ended:
 		if expedition_save_and_leave.is_valid():
 			expedition_save_and_leave.call()
@@ -4884,11 +4898,11 @@ func _buff_unit():
 	if battle == null:return null
 	if is_instance_valid(battle.selected_building):
 		var building=battle.selected_building
-		if building.building_id=="R3REAPERTURRET" and battle.actor_visible_to("ally",building):
+		if building.building_id=="R3REAPERTURRET" and battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY,"ally",building):
 			return building.get_node_or_null("ReaperMount")
 		return null
 	for u in battle.selected_units:
-		if AlliedAbilities.alive(u) and battle.actor_visible_to("ally",u):
+		if AlliedAbilities.alive(u) and battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY,"ally",u):
 			return u
 	return null
 

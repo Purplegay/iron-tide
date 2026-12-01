@@ -8,7 +8,7 @@ const WorldState = preload("res://scripts/warzone/grand_world_state.gd")
 signal ally_cell_clicked(gx: int, gy: int, kind: String)
 
 var state: Dictionary = {}
-var sector_id: String = "s_0_2"
+var sector_id: String = "s_0_4"
 var selected_cell: Vector2i = Vector2i(-1, -1)
 var _world_canvas = null
 
@@ -68,13 +68,23 @@ func _draw() -> void:
 		return
 
 	var tex: Texture2D = null
-	if _world_canvas != null and _world_canvas._preview_textures.has(sector_id):
-		tex = _world_canvas._preview_textures[sector_id]
+	if _world_canvas != null:
+		if _world_canvas.has_method("preview_texture_for_sector"):
+			tex = _world_canvas.preview_texture_for_sector(sector_id)
+		elif _world_canvas._preview_textures.has(sector_id):
+			tex = _world_canvas._preview_textures[sector_id]
 	if tex != null:
 		draw_texture_rect(tex, inner, false)
 	else:
 		draw_rect(inner, Color("#2c4a5e"))
-	draw_rect(inner, Color(0.02, 0.05, 0.10, 0.25))
+	# 柔和四边内羽化暗角渐变，让战区实景自然融入全息战情仪边框
+	for edge_i in 6:
+		var ea := 0.28 * pow(1.0 - float(edge_i) / 6.0, 1.8)
+		var inset := float(edge_i) * 3.0
+		var r_edge := inner.grow(-inset)
+		if r_edge.size.x > 8.0 and r_edge.size.y > 8.0:
+			draw_rect(r_edge, Color(0.015, 0.045, 0.095, ea), false, 3.2)
+	draw_rect(inner, Color(0.02, 0.05, 0.10, 0.18))
 
 	# 4×3 清晰战术格线
 	var cw := inner.size.x / float(WorldState.GRID_COLS)

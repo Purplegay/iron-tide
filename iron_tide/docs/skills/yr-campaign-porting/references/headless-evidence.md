@@ -2,7 +2,7 @@
 
 ## 开跑前
 
-优先复用本关 `tests/` 的入口，Godot 隐藏无头，独立 APPDATA；seed/cold 共用一份专用隔离目录，其它试验分开。采用 `Start-Process -WindowStyle Hidden` 重定向 stdout/stderr 并设超时，必要时只清理该测试进程。加速批跑关闭测试用自动存档及定时检查点，不改玩家设置。不把有渲染告警、其它脚本编译报错、日志中断或回归未运行当通过；保存用例完成标志、退出码、断言、stderr 和逐 ID 行数。
+优先复用本关 `tests/` 的入口，Godot 隐藏无头，独立 APPDATA；seed/cold 共用一份专用隔离目录，其它试验分开。采用 `Start-Process -WindowStyle Hidden` 重定向 stdout/stderr 并设超时，必要时只清理该测试进程；单条批跑命令串联过多 Godot 进程易触发 180s 全局超时，按每批 ≤5 个进程分组执行。加速批跑关闭测试用自动存档及定时检查点，不改玩家设置。所有测试与正式逻辑中的临时 `fog._reveal` 时长不得超过 `MAX_HELD_SIGHT_SECONDS`（10s），避免写档报迷雾时间无效。不把有渲染告警、其它脚本编译报错、日志中断或回归未运行当通过；保存用例完成标志、退出码、断言、stderr 和逐 ID 行数。
 
 ## AI：先生产，再按用途验证动作
 
@@ -39,3 +39,10 @@
 新移植或修房色时，从正式战役菜单点击出击，按两层取证（可参考 `tests/allied_first_house_colors.gd` 与 `tests/yr_campaigns_house_colors.tscn`）：
 1. **贴图与 2× 细节页扫描**：离线扫描本关全部用到的 SHP/建造动画/附属层 PNG，确认可重映射图集的 `PLTE[16..31]` 为基准蓝 `#57a8ff` 且无纯红房色像素残留；在真实战场中通过 `RA2Art.art(id)` 与 `ShpDetail.page_texture()` 读取实际加载的主图和 2× 细节页像素复验。
 2. **战场实体与着色器断言**：遍历开局全部预置建筑（含覆盖围墙）、载具、步兵与中立单位，逐一断言 `_col` 及 `ShaderMaterial.get_shader_parameter("target_color")` 吻合原图房色（含 `neutral` 灰与别名归一化）；另行实测敌我空降（`PDPLANE` + 落伞步兵 + `PARACH` 材质）、夺厂/特殊脚本生成单位、建筑被毁逃兵、中立民房驻军进出与还原、基地车展开及舰载机/导弹继承。
+
+## 真实交互、全 6 页签与迷雾残影审计
+
+新关除主线、AI 矩阵与冷读外，必须单列交互与生产链回归（可参考 `tests/deja_vu.gd` 的 `--attack-buildings`、`--base-audit`、`--cg-replay`）：
+1. **迷雾过期后的真实鼠标拾取与实打摧毁**：禁止只用 `receive_hit(99999)` 冒充攻击验收。推进 `fog.sight_clock` 超过临时揭示时间并 `fog.rebuild()`，断言简报揭示的敌方建筑仍实时可见；在无头下为目标建筑补齐渲染帧态（`_art_source`/`_art_frame`/`_art_aframes`/`_art_sc`），调用 `_pick_enemy_at(b.art_center())` 与 `_issue_order(...)` 实打摧毁目标，同时验证 `GAWALL`/`GASAND` 右键可拆、油桶可点选并触发 AoE 爆炸伤害，以及交控后玩家先遣单位 `hold_position == false` 且零脚本抢控；有头验收中再复验一次真实渲染帧下的右键攻击。
+2. **展开建造厂全 6 页签零异族审计**：实放并展开 MCV + 补全本关全套科技建筑（清 `_buildup_play` 并刷电力），逐一切换 `building`/`defense`/`infantry`/`vehicle`/`air`/`naval` 全 6 页签，遍历 `_building_catalog()` 与 `_unit_catalog()` + `_unit_state()`，断言 0 异族建筑/单位、本国特色单位与原图 `TechLevel`/`ForbiddenHouses` 及工业工厂等建筑特效均生效；另测 `_check_end()` 在无建造厂开局不误判失败，以及基地展开态写档冷读后仍保持正确阵营且中立设施保留 `capturable=true`。
+3. **片头自然完播无 GC 死锁与脚本驻军/opcode 实跑**：CG 回归必须走 `_video_finished()` 自然完播路径（不能只调 `finish()`），断言世界解除暂停、`media_stage == 0` 且无缝进入简报/交控，同时校验全片多处关键时间点中文字幕非空（有头时校验实时渲染）；所有新增脚本 opcode 与驻军动作必须在无头测试中真实推进执行，严禁只静态检查代码。

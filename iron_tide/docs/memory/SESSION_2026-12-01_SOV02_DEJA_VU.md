@@ -43,6 +43,15 @@
      - **80+ 座 `site_types` 建筑深度与归属补齐**：`deja_vu.gd` 放置 `CALAB`/`CAFARM01`/`CAMISC01/02`/`CAGEFGL`/`CAEUR*` 等建筑时补设 `enemy_root` 父节点、`DepthLayers.entity_z(...)` 深度排序及 `invalidate_building_membership()`。
      - **8 类零售 AI 脚本 opcode 补齐**：`deja_vu_ai.gd` 实装 `op 8`（载具卸兵）、`op 14/34`（扩展 `ENGINEER/GGI/GHOST → FV/BFRT` 载员）、`op 21`（区域警戒）、`op 46/47`（定向突袭/移往玩家建筑）、`op 53/54`（集结）、`op 56/58`（回防己方关键建筑），覆盖 41 条 AI 规则与零售脚本小队。
      - **旧存档自动幂等迁移**：`battle_snapshot.gd` + `deja_vu.gd:_recover_after_load()` 读档自动补齐老存档中围墙/沙袋闭合与可拆标记、德军前哨与主目标 `reed_watch`、移交前超时空仪静默及释放残留玩家单位脚本抢控/固守。
+  7. **语音堆在一起根治（2026-12-02 真机反馈）**：
+     - **查实三重叠加根因**：
+       1. `BattleClock.NORMAL_SCALE = 2.0`（1× 默认速度下 `Engine.time_scale = 2.0`，1.5× 下为 `3.0`），而 `deja_vu.gd` 简报 `overrides` 按 21.5 规则秒硬压（1× 真实墙钟仅 **10.75 秒**），把总长 **30.76 秒** 的 5 条索菲亚/联机语音全部提前撞车触发（且 `xs2so03` 长 10.61s 在原 `7.5→14.0` 仅留 6.5 规则秒）。
+       2. `_play_voice` 使用 `prev.queue_free()` 后立即 `p.name = "DejaVuVoice"; world.add_child(p)`，旧节点当帧尚未移除导致 Godot 将新播放器自动改名为 `@AudioStreamPlayer@*`，下一条语音到来时 `get_node_or_null("DejaVuVoice")` 返回 `null`，旧播放器不被停止从而多条索菲亚语音同时叠加发声。
+       3. `deja_vu` 语音未接入 `Ra2Sfx.CAMPAIGN_VOICE_GROUPS` 互斥，播放任务语音时未暂停普通 EVA 与 CG 音频通道；同时简报 `op 11` 目标文案塞入 `FieldRadio` 8 秒字幕队列，与语音台词相互积压错拍。
+     - **实际修改入口**：
+       - `scripts/core/ra2_sfx.gd`：将 `&"deja_vu_voice"` 加入 `CAMPAIGN_VOICE_GROUPS`，使索菲亚任务语音与全局 EVA 自动互斥排队并受片头 CG 音频暂停保护。
+       - `scripts/world/deja_vu.gd`：新增唯一单通道 FIFO 队列节点 `DejaVuVoiceController`（固定复用唯一 `AudioStreamPlayer`，物理上绝不产生第二个叠音节点；同键防重、播完顺延、在开口瞬间同步刷新电台字幕；`skip_briefing` 立即 `clear_all()` 停音清队并清理简报电台残留）；简报阶段 `Driver` 改按 `BattleClock.control_delta(delta)` 真实墙钟推进，`overrides` 校准为 `0.4 / 2.6 / 4.8 / 7.0 / 18.1 / 25.3 / +6.0`（共 **31.3 墙钟秒**，每句之间自然停顿约 `0.47s–0.51s`，1× / 1.5× / 2× 倍速均不抢跑）；`op 11` 目标提示改走 `Events.emit_message` 不抢占电台字幕队列。
+       - `tests/deja_vu.gd`：`--natural-opening` 扩充至 **29/29**（实测 1× 墙钟间隔 `01→03: 6.5s/6.13s`、`03→04: 11.0s/10.61s`、`04→02: 7.5s/6.69s`、`02→csof120: 6.0s/5.53s`，同帧并发 3 条战斗语音仅 1 个播放器且严格 FIFO 排队与 `Ra2Sfx.campaign_voice_active()` 互斥，1.5× 倍速仍稳定 31.5s 墙钟不抢跑，以及 `skip_briefing` 立即停音清队）；同步复跑 `--cg-replay` **15/15**、`--cold-gap` **5/5**、`--seed-save` **35/35**、`--cold-save` **7/7** 共 **91/91 全通，0 失败**（真实声卡外放实听待确认）。
 - **核心改动文件**：
   - 地图与媒体：`data/maps/yr_sov02smd.json`、`data/maps/ore/yr_sov02smd.json`、`assets/maps/yr/yr_sov02smd_{terrain,preview}.png`、`assets/maps/yr/sov02/*`（16 类雪地树 + 19 种含 2× 细节页雪地建筑/旗帜图集）、`assets/ra2/sov02/S02_F00E.ogv`、`assets/ui/cg_gallery/S02_F00E.webp`、`assets/ra2/sfx/sov02/*.wav`（10 条 PCM16 WAV）、`data/ra2/sov02_{field,scenery,script,ai,media}.json`、`data/maps/campaign_base_nodes.json`。
   - 运行时：`scripts/world/deja_vu.gd`、`scripts/world/deja_vu_ai.gd`、`scripts/world/allied_retail_script.gd`、`scripts/world/battle.gd`、`scripts/buildings/building.gd`、`scripts/world/native_maps.gd`、`scripts/world/campaign_house_economy.gd`、`scripts/world/american_paradrop.gd`、`scripts/core/ra2_art.gd`、`scripts/core/house_color.gd`、`scripts/autoload/game_data.gd`、`scripts/save/battle_saves.gd`、`scripts/ui/{hud,minimap,campaign_objective_marks,campaign_cg_catalog,hollywood_film,hollywood_subtitles}.gd`、`scripts/units/{unit_logistics,soviet_advanced}.gd`。
@@ -52,7 +61,7 @@
 - 静态地形检查：`check_native_terrain.py` 扫描 `yr_sov02smd` 1,326 格（400 采样点/格）→ `review []`、`regression []`。
 - 全仓斜坡审计：`tests/all_map_slope_audit.tscn` → `maps=51 native=40 failures=0`（`yr_sov02smd slopes=3811 ok=true`）。
 - 苏军 02 专项无头回归 `tests/deja_vu.tscn` 全套 10 组全部 0 失败、exit 0：
-  - `--base-audit`（`_check_end` 防误判、`roster_faction == "soviet"`、`Russians` 国家锁定、展开 `NACNST` 后建筑/防御侧栏 0 盟军/0 尤里项与 8 项禁建屏蔽、超时空仪 600s 10 分钟充能、幻影雪地松树 `TREE25..28` 伪装、31 类引用单位完整注册、全部建筑非零 `z_index`、`op 1,79` 敌军大兵真实入驻爱因斯坦谷仓 `CAFARM01` 并同步 `BadGuy2` 房名、工业工厂 `NAINDP` 犀牛坦克 `900→675` 75 折、46 油桶拾取并打爆实测 AoE 炸死邻近敌军、新增 8 类脚本 opcode 零报错执行、写档 `slot3` 冷读后仍零盟军项且中立矿厂保留 `capturable=true`）：**34/34 通过，exit 0**。
+  - `--base-audit`（`_check_end` 防误判、`roster_faction == "soviet"`、`Russians` 国家锁定、展开 `NACNST` 并补齐 `NAHAND`/`NAREFN`/`NAWEAP`/`NARADR`/`NADEPT`/`NATECH`/`NAINDP` 全套科技树后建筑/防御/步兵/载具/空军/海军全 6 页签 0 盟军/0 尤里项且完整包含苏俄全线单位含 `SOV_DOG`/`TTNK`/`APOC`/`SMCV`/`ZEP` 与 8 项建筑+7 项单位禁建/禁训屏蔽、超时空仪 600s 10 分钟充能、幻影雪地松树 `TREE25..28` 伪装、31 类引用单位完整注册、全部建筑非零 `z_index`、`op 1,79` 敌军大兵真实入驻爱因斯坦谷仓 `CAFARM01` 并同步 `BadGuy2` 房名、工业工厂 `NAINDP` 犀牛坦克 `900→675` 75 折、46 油桶拾取并打爆实测 AoE 炸死邻近敌军、新增 8 类脚本 opcode 零报错执行、写档 `slot3` 冷读后仍零盟军项且中立矿厂保留 `capturable=true`）：**46/46 通过，exit 0**。
   - `--attack-buildings`（`S02_F00E` 11 处时间轴字幕、苏军侧栏、0 脚本抢控/0 固守、超时空仪未移交静默、超过 10 秒迷雾刷新后 3 座德军前哨全部 9 座建筑仍实时可见、渲染帧下 `GAPILE`/`GAPILL`/`GASAND`/`GAWALL` 拾取命中、4 辆犀牛坦克真实右键集火摧毁德军机枪碉堡 `hp=0/400` 与兵营 `hp=0/500`）：**17/17 通过，exit 0**。
   - `--cg-replay`（片头播跳、自然结束无死锁、中文字幕、解锁与 `01→02→07` 排序、封面 WebP、55.2s 回看与间隙写档 `slot2`）：**15/15 通过，exit 0**。
   - `--cold-gap`（独立进程冷读片头→导览间隙 `slot2` 不重播片头并恢复跳过按钮与 54 先遣单位）：**5/5 通过，exit 0**。
@@ -70,3 +79,7 @@
 
 - **开场节奏压缩**：自然开场对零售 `_Briefing` 等待定时器做了紧凑覆盖（21.5s 覆盖全部 6 镜、4 段真实索菲亚语音与跳过按钮），避免在无旁白期间干等 67 秒。
 - **待验范围**：真实声卡外放语音/CG 音量平衡、玩家全程手动三难度自然通关节奏、以及打包发行构建尚未执行。
+
+## 6. 复盘沉淀进入 `yr-campaign-porting` 技能
+
+本次苏军 02 关移植暴露并根治的 10 类典型缺失已全部沉淀写入项目技能文档（`docs/skills/yr-campaign-porting/SKILL.md` 及 `references/full-checklist.md`、`references/headless-evidence.md`、`references/workflow.md`）：全仓 7 类共享战役引擎钩子对照表（含 `roster_faction`/`_check_end`/分房工厂前置/`fog_building_memory`/`civilian_orders`/`yuri_support`/`battle_snapshot`/`allied_abilities`）、零售 `.map` 非几何覆写段开工必导、简报揭示建筑防迷雾残影 `reed_watch` 与 `fog._reveal <= 5s` 上限、玩家先遣释控与禁设 `hold_position`、覆层围墙双属性、自定义 `site_types` 建筑深度与禁驻军、全图脚本 opcode 与航点真实对象实测、片头 CG 防 GC 回调死锁与 `silencedetect` 字幕同批交付、以及真实鼠标拾取实打摧毁 + 展开基地全 6 页签零异族无头审计范式。

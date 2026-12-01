@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "hero_contracts": [
+    {
+      "id": "tungsten_contract",
+      "hero_id": "TNKD",
+      "name": "钨锋「零度校准」契约",
+      "cards": [
+        "ap_tungsten_lance",
+        "ps_tungsten_gauge"
+      ]
+    },
+    {
+      "id": "sparkcore_contract",
+      "hero_id": "TERROR",
+      "name": "燃芯「最后三秒」契约",
+      "cards": [
+        "ap_sparkcore_breach",
+        "ps_sparkcore_reserve"
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "id": "ap_tungsten_lance",
+      "name": "贯穿钨箭",
+      "type": "active",
+      "rarity": "ultimate",
+      "allowed_units": [
+        "TNKD"
+      ],
+      "scope_icon": "vehicle",
+      "scope_note": "英雄钨锋专属",
+      "unlock": "contract",
+      "hero_only": true,
+      "expansion": true,
+      "hero_expansion3": true,
+      "effect": "ap_tungsten_lance",
+      "value": 0,
+      "radius": 55,
+      "target": "point",
+      "cooldown_by_rank": [
+        42,
+        38,
+        34,
+        30
+      ],
+      "desc": "瞄准8.5格内敌方目标或方向，原地校准0.65秒后射出超高速次口径电磁钨箭，沿9格直线穿透全部敌方地面目标，造成普通主炮{damage_pct}%穿甲伤害（重甲载具1.25倍、步兵0.45倍、建筑0.65倍），直接叠满3层「钨芯裂口」并粉碎常规护盾。",
+      "values": {
+        "damage": [
+          1.4,
+          1.7,
+          2.0,
+          2.4
+        ]
+      }
+    },
+    {
+      "id": "ps_tungsten_gauge",
+      "name": "冷膛校表",
+      "type": "passive",
+      "rarity": "ultimate",
+      "allowed_units": [
+        "TNKD"
+      ],
+      "scope_icon": "vehicle",
+      "scope_note": "英雄钨锋专属",
+      "unlock": "contract",
+      "hero_only": true,
+      "expansion": true,
+      "hero_expansion3": true,
+      "effect": "ps_tungsten_gauge",
+      "value": 0,
+      "cooldown": 6,
+      "desc": "在稳态狙击下每完成3次有效主炮命中（或脱战6秒自动预装1枚），为下次主炮或「贯穿钨箭」装填精校钨弹：本次伤害+{damage_pct}%，且命中后使「贯穿钨箭」冷却缩短{cd}秒。",
+      "values": {
+        "damage": [
+          0.18,
+          0.25,
+          0.32,
+          0.40
+        ],
+        "cd": [
+          2.0,
+          2.5,
+          3.0,
+          4.0
+        ]
+      }
+    },
+    {
+      "id": "ap_sparkcore_breach",
+      "name": "定向冲爆",
+      "type": "active",
+      "rarity": "ultimate",
+      "allowed_units": [
+        "TERROR"
+      ],
+      "scope_icon": "infantry",
+      "scope_note": "英雄燃芯专属",
+      "unlock": "contract",
+      "hero_only": true,
+      "expansion": true,
+      "hero_expansion3": true,
+      "effect": "ap_sparkcore_breach",
+      "value": 0,
+      "radius": 55,
+      "target": "point",
+      "cooldown_by_rank": [
+        36,
+        32,
+        28,
+        24
+      ],
+      "desc": "选定5.5格内可见敌方目标或地面点，举左臂防爆盾高速冲锋至目标前安放并瞬间引爆超压定向聚能雷，对2.4格内敌方地面目标造成普通主武器{damage_pct}%爆破伤害（对建筑1.35倍），同时本人借反冲稳稳向后跃出2.2格毫发无伤（绝不自杀）。",
+      "values": {
+        "damage": [
+          2.4,
+          2.9,
+          3.4,
+          4.0
+        ]
+      }
+    },
+    {
+      "id": "ps_sparkcore_reserve",
+      "name": "备囊续火",
+      "type": "passive",
+      "rarity": "ultimate",
+      "allowed_units": [
+        "TERROR"
+      ],
+      "scope_icon": "infantry",
+      "scope_note": "英雄燃芯专属",
+      "unlock": "contract",
+      "hero_only": true,
+      "expansion": true,
+      "hero_expansion3": true,
+      "effect": "ps_sparkcore_reserve",
+      "value": 0,
+      "cooldown": 4,
+      "desc": "每引爆4次普通炸药包，或每触发1次「活体自爆脱壳」／「定向冲爆」，自动为下次爆破挂装「余烬副雷」：主爆点0.6秒后追加一次{echo_pct}%二次余震爆破，并令燃芯4秒内移速+25%、攻速+20%。",
+      "values": {
+        "echo": [
+          0.35,
+          0.45,
+          0.55,
+          0.70
+        ]
+      }
+    }
+  ]
+}

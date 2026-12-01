@@ -36,6 +36,8 @@ var _ore_source_mark := PackedInt32Array()
 var _ore_active_indices := PackedInt32Array()
 var _ore_source_mode := ""
 var _ore_source_revision := -1
+var _ore_source_struct_revision := -1
+var _ore_index_by_id: Dictionary = {}
 var _ore_source_fog: Object
 var _ore_source_width := -1
 var _ore_source_map_size := -1.0
@@ -65,6 +67,8 @@ func setup(p_battle) -> void:
 	_ore_signature.clear()
 	_ore_marks.clear()
 	_ore_source_revision = -1
+	_ore_source_struct_revision = -1
+	_ore_index_by_id.clear()
 	_ore_sources_owned = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if not Events.radar_ping.is_connected(_on_radar_ping):
@@ -482,7 +486,7 @@ func _draw() -> void:
 		return
 	draw_set_transform_matrix(projection)
 	draw_colored_polygon(_world_edge, Color(0.09, 0.11, 0.14))
-	if preload("res://scripts/world/native_maps.gd").has(battle.map_layout()) and battle.ground._surface.texture!=null:
+	if NativeMaps.has(battle.map_layout()) and battle.ground._surface.texture!=null:
 		draw_colored_polygon(_world_edge, Color.WHITE, _edge_uv, battle.ground._surface.texture)
 	else:
 		for water in battle.water_rects:
@@ -512,15 +516,9 @@ func _draw() -> void:
 			var center := projection * point
 			var size := Vector2.ONE * maxf(4.0, float(row.radius) * k * 1.6)
 			draw_rect(Rect2(center - size * 0.5, size), (row.radar as Color).darkened(0.45))
-	# 建筑与单位绘制共用友方集合与迷雾快速裁剪
-	var ally_friends := {"ally": true}
-	var teams: Dictionary = BattleRequest.house_teams
-	if not teams.is_empty():
-		var ally_team = teams.get("ally")
-		if ally_team != null:
-			for s_key: String in teams:
-				if teams[s_key] == ally_team:
-					ally_friends[s_key] = true
+	# 建筑与单位绘制共用友方槽位与迷雾快速裁剪
+	var ally_friend_slots: PackedByteArray = BattleRequest.ally_friend_slots()
+	var af_len := ally_friend_slots.size()
 	var use_actor_col: bool = (not BattleRequest.skirmish and BattleRequest.mission_id == "yr_time_shift") or HouseColor.allied_first() or HouseColor.head_games() or HouseColor.allied_finale() or HouseColor.deja_vu()
 	var is_hollywood_mission: bool = not BattleRequest.skirmish and BattleRequest.mission_id == "yr_hollywood"
 	var fog_ref = battle.fog
@@ -528,6 +526,8 @@ func _draw() -> void:
 	var ally_cells: PackedByteArray = fog_ref.visible_cells.ally if use_fog_fast else PackedByteArray()
 	var fog_w: int = fog_ref.width if use_fog_fast else 0
 	var has_buoys: bool = battle.get_tree().has_group(Unit.FactionCards.BUOYS)
+	var no_mirage: bool = Ra3Mirage._source_ids.is_empty()
+	var vis_mask: int = Unit._SF_VISIBLE if AlliedAbilities._dive_cloak_ids.is_empty() else (Unit._SF_VISIBLE | Unit._SF_PROG_V1)
 	var col_neutral := Color(0.65, 0.65, 0.6)
 	var col_b_ally := Color(0.4, 0.7, 1.0)
 	var col_b_enemy := Color(1.0, 0.45, 0.4)
@@ -537,39 +537,47 @@ func _draw() -> void:
 	for entry in battle.buildings:
 		if not is_instance_valid(entry): continue
 		var b: Building = entry
-		if b.is_queued_for_deletion() or b.hp <= 0.0 or b._dead: continue
-		var b_side: String = b.side
-		var is_friendly: bool = ally_friends.has(b_side)
+		if b._dead or b.hp <= 0.0 or b.is_queued_for_deletion(): continue
+		var b_slot := b._side_slot
+		var is_friendly: bool = b_slot < af_len and ally_friend_slots[b_slot] != 0
 		if not is_friendly:
 			if use_fog_fast:
 				var bp := b.global_position
-				if bp.x < 0.0 or bp.y < 0.0 or bp.x >= map or bp.y >= map or ally_cells[int(bp.y / 40.0) * fog_w + int(bp.x / 40.0)] == 0:
-					var bs: Dictionary = b.special
-					if bs.is_empty() or (not bs.has("reed_watch") and not bs.has("contact_reporters")):
+				var cell_vis := bp.x >= 0.0 and bp.y >= 0.0 and bp.x < map and bp.y < map and ally_cells[int(bp.y / 40.0) * fog_w + int(bp.x / 40.0)] != 0
+				var bs: Dictionary = b.special
+				if not cell_vis:
+					if bs.is_empty() or (bs.size() == 1 and (bs.has("brutal_shield") or bs.has("progression_v1"))) or (not bs.has("reed_watch") and not bs.has("contact_reporters")):
 						continue
-			if not battle.actor_visible_to("ally", b): continue
+					if not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", b, null, false, null, ally_cells): continue
+				elif not (no_mirage and (bs.is_empty() or (bs.size() == 1 and bs.has("brutal_shield")))):
+					if not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", b, null, false, null, ally_cells): continue
+			elif not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", b): continue
 		var p2: Vector2 = projection * b.global_position
-		var col := b._col if (use_actor_col or (is_hollywood_mission and b_side == "enemy")) else (col_neutral if b_side == "neutral" else (col_b_ally if is_friendly else col_b_enemy))
+		var col := b._col if (use_actor_col or (is_hollywood_mission and b_slot == BattleRequest.SLOT_ENEMY)) else (col_neutral if b._is_neutral else (col_b_ally if is_friendly else col_b_enemy))
 		var sz: float = maxf(4.0, b.radius * k * 1.6)
 		draw_rect(Rect2(p2 - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), col)
 	# 单位
 	for entry in battle.units:
 		if not is_instance_valid(entry): continue
 		var u: Unit = entry
-		if u.is_queued_for_deletion() or u.hp <= 0.0 or u._dead or u.embarked_in != null: continue
-		var u_side: String = u.side
-		var is_friendly: bool = ally_friends.has(u_side)
+		if u._dead or u.hp <= 0.0 or u.embarked_in != null or u.is_queued_for_deletion(): continue
+		var u_slot := u._side_slot
+		var is_friendly: bool = u_slot < af_len and ally_friend_slots[u_slot] != 0
 		if not is_friendly:
 			if use_fog_fast:
 				var up := u.global_position
-				if up.x < 0.0 or up.y < 0.0 or up.x >= map or up.y >= map or ally_cells[int(up.y / 40.0) * fog_w + int(up.x / 40.0)] == 0:
-					if not has_buoys or not u.is_naval:
-						var us: Dictionary = u.special
-						if us.is_empty() or (not us.has("reed_watch") and not us.has("contact_reporters")):
-							continue
-			if not battle.actor_visible_to("ally", u): continue
+				var cell_vis := up.x >= 0.0 and up.y >= 0.0 and up.x < map and up.y < map and ally_cells[int(up.y / 40.0) * fog_w + int(up.x / 40.0)] != 0
+				var us: Dictionary = u.special
+				var u_sync := us.is_empty() or u._special_keys_snap.size() == us.size()
+				if not cell_vis:
+					if (not has_buoys or not u.is_naval) and (us.is_empty() or (u_sync and (u._special_flags & Unit._SF_VISIBLE) == 0) or (not u_sync and not us.has("reed_watch") and not us.has("contact_reporters"))):
+						continue
+					if not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", u, null, false, null, ally_cells): continue
+				elif not (no_mirage and not u._is_underwater_type and (us.is_empty() or (u_sync and (u._special_flags & vis_mask) == 0))):
+					if not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", u, null, false, null, ally_cells): continue
+			elif not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", u): continue
 		var p3: Vector2 = projection * u.global_position
-		var col2 := u._col if (use_actor_col or (is_hollywood_mission and u_side == "enemy") or HouseColor.expedition_reinforcement(u, u_side)) else (col_u_ally if is_friendly else col_u_enemy)
+		var col2 := u._col if (use_actor_col or (is_hollywood_mission and u_slot == BattleRequest.SLOT_ENEMY) or HouseColor.expedition_reinforcement(u, u.side)) else (col_u_ally if is_friendly else col_u_enemy)
 		draw_circle(p3, 1.8, col2)
 	# 雷达事件闪烁（B3）：受袭红环 / 建成黄环，随时间扩散淡出
 	for pg in _pings:
@@ -708,11 +716,27 @@ func _refresh_ore_marks(projection: Transform2D) -> void:
 func _refresh_ore_sources(fog) -> bool:
 	var width: int = fog.width if fog != null else -1
 	var transform := battle.global_transform
-	if _ore_sources_owned and _ore_source_revision == battle.radar_ore_revision \
-			and _ore_source_fog == fog and _ore_source_width == width and _ore_source_transform == transform \
+	if _ore_sources_owned and _ore_source_fog == fog and _ore_source_width == width and _ore_source_transform == transform \
 			and _ore_source_map_size == battle.map_size and _ore_source_mode == BattleRequest.rules_mode \
 			and battle.get_tree().get_node_count_in_group("resource_nodes") == _ore_sources.size():
-		return false
+		if _ore_source_revision == battle.radar_ore_revision:
+			return false
+		if _ore_source_struct_revision == battle.radar_ore_struct_revision and not battle.radar_ore_dirty_nodes.is_empty():
+			var all_ok := true
+			for raw in battle.radar_ore_dirty_nodes:
+				if not is_instance_valid(raw):
+					all_ok = false
+					break
+				var rn: ResourceNode = raw
+				var idx: int = int(_ore_index_by_id.get(rn.get_instance_id(), -1))
+				if idx < 0:
+					all_ok = false
+					break
+				_ore_source_empty[idx] = int(rn.is_empty())
+			if all_ok:
+				battle.radar_ore_dirty_nodes.clear()
+				_ore_source_revision = battle.radar_ore_revision
+				return false
 	var nodes := battle.get_tree().get_nodes_in_group("resource_nodes")
 	if _ore_sources_owned and nodes == _ore_sources and _ore_source_revision == battle.radar_ore_revision \
 			and _ore_source_fog == fog and _ore_source_width == width and _ore_source_transform == transform and _ore_source_map_size == battle.map_size and _ore_source_mode == BattleRequest.rules_mode:
@@ -721,6 +745,7 @@ func _refresh_ore_sources(fog) -> bool:
 	_ore_source_points.resize(nodes.size())
 	_ore_source_cells.resize(nodes.size())
 	_ore_source_empty.resize(nodes.size())
+	_ore_index_by_id.clear()
 	_ore_sources_owned = true
 	for i in nodes.size():
 		var node: ResourceNode = nodes[i]
@@ -728,10 +753,13 @@ func _refresh_ore_sources(fog) -> bool:
 		_ore_source_points[i] = point
 		_ore_source_cells[i] = fog._index(point) if fog != null else -1
 		_ore_source_empty[i] = int(node.is_empty())
+		_ore_index_by_id[node.get_instance_id()] = i
 		# Only direct battle children publish relocation/depletion revisions.
 		# Foreign group members retain the original live-position behavior.
 		_ore_sources_owned = _ore_sources_owned and node.get_parent() == battle
+	battle.radar_ore_dirty_nodes.clear()
 	_ore_source_revision = battle.radar_ore_revision
+	_ore_source_struct_revision = battle.radar_ore_struct_revision
 	_ore_source_fog = fog
 	_ore_source_width = width
 	_ore_source_map_size = battle.map_size

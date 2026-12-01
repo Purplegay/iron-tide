@@ -52,10 +52,12 @@ func _ready() -> void:
 func show_hero(id:String) -> void:
 	if hero_id==id:return
 	hero_id=id
-	stage.custom_minimum_size.y=184 if id=="TTNK" else 148
+	stage.custom_minimum_size.y=184 if id in ["TTNK","TNKD","TERROR"] else 148
 	stage.material=preload("res://scripts/units/leizhu_art.gd").preview_material() if id=="TTNK" else null
 	if id=="ORCA":stage.material=preload("res://scripts/units/peregrine_art.gd").preview_material()
-	stage.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if id in ["TTNK","ORCA"] else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+	if id=="TNKD":stage.material=preload("res://scripts/units/tungsten_art.gd").preview_material()
+	if id=="TERROR":stage.material=preload("res://scripts/units/sparkcore_art.gd").preview_material()
+	stage.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if id in ["TTNK","ORCA","TNKD","TERROR"] else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 	var tank:=id in Unit.TankHero.IDS
 	talent.set_item_text(0,"战术中枢" if tank else "随行护卫")
 	talent.set_item_text(1,"重装生存" if tank else "战场生存")
@@ -69,12 +71,16 @@ func show_hero(id:String) -> void:
 		for i in 2:talent.set_item_text(i,preload("res://scripts/units/peregrine.gd").TITLES[i])
 	if id=="TTNK":
 		for i in 2:talent.set_item_text(i,preload("res://scripts/units/leizhu.gd").TITLES[i])
+	if id=="TNKD":
+		for i in 2:talent.set_item_text(i,preload("res://scripts/units/tungsten_hero.gd").TITLES[i])
+	if id=="TERROR":
+		for i in 2:talent.set_item_text(i,preload("res://scripts/units/sparkcore_hero.gd").TITLES[i])
 	_select_talent()
 
 func _select_talent() -> void:
 	var escorts:=talent.selected==0
 	var count:=Academy.ESCORT_RANKS.size() if escorts else Academy.SURVIVAL_STAGES.size()
-	if hero_id in Academy.Commandos.IDS or hero_id in Unit.Convoy.IDs:count=6
+	if hero_id in Academy.Commandos.IDS or hero_id in Unit.Convoy.IDs or hero_id in ["TNKD","TERROR"]:count=6
 	if hero_id=="ORCA":count=6 if escorts else preload("res://scripts/units/peregrine_defense.gd").OPEN_RANK+1
 	if hero_id=="TTNK":count=(preload("res://scripts/units/leizhu_command.gd").OPEN_RANK if escorts else preload("res://scripts/units/leizhu.gd").OPEN_RANK)+1
 	if hero_id in Academy.Stars.IDS:count=3
@@ -101,6 +107,14 @@ func refresh_caption() -> void:
 		refresh_preview();return
 	if hero_id=="TTNK":
 		caption.text="Lv.%d　%s 此前各级效果同时生效。"%[rank,(preload("res://scripts/units/leizhu_command.gd").COMMAND if talent.selected==0 else preload("res://scripts/units/leizhu_defense.gd").DEFENSE)[rank]]
+		refresh_preview();return
+	if hero_id=="TNKD":
+		var H=preload("res://scripts/units/tungsten_hero.gd")
+		caption.text="Lv.%d　%s 此前各级效果同时生效。"%[rank,(H.COMMAND if talent.selected==0 else H.DEFENSE)[rank]]
+		refresh_preview();return
+	if hero_id=="TERROR":
+		var H=preload("res://scripts/units/sparkcore_hero.gd")
+		caption.text="Lv.%d　%s 此前各级效果同时生效。"%[rank,(H.COMMAND if talent.selected==0 else H.DEFENSE)[rank]]
 		refresh_preview();return
 	if hero_id=="ORCA":
 		caption.text="Lv.%d　%s 空中补弹 %d 秒/发；此前各级效果同时生效。"%[rank,preload("res://scripts/units/peregrine_command.gd").COMMAND[rank],8-rank] if talent.selected==0 else "Lv.%d　%s 此前各级效果同时生效。"%[rank,preload("res://scripts/units/peregrine_defense.gd").DEFENSE[rank]]
@@ -193,6 +207,9 @@ func _draw_demo() -> void:
 		preload("res://scripts/ui/leizhu_demo.gd").draw(self,width);return
 	if hero_id=="ORCA":
 		preload("res://scripts/ui/peregrine_demo.gd").draw(self,width)
+		return
+	if hero_id in ["TNKD","TERROR"]:
+		preload("res://scripts/ui/pair6_card_demo.gd").draw_talent(self,width)
 		return
 	if hero_id in Academy.Commandos.IDS:
 		if hero_id=="BORIS" and talent.selected==1 and levels.selected>0:

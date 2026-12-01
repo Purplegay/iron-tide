@@ -26,6 +26,7 @@ var _nodes: Dictionary = {}
 var _hit_images: Dictionary = {}
 var _view := Vector2.INF
 var _observe_meta: Dictionary = {}
+var _empty_bytes := PackedByteArray()
 
 static func engineer_cursor_for(building: Building) -> String:
 	if building.under_construction or building.special.get("expedition_protected", false): return ""
@@ -41,7 +42,7 @@ static func engineer_cursor_for(building: Building) -> String:
 func observe(building: Building) -> void:
 	var point := building.global_position
 	var pose: Array = building.fog_pose()
-	var bid := building.get_instance_id()
+	var bid: int = building._cached_instance_id if building._cached_instance_id != 0 else building.get_instance_id()
 	var mat := building.material
 	var bside: String = building.side
 	var bcol: Color = building._col
@@ -93,15 +94,28 @@ func restore(data: Dictionary) -> void:
 	records = data.duplicate(true)
 
 func publish(fog, observed: Dictionary) -> void:
-	for point: Vector2 in records.keys():
+	var vis_cells: PackedByteArray = fog.visible_cells.get("ally", _empty_bytes)
+	var exp_cells: PackedByteArray = fog.explored_cells.get("ally", _empty_bytes)
+	var has_vis := not vis_cells.is_empty()
+	var has_exp := not exp_cells.is_empty()
+	var w: int = fog.width
+	var map_sz: float = fog.battle.map_size
+	var inv_cell: float = 1.0 / fog.CELL
+	var to_forget: Array[Vector2] = []
+	for point: Vector2 in records:
 		if observed.has(point):
 			_hide(point)
-		elif fog.is_visible_at("ally", point):
-			forget(point)
-		elif fog.is_explored_at("ally", point):
+			continue
+		var in_b := point.x >= 0.0 and point.y >= 0.0 and point.x < map_sz and point.y < map_sz
+		var idx := int(point.y * inv_cell) * w + int(point.x * inv_cell) if in_b else -1
+		if has_vis and idx >= 0 and vis_cells[idx] != 0:
+			to_forget.append(point)
+		elif has_exp and idx >= 0 and exp_cells[idx] != 0:
 			if not _nodes.has(point): _show(fog, point, records[point])
 		else:
-			forget(point)
+			to_forget.append(point)
+	for point in to_forget:
+		forget(point)
 	sync_view()
 
 func _show(fog, point: Vector2, row: Dictionary) -> void:

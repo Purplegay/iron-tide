@@ -80,7 +80,7 @@ func _ready() -> void:
 	_eva_player.bus = "Master"
 	add_child(_eva_player)
 
-const CAMPAIGN_VOICE_GROUPS := [&"allied_first_voice", &"allied_finale_voice"]
+const CAMPAIGN_VOICE_GROUPS := [&"allied_first_voice", &"allied_finale_voice", &"deja_vu_voice"]
 
 func campaign_voice_active() -> bool:
 	if not is_inside_tree(): return false
@@ -115,6 +115,10 @@ func sync_eva_hold() -> void:
 					next_queued = voice
 			if not finale_busy and next_queued != null:
 				next_queued.remove_meta("allied_finale_queued")
+				var on_start: Variant = next_queued.get_meta("allied_finale_on_start", Callable())
+				if on_start is Callable and on_start.is_valid():
+					next_queued.remove_meta("allied_finale_on_start")
+					on_start.call()
 				next_queued.play()
 	var hold_eva := _eva_suppressed()
 	if _eva_player.stream_paused != hold_eva: _eva_player.stream_paused = hold_eva
@@ -226,6 +230,8 @@ func play_eva(event: String, side: String = "allied", min_gap_ms: int = 1200) ->
 		a_eva_misses += 1
 		return false
 	var key := event.to_upper()
+	if key == "EVA_BATTLEFIELDCONTROLONLINE":
+		drop_queued_eva("EVA_EstablishBattlefieldControl")
 	if not GameData.has_ra2_eva(key):
 		a_eva_misses += 1
 		return false
@@ -238,13 +244,19 @@ func play_eva(event: String, side: String = "allied", min_gap_ms: int = 1200) ->
 	var pri := int(EVA_PRI.get(str(spec.get("priority", "NORMAL")).to_upper(), 1))
 	return _queue_eva(key, str(f.get("file", "")), pri, min_gap_ms)
 
-func _queue_eva(key: String, file: String, pri: int, min_gap_ms: int, wait_for_current := false) -> bool:
+func drop_queued_eva(event: String) -> void:
+	var target := event.to_upper()
+	for index in range(_eva_queue.size() - 1, -1, -1):
+		if str(_eva_queue[index].get("event", "")).to_upper() == target:
+			_eva_queue.remove_at(index)
+
+func _queue_eva(key: String, file: String, pri: int, min_gap_ms: int, wait_for_current := false, on_start := Callable()) -> bool:
 	var now := Time.get_ticks_msec()
 	# 同事件 min_gap_ms 内去重（生产循环 / 反复受击等易刷屏）
 	if now - int(_eva_last.get(key, -999999)) < min_gap_ms:
 		return false
 	_eva_last[key] = now
-	var item := {"event": key, "file": file, "pri": pri}
+	var item := {"event": key, "file": file, "pri": pri, "on_start": on_start}
 	# Higher-priority alerts interrupt. Ordinary announcements of equal priority queue in order.
 	if _eva_suppressed() or (_eva_player.playing and (wait_for_current or _eva_cur_pri >= pri)):
 		# Keep simultaneous ordinary lines intelligible and coalesce repeats.
@@ -254,9 +266,9 @@ func _queue_eva(key: String, file: String, pri: int, min_gap_ms: int, wait_for_c
 		_eva_queue.append(item)
 		a_eva_queued += 1
 		return true
-	# Outstanding arrival announcements each represent a distinct landed batch.
+	# Only drop lower-priority queued items; never wipe higher-priority campaign dialogue or arrival notices.
 	for index in range(_eva_queue.size() - 1, -1, -1):
-		if _eva_queue[index].event != REINFORCEMENTS_ARRIVED.to_upper():
+		if int(_eva_queue[index].get("pri", 1)) < pri and _eva_queue[index].event != REINFORCEMENTS_ARRIVED.to_upper():
 			_eva_queue.remove_at(index)
 	_start_eva(item)
 	return true
@@ -269,6 +281,9 @@ func stop_eva() -> void:
 		_eva_player.stream_paused = false
 
 func _start_eva(item: Dictionary) -> void:
+	var on_start: Variant = item.get("on_start", Callable())
+	if on_start is Callable and on_start.is_valid():
+		on_start.call()
 	var s := _stream_eva(str(item.get("file", "")))
 	if s == null:
 		a_eva_misses += 1
@@ -287,15 +302,23 @@ func play_victory_eva(faction: String) -> void:
 	if faction in ["allied", "soviet", "japan"]:
 		_queue_eva("RA3_VICTORY", "victory/" + faction, EVA_PRI.CRITICAL, 0)
 
-func play_hollywood_line(clip: String) -> void:
+func play_hollywood_line(clip: String, on_start := Callable()) -> void:
 	if eva_enabled and clip in ["xa2ev01", "xa2ev02", "xa2ev03", "xa2ev04", "xa2ev05", "xa2ev06", "xa2yu01", "xa2gg01", "xa2ar01", "xa2sl01", "cevau71", "cevau54", "cevau92", "cevau93", "xs3yu05"]:
-		_queue_eva(clip, "hollywood/" + clip, 4, 0, true)
+		_queue_eva(clip, "hollywood/" + clip, 4, 0, true, on_start)
+	elif on_start.is_valid():
+		on_start.call()
 
-func play_time_shift_line(clip:String) -> bool:
-	return eva_enabled and _queue_eva(clip,"time_shift/"+clip,4,0)
+func play_time_shift_line(clip:String, on_start := Callable()) -> bool:
+	if not eva_enabled:
+		if on_start.is_valid(): on_start.call()
+		return false
+	return _queue_eva(clip, "time_shift/" + clip, 4, 0, true, on_start)
 
-func play_head_games_line(clip: String) -> bool:
-	return eva_enabled and _queue_eva(clip,"head_games/"+clip,4,0)
+func play_head_games_line(clip: String, on_start := Callable()) -> bool:
+	if not eva_enabled:
+		if on_start.is_valid(): on_start.call()
+		return false
+	return _queue_eva(clip, "head_games/" + clip, 4, 0, true, on_start)
 
 func _stream_eva(file_name: String) -> AudioStreamWAV:
 	if file_name == "":

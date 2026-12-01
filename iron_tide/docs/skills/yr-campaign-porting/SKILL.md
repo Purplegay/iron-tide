@@ -20,6 +20,8 @@ description: 在 Iron Tide 中快速接入、续作、排查或验收《红色�
 | 跨场景恢复原对象并执行延迟动作 | [无头取证](references/headless-evidence.md) 的「跨场景对象和延迟动作」 |
 | 迁移地图、桥坡、预置对象或换时代 | [完整检查表](references/full-checklist.md) 的地图、覆层、预置建筑与换场；另读项目 `YR_SLOPE_PORTING.md`、`BRIDGE_PORTING.md`、`TERRAIN_PORT_GATE.md` |
 | 核查或修复阵营色（房色）、空降/建造动画重映射 | [完整检查表](references/full-checklist.md) 的「阵营色（房色）全链路硬门槛」与 [无头取证](references/headless-evidence.md) 的「全关房色无头审计」 |
+| 新关接入全仓共享引擎钩子、原图覆写段、围墙与自定义建筑 | [完整检查表](references/full-checklist.md) 的「全仓共享战役钩子对照表」「原图覆写段、迷雾残影与先遣释控」「覆层围墙、自定义建筑与脚本 opcode」 |
+| 排查不能攻击建筑、简报锁控/抢控、侧栏混入异族单位 | [无头取证](references/headless-evidence.md) 的「真实交互、全 6 页签与迷雾残影审计」 |
 | 分支卡住、存档、结算或 CG | [执行流程与双表模板](references/workflow.md) 的「验收」；再查[完整检查表](references/full-checklist.md) 对应门槛 |
 | 批跑逐 ID AI，或复测超时项 | [无头取证](references/headless-evidence.md)，先辨路点、择敌和设施，不盲目倍速复跑 |
 
@@ -35,7 +37,9 @@ description: 在 Iron Tide 中快速接入、续作、排查或验收《红色�
 ## 3. 不得因提速跳过
 
 - 在正式菜单、Battle/HUD、真实生产和存档入口取证；覆盖胜利、普通及专属失败、结算与返回。关键断点成对 `seed/cold`，检查未执行动作不漏、已执行动作不重发。只看退出码或只 `load()` 不算通过。
-- 开场交控单独验收：从正式菜单出击，在正常帧循环分别走简报自然结束与主动跳过，记录每段影片、续音、交控和第一条命令的墙钟时间。手动步进、倍速或强行回调只能作专项证据。锁控期间必须有可见的画面、字幕或明确进度与跳过路径；查完播/落地门槛后是否又叠加原图计时，避免无提示长等。见[无头取证](references/headless-evidence.md)。
+- 开场交控单独验收：从正式菜单出击，在正常帧循环分别走简报自然结束与主动跳过，记录每段影片、续音、交控和第一条命令的墙钟时间。手动步进、倍速或强行回调只能作专项证据。锁控期间必须有可见的画面、字幕或明确进度与跳过路径；查完播/落地门槛后是否又叠加原图计时，避免无提示长等。所有简报导览与语音间隔计时必须通过 `BattleClock.media_delta(delta)` 按 1:1 真实墙钟推进（严禁直接消费受 `Engine.time_scale` / `NORMAL_SCALE` 缩放的仿真 `delta`），任务语音必须走单通道唯一播放器或 `Ra2Sfx` FIFO 队列并纳入 `CAMPAIGN_VOICE_GROUPS` 互斥，电台字幕须在音频开口瞬间经 `show_voice_transmission` 同步显示，确保未来任意基准速度与 `0.25×~3.0×` 动态变速下均零叠音、零抢跑、零字幕积压。见[无头取证](references/headless-evidence.md)。
 - 地图桥坡、覆层、碰撞和建筑不能凭画面或格表互相替代；按项目专题逐格、逐桥验。新增/重烘单位建筑同批验高光和玩家中文。新增或换源 CG 同批登记原片节选，分别验战场播放和收藏回看。
 - 阵营色（房色）必须做全链路验：核对原图全部房及别名、`neutral` 中立灰兜底、可重映射贴图（含 `*MK` 建造动画与 `PARACH` 等附属层）16..31 基准蓝及 2× 细节页，以及所有写房号后刷色与 6 类派生路径（空降、逃兵、基地车展开、民房驻军进出、舰载机/导弹、覆盖围墙）。见[完整检查表](references/full-checklist.md)。
+- 全仓共享引擎钩子与全 6 页签生产链必须同批核对：新关除专属脚本外须逐项挂接 `battle.gd`（`roster_faction`、`_countries`、`_check_end`）、`building.gd`（分房工厂前置、超武充能/静默）、`fog_building_memory.gd`、`civilian_orders.gd`、`yuri_support.gd`、`battle_snapshot.gd`/`battle_screen.gd` 与 `allied_abilities.gd`；展开建造厂并补全科技树后核对全部 6 个生产页签（建筑/防御/步兵/载具/空军/海军）零异族混入且原图禁建/禁训生效。
+- 真实交互与防迷雾残影不可用 `receive_hit(99999)` 代替：对简报揭示的敌方建筑使用引擎原生 `reed_watch`，严控临时 `_reveal` 时长不超 `MAX_HELD_SIGHT_SECONDS`；交控时立刻释放玩家先遣脚本并禁设 `hold_position`；无头（补渲染帧态 + 迷雾过期重建）与有头均须用真实鼠标拾取 + 右键集火摧毁目标建筑，并验覆层围墙可拆与油桶引爆。
 - 开窗口或截图先取得同意。用户跳过自然通关或有头实景时，按要求停止并记录未验，不宣称零售整关等价或已发行。阶段证据和完整签发标准见 [完整检查表](references/full-checklist.md)。

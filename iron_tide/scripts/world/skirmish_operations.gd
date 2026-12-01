@@ -10,19 +10,22 @@ static func targets(ai) -> Array:
 	var result := []
 	var teams: Dictionary = BattleRequest.house_teams
 	if world is Battle and not teams.is_empty():
+		var w: Battle = world
+		var obs_slot := BattleRequest.slot_for_side(owner)
+		var vis_cells: PackedByteArray = w.fog.visible_cells.get(owner, w._empty_bytes) if w.fog != null else w._empty_bytes
 		var hostile_sides: Array[String] = []
 		for side_name: String in teams:
 			if not BattleRequest.friendly(side_name, owner):
 				hostile_sides.append(side_name)
 		for side_name: String in hostile_sides:
-			for u in world._units_for_side(side_name):
+			for u in w._units_for_side(side_name):
 				if not is_instance_valid(u) or u._dead or u.hp <= 0.0 or u.is_queued_for_deletion() or u.side != side_name: continue
-				if world.actor_visible_to(owner, u):
+				if w.actor_visible_to_slot(obs_slot, owner, u, null, false, null, vis_cells):
 					result.append(u)
 		for side_name: String in hostile_sides:
-			for b in world._buildings_for_side(side_name):
+			for b in w._buildings_for_side(side_name):
 				if not is_instance_valid(b) or b.is_wall_type or b._dead or b.hp <= 0.0 or b.is_queued_for_deletion() or b.side != side_name: continue
-				if world.actor_visible_to(owner, b):
+				if w.actor_visible_to_slot(obs_slot, owner, b, null, false, null, vis_cells):
 					result.append(b)
 	else:
 		for u in world.units:
@@ -319,7 +322,7 @@ static func naval_orders(ai, ship, visible: Array) -> void:
 static func naval_counterfire(ai, ship) -> bool:
 	if ship._return_timer <= 0.0 or ship.fire_stance == "none" or ship.weapon.is_empty() or ship.repairing or ship.embarked_in != null:
 		return false
-	if ship._stun_timer > 0.0 or ship.special.has("repair_exit_point") or AlliedAbilities.frozen(ship):
+	if ship._stun_timer > 0.0 or ship.special.has("repair_exit_point") or (not AlliedAbilities._frozen_candidates.is_empty() and AlliedAbilities.frozen(ship)):
 		return false
 	var attacker = ship.special.get("retaliation_target")
 	if not ai.battle.actor_alive(attacker) or attacker.side == ship.side or not ship.attack_domain_valid(attacker):

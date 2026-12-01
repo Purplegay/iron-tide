@@ -12,8 +12,15 @@ static func dialogue(world,event:String) -> void:
 	if file.is_empty():return
 	var speaker:="鲍里斯" if file.begins_with("xs1bo") else "战场指挥系统" if file.begins_with("csof0") or file=="csof120" or file=="csof124" or file=="csof125" else "索菲亚"
 	var text:String=LINES.get(file,"")
-	if not text.is_empty():world.hud.show_field_transmission(speaker,text,"")
-	Ra2Sfx.play_time_shift_line(file)
+	var show_sub := Callable()
+	if not text.is_empty():
+		show_sub = func():
+			if is_instance_valid(world) and world.hud != null:
+				if world.hud.has_method("show_voice_transmission"):
+					world.hud.show_voice_transmission(speaker, text, "")
+				else:
+					world.hud.show_field_transmission(speaker, text, "")
+	Ra2Sfx.play_time_shift_line(file, show_sub)
 
 static func once(world,event:String) -> void:
 	var s:Dictionary=world.allied_state.time_shift

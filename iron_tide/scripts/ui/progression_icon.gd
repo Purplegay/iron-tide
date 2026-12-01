@@ -77,6 +77,8 @@ const HERO_GLYPHS := {
 	"yinpian_contract":"crew_list","laocheng_contract":"ore_press","ap_convoy_crew":"crew_list","ps_convoy_mirror":"mirror_turrets","ap_convoy_press":"ore_press","ps_convoy_heat":"heat_gauge",
 	"peregrine_contract":"air", "ap_peregrine_hunt":"falcon_missiles", "ps_peregrine_rearm":"air_rearm",
 	"leizhu_contract":"copper_coil", "ap_leizhu_court":"tri_pole_court", "ps_leizhu_charge":"charge_dispatch",
+	"tungsten_contract":"heavy", "ap_tungsten_lance":"attack", "ps_tungsten_gauge":"focus",
+	"sparkcore_contract":"explosive", "ap_sparkcore_breach":"explosive", "ps_sparkcore_reserve":"speed",
 	"watch_contract":"escort", "ap_watch_posts":"defense", "ps_watch_succession":"rank",
 	"north_contract":"focus", "ap_north_twin":"split", "ps_north_echo":"reload",
 	"spine_contract":"heavy", "ap_spine_crown":"guard", "ps_spine_scrap":"build",

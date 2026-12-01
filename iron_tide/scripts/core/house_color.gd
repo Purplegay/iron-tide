@@ -444,6 +444,8 @@ static func apply_to(node: CanvasItem, side: String, faction_hex: String) -> Col
 			preload("res://scripts/units/convoy_art.gd").configure(node,col)
 		elif preload("res://scripts/units/peregrine_art.gd").handles(node):
 			preload("res://scripts/units/peregrine_art.gd").configure(node,col)
+		elif preload("res://scripts/units/tungsten_art.gd").handles(node):
+			preload("res://scripts/units/tungsten_art.gd").configure(node,col)
 		else:
 			preload("res://scripts/units/leizhu_art.gd").configure(node,col)
 	return col

@@ -2,7 +2,7 @@ extends RefCounted
 const P=preload("res://scripts/rules/progression_parameters.gd")
 ## Permanent progression is written through MetaProgress's atomic profile replacement.
 const LEGACY_HEROES := {"E1":"守望者", "E2":"炉火", "MTNK":"北辰", "HTNK":"铁脊"}
-const HEROES := {"E1":"守望者", "E2":"炉火", "MTNK":"北辰", "HTNK":"铁脊", "TANY":"谭雅", "BORIS":"鲍里斯", "ORCA":"游隼", "TTNK":"雷铸", "FV":"引片", "HARV":"老秤", "CLNT":"克林特", "ARND":"阿诺", "STLN":"史泰龙"}
+const HEROES := {"E1":"守望者", "E2":"炉火", "MTNK":"北辰", "HTNK":"铁脊", "TANY":"谭雅", "BORIS":"鲍里斯", "ORCA":"游隼", "TTNK":"雷铸", "FV":"引片", "HARV":"老秤", "TNKD":"钨锋", "TERROR":"燃芯", "CLNT":"克林特", "ARND":"阿诺", "STLN":"史泰龙"}
 const Stars = preload("res://scripts/rules/hollywood_heroes.gd")
 const Commandos = preload("res://scripts/units/expansion_2_commandos.gd")
 const HERO_REQUIREMENT := 50
@@ -23,15 +23,28 @@ static var SURVIVAL_STAGES:Array:
 
 static func hero_requirement(id:String) -> int:
 	if id in Stars.IDS or id in ["FV","HARV"]:return 1
-	if id in ["ORCA","TTNK"]:return 5
+	if id in ["ORCA","TTNK","TNKD","TERROR"]:return 5
 	if id in Commandos.IDS:return 5
 	return 20 if id in ["MTNK","HTNK"] else HERO_REQUIREMENT
 
 static func legacy_bonuses(unit) -> bool:
 	return unit.special.get("academy_hero","") in LEGACY_HEROES
 
+static func pair6_alt_count(meta, id: String) -> int:
+	if id == "TNKD":
+		return int(meta.academy.get("hero_builds", {}).get("_ally_veh", 0))
+	if id == "TERROR":
+		return int(meta.academy.get("hero_builds", {}).get("_sov_inf", 0))
+	return 0
+
+static func pair6_alt_goal(id: String) -> int:
+	return 20 if id == "TNKD" else (30 if id == "TERROR" else 0)
+
 static func hero_build_count(meta,id:String) -> int:
-	return int(meta.academy.get("hero_builds",{}).get(id,0))
+	var direct := int(meta.academy.get("hero_builds",{}).get(id,0))
+	if id in ["TNKD","TERROR"] and pair6_alt_count(meta, id) >= pair6_alt_goal(id):
+		return maxi(direct, hero_requirement(id))
+	return direct
 
 const PEREGRINE_PRODUCTS := ["SHAD", "ORCA", "BEAG"]
 
@@ -44,6 +57,8 @@ static func reinforcement_unlocked(id:String,side:String) -> bool:
 
 static func crush_immune(target) -> bool:
 	if target.special.get("academy_hero")=="TANY":return preload("res://scripts/units/tanya_talents.gd").rank(target,true)>=3
+	if target.special.get("academy_hero")=="TNKD":return preload("res://scripts/units/tungsten_hero.gd").crush_immune(target)
+	if target.special.get("academy_hero")=="TERROR":return preload("res://scripts/units/sparkcore_hero.gd").crush_immune(target)
 	if Unit.TankHero.active(target):return Unit.TankHero.rank(target,true)>=3
 	return survival_rank(target)>=2
 
@@ -83,7 +98,7 @@ const DUPLICATES := {"common":1, "rare":2, "epic":5, "legend":12}
 
 static func hero_talent_cost(action:String, rank:int,hero_id:="") -> int:
 	var cap:int=ESCORT_RANKS.size()-1 if action=="escort" else SURVIVAL_STAGES.size()-1 if action=="survival" else 0
-	if hero_id in ["TANY","BORIS","ORCA","FV","HARV"] and action in ["escort","survival"]:cap=5
+	if hero_id in ["TANY","BORIS","ORCA","FV","HARV","TNKD","TERROR"] and action in ["escort","survival"]:cap=5
 	if hero_id=="ORCA" and action=="survival":cap=preload("res://scripts/units/peregrine_defense.gd").OPEN_RANK
 	if hero_id=="TTNK" and action=="escort":cap=preload("res://scripts/units/leizhu_command.gd").OPEN_RANK
 	if hero_id=="TTNK" and action=="survival":cap=preload("res://scripts/units/leizhu.gd").OPEN_RANK
@@ -253,10 +268,18 @@ static func built(meta, world, id: String, unit, factory:Building=null) -> void:
 				var recent: Array = meta.academy.get_or_add("hero_recency", [])
 				recent.erase(hero_id)
 				recent.push_front(hero_id)
+		# Dual-path meta unlock counters for Pair-6 heroes (TNKD: 20 Allied combat vehicles; TERROR: 30 Soviet combat infantry)
+		if is_instance_valid(unit) and unit is Unit and unit.side == "ally" and not Commandos.R.temporary(unit) and BattleRequest.combat_context.get("expedition", {}).is_empty():
+			var totals2: Dictionary = meta.academy.get_or_add("hero_builds", {})
+			var fac := str(unit.data.get("faction", ""))
+			if fac == "allied" and not unit.is_harvester and not unit.is_air_target() and not AlliedAbilities.infantry(unit) and not unit.is_naval and not unit.weapon.is_empty():
+				totals2["_ally_veh"] = int(totals2.get("_ally_veh", 0)) + 1
+			elif fac == "soviet" and AlliedAbilities.infantry(unit) and unit.unit_id != "DOG" and not unit.weapon.is_empty():
+				totals2["_sov_inf"] = int(totals2.get("_sov_inf", 0)) + 1
 		meta.save()
 	if id in Stars.IDS or id in ["FV","HARV"]:
 		return
-	if not HEROES.has(id) or not BattleRequest.extensions_enabled() or id in ["MTNK","HTNK","ORCA","TTNK"]: return
+	if not HEROES.has(id) or not BattleRequest.extensions_enabled() or id in ["MTNK","HTNK","ORCA","TTNK","TNKD","TERROR"]: return
 	promote(meta,world,id,unit,factory)
 
 static func promote(meta,world,id:String,unit,factory:Building=null) -> void:
@@ -277,6 +300,12 @@ static func promote(meta,world,id:String,unit,factory:Building=null) -> void:
 		return
 	if id=="TTNK":
 		preload("res://scripts/units/leizhu.gd").promote(meta,world,unit)
+		return
+	if id=="TNKD":
+		preload("res://scripts/units/tungsten_hero.gd").promote(meta,world,unit)
+		return
+	if id=="TERROR":
+		preload("res://scripts/units/sparkcore_hero.gd").promote(meta,world,unit)
 		return
 	var deployed: Dictionary = world.allied_state.get_or_add("named_heroes", {})
 	if id in Commandos.IDS and expedition.is_empty() and not BattleRequest.combat_context.get("commando_hero_unlocked",{}).get(id,false):return

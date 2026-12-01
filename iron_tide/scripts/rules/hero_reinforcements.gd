@@ -10,6 +10,7 @@ static func produced(world,factory,unit) -> void:
 		unit.special.convoy_paid_product=true
 		if MetaProgress.Academy.reinforcement_unlocked("HARV",unit.side):preload("res://scripts/units/convoy_heroes.gd").promote(unit,world,MetaProgress)
 	preload("res://scripts/rules/leizhu_reinforcements.gd").produced(world,factory,unit)
+	preload("res://scripts/rules/pair6_reinforcements.gd").produced(world,factory,unit)
 	if not P.eligible_owner(world,unit.side):return
 	if unit.special.has("hero_production_counted") or not MetaProgress.Academy.aircraft_product(unit):return
 	unit.special.hero_production_counted=true

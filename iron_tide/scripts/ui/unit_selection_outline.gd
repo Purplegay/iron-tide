@@ -18,10 +18,20 @@ var color := COLOR
 var layers: Array[Layer] = []
 static var _active_actor: CanvasItem = null
 static var _active_outline = null
+static var _active_layers: Array[Layer] = []
+static var _active_used: int = 0
+static var _active_color: Color = COLOR
+static var _active_width: float = SCREEN_WIDTH
+static var _empty_layers: Array[Layer] = []
 static var _active_outline_ids: Dictionary = {}
 static var _iso_pose_angle := NAN
 static var _iso_pose_k := NAN
 static var _iso_pose := Transform2D()
+static var _frame_w_vp: Viewport = null
+static var _frame_w_cx := Vector2.INF
+static var _frame_w_cy := Vector2.INF
+static var _frame_w_pose := Transform2D()
+static var _frame_w_val := 0.0
 
 class Layer extends Node2D:
 	var texture: Texture2D
@@ -42,13 +52,17 @@ static func eligible(actor) -> bool:
 	return actor.has_meta(ATTACK_META) or actor.has_meta(FRIEND_META) or (actor is Unit and actor.selected)
 
 static func clear(actor) -> void:
-	var id: int = actor.get_instance_id()
-	var cached = _active_outline_ids.get(id)
+	var is_u := actor is Unit
+	var is_b := not is_u and actor is Building
+	var id: int = (actor._cached_instance_id if (is_u or is_b) and actor._cached_instance_id != 0 else actor.get_instance_id())
+	var cached = actor._selection_outline if (is_u or is_b) else _active_outline_ids.get(id)
 	_active_outline_ids.erase(id)
 	if is_same(_active_actor, actor):
 		_active_actor = null
 		_active_outline = null
-	if actor is Unit and actor._ra3_model!=null:actor._ra3_model.release_body_mask()
+		_active_layers = _empty_layers
+		_active_used = 0
+	if is_u and actor._ra3_model != null: actor._ra3_model.release_body_mask()
 	var outline = cached if cached is Node and is_instance_valid(cached) else actor.get_node_or_null("SelectionOutline")
 	if outline != null and (outline.visible or outline.recording):
 		outline.recording = false
@@ -61,71 +75,91 @@ static func clear(actor) -> void:
 				child.visible = false
 
 static func begin(actor) -> void:
+	var has_attack: bool = actor.has_meta(ATTACK_META)
+	var has_friend: bool = not has_attack and actor.has_meta(FRIEND_META)
+	begin_known(actor, has_attack, has_friend)
+
+static func begin_known(actor, has_attack: bool, has_friend: bool) -> void:
 	var is_unit := actor is Unit
-	if (not is_unit and not actor is Building) or actor._dead or actor.hp <= 0.0 or not actor.is_visible_in_tree():
+	var is_bldg := not is_unit and actor is Building
+	if (not is_unit and not is_bldg) or actor._dead or actor.hp <= 0.0 or not actor.is_visible_in_tree():
 		clear(actor)
 		return
 	if is_unit and (actor.embarked_in != null or MISSILE_IDS.has(actor.unit_id)):
 		clear(actor)
 		return
-	var has_attack: bool = actor.has_meta(ATTACK_META)
-	var has_friend: bool = not has_attack and actor.has_meta(FRIEND_META)
 	if not has_attack and not has_friend and not (is_unit and actor.selected):
 		clear(actor)
 		return
-	var id: int = actor.get_instance_id()
-	var outline = _active_outline_ids.get(id)
+	var outline = actor._selection_outline
 	if outline == null or not is_instance_valid(outline):
-		outline = actor.get_node_or_null("SelectionOutline")
-		if outline == null:
-			outline = load("res://scripts/ui/unit_selection_outline.gd").new()
-			outline.name = "SelectionOutline"
-			outline.show_behind_parent = true
-			actor.add_child(outline)
-		_active_outline_ids[id] = outline
+		var id: int = actor._cached_instance_id if actor._cached_instance_id != 0 else actor.get_instance_id()
+		outline = _active_outline_ids.get(id)
+		if outline == null or not is_instance_valid(outline):
+			outline = actor.get_node_or_null("SelectionOutline")
+			if outline == null:
+				outline = load("res://scripts/ui/unit_selection_outline.gd").new()
+				outline.name = "SelectionOutline"
+				outline.show_behind_parent = true
+				actor.add_child(outline)
+			_active_outline_ids[id] = outline
+		actor._selection_outline = outline
 	if not outline.visible: outline.visible = true
 	outline.recording = true; outline.used = 0
+	var col: Color
 	if has_attack:
-		outline.color = ATTACK_COLOR
+		col = ATTACK_COLOR
 	elif has_friend:
-		outline.color = OWN_COLOR if actor.side == "ally" else FRIEND_COLOR
+		col = OWN_COLOR if actor._is_ally else FRIEND_COLOR
 	else:
-		outline.color = COLOR
-	var pose: Transform2D
-	if is_unit:
-		pose = actor.body_draw_transform()
-	else:
-		var ang := Iso.eff_angle()
-		if ang != _iso_pose_angle or Iso.K != _iso_pose_k:
-			_iso_pose_angle = ang; _iso_pose_k = Iso.K
-			_iso_pose = Transform2D(ang, Iso.up(), 0.0, Vector2.ZERO)
-		pose = _iso_pose
+		col = COLOR
+	outline.color = col
+	var ang := Iso.eff_angle()
+	if ang != _iso_pose_angle or Iso.K != _iso_pose_k:
+		_iso_pose_angle = ang; _iso_pose_k = Iso.K
+		_iso_pose = Transform2D(ang, Iso.up(), 0.0, Vector2.ZERO)
+	var pose: Transform2D = actor.body_draw_transform() if is_unit else _iso_pose
 	if outline.transform != pose: outline.transform = pose
-	var transform: Transform2D = actor.get_global_transform_with_canvas() * pose
-	outline.width = SCREEN_WIDTH / maxf(0.1, transform.x.length())
+	var w_val: float
+	if actor.rotation == 0.0 and actor.scale == Vector2.ONE and pose == _iso_pose:
+		var vp: Viewport = actor.get_viewport()
+		var ct: Transform2D = vp.get_canvas_transform()
+		if not is_same(vp, _frame_w_vp) or ct.x != _frame_w_cx or ct.y != _frame_w_cy or _frame_w_pose != _iso_pose:
+			_frame_w_vp = vp
+			_frame_w_cx = ct.x
+			_frame_w_cy = ct.y
+			_frame_w_pose = _iso_pose
+			_frame_w_val = SCREEN_WIDTH / maxf(0.1, (ct * _iso_pose).x.length())
+		w_val = _frame_w_val
+	else:
+		var transform: Transform2D = actor.get_global_transform_with_canvas() * pose
+		w_val = SCREEN_WIDTH / maxf(0.1, transform.x.length())
+	outline.width = w_val
 	_active_actor = actor
 	_active_outline = outline
+	_active_layers = outline.layers
+	_active_used = 0
+	_active_color = col
+	_active_width = w_val
 
-static func capture(actor: CanvasItem, texture: Texture2D, destination: Rect2, source: Rect2, alpha := 1.0) -> void:
-	if not is_same(_active_actor, actor): return
-	var outline = _active_outline
-	if outline == null or not is_instance_valid(outline) or not outline.recording or texture == null or alpha <= 0.01 or source.size.x <= 0.0 or source.size.y <= 0.0 or destination.size.x <= 0.0 or destination.size.y <= 0.0: return
+static func capture_active(texture: Texture2D, destination: Rect2, source: Rect2, alpha := 1.0) -> void:
+	if _active_outline == null or texture == null or alpha <= 0.01 or source.size.x <= 0.0 or source.size.y <= 0.0 or destination.size.x <= 0.0 or destination.size.y <= 0.0: return
 	var layer: Layer
-	var used_idx: int = outline.used
-	if used_idx == outline.layers.size():
+	var used_idx := _active_used
+	if used_idx == _active_layers.size():
 		layer = Layer.new()
 		var shader := ShaderMaterial.new(); shader.shader = OUTLINE_SHADER
 		shader.set_shader_parameter(&"outline_color", COLOR)
 		layer.material = shader
 		layer.shader_mat = shader
-		outline.add_child(layer)
-		outline.layers.append(layer)
+		_active_outline.add_child(layer)
+		_active_layers.append(layer)
 	else:
-		layer = outline.layers[used_idx]
-	outline.used = used_idx + 1
+		layer = _active_layers[used_idx]
+	_active_used = used_idx + 1
 	if not layer.visible: layer.visible = true
-	var col: Color = outline.color
-	var w: float = outline.width
+	var col := _active_color
+	var w := _active_width
 	var same_tex := is_same(layer.texture, texture)
 	if same_tex and layer.last_dest == destination and layer.last_source == source and layer.last_border == w and layer.last_alpha == alpha and layer.last_color == col:
 		return
@@ -156,33 +190,47 @@ static func capture(actor: CanvasItem, texture: Texture2D, destination: Rect2, s
 	layer.last_border = w
 	layer.last_alpha = alpha
 
+static func capture(actor: CanvasItem, texture: Texture2D, destination: Rect2, source: Rect2, alpha := 1.0) -> void:
+	if not is_same(_active_actor, actor): return
+	var outline = _active_outline
+	if outline == null or not is_instance_valid(outline) or not outline.recording: return
+	capture_active(texture, destination, source, alpha)
+
 static func end(actor) -> void:
 	var matched := is_same(_active_actor, actor)
 	var outline
+	var used_cnt: int
+	var layers_ref: Array[Layer]
 	if matched:
 		outline = _active_outline
+		used_cnt = _active_used
+		layers_ref = _active_layers
 		_active_actor = null
 		_active_outline = null
+		_active_layers = _empty_layers
+		_active_used = 0
+		if outline == null: return
+		outline.used = used_cnt
 	else:
-		var id: int = actor.get_instance_id()
-		var cached = _active_outline_ids.get(id)
+		var is_ub := actor is Unit or actor is Building
+		var id: int = actor._cached_instance_id if is_ub and actor._cached_instance_id != 0 else actor.get_instance_id()
+		var cached = actor._selection_outline if is_ub else _active_outline_ids.get(id)
 		outline = cached if cached is Node and is_instance_valid(cached) else actor.get_node_or_null("SelectionOutline")
 		if outline == null or not is_instance_valid(outline):
 			_active_outline_ids.erase(id)
 			return
-	if not is_instance_valid(outline):
-		_active_outline_ids.erase(actor.get_instance_id())
-		return
+		used_cnt = outline.used
+		layers_ref = outline.layers
 	outline.recording = false
-	var count: int = outline.layers.size()
-	var used_cnt: int = outline.used
+	var count: int = layers_ref.size()
 	if used_cnt < count:
 		for i in range(used_cnt, count):
-			var layer: Layer = outline.layers[i]
+			var layer: Layer = layers_ref[i]
 			if layer.visible or layer.texture != null:
 				layer.visible = false; layer.texture = null
 				layer.shader_mat.set_shader_parameter(&"silhouette_texture", null)
 	var should_show: bool = used_cnt > 0 and (matched or eligible(actor))
 	if outline.visible != should_show: outline.visible = should_show
 	if not should_show:
-		_active_outline_ids.erase(actor.get_instance_id())
+		var is_ub2 := actor is Unit or actor is Building
+		_active_outline_ids.erase(actor._cached_instance_id if is_ub2 and actor._cached_instance_id != 0 else actor.get_instance_id())

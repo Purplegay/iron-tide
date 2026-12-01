@@ -22,7 +22,7 @@ func active_count() -> int:
 		return 0
 	var fraction: float = building.hp / building.max_hp
 	if fraction > float(config.yellow): return 0
-	if building.under_construction or building._buildup_play >= 0.0 or building._ra2.is_empty() or AlliedAbilities.frozen(building):
+	if building.under_construction or building._buildup_play >= 0.0 or building._ra2.is_empty() or (not AlliedAbilities._frozen_candidates.is_empty() and AlliedAbilities.frozen(building)):
 		return 0
 	# Density is an independent presentation policy, not a claim of YR RNG parity.
 	return offsets.size() if fraction <= float(config.red) else ceili(offsets.size() * 0.5)

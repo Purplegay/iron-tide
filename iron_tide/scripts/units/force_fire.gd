@@ -95,37 +95,65 @@ static func issue(world, point: Vector2, append := false) -> int:
 	else: Events.emit_message(feedback, Color(1.0, 0.8, 0.5))
 	return ordered.size()
 
+const _BOTH_GROUPS: Array[String] = ["ally_targets", "enemy_targets"]
+
 static func impact_candidates(shot) -> Array:
 	var _call_log_scope = _COUNTERS.enter(59) if _COUNTERS.owner != 0 else null
 	var result: Array
-	var native_spread: bool = shot.base_damage > 0 and not str(shot.ra2_warhead).begins_with("RA3_") and Ra2Damage.cells(shot.ra2_warhead) > 0.0
-	var groups: Array[String] = []
-	if native_spread or shot.splinters.get("force_fire", false):
-		groups.assign(["ally_targets", "enemy_targets"])
+	var wh: String = shot.ra2_warhead
+	var native_spread: bool = shot.base_damage > 0 and not wh.begins_with("RA3_") and Ra2Damage.cells(wh) > 0.0
+	var sp: Dictionary = shot.splinters
+	var groups: Array[String]
+	if native_spread or sp.get("force_fire", false):
+		groups = _BOTH_GROUPS
 	elif not BattleRequest.house_teams.is_empty():
-		groups.append(BattleRequest.foes_group(shot.owner_side))
+		groups = [BattleRequest.foes_group(shot.owner_side)]
 	else:
-		groups.append("ally_targets" if shot.owner_side == "ally" else "enemy_targets")
+		groups = ["ally_targets" if shot.owner_side == "ally" else "enemy_targets"]
 	result = _near_impact_groups(shot, groups)
 	if _COUNTERS.owner != 0: _COUNTERS.iterations(59, result.size())
 	# A projectile can outlive its target. Use its last known layer in that case.
-	var ground_only: bool = shot.splinters.get("bomb_drop", false) or (is_instance_valid(shot.target) and shot.target is ForceFirePoint)
-	if native_spread or ground_only or shot.splinters.has("flak_airburst"):
-		var air: bool = shot.splinters.get("impact_air", false)
+	var ground_only: bool = sp.get("bomb_drop", false) or (is_instance_valid(shot.target) and shot.target is ForceFirePoint)
+	var need_layer := native_spread or ground_only or sp.has("flak_airburst")
+	var air := false
+	if need_layer:
+		air = sp.get("impact_air", false)
 		if ground_only:
 			air = false
-		elif shot.splinters.get("hero_air_shell", false):
+		elif sp.get("hero_air_shell", false):
 			air = true
-		elif shot.splinters.has("flak_airburst"):
-			air = shot.splinters.flak_airburst
+		elif sp.has("flak_airburst"):
+			air = sp.flak_airburst
 		elif AlliedAbilities.alive(shot.target) and shot.target is Unit:
 			air = shot.target.is_air_target()
-		result = result.filter(func(actor):
-			if not AlliedAbilities.alive(actor): return false
-			if actor is Unit: return actor.embarked_in == null and actor.is_air_target() == air
-			return not air)
-	if GameData.warhead_blocks_friendly_damage(shot.ra2_warhead):
-		result = result.filter(func(actor): return not BattleRequest.friendly(actor.side,shot.owner_side))
+	var block_friendly: bool = GameData.warhead_blocks_friendly_damage(wh)
+	if need_layer or block_friendly:
+		var owner_side: String = shot.owner_side
+		var owner_slot: int = BattleRequest.slot_for_side(owner_side) if block_friendly else -1
+		var team_arr: PackedInt32Array = BattleRequest._team_by_slot if block_friendly else PackedInt32Array()
+		var owner_team: int = team_arr[owner_slot] if (block_friendly and owner_slot >= 0 and owner_slot < team_arr.size()) else -999
+		var out: Array = []
+		for actor in result:
+			if need_layer:
+				if not is_instance_valid(actor): continue
+				if actor is Unit:
+					var u: Unit = actor
+					if u._dead or u.hp <= 0.0 or u.is_queued_for_deletion(): continue
+					if u.embarked_in != null or u.is_air_target() != air: continue
+				elif actor is Building:
+					var b: Building = actor
+					if b._dead or b.hp <= 0.0 or b.is_queued_for_deletion(): continue
+					if air: continue
+				else:
+					if not AlliedAbilities.alive(actor) or air: continue
+			if block_friendly:
+				var aslot: int = actor._side_slot if (actor is Unit or actor is Building) else BattleRequest.slot_for_side(actor.side)
+				if owner_team >= 0 and aslot >= 0 and aslot < team_arr.size():
+					if team_arr[aslot] == owner_team: continue
+				elif BattleRequest.friendly(actor.side, owner_side):
+					continue
+			out.append(actor)
+		result = out
 	# Neutral scenery is not in either combat target group. Preserve an explicitly
 	# aimed barrel in splash resolution without turning all scenery into scan targets.
 	var direct = shot.target

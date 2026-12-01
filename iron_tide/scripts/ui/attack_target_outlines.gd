@@ -23,6 +23,7 @@ func refresh(world) -> void:
 	var f_marked := friendly_marked
 	var a_marked := marked
 	if not world.ended:
+		var ally_cells: PackedByteArray = world.fog.visible_cells.get("ally", world._empty_bytes) if world.fog != null else world._empty_bytes
 		var teams: Dictionary = BattleRequest.house_teams
 		var ally_team = teams.get("ally")
 		var friendly_sides := PackedStringArray(["ally"])
@@ -47,7 +48,10 @@ func refresh(world) -> void:
 					f_marked[u] = gen
 				if not is_ally: continue
 				var target = u.attack_target
-				if target == null or not world.actor_alive(target) or not (target is Unit or target is Building) or not world.actor_visible_to("ally", target): continue
+				if target == null or not is_instance_valid(target): continue
+				var t_is_u := target is Unit
+				var t_is_b := not t_is_u and target is Building
+				if (not t_is_u and not t_is_b) or target._dead or target.hp <= 0.0 or target.is_queued_for_deletion() or not world.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", target, null, false, null, ally_cells): continue
 				# Support orders use their own UI. A force-fire order can still mark a friend.
 				if u.weapon.is_empty() or float(u.weapon.get("damage", 0)) <= 0.0: continue
 				var visual = visual_actor(target)
@@ -65,7 +69,7 @@ func refresh(world) -> void:
 				if not is_instance_valid(entry): continue
 				var b: Building = entry
 				if b.side != fside or b._dead or b.hp <= 0.0 or b.is_queued_for_deletion(): continue
-				var friend = b.get_node_or_null("ReaperMount") if b.building_id == "R3REAPERTURRET" else b
+				var friend = b.get_node_or_null(^"ReaperMount") if (b._bid_flags & Building._BF_R3REAPERTURRET) != 0 else b
 				if is_instance_valid(friend):
 					var prev_fg = f_marked.get(friend)
 					if prev_fg == null:
@@ -76,9 +80,11 @@ func refresh(world) -> void:
 					f_marked[friend] = gen
 				if not is_ally: continue
 				var target = b.attack_target
-				if target == null: continue
+				if target == null or not is_instance_valid(target): continue
 				if not b.is_operational(): continue
-				if not world.actor_alive(target) or not (target is Unit or target is Building) or not world.actor_visible_to("ally", target): continue
+				var bt_is_u := target is Unit
+				var bt_is_b := not bt_is_u and target is Building
+				if (not bt_is_u and not bt_is_b) or target._dead or target.hp <= 0.0 or target.is_queued_for_deletion() or not world.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", target, null, false, null, ally_cells): continue
 				if b.weapon.is_empty() or float(b.weapon.get("damage", 0)) <= 0.0: continue
 				var visual = visual_actor(target)
 				if is_instance_valid(visual):

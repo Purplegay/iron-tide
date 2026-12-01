@@ -314,6 +314,12 @@ func set_water(rects: Array, decks: Array = []) -> void:
 	_refresh_water_cost()
 	epoch += 1
 
+func has_any_decks() -> bool:
+	if not native_map_id.is_empty():
+		if _deck_map_id != native_map_id: _build_deck_index()
+		return not _native_decks.is_empty()
+	return not bridge_decks.is_empty()
+
 func near_deck(p: Vector2, margin := 0.0) -> bool:
 	return bridge_at(p,margin).has_area()
 

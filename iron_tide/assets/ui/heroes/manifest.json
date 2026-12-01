@@ -62,5 +62,21 @@
     "role": "TESLA PLATFORM / 08",
     "color": "#b99bfa",
     "path": "res://assets/ui/heroes/ttnk.png"
+  },
+  {
+    "id": "TNKD",
+    "name": "钨锋",
+    "en": "TUNGSTEN EDGE",
+    "role": "RAILGUN DESTROYER / 09",
+    "color": "#58d4ff",
+    "path": "res://assets/ui/heroes/tnkd.png"
+  },
+  {
+    "id": "TERROR",
+    "name": "燃芯",
+    "en": "SPARKCORE",
+    "role": "THERMOBARIC BREACHER / 10",
+    "color": "#ff8838",
+    "path": "res://assets/ui/heroes/terror.png"
   }
 ]

@@ -209,7 +209,7 @@ func show_hero_story(index: int, ids: Array, passage: VBoxContainer) -> void:
 	var instructions := VBoxContainer.new()
 	instructions.add_theme_constant_override("separation", 10)
 	recruitment.add_child(instructions)
-	var start := 5 if id in MetaProgress.Academy.Commandos.IDS or id in ["ORCA","TTNK","FV","HARV"] else 1
+	var start := 5 if id in MetaProgress.Academy.Commandos.IDS or id in ["ORCA","TTNK","FV","HARV","TNKD","TERROR"] else 1
 	if id in MetaProgress.Academy.Stars.IDS:
 		reading_section(instructions,"出现条件","英雄入册后，各阵营远征都可能遇到这条线索。")
 	else:reading_section(instructions, "出现条件", "第 %d 关起，同阵营路线可能出现「%s」的英雄线索。完成支线即可招募这名英雄。" % [start, names[story.kind]])

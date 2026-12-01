@@ -16,7 +16,7 @@ static func update(unit: Unit) -> bool:
 		valid = distance>=unit.min_range and distance<=OpenTopped.command_range(unit,target)
 	if valid:
 		var world := unit._battle_world()
-		valid = world!=null and not BattleRequest.friendly(unit.side,target.side) and world.actor_visible_to(unit.side,target) and unit.attack_domain_valid(target)
+		valid = world!=null and not BattleRequest.friendly(unit.side,target.side) and world.actor_visible_to_slot(unit._side_slot,unit.side,target) and unit.attack_domain_valid(target)
 	if valid and unit._burst_left>0 and unit._burst_target!=target: return false
 	if not valid:
 		if unit.special.has(RESUME):

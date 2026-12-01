@@ -1,7 +1,7 @@
 extends RefCounted
 
 static func install(data) -> void:
-	for path in ["progression_expansion.json","progression_expansion_2.json","progression_expansion_2_heroes.json","convoy_heroes.json"]:
+	for path in ["progression_expansion.json","progression_expansion_2.json","progression_expansion_2_heroes.json","convoy_heroes.json","progression_expansion_3_heroes.json"]:
 		install_pack(data,data._load_json(path))
 
 static func install_pack(data,pack:Dictionary) -> void:

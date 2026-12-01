@@ -72,34 +72,138 @@ const TEXT_TABLE := {
 	"MISSION:Sov2Obj2": "目标 2：摧毁爱因斯坦实验室与超时空传送仪。",
 }
 
+const VOICE_GROUP := &"deja_vu_voice"
+
+class DejaVuVoiceController extends Node:
+	var world
+	var player: AudioStreamPlayer
+	var queue: Array[Dictionary] = []
+	var current_key := ""
+	var current_is_briefing := false
+
+	func _ready() -> void:
+		player = AudioStreamPlayer.new()
+		player.name = "Player"
+		player.bus = "Master"
+		player.volume_db = Ra2Sfx.EVA_VOLUME_DB
+		player.add_to_group(VOICE_GROUP)
+		player.finished.connect(_on_finished)
+		add_child(player)
+
+	func _exit_tree() -> void:
+		queue.clear()
+		current_key = ""
+		if is_instance_valid(player):
+			player.stop()
+			player.remove_from_group(VOICE_GROUP)
+		if is_instance_valid(Ra2Sfx):
+			Ra2Sfx.call_deferred("sync_eva_hold")
+
+	func _cg_active() -> bool:
+		var tree := get_tree()
+		return tree != null and tree.has_group(&"hollywood_cg_audio")
+
+	func enqueue(eva_key: String, stream: AudioStream, subtitle: String, is_briefing: bool) -> void:
+		if current_key == eva_key and is_instance_valid(player) and player.playing:
+			return
+		if not queue.is_empty() and str(queue[queue.size() - 1].get("key", "")) == eva_key:
+			return
+		queue.append({
+			"key": eva_key,
+			"stream": stream,
+			"subtitle": subtitle,
+			"briefing": is_briefing,
+		})
+		_try_start_next()
+
+	func _try_start_next() -> void:
+		if not is_instance_valid(player): return
+		if player.playing or _cg_active(): return
+		while not queue.is_empty():
+			var item: Dictionary = queue.pop_front()
+			current_key = str(item.get("key", ""))
+			current_is_briefing = bool(item.get("briefing", false))
+			var subtitle: String = str(item.get("subtitle", ""))
+			if is_instance_valid(world) and not subtitle.is_empty():
+				if current_is_briefing:
+					world.DejaVu._clear_radio(world)
+				world.DejaVu.note(world, subtitle)
+			var stream: AudioStream = item.get("stream")
+			if stream != null:
+				player.stream = stream
+				player.volume_db = Ra2Sfx.EVA_VOLUME_DB
+				player.play()
+				Ra2Sfx.sync_eva_hold()
+				return
+			current_key = ""
+			current_is_briefing = false
+		Ra2Sfx.sync_eva_hold()
+
+	func _on_finished() -> void:
+		current_key = ""
+		current_is_briefing = false
+		if is_instance_valid(player):
+			player.stream = null
+		_try_start_next()
+
+	func _process(_dt: float) -> void:
+		if not queue.is_empty() and is_instance_valid(player) and not player.playing and not _cg_active():
+			_try_start_next()
+
+	func clear_all() -> void:
+		queue.clear()
+		current_key = ""
+		current_is_briefing = false
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+		Ra2Sfx.sync_eva_hold()
+
+static func _voice_controller(world) -> DejaVuVoiceController:
+	var ctrl := world.get_node_or_null("DejaVuVoice") as DejaVuVoiceController
+	if ctrl != null and is_instance_valid(ctrl) and not ctrl.is_queued_for_deletion():
+		return ctrl
+	ctrl = DejaVuVoiceController.new()
+	ctrl.name = "DejaVuVoice"
+	ctrl.world = world
+	world.add_child(ctrl)
+	return ctrl
+
+static func _clear_radio(world) -> void:
+	if world.hud == null or not is_instance_valid(world.hud.field_radio): return
+	var radio = world.hud.field_radio
+	radio.waiting.clear()
+	if radio._playback != null:
+		radio._playback.kill()
+		radio._playback = null
+	radio.hide()
+
 static func position(u: float, v: float) -> Vector2:
 	return Vector2(u, v) * Places.CELL
 
 static func note(world, text: String) -> void:
 	if world.hud != null:
-		world.hud.show_field_transmission("索菲亚副官", text, "")
+		if world.hud.has_method("show_voice_transmission"):
+			world.hud.show_voice_transmission("索菲亚副官", text, "")
+		else:
+			world.hud.show_field_transmission("索菲亚副官", text, "")
 
 static func _play_voice(world, eva_key: String) -> float:
 	var row: Array = VOICE_TABLE.get(eva_key, [])
 	if row.is_empty(): return 0.0
 	var stem: String = row[0]
 	var subtitle: String = row[1]
-	note(world, subtitle)
 	var path := "res://assets/ra2/sfx/sov02/%s.wav" % stem
+	var stream: AudioStream = null
+	var length := 3.0
 	if ResourceLoader.exists(path):
-		var stream := load(path) as AudioStream
+		stream = load(path) as AudioStream
 		if stream != null:
-			var prev: Node = world.get_node_or_null("DejaVuVoice")
-			if prev != null: prev.queue_free()
-			var p := AudioStreamPlayer.new()
-			p.name = "DejaVuVoice"
-			p.stream = stream
-			p.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
-			world.add_child(p)
-			p.finished.connect(p.queue_free)
-			p.play()
-			return stream.get_length()
-	return 3.0
+			length = stream.get_length()
+	var s: Dictionary = world.allied_state.get("deja_vu", {})
+	var is_briefing := not bool(s.get("briefing_done", false))
+	_voice_controller(world).enqueue(eva_key, stream, subtitle, is_briefing)
+	return length
 
 static func setup(world) -> void:
 	_mount_scenery(world)
@@ -355,8 +459,9 @@ static func skip_briefing(world) -> void:
 	if not world.allied_state.has("deja_vu"): return
 	var s: Dictionary = world.allied_state.deja_vu
 	if bool(s.get("briefing_done", false)): return
-	var prev: Node = world.get_node_or_null("DejaVuVoice")
-	if prev != null: prev.queue_free()
+	var prev := world.get_node_or_null("DejaVuVoice") as DejaVuVoiceController
+	if prev != null: prev.clear_all()
+	_clear_radio(world)
 	var d := _load_driver(s)
 	var overrides := {
 		"0d4ed32c": 0.0, "06bce16c": 0.0, "088b897c": 0.0, "088aff3c": 0.0,
@@ -422,22 +527,28 @@ static func tick(world, delta: float) -> void:
 	_tick_refinery_watch(world, s)
 	_tick_flash_targets(s, delta)
 	var d := _load_driver(s)
-	# Compact briefing timers synced to real Zofia speech (xs2so01 6.1s, xs2so03 10.6s, xs2so04 6.7s, xs2so02 5.5s) with zero silent gaps
+	var briefing_active := not bool(s.get("briefing_done", false))
 	var overrides := {}
-	if not bool(s.get("briefing_done", false)):
+	if briefing_active:
+		# Real-wall-second briefing timeline aligned to actual Zofia WAV lengths:
+		# xs2so01 6.13s (0.4 -> 6.53), xs2so03 10.61s (7.0 -> 17.61),
+		# xs2so04 6.69s (18.1 -> 24.79), xs2so02 5.53s (25.3 -> 30.83),
+		# csof120 1.80s (31.3 -> 33.10). Driven by BattleClock.control_delta(delta)
+		# so 1x / 1.5x / 2x game speeds never compress or stack speech.
 		overrides = {
-			"06bce16c": 0.5,
-			"088b897c": 3.0,
-			"088aff3c": 5.5,
-			"0883e72c": 7.5,
-			"0883f17c": 14.0,
-			"0883fbac": 19.0,
-			"0884076c": 2.5,
+			"06bce16c": 0.4,
+			"088b897c": 2.6,
+			"088aff3c": 4.8,
+			"0883e72c": 7.0,
+			"0883f17c": 18.1,
+			"0883fbac": 25.3,
+			"0884076c": 6.0,
 		}
+	var driver_dt := BattleClock.media_delta(delta) if briefing_active else delta
 	var guard := 0
 	while guard < 64:
 		guard += 1
-		var step_dt := delta if guard == 1 else 0.0
+		var step_dt := driver_dt if guard == 1 else 0.0
 		var cmd: Dictionary = d.advance(step_dt, Callable(world.DejaVu, "_query").bind(world, s), Callable(), overrides)
 		if cmd.is_empty(): break
 		_execute_command(world, s, d, cmd, false)
@@ -634,7 +745,7 @@ static func _execute_command(world, s: Dictionary, d: Driver, cmd: Dictionary, f
 				b.receive_hit(9999.0, "explosion", {}, null, "HE")
 		11: # Display Text
 			var txt: String = TEXT_TABLE.get(str(fields[2]), str(fields[2]))
-			note(world, txt)
+			Events.emit_message(txt, Color(1.0, 0.88, 0.48))
 			if str(fields[2]) == "MISSION:Sov2Obj2":
 				s["obj_stage"] = maxi(int(s.get("obj_stage", 1)), 2)
 		14: # Change House of attached objects

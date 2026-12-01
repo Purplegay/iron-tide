@@ -13,6 +13,7 @@ var special: Dictionary = {}
 var _is_ally: bool = true
 var _is_neutral: bool = false
 var _side_slot: int = 0
+var _blackout_key: String = "blackout_ally"
 var side: String = "ally":
 	set(value):
 		if side == value: return
@@ -20,6 +21,7 @@ var side: String = "ally":
 		_is_ally = (value == "ally")
 		_is_neutral = (value == "neutral")
 		_side_slot = BattleRequest.slot_for_side(value)
+		_blackout_key = Battle.BLACKOUT_KEYS.get(value, "blackout_" + value)
 		if building_id == "CAMACH": special.erase("machine_shop_elapsed")
 		if building_id == "CATHOSP": special.erase("hospital_elapsed")
 		if is_instance_valid(battle):
@@ -155,6 +157,115 @@ var _anim_kind_cache: Dictionary = {}
 var _anim_layer_kinds: PackedStringArray = PackedStringArray()
 var _anim_layer_hashes: PackedInt64Array = PackedInt64Array()
 var _anim_layer_base_vis: PackedByteArray = PackedByteArray()
+var _anim_h_n: PackedInt32Array = PackedInt32Array()
+var _anim_h_start: PackedInt32Array = PackedInt32Array()
+var _anim_h_inv_spf: PackedFloat64Array = PackedFloat64Array()
+var _anim_d_n: PackedInt32Array = PackedInt32Array()
+var _anim_d_start: PackedInt32Array = PackedInt32Array()
+var _anim_d_inv_spf: PackedFloat64Array = PackedFloat64Array()
+var _anim_modes: PackedByteArray = PackedByteArray()
+const _BSF_TESLA_PULSE := 1 << 0
+const _BSF_REAPER := 1 << 1
+const _BSF_OCCUPANTS := 1 << 2
+const _BSF_CLEARANCE := 1 << 3
+const _BSF_SOV_TICK := 1 << 4
+const _BSF_ALLIED_TICK := 1 << 5
+const _BSF_SMOKE := 1 << 6
+const _BSF_ESCORT := 1 << 7
+const _BSF_SHIELD_FLASH := 1 << 8
+const _BSF_SW_DISCHARGE := 1 << 9
+const _BSF_FREE_UNIT := 1 << 10
+const _BSF_DISK_DRAIN := 1 << 11
+const _B_SPECIAL_KEY_FLAGS := {
+	"tesla_pulse": _BSF_TESLA_PULSE,
+	"reaper_focus": _BSF_REAPER,
+	"split_focus": _BSF_REAPER,
+	"reaper_heat": _BSF_REAPER,
+	"occupants": _BSF_OCCUPANTS,
+	Ra3Clearance.KEY: _BSF_CLEARANCE,
+	"airstrike_mark": _BSF_SOV_TICK,
+	"airstrike_left": _BSF_SOV_TICK,
+	"iron_left": _BSF_SOV_TICK,
+	"ivan_bomb": _BSF_SOV_TICK,
+	"c4_left": _BSF_ALLIED_TICK,
+	"chrono_left": _BSF_ALLIED_TICK,
+	"temporal_by": _BSF_ALLIED_TICK,
+	"blackout": _BSF_ALLIED_TICK,
+	"reveal": _BSF_ALLIED_TICK,
+	"controller": _BSF_ALLIED_TICK,
+	"ore_smoke_puffs": _BSF_SMOKE,
+	"hero_escort_queue": _BSF_ESCORT,
+	"force_shield_left": _BSF_SHIELD_FLASH,
+	"campaign_flash_left": _BSF_SHIELD_FLASH,
+	"sw_discharge_age": _BSF_SW_DISCHARGE,
+	"construction_free_unit": _BSF_FREE_UNIT,
+	"disk_drain_left": _BSF_DISK_DRAIN,
+}
+var _b_sk_snap: Array = []
+var _b_sk_len: int = 0
+var _b_sflags: int = 0
+
+func _sync_b_special_flags() -> int:
+	var s: Dictionary = special
+	var sz := s.size()
+	if sz == 0:
+		if _b_sk_len != 0:
+			_b_sk_snap = []
+			_b_sk_len = 0
+			_b_sflags = 0
+		return 0
+	if sz == _b_sk_len and s.has_all(_b_sk_snap):
+		return _b_sflags
+	var ks := s.keys()
+	_b_sk_snap = ks
+	_b_sk_len = sz
+	var flags := 0
+	for k in ks:
+		var bit = _B_SPECIAL_KEY_FLAGS.get(k)
+		if bit != null:
+			flags |= int(bit)
+	_b_sflags = flags
+	return flags
+
+func _rebuild_anim_packed() -> void:
+	var cnt := _ra2_anim.size()
+	var hn := PackedInt32Array(); hn.resize(cnt)
+	var hs := PackedInt32Array(); hs.resize(cnt)
+	var hinv := PackedFloat64Array(); hinv.resize(cnt)
+	var dn := PackedInt32Array(); dn.resize(cnt)
+	var ds := PackedInt32Array(); ds.resize(cnt)
+	var dinv := PackedFloat64Array(); dinv.resize(cnt)
+	var km := PackedByteArray(); km.resize(cnt)
+	for i in cnt:
+		var lay: Dictionary = _ra2_anim[i]
+		if not lay.has("_healthy_state"):
+			lay._healthy_state = _make_anim_layer(lay, false)
+			lay._damaged_state = _make_anim_layer(lay, true) if lay.has("dmg") else lay._healthy_state
+		if not lay.has("_kind_mode"):
+			var k := str(lay.get("kind", ""))
+			if k == "superanimfour": lay._kind_mode = 5
+			elif k == "superanimtwo": lay._kind_mode = 4
+			elif k.begins_with("productionanim"): lay._kind_mode = 3
+			elif _is_door_layer(k): lay._kind_mode = 2
+			elif k.begins_with("specialanim"): lay._kind_mode = 1
+			else: lay._kind_mode = 0
+			lay._offset = Vector2(float(lay.get("x", 0.0)), float(lay.get("y", 0.0)))
+		var hst: Dictionary = lay._healthy_state
+		var dst: Dictionary = lay._damaged_state
+		hn[i] = int(hst["_n"])
+		hs[i] = int(hst["loopStart"])
+		hinv[i] = 1.0 / float(hst["_spf"])
+		dn[i] = int(dst["_n"])
+		ds[i] = int(dst["loopStart"])
+		dinv[i] = 1.0 / float(dst["_spf"])
+		km[i] = int(lay["_kind_mode"])
+	_anim_h_n = hn
+	_anim_h_start = hs
+	_anim_h_inv_spf = hinv
+	_anim_d_n = dn
+	_anim_d_start = ds
+	_anim_d_inv_spf = dinv
+	_anim_modes = km
 var _has_special_layer_rules: bool = false
 var _has_civ_site_tick: bool = false
 var _is_yapsyt: bool = false
@@ -318,6 +429,10 @@ func _power_build_factor() -> float:
 
 func _actor_power_low() -> bool:
 	if battle == null: return false
+	if battle is Battle:
+		if battle.s07_wing_power.is_empty():
+			return battle.side_power_low_slot(_side_slot, side, _blackout_key)
+		return battle.actor_power_low(self)
 	if battle.has_method("actor_power_low"):
 		return bool(battle.actor_power_low(self))
 	return battle.side_power_low(side)
@@ -349,8 +464,9 @@ func _refresh_power_warning() -> bool:
 ## 建筑是否在运转：已落成 且（不需电力 或 供电正常）。Powered=yes 的建筑低电时离线。
 
 func _operational_during_low_power() -> bool:
-	if AlliedAbilities.frozen(self) or _buildup_play >= 0.0 or _prism_offline > 0.0: return false
-	return data.has("charged_weapon") and preload("res://scripts/units/tesla_support.gd").count(self) >= 2
+	if not data.has("charged_weapon"): return false
+	if _buildup_play >= 0.0 or _prism_offline > 0.0 or (not AlliedAbilities._frozen_candidates.is_empty() and AlliedAbilities.frozen(self)): return false
+	return preload("res://scripts/units/tesla_support.gd").count(self) >= 2
 
 func installed_power() -> int:
 	if _extra_power_per_occ == 0: return power
@@ -498,22 +614,31 @@ func _animation_draw_needed() -> bool:
 		var base_vis := _anim_layer_base_vis
 		var simple_frame := not _has_special_anim_frame and not _has_powers_unit
 		var anim_t := _anim_t
-		for i in _ra2_anim.size():
-			if base_vis[i] == 0: continue
-			var layer: Dictionary = _ra2_anim[i]
-			var state: Dictionary = layer._damaged_state if damaged else layer._healthy_state
-			var fr: int
-			if simple_frame:
-				var n: int = state["_n"]
+		if simple_frame:
+			if _anim_h_n.size() != _ra2_anim.size():
+				_rebuild_anim_packed()
+			var ns := _anim_d_n if damaged else _anim_h_n
+			var starts := _anim_d_start if damaged else _anim_h_start
+			var inv_spfs := _anim_d_inv_spf if damaged else _anim_h_inv_spf
+			var modes := _anim_modes
+			for i in ns.size():
+				if base_vis[i] == 0: continue
+				var n := ns[i]
+				var fr: int
 				if n <= 1:
-					fr = state["loopStart"]
-				elif int(layer["_kind_mode"]) == 0:
-					fr = int(state["loopStart"]) + int(fmod(anim_t / float(state["_spf"]), float(n)))
+					fr = starts[i]
+				elif modes[i] == 0:
+					fr = starts[i] + int(fmod(anim_t * inv_spfs[i], float(n)))
 				else:
-					fr = _anim_frame_for(layer, state)
-			else:
-				fr = _anim_frame_for(layer, state)
-			key = (key * 31 + hashes[i]) * 31 + fr
+					var layer: Dictionary = _ra2_anim[i]
+					fr = _anim_frame_for(layer, layer._damaged_state if damaged else layer._healthy_state)
+				key = (key * 31 + hashes[i]) * 31 + fr
+		else:
+			for i in _ra2_anim.size():
+				if base_vis[i] == 0: continue
+				var layer: Dictionary = _ra2_anim[i]
+				var state: Dictionary = layer._damaged_state if damaged else layer._healthy_state
+				key = (key * 31 + hashes[i]) * 31 + _anim_frame_for(layer, state)
 	else:
 		for i in _ra2_anim.size():
 			var kind := kinds[i]
@@ -788,19 +913,7 @@ func setup(p_data: Dictionary, p_side: String, p_pos: Vector2, p_battle, instant
 	_ra2_anim = RA2Art.building_anims(building_id)
 	# Source layers are shared per building type. Their two parameter sets
 	# are immutable; only the damage-state choice belongs to this instance.
-	for layer:Dictionary in _ra2_anim:
-		if not layer.has("_healthy_state"):
-			layer._healthy_state=_make_anim_layer(layer,false)
-			layer._damaged_state=_make_anim_layer(layer,true) if layer.has("dmg") else layer._healthy_state
-		if not layer.has("_kind_mode"):
-			var k := str(layer.get("kind", ""))
-			if k == "superanimfour": layer._kind_mode = 5
-			elif k == "superanimtwo": layer._kind_mode = 4
-			elif k.begins_with("productionanim"): layer._kind_mode = 3
-			elif _is_door_layer(k): layer._kind_mode = 2
-			elif k.begins_with("specialanim"): layer._kind_mode = 1
-			else: layer._kind_mode = 0
-			layer._offset = Vector2(float(layer.get("x", 0.0)), float(layer.get("y", 0.0)))
+	_rebuild_anim_packed()
 	# (A6) 建造序列：art.ini 的 Buildup=<NAME> 指向独立 SHP（已由 ra2pipe art_build.mjs buildup 提取）
 	var _bname := "STUDIOMK" if building_id == "NEUTRALSTUDIO" else str(data.get("buildup", "")).to_upper()
 	if not _bname.is_empty() and RA2Art.has_art(_bname):
@@ -1502,6 +1615,7 @@ func _draw_selection_brackets(col: Color, w: float) -> void:
 
 var _body_visibility: VisibleOnScreenNotifier2D
 var _cached_instance_id: int = 0
+var _selection_outline: Node2D = null
 var _shp_detail_refs: Dictionary = {}
 var _shp_detail_prev: Dictionary = {}
 var _fog_scout_dict: Dictionary
@@ -1613,27 +1727,27 @@ func _tick_completion_flash(delta: float) -> void:
 func _process(delta: float) -> void:
 	var _call_log_scope = _COUNTERS.enter(7) if _COUNTERS.owner != 0 else null
 	var s: Dictionary = special
-	var s_has := not s.is_empty()
-	var s_special := s_has and not (s.size() == 1 and s.has("brutal_shield"))
-	if s_special:
-		if s.has("tesla_pulse"):preload("res://scripts/buildings/tesla_pulse.gd").tick(self,delta)
-		if s.has("reaper_focus") or s.has("split_focus") or s.has("reaper_heat"): preload("res://scripts/units/ra3_reaper_split.gd").advance_focus(self,delta)
-		if s.has("occupants"):preload("res://scripts/units/civilian_orders.gd").tick_building(self)
-		if (_bid_flags & _BF_GACNST) != 0 and s.has(Ra3Clearance.KEY):Ra3Clearance.tick(self, delta)
+	var bsf: int = 0 if (s.is_empty() and _b_sk_len == 0) else (_b_sflags if (s.size() == _b_sk_len and s.has_all(_b_sk_snap)) else _sync_b_special_flags())
+	if (bsf & (_BSF_TESLA_PULSE | _BSF_REAPER | _BSF_OCCUPANTS | _BSF_CLEARANCE)) != 0:
+		if (bsf & _BSF_TESLA_PULSE) != 0: preload("res://scripts/buildings/tesla_pulse.gd").tick(self,delta)
+		if (bsf & _BSF_REAPER) != 0: preload("res://scripts/units/ra3_reaper_split.gd").advance_focus(self,delta)
+		if (bsf & _BSF_OCCUPANTS) != 0: preload("res://scripts/units/civilian_orders.gd").tick_building(self)
+		if (_bid_flags & _BF_GACNST) != 0 and (bsf & _BSF_CLEARANCE) != 0: Ra3Clearance.tick(self, delta)
 	if _is_yapsyt: preload("res://scripts/units/head_games_weapons.gd").tower(self,delta)
 	if not _dead:
-		if s_special and (s.has("airstrike_mark") or s.has("airstrike_left") or s.has("iron_left") or s.has("ivan_bomb")):
+		if (bsf & _BSF_SOV_TICK) != 0:
 			preload("res://scripts/units/soviet_specials.gd").tick_actor(self, delta)
-		if s_special or not AlliedAbilities.TemporalVisual._active_ids.is_empty():
-			AlliedAbilities.tick_actor(self, delta, true)
-	if _dead or (s_special and not AlliedAbilities._frozen_candidates.is_empty() and AlliedAbilities.frozen(self)):
+		if (bsf & _BSF_ALLIED_TICK) != 0 or not AlliedAbilities.TemporalVisual._active_ids.is_empty():
+			if AlliedAbilities.tick_actor(self, delta, true):
+				bsf = _sync_b_special_flags()
+	if _dead or ((bsf & _BSF_ALLIED_TICK) != 0 and not AlliedAbilities._frozen_candidates.is_empty() and AlliedAbilities.frozen(self)):
 		if _damage_fire != null and _damage_fire.visible: _damage_fire.advance(delta)
 		if _repair_indicator != null and _repair_indicator.visible: _repair_indicator.advance(delta)
 		return
-	if s_special:
-		if s.has("ore_smoke_puffs") and not battle.paused:
+	if (bsf & (_BSF_SMOKE | _BSF_ESCORT)) != 0:
+		if (bsf & _BSF_SMOKE) != 0 and not battle.paused:
 			preload("res://scripts/units/hollywood_unit_fx.gd").advance_smoke(self,delta)
-		if s.has("hero_escort_queue"):
+		if (bsf & _BSF_ESCORT) != 0:
 			s.hero_escort_retry=float(s.get("hero_escort_retry",0.0))-delta
 			if s.hero_escort_retry<=0.0: MetaProgress.Academy.release_escorts(self)
 	if _has_civ_site_tick:
@@ -1642,7 +1756,7 @@ func _process(delta: float) -> void:
 		elif (_bid_flags & _BF_CATHOSP) != 0:
 			var mid = battle.mission.get("id")
 			if mid == "yr_hollywood" or mid == "yr_allied_first" or mid == "yr_time_shift": battle.Hollywood.hospital_heal(self, delta)
-	if s_special:
+	if (bsf & _BSF_SHIELD_FLASH) != 0:
 		if s.has("force_shield_left"):
 			s.force_shield_left -= delta
 			self_modulate = Color(0.7, 0.86 + 0.12 * sin(s.force_shield_left * 6.0), 1.4)
@@ -1670,7 +1784,7 @@ func _process(delta: float) -> void:
 			if _completion_flash_pending:
 				_start_completion_flash()
 		queue_redraw()
-	if not superweapon.is_empty() or (s_special and s.has("sw_discharge_age")):_tick_superweapon(delta)
+	if not superweapon.is_empty() or (bsf & _BSF_SW_DISCHARGE) != 0:_tick_superweapon(delta)
 	# Only a visible outage warning pulses; restoring power redraws once to clear it.
 	if (powered or _power_warning_visible) and _refresh_power_warning():
 		queue_redraw()
@@ -1693,13 +1807,13 @@ func _process(delta: float) -> void:
 	# 血条表现：白闪快速退散 + 残影追赶（血条由 battle.hp_overlay 统一绘制，本体仅在损伤档位切换时重绘）
 	if _hp_flash > 0.0:
 		_hp_flash = maxf(0.0, _hp_flash - delta * 5.0)
-	if hp != max_hp or max_hp < 1.0 or _hp_ghost != 1.0 or hp != _last_proc_hp or _last_proc_dmg_tier < 0 or (s_has and s.has("occupants")):
+	if hp != max_hp or max_hp < 1.0 or _hp_ghost != 1.0 or hp != _last_proc_hp or _last_proc_dmg_tier < 0 or (bsf & _BSF_OCCUPANTS) != 0:
 		var _hpf: float = clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
 		if _hp_ghost > _hpf:
 			_hp_ghost = maxf(_hpf, _hp_ghost - delta * 1.2)
 		else:
 			_hp_ghost = _hpf
-		if hp != _last_proc_hp or _last_proc_dmg_tier < 0 or (s_has and s.has("occupants")):
+		if hp != _last_proc_hp or _last_proc_dmg_tier < 0 or (bsf & _BSF_OCCUPANTS) != 0:
 			_last_proc_hp = hp
 			var dmg_tier: int = (0 if _hpf > 0.66 else (1 if _hpf > 0.33 else 2)) if is_wall_type else _body_damage_frame()
 			if dmg_tier != _last_proc_dmg_tier:
@@ -1747,13 +1861,13 @@ func _process(delta: float) -> void:
 			_repair_indicator.advance(delta)
 		return
 
-	if s_special:
-		if s.has("disk_drain_left"):
+	if (bsf & (_BSF_DISK_DRAIN | _BSF_FREE_UNIT)) != 0:
+		if (bsf & _BSF_DISK_DRAIN) != 0 and s.has("disk_drain_left"):
 			s.disk_drain_left = float(s.disk_drain_left) - delta
 			if float(s.disk_drain_left) <= 0.0:
 				s.erase("disk_drain_left")
 				queue_redraw()
-		if s.has("construction_free_unit") and not str(s["construction_free_unit"]).is_empty():_tick_construction_free_unit(delta)
+		if (bsf & _BSF_FREE_UNIT) != 0 and not str(s["construction_free_unit"]).is_empty():_tick_construction_free_unit(delta)
 
 	# 资金涓流（RA2：Powered 建筑低电停摆时不再涓流，如矿石精炼器 GAOREP）
 	if trickle > 0.0 and is_operational():
@@ -1791,7 +1905,7 @@ func _process(delta: float) -> void:
 			_think = 0.25
 			_acquire_target()
 		_cd = maxf(0.0, _cd - delta)
-		var can_track:=_valid_weapon_target(attack_target)
+		var can_track := attack_target != null and _valid_weapon_target(attack_target)
 		if is_yaggun:
 			_tick_gatling(delta,can_track and _turret_art.aligned(attack_target.global_position-global_position))
 		if can_track:
@@ -2299,7 +2413,7 @@ func _acquire_target() -> void:
 	if ForceFire.active(self, attack_target):
 		if _valid_weapon_target(attack_target): return
 		ForceFire.clear(self)
-	var order_key := "coil_ordered_target" if data.has("charged_weapon") else "defense_ordered_target"
+	var order_key := "coil_ordered_target" if _has_charged_weapon else "defense_ordered_target"
 	if special.has(order_key):
 		if is_instance_valid(attack_target) and special[order_key] == attack_target and attack_target.side != side and attack_target.side != "neutral" and _valid_weapon_target(attack_target):
 			return
@@ -2307,51 +2421,74 @@ func _acquire_target() -> void:
 	var current = attack_target
 	attack_target = null
 	var best := -INF
-	var group := BattleRequest.foes_group(side)
-	var local_search:bool=battle is Battle and battle.units.size()>=96
-	var search_range := float(data.guns[1].range) if building_id == "YAGGUN" else attack_range
-	var contacts:Array=battle.neighborhood.nearby_opponents(global_position,search_range,side) if local_search else get_tree().get_nodes_in_group(group)
+	var group_sn: StringName = BattleRequest.foes_group_name(side)
+	var is_battle := battle is Battle
+	var local_search: bool = is_battle and battle.units.size() >= 96
+	var search_range := float(data.guns[1].range) if (_bid_flags & _BF_YAGGUN) != 0 else attack_range
+	var contacts: Array = battle.neighborhood.nearby_opponents(global_position, search_range, side) if local_search else get_tree().get_nodes_in_group(group_sn)
+	var vis_cells: PackedByteArray = battle.fog.visible_cells.get(side, battle._empty_bytes) if (is_battle and battle.fog != null) else PackedByteArray()
 	for e in contacts:
-		if (local_search and not e.is_in_group(group)) or not _valid_weapon_target(e):
+		if (local_search and not e.is_in_group(group_sn)) or not _valid_weapon_target(e, false, vis_cells):
 			continue
 		var score := preload("res://scripts/core/tactical_targeting.gd").score(self, e, weapon, current)
 		if score > best or (local_search and score==best and is_instance_valid(attack_target) and attack_target.is_greater_than(e)):
 			best = score
 			attack_target = e
 
-func _valid_weapon_target(target, force_order: bool = false) -> bool:
+func _valid_weapon_target(target, force_order: bool = false, pre_cells: PackedByteArray = PackedByteArray()) -> bool:
 	if not is_instance_valid(target) or target.is_queued_for_deletion():
 		return false
 	var is_unit := target is Unit
 	var is_bldg := not is_unit and target is Building
+	var u: Unit = target if is_unit else null
+	var b: Building = target if is_bldg else null
 	if is_unit:
-		if target.hp <= 0.0 or target.embarked_in != null or target._is_underwater_type: return false
+		if u._dead or u.hp <= 0.0 or u.embarked_in != null or u._is_underwater_type: return false
 	elif is_bldg:
-		if target.hp <= 0.0: return false
-		if BattleRequest.is_ai_house(side) and target.is_wall_type: return false
-		if target.is_protected_mission_plant() or (not target.special.is_empty() and float(target.special.get("force_shield_left", 0.0)) > 0.0): return false
+		if b._dead or b.hp <= 0.0: return false
+		if BattleRequest.is_ai_house(side) and b.is_wall_type: return false
+		if b.is_protected_mission_plant() or (not b.special.is_empty() and float(b.special.get("force_shield_left", 0.0)) > 0.0): return false
 	elif float(target.get("hp")) <= 0.0:
 		return false
 	# Cheap domain and alliance gates run before visibility and wall ray checks.
-	var air: bool = target.is_air_target() if is_unit else (false if is_bldg else target.get("is_air") == true)
-	if (air and building_id != "YAGGUN" and not CombatMath.can_hit_air(weapon)) or (not air and not _ground_targeting_allowed):
+	var is_yaggun := (_bid_flags & _BF_YAGGUN) != 0
+	var air: bool = u.is_air_target() if is_unit else (false if is_bldg else target.get("is_air") == true)
+	if (air and not is_yaggun and not CombatMath.can_hit_air(weapon)) or (not air and not _ground_targeting_allowed):
 		return false
-	var distance_sq := global_position.distance_squared_to(target.global_position)
-	var minimum := maxf(0.0,float(weapon.get("min_range",0.0)))
-	var reach := attack_range
-	if building_id == "YAGGUN": reach = float(data.guns[1 if air else 0].range)
+	var tp: Vector2 = u.global_position if is_unit else (b.global_position if is_bldg else target.global_position)
+	var distance_sq := global_position.distance_squared_to(tp)
+	var minimum := maxf(0.0, float(weapon.get("min_range", 0.0)))
+	var reach: float = float(data.guns[1 if air else 0].range) if is_yaggun else attack_range
 	if distance_sq > reach * reach or distance_sq < minimum * minimum: return false
-	var t_side: String = target.side if (is_unit or is_bldg) else str(target.get("side"))
-	if (BattleRequest.friendly(t_side, side) or (is_unit and t_side == "neutral")) and not force_order and not ForceFire.active(self, target):
+	if not force_order:
+		var is_friend := false
+		if is_unit or is_bldg:
+			var t_slot: int = u._side_slot if is_unit else b._side_slot
+			if is_unit and u._is_neutral:
+				is_friend = true
+			elif t_slot == _side_slot:
+				is_friend = true
+			else:
+				var h_teams: Dictionary = BattleRequest.house_teams
+				if not h_teams.is_empty():
+					if BattleRequest._team_by_slot_count != h_teams.size():
+						BattleRequest.sync_team_slots()
+					var tbs: PackedInt32Array = BattleRequest._team_by_slot
+					if t_slot < tbs.size() and _side_slot < tbs.size():
+						var ts_i := tbs[_side_slot]
+						is_friend = ts_i >= 0 and ts_i == tbs[t_slot]
+					else:
+						is_friend = BattleRequest.friendly(u.side if is_unit else b.side, side)
+		else:
+			is_friend = BattleRequest.friendly(str(target.get("side")), side)
+		if is_friend and not ForceFire.active(self, target): return false
+	var ts: Dictionary = u.special if is_unit else (b.special if is_bldg else target.special)
+	if not ts.is_empty():
+		if not AlliedAbilities._frozen_candidates.is_empty() and ts.has("temporal_by") and AlliedAbilities.alive(ts.get("temporal_by")): return false
+		if is_unit and ((u._special_flags & Unit._SF_VISIBLE) != 0 or u._sk_len != ts.size()) and AlliedAbilities.concealed(u, side): return false
+	if battle != null and not target is ForceFirePoint and not (battle.actor_visible_to_slot(_side_slot, side, target, self, false, false if (is_unit or is_bldg) else null, pre_cells) if battle is Battle else battle.actor_visible_to(side, target, self)):
 		return false
-	if (is_unit or is_bldg) and not target.special.is_empty() and AlliedAbilities.alive(target.special.get("temporal_by")):
-		return false
-	elif not is_unit and not is_bldg and AlliedAbilities.alive(target.special.get("temporal_by")):
-		return false
-	if is_unit and AlliedAbilities.concealed(target, side): return false
-	if battle != null and not target is ForceFirePoint and not battle.actor_visible_to(side, target, self):
-		return false
-	var shot_weapon := _gatling_weapon(air) if building_id == "YAGGUN" else weapon
+	var shot_weapon := _gatling_weapon(air) if is_yaggun else weapon
 	return not WallArt.shot_blocked(battle, self, target, shot_weapon)
 
 func _gatling_weapon(air: bool) -> Dictionary:
@@ -2544,7 +2681,7 @@ func receive_hit(damage: float, attack_type: String = "bullet", attacker_bonus: 
 			special.brutal_shield -= absorbed
 			if attacker_bonus.get("leizhu_primary",false):preload("res://scripts/units/leizhu_command.gd").steal(self,source,attacker_bonus,absorbed)
 			final_dmg -= absorbed
-			if battle != null and battle.actor_visible_to("ally",self):
+			if battle != null and (battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", self) if battle is Battle else battle.actor_visible_to("ally", self)):
 				var caption := Unit.TankHero.Shield.hit_caption(absorbed,minf(hp,final_dmg),side)
 				Effects.spawn_text(global_position,caption,Unit.TankHero.Shield.COLOR,Vector2(0, hp_bar_rect().position.y-24))
 	if final_dmg>0 and BattleRequest.combat_context.get("furnace_contract",false):
@@ -2739,8 +2876,10 @@ func _draw() -> void:
 	var tgs: Array = data.get("tags", [])
 
 	if not _ra2.is_empty():
-		var _outline_active := has_meta(SelectionOutline.ATTACK_META) or has_meta(SelectionOutline.FRIEND_META) or SelectionOutline._active_outline_ids.has(get_instance_id())
-		if _outline_active: SelectionOutline.begin(self)
+		var _has_atk_ol := has_meta(SelectionOutline.ATTACK_META)
+		var _has_fr_ol := not _has_atk_ol and has_meta(SelectionOutline.FRIEND_META)
+		var _outline_active := _has_atk_ol or _has_fr_ol or (_selection_outline != null and _selection_outline.visible)
+		if _outline_active: SelectionOutline.begin_known(self, _has_atk_ol, _has_fr_ol)
 		_draw_ra2_sprite(r)
 		if _outline_active: SelectionOutline.end(self)
 	else:

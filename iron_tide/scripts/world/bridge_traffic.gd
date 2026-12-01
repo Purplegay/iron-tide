@@ -102,7 +102,7 @@ func sample(world: Battle, delta: float) -> void:
 		var row := window(index)
 		row.sampled_actor_visits += 1
 		var wants_move := unit.has_move_order or unit._local_traffic.yield_target.is_finite() or (unit.is_harvester and unit.harvest_state in ["to_node","to_base"])
-		if not wants_move or unit._deployed or unit._stun_timer>0.0 or AlliedAbilities.frozen(unit):
+		if not wants_move or unit._deployed or unit._stun_timer>0.0 or (not AlliedAbilities._frozen_candidates.is_empty() and AlliedAbilities.frozen(unit)):
 			states.erase(id)
 			continue
 		var point := unit.global_position

@@ -5,13 +5,13 @@ static func migrate(meta) -> bool:
 	var changed:=false
 	for id in meta.Academy.HEROES:
 		if not rows.has(id):
-			rows[id]={"active":[""],"passive":""} if (id in meta.Academy.Commandos.IDS or id in ["ORCA","TTNK","FV","HARV"]) else meta.unit_loadout(id).duplicate(true)
+			rows[id]={"active":[""],"passive":""} if (id in meta.Academy.Commandos.IDS or id in ["ORCA","TTNK","FV","HARV","TNKD","TERROR"]) else meta.unit_loadout(id).duplicate(true)
 			changed=true
 	return changed
 
 static func effective(meta,id:String) -> Dictionary:
 	if id in meta.Academy.Stars.IDS:return {"active":[""],"passive":""}
-	var fallback:Dictionary={} if (id in meta.Academy.Commandos.IDS or id in ["ORCA","TTNK","FV","HARV"]) else meta.unit_loadout(id)
+	var fallback:Dictionary={} if (id in meta.Academy.Commandos.IDS or id in ["ORCA","TTNK","FV","HARV","TNKD","TERROR"]) else meta.unit_loadout(id)
 	var row:Dictionary=UnitSkillLayout.normalize(id,meta.academy.get("hero_loadouts",{}).get(id,fallback),true)
 	for i in row.active.size():
 		if not meta.skill_unlocked(row.active[i]):row.active[i]=""

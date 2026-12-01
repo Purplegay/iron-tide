@@ -52,7 +52,7 @@ static func quota(role:String,structures:int) -> int:
 
 static func available(ai, unit, product: String) -> bool:
 	return ai.battle.actor_alive(unit) and unit.side == ai.house_id and unit.unit_id == product \
-		and unit.embarked_in == null and not unit.repairing and not AlliedAbilities.frozen(unit) \
+		and unit.embarked_in == null and not unit.repairing and (AlliedAbilities._frozen_candidates.is_empty() or not AlliedAbilities.frozen(unit)) \
 		and unit.logistics.boarding==null and unit.logistics.passengers.is_empty() \
 		and not unit.special.has(MEMBER) and not unit.special.has("expedition_objective") \
 		and not unit.special.has("field_convoy") and not unit.special.has("ai_oil_post") \

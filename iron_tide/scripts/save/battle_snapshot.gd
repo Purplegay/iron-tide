@@ -140,6 +140,7 @@ func capture(world) -> Dictionary:
 		elif not str(world.allied_state.time_shift.get("resume_film_clip", "")).is_empty():
 			context["time_shift_briefing_clip"] = str(world.allied_state.time_shift.resume_film_clip)
 	for key in Schema.GM_FIELDS: context.gm[key] = GM.get(key)
+	context["battle_speed"] = GM.fast_forward
 	return {"records": records, "context": context, "special_rules": BattleSaves.digest(var_to_bytes(preload("res://scripts/world/special_rules.gd").data())),
 		"death_rules": BattleSaves.digest(var_to_bytes(preload("res://scripts/core/yr_death_rules.gd").data()))}
 

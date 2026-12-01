@@ -307,27 +307,33 @@ static func grid_ready(world) -> bool:
 const VOICE_GROUP := &"allied_first_voice"
 
 static func speech(world, who: String, text: String, sample := "") -> void:
-	world.hud.show_field_transmission(who,text,"")
+	if world.hud != null:
+		if world.hud.has_method("show_voice_transmission"):
+			world.hud.show_voice_transmission(who, text, "")
+		else:
+			world.hud.show_field_transmission(who, text, "")
 	if sample.is_empty(): return
 	var path := "res://assets/ra2/allied_first/"+sample+".wav"
 	var stream: AudioStream = load(path) if ResourceLoader.exists(path) else (AudioStreamWAV.load_from_file(path) if FileAccess.file_exists(path) else null)
 	if stream==null: return
-	var previous = world.get_node_or_null("AlliedFirstVoice")
-	if previous != null:
-		previous.remove_from_group(VOICE_GROUP)
-		previous.stop()
-		previous.queue_free()
-	var voice := AudioStreamPlayer.new()
-	voice.name = "AlliedFirstVoice"
+	# Reuse the single named player so rapid cues never trigger Godot's same-name
+	# queue_free() auto-rename leak (@AudioStreamPlayer@*) and overlap audio.
+	var voice := world.get_node_or_null("AlliedFirstVoice") as AudioStreamPlayer
+	if voice == null or voice.is_queued_for_deletion():
+		voice = AudioStreamPlayer.new()
+		voice.name = "AlliedFirstVoice"
+		voice.add_to_group(VOICE_GROUP)
+		world.add_child(voice)
+		voice.finished.connect(func():
+			if is_instance_valid(voice):
+				voice.stream = null
+			Ra2Sfx.sync_eva_hold())
+	else:
+		voice.stop()
 	voice.stream = stream
 	voice.volume_db = Ra2Sfx.EVA_VOLUME_DB
-	voice.add_to_group(VOICE_GROUP)
-	world.add_child(voice)
-	voice.finished.connect(func():
-		voice.remove_from_group(VOICE_GROUP)
-		voice.queue_free()
-		Ra2Sfx.sync_eva_hold())
 	voice.play()
+	Ra2Sfx.sync_eva_hold()
 	Ra2Sfx.sync_eva_hold()
 
 static func objective(world) -> Dictionary:
@@ -798,8 +804,9 @@ static func check_hospital_discovery(world,s: Dictionary) -> void:
 		if not Rect2i(74,84,6,10).has_point(cell): continue
 		if cell.x not in [74,79] and cell.y not in [84,93]: continue
 		s.hospital_found = true
-		world.hud.show_field_transmission("伊娃","发现科技医院。派工程师占领，可让己方步兵缓慢恢复生命。","")
-		Ra2Sfx.play_hollywood_line("cevau92")
+		Ra2Sfx.play_hollywood_line("cevau92", func():
+			if is_instance_valid(world) and world.hud != null:
+				world.hud.show_field_transmission("伊娃","发现科技医院。派工程师占领，可让己方步兵缓慢恢复生命。",""))
 		Events.emit_radar_ping(wp(56),"campaign_site")
 		if world.fog != null:
 			world.fog._reveal("ally",hospital.position,Places.CELL*3.0,world.fog.FIRE_REVEAL_SECONDS)

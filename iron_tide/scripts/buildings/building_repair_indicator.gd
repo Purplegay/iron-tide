@@ -20,7 +20,7 @@ func bind(actor) -> void:
 func active() -> bool:
 	return is_instance_valid(building) and building.repairing and building.side == "ally" and AlliedAbilities.alive(building) \
 		and building.hp < building.max_hp and not building.under_construction \
-		and building._buildup_play < 0.0 and not AlliedAbilities.frozen(building)
+		and building._buildup_play < 0.0 and (AlliedAbilities._frozen_candidates.is_empty() or not AlliedAbilities.frozen(building))
 
 func advance(delta: float) -> void:
 	visible = active()

@@ -17,7 +17,7 @@ static func resume_route(unit: Unit) -> void:
 static func visible_enemy(unit: Unit, target) -> bool:
 	if not AlliedAbilities.alive(target) or BattleRequest.friendly(unit.side,target.side): return false
 	var world := unit._battle_world()
-	return world!=null and world.actor_visible_to(unit.side,target) and unit.attack_domain_valid(target)
+	return world!=null and world.actor_visible_to_slot(unit._side_slot,unit.side,target) and unit.attack_domain_valid(target)
 
 static func air_pursuit(unit: Unit, target, validated_contact := false) -> bool:
 	if not unit.is_air or unit.logistics.ammo_max>0 or not BattleRequest.is_ai_house(unit.side): return false
@@ -31,7 +31,7 @@ static func air_pursuit(unit: Unit, target, validated_contact := false) -> bool:
 	if validated_contact:
 		if BattleRequest.friendly(unit.side,target.side): return false
 		var world := unit._battle_world()
-		return world!=null and world.actor_visible_to(unit.side,target)
+		return world!=null and world.actor_visible_to_slot(unit._side_slot,unit.side,target)
 	return unit._automatic_target_allowed(target) and visible_enemy(unit,target)
 
 ## Area Guard is a mission, not passive Guard or the player's stand-ground order.
@@ -63,7 +63,7 @@ static func area_guard(unit: Unit, target, reach: float, distance: float, delta:
 		var limit := area_guard_radius(unit, reach)
 		if post.distance_squared_to(unit.global_position) <= limit * limit and area_guard_contains(unit, post, target, limit):
 			var world := unit._battle_world()
-			if world != null and not BattleRequest.friendly(unit.side, target.side) and world.actor_visible_to(unit.side, target):
+			if world != null and not BattleRequest.friendly(unit.side, target.side) and world.actor_visible_to_slot(unit._side_slot, unit.side, target):
 				if distance <= reach: return false # Normal firing, including minimum range.
 				if unit._chase_goal == post: unit._chase_goal = Vector2.INF
 				unit._chase_target(unit._attack_approach(target), delta, true)

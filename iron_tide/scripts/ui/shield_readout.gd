@@ -57,6 +57,10 @@ static func entries(unit) -> Array:
 		if preload("res://scripts/units/leizhu_command.gd").rank(unit)>=1:add(rows,"电磁夺盾",tesla.get("stolen",{}))
 		if preload("res://scripts/units/leizhu_defense.gd").rank(unit)>=2:add(rows,"电能回收",tesla.get("recycled",{}))
 		add(rows,"停堆应急盾",tesla.get("emergency_shield",0))
+	if s.has("tungsten"):
+		add(rows,"偏折护盾",float(s.tungsten.get("shield_hp",0)))
+	if s.has("sparkcore"):
+		add(rows,"防爆推盾",float(s.sparkcore.get("shield_hp",0)))
 	return rows
 
 # These protections block or deflect hits without spending a pool of shield HP.

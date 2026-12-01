@@ -5,7 +5,7 @@ static func accepts(unit, coil) -> bool:
 			and unit._anim<float(unit.special.get("tesla_retry_after",0.0)):return false
 	return not unit.special.get("soviet_mode",false) and unit.data.has("charge_weapon") and coil is Building and coil.data.has("charged_weapon") \
 		and unit.side == coil.side and unit.embarked_in == null and not coil.under_construction \
-		and coil._buildup_play < 0 and not AlliedAbilities.frozen(coil)
+		and coil._buildup_play < 0 and (AlliedAbilities._frozen_candidates.is_empty() or not AlliedAbilities.frozen(coil))
 
 static func nearby(unit):
 	var world = unit._battle_world()
@@ -125,7 +125,7 @@ static func count(coil) -> int:
 	var chargers: Array = coil.special.get("tesla_chargers", [])
 	for i in range(chargers.size()-1, -1, -1):
 		var u = chargers[i]
-		if not AlliedAbilities.alive(u) or u.side != coil.side or u.embarked_in != null or AlliedAbilities.frozen(u) \
+		if not AlliedAbilities.alive(u) or u.side != coil.side or u.embarked_in != null or (not AlliedAbilities._frozen_candidates.is_empty() and AlliedAbilities.frozen(u)) \
 				or u._stun_timer > 0 or u.special.get("action") != "tesla_charge" or u.special.get("target") != coil \
 				or u.position.distance_to(coil.position) > float(u.data.charge_weapon.range):
 			chargers.remove_at(i)

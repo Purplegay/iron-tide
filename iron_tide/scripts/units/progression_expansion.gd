@@ -48,6 +48,8 @@ static func ready(unit,ab) -> bool:
 	if ab.id=="ap_peregrine_hunt":return preload("res://scripts/units/peregrine_cards.gd").ready(unit,ab)
 	if ab.id=="ap_boris_corridor":return preload("res://scripts/units/boris_fire_control.gd").ready(unit,ab)
 	if ab.id=="ap_tanya_breach":return preload("res://scripts/units/tanya_breach.gd").ready(unit,ab)
+	if ab.id=="ap_tungsten_lance":return preload("res://scripts/units/tungsten_hero.gd").active(unit) and ab.ready() and unit.embarked_in==null and unit._stun_timer<=0 and not AlliedAbilities.frozen(unit)
+	if ab.id=="ap_sparkcore_breach":return preload("res://scripts/units/sparkcore_hero.gd").active(unit) and ab.ready() and unit.embarked_in==null and unit._stun_timer<=0 and not AlliedAbilities.frozen(unit)
 	if not R.active(unit) or unit.embarked_in!=null or unit._stun_timer>0 or AlliedAbilities.frozen(unit) or unit.special.has("hero_wreck") or R.state(unit).has("succession"):return false
 	if ab.id in Second.ACTIVE:return Second.ready(unit,ab)
 	if ab.id=="ap_north_twin" and AlliedAbilities.alive(R.state(unit).get("twin")):return not R.state(unit).has("swap_cd")
@@ -61,6 +63,8 @@ static func cast(unit,ab,point:Vector2) -> bool:
 	if ab.id=="ap_peregrine_hunt":return preload("res://scripts/units/peregrine_cards.gd").cast(unit,ab,point)
 	if ab.id=="ap_boris_corridor":return preload("res://scripts/units/boris_fire_control.gd").cast(unit,ab,point)
 	if ab.id=="ap_tanya_breach":return preload("res://scripts/units/tanya_breach.gd").cast(unit,ab,point)
+	if ab.id=="ap_tungsten_lance":return preload("res://scripts/units/tungsten_hero.gd").cast(unit,ab,point)
+	if ab.id=="ap_sparkcore_breach":return preload("res://scripts/units/sparkcore_hero.gd").cast(unit,ab,point)
 	if ab.id in Second.ACTIVE:return Second.cast(unit,ab,point)
 	return Heroes.cast(unit,ab,point) if ab.id in Heroes.ACTIVE else Cards.cast(unit,ab,point)
 
@@ -77,6 +81,7 @@ static func target_allowed(unit: Unit,target) -> bool:
 static func shot(unit,target,bonus:Dictionary) -> void:
 	if not BattleRequest.extensions_enabled():return
 	if unit.special.has("leizhu"):preload("res://scripts/units/leizhu.gd").shot(unit,bonus,target)
+	if unit.special.has("tungsten"):preload("res://scripts/units/tungsten_hero.gd").shot(unit,bonus,target)
 	Second.shot(unit)
 	Second.Ground.shot(unit,target,bonus)
 	Second.Soviet.shot(unit,bonus)
@@ -99,6 +104,8 @@ static func shot(unit,target,bonus:Dictionary) -> void:
 
 static func modify_reload(unit,seconds:float) -> float:
 	if not R.active(unit):return seconds
+	seconds = preload("res://scripts/units/tungsten_hero.gd").modify_reload(unit, seconds)
+	seconds = preload("res://scripts/units/sparkcore_hero.gd").modify_reload(unit, seconds)
 	return preload("res://scripts/units/boris_command.gd").modify_reload(unit,Second.modify_reload(unit,Talents.modify_reload(unit,Cards.modify_reload(unit,seconds))))
 
 static func impact(target,source,amount:float,bonus:Dictionary) -> float:
@@ -106,6 +113,8 @@ static func impact(target,source,amount:float,bonus:Dictionary) -> float:
 		preload("res://scripts/units/leizhu_command.gd").hit(target,source,amount,bonus)
 		preload("res://scripts/units/leizhu_cards.gd").contact(target,source,amount,bonus)
 		amount=preload("res://scripts/units/leizhu.gd").impact(target,source,amount,bonus)
+	if bonus.get("tungsten_primary",false):
+		amount=preload("res://scripts/units/tungsten_hero.gd").impact(target,source,amount,bonus)
 	if not BattleRequest.extensions_enabled():return amount
 	preload("res://scripts/units/peregrine_command.gd").hit(target,source,amount,bonus)
 	amount=preload("res://scripts/units/boris_fire_control.gd").impact(target,amount,bonus)
@@ -165,6 +174,8 @@ static func before_death(unit,killer) -> bool:
 
 static func killed(world,target,source) -> void:
 	if world==null or not BattleRequest.extensions_enabled():return
+	preload("res://scripts/units/tungsten_hero.gd").killed(world,target)
+	preload("res://scripts/units/sparkcore_hero.gd").killed(world,target)
 	Second.Infantry.killed(world,target,source)
 	Contracts.killed(world,target,source);Cards.killed(world,target,source)
 
@@ -173,6 +184,10 @@ static func speed(unit: Unit) -> float:
 	var s:Dictionary=unit.special.get(R.KEY,EMPTY_STATE)
 	if s.has("move_lock"):return 0.0
 	var multiplier:float=1.0+float(s.get("speed_bonus",0))
+	if unit.special.has("tungsten"):multiplier*=1.0+preload("res://scripts/units/tungsten_hero.gd").speed_bonus(unit)
+	if unit.special.has("sparkcore"):multiplier*=1.0+preload("res://scripts/units/sparkcore_hero.gd").speed_bonus(unit)
+	if unit.special.has("tungsten_slow") and float(unit.special.tungsten_slow.get("left",0))>0:multiplier*=float(unit.special.tungsten_slow.get("mult",1.0))
+	if unit.special.has("sparkcore_slow") and float(unit.special.sparkcore_slow.get("left",0))>0:multiplier*=float(unit.special.sparkcore_slow.get("mult",1.0))
 	if s.has("afterburn"):multiplier*=1.0+s.afterburn.speed
 	if s.has("dive_boost"):multiplier*=1.0+R.talent(unit,"dive_momentum","speed")
 	# Without live second-generation state, its speed factor is exactly one.

@@ -57,3 +57,5 @@
 移植、重烘、修复或验收尤复零售地图（斜坡重投影、崖壁竖向拉伸消除、地表焦痕 `[Smudge]`、高桥 3 车道立体立交与桥下舰船/陆军遮挡）时，先加载 `yr-map-porting`；未安装则读[仓库技能源文件](docs/skills/yr-map-porting/SKILL.md)。涉及战役事件与 AI 时同时遵守 `yr-campaign-porting`。
 
 每次新增或重烘单位、建筑及其动画层，同批完成高光优化并在实际战场加载验证。体素模型核对原版 VPL 法线高光、朝向和双倍贴图，SHP 素材保留原画明暗并核对双倍细节页。交付说明具体覆盖与验证范围。
+
+新增英雄或重制英雄/专属皮肤外观前，先读 [新英雄与皮肤美术及交付复盘手册](docs/memory/HERO_ART_AND_DELIVERY_LESSONS.md) 与 [硬表面 PBR 迁移手册](docs/memory/HARD_SURFACE_PBR_MODEL_PORTING_GUIDE.md)。载具英雄须达到 20,000+ 面斜切放样 + AI 装甲细节纹理三平面贴图/梯度法线凹凸 + Clearcoat/IBL 金属反光高光（256×256 2× SSAA）；步兵英雄严禁积木 3D 与手写 SVG，必须保留原版流畅 SHP 双腿动画并分层挂载 256px AI 写实金属高光透明贴纸（覆盖正/背胸肩甲衣袍与全套装备）。逐零件还原已批准概念图细节并接入通透层次化动态发光特效；英雄头像统一为 `300×240` 圆角带中文名牌的电影级特写，载具/空军/舰船英雄必须同步制作 `*-driver.png` 驾驶员 NPC 人车同框头像并登记 `hero_portraits.gd` 的 `DRIVER_IDS` 与 `manifest.json`。交付前须完成零报错 `--import` 与私有隔离桌面真实 GPU 截屏目检。

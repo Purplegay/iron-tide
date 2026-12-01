@@ -20,7 +20,12 @@ var _initial_ally_u: int = 0
 var _initial_enemy_total: int = 0
 var _exiting: bool = false
 var _suspended: bool = false
+var _saved_battle_speed: float = -1.0
+var _saved_skirmish_config: Dictionary = {}
 var _liberated_notified: bool = false
+var _defeated_notified: bool = false
+var _enter_wheel_guard_until_ms: int = 0
+var _last_zoom_above_edge_ms: int = 0
 var _status_label: Label = null
 var _zoom_hint_label: Label = null
 var _hud_panel: PanelContainer = null
@@ -89,6 +94,8 @@ func setup(battle) -> bool:
 	world = battle
 	world.grand_sector_mode = true
 	sector_id = str(active_payload.get("sector_id", ""))
+	_saved_skirmish_config = BattleRequest.skirmish_config.duplicate(true)
+	_enter_wheel_guard_until_ms = 0 if DisplayServer.get_name() == "headless" else (Time.get_ticks_msec() + 450)
 	var sec: Dictionary = active_payload.get("sector_state", {})
 	var has_snap := bool(sec.get("has_snapshot", false))
 	var is_lib := bool(sec.get("liberated", false))
@@ -124,8 +131,25 @@ func setup(battle) -> bool:
 				var rk := clampi(int(urow.get("rank", 0)), 0, 2)
 				if rk > 0 and u.has_method("_grant_veteran"):
 					u._grant_veteran(rk, false)
+		# 暗雷修复：冷读/淘汰重载历史快照时，同样同步落地待注入的增援部队，确保与热驻留 100% 一致！
+		var pending_inj_cold: Array = active_payload.get("pending_injected_units", [])
+		for idx_c in pending_inj_cold.size():
+			var urow_c: Dictionary = pending_inj_cold[idx_c]
+			var ang_c := float(idx_c) * 0.58
+			var rad_c := 145.0 + float(idx_c / 8) * 52.0
+			var pos_c := _find_land_pos(ally_origin + Vector2(cos(ang_c), sin(ang_c)) * rad_c)
+			var uc = world.spawn_unit(str(urow_c.get("id", "MTNK")), "ally", pos_c)
+			if is_instance_valid(uc):
+				var rk_c := clampi(int(urow_c.get("rank", 0)), 0, 2)
+				if rk_c > 0 and uc.has_method("_grant_veteran"):
+					uc._grant_veteran(rk_c, false)
 	else:
-		# 首次进入：保留标准遭遇战初始建造厂，并把大世界调入此战区的编队主力列阵在老家前方！
+		# 首次进入：保留标准遭遇战初始建造厂与采矿车，清理默认白送的多余非矿车作战单位，确保战场兵力与大世界编队 100% 严格 1:1 对齐！
+		var harv_ids := ["CMIN", "HARV", "SMIN"]
+		for u0 in world.units.duplicate():
+			if is_instance_valid(u0) and str(u0.side) == "ally" and not (str(u0.unit_id) in harv_ids):
+				world.units.erase(u0)
+				u0.queue_free()
 		var spawned_from_army := 0
 		for urow: Dictionary in army_units:
 			var ang := float(spawned_from_army) * 0.52
@@ -202,14 +226,16 @@ func setup(battle) -> bool:
 						eu.move_to(target_base)
 		_liberated_notified = false
 
-	# 3.6) 若大世界已对该战区发射「轨道轰炸」，重创全场敌方建筑与守军（削血至 55%）
-	if orbital_weakened:
+	# 3.6) 若大世界已对该战区发射「轨道轰炸」或「闪电风暴/战术核弹」，重创全场敌方建筑与守军！
+	var strike_ratio := float(sec.get("superweapon_hp_ratio", 0.55 if orbital_weakened else 1.0))
+	if orbital_weakened or strike_ratio < 0.99:
+		var mult := clampf(strike_ratio, 0.25, 0.75)
 		for b in world.buildings:
 			if is_instance_valid(b) and b.hp > 0.0 and _is_hostile_side(str(b.side)):
-				b.hp = maxf(10.0, float(b.hp) * 0.55)
+				b.hp = maxf(10.0, float(b.hp) * mult)
 		for u in world.units:
 			if is_instance_valid(u) and u.hp > 0.0 and _is_hostile_side(str(u.side)):
-				u.hp = maxf(5.0, float(u.hp) * 0.55)
+				u.hp = maxf(5.0, float(u.hp) * mult)
 
 	if world.has_method("invalidate_building_membership"):
 		world.invalidate_building_membership()
@@ -246,8 +272,8 @@ func install_hud(layer: CanvasLayer) -> void:
 	panel.name = "GrandSectorTopBar"
 	panel.process_mode = Node.PROCESS_MODE_ALWAYS
 	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	panel.offset_left = -330
-	panel.offset_right = 330
+	panel.offset_left = -410
+	panel.offset_right = 410
 	panel.offset_top = 8
 	panel.offset_bottom = 52
 	layer.add_child(panel)
@@ -284,34 +310,98 @@ func _set_tree_canvas_layers_visible(root: Node, vis: bool) -> void:
 			(ch as CanvasLayer).visible = vis
 		_set_tree_canvas_layers_visible(ch, vis)
 
+func is_suspended() -> bool:
+	return _suspended
+
 ## 热驻留挂起：退回大世界时冻结当前真实战区并隐藏其全部 CanvasLayer，不销毁不重载！
-func hot_suspend(battle_screen: Node) -> void:
+func hot_suspend(battle_screen: Node, from_prewarm: bool = false) -> void:
+	if not from_prewarm and not _suspended:
+		if DisplayPreferences.battle_speeds.has(GM.fast_forward):
+			_saved_battle_speed = GM.fast_forward
+		else:
+			_saved_battle_speed = DisplayPreferences.battle_speeds[0]
 	_suspended = true
 	_exiting = false
 	if is_instance_valid(world) and is_instance_valid(world.camera):
 		world.camera.enabled = false
 	if is_instance_valid(battle_screen):
+		if "frame_pacing" in battle_screen and is_instance_valid(battle_screen.frame_pacing):
+			battle_screen.frame_pacing.suspend()
 		battle_screen.visible = false
 		_set_tree_canvas_layers_visible(battle_screen, false)
 		battle_screen.process_mode = Node.PROCESS_MODE_DISABLED
 	process_mode = Node.PROCESS_MODE_DISABLED
 
-## 热驻留瞬时恢复：零重加载、零重新建造，原封不动秒回原地图，并增量热注入大世界新增空降 MCV / 分流增援 / 突袭敌军！
+## 派遣离开本战区时立即从热驻留战场中真实撤离对应单位（绝不允许派走后仍在本地能动！）
+func apply_pending_departures(st: Dictionary) -> int:
+	if not is_instance_valid(world) or st.is_empty():
+		return 0
+	var sec: Dictionary = st.get("sectors", {}).get(sector_id, {})
+	if sec.is_empty():
+		return 0
+	var dep: Array = sec.get("pending_departed_units", [])
+	if dep.is_empty():
+		return 0
+	var removed := 0
+	var harv_ids := ["CMIN", "HARV", "SMIN"]
+	for raw_uid in dep:
+		var uid := str(raw_uid)
+		if uid.is_empty() or uid in harv_ids:
+			continue
+		var victim = null
+		for u in world.units:
+			if is_instance_valid(u) and u.hp > 0.0 and str(u.side) == "ally" and str(u.unit_id) == uid:
+				victim = u
+				break
+		if victim != null:
+			world.units.erase(victim)
+			if "selected_units" in world and world.selected_units is Array:
+				world.selected_units.erase(victim)
+			victim.queue_free()
+			removed += 1
+	sec["pending_departed_units"] = []
+	if removed > 0 and world.fog != null and world.fog.has_method("rebuild"):
+		world.fog.rebuild()
+	return removed
+
+## 热驻留瞬时恢复：零重加载、零重新建造，原封不动秒回原地图，并恢复专属 BattleRequest 势力表 + 同步撤离/增援/空降/突袭！
 func hot_resume(battle_screen: Node, st: Dictionary, on_exit: Callable) -> void:
 	exit_callback = on_exit
 	_suspended = false
 	_exiting = false
+	_defeated_notified = false
+	_enter_wheel_guard_until_ms = 0 if DisplayServer.get_name() == "headless" else (Time.get_ticks_msec() + 450)
+	_last_zoom_above_edge_ms = Time.get_ticks_msec()
+
+	# 0) 关键修复：多战区热驻留并存时，第一时间恢复本战区专属的 BattleRequest 1v1/2v2/3方/4方势力表，彻底杜绝友军/敌军阵营错乱！
+	if not _saved_skirmish_config.is_empty():
+		BattleRequest.skirmish = true
+		BattleRequest.mission_id = "skirmish"
+		BattleRequest.rules_mode = MatchRules.EXTENDED
+		BattleRequest.combat_context = {}
+		BattleRequest.skirmish_config = _saved_skirmish_config.duplicate(true)
+		BattleRequest.refresh_houses()
+
 	if is_instance_valid(battle_screen):
 		battle_screen.process_mode = Node.PROCESS_MODE_INHERIT
 		battle_screen.visible = true
 		_set_tree_canvas_layers_visible(battle_screen, true)
+		if "frame_pacing" in battle_screen and is_instance_valid(battle_screen.frame_pacing):
+			battle_screen.frame_pacing.resume()
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var resume_speed: float = _saved_battle_speed if (_saved_battle_speed > 0.0 and DisplayPreferences.battle_speeds.has(_saved_battle_speed)) else DisplayPreferences.battle_speeds[0]
+	BattleClock.set_speed(resume_speed)
+	if is_instance_valid(battle_screen) and "hud" in battle_screen and is_instance_valid(battle_screen.hud):
+		battle_screen.hud.refresh_speed_button()
 	if not is_instance_valid(world):
 		return
+	if not world.ended:
+		preload("res://scripts/world/battle_music_director.gd").begin(world, true)
 	if is_instance_valid(world.camera):
 		world.camera.enabled = true
-		if world.camera.zoom.x <= 0.52:
-			world.camera.zoom = Iso.cam_zoom(0.68)
+		if world.camera.zoom.x < 0.65:
+			world.view_zoom = world.DEFAULT_VIEW_ZOOM
+			world.camera.zoom = Iso.cam_zoom(world.view_zoom)
 
 	var sec: Dictionary = st.get("sectors", {}).get(sector_id, {})
 	var country := str(st.get("country", WorldGrid.FACTION_ALLIED))
@@ -320,6 +410,10 @@ func hot_resume(battle_screen: Node, st: Dictionary, on_exit: Callable) -> void:
 
 	var dirty_entities := false
 	var anchor := _primary_origin("ally")
+
+	# 0.5) 立刻撤离已在大世界被派遣/分流离开本战区的己方作战单位（绝不允许原地残留还能动！）
+	if apply_pending_departures(st) > 0:
+		dirty_entities = true
 
 	# 1) 增量热落地大世界新空降的 MCV
 	var pending_mcvs := int(sec.get("pending_airdrop_mcvs", 0))
@@ -343,11 +437,17 @@ func hot_resume(battle_screen: Node, st: Dictionary, on_exit: Callable) -> void:
 			var pos := _find_land_pos(anchor + Vector2(cos(ang), sin(ang)) * rad)
 			var u = world.spawn_unit(str(urow.get("id", "MTNK")), "ally", pos)
 			if is_instance_valid(u):
+				var rk := clampi(int(urow.get("rank", 0)), 0, 2)
+				if rk > 0 and u.has_method("_grant_veteran"):
+					u._grant_veteran(rk, false)
 				dirty_entities = true
 		sec["pending_injected_units"] = []
 
-	# 3) 增量热刷出大世界刚杀入本区的敌方跨区突袭纵队
+	# 3) 若该战区已解放且无敌军突袭，确保敌方 AI 彻底关闭；若有跨区杀入的敌方突袭纵队，增量热刷出攻城！
 	var engaging_raids := WorldState.enemy_armies_engaging_sector(st, sector_id)
+	if bool(sec.get("liberated", false)) and engaging_raids.is_empty():
+		_clear_all_hostile_entities_and_ai()
+		_liberated_notified = true
 	if not engaging_raids.is_empty():
 		var e_tk := "HTNK" if enemy_country == WorldGrid.FACTION_SOVIET else "MTNK"
 		var e_inf := "E2" if enemy_country == WorldGrid.FACTION_SOVIET else "E1"
@@ -380,19 +480,32 @@ func hot_resume(battle_screen: Node, st: Dictionary, on_exit: Callable) -> void:
 						eu.move_to(anchor)
 		_liberated_notified = false
 
-	# 4) 若刚在大世界对该区发射了轨道轰炸，直接削弱场上残余敌方 45% 血量
-	if bool(sec.get("orbital_weakened", false)):
+	# 4) 若刚在大世界对该区发射了轨道轰炸/闪电风暴/核弹打击，直接削弱场上残余敌方血量
+	var hot_ratio := float(sec.get("superweapon_hp_ratio", 0.55 if bool(sec.get("orbital_weakened", false)) else 1.0))
+	if bool(sec.get("orbital_weakened", false)) or hot_ratio < 0.99:
+		var hmult := clampf(hot_ratio, 0.25, 0.75)
 		for b in world.buildings:
 			if is_instance_valid(b) and b.hp > 0.0 and _is_hostile_side(str(b.side)):
-				b.hp = maxf(10.0, float(b.hp) * 0.55)
+				b.hp = maxf(10.0, float(b.hp) * hmult)
 		for u in world.units:
 			if is_instance_valid(u) and u.hp > 0.0 and _is_hostile_side(str(u.side)):
-				u.hp = maxf(5.0, float(u.hp) * 0.55)
+				u.hp = maxf(5.0, float(u.hp) * hmult)
 		sec["orbital_weakened"] = false
+		sec["superweapon_hp_ratio"] = 1.0
 
 	_initial_ally_b = _count_side_buildings("ally")
 	_initial_ally_u = _count_side_units("ally")
 	_initial_enemy_total = _count_hostile_total()
+
+	if is_instance_valid(_status_label):
+		var sdef := WorldGrid.sector(sector_id)
+		var extra_note := ""
+		if _spawned_airdrop_mcvs > 0:
+			extra_note += " · ✈空降MCV×%d" % _spawned_airdrop_mcvs
+		if _spawned_raid_enemies > 0:
+			extra_note += " · 🔥敌军突袭×%d" % _spawned_raid_enemies
+		_status_label.text = "%s [%s]%s" % [str(sdef.get("name", sector_id)), WorldGrid.mode_badge(str(sdef.get("mode", "1v1"))), extra_note]
+		_status_label.add_theme_color_override("font_color", Color("#fca5a5") if _spawned_raid_enemies > 0 else UiKit.COL_GOLD)
 
 	if dirty_entities and world.fog != null and world.fog.has_method("rebuild"):
 		world.fog.rebuild()
@@ -400,25 +513,38 @@ func hot_resume(battle_screen: Node, st: Dictionary, on_exit: Callable) -> void:
 func _process(_delta: float) -> void:
 	if _suspended or _exiting or not is_instance_valid(world):
 		return
-	if is_instance_valid(world.camera) and is_instance_valid(_zoom_hint_label):
+	if is_instance_valid(world.camera):
 		var zx := float(world.camera.zoom.x)
-		if zx <= 0.48:
-			_zoom_hint_label.text = "▲ 再下滚 1 格立刻退回大世界！"
-			_zoom_hint_label.add_theme_color_override("font_color", Color("#fde047"))
-		elif zx <= 0.58:
-			_zoom_hint_label.text = "继续下滚拉远退回大世界..."
-			_zoom_hint_label.add_theme_color_override("font_color", Color("#4ade80"))
-		else:
-			_zoom_hint_label.text = "滚轮拉远 / 按M 退回"
-			_zoom_hint_label.add_theme_color_override("font_color", Color("#93c5fd"))
+		if zx > 0.485:
+			_last_zoom_above_edge_ms = Time.get_ticks_msec()
+		if is_instance_valid(_zoom_hint_label):
+			if zx <= 0.48:
+				_zoom_hint_label.text = "▲ 已达最远视距 · 再下滚 1 格退回大世界"
+				_zoom_hint_label.add_theme_color_override("font_color", Color("#fde047"))
+			elif zx <= 0.58:
+				_zoom_hint_label.text = "继续下滚拉远退回大世界..."
+				_zoom_hint_label.add_theme_color_override("font_color", Color("#4ade80"))
+			else:
+				_zoom_hint_label.text = "滚轮拉远 / 按M 退回"
+				_zoom_hint_label.add_theme_color_override("font_color", Color("#93c5fd"))
 
 	# 实时检测是否已清光该战区全部敌对势力（含来袭敌军突击群！）
 	if not _liberated_notified and _initial_enemy_total > 0:
 		if _count_hostile_total() == 0:
 			_liberated_notified = true
 			if is_instance_valid(_status_label):
-				_status_label.text = "★ %s 已解放！（按 M / 拉远退回）" % WorldGrid.sector_name(sector_id)
+				_status_label.text = "★ %s 已解放！（按 M / 点按钮退回领空投奖励）" % WorldGrid.sector_name(sector_id)
 				_status_label.add_theme_color_override("font_color", Color("#4ade80"))
+			Events.emit_message("★ 战区已解放！按 M 或点击顶部「退回大世界」领取 3 选 1 战地空投奖励！", Color("#4ade80"))
+
+	# 实时检测玩家是否在该战区全军覆没（避免死局干等！）
+	if not _defeated_notified and (_initial_ally_b + _initial_ally_u) > 0:
+		if _count_side_buildings("ally") == 0 and _count_side_units("ally") == 0:
+			_defeated_notified = true
+			if is_instance_valid(_status_label):
+				_status_label.text = "☠ %s 我军已撤离/全灭（按 M / 点按钮返回大世界）" % WorldGrid.sector_name(sector_id)
+				_status_label.add_theme_color_override("font_color", Color("#f87171"))
+			Events.emit_message("本战区我军已全部阵亡，按 M 或点击顶部「退回大世界」重整防线！", Color("#f87171"))
 
 func _input(event: InputEvent) -> void:
 	if _suspended or _exiting or not is_instance_valid(world):
@@ -432,8 +558,15 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			# 只要已拉远至最远视距（<=0.48），再往下滚 1 格立刻丝滑退回大世界！
+			var now_ms := Time.get_ticks_msec()
+			# 入场防滚轮穿透保护（避免刚从大世界滚轮放大进图时被惯性滚轮反踢回去）
+			if now_ms < _enter_wheel_guard_until_ms:
+				return
 			if is_instance_valid(world.camera) and world.camera.zoom.x <= 0.48:
+				# 刚连续猛滚拉远到最远视距边缘（<180ms）时先挡停 1 格，防止想看全景被误踢；停稳后再下滚立刻丝滑退回！
+				if DisplayServer.get_name() != "headless" and (now_ms - _last_zoom_above_edge_ms) < 180:
+					get_viewport().set_input_as_handled()
+					return
 				get_viewport().set_input_as_handled()
 				request_exit_to_world()
 

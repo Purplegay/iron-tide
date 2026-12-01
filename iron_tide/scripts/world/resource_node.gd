@@ -17,7 +17,9 @@ var amount: float = 6000.0:
 		var changed := (amount <= threshold) != (value <= threshold)
 		amount = value
 		if changed and is_inside_tree() and get_parent() is Battle:
-			get_parent().radar_ore_revision += 1
+			var w: Battle = get_parent()
+			w.radar_ore_revision += 1
+			w.radar_ore_dirty_nodes.append(self)
 var resource_kind := "ore"
 var max_amount: float = 6000.0
 var radius: float = 34.0:
@@ -69,6 +71,7 @@ func _enter_tree() -> void:
 	var world := get_parent() as Battle
 	if world != null:
 		world.radar_ore_revision += 1
+		world.radar_ore_struct_revision += 1
 		world.ore_neighborhood.register(self, radius, false)
 		_sync_movement_cell(world)
 		set_notify_local_transform(true)
@@ -78,6 +81,7 @@ func _notification(what: int) -> void:
 		var world := get_parent() as Battle
 		if world != null:
 			world.radar_ore_revision += 1
+			world.radar_ore_struct_revision += 1
 			world.ore_neighborhood.relocate(self)
 			_sync_movement_cell(world)
 
@@ -85,6 +89,7 @@ func _exit_tree() -> void:
 	var world := get_parent() as Battle
 	if world != null:
 		world.radar_ore_revision += 1
+		world.radar_ore_struct_revision += 1
 		world.ore_neighborhood.remove(self)
 		if world.native_movement_ore.get(_movement_cell) == self: world.native_movement_ore.erase(_movement_cell)
 

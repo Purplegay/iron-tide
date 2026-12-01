@@ -42,12 +42,15 @@ func allow_stuck_retry(actor_id: int, admitted := true) -> bool:
 		return true
 	return false
 
+static var _active_instances: Array = []
+static var _saved_hz := 0
+static var _saved_limit := 0
+static var _saved_interpolation := false
+
 var _start_us := 0
 var _work_us := 0
 var _steps := 0
-var _restore_hz := 0
-var _restore_limit := 0
-var _restore_interpolation := false
+var _acquired := false
 var _restore_interpolation_mode := Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 var _presentation_owner: BattleScreen
 var _presentation_left := 0.0
@@ -87,27 +90,75 @@ func _notification(what: int) -> void:
 		_window_us = 0
 		_healthy_windows = 0
 
-func _ready() -> void:
-	if get_parent() is BattleScreen:
+static func _prune_active() -> void:
+	for i in range(_active_instances.size() - 1, -1, -1):
+		if not is_instance_valid(_active_instances[i]):
+			_active_instances.remove_at(i)
+
+func _reset_window() -> void:
+	_last_frame_us = 0
+	_window_frames = 0
+	_window_us = 0
+	_healthy_windows = 0
+
+func _acquire() -> void:
+	if not is_inside_tree():
+		return
+	_prune_active()
+	if _presentation_owner == null and get_parent() is BattleScreen:
 		_presentation_owner = get_parent()
-		_restore_interpolation = get_tree().physics_interpolation
 		_restore_interpolation_mode = _presentation_owner.physics_interpolation_mode
+	if not _acquired:
+		if _active_instances.is_empty():
+			_saved_hz = Engine.physics_ticks_per_second
+			_saved_limit = Engine.max_physics_steps_per_frame
+			_saved_interpolation = get_tree().physics_interpolation
+		_active_instances.append(self)
+		_acquired = true
+	if _presentation_owner != null and is_instance_valid(_presentation_owner):
 		# Camera and UI remain immediate; Unit explicitly opts in.
 		_presentation_owner.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		get_tree().physics_interpolation = true
 		_presentation_owner.reset_physics_interpolation()
-	_restore_hz = Engine.physics_ticks_per_second
-	_restore_limit = Engine.max_physics_steps_per_frame
 	Engine.physics_ticks_per_second = LOGIC_HZ
 	Engine.max_physics_steps_per_frame = 1
+	_reset_window()
+
+func suspend() -> void:
+	if _acquired:
+		_active_instances.erase(self)
+		_acquired = false
+	_prune_active()
+	if _active_instances.is_empty() and _saved_hz > 0:
+		if is_inside_tree() and get_tree() != null:
+			get_tree().physics_interpolation = _saved_interpolation
+		Engine.physics_ticks_per_second = _saved_hz
+		Engine.max_physics_steps_per_frame = _saved_limit
+		_saved_hz = 0
+		_saved_limit = 0
+		_recovery_us = 0
+	if _presentation_owner != null and is_instance_valid(_presentation_owner):
+		_presentation_owner.physics_interpolation_mode = _restore_interpolation_mode
+	_reset_window()
+
+func resume() -> void:
+	_acquire()
+
+func _ready() -> void:
 	process_physics_priority = 1000
 	_logic_hist.resize(5001)
-	get_tree().physics_frame.connect(_begin_step)
+	_acquire()
+	if not get_tree().physics_frame.is_connected(_begin_step):
+		get_tree().physics_frame.connect(_begin_step)
 
 func _begin_step() -> void:
+	if not _acquired:
+		return
 	_start_us = Time.get_ticks_usec()
 
 func _physics_process(_delta: float) -> void:
+	if not _acquired:
+		return
 	if _start_us > 0:
 		var elapsed := Time.get_ticks_usec() - _start_us
 		_work_us += elapsed
@@ -165,17 +216,8 @@ func _process(_delta: float) -> void:
 	_steps = 0
 	_work_us = 0
 
-func _restore() -> void:
-	if _restore_hz > 0:
-		Engine.physics_ticks_per_second = _restore_hz
-		Engine.max_physics_steps_per_frame = _restore_limit
-		_restore_hz = 0
-		_restore_limit = 0
-		_recovery_us = 0
-
 func _exit_tree() -> void:
-	if _presentation_owner != null:
-		get_tree().physics_interpolation = _restore_interpolation
-		_presentation_owner.physics_interpolation_mode = _restore_interpolation_mode
-		_presentation_owner = null
-	_restore()
+	if get_tree() != null and get_tree().physics_frame.is_connected(_begin_step):
+		get_tree().physics_frame.disconnect(_begin_step)
+	suspend()
+	_presentation_owner = null

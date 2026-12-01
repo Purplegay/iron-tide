@@ -6,11 +6,13 @@ const TechTree = preload("res://scripts/warzone/tech_tree.gd")
 const Armory = preload("res://scripts/warzone/armory.gd")
 
 const SAVE_FILE := "user://warzone_grand_world.itgw"
-const SAVE_VERSION := 3
-const MAX_TURNS := 45
+const SAVE_VERSION := 4
+const MAX_TURNS := 90
 const BASE_ARMY_MOVES := 2              # 每支编队每回合基础移动格数（科技树可升级至 3~4 格）
 const SCOUT_ENERGY_COST := 1            # 卫星侦察扫描一片黑幕战区消耗 1 点战略能量
 const ORBITAL_ENERGY_COST := 2          # 轨道轰炸削弱已探敌区守军消耗 2 点战略能量
+const CHRONO_ENERGY_COST := 2           # 超时空战略跃迁：跨全图 108 格瞬间传送编队至任意已探索战区
+const SUPERWEAPON_ENERGY_COST := 3      # 阵营终极战略超武：盟军闪电风暴 / 苏军战术核弹（直削至 35% 并打断集结！）
 const AIRDROP_MCV_COST := 1200          # 场外付费空降 1 辆机动基地车（MCV）到己方占领/争夺底盘
 const REINFORCE_COST := 650             # 给选中编队快速增援 3 辆主力坦克
 const GRID_COLS := 4                    # 每张缩略图内划分 4×3 大格子展示单位/建筑大体方位
@@ -76,10 +78,10 @@ const FIELD_EVENT_POOL: Array[Dictionary] = [
 const COMMANDER_RANKS: Array[Dictionary] = [
 	{"min_lib": 1,  "title": "少校指挥官", "color": "#93c5fd", "bonus_desc": "战区先遣权限"},
 	{"min_lib": 3,  "title": "中校指挥官", "color": "#38bdf8", "bonus_desc": "全境矿产 +8%"},
-	{"min_lib": 6,  "title": "上校指挥官", "color": "#4ade80", "bonus_desc": "全境矿产 +16% · 战略能量上限 +1"},
-	{"min_lib": 10, "title": "准将司令",   "color": "#fde047", "bonus_desc": "全境矿产 +25% · 战略能量上限 +1"},
-	{"min_lib": 16, "title": "少将总司令", "color": "#fb923c", "bonus_desc": "全境矿产 +35% · 战略能量上限 +2"},
-	{"min_lib": 22, "title": "铁潮元帅",   "color": "#f472b6", "bonus_desc": "全境矿产 +50% · 战略能量上限 +2"}
+	{"min_lib": 8,  "title": "上校指挥官", "color": "#4ade80", "bonus_desc": "全境矿产 +16% · 战略能量上限 +1"},
+	{"min_lib": 18, "title": "准将司令",   "color": "#fde047", "bonus_desc": "全境矿产 +25% · 战略能量上限 +1"},
+	{"min_lib": 36, "title": "少将总司令", "color": "#fb923c", "bonus_desc": "全境矿产 +35% · 战略能量上限 +2"},
+	{"min_lib": 64, "title": "铁潮元帅",   "color": "#f472b6", "bonus_desc": "全境矿产 +50% · 战略能量上限 +2"}
 ]
 
 static var disable_autosave: bool = false
@@ -130,6 +132,7 @@ static func create_new(country: String = WorldGrid.FACTION_ALLIED) -> Dictionary
 			"enemy_units": [],
 			"pending_airdrop_mcvs": int(ae.get("extra_start_mcv", 0)) if is_home else 0,
 			"pending_injected_units": [],
+			"pending_departed_units": [],
 			"ally_harvesters": 1 if is_home else 0,
 			"ally_refineries": 1 if is_home else 0,
 			"enemy_power_est": est_enemy,
@@ -220,12 +223,13 @@ static func ensure_compat(st: Dictionary) -> void:
 	for a: Dictionary in st.get("armies", []):
 		if not a.has("moves_left"): a["moves_left"] = max_mv
 		if not a.has("moves_max"): a["moves_max"] = max_mv
-		if not a.has("visual_from"): a["visual_from"] = a.get("world_pos", WorldGrid.sector_center_grid(str(a.get("sector_id", "s_0_2"))))
+		if not a.has("visual_from"): a["visual_from"] = a.get("world_pos", WorldGrid.sector_center_grid(str(a.get("sector_id", WorldGrid.home_sector_id()))))
 		if not a.has("visual_t"): a["visual_t"] = 1.0
 	for sid in st.get("sectors", {}):
 		var sec: Dictionary = st.sectors[sid]
 		if not sec.has("pending_airdrop_mcvs"): sec["pending_airdrop_mcvs"] = 0
 		if not sec.has("pending_injected_units"): sec["pending_injected_units"] = []
+		if not sec.has("pending_departed_units"): sec["pending_departed_units"] = []
 		if not sec.has("ai_behavior"): sec["ai_behavior"] = "idle" if bool(sec.get("liberated", false)) else "fortify"
 		if not sec.has("ai_behavior_label"): sec["ai_behavior_label"] = "" if bool(sec.get("liberated", false)) else "⚙ 工事戒备"
 		if not sec.has("ai_target_sector"): sec["ai_target_sector"] = ""
@@ -238,8 +242,6 @@ static func _build_default_macro_icons(row: Dictionary, is_ally: bool, enemy_est
 	if is_ally:
 		out.append({"gx": 0, "gy": 2, "side": "ally", "kind": "base", "count": 1})
 		out.append({"gx": 1, "gy": 2, "side": "ally", "kind": "refinery", "count": 1})
-		out.append({"gx": 1, "gy": 1, "side": "ally", "kind": "tank", "count": 6})
-		out.append({"gx": 2, "gy": 1, "side": "ally", "kind": "infantry", "count": 4})
 	else:
 		var mode := str(row.get("mode", "1v1"))
 		out.append({"gx": 3, "gy": 0, "side": "enemy", "kind": "base", "count": 1})
@@ -365,16 +367,26 @@ static func commander_rank_info(st: Dictionary) -> Dictionary:
 			best = r
 	var inc_bonus := 0.0
 	var e_bonus := 0
-	if lib >= 22: inc_bonus = 0.50; e_bonus = 2
-	elif lib >= 16: inc_bonus = 0.35; e_bonus = 2
-	elif lib >= 10: inc_bonus = 0.25; e_bonus = 1
-	elif lib >= 6: inc_bonus = 0.16; e_bonus = 1
+	if lib >= 64: inc_bonus = 0.50; e_bonus = 2
+	elif lib >= 36: inc_bonus = 0.35; e_bonus = 2
+	elif lib >= 18: inc_bonus = 0.25; e_bonus = 1
+	elif lib >= 8: inc_bonus = 0.16; e_bonus = 1
 	elif lib >= 3: inc_bonus = 0.08; e_bonus = 0
 	var out := best.duplicate(true)
 	out["income_bonus"] = inc_bonus
 	out["energy_bonus"] = e_bonus
 	out["liberated"] = lib
 	return out
+
+## 邻接补给链连携系数：四邻每多 1 座已解放己方战区，矿产额外 +10%（最高 +40%）
+static func sector_synergy_links(st: Dictionary, sid: String) -> int:
+	var sectors: Dictionary = st.get("sectors", {})
+	var n := 0
+	for nb: String in WorldGrid.neighbors(sid):
+		var ns: Dictionary = sectors.get(nb, {})
+		if bool(ns.get("liberated", false)) or str(ns.get("owner", "")) == "ally":
+			n += 1
+	return n
 
 ## 逐战区回合产矿明细（供结束回合时在每座己方斜战区上方齐齐飘起金色 +$ 飘字！）
 static func sector_income_breakdown(st: Dictionary) -> Dictionary:
@@ -389,7 +401,8 @@ static func sector_income_breakdown(st: Dictionary) -> Dictionary:
 			var base := float(row.get("income_base", 18)) * 16.0
 			var refs := int(sec.get("ally_refineries", 0))
 			var harvs := int(sec.get("ally_harvesters", 0))
-			out[sid] = maxi(80, int(round((base + float(refs) * 140.0 + float(harvs) * 120.0) * mult)))
+			var syn_mult := 1.0 + float(sector_synergy_links(st, sid)) * 0.10
+			out[sid] = maxi(80, int(round((base + float(refs) * 140.0 + float(harvs) * 120.0) * mult * syn_mult)))
 	return out
 
 ## 每回合总军费产出（已解放战区基础矿产 + 亲手建造的矿场/采矿车 + 科技/强化/军衔加成）
@@ -563,11 +576,13 @@ static func move_army_to_sector(st: Dictionary, army_id: String, target_sid: Str
 	# 若目标超过剩余移动格数，则沿最短路径前进至本回合可达的最远一格（极其顺手，不报错卡死！）
 	var step_hops := mini(hops, left)
 	var actual_sid := cur_sid
+	var walked_path: Array[String] = [cur_sid]
 	var sectors: Dictionary = st.get("sectors", {})
 	var revealed: Array = []
 	for i in range(1, step_hops + 1):
 		var next_sid := str(path[i])
 		actual_sid = next_sid
+		walked_path.append(next_sid)
 		if sectors.has(next_sid) and not bool(sectors[next_sid].get("explored", false)):
 			sectors[next_sid]["explored"] = true
 			sectors[next_sid]["visible"] = true
@@ -584,15 +599,16 @@ static func move_army_to_sector(st: Dictionary, army_id: String, target_sid: Str
 	army["world_pos"] = WorldGrid.sector_center_grid(actual_sid)
 	army["moves_left"] = maxi(0, left - step_hops)
 
+	var moved_units: Array = army.get("units", [])
+	# 派遣立刻生效：从出发地快照/注入队列/热驻留待撤离队列中精准扣除这批单位，绝不允许派走后仍在本地能动！
+	queue_sector_departures(st, cur_sid, moved_units)
+
 	var entered_enemy := not bool(sectors.get(actual_sid, {}).get("liberated", false))
 	if entered_enemy:
 		sectors[actual_sid]["owner"] = "contested"
-	# 若目标战区已有历史快照/热驻留，将新调入本区的编队单位加入增量注入队列（不重载地图直接进场！）
-	if bool(sectors.get(actual_sid, {}).get("has_snapshot", false)):
-		var inj: Array = sectors[actual_sid].get("pending_injected_units", [])
-		for u_in: Dictionary in army.get("units", []):
-			inj.append(u_in.duplicate(true))
-		sectors[actual_sid]["pending_injected_units"] = inj
+	# 目的地同步登记到达队列（若目标战区已有历史快照，直接写入 pending_injected_units）
+	queue_sector_arrivals(st, actual_sid, moved_units, false)
+
 	refresh_sector_macro_icons(st, cur_sid)
 	refresh_sector_macro_icons(st, actual_sid)
 	recompute_visibility(st)
@@ -601,17 +617,130 @@ static func move_army_to_sector(st: Dictionary, army_id: String, target_sid: Str
 		"ok": true,
 		"from_sector": cur_sid,
 		"arrived_sector": actual_sid,
+		"path": walked_path,
 		"steps": step_hops,
+		"moved_units": moved_units.duplicate(true),
 		"revealed": revealed,
 		"contested": entered_enemy
 	}
 
-## 部队分流操作（大世界与小地图均可直接调用）：支持按兵种数量拆分或一键对半分兵，并可选立刻流光派往邻区！
+## 派遣离开本地战区时立刻生效：先抵消未落地的 pending_injected_units，再从快照 ally_units 扣除，并记入 pending_departed_units 供热驻留实例当场撤离！
+static func queue_sector_departures(st: Dictionary, sid: String, units_list: Array) -> void:
+	var sec: Dictionary = st.get("sectors", {}).get(sid, {})
+	if sec.is_empty() or units_list.is_empty():
+		return
+	var inj: Array = sec.get("pending_injected_units", [])
+	var dep: Array = sec.get("pending_departed_units", [])
+	var snap_u: Array = sec.get("ally_units", [])
+	var has_snap := bool(sec.get("has_snapshot", false))
+	for urow: Dictionary in units_list:
+		var uid := str(urow.get("id", ""))
+		if uid.is_empty():
+			continue
+		# 1) 若这批兵刚调来还没进图，先直接抵消 pending_injected_units
+		var canceled_inj := false
+		for i in range(inj.size() - 1, -1, -1):
+			if str((inj[i] as Dictionary).get("id", "")) == uid:
+				inj.remove_at(i)
+				canceled_inj = true
+				break
+		if canceled_inj:
+			continue
+		# 2) 从本地无损快照 ally_units 中同步扣除（防止退回或冷加载把已派走单位重新刷回本地！）
+		if has_snap:
+			for j in range(snap_u.size() - 1, -1, -1):
+				if str((snap_u[j] as Dictionary).get("id", "")) == uid:
+					snap_u.remove_at(j)
+					break
+		# 3) 记入待撤离队列（若该战区处于热驻留，立刻或恢复时从真实战场移除）
+		dep.append(uid)
+	sec["pending_injected_units"] = inj
+	sec["pending_departed_units"] = dep
+	if has_snap:
+		sec["ally_units"] = snap_u
+
+## 派遣抵达目标战区时登记到达：先抵消刚撤离未落地的 pending_departed_units，再按需压入 pending_injected_units！
+static func queue_sector_arrivals(st: Dictionary, sid: String, units_list: Array, force_hot_inject: bool = false) -> void:
+	var sec: Dictionary = st.get("sectors", {}).get(sid, {})
+	if sec.is_empty() or units_list.is_empty():
+		return
+	var dep: Array = sec.get("pending_departed_units", [])
+	var inj: Array = sec.get("pending_injected_units", [])
+	var need_inject := force_hot_inject or bool(sec.get("has_snapshot", false))
+	for urow: Dictionary in units_list:
+		var uid := str(urow.get("id", ""))
+		if uid.is_empty():
+			continue
+		var canceled_dep := false
+		for i in range(dep.size() - 1, -1, -1):
+			if str(dep[i]) == uid:
+				dep.remove_at(i)
+				canceled_dep = true
+				break
+		if canceled_dep:
+			continue
+		if need_inject:
+			inj.append(urow.duplicate(true))
+	sec["pending_departed_units"] = dep
+	sec["pending_injected_units"] = inj
+
+## 科技感多格走格子 BFS：精确计算选中编队在当前剩余步数内全部可达战区与最短路径！
+static func reachable_sectors_for_army(st: Dictionary, army_id: String) -> Dictionary:
+	var out: Dictionary = {}
+	var army := find_army(st, army_id)
+	if army.is_empty():
+		return out
+	var left := int(army.get("moves_left", 0))
+	if left <= 0:
+		return out
+	var start_sid := str(army.get("sector_id", ""))
+	if start_sid.is_empty():
+		return out
+	var sectors: Dictionary = st.get("sectors", {})
+	var queue: Array = [{"sid": start_sid, "steps": 0, "path": [start_sid]}]
+	var best_steps: Dictionary = {start_sid: 0}
+	while not queue.is_empty():
+		var cur: Dictionary = queue.pop_front()
+		var c_sid := str(cur.sid)
+		var c_steps := int(cur.steps)
+		if c_steps >= left:
+			continue
+		for nb: String in WorldGrid.neighbors(c_sid):
+			var ns := c_steps + 1
+			if best_steps.has(nb) and int(best_steps[nb]) <= ns:
+				continue
+			best_steps[nb] = ns
+			var npath: Array = (cur.path as Array).duplicate()
+			npath.append(nb)
+			var nsec: Dictionary = sectors.get(nb, {})
+			var is_lib := bool(nsec.get("liberated", false))
+			var is_exp := bool(nsec.get("explored", false))
+			out[nb] = {
+				"steps": ns,
+				"path": npath,
+				"attack": not is_lib,
+				"unexplored": not is_exp
+			}
+			# 仅已解放己方战区允许继续跨步穿越；敌占/未知战区抵达即停步交战或探索
+			if is_lib and ns < left:
+				queue.append({"sid": nb, "steps": ns, "path": npath})
+	return out
+
+## 部队分流操作（大世界与小地图均可直接调用）：支持按兵种数量拆分或按兵种均匀对半分兵，并可选原子立刻流光派往目标战区！
 static func split_army(st: Dictionary, army_id: String, split_counts: Dictionary = {}, target_sid: String = "") -> Dictionary:
 	ensure_compat(st)
 	var army := find_army(st, army_id)
 	if army.is_empty():
 		return {"ok": false, "reason": "未找到可分流的作战编队"}
+	var cur_sid := str(army.get("sector_id", WorldGrid.home_sector_id()))
+	# 若带目标战区，先做行动力与可达性预校验，绝不提前切碎编队留下原地碎片！
+	if not target_sid.is_empty():
+		if target_sid == cur_sid:
+			return {"ok": false, "reason": "分流目标不能与当前战区相同"}
+		if int(army.get("moves_left", 0)) <= 0:
+			return {"ok": false, "reason": "该编队本回合行动力已用尽，无法分流出击，请先结束回合"}
+		if find_sector_path(cur_sid, target_sid).size() < 2:
+			return {"ok": false, "reason": "目标战区不可达"}
 	var units: Array = army.get("units", [])
 	if units.size() < 2:
 		return {"ok": false, "reason": "编队至少需要 2 个单位才能分流"}
@@ -619,13 +748,22 @@ static func split_army(st: Dictionary, army_id: String, split_counts: Dictionary
 	var to_split: Array = []
 	var to_keep: Array = []
 	if split_counts.is_empty():
-		# 默认一键对半分兵（每种兵力各拆一半，保证两路都保留均衡战斗力）
-		var half := maxi(1, units.size() / 2)
-		for i in units.size():
-			if i < half:
-				to_split.append((units[i] as Dictionary).duplicate(true))
-			else:
-				to_keep.append((units[i] as Dictionary).duplicate(true))
+		# 按兵种均匀对半拆分（保证留守与分出两路都均衡携带坦克与步兵！）
+		var by_type: Dictionary = {}
+		for u: Dictionary in units:
+			var uid := str(u.get("id", "MTNK"))
+			if not by_type.has(uid):
+				by_type[uid] = []
+			(by_type[uid] as Array).append(u)
+		var toggle := 0
+		for uid in by_type.keys():
+			var grp: Array = by_type[uid]
+			for u: Dictionary in grp:
+				if (toggle % 2) == 0:
+					to_split.append((u as Dictionary).duplicate(true))
+				else:
+					to_keep.append((u as Dictionary).duplicate(true))
+				toggle += 1
 	else:
 		var rem_need := split_counts.duplicate(true)
 		for u: Dictionary in units:
@@ -641,7 +779,6 @@ static func split_army(st: Dictionary, army_id: String, split_counts: Dictionary
 		return {"ok": false, "reason": "分流数量无效：留守与分出部队都至少需要保留 1 个单位"}
 
 	army["units"] = to_keep
-	var cur_sid := str(army.get("sector_id", WorldGrid.home_sector_id()))
 	var nid := int(st.get("next_army_id", 2))
 	st["next_army_id"] = nid + 1
 	var new_id := "army_%d" % nid
@@ -672,8 +809,52 @@ static func split_army(st: Dictionary, army_id: String, split_counts: Dictionary
 		"from_sector": cur_sid,
 		"split_count": to_split.size(),
 		"kept_count": to_keep.size(),
+		"split_units": to_split.duplicate(true),
 		"moved": move_info,
 		"message": "✂ 已分流拆出 %d 个单位（留守 %d）！" % [to_split.size(), to_keep.size()]
+	}
+
+## 统计单支编队的精确可分流兵种明细（杜绝拿全区多队总和拆分单队导致报错！）
+static func army_unit_breakdown(army: Dictionary) -> Array:
+	var counts: Dictionary = {}
+	for u: Dictionary in army.get("units", []):
+		var uid := str(u.get("id", "MTNK"))
+		counts[uid] = int(counts.get(uid, 0)) + 1
+	var out: Array = []
+	for uid in counts.keys():
+		out.append({"id": str(uid), "count": int(counts[uid]), "kind": _classify_unit_icon(str(uid))})
+	out.sort_custom(func(a, b): return int(a.count) > int(b.count))
+	return out
+
+## 一键合编同一战区内的多支机动编队（消除碎片编队）
+static func merge_armies_in_sector(st: Dictionary, sector_id: String) -> Dictionary:
+	ensure_compat(st)
+	var local := armies_in_sector(st, sector_id)
+	if local.size() < 2:
+		return {"ok": false, "reason": "当前战区不足 2 支编队，无需合编"}
+	var main_a: Dictionary = local[0]
+	var min_mv := int(main_a.get("moves_left", 0))
+	var merged_cnt := 0
+	for i in range(1, local.size()):
+		var sub: Dictionary = local[i]
+		min_mv = mini(min_mv, int(sub.get("moves_left", 0)))
+		for u: Dictionary in sub.get("units", []):
+			(main_a.units as Array).append(u.duplicate(true))
+			merged_cnt += 1
+		sub["units"] = []
+	main_a["moves_left"] = min_mv
+	var kept: Array = []
+	for a: Dictionary in st.get("armies", []):
+		if not (a.get("units", []) as Array).is_empty():
+			kept.append(a)
+	st["armies"] = kept
+	refresh_sector_macro_icons(st, sector_id)
+	save_state(st)
+	return {
+		"ok": true,
+		"main_army_id": str(main_a.id),
+		"total_units": (main_a.units as Array).size(),
+		"message": "🔗 已将同战区多支编队合编为「%s」（共 %d 单位）！" % [str(main_a.name), (main_a.units as Array).size()]
 	}
 
 ## 返回编队主力代表兵种 ID（用于直接显示红警真实兵种小图标，告别文字方块！）
@@ -732,11 +913,226 @@ static func orbital_strike_sector(st: Dictionary, target_sid: String) -> Diction
 		return {"ok": false, "reason": "战略能量不足（轨道轰炸需 %d⚡）" % ORBITAL_ENERGY_COST}
 	st["command_energy"] = int(st.get("command_energy", 0)) - ORBITAL_ENERGY_COST
 	sec["orbital_weakened"] = true
+	sec["superweapon_hp_ratio"] = minf(float(sec.get("superweapon_hp_ratio", 1.0)), 0.55)
 	sec["enemy_power_est"] = maxi(2, int(round(float(sec.get("enemy_power_est", 10)) * 0.55)))
 	sec["ai_behavior_label"] = "☄ 遭轨道重创"
 	refresh_sector_macro_icons(st, target_sid)
 	save_state(st)
 	return {"ok": true, "message": "☄ 轨道轰炸命中「%s」！该战区敌军已遭重创，现在放大进入可轻松平推！" % WorldGrid.sector_name(target_sid)}
+
+## 超时空战略跃迁（2⚡）：跨 108 格全图瞬间传送选中编队至任意已探索战区（不耗移动格，且出发地立刻扣除！）
+static func chrono_warp_army(st: Dictionary, army_id: String, target_sid: String) -> Dictionary:
+	ensure_compat(st)
+	var army := find_army(st, army_id)
+	if army.is_empty():
+		return {"ok": false, "reason": "请先选中一支机动编队"}
+	var cur_sid := str(army.get("sector_id", ""))
+	if cur_sid == target_sid:
+		return {"ok": false, "reason": "编队已位于目标战区"}
+	var sec: Dictionary = st.get("sectors", {}).get(target_sid, {})
+	if sec.is_empty() or not bool(sec.get("explored", false)):
+		return {"ok": false, "reason": "超时空跃迁只能锁定已侦察（非纯黑幕）的战区坐标"}
+	if int(st.get("command_energy", 0)) < CHRONO_ENERGY_COST:
+		return {"ok": false, "reason": "战略能量不足（超时空跃迁需 %d⚡）" % CHRONO_ENERGY_COST}
+
+	st["command_energy"] = int(st.get("command_energy", 0)) - CHRONO_ENERGY_COST
+	var moved_units: Array = (army.get("units", []) as Array).duplicate(true)
+	army["visual_from"] = WorldGrid.sector_center_grid(cur_sid)
+	army["visual_t"] = 0.0
+	army["sector_id"] = target_sid
+	army["world_pos"] = WorldGrid.sector_center_grid(target_sid)
+
+	queue_sector_departures(st, cur_sid, moved_units)
+	if not bool(sec.get("liberated", false)):
+		sec["owner"] = "contested"
+	queue_sector_arrivals(st, target_sid, moved_units, false)
+
+	refresh_sector_macro_icons(st, cur_sid)
+	refresh_sector_macro_icons(st, target_sid)
+	recompute_visibility(st)
+	save_state(st)
+	return {
+		"ok": true,
+		"from_sector": cur_sid,
+		"arrived_sector": target_sid,
+		"moved_units": moved_units,
+		"message": "🌀 超时空跃迁完成！「%s」已跨图瞬移至「%s」（原驻地已同步撤离）！" % [str(army.get("name", "主力")), WorldGrid.sector_name(target_sid)]
+	}
+
+## 阵营终极战略超武（3⚡）：盟军 ⚡ 闪电风暴 / 苏军 ☢ 战术核弹（直削至 35% 并直接粉碎该区敌军集结突袭！）
+static func superweapon_strike_sector(st: Dictionary, target_sid: String) -> Dictionary:
+	ensure_compat(st)
+	var sec: Dictionary = st.get("sectors", {}).get(target_sid, {})
+	if sec.is_empty() or not bool(sec.get("explored", false)):
+		return {"ok": false, "reason": "只能对已侦察的敌方战区释放终极战略超武"}
+	if bool(sec.get("liberated", false)):
+		return {"ok": false, "reason": "不能轰击已解放己方战区"}
+	if int(st.get("command_energy", 0)) < SUPERWEAPON_ENERGY_COST:
+		return {"ok": false, "reason": "战略能量不足（终极战略超武需 %d⚡）" % SUPERWEAPON_ENERGY_COST}
+
+	var is_sov := str(st.get("country", "")) == WorldGrid.FACTION_SOVIET
+	st["command_energy"] = int(st.get("command_energy", 0)) - SUPERWEAPON_ENERGY_COST
+	sec["orbital_weakened"] = true
+	sec["superweapon_hp_ratio"] = 0.35
+	sec["enemy_power_est"] = maxi(1, int(round(float(sec.get("enemy_power_est", 10)) * 0.38)))
+	sec["ai_behavior"] = "stunned"
+	sec["ai_behavior_label"] = "☢ 遭核爆瘫痪" if is_sov else "⚡ 遭闪电重创"
+	sec["ai_target_sector"] = ""
+
+	# 直接打断从该战区集结待发的敌军突袭预警！
+	var disrupted := false
+	var keep_ea: Array = []
+	for ea: Dictionary in st.get("enemy_armies", []):
+		if str(ea.get("from_sector", "")) == target_sid and str(ea.get("state", "")) == "preparing":
+			disrupted = true
+			continue
+		keep_ea.append(ea)
+	st["enemy_armies"] = keep_ea
+	var keep_w: Array = []
+	for w: Dictionary in st.get("enemy_warnings", []):
+		if str(w.get("from_sector", "")) == target_sid and str(w.get("stage", "")) == "preparing":
+			continue
+		keep_w.append(w)
+	st["enemy_warnings"] = keep_w
+
+	refresh_sector_macro_icons(st, target_sid)
+	save_state(st)
+	var sw_name := "☢ 战术核弹" if is_sov else "⚡ 闪电风暴"
+	var extra := "，并彻底粉碎了其下回合突袭集结！" if disrupted else "！"
+	return {
+		"ok": true,
+		"kind": "nuke" if is_sov else "lightning",
+		"disrupted": disrupted,
+		"message": "%s 直击「%s」！敌军残血直压至 35%%%s" % [sw_name, WorldGrid.sector_name(target_sid), extra]
+	}
+
+static func _unit_power_weight(uid: String, rank: int) -> float:
+	var base := 1.0
+	if uid in ["APOC", "SREF", "MGTK", "KROV", "DRED", "CARRIER"]: base = 3.1
+	elif uid in ["HTNK", "MTNK", "TTNK", "TNKD", "DEST", "SUB"]: base = 1.9
+	elif uid in ["FV", "HTK", "TANY", "BORIS", "JUMPJET"]: base = 1.4
+	elif uid in ["AMCV", "SMCV"]: base = 0.6
+	else: base = 0.9
+	return base * (1.0 + float(clampi(rank, 0, 2)) * 0.25)
+
+## 预演大世界「⚔ 闪电突袭」快攻胜率（让玩家自由选择：大地图炮火快推 或 亲自进原地图微操！）
+static func preview_blitz_raid(st: Dictionary, sector_id: String) -> Dictionary:
+	ensure_compat(st)
+	var sec: Dictionary = st.get("sectors", {}).get(sector_id, {})
+	if sec.is_empty() or not bool(sec.get("explored", false)):
+		return {"ok": false, "reason": "战区未侦察"}
+	if bool(sec.get("liberated", false)) and enemy_armies_engaging_sector(st, sector_id).is_empty():
+		return {"ok": false, "reason": "该战区已解放且无敌军"}
+	var local := armies_in_sector(st, sector_id)
+	if local.is_empty():
+		return {"ok": false, "reason": "请先派遣我军编队进入该战区，再发动闪电突袭"}
+	var ally_pow := 0.0
+	var unit_cnt := 0
+	for a: Dictionary in local:
+		for u: Dictionary in a.get("units", []):
+			ally_pow += _unit_power_weight(str(u.get("id", "MTNK")), int(u.get("rank", 0)))
+			unit_cnt += 1
+	var tmods := tech_mods()
+	ally_pow *= (1.0 + float(tmods.get("attack_bonus", 0.0)) + float(tmods.get("hp_bonus", 0.0)) * 0.5)
+	var enemy_est := maxi(2, int(sec.get("enemy_power_est", 10)))
+	for ea: Dictionary in enemy_armies_engaging_sector(st, sector_id):
+		enemy_est += int(ea.get("strength", 6))
+	var sdef := WorldGrid.sector(sector_id)
+	var diff_mult := 1.0 + float(int(sdef.get("difficulty", 0))) * 0.16
+	var enemy_pow := float(enemy_est) * 1.35 * diff_mult
+	var ratio := ally_pow / maxf(1.0, enemy_pow)
+	var win_chance := clampi(int(round(clampf(ratio * 58.0, 12.0, 96.0))), 12, 96)
+	return {
+		"ok": true,
+		"ally_power": int(round(ally_pow)),
+		"enemy_power": int(round(enemy_pow)),
+		"unit_count": unit_cnt,
+		"win_chance": win_chance,
+		"expected_win": ratio >= 0.92
+	}
+
+## 执行大世界「⚔ 闪电突袭」快攻结算（无需切图，大地图炮火火球演出直出战果与 3 选 1 奖励！）
+static func execute_blitz_raid(st: Dictionary, sector_id: String) -> Dictionary:
+	var prev := preview_blitz_raid(st, sector_id)
+	if not bool(prev.get("ok", false)):
+		return prev
+	var sec: Dictionary = st.sectors[sector_id]
+	var local := armies_in_sector(st, sector_id)
+	var ally_p := float(prev.ally_power)
+	var enemy_p := float(prev.enemy_power)
+	var ratio := ally_p / maxf(1.0, enemy_p)
+	var victory := ratio >= 0.92
+
+	var loss_frac := clampf(0.10 / maxf(0.5, ratio), 0.0, 0.35) if victory else clampf(0.28 + 0.18 * (1.0 - ratio), 0.20, 0.50)
+	var total_lost := 0
+	var lost_units_for_hot: Array = []
+	for a: Dictionary in local:
+		var units: Array = a.get("units", [])
+		var drop_n := mini(maxi(0, units.size() - (1 if victory else 0)), int(floor(float(units.size()) * loss_frac)))
+		for _k in drop_n:
+			if units.is_empty():
+				break
+			var rem: Dictionary = units.pop_back()
+			lost_units_for_hot.append(rem)
+			total_lost += 1
+		a["units"] = units
+		a["moves_left"] = 0
+
+	var kept_armies: Array = []
+	for a: Dictionary in st.get("armies", []):
+		if not (a.get("units", []) as Array).is_empty():
+			kept_armies.append(a)
+	st["armies"] = kept_armies
+
+	if not lost_units_for_hot.is_empty():
+		queue_sector_departures(st, sector_id, lost_units_for_hot)
+
+	var just_liberated := false
+	if victory:
+		var was_lib := bool(sec.get("liberated", false))
+		sec["liberated"] = true
+		sec["owner"] = "ally"
+		sec["enemy_power_est"] = 0
+		sec["enemy_buildings"] = []
+		sec["enemy_units"] = []
+		sec["ai_behavior"] = "idle"
+		sec["ai_behavior_label"] = ""
+		sec["orbital_weakened"] = false
+		sec["superweapon_hp_ratio"] = 1.0
+		var clean_ea: Array = []
+		for ea: Dictionary in st.get("enemy_armies", []):
+			if str(ea.get("sector_id", "")) != sector_id or str(ea.get("state", "")) != "engaging":
+				clean_ea.append(ea)
+		st["enemy_armies"] = clean_ea
+		var clean_w: Array = []
+		for w: Dictionary in st.get("enemy_warnings", []):
+			if str(w.get("target_sector", "")) != sector_id or str(w.get("stage", "")) != "engaging":
+				clean_w.append(w)
+		st["enemy_warnings"] = clean_w
+		just_liberated = not was_lib
+		if just_liberated:
+			var sdef := WorldGrid.sector(sector_id)
+			var bonus := 600 if str(sdef.get("mode", "1v1")) == "1v1" else 950
+			st["funds"] = int(st.get("funds", 0)) + bonus
+			if sector_id == WorldGrid.hq_sector_id():
+				st["phase"] = "victory"
+			else:
+				_queue_boon_choice(st, sector_id)
+	else:
+		sec["enemy_power_est"] = maxi(2, int(round(float(sec.get("enemy_power_est", 10)) * 0.65)))
+		sec["owner"] = "contested"
+
+	refresh_sector_macro_icons(st, sector_id)
+	recompute_visibility(st)
+	save_state(st)
+	return {
+		"ok": true,
+		"victory": victory,
+		"just_liberated": just_liberated,
+		"losses": total_lost,
+		"lost_units": lost_units_for_hot,
+		"message": ("★ 闪电突袭大捷！「%s」一举解放（战损 %d）！" % [WorldGrid.sector_name(sector_id), total_lost]) if victory else ("⚔ 闪电突袭重创敌军 35%%（我方战损 %d），可增援再攻或放大亲自收割！" % total_lost)
+	}
 
 static func quick_reinforce_army(st: Dictionary, army_id: String) -> Dictionary:
 	var army := find_army(st, army_id)
@@ -881,7 +1277,7 @@ static func _run_enemy_ai_turn(st: Dictionary, events: Array[String]) -> void:
 				sec["ai_target_sector"] = ""
 		refresh_sector_macro_icons(st, sid)
 
-	if kept_ea.size() < 2 and not candidates.is_empty():
+	if kept_ea.size() < 3 and not candidates.is_empty():
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(hash(str(int(st.get("turn", 1))) + "_" + str(int(st.get("next_enemy_raid_id", 1)))))
 		var pick: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
@@ -982,7 +1378,9 @@ static func apply_sector_exit_snapshot(st: Dictionary, sector_id: String, snapsh
 	sec["visible"] = true
 	sec["pending_airdrop_mcvs"] = 0
 	sec["pending_injected_units"] = []
+	sec["pending_departed_units"] = []
 	sec["orbital_weakened"] = false
+	sec["superweapon_hp_ratio"] = 1.0
 	sec["ally_buildings"] = ally_b.duplicate(true)
 	sec["ally_units"] = ally_u.duplicate(true)
 	sec["enemy_buildings"] = enemy_b.duplicate(true)
@@ -1056,6 +1454,7 @@ static func apply_sector_exit_snapshot(st: Dictionary, sector_id: String, snapsh
 	elif not ally_b.is_empty() or not ally_u.is_empty():
 		sec["owner"] = "contested"
 	else:
+		sec["liberated"] = false
 		sec["owner"] = "enemy"
 
 	refresh_sector_macro_icons(st, sector_id, map_sz)
@@ -1187,6 +1586,9 @@ static func load_state() -> Dictionary:
 		return {}
 	var decoded = bytes_to_var(env.payload)
 	if not decoded is Dictionary or not decoded.has("sectors") or not decoded.has("armies"):
+		return {}
+	var dec_sectors: Dictionary = decoded.get("sectors", {})
+	if dec_sectors.size() != WorldGrid.TOTAL_SECTORS or not dec_sectors.has(WorldGrid.home_sector_id()):
 		return {}
 	ensure_compat(decoded)
 	recompute_visibility(decoded)

@@ -112,6 +112,8 @@ func _on_wave_started(_index: int, _wave_name: String) -> void:
 		Music.set_context("battle", battle.roster_faction("ally"), true)
 
 func _exit_tree() -> void:
+	if is_instance_valid(grand_sector_runtime) and grand_sector_runtime.is_suspended():
+		return
 	BattleClock.leave_battle()
 	Ra2Sfx.stop_all()
 	Music.set_context("menu")
@@ -119,9 +121,8 @@ func _exit_tree() -> void:
 func _on_battle_ended(result: Dictionary) -> void:
 	if is_instance_valid(grand_sector_runtime):
 		call_log.close("battle_ended")
-		battle.frame_pacing = null
 		if is_instance_valid(frame_pacing):
-			frame_pacing.queue_free()
+			frame_pacing.suspend()
 		get_tree().paused = false
 		BattleClock.leave_battle()
 		grand_sector_runtime.request_exit_to_world()

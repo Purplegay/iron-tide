@@ -293,6 +293,7 @@ func validate(snapshot) -> String:
 	if not context.iso is Array or context.iso.size() != 3 or not context.iso[0] is float or context.iso[0] <= 0.0 or context.iso[0] > 2.0: return "视角数据无效"
 	if not context.gm is Dictionary or not context.rally is Array or not context.firing is Array: return "辅助状态无效"
 	if context.has("fog_buildings") and not preload("res://scripts/world/fog_building_memory.gd").valid(context.fog_buildings): return "建筑侦察记录无效"
+	if context.has("battle_speed") and (not context.battle_speed is float or not is_finite(context.battle_speed) or context.battle_speed < 0.25 or context.battle_speed > 3.0): return "倍速设置无效"
 	if not context.skirmish is bool or not context.mission_id is String or not context.collapsed is bool or not context.iso[1] is bool or not context.iso[2] is bool: return "设置类型无效"
 	if not context.combat_context.get("bonuses") is Dictionary or not context.combat_context.get("unit_bonus") is Dictionary or not context.combat_context.get("loadouts") is Dictionary: return "缺少对局加成"
 	for key in context.gm:

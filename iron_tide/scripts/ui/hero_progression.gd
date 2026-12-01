@@ -818,6 +818,8 @@ func _try_skin(enabled: bool) -> void:
 	preview.actor.special.hero_skin = enabled
 	if selected=="TTNK":preload("res://scripts/units/leizhu_art.gd").install_preview(preview.actor)
 	if selected=="ORCA":preload("res://scripts/units/peregrine_visual.gd").install_preview(preview.actor)
+	if selected=="TNKD":preload("res://scripts/units/tungsten_art.gd").install_preview(preview.actor)
+	if selected=="TERROR":preload("res://scripts/units/sparkcore_art.gd").install_preview(preview.actor)
 	preview.refresh_outfit()
 
 func open_page() -> void:
@@ -828,8 +830,8 @@ func open_page() -> void:
 	var recent: Array = state.get("hero_recency",[])
 	var ids := Academy.HEROES.keys().filter(func(id):return id not in Academy.Stars.IDS or int(builds.get(id,0))>0)
 	ids.sort_custom(func(a,b):
-		var count_a := int(builds.get(a,0))
-		var count_b := int(builds.get(b,0))
+		var count_a := Academy.hero_build_count(MetaProgress, a)
+		var count_b := Academy.hero_build_count(MetaProgress, b)
 		var unlocked_a := count_a >= Academy.hero_requirement(a)
 		if unlocked_a != (count_b >= Academy.hero_requirement(b)): return unlocked_a
 		var pos_a := recent.find(a)
@@ -841,7 +843,7 @@ func open_page() -> void:
 	for child in hero_grid.get_children():hero_grid.remove_child(child);child.queue_free()
 	hero_buttons.clear()
 	for id in ids:
-		var locked := " · 未解锁" if int(builds.get(id,0)) < Academy.hero_requirement(id) else ""
+		var locked := " · 未解锁" if Academy.hero_build_count(MetaProgress, id) < Academy.hero_requirement(id) else ""
 		var unit_name:String=GameData.get_unit(id).name
 		var hero_name:String=Academy.HEROES[id]
 		picker.add_item((hero_name if unit_name==hero_name else "%s · %s"%[unit_name,hero_name])+locked)
@@ -1047,6 +1049,10 @@ func refresh() -> void:
 		_refresh_leizhu()
 		_refresh_subtab_styles()
 		return
+	if selected in ["TNKD","TERROR"]:
+		_refresh_pair6(selected)
+		_refresh_subtab_styles()
+		return
 	if selected in ["FV","HARV"]:
 		_refresh_commando(unlocked)
 		outfit.disabled=not unlocked or not state.get("hero_contracts",{}).get(selected,{}).get("complete",false)
@@ -1206,3 +1212,38 @@ func _refresh_leizhu() -> void:
 			if button.text.contains("战略核心"):button.icon=preload("res://scripts/ui/resource_cost_icon.gd").texture("cores")
 			button.disabled=rank>=command.OPEN_RANK or cost<=0 or MetaProgress.balance("cores")<cost
 		if not unlocked:button.text="解锁英雄后开启";button.disabled=true
+
+func _refresh_pair6(id: String) -> void:
+	trial.hide(); outfit.hide(); skin_description.show()
+	skin_description.text = (
+		"未来科技双轨电磁炮原型车 · 英雄自带外观。珍珠白钛隐身重甲、冰青电磁导轨、香槟金加速环与可展开液压锁地驻锄。"
+		if id == "TNKD"
+		else "焦铜防爆工兵 · 英雄自带外观。红星防爆焊盔、暗铁 EOD 护甲、三联焦铜热核背囊、定向爆破筒与弧形防爆推盾（绝不自杀）。"
+	)
+	var count := Academy.hero_build_count(MetaProgress, id)
+	var unlocked := count >= Academy.hero_requirement(id)
+	var H = preload("res://scripts/units/tungsten_hero.gd") if id == "TNKD" else preload("res://scripts/units/sparkcore_hero.gd")
+	for i in 2:
+		var title = escort_title if i == 0 else survival_title
+		var detail = escort_detail if i == 0 else survival_detail
+		var button = escort if i == 0 else survival
+		var badge = _escort_rank_badge if i == 0 else _survival_rank_badge
+		var pills = _escort_pills if i == 0 else _survival_pills
+		var action := "escort" if i == 0 else "survival"
+		var key := "hero_escort_ranks" if i == 0 else "hero_survival_ranks"
+		var lines: Array = H.COMMAND if i == 0 else H.DEFENSE
+		var rank := clampi(int(MetaProgress.academy.get(key, {}).get(id, 0)), 0, H.OPEN_RANK)
+		title.text = "英雄专属天赋 · " + str(H.TITLES[i])
+		badge.text = "Lv.%d / %d" % [rank, H.OPEN_RANK]
+		_rebuild_rank_pills(pills, action, H.OPEN_RANK + 1, rank, unlocked)
+		detail.text = ""
+		for level in H.OPEN_RANK + 1:
+			detail.text += "Lv.%d　%s　%s\n" % [level, _talent_status(unlocked and level <= rank), lines[level]]
+		var cost := Academy.hero_talent_cost(action, rank, id)
+		button.text = "已满级" if rank >= H.OPEN_RANK else "升级%s · %d 战略核心" % [H.TITLES[i], cost]
+		if button.text.contains("战略核心"):
+			button.icon = preload("res://scripts/ui/resource_cost_icon.gd").texture("cores")
+		button.disabled = rank >= H.OPEN_RANK or cost <= 0 or MetaProgress.balance("cores") < cost
+		if not unlocked:
+			button.text = "解锁英雄后开启"
+			button.disabled = true

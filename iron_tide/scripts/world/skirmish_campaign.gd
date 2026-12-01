@@ -83,7 +83,7 @@ static func rebalance(ai) -> void:
 		if not eligible(ai,unit): continue
 		if unit.special.get(ROLE)!="guard": continue
 		reserve+=1
-		if unit.repairing or unit.special.has("action") or unit.special.has("ai_deploy_mission") or AlliedAbilities.frozen(unit): continue
+		if unit.repairing or unit.special.has("action") or unit.special.has("ai_deploy_mission") or (not AlliedAbilities._frozen_candidates.is_empty() and AlliedAbilities.frozen(unit)): continue
 		if ai.battle.actor_alive(unit.attack_target) or unit.special.has("ai_defense_goal"): continue
 		if unit.has_move_order or unit.special.has("ai_dispatch_pending"): continue
 		if unit.special.has("brutal_relief_at") and not alarm.is_empty():

@@ -13,7 +13,7 @@ const PLACED_BUILDUP_SCALE := 60.0 / NORMAL_TICKS_PER_SECOND
 const KIROV_BOMB_TICKS_PER_SECOND := 30.0
 
 static func native_seconds_speed(data: Dictionary) -> bool:
-	return bool(data.get("ra3_native", false)) or bool(data.get("production_seconds_native", false)) or str(data.get("id", "")) == "YURIKO"
+	return not bool(data.get("ra2", false)) or bool(data.get("ra3_native", false)) or bool(data.get("production_seconds_native", false)) or str(data.get("id", "")) == "YURIKO"
 
 static func authored_speed(data: Dictionary, speed: float) -> float:
 	return speed / NORMAL_SCALE if native_seconds_speed(data) else speed
@@ -37,3 +37,9 @@ static func production_real_seconds(rule_seconds: float, data: Dictionary = {}) 
 
 static func control_delta(scaled_delta: float) -> float:
 	return scaled_delta / maxf(0.001, Engine.time_scale)
+
+## Campaign briefings, speech spacing, and cinematic cues must advance in wall-clock
+## seconds via `media_delta(delta)` so any future `NORMAL_SCALE` or player speed change
+## (0.25x..3.0x or live speed switching) never compresses or stacks audio/guidance.
+static func media_delta(scaled_delta: float) -> float:
+	return control_delta(scaled_delta)
