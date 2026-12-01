@@ -11,7 +11,7 @@ func exercise(mode: String) -> void:
 	var prior_hz := Engine.physics_ticks_per_second
 	var prior_limit := Engine.max_physics_steps_per_frame
 	start(mode)
-	check(Engine.physics_ticks_per_second == 15 and Engine.max_physics_steps_per_frame == 64, prefix+"fixed wall cadence with sixty-four-step battle limit overriding the default eight")
+	check(Engine.physics_ticks_per_second == 15 and Engine.max_physics_steps_per_frame == 1, prefix+"fixed 15 Hz wall cadence with single-step per-frame battle limit")
 	BattleClock.set_speed(4.0)
 	check(Engine.time_scale==3.0 and GM.fast_forward==3.0,prefix+"all clock callers enforce the 3x speed cap")
 	for speed in [1.0,2.0,3.0]:

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/chronicles_fps_tower_placement_regression.gd" id="1"]
+
+[node name="ChroniclesFpsTowerPlacementRegression" type="Node"]
+script = ExtResource("1")

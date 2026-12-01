@@ -1,0 +1,17 @@
+{
+  "id": "DRED_L",
+  "image": "DRED_L",
+  "vxl": "DRED.VXL",
+  "source": "ra2.mix > local.mix > 0xab8dde5e",
+  "facings": 32,
+  "frameW": 171,
+  "frameH": 101,
+  "facing_offset": 16,
+  "poses": 1,
+  "fps": 0,
+  "pose_source": "local VXL + HVA (single-rail diff against DREDWO)",
+  "shadow_projection": "ground-plane-v2",
+  "surface_render": "surface-vpl-2x",
+  "detail_scale": 2,
+  "palette_lit": true
+}

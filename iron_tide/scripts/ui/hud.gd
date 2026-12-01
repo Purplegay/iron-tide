@@ -1,5 +1,6 @@
 extends CanvasLayer
 class_name BattleHUD
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 const Hotkeys=preload("res://scripts/ui/battle_hotkeys.gd")
 const EffectDetails=preload("res://scripts/ui/battle_effect_details.gd")
 ## 战斗界面：顶部状态栏、消息日志、选中面板、底部指令甲板（红警2 侧栏）、小地图、GM 快捷入口。
@@ -830,7 +831,7 @@ func _build_log(root: Control) -> void:
 	var log_scroll := ScrollContainer.new()
 	log_scroll.custom_minimum_size = Vector2(0, 180)
 	log_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	if BattleRequest.mission_id in ["yr_hollywood", "yr_allied_first", "yr_allied_finale"] and not BattleRequest.skirmish:
+	if BattleRequest.mission_id in ["yr_hollywood", "yr_allied_first", "yr_allied_finale", "yr_deja_vu"] and not BattleRequest.skirmish:
 		var column := VBoxContainer.new()
 		log_panel.add_child(column)
 		column.add_child(kit.make_label("本关总目标", 16, kit.COL_GOLD))
@@ -999,15 +1000,30 @@ func _build_production(root: Control) -> void:
 	_add_prod_tabs(_sync_campaign_deck())
 
 	vb.add_child(kit.divider())
+	# RA2 / 尤复侧栏布局：竖直电量条紧贴建造单位区左侧，贯穿整个建造栏高度。
+	var deck_body := HBoxContainer.new()
+	deck_body.add_theme_constant_override("separation", 5)
+	deck_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(deck_body)
+	power_bar.reparent(deck_body, false)
+	power_bar.vertical = true
+	power_bar.custom_minimum_size = Vector2(12, 0)
+	power_bar.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	power_bar.mouse_filter = Control.MOUSE_FILTER_PASS
+	var deck_content := VBoxContainer.new()
+	deck_content.add_theme_constant_override("separation", 5)
+	deck_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	deck_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	deck_body.add_child(deck_content)
 	_roster_body = VBoxContainer.new()
 	_roster_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_child(_roster_body)
+	deck_content.add_child(_roster_body)
 	sel_strip.reparent(_roster_body, false)
 	sel_strip.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_roster_body.hide()
 	_catalog_body = VBoxContainer.new()
 	_catalog_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_child(_catalog_body)
+	deck_content.add_child(_catalog_body)
 	vb = _catalog_body
 
 	_recipe_button = kit.make_button("生产配方", 13)
@@ -1104,9 +1120,6 @@ func _build_minimap(root: Control) -> void:
 	var radar_row := HBoxContainer.new()
 	radar_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(radar_row)
-	power_bar.reparent(radar_row, false)
-	power_bar.vertical = true
-	power_bar.custom_minimum_size = Vector2(10, 0)
 	minimap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	radar_row.add_child(minimap)
 	var resources := HBoxContainer.new()
@@ -1393,7 +1406,7 @@ func _on_strip_unit_input(event: InputEvent, unit, icon: Control) -> void:
 
 ## 底部条血条实时刷新（变化时才重绘）
 func _refresh_strip_live() -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(34)
+	var _call_log_scope = _COUNTERS.enter(34) if _COUNTERS.owner != 0 else null
 	var hp_total := 0.0
 	var hp_max := 0.0
 	var total := 0
@@ -1441,7 +1454,7 @@ func _refresh_strip_live() -> void:
 var _proc_tick: float = 0.0
 
 func _process(delta: float) -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(32)
+	var _call_log_scope = _COUNTERS.enter(32) if _COUNTERS.owner != 0 else null
 	_performance_snapshot.sample_frame()
 	if not _pending_portraits.is_empty():
 		var path: String = _pending_portraits.pop_back()
@@ -1540,8 +1553,11 @@ func _refresh_top() -> void:
 			pass  # 低电状态改由 power_sub 显示 RA2 原文（电力不足 - 生产减缓）
 		power_label.add_theme_color_override("font_color", pcol)
 	if power_bar != null:
+		var power_tip := "耗电 / 供电：%d / %d\n%s" % [dr, prod, power_sub.text]
 		power_label.mouse_filter = Control.MOUSE_FILTER_PASS
-		power_label.tooltip_text = "耗电 / 供电\n" + power_sub.text
+		power_label.tooltip_text = power_tip
+		power_bar.mouse_filter = Control.MOUSE_FILTER_PASS
+		power_bar.tooltip_text = power_tip
 		power_bar.set_power(float(prod), float(dr))
 	kill_label.text = "击杀 %d" % battle.kills
 	if battle.waves_cleared > 0:
@@ -1551,6 +1567,9 @@ func _refresh_mission_objectives() -> void:
 	if mission_objectives == null or battle == null: return
 	if battle.mission.get("id") == "yr_allied_finale":
 		mission_objectives.text = battle.AlliedFinale.objective(battle).detail
+		return
+	if battle.mission.get("id") == "yr_deja_vu":
+		mission_objectives.text = battle.DejaVu.objective(battle).detail
 		return
 	if battle.mission.get("id") == "yr_allied_first":
 		mission_objectives.text = battle.AlliedFirst.objective(battle).detail
@@ -1584,6 +1603,11 @@ func _refresh_timer() -> void:
 		return
 	if battle.allied_state.has("allied_finale"):
 		var task: Dictionary = battle.AlliedFinale.objective(battle)
+		wave_label.text = task.title
+		timer_label.text = task.progress
+		return
+	if battle.allied_state.has("deja_vu"):
+		var task: Dictionary = battle.DejaVu.objective(battle)
 		wave_label.text = task.title
 		timer_label.text = task.progress
 		return
@@ -1677,8 +1701,8 @@ func _selection_signature() -> String:
 	return sig + "p:%d|" % battle.inspected_drones.size() + "u:" + ",".join(ids)
 
 func _refresh_selection() -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(33)
-	if battle == null:
+	var _call_log_scope = _COUNTERS.enter(33) if _COUNTERS.owner != 0 else null
+	if battle == null or _warzone_editor_mode:
 		return
 	# 点选有生产功能的建筑 → 自动跳到其对应的生产页（红警2/3：选中建筑即弹出可造列表）
 	_rebuild_selection_strip()
@@ -2492,6 +2516,9 @@ func _on_command_mode(mode: String) -> void:
 ## (M6) 「部署/卧倒」按钮状态：已卧倒时点亮为琥珀色，tooltip 变成「起身」。
 ## 「单点释放主技能」：单击即切换，不必先选技能再点地面。
 func _refresh_deploy_cmd() -> void:
+	var rev_btn: Button = cmd_buttons.get("reverse_attack")
+	if rev_btn != null and is_instance_valid(rev_btn):
+		rev_btn.disabled = not battle.selected_units.any(func(u): return Unit.ReverseAttack.ready(u))
 	var btn: Button = cmd_buttons.get("deploy")
 	if btn == null or not is_instance_valid(btn):
 		return
@@ -3643,7 +3670,7 @@ func refresh_repair_all() -> void:
 	_sync_repair_mode()
 
 func _refresh_production() -> void:
-	if battle == null or prod_box == null:
+	if battle == null or prod_box == null or _warzone_editor_mode:
 		return
 	var deck_faction := _sync_campaign_deck()
 	var infantry_available := _tab_available("infantry") if deck_tabs != null and battle.uses_split_campaign_deck() else deck_tabs_btns.has("infantry")
@@ -4263,6 +4290,7 @@ func _input(event: InputEvent) -> void:
 			_cmd("centerbase")
 		KEY_D:
 			_cmd("reverse_attack")
+			get_viewport().set_input_as_handled()
 		KEY_J:
 			_cmd("deploy")
 		KEY_K:
@@ -4292,6 +4320,8 @@ func _input(event: InputEvent) -> void:
 			if battle != null:
 				battle.toggle_view_yaw()
 		KEY_ESCAPE:
+			if is_instance_valid(battle) and battle.warzone_defense_editor:
+				return
 			if not armed_escape():
 				_set_topbar_visible(not _topbar.visible)
 			get_viewport().set_input_as_handled()
@@ -4396,12 +4426,35 @@ func _toggle_gm() -> void:
 	if gm_console.visible:
 		gm_console.refresh()
 
+var _warzone_editor_mode := false
+
+## 战区实景地图布防编辑模式：隐藏常规战斗顶栏、生产侧栏、单位信息栏与超武栏，仅保留小地图与提示消息。
+func set_warzone_defense_editor_mode(enabled: bool) -> void:
+	_warzone_editor_mode = enabled
+	var hide_list: Array = [
+		_topbar, fps_label, prod_panel, production_toggle, _sw_sidebar,
+		sel_panel, sel_strip, _unit_menu, unit_menu_toggle, _compact_vitals,
+		ability_panel, buff_panel, build_panel, cmd_hint, log_panel, log_btn,
+		expedition_panel, tanker_bar, red_alert_panel, _expedition_tabs
+	]
+	for p in hide_list:
+		if is_instance_valid(p):
+			p.visible = not enabled
+	if is_instance_valid(_minimap_frame):
+		_minimap_frame.visible = true
+
 func _leave() -> void:
 	if preload("res://scripts/expedition/rules.gd").active() and battle != null and not battle.ended:
 		if expedition_save_and_leave.is_valid():
 			expedition_save_and_leave.call()
 		else:
 			Events.emit_message("无法保存远征，仍停留在战场", Color.TOMATO)
+		return
+	if preload("res://scripts/warzone/rules.gd").editor_active():
+		get_tree().paused = false
+		BattleClock.leave_battle()
+		BattleRequest.reset()
+		get_tree().change_scene_to_file("res://scenes/warzone.tscn")
 		return
 	if preload("res://scripts/warzone/rules.gd").active():
 		if battle != null and not battle.ended:
@@ -4529,11 +4582,15 @@ func _rebuild_ability_bar() -> void:
 				var seat: Button = kit.ra_icon_tile(42)
 				seat.name = "Occupant%d" % unit.get_instance_id()
 				seat.tooltip_text = "%s · %d / %d 生命 · 点击单独撤出" % [unit.display_name, ceili(unit.hp), ceili(unit.max_hp)]
-				var portrait := GameData.ra2_cameo_path(unit.unit_id)
-				if ResourceLoader.exists(portrait):
-					seat.icon = load(portrait)
+				if unit.unit_id == "YURIKO":
+					seat.icon = preload("res://scripts/units/yuriko.gd").portrait_texture(preload("res://scripts/units/yuriko.gd").skin(battle))
 					seat.expand_icon = true
-				else: seat.text = unit.display_name
+				else:
+					var portrait := GameData.ra2_cameo_path(unit.unit_id)
+					if ResourceLoader.exists(portrait):
+						seat.icon = load(portrait)
+						seat.expand_icon = true
+					else: seat.text = unit.display_name
 				seat.pressed.connect(preload("res://scripts/units/civilian_orders.gd").withdraw.bind(building, unit))
 				ability_box.add_child(seat)
 		elif ability_box.get_child_count()==0:

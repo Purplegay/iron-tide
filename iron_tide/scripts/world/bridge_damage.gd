@@ -5,6 +5,7 @@ const Geometry = preload("res://scripts/world/bridge_sections.gd")
 const KEY := "bridge_section_health"
 const LEGACY_KEY := "bridge_health"
 const VERSION_KEY := "bridge_section_version"
+const INITIAL_BREAKS_KEY := "native_prebroken_initialized"
 const VERSION := 2
 
 static func strength() -> float:
@@ -108,7 +109,7 @@ static func damage_section(world, section: Rect2, damage: float, source = null) 
 static func collapse_units(world, span: Rect2, source = null) -> void:
 	for unit in world.units.duplicate():
 		if not world.actor_alive(unit) or unit.embarked_in != null or unit.is_air_target(): continue
-		if world.map_layout()=="yr_hills":
+		if world.ground is Ground and world.ground.overpass != null:
 			if unit.special.has("hollywood_on_deck") and section_at(world,unit.position)==span: unit._die(source)
 			continue
 		if not span.has_point(unit.position): continue
@@ -118,8 +119,20 @@ static func reset_health(world, span: Rect2) -> void:
 	migrate(world)
 	for section: Rect2 in sections(world,span): world.allied_state.get(KEY, {}).erase(section)
 
+static func ensure_initial_breaks(world) -> bool:
+	if world == null or not Native.has(world.map_layout()): return false
+	var prebroken: Array = Native.data(world.map_layout()).prebroken_bridge_sections
+	if prebroken.is_empty() or bool(world.allied_state.get(INITIAL_BREAKS_KEY, false)): return false
+	if not world.allied_state.has(KEY): world.allied_state[KEY] = {}
+	var values: Dictionary = world.allied_state[KEY]
+	for section: Rect2 in prebroken:
+		if not values.has(section): values[section] = 0.0
+	world.allied_state[INITIAL_BREAKS_KEY] = true
+	return true
+
 static func restore(world) -> void:
 	migrate(world)
+	ensure_initial_breaks(world)
 	var overrides := {}
 	var broken: Array = []
 	var native := Native.has(world.map_layout())

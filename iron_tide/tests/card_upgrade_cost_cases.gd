@@ -48,13 +48,14 @@ static func interface(t,examples:Dictionary) -> void:
 	var ui=load("res://scenes/meta.tscn").instantiate();t.add_child(ui)
 	ui.training_group="英雄";ui._set_page("pool")
 	for row in A.ContractPool.entries():
+		ui.pool_view.select_hero(str(row.hero_id))
 		for id in row.cards:
 			var upgrade:Button=ui.pool_body.find_child("Upgrade_"+id,true,false)
 			t.check(upgrade!=null and upgrade.text.contains("100 战略核心") and upgrade.disabled,"hero panel shares ultimate price and affordability "+id)
+	ui.pool_view.set_group("全部")
 	for rarity in examples:
-		ui._clear(ui.pool_body)
-		ui._build_pool_training([GameData.get_skill(examples[rarity])],MetaProgress.academy)
-		var action:Button=ui.pool_body.get_node("TrainingUpgrade")
-		t.check(action.text.contains("%d 战略核心"%int(EXPECTED[rarity][0])) and action.disabled==(rarity=="ultimate"),"pool price and affordability match rarity "+rarity)
+		ui.pool_view.select_card(examples[rarity], false, true)
+		var action:Button=ui.pool_body.find_child("TrainingUpgrade",true,false)
+		t.check(action!=null and action.text.contains("%d 战略核心"%int(EXPECTED[rarity][0])) and action.disabled==(rarity=="ultimate"),"pool price and affordability match rarity "+rarity)
 	ui.free()
 	await t.get_tree().process_frame

@@ -5,18 +5,22 @@ const Flight = preload("res://scripts/units/ra3_gunship_flight.gd")
 func fly(unit, seconds: float) -> Dictionary:
 	var minimum:=INF;var maximum:=0.0;var turn:=0.0;var aligned:=true;var bounded:=true
 	var trace: Array=[];var inside:=true
-	for i in int(seconds*60):
+	var hz: int = maxi(1, Engine.physics_ticks_per_second)
+	var step: float = unit.get_physics_process_delta_time()
+	if step <= 0.0: step = BattleClock.NORMAL_SCALE / float(hz)
+	for i in int(round(seconds * hz)):
 		var before: float=unit.hull_angle
-		unit._physics_process(1.0/60.0)
+		unit._physics_process(step)
 		inside=inside and Rect2(Vector2.ZERO,Vector2.ONE*battle.map_size).has_point(unit.position)
-		minimum=minf(minimum,unit.velocity.length());maximum=maxf(maximum,unit.velocity.length())
+		var wall_speed: float = unit.velocity.length() * BattleClock.NORMAL_SCALE
+		minimum=minf(minimum,wall_speed);maximum=maxf(maximum,wall_speed)
 		turn+=angle_difference(before,unit.hull_angle)
-		bounded=bounded and absf(angle_difference(before,unit.hull_angle))<=unit.flight.turn_rate/60.0+0.0001
+		bounded=bounded and absf(angle_difference(before,unit.hull_angle))<=unit.flight.turn_rate*step+0.0001
 		if unit.velocity.length()>1.0:aligned=aligned and absf(angle_difference(unit.velocity.angle(),unit.hull_angle))<0.01
 		for shot in battle.projectiles_root.get_children():
-			if not shot.is_queued_for_deletion():shot._physics_process(1.0/60.0)
+			if not shot.is_queued_for_deletion():shot._physics_process(step)
 			if shot.is_queued_for_deletion():shot.free()
-		if i%60==0:trace.append([unit.position.x,unit.position.y,unit.velocity.length()])
+		if i%hz==0:trace.append([unit.position.x,unit.position.y,wall_speed])
 	return {"minimum":minimum,"maximum":maximum,"turn":turn,"aligned":aligned,"bounded":bounded,"inside":inside,"trace":trace}
 
 func exercise_mode(mode: String) -> void:

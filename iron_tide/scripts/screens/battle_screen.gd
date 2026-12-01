@@ -14,6 +14,8 @@ var call_log := preload("res://scripts/world/battle_call_log.gd").new()
 var frame_pacing := preload("res://scripts/world/battle_frame_pacing.gd").new()
 var expedition_runtime
 var warzone_runtime
+var warzone_editor_runtime
+var grand_sector_runtime
 var crash_trace := preload("res://scripts/world/battle_crash_trace.gd").new()
 
 func _ready() -> void:
@@ -44,6 +46,8 @@ func _ready() -> void:
 		battle.AlliedFinale.resume_media.call_deferred(battle)
 	if restored_expedition and battle.mission.get("id")==battle.AlliedFirst.ID:
 		battle.AlliedFirst.resume_media.call_deferred(battle)
+	if restored_expedition and battle.mission.get("id")==battle.DejaVu.ID:
+		battle.DejaVu.resume_media.call_deferred(battle)
 	crash_trace.mark("restore.end")
 	preload("res://scripts/world/battle_music_director.gd").begin(battle, restored_expedition)
 	var expedition_active := preload("res://scripts/expedition/rules.gd").active()
@@ -66,17 +70,29 @@ func _ready() -> void:
 			hud.minimap.objectives=expedition_runtime.tasks
 			expedition_runtime.install_hud(overlay_layer)
 			if not restored_expedition and not Expedition.checkpoint(battle):expedition_runtime.show_error(Expedition.error)
+	elif preload("res://scripts/warzone/grand_sector_runtime.gd").is_active():
+		grand_sector_runtime = preload("res://scripts/warzone/grand_sector_runtime.gd").new()
+		battle.add_child(grand_sector_runtime)
+		if grand_sector_runtime.setup(battle):
+			grand_sector_runtime.install_hud(overlay_layer)
 	elif preload("res://scripts/warzone/rules.gd").active():
 		warzone_runtime = preload("res://scripts/warzone/battle_runtime.gd").new()
 		battle.add_child(warzone_runtime)
 		if warzone_runtime.setup(battle):
 			hud.minimap.objectives = warzone_runtime
 			warzone_runtime.install_hud(overlay_layer)
+	elif preload("res://scripts/warzone/rules.gd").editor_active():
+		warzone_editor_runtime = preload("res://scripts/warzone/defense_editor_runtime.gd").new()
+		battle.add_child(warzone_editor_runtime)
+		if warzone_editor_runtime.setup(battle):
+			hud.set_warzone_defense_editor_mode(true)
+			hud.minimap.objectives = warzone_editor_runtime
+			warzone_editor_runtime.install_hud(overlay_layer)
 	var autosave := preload("res://scripts/save/battle_autosave.gd").new()
 	autosave.setup(battle, crash_trace)
 	autosave.name="BattleAutosave"
 	add_child(autosave)
-	if OS.has_feature("editor") and "--campaign-test-no-autosave" in OS.get_cmdline_user_args():autosave.set_process(false)
+	if (OS.has_feature("editor") and "--campaign-test-no-autosave" in OS.get_cmdline_user_args()) or preload("res://scripts/warzone/rules.gd").editor_active() or is_instance_valid(grand_sector_runtime):autosave.set_process(false)
 	add_child(call_log)
 	call_log.setup(battle)
 	if battle.building_art_warmup != null:
@@ -101,6 +117,15 @@ func _exit_tree() -> void:
 	Music.set_context("menu")
 
 func _on_battle_ended(result: Dictionary) -> void:
+	if is_instance_valid(grand_sector_runtime):
+		call_log.close("battle_ended")
+		battle.frame_pacing = null
+		if is_instance_valid(frame_pacing):
+			frame_pacing.queue_free()
+		get_tree().paused = false
+		BattleClock.leave_battle()
+		grand_sector_runtime.request_exit_to_world()
+		return
 	if is_instance_valid(hud.expedition_panel):hud.expedition_panel.hide()
 	call_log.close("battle_ended")
 	battle.frame_pacing = null

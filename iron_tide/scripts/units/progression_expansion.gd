@@ -30,7 +30,7 @@ static func tick(unit: Unit,dt:float,live_checked := false) -> bool:
 		if Heroes.temporary_tick(unit,dt):return true
 		if Cards.mine_tick(unit,dt):return true
 	var existing = spec.get(R.KEY)
-	if existing == null and not EXP1_UNITS.has(unit.unit_id) and (not has_passive or not GameData.get_skill(unit.passive.get("id","")).get("expansion",false)):return false
+	if existing == null and not unit._is_gen1_unit and (not has_passive or not GameData.get_skill(unit.passive.get("id","")).get("expansion",false)):return false
 	var previous_arcs := int(existing.get("arc_count",0)) if existing != null else 0
 	var idle := IdleTick.try_tick_with_state(unit,dt,existing)
 	if not idle:
@@ -102,21 +102,22 @@ static func modify_reload(unit,seconds:float) -> float:
 	return preload("res://scripts/units/boris_command.gd").modify_reload(unit,Second.modify_reload(unit,Talents.modify_reload(unit,Cards.modify_reload(unit,seconds))))
 
 static func impact(target,source,amount:float,bonus:Dictionary) -> float:
-	if bonus.get("leizhu_primary",false):preload("res://scripts/units/leizhu_command.gd").hit(target,source,amount,bonus)
-	if bonus.get("leizhu_primary",false):preload("res://scripts/units/leizhu_cards.gd").contact(target,source,amount,bonus)
-	if bonus.get("leizhu_primary",false):amount=preload("res://scripts/units/leizhu.gd").impact(target,source,amount,bonus)
-	if BattleRequest.extensions_enabled():preload("res://scripts/units/peregrine_command.gd").hit(target,source,amount,bonus)
-	if BattleRequest.extensions_enabled():amount=preload("res://scripts/units/boris_fire_control.gd").impact(target,amount,bonus)
-	if BattleRequest.extensions_enabled():amount=preload("res://scripts/units/boris_command.gd").impact(target,source,amount,bonus)
-	if BattleRequest.extensions_enabled():
-		Second.hit(target,source,bonus)
-		Second.Submarine.hit(target,source,amount,bonus)
-		Second.Aircraft.hit(target,source,amount,bonus)
-		if bonus.get("peregrine_normal",false):preload("res://scripts/units/peregrine.gd").hit(target,source,amount,bonus)
-		amount=Second.Air.impact(target,source,amount,bonus)
-		amount=Second.Calibration.impact(target,source,amount,bonus)
+	if bonus.get("leizhu_primary",false):
+		preload("res://scripts/units/leizhu_command.gd").hit(target,source,amount,bonus)
+		preload("res://scripts/units/leizhu_cards.gd").contact(target,source,amount,bonus)
+		amount=preload("res://scripts/units/leizhu.gd").impact(target,source,amount,bonus)
+	if not BattleRequest.extensions_enabled():return amount
+	preload("res://scripts/units/peregrine_command.gd").hit(target,source,amount,bonus)
+	amount=preload("res://scripts/units/boris_fire_control.gd").impact(target,amount,bonus)
+	amount=preload("res://scripts/units/boris_command.gd").impact(target,source,amount,bonus)
+	Second.hit(target,source,bonus)
+	Second.Submarine.hit(target,source,amount,bonus)
+	Second.Aircraft.hit(target,source,amount,bonus)
+	if bonus.get("peregrine_normal",false):preload("res://scripts/units/peregrine.gd").hit(target,source,amount,bonus)
+	amount=Second.Air.impact(target,source,amount,bonus)
+	amount=Second.Calibration.impact(target,source,amount,bonus)
 	var actor=R.owner(source)
-	if not BattleRequest.extensions_enabled() or not is_instance_valid(actor) or not (actor is Unit or actor is Building):return amount
+	if not is_instance_valid(actor) or not (actor is Unit or actor is Building):return amount
 	var extra:bool=bonus.get("expansion_extra",false)
 	if source is Projectile and source.target!=target and not source.is_sonic:extra=true
 	Second.Soviet.impact(actor,target,source,amount,bonus)

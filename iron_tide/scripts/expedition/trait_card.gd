@@ -1,6 +1,7 @@
 extends PanelContainer
 const Army=preload("res://scripts/expedition/army.gd")
 const Glyph=preload("res://scripts/ui/progression_icon.gd")
+const Style=preload("res://scripts/expedition/ui_style.gd")
 signal tracking_requested
 
 func setup(key:String,run:Dictionary) -> void:
@@ -8,26 +9,28 @@ func setup(key:String,run:Dictionary) -> void:
 	var tracked:bool=key in run.get("tracked_traits",[])
 	set_meta("trait_key",key)
 	size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	add_theme_stylebox_override("panel",UiKit.panel_style(UiKit.COL_PANEL,UiKit.COL_GOLD if tracked else UiKit.COL_LINE))
+	var card_bg:=Color("#182c3d") if tracked else Style.BG_PANEL
+	var card_bd:=Style.GOLD if tracked else (Style.OK_DIM if count>=9 else Style.BORDER)
+	add_theme_stylebox_override("panel",Style.box_style(card_bg,card_bd,6,10,8,0,3 if (tracked or count>=9) else 0))
 	tooltip_text=details(key,run,count)
 	mouse_filter=Control.MOUSE_FILTER_STOP
-	var box:=VBoxContainer.new();box.add_theme_constant_override("separation",5);box.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(box)
+	var box:=VBoxContainer.new();box.add_theme_constant_override("separation",6);box.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(box)
 	var line:=HBoxContainer.new();line.add_theme_constant_override("separation",8);line.mouse_filter=Control.MOUSE_FILTER_IGNORE;box.add_child(line)
 	var image:=TextureRect.new();image.texture=Glyph.texture(str(Army.TRAITS[key].icon))
 	image.custom_minimum_size=Vector2(22,22);image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	image.size_flags_vertical=Control.SIZE_SHRINK_CENTER;image.mouse_filter=Control.MOUSE_FILTER_IGNORE;line.add_child(image)
-	var title:=UiKit.make_label("%s  %d / 9 层"%[Army.TRAITS[key].name,count],15,UiKit.COL_ACCENT_2)
+	var title:=UiKit.make_label("%s  %d / 9 层"%[Army.TRAITS[key].name,count],15,Style.GOLD if tracked else (Style.OK if count>=9 else Style.CYAN))
 	title.name="TraitTitle";title.custom_minimum_size.x=150;title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL;title.mouse_filter=Control.MOUSE_FILTER_IGNORE;line.add_child(title)
 	if run.get("phase","")=="ready":
-		var mark:=UiKit.make_button("已标记" if tracked else "标记",13)
-		mark.name="TrackButton";mark.custom_minimum_size.y=26;mark.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		var mark:=Style.make_button("已标记" if tracked else "标记","gold_soft" if tracked else "ghost",12,24)
+		mark.name="TrackButton";mark.custom_minimum_size.y=24;mark.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		mark.tooltip_text="取消此构筑方向标记" if tracked else "标记构筑方向，仅影响奖励候选；最多标记两项，不改变受益兵种。"
 		mark.pressed.connect(tracking_requested.emit);line.add_child(mark)
-	var progress:=UiKit.ra_progress(UiKit.COL_OK if count==9 else UiKit.COL_GOLD)
+	var progress:=UiKit.ra_progress(Style.OK if count==9 else (Style.GOLD if count>=6 else Style.CYAN))
 	progress.name="LayerProgress";progress.max_value=9;progress.value=count;progress.custom_minimum_size.y=7
 	progress.mouse_filter=Control.MOUSE_FILTER_IGNORE;box.add_child(progress)
-	var hint:=UiKit.make_label(next_milestone(count),12,UiKit.COL_DIM)
+	var hint:=UiKit.make_label(next_milestone(count),12,Style.OK if count>=9 else Style.TEXT_DIM)
 	hint.name="MilestoneHint";hint.mouse_filter=Control.MOUSE_FILTER_IGNORE;box.add_child(hint)
 
 static func next_milestone(count:int) -> String:
@@ -45,8 +48,8 @@ static func details(key:String,run:Dictionary,count:int) -> String:
 	return text+"\n\n搭配建议　"+str(Army.Progress.BUILDS[key])+"\n每次获得同类加成都叠加 1 层，部队自动受益。"
 
 func _make_custom_tooltip(for_text:String) -> Object:
-	var panel:=UiKit.make_panel(Color(0.04,0.07,0.10,0.98),UiKit.COL_ACCENT_2,6,1,10)
-	var text:=UiKit.make_label(for_text,13)
+	var panel:=UiKit.make_panel(Color("#0c1824"),Style.GOLD,6,1,12)
+	var text:=UiKit.make_label(for_text,13,Style.TEXT)
 	text.custom_minimum_size.x=minf(500,maxf(260,get_viewport_rect().size.x-48))
 	text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(text)

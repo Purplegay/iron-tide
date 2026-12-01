@@ -1,12 +1,12 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/warzone/screen.gd" id="1_warzone"]
+[ext_resource type="Script" path="res://scripts/warzone/grand_world_host.gd" id="1_grand_world"]
 
-[node name="WarzoneScreen" type="Control"]
+[node name="WarzoneGrandWorld" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-script = ExtResource("1_warzone")
+script = ExtResource("1_grand_world")

@@ -74,14 +74,14 @@ func exercise(mode:String) -> void:
 	var limit := Engine.max_physics_steps_per_frame
 	var base_hz := Engine.physics_ticks_per_second
 	var speed := Engine.time_scale
-	check(base_hz == 15 and limit == 8,prefix+"battle uses fifteen wall ticks with at most seven catchup steps")
+	check(base_hz == 15 and limit == 1,prefix+"battle uses fifteen wall ticks with single-step per-frame cap")
 	for multiplier in [1.0,2.0,3.0]:
 		BattleClock.set_speed(multiplier)
 		for work in [9000,90000]:
 			pacer._steps = 1
 			pacer._work_us = work
 			pacer._process(0)
-			check(Engine.physics_ticks_per_second==15 and Engine.max_physics_steps_per_frame==8 and Engine.time_scale==multiplier,prefix+"load preserves fixed cadence and requested speed "+str(multiplier))
+			check(Engine.physics_ticks_per_second==15 and Engine.max_physics_steps_per_frame==1 and Engine.time_scale==multiplier,prefix+"load preserves fixed cadence and requested speed "+str(multiplier))
 	BattleClock.set_speed(speed)
 	pacer.tier=0
 	check_adaptive_refresh(pacer)

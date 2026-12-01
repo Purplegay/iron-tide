@@ -1,0 +1,33 @@
+{
+  "id": "CMISL_pitch",
+  "image": "BSUBMISL",
+  "vxl": "BSUBMISL.VXL",
+  "source": "ra2md.mix > localmd.mix > 0xb84e4ac7",
+  "source_sha256": "31d637155bf624e39d082f7f885596e3a1ff6029d19251e5b42765f0a4da70af",
+  "pitches": [
+    -60,
+    -45,
+    -30,
+    -15,
+    0,
+    7.5,
+    15,
+    18.9,
+    24,
+    30,
+    37.5,
+    45,
+    60,
+    75,
+    90
+  ],
+  "facings": 32,
+  "frameW": 71,
+  "frameH": 71,
+  "facing_offset": 16,
+  "poses": 15,
+  "fps": 0,
+  "surface_render": "surface-vpl-2x",
+  "detail_scale": 2,
+  "palette_lit": true
+}

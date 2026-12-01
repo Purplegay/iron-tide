@@ -1,5 +1,6 @@
 extends RefCounted
 const Tactics = preload("res://scripts/world/skirmish_tactics.gd")
+const Operations = preload("res://scripts/world/skirmish_operations.gd")
 
 static func reachable(world, from: Vector2, hut) -> bool:
 	var start:Vector2=world.path_service.nearest_reachable(from,from,false,4)
@@ -21,40 +22,67 @@ static func tick(ai, damaged_only := false) -> void:
 	var world = ai.battle
 	if world.paused or world.ended or world.get_tree().paused or ai.enemy_base == "swarm": return
 	preload("res://scripts/world/ai_emergency_engineer.gd").clean(world,ai.house_id)
-	var waiting: Dictionary = world.allied_state.get("ai_dispatch_waiting",{})
-	var assigned := []
-	for unit in world.units:
-		if not world.actor_alive(unit) or not BattleRequest.friendly(unit.side,ai.house_id): continue
-		var job: Dictionary = waiting.get(unit,{}).get("jobs",{}).get("interaction",{})
-		var action: String = unit.special.get("action",job.get("action",""))
-		var target = unit.special.get("target",job.get("target"))
-		if action == "allied_bridge" and world.actor_alive(target): assigned.append(target.special.get("bridge_span"))
-	var sites := []
-	var threats: Array = load("res://scripts/world/skirmish_operations.gd").targets(ai)
+	var damage: Dictionary = world.allied_state.get("bridge_section_health", {}) if damaged_only else {}
+	var huts := []
 	for hut in world.buildings:
-		if not world.actor_alive(hut) or hut.building_id != "CABHUT" or not hut.special.has("bridge_span"): continue
-		if hut.special.get("bridge_repaired",false) or assigned.has(hut.special.bridge_span) or not world.actor_visible_to(ai.house_id,hut): continue
+		if not is_instance_valid(hut) or hut.building_id != "CABHUT" or hut._dead or hut.hp <= 0.0 or hut.is_queued_for_deletion(): continue
+		var hs: Dictionary = hut.special
+		if not hs.has("bridge_span") or hs.get("bridge_repaired", false): continue
 		if damaged_only:
-			var damage: Dictionary = world.allied_state.get("bridge_section_health",{})
 			var collapsed := false
 			for section: Rect2 in damage:
-				if hut.special.bridge_span.encloses(section) and float(damage[section])<=0.0: collapsed=true; break
+				if hs.bridge_span.encloses(section) and float(damage[section]) <= 0.0: collapsed = true; break
 			if not collapsed: continue
+		if not world.actor_visible_to(ai.house_id, hut): continue
+		huts.append(hut)
+	if huts.is_empty(): return
+	var waiting: Dictionary = world.allied_state.get("ai_dispatch_waiting", {})
+	var assigned := []
+	if world is Battle and not BattleRequest.house_teams.is_empty():
+		for side_name in BattleRequest.house_teams:
+			if not BattleRequest.friendly(side_name, ai.house_id): continue
+			for unit in world._units_for_side(str(side_name)):
+				if not is_instance_valid(unit) or unit._dead or unit.hp <= 0.0 or unit.is_queued_for_deletion() or unit.side != side_name: continue
+				var w_entry = waiting.get(unit)
+				var job: Dictionary = w_entry.get("jobs", {}).get("interaction", {}) if w_entry != null else {}
+				var action: String = unit.special.get("action", job.get("action", ""))
+				if action == "allied_bridge":
+					var target = unit.special.get("target", job.get("target"))
+					if world.actor_alive(target): assigned.append(target.special.get("bridge_span"))
+	else:
+		for unit in world.units:
+			if not world.actor_alive(unit) or not BattleRequest.friendly(unit.side, ai.house_id): continue
+			var w_entry = waiting.get(unit)
+			var job: Dictionary = w_entry.get("jobs", {}).get("interaction", {}) if w_entry != null else {}
+			var action: String = unit.special.get("action", job.get("action", ""))
+			if action == "allied_bridge":
+				var target = unit.special.get("target", job.get("target"))
+				if world.actor_alive(target): assigned.append(target.special.get("bridge_span"))
+	var candidates := []
+	for hut in huts:
+		if not assigned.has(hut.special.bridge_span):
+			candidates.append(hut)
+	if candidates.is_empty(): return
+	var sites := []
+	var threats: Array = Operations.targets(ai)
+	for hut in candidates:
 		var safe := true
 		for threat in threats:
-			if not threat.weapon.is_empty() and threat.position.distance_to(hut.position) < maxf(330.0,threat.attack_range+110.0): safe=false; break
+			if not threat.weapon.is_empty() and threat.position.distance_to(hut.position) < maxf(330.0, threat.attack_range + 110.0): safe = false; break
 		if safe: sites.append(hut)
 	if sites.is_empty(): return
 	var nearest = null
 	var worker = null
 	var distance := INF
-	for unit in world.units:
-		if not world.actor_alive(unit) or unit.side != ai.house_id or unit.unit_id not in ["ENGINEER","SENGINEER","YENGINEER"] or unit.embarked_in != null: continue
-		if unit.special.has("action") or waiting.get(unit,{}).get("jobs",{}).has("interaction"): continue
+	var side_units: Array = world._units_for_side(ai.house_id) if world is Battle else world.units
+	for unit in side_units:
+		if not is_instance_valid(unit) or unit._dead or unit.hp <= 0.0 or unit.is_queued_for_deletion() or unit.side != ai.house_id or unit.embarked_in != null or (unit.unit_id != "ENGINEER" and unit.unit_id != "SENGINEER" and unit.unit_id != "YENGINEER"): continue
+		var w_entry = waiting.get(unit)
+		if unit.special.has("action") or (w_entry != null and w_entry.get("jobs", {}).has("interaction")): continue
 		for hut in sites:
 			var reach: float = unit.position.distance_squared_to(hut.position)
-			if reach >= distance or not reachable(world,unit.position,hut) or not AlliedAbilities.can_order(unit,hut,"allied_bridge"): continue
-			distance=reach; nearest=hut; worker=unit
+			if reach >= distance or not reachable(world, unit.position, hut) or not AlliedAbilities.can_order(unit, hut, "allied_bridge"): continue
+			distance = reach; nearest = hut; worker = unit
 	if worker != null:
 		worker.special.erase("ai_mid_engineer")
 		if world.ai_dispatch.defer_job(world,worker,"interaction",{"action":"allied_bridge","target":nearest}): return

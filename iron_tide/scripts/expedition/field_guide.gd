@@ -4,6 +4,8 @@ const Missions=preload("res://scripts/expedition/field_missions.gd")
 const Contacts=preload("res://scripts/expedition/contact_catalog.gd")
 const Stories=preload("res://scripts/expedition/contact_stories.gd")
 const Keepsakes=preload("res://scripts/expedition/commander_keepsakes.gd")
+const FutureTechStory=preload("res://scripts/expedition/futuretech_story.gd")
+const Style=preload("res://scripts/expedition/ui_style.gd")
 const FOLD_PATH := "user://field_guide_folds.cfg"
 static var fold_preferences: ConfigFile
 
@@ -58,9 +60,15 @@ func _input(event: InputEvent) -> void:
 
 func _ready() -> void:
 	var background := ColorRect.new()
-	background.color = Color("101b26")
+	background.color = Style.BG_DEEP
 	add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var accent_line := ColorRect.new()
+	accent_line.color = Style.GOLD
+	accent_line.anchor_right = 1.0
+	accent_line.offset_bottom = 3.0
+	accent_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(accent_line)
 	var margin := MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -90,7 +98,7 @@ func _ready() -> void:
 	var title := UiKit.make_label("支线百科", 48, Color("f3f0de"))
 	banner.add_child(title)
 	title.position = Vector2(28, 34)
-	var back := UiKit.make_button("返回远征" if is_instance_valid(source) and source.scene_file_path.ends_with("expedition.tscn") else "返回主菜单", 16)
+	var back := Style.make_button("返回远征" if is_instance_valid(source) and source.scene_file_path.ends_with("expedition.tscn") else "返回主菜单", "ghost", 15, 38)
 	banner.add_child(back)
 	back.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	back.offset_left = -154
@@ -100,7 +108,7 @@ func _ready() -> void:
 	back.pressed.connect(close)
 	var tabs := TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	tabs.add_theme_font_size_override("font_size", 20)
+	Style.style_tab_container(tabs, 18)
 	page.add_child(tabs)
 	var names: Dictionary = Missions.BASIC_NAMES.merged(Missions.NAMES)
 	var missions := reader(tabs, "支线任务", "任务目录 · %d" % names.size())
@@ -134,6 +142,7 @@ func _ready() -> void:
 	heroes.item_selected.connect(show_hero_story.bind(ids, stories.detail))
 	heroes.select(0)
 	show_hero_story(0, ids, stories.detail)
+	build_futuretech_tab(tabs)
 	list.grab_focus()
 
 const Portraits = preload("res://scripts/ui/hero_portraits.gd")
@@ -144,16 +153,16 @@ func reader(tabs: TabContainer, tab_name: String, caption: String) -> Dictionary
 	missions.name = tab_name
 	missions.add_theme_constant_override("separation", 18)
 	tabs.add_child(missions)
+	tabs.set_tab_title(tabs.get_tab_count() - 1, tab_name)
 	var directory := VBoxContainer.new()
 	directory.custom_minimum_size.x = 238
 	missions.add_child(directory)
 	directory.add_child(UiKit.make_label(caption, 18, UiKit.COL_SIDE_MISSION))
 	var list := ItemList.new()
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	list.add_theme_font_size_override("font_size", 18)
-	list.add_theme_constant_override("v_separation", 10)
+	Style.style_item_list(list, 17)
 	directory.add_child(list)
-	var sheet := UiKit.make_panel(Color("142333"),Color("374c5c"),4,1,24)
+	var sheet := Style.make_surface(Style.BG_PANEL, Style.BORDER, 7, 22, 18)
 	sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	missions.add_child(sheet)
 	var detail := scrolling_column(sheet)
@@ -168,7 +177,8 @@ func show_hero_story(index: int, ids: Array, passage: VBoxContainer) -> void:
 	var story: Dictionary = HeroStories.BOOK[id]
 	var names := Missions.BASIC_NAMES.merged(Missions.NAMES)
 	if id == "YURIKO":
-		profile_header(passage,load("res://assets/ra3/yuriko/Portrait_Japan_Yuriko_01.png"),"百合子","升阳帝国 · 灵能特工")
+		var yuriko_book = preload("res://scripts/units/yuriko_school.gd")
+		profile_header(passage,preload("res://scripts/units/yuriko.gd").portrait_texture(yuriko_book.snapshot().skin),"百合子","升阳帝国 · 灵能特工")
 		if preload("res://scripts/units/yuriko_school.gd").recruit_ready():
 			reading_section(passage,story.title,story.story)
 			reading_section(passage,"招募",preload("res://scripts/units/yuriko_school.gd").RETURN_HINT if preload("res://scripts/units/yuriko_school.gd").recruited_before() else story.clue+" 完成标有她名字的情报支线并获胜，之后可从战场菜单召唤。")
@@ -431,6 +441,7 @@ static func remembered_section(id: String, key: String, title: String) -> Foldab
 	var section := FoldableContainer.new()
 	section.title = title
 	section.folded = fold_preferences.get_value(id, key, true) != false
+	Style.style_foldable(section, 15)
 	section.folding_changed.connect(save_fold.bind(id, key))
 	return section
 
@@ -455,3 +466,112 @@ static func archive_sections(entries: VBoxContainer, id: String, pages: Array[Ar
 			column.add_child(icon)
 			content_parent=column
 		add_text(content_parent,page.text,15,UiKit.COL_TEXT)
+
+func build_futuretech_tab(tabs: TabContainer) -> void:
+	var count := FutureTechStory.collected_count()
+	var total := FutureTechStory.TOTAL_FRAGMENTS
+	var tab_title := "未来科技 · 真相" if FutureTechStory.truth_unlocked() else ("加密频段 · %d/%d" % [count, total] if count > 0 else "加密频段")
+	var caption := ("白幕残片 · %d/%d" if FutureTechStory.truth_unlocked() else "加密残片 · %d/%d") % [count, total]
+	var pane := reader(tabs, tab_title, caption)
+	var list: ItemList = pane.list
+	var detail: VBoxContainer = pane.detail
+	var frags := FutureTechStory.fragments()
+	for row: Dictionary in frags:
+		var id := str(row.get("id", ""))
+		if FutureTechStory.is_collected(id):
+			list.add_item("%02d · 《%s》" % [int(row.index), str(row.title)])
+		else:
+			list.add_item("%02d · [加密 · 第 %d 周目起]" % [int(row.index), int(row.cycle)])
+	list.add_item("终极真相 · 《白幕协议》" if FutureTechStory.truth_unlocked() else "零号卷宗 · [集齐 10/10 破译]")
+	list.item_selected.connect(show_futuretech_entry.bind(detail))
+	var initial_idx := frags.size() if FutureTechStory.truth_unlocked() else 0
+	if not FutureTechStory.truth_unlocked() and count > 0:
+		for i in frags.size():
+			if FutureTechStory.is_collected(str(frags[i].id)):
+				initial_idx = i
+	list.select(initial_idx)
+	list.ensure_current_is_visible()
+	show_futuretech_entry(initial_idx, detail)
+
+func show_futuretech_entry(index: int, detail: VBoxContainer) -> void:
+	for child in detail.get_children():
+		detail.remove_child(child)
+		child.queue_free()
+	(detail.get_parent() as ScrollContainer).scroll_vertical = 0
+	var frags := FutureTechStory.fragments()
+	var count := FutureTechStory.collected_count()
+	var total := FutureTechStory.TOTAL_FRAGMENTS
+	if index >= frags.size():
+		var rev := FutureTechStory.revelation()
+		if not FutureTechStory.truth_unlocked():
+			add_text(detail, "零号加密卷宗 · [尚未破译]", 32, FutureTechStory.WHITE)
+			reading_section(detail, "当前破译进度", "已截获 %d / %d 份白频加密残片。1–3 周目战区仅偶发零星异常频段，第 4 周目起信号逐渐增多；抵达第 10 周目并集齐全部 10 份残片后，方可完成校验并解封本份卷宗。" % [count, total])
+			var missing := PackedStringArray()
+			for row: Dictionary in frags:
+				if not FutureTechStory.is_collected(str(row.id)):
+					missing.append("残片 %02d/%d · 第 %d 周目起（第 %d 关起战区信号）" % [int(row.index), total, int(row.cycle), int(row.get("min_stage", 1))])
+			if not missing.is_empty():
+				reading_section(detail, "尚待截获的频段", "\n".join(missing))
+			return
+		add_text(detail, str(rev.get("title", "")), 34, FutureTechStory.WHITE)
+		add_text(detail, str(rev.get("subtitle", "")), 18, FutureTechStory.CYAN)
+		add_text(detail, str(rev.get("summary", "")), 18, UiKit.COL_TEXT)
+		detail.add_child(UiKit.divider())
+		add_text(detail, "四方终局证词", 22, FutureTechStory.CYAN)
+		for scene_row: Dictionary in rev.get("scenes", []):
+			var npc_id := str(scene_row.get("npc", ""))
+			var h := HBoxContainer.new()
+			h.add_theme_constant_override("separation", 18)
+			detail.add_child(h)
+			var tex := FutureTechStory.npc_portrait(npc_id)
+			if tex != null:
+				var pf := UiKit.make_panel(Color("#09131e"), FutureTechStory.PANEL_BORDER, 3, 1, 3)
+				pf.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+				h.add_child(pf)
+				var pr := TextureRect.new()
+				pr.texture = tex
+				pr.custom_minimum_size = Vector2(88, 88)
+				pr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				pr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				pf.add_child(pr)
+			var col := VBoxContainer.new()
+			col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			col.add_theme_constant_override("separation", 6)
+			h.add_child(col)
+			add_text(col, str(scene_row.get("heading", "")), 18, FutureTechStory.CYAN)
+			add_text(col, FutureTechStory.display_title(npc_id), 14, UiKit.COL_DIM)
+			add_text(col, str(scene_row.get("dialogue", "")), 16, FutureTechStory.WHITE)
+		reading_section(detail, "终极档案 · 全景还原", str(rev.get("truth_dossier", "")))
+		return
+	var frag: Dictionary = frags[index]
+	var frag_id := str(frag.get("id", ""))
+	if not FutureTechStory.is_collected(frag_id):
+		add_text(detail, "加密残片 [%02d/%d] · 尚未截获" % [int(frag.index), total], 30, FutureTechStory.WHITE)
+		var prereq_idx := 0
+		for row: Dictionary in frags:
+			if int(row.index) >= int(frag.index):
+				break
+			if not FutureTechStory.is_collected(str(row.id)):
+				prereq_idx = int(row.index)
+				break
+		var order_hint := "\n当前需先按 01 → 10 顺序截获前置残片 [%02d/%d] 后，才会继续刷出本份信号。" % [prereq_idx, total] if prereq_idx > 0 else ""
+		reading_section(
+			detail,
+			"出现条件",
+			"按 01 → 10 顺序逐份截获。首发于远征第 %d 周目（第 %d 关起）；若已在更高周目补拿历史残片，从第 1 关起即可顺次刷出。\n本目标独立于常规战场支线：选路卡片出现青色「白频信号」提示后，进场点击青色「定位 · 白频信号」按钮，派己方地面部队靠近银白色中继器并赢下本场即可带回破译。%s" % [int(frag.cycle), int(frag.get("min_stage", 1)), order_hint]
+		)
+		reading_section(detail, "频段说明", "1–3 周目仅会出现极少数零星异常信号，容易被误认为寻常杂波；第 4 周目起串频现象逐渐增多，抵达第 10 周目集齐全部 10 份残片后即可完成最终校验。\n注：未刷出银白中继器的关卡偶尔也会截获来历不明的雷达串频插播，该类通讯仅作电台异常记录，不生成战场信标。")
+		return
+	var npc_id := str(frag.get("npc", ""))
+	var npc := FutureTechStory.npc_def(npc_id)
+	var receipt: Variant = MetaProgress.futuretech_archive.get(frag_id, {})
+	var rec_info := "第 %d 周目 · 第 %d 关截获" % [int(receipt.get("cycle", frag.cycle)), int(receipt.get("stage", 1))] if receipt is Dictionary else ""
+	var status := "%s · %s · %s" % [FutureTechStory.display_title(npc_id), str(frag.code), rec_info]
+	profile_header(detail, FutureTechStory.npc_portrait(npc_id), str(npc.get("name", "")), status)
+	add_text(detail, "残片 %02d/%d · 《%s》" % [int(frag.index), total, str(frag.title)], 26, FutureTechStory.WHITE)
+	add_text(detail, FutureTechStory.display_bio(npc_id), 16, UiKit.COL_DIM)
+	reading_section(detail, "雷达异常插播（开场截获）", str(frag.get("opening_intercept", "")))
+	reading_section(detail, "信标接触通话", str(frag.get("collect_dialogue", "")))
+	reading_section(detail, str(frag.get("dossier_header", "破译档案正文")), str(frag.get("dossier_body", "")))
+	if not str(frag.get("footnote", "")).is_empty():
+		reading_section(detail, "残片附注", str(frag.get("footnote", "")))

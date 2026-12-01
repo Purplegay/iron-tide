@@ -31,7 +31,7 @@ func unit_produced(unit) -> void:
 	super.unit_produced(unit)
 
 func _process(delta: float) -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(15)
+	var _call_log_scope = _COUNTERS.enter(15) if _COUNTERS.owner != 0 else null
 	if battle.ended or battle.paused or get_tree().paused: return
 	_decision_elapsed += delta
 	_decision_wall += BattleClock.control_delta(delta)
@@ -54,7 +54,7 @@ func _process(delta: float) -> void:
 	battle.clear_ai_decision_cache()
 
 func run_decisions(delta: float, _nbuild: int = 0) -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(16)
+	var _call_log_scope = _COUNTERS.enter(16) if _COUNTERS.owner != 0 else null
 	preload("res://scripts/world/air_relief.gd").tick(self,delta)
 	var state := ai_state
 	_army = state.get_or_add("army",[])
@@ -79,8 +79,9 @@ func run_decisions(delta: float, _nbuild: int = 0) -> void:
 			if _refill_t <= 0:
 				_refill_t = 0.25
 				if battle.ai_population_full(house_id): return
-				for line in battle.buildings:
-					if is_instance_valid(line) and line.side==house_id and battle.actor_alive(line) and not line.is_refinery() and line.is_operational() and not line.buildable.is_empty() and line.production.is_empty() and not line.exit_blocked:
+				for b in battle._buildings_for_side(house_id):
+					var line: Building = b
+					if is_instance_valid(line) and line.side == house_id and not line.is_queued_for_deletion() and line.hp > 0.0 and not line._dead and not line.is_refinery() and line.is_operational() and not line.buildable.is_empty() and line.production.is_empty() and not line.exit_blocked:
 						if line.building_id in ["GAYARD","NAYARD","YAYARD"] and Operations.naval_basin(line).interval > 1: continue
 						_try_train(float(state.get("reserve",0)))
 						break
@@ -93,8 +94,14 @@ func run_decisions(delta: float, _nbuild: int = 0) -> void:
 	if not battle.has_surviving_assets(house_id): return
 	_army = _army.filter(func(u):return Tactics.fighter(battle,u,house_id))
 	state.army = _army
-	var buildings: Array = battle.buildings.filter(func(b): return battle.actor_alive(b) and b.side == house_id)
-	var units: Array = battle.units.filter(func(u): return battle.actor_alive(u) and u.side == house_id and u.embarked_in == null)
+	var buildings: Array = []
+	for item in battle._buildings_for_side(house_id):
+		var b: Building = item
+		if is_instance_valid(b) and not b.is_queued_for_deletion() and b.hp > 0.0 and not b._dead and b.side == house_id: buildings.append(b)
+	var units: Array = []
+	for item in battle._units_for_side(house_id):
+		var u: Unit = item
+		if is_instance_valid(u) and not u.is_queued_for_deletion() and u.hp > 0.0 and not u._dead and u.side == house_id and u.embarked_in == null: units.append(u)
 	if swarm:
 		_hatch(state,buildings)
 	else:
@@ -116,7 +123,7 @@ func _hatch(state: Dictionary, buildings: Array) -> void:
 	state.hive_elapsed=0.0
 
 func _manage_base(state: Dictionary, buildings: Array, units: Array) -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(17)
+	var _call_log_scope = _COUNTERS.enter(17) if _COUNTERS.owner != 0 else null
 	place_ready_construction(buildings)
 	if difficulty==6:
 		Brutal.house_opening(battle,house_id,Brutal.wall_id(self),state)
@@ -172,9 +179,9 @@ func _form_wave(state: Dictionary) -> void:
 	dispatch_attacker(state)
 
 func ready_for_dispatch(unit) -> bool:
-	if not battle.actor_alive(unit) or unit.side != house_id or unit.embarked_in != null: return false
+	if not is_instance_valid(unit) or unit.is_queued_for_deletion() or unit.hp <= 0.0 or unit._dead or unit.side != house_id or unit.embarked_in != null: return false
 	if unit.has_move_order or is_instance_valid(unit.attack_target) or unit.is_harvester or unit.weapon.is_empty(): return false
-	return unit.logistics.ammo_max==0 or (unit.logistics.air_state=="parked" and unit.logistics.ammo==unit.logistics.ammo_max and not is_instance_valid(unit.logistics.carrier_owner))
+	return unit.logistics.ammo_max==0 or (unit.logistics._air_state_id == UnitLogistics.AirStateId.PARKED and unit.logistics.ammo==unit.logistics.ammo_max and not is_instance_valid(unit.logistics.carrier_owner))
 
 # A single long ground route can cross the map. Dispatch the wave in roster
 # order over successive frames; pending members survive save/load with the house.
@@ -210,7 +217,11 @@ func prepare_air_defense(buildings:Array, difficulty:int) -> float:
 	if id.is_empty() and difficulty==6:
 		cover=Brutal.cover_point(self)
 		if cover.is_finite(): id=Brutal.wall_id(self)
-	if id.is_empty(): return 0.0
+	if id.is_empty():
+		var wall_order: Dictionary = WallBuilder.house_wall_order(self, owned)
+		if not wall_order.is_empty():
+			queue_construction(GameData.get_building(wall_order.id), wall_order.site, true)
+		return 0.0
 	var data := GameData.get_building(id)
 	var cost := float(data.cost)
 	if battle.funds_for(house_id)-Tactics.committed(battle,house_id)<cost: return cost
@@ -219,9 +230,11 @@ func prepare_air_defense(buildings:Array, difficulty:int) -> float:
 		queue_construction(data,pos)
 	return 0.0
 
-func queue_construction(data: Dictionary, point: Vector2) -> void:
+func queue_construction(data: Dictionary, point: Vector2, wall_perimeter := false) -> void:
 	var jobs: Array = ai_state.get_or_add("construction_jobs",[])
-	jobs.append({"id":data.id,"site":point,"cost":data.cost,"time":GameData.ra2_build_time(data),"paid":0.0,"elapsed":0.0})
+	var entry := {"id":data.id,"site":point,"cost":data.cost,"time":GameData.ra2_build_time(data),"paid":0.0,"elapsed":0.0}
+	if wall_perimeter: entry.wall_perimeter = true
+	jobs.append(entry)
 
 func construction_pending(category: String) -> bool:
 	for job in ai_state.get("construction_jobs",[]):
@@ -251,11 +264,30 @@ func place_ready_construction(buildings: Array) -> void:
 			continue
 		var data := GameData.get_building(job.id)
 		var point: Vector2 = job.site
-		if not Tactics.expansion_site_ok(battle,house_id,data,point): point=building_site(data, blocked_site_counts)
+		var is_wall_job := WallArt.is_wall(data)
+		var perimeter_job := bool(job.get("wall_perimeter", false))
+		if is_wall_job:
+			if perimeter_job:
+				if not point.is_finite() or not WallBuilder.site_ok(battle, house_id, job.id, point, true):
+					point = WallBuilder.next_site(self, job.id)
+			else:
+				if not point.is_finite() or not Brutal.wall_site(self, point):
+					point = Brutal.cover_point(self) if difficulty == 6 else Vector2.INF
+				if not point.is_finite():
+					point = WallBuilder.next_site(self, job.id)
+					if point.is_finite(): perimeter_job = true
+			if not point.is_finite():
+				battle.credit_side(house_id, float(job.get("paid", 0.0)), true)
+				jobs.erase(job)
+				continue
+		elif not Tactics.expansion_site_ok(battle,house_id,data,point):
+			point=building_site(data, blocked_site_counts)
 		if not point.is_finite(): continue
 		var site = battle._place_building(job.id,house_id,point,true,true)
 		if site!=null:
 			buildings.append(site)
+			if perimeter_job:
+				WallBuilder.bridge_perimeter(self, site, buildings)
 			jobs.erase(job)
 			blocked_site_counts.clear()
 
@@ -293,7 +325,7 @@ func next_structure(buildings: Array) -> Dictionary:
 			if port.is_finite():
 				ai_state.planned_site=port
 				return GameData.get_building(yard)
-		if Economy.refineries(self).size()<maxi(2,Retail.quota("refinery",owned.size())) and Economy.miners(self,false)>=2 and funds>Tactics.committed(battle,house_id)+Economy.reserve(self):
+		if Economy.refineries(self).size()<maxi(2,Retail.quota("refinery",Retail.structure_count(owned))) and Economy.miners(self,false)>=2 and funds>Tactics.committed(battle,house_id)+Economy.reserve(self):
 			for outpost in [false,true]:
 				var point:=Economy.placement(self,outpost)
 				if point.is_finite():
@@ -302,7 +334,9 @@ func next_structure(buildings: Array) -> Dictionary:
 		ai_state.site_retry=20.0
 	var candidates := ["NADEPT"] if soviet else []
 	var exp_friendly_yuri: bool = enemy_base == "yuri" and BattleRequest.friendly("ally", house_id) and preload("res://scripts/expedition/rules.gd").active()
-	if enemy_base == "yuri": candidates.append_array(["YAGRND","NACLON"] if exp_friendly_yuri else ["YAGRND","NACLON","YAGNTC","YAPPET"])
+	if enemy_base == "yuri":
+		candidates.append_array(["YAGRND","NACLON"])
+		if difficulty >= 2 and not exp_friendly_yuri: candidates.append_array(["YAGNTC","YAPPET"])
 	if soviet and difficulty>=2: candidates.append_array(["NANRCT","NAINDP","NAIRON","NAMISL"])
 	var support := Operations.next_building(self,owned)
 	if not support.is_empty(): candidates.append(support)
@@ -376,7 +410,7 @@ func choose_combat_unit(line, budget: float, counts: Dictionary, opponents: Arra
 	return best
 
 func building_site(data: Dictionary, blocked_site_counts: Variant = null) -> Vector2:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(18)
+	var _call_log_scope = _COUNTERS.enter(18) if _COUNTERS.owner != 0 else null
 	if data.get("water_bound",false): return Operations.build_spot(self,data.id)
 	# The paid build limit applies to every point in this synchronous search.
 	var limit_reached: bool = not battle.limit_reason(data.id, house_id, true).is_empty()

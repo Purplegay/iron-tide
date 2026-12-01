@@ -183,6 +183,7 @@ func clear_view() -> void:
 	model=null
 	photo=null
 	message=null
+	wardrobe_nav_btn=null
 	for child in stage.get_children():
 		stage.remove_child(child)
 		child.queue_free()
@@ -294,7 +295,8 @@ func hub(index:int) -> void:
 	for i in VIEW_NAMES.size():
 		var b:=button(nav,VIEW_NAMES[i],hub.bind(i),i==tab)
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		Unread.Dot.mark(b,Unread.section(i),"有未读内容")
+		if i == 3: wardrobe_nav_btn = b
+		Unread.Dot.mark(b,Unread.section(i),Unread.section_reason(i))
 	button(nav,"CG 集",hub.bind(8),tab==8).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	message=label(box,"",16,TEAL)
 	if tab in [0,1]:
@@ -317,11 +319,12 @@ func hub(index:int) -> void:
 			var hint := episode_source(ep)
 			var row := source_row(list, hint)
 			if ep.has("diary_cost") and not available:
-				var can_buy := Book.met() and Book.diary_balance() >= int(ep.diary_cost)
+				var can_buy := Book.can_unlock_diary(ep)
 				var buy:=button(row,"%s　　解锁 · 日常日记 ×%d"%[ep.title,ep.diary_cost],open_diary.bind(ep) if can_buy else show_source.bind(hint))
 				buy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				Unread.Dot.mark(buy,can_buy,"可用日常日记解锁")
 				continue
-			if ep.has("diary_cost"):state+=" · 免费阅读"
+			# 已解锁的日记章节直接显示常规阅读状态
 			var b:=button(row,"%s　　%s　·　%s"%[ep.title,ep.place,state],read_episode.bind(ep) if available else show_source.bind(hint))
 			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			b.alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -468,7 +471,7 @@ func open_reply(id:String,key:String) -> void:
 	if Book.commit(next):hub(7)
 	else:message.text="阅读记录未保存，请重试。"
 
-func add_gift_portrait() -> void:
+func add_gift_portrait() -> TextureRect:
 	var portrait:=TextureRect.new()
 	portrait.name="GiftPortrait"
 	portrait.texture=GIFT_PORTRAITS[Book.snapshot().skin]
@@ -477,22 +480,402 @@ func add_gift_portrait() -> void:
 	portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	place_portrait(portrait)
+	return portrait
+
+class AffinityBubbleOrb extends Control:
+	var ratio := 0.0
+	var is_maxed := false
+	var is_offered := false
+	var hovered := false
+	var base_pos := Vector2.ZERO
+	var float_phase := 0.0
+	var float_time := 0.0
+	var on_pick: Callable
+
+	func _init(p_diameter: float, p_ratio: float, p_maxed: bool, p_offered: bool, p_phase: float) -> void:
+		ratio = clampf(p_ratio, 0.0, 1.0)
+		is_maxed = p_maxed
+		is_offered = p_offered
+		float_phase = p_phase
+		custom_minimum_size = Vector2(p_diameter, p_diameter)
+		size = Vector2(p_diameter, p_diameter)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		if is_offered:
+			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		mouse_entered.connect(_on_hover.bind(true))
+		mouse_exited.connect(_on_hover.bind(false))
+		gui_input.connect(_on_gui_input)
+
+	func _on_hover(enter: bool) -> void:
+		hovered = enter
+		queue_redraw()
+
+	func _on_gui_input(event: InputEvent) -> void:
+		if is_offered and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			if on_pick.is_valid():
+				on_pick.call()
+
+	func _process(delta: float) -> void:
+		float_time += delta
+		var amp := 3.5 if is_offered else 2.6
+		position = base_pos + Vector2(0.0, sin(float_time * 1.45 + float_phase) * amp)
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.5 - 3.0
+		# Soft floating shadow beneath the orb
+		draw_circle(c + Vector2(0.0, 4.0), r + 1.0, Color(0.10, 0.22, 0.21, 0.14))
+
+		# Translucent glass-like bubble body
+		var body_col: Color
+		var tint_col: Color
+		var rim_col: Color
+		var arc_col: Color
+		if is_offered:
+			body_col = Color(0.90, 0.98, 0.95, 0.94 if hovered else 0.88)
+			tint_col = Color(0.15, 0.55, 0.48, 0.18 if hovered else 0.11)
+			rim_col = Color("#1e6258") if hovered else Color("#276b62")
+			arc_col = Color("#276b62")
+		elif is_maxed:
+			body_col = Color(0.99, 0.96, 0.86, 0.90)
+			tint_col = Color(0.86, 0.65, 0.18, 0.14)
+			rim_col = Color("#d4a43c")
+			arc_col = Color("#d29622")
+		else:
+			body_col = Color(0.98, 0.97, 0.93, 0.85 if hovered else 0.80)
+			tint_col = Color(0.18, 0.50, 0.46, 0.08)
+			rim_col = Color(0.76, 0.74, 0.66, 0.85)
+			arc_col = Color("#276b62")
+
+		if is_offered:
+			draw_arc(c, r + 2.0, 0.0, TAU, 48, Color(0.15, 0.48, 0.43, 0.45 if hovered else 0.26), 3.0, true)
+
+		draw_circle(c, r, body_col)
+		draw_circle(c + Vector2(r * 0.14, r * 0.18), r * 0.78, tint_col)
+
+		# Subtle bubble gloss highlight (top-left crescent + specular dot + bottom rim reflection)
+		draw_arc(c, r - 6.0, -PI * 0.82, -PI * 0.54, 20, Color(1.0, 1.0, 1.0, 0.72), 4.2, true)
+		draw_circle(c + Vector2(-r * 0.46, -r * 0.56), 3.0, Color(1.0, 1.0, 1.0, 0.86))
+		draw_arc(c, r - 5.5, PI * 0.15, PI * 0.36, 16, Color(1.0, 1.0, 1.0, 0.34), 2.4, true)
+
+		# Outer bubble rim & radial level progress arc (zero bar!)
+		draw_arc(c, r, 0.0, TAU, 48, Color(0.85, 0.83, 0.76, 0.70), 2.8, true)
+		if ratio > 0.0:
+			draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * ratio, 48, arc_col, 3.4, true)
+		draw_arc(c, r - 1.8, 0.0, TAU, 48, rim_col, 1.2, true)
+
+class AffinityBubbleOverlay extends Control:
+	var portrait: Control
+	var summary_badge: Control
+	var dock: Control
+	var orbs: Array[Dictionary] = []
+
+	func _init() -> void:
+		name = "AffinityBubbleOverlay"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		layout_bubbles.call_deferred()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_RESIZED and is_inside_tree():
+			layout_bubbles()
+
+	func _portrait_square() -> Rect2:
+		var pr := portrait.get_rect() if is_instance_valid(portrait) else Rect2(size.x * 0.62, size.y * 0.17, size.x * 0.31, size.y * 0.70)
+		if pr.size.x <= 1.0 or pr.size.y <= 1.0:
+			pr = Rect2(size.x * 0.62, size.y * 0.17, size.x * 0.31, size.y * 0.70)
+		var side := minf(pr.size.x, pr.size.y)
+		var c := pr.get_center()
+		return Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side))
+
+	func layout_bubbles() -> void:
+		if size.x <= 1.0 or size.y <= 1.0:
+			return
+		var left_safe := size.x * 0.545 + 10.0
+		var right_safe := size.x - 10.0
+		var top_safe := 14.0
+		var bottom_safe := size.y - 12.0
+		var sq := _portrait_square()
+		var side := sq.size.x
+		var half := side * 0.5
+		var center := sq.get_center()
+
+		var exit_left := right_safe
+		var exit_bottom := top_safe
+		var parent_ctrl := get_parent()
+		if is_instance_valid(parent_ctrl):
+			var exit_btn := parent_ctrl.get_node_or_null("ExitButton") as Control
+			if exit_btn != null and exit_btn.visible:
+				var er := exit_btn.get_rect()
+				if er.size.x > 1.0:
+					exit_left = er.position.x - 10.0
+					exit_bottom = er.end.y + 8.0
+
+		if is_instance_valid(summary_badge):
+			summary_badge.custom_minimum_size = Vector2.ZERO
+			summary_badge.size = Vector2.ZERO
+			var sm := summary_badge.get_combined_minimum_size()
+			var sx := left_safe + 4.0
+			var sy := top_safe + 2.0
+			summary_badge.position = Vector2(sx, sy)
+			summary_badge.size = sm
+
+		var dock_top := bottom_safe
+		if is_instance_valid(dock):
+			var max_dw := right_safe - left_safe
+			var dw := minf(max_dw, maxf(460.0, side * 1.18))
+			dock.custom_minimum_size = Vector2(dw, 0.0)
+			dock.size = Vector2(dw, 0.0)
+			dock.reset_size()
+			var dh := maxf(dock.size.y, dock.get_combined_minimum_size().y)
+			var dx := clampf(center.x - dw * 0.5, left_safe, right_safe - dw)
+			var dy := bottom_safe - dh
+			dock.position = Vector2(dx, dy)
+			dock.size = Vector2(dw, dh)
+			dock_top = dy
+
+		var diam := clampf(side * 0.265, 98.0, 118.0)
+		var rad := diam * 0.5
+		var top_cy := maxf(top_safe + rad + 6.0, sq.position.y - rad - 10.0)
+		var upper_cy := maxf(exit_bottom + rad + 6.0, center.y - half * 0.44)
+		var lower_cy := minf(dock_top - rad - 10.0, center.y + half * 0.56)
+		lower_cy = maxf(lower_cy, upper_cy + diam + 14.0)
+
+		var upper_left_cx := maxf(left_safe + rad, center.x - half * 1.02 - rad * 0.25)
+		var upper_right_cx := minf(right_safe - rad, center.x + half * 1.02 + rad * 0.25)
+		var lower_left_cx := maxf(left_safe + rad + 6.0, center.x - half * 0.92 - rad * 0.18)
+		var lower_right_cx := minf(right_safe - rad - 6.0, center.x + half * 0.92 + rad * 0.18)
+
+		var top_cx := center.x
+		if top_cy - rad < exit_bottom and top_cx + rad > exit_left:
+			top_cx = maxf(left_safe + rad, exit_left - rad - 6.0)
+
+		var centers := {
+			"top": Vector2(top_cx, top_cy),
+			"top_left": Vector2(upper_left_cx, upper_cy),
+			"top_right": Vector2(upper_right_cx, upper_cy),
+			"bottom_left": Vector2(lower_left_cx, lower_cy),
+			"bottom_right": Vector2(lower_right_cx, lower_cy),
+		}
+
+		for entry: Dictionary in orbs:
+			var orb := entry.node as AffinityBubbleOrb
+			if not is_instance_valid(orb):
+				continue
+			orb.custom_minimum_size = Vector2(diam, diam)
+			orb.size = Vector2(diam, diam)
+			var c_pos: Vector2 = centers.get(entry.dir, center)
+			orb.base_pos = c_pos - Vector2(rad, rad)
+			orb.position = orb.base_pos
+
+const AFFINITY_STATS := [
+	{"key": "duration", "name": "驻场时长", "short": "驻场", "step": "+2 秒/级", "icon": "hourglass", "dir": "top", "phase": 0.0},
+	{"key": "health", "name": "生命上限", "short": "生命", "step": "+1%/级", "icon": "heart", "dir": "top_left", "phase": 1.25},
+	{"key": "attack", "name": "攻击力", "short": "攻击", "step": "+1%/级", "icon": "attack", "dir": "top_right", "phase": 2.5},
+	{"key": "speed", "name": "移动速度", "short": "移速", "step": "+0.5%/级", "icon": "speed", "dir": "bottom_left", "phase": 3.75},
+	{"key": "cooldown", "name": "技能冷却", "short": "冷却", "step": "−0.25%/级", "icon": "reload", "dir": "bottom_right", "phase": 5.0},
+]
+
+func _format_decimal(value: float, max_decimals: int) -> String:
+	var text_value := ("%." + str(max_decimals) + "f") % value
+	if text_value.contains("."):
+		text_value = text_value.rstrip("0").rstrip(".")
+	return text_value
+
+func _affinity_stat_spec(key: String) -> Dictionary:
+	for spec: Dictionary in AFFINITY_STATS:
+		if spec.key == key:
+			return spec
+	return {"key": key, "name": key, "short": key, "step": "", "icon": "spark", "dir": "top", "phase": 0.0}
+
+func _affinity_stat_value(key: String, rank: int) -> String:
+	match key:
+		"duration":
+			return "%d 秒（+%d 秒）" % [Psi.BASE_DURATION + 2 * rank, 2 * rank]
+		"health", "attack":
+			return "+%d%%" % rank
+		"speed":
+			return "+%s%%" % _format_decimal(0.5 * rank, 1)
+		"cooldown":
+			return "−%s%%" % _format_decimal(0.25 * rank, 2)
+	return ""
+
+func _affinity_orb_value(key: String, rank: int) -> String:
+	if key == "duration":
+		return "%d秒" % (Psi.BASE_DURATION + 2 * rank)
+	return _affinity_stat_value(key, rank)
+
+func _affinity_stat_tooltip(spec: Dictionary, rank: int, is_offered: bool = false) -> String:
+	var key: String = spec.key
+	var cap := Book.BONUS_CAP
+	var text_out: String
+	if key == "duration":
+		text_out = "%s · Lv.%d / %d\n基础 %d 秒，当前好感加成 +%d 秒，合计 %d 秒（满级 %d 秒，%s）" % [
+			spec.name, rank, cap, Psi.BASE_DURATION, 2 * rank,
+			Psi.BASE_DURATION + 2 * rank, Psi.BASE_DURATION + 2 * cap, spec.step
+		]
+	else:
+		text_out = "%s · Lv.%d / %d\n当前加成 %s（满级 %s，%s）" % [
+			spec.name, rank, cap, _affinity_stat_value(key, rank),
+			_affinity_stat_value(key, cap), spec.step
+		]
+	if is_offered:
+		text_out += "\n本次可选 · 点击泡泡即可提升至 Lv.%d" % (rank + 1)
+	return text_out
+
+func _card_style(bg: Color, border: Color, border_width: int, pad_x: int, pad_y: int, radius: int = 8, with_shadow: bool = false) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.border_color = border
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = pad_x
+	style.content_margin_right = pad_x
+	style.content_margin_top = pad_y
+	style.content_margin_bottom = pad_y
+	if with_shadow:
+		style.shadow_color = Color(0.11, 0.22, 0.21, 0.14)
+		style.shadow_size = 7
+		style.shadow_offset = Vector2(0, 3)
+	return style
+
+func _nowrap_label(parent: Control, value: String, px: int, color := INK) -> Label:
+	var item := Label.new()
+	item.text = value
+	item.autowrap_mode = TextServer.AUTOWRAP_OFF
+	item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	item.add_theme_font_size_override("font_size", px)
+	item.add_theme_color_override("font_color", color)
+	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(item)
+	return item
+
+func _badge(parent: Control, value: String, bg: Color, fg: Color, px: int = 13, border: Color = Color.TRANSPARENT, radius: int = 12, pad_x: int = 10, pad_y: int = 3) -> PanelContainer:
+	var chip := PanelContainer.new()
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var bw := 1 if border.a > 0.0 else 0
+	chip.add_theme_stylebox_override("panel", _card_style(bg, border, bw, pad_x, pad_y, radius))
+	parent.add_child(chip)
+	_nowrap_label(chip, value, px, fg)
+	return chip
+
+func _add_affinity_bubbles(portrait: Control, counts: Dictionary) -> void:
+	var Icons = preload("res://scripts/ui/progression_icon.gd")
+	var level := Book.next_bonus_level()
+	var affinity := Book.affinity_level()
+	var pending := maxi(0, affinity - level + 1)
+	var offered := Book.bonus_options()
+	var total_ranks := 0
+	for spec: Dictionary in AFFINITY_STATS:
+		total_ranks += int(counts.get(spec.key, 0))
+	var max_total := AFFINITY_STATS.size() * Book.BONUS_CAP
+
+	var overlay := AffinityBubbleOverlay.new()
+	overlay.portrait = portrait
+	stage.add_child(overlay)
+
+	var summary_chip: PanelContainer
+	if pending > 0:
+		summary_chip = _badge(overlay, "待分配 +%d 级 · %d / %d" % [pending, total_ranks, max_total], Color("#f6e4b5ee"), Color("#5c3d07"), 13, Color("#cfa44c"), 14, 12, 4)
+	elif total_ranks >= max_total:
+		summary_chip = _badge(overlay, "全部满级 · %d / %d" % [total_ranks, max_total], Color("#276b62ee"), Color.WHITE, 13, Color("#1f5951"), 14, 12, 4)
+	else:
+		summary_chip = _badge(overlay, "好感属性 · %d / %d" % [total_ranks, max_total], Color("#fbf7ebe8"), TEAL, 13, Color("#bdd4cc"), 14, 12, 4)
+	summary_chip.name = "AffinitySummaryBadge"
+	summary_chip.mouse_filter = Control.MOUSE_FILTER_STOP
+	summary_chip.tooltip_text = "全部 5 项好感属性均已满级（Lv.%d），百合子已获得完整好感加成。" % Book.BONUS_CAP if total_ranks >= max_total else "每升 1 级好感可选 1 项加成。每项最多 %d 级，点满后不再出现。" % Book.BONUS_CAP
+	overlay.summary_badge = summary_chip
+
+	for spec: Dictionary in AFFINITY_STATS:
+		var key: String = spec.key
+		var rank := int(counts.get(key, 0))
+		var maxed := rank >= Book.BONUS_CAP
+		var is_offered := key in offered
+
+		var orb := AffinityBubbleOrb.new(104.0, float(rank) / float(Book.BONUS_CAP), maxed, is_offered, float(spec.phase))
+		orb.name = "AffinityStat_" + key
+		orb.tooltip_text = _affinity_stat_tooltip(spec, rank, is_offered)
+		if is_offered:
+			orb.on_pick = choose_affinity.bind(level, key)
+		overlay.add_child(orb)
+
+		var inner := VBoxContainer.new()
+		inner.alignment = BoxContainer.ALIGNMENT_CENTER
+		inner.add_theme_constant_override("separation", 1)
+		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		inner.offset_left = 8
+		inner.offset_right = -8
+		inner.offset_top = 8
+		inner.offset_bottom = -8
+		orb.add_child(inner)
+
+		var icon_rect := TextureRect.new()
+		icon_rect.texture = Icons.texture(spec.icon)
+		icon_rect.custom_minimum_size = Vector2(22, 22)
+		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(icon_rect)
+
+		var val_color := Color("#8a5c0f") if maxed else (TEAL if rank > 0 else Color("#5e6f6c"))
+		var val_lbl := _nowrap_label(inner, _affinity_orb_value(key, rank), 15, val_color)
+		val_lbl.name = "Value"
+
+		var name_lbl := _nowrap_label(inner, spec.name, 11, INK)
+		name_lbl.name = "StatName"
+
+		if is_offered:
+			var pick_lbl := _nowrap_label(inner, "可升 · %d/%d" % [rank, Book.BONUS_CAP], 10, TEAL)
+			pick_lbl.name = "OfferedBadge"
+		else:
+			var rank_text := "MAX" if maxed else "Lv.%d/%d" % [rank, Book.BONUS_CAP]
+			var rank_color := Color("#8a5c0f") if maxed else (TEAL if rank > 0 else Color("#71807d"))
+			var rank_lbl := _nowrap_label(inner, rank_text, 10, rank_color)
+			rank_lbl.name = "RankLabel"
+
+		overlay.orbs.append({"dir": spec.dir, "node": orb})
+
+	if pending > 0:
+		var dock := PanelContainer.new()
+		dock.name = "AffinityChoicesDock"
+		dock.add_theme_stylebox_override("panel", _card_style(Color("#fbf7ebf0"), Color("#bdd4cc"), 1, 12, 8, 16, true))
+		overlay.add_child(dock)
+		var dock_body := VBoxContainer.new()
+		dock_body.add_theme_constant_override("separation", 5)
+		dock.add_child(dock_body)
+		var prompt := _nowrap_label(dock_body, "第 %d 级好感升级 · 点发光泡泡球或下方按钮（待选 %d 级）" % [level, pending], 13, TEAL)
+		prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var choices_row := HFlowContainer.new()
+		choices_row.name = "AffinityChoices"
+		choices_row.alignment = FlowContainer.ALIGNMENT_CENTER
+		choices_row.add_theme_constant_override("h_separation", 6)
+		choices_row.add_theme_constant_override("v_separation", 6)
+		dock_body.add_child(choices_row)
+		for key: String in offered:
+			var spec := _affinity_stat_spec(key)
+			var cur := int(counts.get(key, 0))
+			var opt_btn := button(choices_row, "%s（%d/%d 级）" % [Book.BONUSES[key], cur, Book.BONUS_CAP], choose_affinity.bind(level, key), true)
+			opt_btn.add_theme_font_size_override("font_size", 14)
+			opt_btn.add_theme_stylebox_override("normal", paper(TEAL, 6, 10))
+			opt_btn.add_theme_stylebox_override("hover", paper(Color("#317b6e"), 6, 10))
+			opt_btn.add_theme_stylebox_override("pressed", paper(INK, 6, 10))
+			opt_btn.icon = Icons.texture(spec.icon)
+			opt_btn.add_theme_constant_override("icon_max_width", 18)
+			opt_btn.tooltip_text = "将「%s」从 Lv.%d 提升至 Lv.%d（%s）" % [spec.name, cur, cur + 1, spec.step]
+		overlay.dock = dock
 
 func correspondence(box:VBoxContainer) -> void:
-	add_gift_portrait()
+	var portrait := add_gift_portrait()
 	message.text="好感 Lv.%d / %d"%[Book.affinity_level(),Book.AFFINITY_CAP]
 	Unread.Dot.mark(button(box,"回看赠礼回应",hub.bind(7)),Unread.replies(),"有未读内容")
 	var list:=scrolling(box)
 	var counts:=Book.bonus_counts()
-	label(list,"驻场 %d 秒　生命 +%d%%　攻击 +%d%%　移速 +%s%%　冷却 −%s%%"%[Psi.BASE_DURATION+2*int(counts.get("duration",0)),int(counts.get("health",0)),int(counts.get("attack",0)),String.num(0.5*int(counts.get("speed",0)),1),String.num(0.25*int(counts.get("cooldown",0)),2)],16)
-	label(list,"每升 1 级好感可选一项加成。每项最多 %d 级，点满后不再出现。"%Book.BONUS_CAP,16)
-	var level:=Book.next_bonus_level()
-	if level<=Book.affinity_level():
-		label(list,"第 %d 级 · 选择一项加成（待选 %d 级）"%[level,Book.affinity_level()-level+1],19,TEAL)
-		var row:=HFlowContainer.new()
-		list.add_child(row)
-		for key:String in Book.bonus_options():
-			button(row,"%s（%d/%d 级）"%[Book.BONUSES[key],counts.get(key,0),Book.BONUS_CAP],choose_affinity.bind(level,key))
+	_add_affinity_bubbles(portrait,counts)
 	Unread.Dot.mark(button(list,"好感手记 · 两个人的放学路",hub.bind(6)),Unread.section(6),"有未读内容")
 	label(list,"送给百合子",19,TEAL)
 	shop_wallet=label(list,"",16)
@@ -552,14 +935,12 @@ func choose_affinity(level:int,key:String) -> void:
 	else:message.text="加成未保存，请重试。"
 
 func present(id:String) -> void:
-	var had_head:=Book.journal_head_unlocked()
 	var reply:=Bonds.give(id)
 	if reply.is_empty():
 		message.text="礼物未送出，请检查库存和存档。"
 		return
 	hub(4)
 	message.text=reply+"　好感 %d"%int(MetaProgress.yuriko_school.affinity)
-	if not had_head and Book.journal_head_unlocked():message.text+="　·　试衣间已解锁手记头型"
 
 func study(box:VBoxContainer) -> void:
 	message.text="可用灵能点　%d　　已习得　%d / 15"%[Book.balance(),MetaProgress.yuriko_school.get("learned",[]).size()]
@@ -691,7 +1072,6 @@ func advance(answer:int) -> void:
 	if ep.is_empty():return
 	var new_scene := not unlocked_scenes().has(scene_index(ep))
 	var finishing_story:bool=ep.id=="letter" and not Book.contact_ready()
-	var had_head:=Book.journal_head_unlocked()
 	var outfit_index:=Book.OUTFIT_CHAPTERS.find(ep.id)
 	var unlocks_outfit:=outfit_index>0 and not Book.outfit_unlocked(outfit_index)
 	if not Book.advance(ep,answer):
@@ -702,21 +1082,23 @@ func advance(answer:int) -> void:
 		hub(1 if finishing_story else tab)
 		if new_scene:message.text += "　·　已解锁背景：" + SCENE_NAMES[scene_index(ep)]
 		if unlocks_outfit:message.text+="　·　试衣间已解锁 "+Psi.SKINS[outfit_index]
-		if not had_head and Book.journal_head_unlocked():message.text+="　·　试衣间已解锁手记头型"
 	else:read_episode(ep)
 
-const HEAD_NAMES := ["原版头型", "手记头型"]
+const HEAD_NAMES := ["动漫脸（默认）", "原版头型"]
 const CARDS_PER_PAGE := 4
 var wardrobe_section := 0
 var wardrobe_pages := [0, 0]
 var wardrobe_catalog: VBoxContainer
+var wardrobe_nav_btn: Button
 
 func wardrobe(box: VBoxContainer) -> void:
 	var selected := int(Book.snapshot().skin)
 	var journal := selected == Book.WEDDING_OUTFIT or Book.journal_head_equipped()
+	var classic_open := Book.classic_head_unlocked()
+	if not classic_open: wardrobe_section = 0
 	var heading := label(box, "试衣间", 31)
 	box.move_child(heading, message.get_index())
-	message.text = "出战搭配　%s　/　%s" % [Psi.SKINS[selected], HEAD_NAMES[int(journal)]]
+	message.text = ("出战搭配　%s　/　%s" % [Psi.SKINS[selected], HEAD_NAMES[0 if journal else 1]]) if classic_open else ("出战搭配　%s" % Psi.SKINS[selected])
 	wardrobe_catalog = VBoxContainer.new()
 	wardrobe_catalog.add_theme_constant_override("separation", 18)
 	wardrobe_catalog.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -750,22 +1132,27 @@ func wardrobe(box: VBoxContainer) -> void:
 		playback.text = "暂停")
 
 func refresh_wardrobe(section: int, delta := 0) -> void:
-	wardrobe_section = section
+	var classic_open := Book.classic_head_unlocked()
+	wardrobe_section = section if classic_open else 0
 	for child in wardrobe_catalog.get_children():
 		wardrobe_catalog.remove_child(child)
 		child.queue_free()
-	var outfits := section == 0
+	var outfits := wardrobe_section == 0
 	var count := Psi.SKINS.size() if outfits else HEAD_NAMES.size()
 	var pages := maxi(1, ceili(float(count) / CARDS_PER_PAGE))
-	var page := clampi(int(wardrobe_pages[section]) + delta, 0, pages - 1)
-	wardrobe_pages[section] = page
+	var page := clampi(int(wardrobe_pages[wardrobe_section]) + delta, 0, pages - 1)
+	wardrobe_pages[wardrobe_section] = page
 	var tabs := HBoxContainer.new()
 	wardrobe_catalog.add_child(tabs)
 	button(tabs, "衣装　%d" % Psi.SKINS.size(), refresh_wardrobe.bind(0), outfits)
-	button(tabs, "头部外观　%d" % HEAD_NAMES.size(), refresh_wardrobe.bind(1), not outfits)
+	var head_tab: Button = null
+	if classic_open:
+		head_tab = button(tabs, "头部外观　%d" % HEAD_NAMES.size(), refresh_wardrobe.bind(1), not outfits)
+		Unread.Dot.mark(head_tab, Unread.classic_head(), "已解锁原版头型")
 	var selected := int(Book.snapshot().skin)
 	var bridal := selected == Book.WEDDING_OUTFIT
 	var journal := bridal or Book.journal_head_equipped()
+	var show_classic_dot := not outfits and Unread.classic_head()
 	for line in 2:
 		var row := HBoxContainer.new()
 		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -778,23 +1165,27 @@ func refresh_wardrobe(section: int, delta := 0) -> void:
 				spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				row.add_child(spacer)
 				continue
-			var equipped := selected == i if outfits else int(journal) == i
-			var available := Book.outfit_unlocked(i) if outfits else not bridal and (i == 0 or Book.journal_head_unlocked())
+			var equipped := selected == i if outfits else (journal if i == 0 else not journal)
+			var available := Book.outfit_unlocked(i) if outfits else not bridal
 			var title: String = Psi.SKINS[i] if outfits else HEAD_NAMES[i]
-			var status := Book.outfit_label(i) if outfits else ("已解锁" if available else "未解锁")
-			if bridal and not outfits: status = "婚纱固定搭配手记头型"
+			var status := Book.outfit_label(i) if outfits else ("已解锁" if available else "婚纱固定搭配动漫脸")
 			if equipped: status = "出战中" if outfits else "使用中"
-			var card := button(row, title + "\n" + status, wear.bind(i) if outfits else wear_head.bind(i == 1), equipped)
+			var card := button(row, title + "\n" + status, wear.bind(i) if outfits else wear_head.bind(i == 0), equipped)
 			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			card.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			card.disabled = not available
-			if outfits:
-				card.icon = load(Psi.ART + Psi.PORTRAITS[i] + ".png")
-				card.add_theme_constant_override("icon_max_width", 88)
-				card.add_theme_constant_override("h_separation", 14)
-	if not outfits and not Book.journal_head_unlocked():
-		label(wardrobe_catalog, "手记头型需好感达到 %d 级并读完第五章《靠窗第三排》。当前好感 %d 级，第五章%s。" % [Book.JOURNAL_HEAD_AFFINITY, Book.affinity_level(), "已读完" if MetaProgress.yuriko_school.get("read", {}).has(Book.JOURNAL_HEAD_CHAPTER) else "未读完"], 16)
+			card.icon = Psi.portrait_texture(i) if outfits else (Psi.anime_portrait(selected) if i == 0 else Psi.classic_portrait(0))
+			card.add_theme_constant_override("icon_max_width", 88)
+			card.add_theme_constant_override("h_separation", 14)
+			if not outfits and i == 1:
+				Unread.Dot.mark(card, show_classic_dot, "新解锁 · 原版头型")
+	if show_classic_dot:
+		Book.acknowledge_classic_head()
+		if is_instance_valid(head_tab):
+			Unread.Dot.mark(head_tab, false, "已解锁原版头型")
+		if is_instance_valid(wardrobe_nav_btn):
+			Unread.Dot.mark(wardrobe_nav_btn, Unread.section(3), "已解锁原版头型")
 	var pager := HBoxContainer.new()
 	wardrobe_catalog.add_child(pager)
 	label(pager, ("共 %d 套衣装" if outfits else "共 %d 种头部外观") % count, 16, TEAL).size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -93,10 +93,11 @@ static func art(id: String) -> Dictionary:
 	return m
 
 static func allied_finale_site(id: String) -> Dictionary:
-	if BattleRequest.skirmish or BattleRequest.mission_id != "yr_allied_finale": return {}
-	var key := "allied_finale:" + id
+	if BattleRequest.skirmish or BattleRequest.mission_id not in ["yr_allied_finale", "yr_deja_vu"]: return {}
+	var folder := "sov02" if BattleRequest.mission_id == "yr_deja_vu" else "allied_finale"
+	var key := folder + ":" + id
 	if not _cache.has(key):
-		var base := "res://assets/maps/yr/allied_finale/" + id
+		var base := "res://assets/maps/yr/%s/%s" % [folder, id]
 		var result := {}
 		if FileAccess.file_exists(base+".json") and ResourceLoader.exists(base+".png"):
 			result = JSON.parse_string(FileAccess.get_file_as_string(base+".json"))
@@ -203,13 +204,21 @@ static var _grade_cache: Dictionary = {}
 
 ## 单 sprite 的提亮 modulate。同一 key 只算一次。返回 Color(lift,lift,lift)。
 static func sprite_grade(m: Dictionary) -> Color:
+	var cached = m.get("_grade")
+	if cached != null:
+		return cached
 	if m.is_empty() or not m.has("tex") or m.get("palette_lit",false) or GRADE_TARGET <= 0.0:
+		if not m.is_empty() and m.has("tex"):
+			m["_grade"] = Color.WHITE
 		return Color.WHITE
 	var key := str(m.get("key", ""))
 	if key == "":
+		m["_grade"] = Color.WHITE
 		return Color.WHITE
 	if _grade_cache.has(key):
-		return _grade_cache[key]
+		var g_cached: Color = _grade_cache[key]
+		m["_grade"] = g_cached
+		return g_cached
 	var g := Color.WHITE
 	var tex: Texture2D = m.get("tex")
 	if tex != null:
@@ -239,6 +248,7 @@ static func sprite_grade(m: Dictionary) -> Color:
 						var lift: float = clampf(GRADE_TARGET / mean, 1.0, GRADE_MAX_LIFT)
 						g = Color(lift, lift, lift)
 	_grade_cache[key] = g
+	m["_grade"] = g
 	return g
 
 
@@ -338,11 +348,43 @@ static func _load(id: String) -> Dictionary:
 ## Retain current/previous draw pages to avoid reloading an evicted live page. Stationary lists retain
 ## their references until Godot calls _draw again, so cache eviction is safe.
 static func begin_detail_draw(canvas: CanvasItem) -> void:
-	if canvas.has_meta("shp_detail_textures"):
-		var previous: Dictionary = canvas.get_meta("shp_detail_previous", {})
-		previous.clear()
-		canvas.set_meta("shp_detail_previous", canvas.get_meta("shp_detail_textures"))
-		canvas.set_meta("shp_detail_textures", previous)
+	if canvas is Unit:
+		var u: Unit = canvas
+		var cur: Dictionary = u._shp_detail_refs
+		var prev: Dictionary = u._shp_detail_prev
+		if cur.is_empty() and prev.is_empty():
+			return
+		prev.clear()
+		u._shp_detail_prev = cur
+		u._shp_detail_refs = prev
+		u.set_meta(ShpDetail.META_TEX, prev)
+		return
+	if canvas is Building:
+		var b: Building = canvas
+		var cur: Dictionary = b._shp_detail_refs
+		var prev: Dictionary = b._shp_detail_prev
+		if cur.is_empty() and prev.is_empty():
+			return
+		prev.clear()
+		b._shp_detail_prev = cur
+		b._shp_detail_refs = prev
+		b.set_meta(ShpDetail.META_TEX, prev)
+		return
+	var cur = canvas.get_meta(ShpDetail.META_TEX, false)
+	if cur is Dictionary:
+		var prev_raw = canvas.get_meta(ShpDetail.META_PREV, false)
+		var previous: Dictionary
+		if prev_raw is Dictionary:
+			previous = prev_raw
+			if (cur as Dictionary).is_empty() and previous.is_empty():
+				return
+			previous.clear()
+		else:
+			if (cur as Dictionary).is_empty():
+				return
+			previous = {}
+		canvas.set_meta(ShpDetail.META_PREV, cur)
+		canvas.set_meta(ShpDetail.META_TEX, previous)
 ## Draw at logical size from a denser atlas, preserving every shared anchor.
 ## Freeze a draw command without keeping an actor, texture resource or animation clock in the save.
 static func remember_sprite(layers: Array, art_data: Dictionary, target: Rect2, source: Rect2, tint: Color) -> void:
@@ -364,17 +406,23 @@ static func remember_sprite(layers: Array, art_data: Dictionary, target: Rect2, 
 	layers.append([texture.resource_path, target, Rect2(source.position * density, source.size * density), tint])
 
 static func draw_sprite(canvas: CanvasItem, art_data: Dictionary, target: Rect2, source: Rect2, tint: Color = Color.WHITE, waterline := INF) -> void:
-	if art_data.has("detail") and ShpDetail.draw(canvas, art_data, target, source, tint, waterline): return
-	var texture: Texture2D = art_data["detail_tex"] if art_data.has("detail_tex") else art_data.get("tex")
-	if texture == null: return
+	var detail = art_data.get("detail")
+	if detail != null and ShpDetail.draw(canvas, art_data, target, source, tint, waterline, detail): return
+	var texture = art_data.get("detail_tex")
+	if texture == null:
+		texture = art_data.get("tex")
+		if texture == null: return
 	var density := float(art_data.get("detail_scale", 1.0))
 	ShpDetail.draw_region(canvas,texture,target,source if density==1.0 else Rect2(source.position*density,source.size*density),tint,waterline)
 
 ## 帧 i 的源矩形（用于 draw_texture_rect_region）
 static func src_rect(m: Dictionary, frame: int) -> Rect2:
+	var regions = m.get("frame_regions")
+	if regions != null and frame >= 0 and frame < regions.size():
+		return regions[frame]
 	if m.is_empty():
 		return Rect2()
-	var kind := str(m.get("kind", ""))
+	var kind = m.get("kind")
 	if kind == "vxl":
 		var fac := int(m.get("facings", 8))
 		var fi := posmod(frame, fac)
@@ -383,10 +431,8 @@ static func src_rect(m: Dictionary, frame: int) -> Rect2:
 		var pose := posmod(frame / fac, maxi(1, int(m.get("poses", 1))))
 		return Rect2(VXL_PAD + float(fi) * (fw + VXL_PAD), VXL_PAD + float(pose) * (fh + VXL_PAD), fw, fh)
 	if kind == "shp":
-		if m.has("frame_regions") and frame >= 0 and frame < m.frame_regions.size():
-			return m.frame_regions[frame]
-		var rects: Array = m.get("rects", [])
-		if frame >= 0 and frame < rects.size():
+		var rects = m.get("rects")
+		if rects is Array and frame >= 0 and frame < rects.size():
 			var r = rects[frame]
 			if typeof(r) == TYPE_DICTIONARY:
 				return Rect2(float(r.get("x", 0.0)), float(r.get("y", 0.0)), float(r.get("w", 0.0)), float(r.get("h", 0.0)))
@@ -396,21 +442,27 @@ static func src_rect(m: Dictionary, frame: int) -> Rect2:
 
 ## 单帧画布尺寸（VXL = frameW×frameH；SHP = rects[0] 的 w×h）
 static func frame_size(m: Dictionary) -> Vector2:
+	var cached = m.get("_frame_size")
+	if cached != null:
+		return cached
 	if m.is_empty():
 		return Vector2.ZERO
-	var kind := str(m.get("kind", ""))
+	var sz := Vector2.ZERO
+	var kind = m.get("kind")
 	if kind == "vxl":
-		return Vector2(float(m.get("fw", 0.0)), float(m.get("fh", 0.0)))
-	if kind == "shp":
-		var rects: Array = m.get("rects", [])
-		if rects.size() > 0:
+		sz = Vector2(float(m.get("fw", 0.0)), float(m.get("fh", 0.0)))
+	elif kind == "shp":
+		var rects = m.get("rects")
+		if rects is Array and rects.size() > 0:
 			var r = rects[0]
 			if typeof(r) == TYPE_DICTIONARY:
-				return Vector2(float(r.get("w", 0.0)), float(r.get("h", 0.0)))
-		var t: Texture2D = m.get("tex")
-		if t != null:
-			return Vector2(t.get_width(), t.get_height())
-	return Vector2.ZERO
+				sz = Vector2(float(r.get("w", 0.0)), float(r.get("h", 0.0)))
+		if sz == Vector2.ZERO:
+			var t: Texture2D = m.get("tex")
+			if t != null:
+				sz = Vector2(t.get_width(), t.get_height())
+	m["_frame_size"] = sz
+	return sz
 
 # Optional baked crops avoid reading entire building atlases back from the GPU on a hit.
 static var _vehicle_centers: Dictionary = {}
@@ -529,10 +581,18 @@ static func anchor(m: Dictionary, frames: Array) -> Vector2:
 ## on each draw. Keep both key forms in the same cache so clearing/replacing
 ## pose_anchors invalidates either lookup, including live artwork changes.
 static func span_anchor(m: Dictionary, span: Vector4i) -> Vector2:
-	var fixed: Array = m.get("fixed_anchor", [])
-	if fixed.size() == 2: return Vector2(float(fixed[0]), float(fixed[1]))
+	var fixed_raw = m.get("fixed_anchor")
+	if fixed_raw != null:
+		var fixed: Array = fixed_raw
+		if fixed.size() == 2: return Vector2(float(fixed[0]), float(fixed[1]))
 	if m.is_empty() or m.get("tex") == null: return Vector2.ZERO
-	var poses: Dictionary = m["pose_anchors"] if m.has("pose_anchors") else m.get_or_add("pose_anchors", {})
+	var poses_raw = m.get("pose_anchors")
+	var poses: Dictionary
+	if poses_raw != null:
+		poses = poses_raw
+	else:
+		poses = {}
+		m["pose_anchors"] = poses
 	var cached = poses.get(span)
 	if cached != null: return cached
 	var frames: Array = range(span.x, span.x + span.y)
@@ -685,30 +745,40 @@ static func building_anims(id: String) -> Array:
 	return out
 
 
+const _INV_TAU := 1.0 / TAU
 static var _facing_axes: Dictionary = {}
 
 static func facing_index(world_angle: float, facings: int) -> int:
 	if facings <= 1:
 		return 0
-	var s: Vector2 = Iso.dir(Vector2(cos(world_angle), sin(world_angle)))
-	if s.length_squared() < 0.000001:
+	var a_eff := world_angle - (0.0 if not Iso.USE_YAW else (-Iso.ANGLE if Iso.MIRROR else Iso.ANGLE))
+	var sx := cos(a_eff)
+	var sy := sin(a_eff) * Iso.K
+	var len_sq := sx * sx + sy * sy
+	if len_sq < 0.000001:
 		return 0
-	s = s.normalized()
+	var inv_len := 1.0 / sqrt(len_sq)
+	sx *= inv_len
+	sy *= inv_len
 	# Undo the baked 2:1 projection to locate the adjacent art facings.
 	# Their projected angular spacing is uneven, so compare in screen space.
-	var phase := (PI * 0.25 - atan2(s.x, -2.0 * s.y)) * float(facings) / TAU
+	var phase := (PI * 0.25 - atan2(sx, -2.0 * sy)) * float(facings) * _INV_TAU
 	var first := posmod(floori(phase), facings)
 	var second := (first + 1) % facings
-	var axes: PackedVector2Array
-	if _facing_axes.has(facings):
-		axes = _facing_axes[facings]
-	else:
+	var axes = _facing_axes.get(facings)
+	if axes == null:
+		var arr := PackedVector2Array()
+		arr.resize(facings)
+		var step := TAU / float(facings)
 		for i in facings:
-			var az := PI * 0.25 - float(i) * TAU / float(facings)
-			axes.append(Vector2(sin(az), -0.5 * cos(az)).normalized())
-		_facing_axes[facings] = axes
-	var a := s.dot(axes[first])
-	var b := s.dot(axes[second])
+			var az := PI * 0.25 - float(i) * step
+			arr[i] = Vector2(sin(az), -0.5 * cos(az)).normalized()
+		_facing_axes[facings] = arr
+		axes = arr
+	var af: Vector2 = axes[first]
+	var a := sx * af.x + sy * af.y
+	var bf: Vector2 = axes[second]
+	var b := sx * bf.x + sy * bf.y
 	var best := first if a > b else second
 	if a == b: best = mini(first, second)
 	return posmod(best + FACING_OFFSET, facings)
@@ -747,16 +817,26 @@ static func draw_center(origin: Vector2, m: Dictionary, radius: float, frames: A
 ## Map the nontransparent part of the native frame into the drawing rectangle.
 static func visible_sprite_rect(art: Dictionary, target: Rect2, source: Rect2) -> Rect2:
 	if not source.has_area(): return Rect2()
-	var cache: Dictionary = art.get_or_add("body_frame_bounds", {})
+	var cache_raw = art.get("body_frame_bounds")
+	var cache: Dictionary
+	if cache_raw != null:
+		cache = cache_raw
+	else:
+		cache = {}
+		art["body_frame_bounds"] = cache
 	var key := Rect2i(source)
-	if not cache.has(key):
+	var crop_raw = cache.get(key)
+	var crop: Rect2
+	if crop_raw == null:
 		var image: Image = art.get("img")
 		if image == null and art.get("tex") != null:
 			image = art.tex.get_image()
 			if image != null and image.is_compressed(): image.decompress()
 			art["img"] = image
-		cache[key] = Rect2(image.get_region(key).get_used_rect()) if image != null else Rect2(Vector2.ZERO, source.size)
-	var crop: Rect2 = cache[key]
+		crop = Rect2(image.get_region(key).get_used_rect()) if image != null else Rect2(Vector2.ZERO, source.size)
+		cache[key] = crop
+	else:
+		crop = crop_raw
 	var ratio := target.size / source.size
 	return Rect2(target.position + crop.position * ratio, crop.size * ratio)
 

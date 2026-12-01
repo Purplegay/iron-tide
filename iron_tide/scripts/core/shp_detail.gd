@@ -5,11 +5,19 @@ const ROOT := "res://assets/ra2/detail/"
 const CACHE_BYTES := 64 * 1024 * 1024
 const Outline = preload("res://scripts/ui/unit_selection_outline.gd")
 const SignatureFx = preload("res://scripts/core/yr_signature_fx.gd")
+const TemporalVisual = preload("res://scripts/units/temporal_visual.gd")
 const META_TEX := &"shp_detail_textures"
 const META_PREV := &"shp_detail_previous"
 const META_FRACTURE := &"time_fracture"
 static var _textures: Dictionary = {}
 static var _bytes := 0
+
+class FrameInfo:
+	var page: int = -1
+	var page_file: String = ""
+	var crop_pos: Vector2 = Vector2.ZERO
+	var crop_size: Vector2 = Vector2.ZERO
+	var uv_rect: Rect2 = Rect2()
 
 static func manifest(id: String, native_size: Vector2) -> Dictionary:
 	var path := ROOT + id + ".json"
@@ -23,20 +31,37 @@ static func manifest(id: String, native_size: Vector2) -> Dictionary:
 		push_error("Stale SHP detail size: " + id)
 		return {}
 	var lookup := {}
+	var lookup_rect := {}
+	var lookup_info := {}
 	for entry in data.frames:
 		var source: Array = entry.source
+		var src_rect := Rect2(source[0], source[1], source[2], source[3])
 		lookup[Vector4i(source[0], source[1], source[2], source[3])] = entry
+		lookup_rect[src_rect] = entry
 		# Decode the immutable atlas geometry once; each fog pose still supplies its live destination.
 		var page := int(entry.page)
+		var fi := FrameInfo.new()
+		fi.page = page
 		if page >= 0:
 			var uv: Array = entry.rect
 			var crop: Array = entry.crop
 			var uv_rect := Rect2(uv[0], uv[1], uv[2], uv[3])
-			entry.fog_region = [ROOT + str(data.pages[page].file), Rect2(crop[0], crop[1], crop[2], crop[3]), uv_rect]
-			entry.crop_pos = Vector2(crop[0], crop[1])
-			entry.crop_size = Vector2(crop[2], crop[3])
+			var page_file: String = str(data.pages[page].file)
+			var c_pos := Vector2(crop[0], crop[1])
+			var c_sz := Vector2(crop[2], crop[3])
+			entry.page_file = page_file
+			entry.fog_region = [ROOT + page_file, Rect2(crop[0], crop[1], crop[2], crop[3]), uv_rect]
+			entry.crop_pos = c_pos
+			entry.crop_size = c_sz
 			entry.uv_rect = uv_rect
+			fi.page_file = page_file
+			fi.crop_pos = c_pos
+			fi.crop_size = c_sz
+			fi.uv_rect = uv_rect
+		lookup_info[src_rect] = fi
 	data["lookup"] = lookup
+	data["lookup_rect"] = lookup_rect
+	data["lookup_info"] = lookup_info
 	return data
 
 static func clear_cache() -> void:
@@ -63,52 +88,99 @@ static func page_texture(page: Dictionary, loaded: Texture2D = null) -> Texture2
 	_bytes += bytes
 	return texture
 
-static func draw(canvas: CanvasItem, art: Dictionary, target: Rect2, source: Rect2, tint: Color, waterline := INF) -> bool:
-	var detail: Dictionary = art.get("detail", EMPTY_STATE)
+static func draw(canvas: CanvasItem, art: Dictionary, target: Rect2, source: Rect2, tint: Color, waterline := INF, known_detail = null) -> bool:
+	var detail_raw = known_detail if known_detail != null else art.get("detail")
+	if detail_raw == null: return false
+	var detail: Dictionary = detail_raw
 	if detail.is_empty(): return false
-	var key := Vector4i(source.position.x, source.position.y, source.size.x, source.size.y)
-	var entry: Dictionary = detail.lookup.get(key, EMPTY_STATE)
-	if entry.is_empty(): return false
-	var page_idx := int(entry.page)
-	if page_idx < 0: return true
-	var page: Dictionary = detail.pages[page_idx]
-	var page_file = page.file
-	var texture: Texture2D = null
-	var has_refs := canvas.has_meta(META_TEX)
-	var refs: Dictionary
-	if has_refs:
-		refs = canvas.get_meta(META_TEX)
-		texture = refs.get(page_file)
-	if texture == null:
-		if not has_refs:
-			refs = {}
-		if canvas.has_meta(META_PREV):
-			var previous: Dictionary = canvas.get_meta(META_PREV)
-			texture = previous.get(page_file)
-		if texture == null:
-			texture = page_texture(page)
-		if texture == null: return false
-		# Rendering commands do not keep Texture2D alive. Actors retain every page
-		# used by their draw list, including when the shared cache evicts a page.
-		refs[page_file] = texture
-		if not has_refs:
-			canvas.set_meta(META_TEX, refs)
-	var ratio := target.size / source.size
+	var info_map = detail.get("lookup_info")
+	var page_idx: int
+	var page_file: String
 	var destination: Rect2
 	var uv_rect: Rect2
-	if entry.has("uv_rect"):
-		destination = Rect2(target.position + (entry.crop_pos as Vector2) * ratio, (entry.crop_size as Vector2) * ratio)
-		uv_rect = entry.uv_rect
+	if info_map != null:
+		var fi_raw = (info_map as Dictionary).get(source)
+		if fi_raw == null: return false
+		var fi: FrameInfo = fi_raw
+		page_idx = fi.page
+		if page_idx < 0: return true
+		page_file = fi.page_file
+		var ratio := target.size / source.size
+		destination = Rect2(target.position + fi.crop_pos * ratio, fi.crop_size * ratio)
+		uv_rect = fi.uv_rect
 	else:
-		var crop: Array = entry.crop
-		var uv: Array = entry.rect
-		destination = Rect2(target.position + Vector2(crop[0], crop[1]) * ratio, Vector2(crop[2], crop[3]) * ratio)
-		uv_rect = Rect2(uv[0], uv[1], uv[2], uv[3])
+		var rmap = detail.get("lookup_rect")
+		var entry_raw = (rmap as Dictionary).get(source) if rmap != null else detail.lookup.get(Vector4i(source.position.x, source.position.y, source.size.x, source.size.y))
+		if entry_raw == null: return false
+		var entry: Dictionary = entry_raw
+		page_idx = int(entry["page"])
+		if page_idx < 0: return true
+		var pf_raw = entry.get("page_file")
+		page_file = str(pf_raw) if pf_raw != null else str(detail.pages[page_idx].file)
+		var ratio := target.size / source.size
+		var uv_cached = entry.get("uv_rect")
+		if uv_cached != null:
+			destination = Rect2(target.position + (entry["crop_pos"] as Vector2) * ratio, (entry["crop_size"] as Vector2) * ratio)
+			uv_rect = uv_cached
+		else:
+			var crop: Array = entry["crop"]
+			var uv: Array = entry["rect"]
+			destination = Rect2(target.position + Vector2(crop[0], crop[1]) * ratio, Vector2(crop[2], crop[3]) * ratio)
+			uv_rect = Rect2(uv[0], uv[1], uv[2], uv[3])
+	var texture: Texture2D = null
+	if canvas is Unit:
+		var u: Unit = canvas
+		var refs: Dictionary = u._shp_detail_refs
+		texture = refs.get(page_file)
+		if texture == null:
+			texture = u._shp_detail_prev.get(page_file)
+			if texture == null:
+				texture = page_texture(detail.pages[page_idx])
+			if texture == null: return false
+			var was_empty := refs.is_empty()
+			refs[page_file] = texture
+			if was_empty and not u.has_meta(META_TEX):
+				u.set_meta(META_TEX, refs)
+	elif canvas is Building:
+		var b: Building = canvas
+		var refs: Dictionary = b._shp_detail_refs
+		texture = refs.get(page_file)
+		if texture == null:
+			texture = b._shp_detail_prev.get(page_file)
+			if texture == null:
+				texture = page_texture(detail.pages[page_idx])
+			if texture == null: return false
+			var was_empty := refs.is_empty()
+			refs[page_file] = texture
+			if was_empty and not b.has_meta(META_TEX):
+				b.set_meta(META_TEX, refs)
+	else:
+		var refs_raw = canvas.get_meta(META_TEX, false)
+		var refs: Dictionary
+		if refs_raw is Dictionary:
+			refs = refs_raw
+			texture = refs.get(page_file)
+		if texture == null:
+			var had_refs := refs_raw is Dictionary
+			if not had_refs:
+				refs = {}
+			var prev_raw = canvas.get_meta(META_PREV, false)
+			if prev_raw is Dictionary:
+				texture = (prev_raw as Dictionary).get(page_file)
+			if texture == null:
+				texture = page_texture(detail.pages[page_idx])
+			if texture == null: return false
+			refs[page_file] = texture
+			if not had_refs:
+				canvas.set_meta(META_TEX, refs)
+	if TemporalVisual._active_ids.is_empty() and not is_same(Outline._active_actor, canvas) and waterline >= destination.end.y:
+		canvas.draw_texture_rect_region(texture, destination, uv_rect, tint)
+		return true
 	draw_region(canvas, texture, destination, uv_rect, tint, waterline)
 	return true
 
 static func draw_region(canvas:CanvasItem,texture:Texture2D,dest:Rect2,uv:Rect2,tint:Color,waterline:float) -> void:
-	if canvas.has_meta(META_FRACTURE) and tint.r>0.1:
+	if not TemporalVisual._active_ids.is_empty() and canvas.has_meta(META_FRACTURE) and tint.r>0.1:
 		SignatureFx.ghosts(canvas,texture,dest,uv,canvas.get_meta(META_FRACTURE))
 	if is_same(Outline._active_actor, canvas) and tint.r+tint.g+tint.b>0.01:
 		Outline.capture(canvas,texture,dest,uv,tint.a)

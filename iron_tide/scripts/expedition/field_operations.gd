@@ -1,6 +1,7 @@
 extends Node2D
 ## Optional objectives live in allied_state so checkpoint reloads cannot award twice.
 const SchoolField=preload("res://scripts/expedition/yuriko_field.gd")
+const FutureTechStory=preload("res://scripts/expedition/futuretech_story.gd")
 const Stories=preload("res://scripts/expedition/contact_stories.gd")
 signal contact_met(id: String)
 signal transmission(speaker:String, message:String, contact_id:String)
@@ -96,6 +97,7 @@ func setup(battle,restored:bool) -> void:
 	repair_overlapping_sites()
 	if restored: repair_tanker_stations()
 	SchoolField.prepare_finds(self,Expedition.state)
+	FutureTechStory.setup(self,Expedition.state,restored)
 	repair_npc_sides(world)
 	for objective:Dictionary in data.objectives:
 		if restored and objective.kind=="fuel" and objective.get("phase","")=="station" and objective.has("outpost") and missions.powered_outpost(objective):
@@ -190,6 +192,7 @@ static func repair_npc_sides(battle) -> void:
 func tick(seconds:float) -> void:
 	if data.is_empty() or world.ended:return
 	SchoolField.tick(self)
+	FutureTechStory.tick(self,seconds)
 	if data.has("story_followups"):tick_story_followups(seconds)
 	if story_retry>0.0:
 		story_retry=maxf(0.0,story_retry-seconds)
@@ -242,6 +245,11 @@ func complete(objective:Dictionary) -> void:
 		transmission.emit(person.name,line,person.id)
 		meet_contact(person.id)
 		Events.emit_message("救援成功：%s。胜利后带回 1 个维修包，第 %d 关带队支援。"%[objective.person.name,objective.person.stage],UiKit.COL_SIDE_MISSION)
+		if str(person.get("country",""))=="尤里":
+			world.allied_state["expedition_yuri_encountered"]=true
+			if MetaProgress.unlock_yuri_refit("expedition_contact"):
+				world.allied_state["expedition_yuri_just_unlocked"]=true
+				Events.emit_message("接触尤里阵营联络员！驻防基地「单位养成」现已解锁尤里阵营。",UiKit.COL_ACCENT_2)
 	elif objective.kind=="intel":
 		if is_instance_valid(world.fog):world.fog._reveal("ally",world.enemy_base_center,800.0,world.fog.EXPEDITION_INTEL_SIGHT_SECONDS)
 		Events.emit_message("截获战场情报 · 标记敌军主基地 · 胜利额外 +%d 补给"%objective.reward,UiKit.COL_SIDE_MISSION)
@@ -343,6 +351,8 @@ func compact_summary() -> String:
 	var lines:PackedStringArray=[]
 	if SchoolField.shelter_visible(data):lines.append(SchoolField.SHELTER + (" · 已听到饭盒声，本场获胜后带回第一章" if data.get("shelter_heard",false) else " · 派部队前往粉色标记"))
 	if data.has("archive_at"):lines.append(SchoolField.ARCHIVE+(" · 已拾取" if data.get("archive_taken",false) else " · 由百合子拾取"))
+	var ft_compact:=FutureTechStory.summary_line(data,true)
+	if not ft_compact.is_empty():lines.append(ft_compact)
 	for objective:Dictionary in data.get("objectives",[]):
 		if not data.get("tracked","").is_empty() and data.tracked!=objective.id:continue
 		if objective.has("school_gift"):lines.append("战利品 · "+SchoolField.Bonds.loot_text(objective))
@@ -362,6 +372,8 @@ func summary() -> String:
 	var text:PackedStringArray=[]
 	if SchoolField.shelter_visible(data):text.append(SchoolField.SHELTER+" · 派部队靠近雨棚，听到饭盒声后获胜。")
 	if data.has("archive_at"):text.append(SchoolField.ARCHIVE+" · "+("已收好，胜利后带回" if data.get("archive_taken",false) else "派百合子接近粉色档案"))
+	var ft_line:=FutureTechStory.summary_line(data,false)
+	if not ft_line.is_empty():text.append(ft_line)
 	for objective:Dictionary in data.get("objectives",[]):
 		if objective.has("school_gift"):text.append("普通小队完成本项并获胜可带回："+SchoolField.Bonds.loot_text(objective))
 		if objective.has("hero_chronicle"):
@@ -415,6 +427,10 @@ func markers() -> Array:
 		var archive:=SchoolField.marker(data)
 		archive.tracked=data.get("tracked","")==archive.key
 		result.append(archive)
+	var ft_mark:=FutureTechStory.marker(data)
+	if not ft_mark.is_empty():
+		ft_mark.tracked=data.get("tracked","")==ft_mark.key
+		result.append(ft_mark)
 	for objective:Dictionary in data.get("objectives",[]):
 		var marks:Array=missions.marks(objective) if Missions.NAMES.has(objective.kind) else [{"key":objective.id,"position":objective.position,"title":title(objective),"optional":true,
 			"status":"locked" if objective.get("failed",false) else "done" if objective.done else "active"}]
@@ -473,6 +489,7 @@ func support_bases() -> Array[Dictionary]:
 func _draw() -> void:
 	if not is_instance_valid(world):return
 	SchoolField.draw(self)
+	FutureTechStory.draw(self)
 	for base:Dictionary in support_bases():
 		var canvas:=get_global_transform_with_canvas()
 		var anchor:Vector2=canvas*Vector2(base.position)+Vector2(0,-76)

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Retail map cells, not a procedural layout with a retail name.
 const IDS := ["yr_isleland","yr_ice_age","yr_crctbrd","yr_deepfrze","yr_riverram","yr_mojosprt","yr_unrepent","yr_irvineca","yr_monsterm","yr_transylv","yr_highexpr","yr_moonpatr", "yr_hidvally", "yr_dunepatr", "yr_dryheat", "yr_groundze", "yr_fourcorners", "yr_tourofegypt", "yr_bayopigs", "yr_pacific", "yr_seaofiso", "yr_tsunami", "yr_potomac", "yr_amazon", "yr_lostlake", "yr_shrapnel", "yr_arena", "yr_oceansid", "yr_hills", "yr_valley", "yr_dustbowl", "yr_newhghts", "yr_hailmary", "yr_grinder"]
+const OVERPASS_IDS := ["yr_all02umd", "yr_hills", "yr_amazon", "yr_bayopigs", "yr_grinder", "yr_pacific", "yr_potomac", "yr_seaofiso", "yr_unrepent"]
 const NAMES := ["尤复 · Islands on the Land","尤复 · Ice Age","尤复 · Circuit Board","尤复 · 深度冻结","尤复 · 狂暴河流","尤复 · 魔力之魂","尤复 · 不屈战区","尤复 · 尔湾战区","尤复 · 巨兽战区","尤复 · 古堡战区","尤复 · 高爆战区","尤复 · 月面战区", "尤复 · 隐秘山谷", "尤复 · 沙丘巡逻", "尤复 · 干热沙地", "尤复 · 零点城区", "尤复 · 四角战区", "尤复 · 埃及之旅", "红警2 · 猪湾", "红警2 · 太平洋高地", "红警2 · 隔绝之海", "红警2 · 海啸", "红警2 · 波托马克河", "红警2 · 亚马孙河谷", "红警2 · 失落之湖", "红警2 · 弹片山", "红警2 · 竞技场", "红警2 · 海滨", "红警2 · 丘陵", "红警2 · 宝石谷", "红警2 · 沙尘盆地", "红警2 · 新高地", "红警2 · 孤注一掷", "红警2 · 绞肉机"]
 const CELL := 55.0
 const RAMP_CORNERS := [
@@ -12,7 +13,7 @@ const RAMP_CORNERS := [
 ]
 static var _cache:Dictionary={}
 
-static func has(id:String) -> bool:return id in ["yr_all02umd","yr_sov07","yr_sov01","yr_all07smd","yr_all01umd"] or id in IDS
+static func has(id:String) -> bool:return id in ["yr_all02umd","yr_sov07","yr_sov01","yr_sov02smd","yr_all07smd","yr_all01umd"] or id in IDS
 
 static func data(id:String) -> Dictionary:
 	if not has(id):return {}
@@ -52,46 +53,77 @@ static func data(id:String) -> Dictionary:
 		row.low_bridge_cells = {}
 		row.bridge_base = {}
 		var bridge_cells := {}
+		var bridge_tile_by_cell := {}
 		for tile:Array in row.bridges:
-			bridge_cells[Vector2i(tile[0],tile[1])] = true
-			row.ore_ground.erase(Vector2i(tile[0], tile[1]))
+			var bcell := Vector2i(tile[0],tile[1])
+			bridge_cells[bcell] = true
+			bridge_tile_by_cell[bcell] = tile
+			row.ore_ground.erase(bcell)
 			var index:=int(tile[1])*int(row.side)+int(tile[0])
-			row.bridge_base[Vector2i(tile[0],tile[1])] = int(mask[index])
+			row.bridge_base[bcell] = int(mask[index])
 			if str(tile[2]).begins_with("LOBRDG"):
-				row.low_bridge_cells[Vector2i(tile[0],tile[1])] = true
+				row.low_bridge_cells[bcell] = true
 				mask[index] = 1 # A low deck carries land traffic and closes the water lane.
 			else:
 				mask[index] = 1 | (mask[index] & 2)
 		row.bridge_decks = []
 		row.bridge_sections = {}
 		row.bridge_section_by_cell = {}
+		row.prebroken_bridge_cells = {}
+		row.prebroken_bridge_sections = []
+		row.prebroken_bridge_spans = {}
+		for tile: Array in row.bridges:
+			if str(tile[2]) in ["LOBRDG27", "LOBRDG28"]:
+				row.prebroken_bridge_cells[Vector2i(tile[0], tile[1])] = true
 		# Connected retail deck cells, cached with the map; never scan tiles per unit tick.
 		while not bridge_cells.is_empty():
 			var first: Vector2i = bridge_cells.keys()[0]
 			var pending := [first]
 			bridge_cells.erase(first)
+			var comp_cells: Array[Vector2i] = []
+			var has_sprite := false
 			var bounds := Rect2(Vector2(first)*CELL,Vector2.ONE*CELL)
 			while not pending.is_empty():
 				var point: Vector2i = pending.pop_back()
+				comp_cells.append(point)
+				var ptile: Array = bridge_tile_by_cell[point]
+				if not str(ptile[2]).begins_with("LOBRDG") or int(ptile[3]) == 1:
+					has_sprite = true
 				bounds = bounds.merge(Rect2(Vector2(point)*CELL,Vector2.ONE*CELL))
 				for offset in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
 					var neighbor: Vector2i = point+offset
 					if bridge_cells.erase(neighbor): pending.append(neighbor)
+			if not has_sprite:
+				# Retail maps occasionally leave orphan OverlayData 0/2 low-bridge footprints
+				# on solid shore (e.g. yr_crctbrd y=128) with no visible center deck tile.
+				# Exclude them so they never steal CABHUT repair bindings from real bridges.
+				for orphan: Vector2i in comp_cells:
+					var oidx := orphan.y * int(row.side) + orphan.x
+					mask[oidx] = int(row.bridge_base[orphan])
+					row.bridge_base.erase(orphan)
+					row.low_bridge_cells.erase(orphan)
+				continue
 			row.bridge_decks.append(bounds)
-			var overlay := ""
-			for tile: Array in row.bridges:
-				if Vector2i(tile[0],tile[1]) == first: overlay = str(tile[2]); break
+			var overlay := str(bridge_tile_by_cell[first][2])
 			var geometry = preload("res://scripts/world/bridge_sections.gd")
 			var sections: Array = geometry.split(bounds,geometry.native_horizontal(overlay,bounds))
 			row.bridge_sections[bounds] = sections
-			for tile: Array in row.bridges:
-				var cell := Vector2i(tile[0],tile[1])
+			var span_prebroken: Array = []
+			for cell: Vector2i in comp_cells:
 				var center := (Vector2(cell)+Vector2.ONE*0.5)*CELL
-				if not bounds.has_point(center): continue
 				for section: Rect2 in sections:
-					if section.has_point(center): row.bridge_section_by_cell[cell] = section; break
-		if id in ["yr_all02umd", "yr_hills"]:
-			# BRIDGE1 spans three raw ry cells. Keep the original section keys for saves.
+					if section.has_point(center):
+						row.bridge_section_by_cell[cell] = section
+						if row.prebroken_bridge_cells.has(cell):
+							if not row.prebroken_bridge_sections.has(section):
+								row.prebroken_bridge_sections.append(section)
+							if not span_prebroken.has(section):
+								span_prebroken.append(section)
+						break
+			if not span_prebroken.is_empty():
+				row.prebroken_bridge_spans[bounds] = span_prebroken
+		if id in OVERPASS_IDS:
+			# High bridges span three raw lateral lanes. Keep original section keys for saves.
 			row.deck_horizontal = {}
 			row.deck_anchors = {}
 			row.deck_entries = {}
@@ -120,7 +152,7 @@ static func data(id:String) -> Dictionary:
 					var bank: Vector2i = cell + direction
 					if row.deck_anchors.has(bank) or not terrain.has(bank): continue
 					var tile: Array = terrain[bank]
-					if int(tile[2]) == 11 and ((id == "yr_all02umd" and int(tile[3]) == 4 and int(tile[4]) in [277,279]) or (id == "yr_hills" and int(tile[4]) in [821,823,824,826])):
+					if int(tile[2]) == 11 and ((id == "yr_all02umd" and int(tile[3]) == 4 and int(tile[4]) in [277,279]) or (id != "yr_all02umd" and int(tile[4]) in [278,279,281,282,283,821,822,823,824,826])):
 						row.deck_entries[bank] = true
 		var bridge_cell_mask := PackedByteArray(); bridge_cell_mask.resize(mask.size())
 		for bcell: Vector2i in row.bridge_base:
@@ -327,6 +359,7 @@ static func populate(world) -> void:
 	# Preserve native neutral sites for which we have verified building art.
 	for site:Array in row.structures:
 		if world.map_layout()=="yr_all07smd" and GameData.building_index.has(str(site[0])) and not str(site[0]) in ["CAOILD","CAMACH","CATECH01"]: continue
+		if world.map_layout()=="yr_sov02smd": continue # All 139 SOV02SMD retail structures are placed by DejaVu.setup with exact house/hp/tag.
 		var id:String=site[0]
 		if world.map_layout()=="yr_all01umd" and (not GameData.get_building(id).is_empty() or id.begins_with("CAPOWR0")):continue
 		if world.map_layout()=="yr_sov01" and site[3]==0:continue

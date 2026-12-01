@@ -48,9 +48,9 @@ static func run(t) -> void:
 	t.check(not dismissals.is_empty(),"dismiss confirmation button exists")
 	if not dismissals.is_empty():
 		dismissals[0].pressed.emit()
-		var dialog:ConfirmationDialog
+		var dialog:Node
 		for child in t.camp.get_children():
-			if child is ConfirmationDialog:dialog=child;break
+			if child is ConfirmationDialog or child.has_meta("expedition_confirm_dialog"):dialog=child;break
 		t.check(dialog!=null,"real dismissal confirmation opens")
 		if dialog!=null:dialog.confirmed.emit()
 		await unchanged(t,old_scroll,at,"confirmed dismissal")

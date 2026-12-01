@@ -4,6 +4,7 @@ signal speaker_changed(contact_id:String)
 
 const MIN_READ_SECONDS := 8.0
 const CHARACTERS_PER_SECOND := 5.0
+const FutureTechStory = preload("res://scripts/expedition/futuretech_story.gd")
 
 var speaker:Label
 var body:Label
@@ -33,12 +34,17 @@ func transmit(who:String,message:String,contact_id:String) -> void:
 		var voice := who
 		var text := turns[i]
 		var portrait_id := contact_id
-		if i > 0 and text.contains("："):
+		if (i > 0 or FutureTechStory.is_npc(contact_id)) and text.contains("："):
 			var separator := text.find("：")
-			voice = text.left(separator)
-			text = text.substr(separator + 1)
-			if voice != who.get_slice(" · ", 0):
-				portrait_id = ""
+			var candidate := text.left(separator)
+			var matched_ft := FutureTechStory.npc_id_for_callsign(candidate)
+			if i > 0 or not matched_ft.is_empty():
+				voice = candidate
+				text = text.substr(separator + 1)
+				if not matched_ft.is_empty():
+					portrait_id = matched_ft
+				elif voice != who.get_slice(" · ", 0):
+					portrait_id = ""
 		waiting.append({"speaker":voice,"message":text,"contact_id":portrait_id})
 	if not visible:_show_next()
 
@@ -48,6 +54,10 @@ func _show_next() -> void:
 		hide()
 		return
 	var entry:Dictionary=waiting.pop_front()
+	var is_ft := FutureTechStory.is_npc(entry.contact_id)
+	add_theme_stylebox_override("panel",UiKit.panel_style(Color("#0e1c2cf0") if is_ft else Color("#102029e8"),Color("#9ad8ff") if is_ft else Color("#528c8e"),2,1,9))
+	speaker.add_theme_color_override("font_color",FutureTechStory.CYAN if is_ft else UiKit.COL_SIDE_MISSION)
+	body.add_theme_color_override("font_color",FutureTechStory.WHITE if is_ft else UiKit.COL_SIDE_MISSION)
 	speaker_changed.emit(entry.contact_id)
 	speaker.text=entry.speaker
 	body.text=entry.message

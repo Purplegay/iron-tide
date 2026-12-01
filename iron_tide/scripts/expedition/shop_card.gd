@@ -9,8 +9,8 @@ static func apply(box:VBoxContainer,index:int,sold:bool,reason:String) -> void:
 	shell.tooltip_text=reason
 	if reason.is_empty():return
 	var style:StyleBoxFlat=shell.get_theme_stylebox("panel").duplicate()
-	style.bg_color=Color("#22252a") if sold else Color("#32262b")
-	style.border_color=Color("#60656c") if sold else Color("#a46f76")
+	style.bg_color=Color("#171b22") if sold else Color("#281c21")
+	style.border_color=Color("#525b64") if sold else Color("#b05f68")
 	shell.add_theme_stylebox_override("panel",style)
 	var material:=ShaderMaterial.new()
 	material.shader=DISABLED_SHADER
@@ -21,14 +21,24 @@ static func apply(box:VBoxContainer,index:int,sold:bool,reason:String) -> void:
 static func add_new_badge(box: VBoxContainer) -> void:
 	var badge := Label.new()
 	badge.name = "NewStockBadge"
-	badge.text = "NEW!"
+	badge.text = " NEW! "
 	var font := FontVariation.new()
 	font.base_font = ThemeDB.fallback_font
 	font.variation_embolden = 0.8
-	font.variation_transform = Transform2D(Vector2.RIGHT, Vector2(-0.2, 1), Vector2.ZERO)
+	font.variation_transform = Transform2D(Vector2.RIGHT, Vector2(-0.18, 1), Vector2.ZERO)
 	badge.add_theme_font_override("font", font)
-	badge.add_theme_font_size_override("font_size", 19)
-	badge.add_theme_color_override("font_color", Color("ffab50"))
+	badge.add_theme_font_size_override("font_size", 14)
+	badge.add_theme_color_override("font_color", Color("#ffba61"))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#3d2410")
+	sb.border_color = Color("#ffab50")
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	badge.add_theme_stylebox_override("normal", sb)
 	badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	box.add_child(badge)
 	box.move_child(badge, 1)
@@ -53,18 +63,18 @@ static func add_discount(box:VBoxContainer,item:Dictionary,partial_price:int=-1)
 	badge.tooltip_text="原价 %d 补给 · 现价 %d 补给"%[item.original_price,item.price] if partial_price<0 else "只补剩余名额 · 本次 %d 补给"%partial_price
 	badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	badge.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	badge.add_theme_font_size_override("font_size",18)
-	badge.add_theme_color_override("font_color",Color("#241a06"))
+	badge.add_theme_font_size_override("font_size",16)
+	badge.add_theme_color_override("font_color",Color("#241703"))
 	var style:=StyleBoxFlat.new()
 	style.bg_color=Color("#ffd34e")
 	style.set_corner_radius_all(5)
 	badge.add_theme_stylebox_override("normal",style)
 	overlay.add_child(badge)
 	badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	badge.offset_left=-70;badge.offset_right=-4
-	badge.offset_top=4;badge.offset_bottom=34
+	badge.offset_left=-66;badge.offset_right=-6
+	badge.offset_top=6;badge.offset_bottom=32
 	var header:=box.get_child(0)
-	var space:=Control.new();space.custom_minimum_size.x=70
+	var space:=Control.new();space.custom_minimum_size.x=66
 	space.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	header.add_child(space)
 	# The discount remains yellow even when unavailable stock is tinted.

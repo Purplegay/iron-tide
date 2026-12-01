@@ -18,10 +18,18 @@ func _ready() -> void:
 	for spec in SPECS:await shield_case(spec)
 	await stacking()
 	await other_shields()
+	await enemy_and_convoy_feedback()
 	await yuriko_countdown()
 	await capacitor_marker()
 	FileAccess.open(output_dir.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failed":failed},"  "))
 	get_tree().quit(0 if failed==0 else 1)
+
+func _float_texts() -> Array:
+	return battle.effects_root.get_children().filter(func(n):return n is Effects.FloatText and not n.is_queued_for_deletion())
+
+func _clear_float_texts() -> void:
+	for fx in _float_texts():
+		fx.free()
 
 func seed_shield(unit,spec:Array) -> void:
 	var key:String=spec[2]
@@ -50,9 +58,15 @@ func shield_case(spec:Array) -> void:
 	battle.select_unit(unit,false);battle._emit_selection();screen.hud._refresh_selection();screen.hud._refresh_selection_live(false)
 	if unit.unit_id=="DMISL":check(battle.selected_units.is_empty(),"missile remains unselectable; world readout still exposes escort shield")
 	else:check(screen.hud.sel_shield_label.visible and screen.hud.sel_shield_label.text.begins_with("20") and not screen.hud.sel_shield_label.text.contains("护盾"),label+" real HUD displays shield without Chinese prefix")
+	_clear_float_texts();unit._hp_flash=0.0
 	unit.receive_hit(5,"bullet")
 	var remains:=View.amount(unit)
+	var absorbed:=20.0-remains
+	var labels:=_float_texts()
+	var expected_block:=Unit.TankHero.Shield.hit_caption(absorbed,0.0,"ally")
 	check(unit.hp==10000 and remains>0 and remains<20,label+" real receiver debits shield before health")
+	check(unit._hp_flash==0.0,label+" fully absorbed hit does not flash health bar")
+	check(labels.size()==1 and labels[0].text==expected_block and labels[0].color==Unit.TankHero.Shield.COLOR,label+" fully absorbed hit shows cyan shield caption instead of red zero",labels.map(func(n):return n.text))
 	var hit_shield := View.summary(unit,false)
 	check(is_equal_approx(hit_shield.amount,remains) and hit_shield.fraction<world_shield.fraction,label+" blue world bar shrinks as shield absorbs damage")
 	screen.hud._refresh_selection_live(false)
@@ -62,8 +76,12 @@ func shield_case(spec:Array) -> void:
 	file=FileAccess.open(path,FileAccess.READ);var snap=file.get_var(false);file.close();codec.restore(battle,snap)
 	unit=battle.units.filter(func(u):return u.special.get("audit_owner",false))[0]
 	check(codec.error.is_empty() and is_equal_approx(View.amount(unit),remains),label+" binary save restores remaining shield")
+	_clear_float_texts();unit._hp_flash=0.0
 	unit.receive_hit(100,"bullet")
+	var overflow_labels:=_float_texts()
+	var expected_overflow:=Unit.TankHero.Shield.hit_caption(remains,10000.0-unit.hp,"ally")
 	check(View.amount(unit)==0 and unit.hp<10000 and not unit._dead,label+" break passes overflow to health")
+	check(unit._hp_flash==1.0 and overflow_labels.size()==1 and overflow_labels[0].text==expected_overflow,label+" overflow hit flashes health bar and reports shield plus health loss",overflow_labels.map(func(n):return n.text))
 	check(View.summary(unit,false).fraction==0.0,label+" depleted shield no longer fills the world bar")
 	await finish()
 
@@ -73,8 +91,11 @@ func other_shields() -> void:
 	unit.special.progression_v1={"scrap":[10.0,15.0]}
 	var hp:float=unit.hp
 	check(View.amount(unit)==25,"scrap armor contributes remaining absorption across layers")
+	_clear_float_texts();unit._hp_flash=0.0
 	unit.receive_hit(5,"bullet")
+	var scrap_labels:=_float_texts()
 	check(unit.hp==hp and View.amount(unit)<25 and View.amount(unit)>0,"scrap armor readout follows actual absorption")
+	check(unit._hp_flash==0.0 and scrap_labels.size()==1 and scrap_labels[0].text==Unit.TankHero.Shield.hit_caption(25.0-View.amount(unit),0.0,"ally") and scrap_labels[0].color==Unit.TankHero.Shield.COLOR,"scrap armor fully absorbed hit reports shield caption without health flash",scrap_labels.map(func(n):return n.text))
 	var building=battle.buildings.filter(func(b):return b.side=="enemy")[0]
 	building.special.brutal_shield=20.0;hp=building.hp
 	battle.select_building(building);battle._emit_selection()
@@ -164,9 +185,42 @@ func stacking() -> void:
 	var unit=battle.spawn_unit("MTNK","ally",Vector2(1000,1000));unit.max_hp=10000;unit.hp=10000
 	seed_shield(unit,["MTNK","","boris_radio_shield"]);seed_shield(unit,["MTNK","progression_v2","module_shield"])
 	check(View.amount(unit)==40 and View.entries(unit).size()==2,"stacked shield totals and source breakdown")
+	_clear_float_texts();unit._hp_flash=0.0
 	unit.receive_hit(25,"bullet")
+	var stacked_absorbed:=40.0-View.amount(unit)
+	var stacked_labels:=_float_texts()
 	check(unit.hp==10000 and View.amount(unit)<40 and View.amount(unit)>0,"multiple shields absorb without double charging HP")
+	check(unit._hp_flash==0.0 and stacked_labels.size()==1 and stacked_labels[0].text==Unit.TankHero.Shield.hit_caption(stacked_absorbed,0.0,"ally") and stacked_labels[0].color==Unit.TankHero.Shield.COLOR,"stacked shields report combined absorption once without health flash",stacked_labels.map(func(n):return n.text))
 	var ordinary=battle.spawn_unit("TTNK","ally",Vector2(1300,1000))
 	check(View.amount(ordinary)==0 and not View.summary(ordinary).visible,"ordinary Tesla tank has no invented hero shield")
+	await finish()
+
+func enemy_and_convoy_feedback() -> void:
+	start(MatchRules.EXTENDED)
+	var scout=battle.spawn_unit("MTNK","ally",Vector2(1000,1000));scout.max_hp=10000;scout.hp=10000
+	var enemy=battle.spawn_unit("MTNK","enemy",Vector2(1060,1000));enemy.max_hp=10000;enemy.hp=10000
+	seed_shield(enemy,["MTNK","progression_v2","module_shield"])
+	if battle.fog != null: battle.fog.rebuild()
+	check(battle.actor_visible_to("ally",enemy),"enemy test unit is visible to ally for shield feedback check")
+	_clear_float_texts();enemy._hp_flash=0.0
+	enemy.receive_hit(5,"bullet")
+	var enemy_block:=_float_texts()
+	check(enemy.hp==10000 and enemy._hp_flash==0.0 and enemy_block.size()==1 and enemy_block[0].text=="护盾受击" and enemy_block[0].color==Unit.TankHero.Shield.COLOR,"enemy unit shield absorption reports 护盾受击 without flashing health",enemy_block.map(func(n):return n.text))
+	_clear_float_texts();enemy._hp_flash=0.0
+	enemy.receive_hit(100,"bullet")
+	var enemy_overflow:=_float_texts()
+	var enemy_hp_loss: float = 10000.0 - float(enemy.hp)
+	check(enemy_hp_loss>0 and enemy._hp_flash==1.0 and enemy_overflow.size()==1 and enemy_overflow[0].text=="护盾受击 · 生命 -"+HpBar.shield_number(enemy_hp_loss),"enemy unit shield overflow reports 护盾受击 plus health loss and flashes health",enemy_overflow.map(func(n):return n.text))
+	scout.special.convoy_rescue_shield=20.0
+	scout.add_buff("convoy_rescue",6.0,1.0,"紧急拖救")
+	_clear_float_texts();scout._hp_flash=0.0
+	scout.receive_hit(5,"bullet")
+	var rescue_rem:float=float(scout.special.convoy_rescue_shield)
+	var rescue_labels:=_float_texts()
+	check(scout.hp==10000 and rescue_rem<20.0 and rescue_rem>0.0 and scout._hp_flash==0.0 and rescue_labels.size()==1 and rescue_labels[0].text==Unit.TankHero.Shield.hit_caption(20.0-rescue_rem,0.0,"ally") and rescue_labels[0].color==Unit.TankHero.Shield.COLOR,"convoy rescue shield fully absorbed hit reports shield caption without health flash",rescue_labels.map(func(n):return n.text))
+	_clear_float_texts();scout._hp_flash=0.0
+	scout.receive_hit(100,"bullet")
+	var rescue_overflow:=_float_texts()
+	check(float(scout.special.convoy_rescue_shield)<=0.0 and scout.hp<10000 and scout._hp_flash==1.0 and rescue_overflow.size()==1 and rescue_overflow[0].text==Unit.TankHero.Shield.hit_caption(rescue_rem,10000.0-scout.hp,"ally"),"convoy rescue shield overflow reports shield plus health loss and flashes health",rescue_overflow.map(func(n):return n.text))
 	await finish()
 

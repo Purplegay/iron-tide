@@ -1,0 +1,5334 @@
+{
+ "id": "yr_sov02smd",
+ "sha256": "139a7f17a17cefc20d12c21e9221d94ff6e1e8894ac09ab716fc9f6975d5a665",
+ "structures": [
+  [
+   "1036219",
+   "Einstein House",
+   "CAMISC02",
+   256,
+   28.5,
+   88.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036220",
+   "Einstein House",
+   "CAMISC01",
+   256,
+   28.5,
+   87.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036221",
+   "Einstein House",
+   "CAFARM02",
+   256,
+   26.5,
+   85.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036222",
+   "Einstein House",
+   "CAFARM02",
+   256,
+   27.5,
+   86.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036223",
+   "Einstein House",
+   "CAMISC03",
+   256,
+   25.5,
+   85.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036224",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   130.5,
+   129.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036225",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   131.5,
+   129.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036226",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   131.5,
+   133.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036227",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   124.5,
+   137.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036228",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   121.5,
+   131.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036229",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   122.5,
+   134.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036230",
+   "Civilian House",
+   "CAPARS07",
+   256,
+   20.5,
+   92.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036231",
+   "Einstein House",
+   "CAGEFGL",
+   256,
+   25.5,
+   93.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036234",
+   "Civilian House",
+   "GAREFN",
+   64,
+   70.5,
+   167.5,
+   0,
+   "06B7570C",
+   false,
+   true,
+   false
+  ],
+  [
+   "1036240",
+   "Civilian House",
+   "CAMISC03",
+   256,
+   71.5,
+   167.5,
+   0,
+   "None",
+   false,
+   false,
+   false
+  ],
+  [
+   "1036241",
+   "Civilian House",
+   "CAMISC05",
+   256,
+   76.5,
+   166.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036242",
+   "Civilian House",
+   "CAMISC05",
+   256,
+   76.5,
+   167.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036243",
+   "Civilian House",
+   "CAMISC05",
+   256,
+   76.5,
+   168.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036244",
+   "Civilian House",
+   "CAMSC11",
+   256,
+   75.5,
+   168.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036245",
+   "Civilian House",
+   "CAMSC11",
+   256,
+   75.5,
+   169.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036246",
+   "Civilian House",
+   "CAARMY01",
+   256,
+   75.5,
+   170.5,
+   0,
+   "None",
+   false,
+   false,
+   false
+  ],
+  [
+   "1036247",
+   "Civilian House",
+   "CAARMY03",
+   256,
+   71.5,
+   172.5,
+   0,
+   "None",
+   false,
+   false,
+   false
+  ],
+  [
+   "1036248",
+   "Civilian House",
+   "CAARMY04",
+   256,
+   71.5,
+   165.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036249",
+   "Civilian House",
+   "CAFRMB",
+   256,
+   76.5,
+   165.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036250",
+   "Civilian House",
+   "CAFRMB",
+   256,
+   70.5,
+   166.5,
+   0,
+   "None",
+   false,
+   false,
+   false
+  ],
+  [
+   "1036251",
+   "Einstein House",
+   "GAPILL",
+   256,
+   26.5,
+   95.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036252",
+   "Einstein House",
+   "GAPILL",
+   256,
+   21.5,
+   95.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036253",
+   "Einstein House",
+   "CALAB",
+   256,
+   25.5,
+   88.5,
+   0,
+   "0439B62C",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036254",
+   "BadGuy1 House",
+   "NASAM",
+   256,
+   75.5,
+   98.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036255",
+   "BadGuy1 House",
+   "NASAM",
+   256,
+   75.5,
+   108.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036256",
+   "BadGuy3 House",
+   "GACNST",
+   256,
+   39.5,
+   48.5,
+   0,
+   "08D2ACAC",
+   false,
+   true,
+   false
+  ],
+  [
+   "1036259",
+   "Temp House",
+   "GAPOWR",
+   256,
+   39.5,
+   46.5,
+   0,
+   "06B0CBFC",
+   false,
+   true,
+   false
+  ],
+  [
+   "1036262",
+   "Temp House",
+   "GAPOWR",
+   256,
+   41.5,
+   46.5,
+   0,
+   "06B0CBFC",
+   false,
+   true,
+   false
+  ],
+  [
+   "1036265",
+   "Temp House",
+   "GAPOWR",
+   256,
+   41.5,
+   48.5,
+   0,
+   "06B0CBFC",
+   false,
+   true,
+   false
+  ],
+  [
+   "1036268",
+   "Temp House",
+   "GAPOWR",
+   256,
+   35.5,
+   50.5,
+   0,
+   "06B0CBFC",
+   false,
+   true,
+   false
+  ],
+  [
+   "1036271",
+   "Temp House",
+   "GAPOWR",
+   256,
+   35.5,
+   52.5,
+   0,
+   "06B0CBFC",
+   false,
+   true,
+   false
+  ],
+  [
+   "1036274",
+   "Temp House",
+   "GAPOWR",
+   256,
+   37.5,
+   52.5,
+   0,
+   "06B0CBFC",
+   false,
+   true,
+   false
+  ],
+  [
+   "1036277",
+   "German3 House",
+   "GAPILL",
+   256,
+   124.5,
+   139.5,
+   64,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036278",
+   "German3 House",
+   "GAPILL",
+   256,
+   130.5,
+   139.5,
+   64,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036279",
+   "German2 House",
+   "GAPILL",
+   256,
+   162.5,
+   102.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036280",
+   "German2 House",
+   "GAPILL",
+   256,
+   162.5,
+   97.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036281",
+   "German1 House",
+   "GAPILL",
+   256,
+   146.5,
+   71.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036282",
+   "German1 House",
+   "GAPILL",
+   256,
+   146.5,
+   67.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036283",
+   "German1 House",
+   "GAPILE",
+   256,
+   142.5,
+   65.5,
+   0,
+   "078C6E7C",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036286",
+   "German3 House",
+   "GAPILE",
+   256,
+   125.5,
+   132.5,
+   0,
+   "078C681C",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036289",
+   "German2 House",
+   "GAPILE",
+   256,
+   157.5,
+   95.5,
+   0,
+   "078C6B4C",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036292",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   145.5,
+   65.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036293",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   144.5,
+   75.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036294",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   139.5,
+   75.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036295",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   137.5,
+   71.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036296",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   137.5,
+   63.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036297",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   141.5,
+   63.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036298",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   142.5,
+   64.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036299",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   144.5,
+   66.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036300",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   144.5,
+   67.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036301",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   145.5,
+   73.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036302",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   144.5,
+   72.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036303",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   138.5,
+   75.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036304",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   141.5,
+   75.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036305",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   142.5,
+   75.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036306",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   137.5,
+   65.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036307",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   143.5,
+   63.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036308",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   137.5,
+   75.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036309",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   137.5,
+   64.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036310",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   138.5,
+   63.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036311",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   142.5,
+   63.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036312",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   142.5,
+   74.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036313",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   141.5,
+   74.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036314",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   142.5,
+   73.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036315",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   139.5,
+   63.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036316",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   155.5,
+   94.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036317",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   154.5,
+   102.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036318",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   154.5,
+   94.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036319",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   154.5,
+   95.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036320",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   161.5,
+   94.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036321",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   160.5,
+   103.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036322",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   161.5,
+   104.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036323",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   155.5,
+   101.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036324",
+   "Einstein House",
+   "CAMISC02",
+   256,
+   28.5,
+   88.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036325",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   160.5,
+   104.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036326",
+   "Einstein House",
+   "CAMISC01",
+   256,
+   28.5,
+   87.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036327",
+   "Einstein House",
+   "CAFARM02",
+   256,
+   26.5,
+   85.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036328",
+   "Einstein House",
+   "CAFARM02",
+   256,
+   27.5,
+   86.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036329",
+   "Einstein House",
+   "CAMISC03",
+   256,
+   25.5,
+   85.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036330",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   124.5,
+   129.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036331",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   122.5,
+   129.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036332",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   121.5,
+   129.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036333",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   130.5,
+   137.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036334",
+   "Civilian House",
+   "AMMOCRAT",
+   256,
+   131.5,
+   135.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036335",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   123.5,
+   129.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036336",
+   "Civilian House",
+   "CAEUR1",
+   256,
+   70.5,
+   42.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036337",
+   "Civilian House",
+   "CAEUR1",
+   256,
+   73.5,
+   35.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036338",
+   "Civilian House",
+   "CAEUR2",
+   256,
+   76.5,
+   36.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036339",
+   "Civilian House",
+   "CAEUR2",
+   256,
+   72.5,
+   44.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036340",
+   "Civilian House",
+   "CAEUR2",
+   256,
+   58.5,
+   46.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036341",
+   "Civilian House",
+   "CAEUR2",
+   256,
+   66.5,
+   32.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036342",
+   "Civilian House",
+   "CAEUR1",
+   256,
+   67.5,
+   28.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036343",
+   "Civilian House",
+   "CAEUR2",
+   256,
+   51.5,
+   50.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036344",
+   "Civilian House",
+   "CAGEFGL",
+   256,
+   141.5,
+   64.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036347",
+   "Temp House",
+   "CAOUTP",
+   256,
+   48.5,
+   59.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036352",
+   "Civilian House",
+   "CAGEFGL",
+   256,
+   122.5,
+   130.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036355",
+   "Einstein House",
+   "GAPOWR",
+   256,
+   22.5,
+   92.5,
+   0,
+   "0A0C3CAC",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036358",
+   "Einstein House",
+   "GAPOWR",
+   256,
+   22.5,
+   85.5,
+   0,
+   "0A0C3CAC",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036361",
+   "Einstein House",
+   "GACSPH",
+   256,
+   21.5,
+   87.5,
+   0,
+   "0A0C3CAC",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036363",
+   "Civilian House",
+   "CAFARM01",
+   256,
+   27.5,
+   91.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036364",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   131.5,
+   137.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036365",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   123.5,
+   137.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036366",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   131.5,
+   136.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036367",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   130.5,
+   136.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036368",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   131.5,
+   132.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036369",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   130.5,
+   130.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036370",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   121.5,
+   130.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036371",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   124.5,
+   130.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036372",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   160.5,
+   98.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036373",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   156.5,
+   104.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036374",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   154.5,
+   104.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036375",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   157.5,
+   104.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036376",
+   "Civilian House",
+   "CAMISC02",
+   256,
+   161.5,
+   95.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036377",
+   "Civilian House",
+   "CAEUR04",
+   256,
+   83.5,
+   41.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036378",
+   "Civilian House",
+   "CAEUR1",
+   256,
+   65.5,
+   38.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036379",
+   "Civilian House",
+   "CAEUR1",
+   256,
+   45.5,
+   49.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036380",
+   "Civilian House",
+   "CAEUR04",
+   256,
+   74.5,
+   39.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036381",
+   "Civilian House",
+   "CAMISC01",
+   256,
+   126.5,
+   132.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ],
+  [
+   "1036382",
+   "BadGuy1 House",
+   "GACNST",
+   256,
+   74.5,
+   102.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036385",
+   "BadGuy1 House",
+   "GAPOWR",
+   256,
+   77.5,
+   96.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036388",
+   "BadGuy1 House",
+   "GAPOWR",
+   256,
+   77.5,
+   109.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036391",
+   "BadGuy1 House",
+   "GAPILE",
+   256,
+   72.5,
+   108.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036394",
+   "BadGuy1 House",
+   "GAWEAP",
+   256,
+   71.5,
+   96.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036399",
+   "BadGuy1 House",
+   "GAAIRC",
+   256,
+   67.5,
+   96.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036406",
+   "BadGuy1 House",
+   "GAPILL",
+   256,
+   64.5,
+   105.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036407",
+   "BadGuy1 House",
+   "GAPILL",
+   256,
+   64.5,
+   101.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036408",
+   "BadGuy1 House",
+   "GAPILL",
+   256,
+   79.5,
+   106.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036409",
+   "BadGuy1 House",
+   "GAPILL",
+   256,
+   79.5,
+   100.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036410",
+   "BadGuy1 House",
+   "GAPOWR",
+   256,
+   75.5,
+   109.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036413",
+   "BadGuy1 House",
+   "GAPOWR",
+   256,
+   75.5,
+   96.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036416",
+   "BadGuy1 House",
+   "ATESLA",
+   256,
+   77.5,
+   106.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036419",
+   "BadGuy1 House",
+   "ATESLA",
+   256,
+   77.5,
+   100.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036422",
+   "BadGuy1 House",
+   "ATESLA",
+   256,
+   75.5,
+   103.5,
+   0,
+   "None",
+   true,
+   true,
+   false
+  ],
+  [
+   "1036425",
+   "Civilian House",
+   "CAARMY03",
+   256,
+   75.5,
+   165.5,
+   0,
+   "None",
+   true,
+   false,
+   false
+  ]
+ ],
+ "units": [
+  [
+   "0",
+   "Civilian House",
+   "CONA",
+   256,
+   75.5,
+   167.5,
+   128,
+   "Sleep",
+   "None",
+   true
+  ],
+  [
+   "1",
+   "Civilian House",
+   "EUROC",
+   256,
+   67.5,
+   27.5,
+   0,
+   "Sleep",
+   "None",
+   true
+  ],
+  [
+   "2",
+   "BadGuy1 House",
+   "MGTK",
+   256,
+   89.5,
+   86.5,
+   0,
+   "Area Guard",
+   "None",
+   true
+  ],
+  [
+   "3",
+   "BadGuy1 House",
+   "MGTK",
+   256,
+   90.5,
+   73.5,
+   224,
+   "Area Guard",
+   "None",
+   true
+  ],
+  [
+   "4",
+   "BadGuy1 House",
+   "MGTK",
+   256,
+   88.5,
+   107.5,
+   32,
+   "Area Guard",
+   "None",
+   true
+  ],
+  [
+   "5",
+   "BadGuy1 House",
+   "MGTK",
+   256,
+   82.5,
+   121.5,
+   32,
+   "Area Guard",
+   "None",
+   true
+  ],
+  [
+   "6",
+   "BadGuy1 House",
+   "MGTK",
+   256,
+   50.5,
+   118.5,
+   96,
+   "Area Guard",
+   "None",
+   true
+  ],
+  [
+   "7",
+   "BadGuy1 House",
+   "MGTK",
+   256,
+   55.5,
+   95.5,
+   160,
+   "Area Guard",
+   "None",
+   true
+  ],
+  [
+   "8",
+   "Einstein House",
+   "MGTK",
+   256,
+   30.5,
+   105.5,
+   32,
+   "Area Guard",
+   "None",
+   true
+  ],
+  [
+   "9",
+   "Einstein House",
+   "MGTK",
+   256,
+   30.5,
+   103.5,
+   0,
+   "Area Guard",
+   "None",
+   true
+  ],
+  [
+   "10",
+   "German3 House",
+   "TNKD",
+   256,
+   130.5,
+   132.5,
+   128,
+   "Guard",
+   "None",
+   true
+  ],
+  [
+   "11",
+   "German3 House",
+   "TNKD",
+   256,
+   130.5,
+   133.5,
+   128,
+   "Guard",
+   "None",
+   true
+  ],
+  [
+   "12",
+   "German3 House",
+   "TNKD",
+   256,
+   130.5,
+   134.5,
+   128,
+   "Guard",
+   "None",
+   true
+  ],
+  [
+   "13",
+   "BadGuy2 House",
+   "AMCV",
+   256,
+   68.5,
+   104.5,
+   160,
+   "Guard",
+   "0C2AF46C",
+   true
+  ],
+  [
+   "14",
+   "BadGuy1 House",
+   "MTNK",
+   256,
+   79.5,
+   107.5,
+   0,
+   "Guard",
+   "None",
+   true
+  ],
+  [
+   "15",
+   "BadGuy1 House",
+   "MTNK",
+   256,
+   79.5,
+   99.5,
+   0,
+   "Guard",
+   "None",
+   true
+  ],
+  [
+   "16",
+   "BadGuy1 House",
+   "MTNK",
+   256,
+   78.5,
+   94.5,
+   0,
+   "Guard",
+   "None",
+   true
+  ],
+  [
+   "17",
+   "BadGuy1 House",
+   "MTNK",
+   256,
+   78.5,
+   112.5,
+   0,
+   "Guard",
+   "None",
+   true
+  ],
+  [
+   "18",
+   "Civilian House",
+   "SUVB",
+   256,
+   81.5,
+   40.5,
+   128,
+   "Sleep",
+   "None",
+   true
+  ],
+  [
+   "19",
+   "Civilian House",
+   "SUVW",
+   256,
+   70.5,
+   39.5,
+   128,
+   "Sleep",
+   "None",
+   true
+  ],
+  [
+   "20",
+   "Civilian House",
+   "SUVB",
+   256,
+   79.5,
+   41.5,
+   128,
+   "Sleep",
+   "None",
+   true
+  ],
+  [
+   "21",
+   "Civilian House",
+   "STANG",
+   256,
+   74.5,
+   43.5,
+   0,
+   "Sleep",
+   "None",
+   true
+  ],
+  [
+   "22",
+   "Civilian House",
+   "EUROC",
+   256,
+   59.5,
+   46.5,
+   64,
+   "Sleep",
+   "None",
+   true
+  ],
+  [
+   "23",
+   "BadGuy2 House",
+   "MTNK",
+   256,
+   20.5,
+   109.5,
+   32,
+   "Area Guard",
+   "None",
+   true
+  ],
+  [
+   "24",
+   "BadGuy2 House",
+   "MTNK",
+   256,
+   22.5,
+   107.5,
+   32,
+   "Area Guard",
+   "None",
+   true
+  ],
+  [
+   "25",
+   "BadGuy2 House",
+   "MTNK",
+   256,
+   18.5,
+   111.5,
+   32,
+   "Area Guard",
+   "None",
+   true
+  ],
+  [
+   "26",
+   "BadGuy2 House",
+   "SREF",
+   256,
+   20.5,
+   105.5,
+   32,
+   "Area Guard",
+   "None",
+   true
+  ],
+  [
+   "27",
+   "BadGuy2 House",
+   "SREF",
+   256,
+   18.5,
+   107.5,
+   32,
+   "Area Guard",
+   "None",
+   true
+  ],
+  [
+   "28",
+   "BadGuy1 House",
+   "MGTK",
+   256,
+   115.5,
+   103.5,
+   0,
+   "Area Guard",
+   "07831C2C",
+   true
+  ],
+  [
+   "29",
+   "BadGuy1 House",
+   "MGTK",
+   256,
+   116.5,
+   99.5,
+   0,
+   "Area Guard",
+   "07831C2C",
+   true
+  ],
+  [
+   "30",
+   "BadGuy1 House",
+   "BFRT",
+   256,
+   117.5,
+   100.5,
+   0,
+   "Guard",
+   "07831C2C",
+   true
+  ],
+  [
+   "31",
+   "BadGuy1 House",
+   "BFRT",
+   256,
+   117.5,
+   102.5,
+   0,
+   "Guard",
+   "07831C2C",
+   true
+  ]
+ ],
+ "infantry": [
+  [
+   "0",
+   "German1 House",
+   "E1",
+   256,
+   146.5,
+   68.5,
+   0,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "1",
+   "German1 House",
+   "E1",
+   256,
+   146.5,
+   70.5,
+   0,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "2",
+   "German1 House",
+   "E1",
+   256,
+   135.5,
+   67.5,
+   128,
+   "Guard",
+   "None",
+   true,
+   4
+  ],
+  [
+   "3",
+   "German1 House",
+   "E1",
+   256,
+   135.5,
+   71.5,
+   128,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "4",
+   "German1 House",
+   "CTECH",
+   256,
+   139.5,
+   65.5,
+   0,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "5",
+   "German1 House",
+   "CTECH",
+   256,
+   141.5,
+   72.5,
+   0,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "6",
+   "German2 House",
+   "E1",
+   256,
+   153.5,
+   99.5,
+   128,
+   "Guard",
+   "None",
+   true,
+   2
+  ],
+  [
+   "7",
+   "German2 House",
+   "E1",
+   256,
+   162.5,
+   101.5,
+   0,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "8",
+   "German2 House",
+   "E1",
+   256,
+   153.5,
+   100.5,
+   128,
+   "Guard",
+   "None",
+   true,
+   2
+  ],
+  [
+   "9",
+   "German2 House",
+   "E1",
+   256,
+   162.5,
+   98.5,
+   0,
+   "Guard",
+   "None",
+   true,
+   4
+  ],
+  [
+   "10",
+   "German2 House",
+   "CTECH",
+   256,
+   156.5,
+   102.5,
+   96,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "11",
+   "German2 House",
+   "CTECH",
+   256,
+   158.5,
+   97.5,
+   192,
+   "Guard",
+   "None",
+   true,
+   2
+  ],
+  [
+   "12",
+   "German3 House",
+   "E1",
+   256,
+   122.5,
+   137.5,
+   128,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "13",
+   "German3 House",
+   "E1",
+   256,
+   128.5,
+   130.5,
+   192,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "14",
+   "German3 House",
+   "E1",
+   256,
+   126.5,
+   139.5,
+   64,
+   "Guard",
+   "None",
+   true,
+   2
+  ],
+  [
+   "15",
+   "German3 House",
+   "E1",
+   256,
+   128.5,
+   139.5,
+   64,
+   "Guard",
+   "None",
+   true,
+   4
+  ],
+  [
+   "16",
+   "German3 House",
+   "CTECH",
+   256,
+   122.5,
+   132.5,
+   0,
+   "Guard",
+   "None",
+   true,
+   4
+  ],
+  [
+   "17",
+   "German3 House",
+   "CTECH",
+   256,
+   129.5,
+   131.5,
+   64,
+   "Guard",
+   "None",
+   true,
+   2
+  ],
+  [
+   "18",
+   "BadGuy1 House",
+   "E1",
+   256,
+   77.5,
+   102.5,
+   224,
+   "Guard",
+   "None",
+   true,
+   4
+  ],
+  [
+   "19",
+   "BadGuy1 House",
+   "E1",
+   256,
+   78.5,
+   102.5,
+   160,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "20",
+   "BadGuy1 House",
+   "E1",
+   256,
+   78.5,
+   102.5,
+   160,
+   "Guard",
+   "None",
+   true,
+   4
+  ],
+  [
+   "21",
+   "BadGuy1 House",
+   "E1",
+   256,
+   77.5,
+   102.5,
+   160,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "22",
+   "BadGuy1 House",
+   "E1",
+   256,
+   78.5,
+   104.5,
+   160,
+   "Guard",
+   "None",
+   true,
+   4
+  ],
+  [
+   "23",
+   "BadGuy1 House",
+   "E1",
+   256,
+   77.5,
+   104.5,
+   192,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "24",
+   "BadGuy1 House",
+   "E1",
+   256,
+   77.5,
+   104.5,
+   160,
+   "Guard",
+   "None",
+   true,
+   4
+  ],
+  [
+   "25",
+   "BadGuy1 House",
+   "E1",
+   256,
+   78.5,
+   104.5,
+   160,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "26",
+   "BadGuy1 House",
+   "E1",
+   256,
+   59.5,
+   104.5,
+   160,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "27",
+   "BadGuy1 House",
+   "E1",
+   256,
+   59.5,
+   103.5,
+   160,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "28",
+   "BadGuy1 House",
+   "E1",
+   256,
+   59.5,
+   103.5,
+   160,
+   "Guard",
+   "None",
+   true,
+   2
+  ],
+  [
+   "29",
+   "BadGuy1 House",
+   "E1",
+   256,
+   58.5,
+   103.5,
+   96,
+   "Guard",
+   "None",
+   true,
+   2
+  ],
+  [
+   "30",
+   "BadGuy1 House",
+   "ENGINEER",
+   256,
+   73.5,
+   100.5,
+   160,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "31",
+   "BadGuy1 House",
+   "ENGINEER",
+   256,
+   71.5,
+   107.5,
+   160,
+   "Guard",
+   "None",
+   true,
+   3
+  ],
+  [
+   "32",
+   "Temp House",
+   "POLARB",
+   256,
+   87.5,
+   7.5,
+   32,
+   "Sticky",
+   "None",
+   true,
+   4
+  ],
+  [
+   "33",
+   "BadGuy2 House",
+   "E1",
+   256,
+   11.5,
+   112.5,
+   32,
+   "Guard",
+   "None",
+   false,
+   3
+  ],
+  [
+   "34",
+   "BadGuy2 House",
+   "E1",
+   256,
+   11.5,
+   111.5,
+   32,
+   "Guard",
+   "None",
+   false,
+   2
+  ],
+  [
+   "35",
+   "BadGuy2 House",
+   "E1",
+   256,
+   12.5,
+   111.5,
+   32,
+   "Guard",
+   "None",
+   false,
+   3
+  ],
+  [
+   "36",
+   "BadGuy2 House",
+   "GGI",
+   256,
+   11.5,
+   111.5,
+   32,
+   "Guard",
+   "None",
+   false,
+   3
+  ],
+  [
+   "37",
+   "BadGuy2 House",
+   "GGI",
+   256,
+   11.5,
+   110.5,
+   32,
+   "Guard",
+   "None",
+   false,
+   2
+  ],
+  [
+   "38",
+   "BadGuy2 House",
+   "GGI",
+   256,
+   10.5,
+   111.5,
+   32,
+   "Guard",
+   "None",
+   false,
+   2
+  ],
+  [
+   "39",
+   "BadGuy1 House",
+   "E1",
+   256,
+   119.5,
+   100.5,
+   0,
+   "Guard",
+   "07831C2C",
+   true,
+   4
+  ],
+  [
+   "40",
+   "BadGuy1 House",
+   "E1",
+   256,
+   119.5,
+   102.5,
+   0,
+   "Guard",
+   "07831C2C",
+   true,
+   3
+  ]
+ ],
+ "wall_overlays": [
+  [
+   163,
+   96,
+   "GASAND",
+   4
+  ],
+  [
+   163,
+   103,
+   "GASAND",
+   4
+  ],
+  [
+   162,
+   93,
+   "GASAND",
+   6
+  ],
+  [
+   162,
+   94,
+   "GASAND",
+   10
+  ],
+  [
+   162,
+   95,
+   "GASAND",
+   10
+  ],
+  [
+   162,
+   96,
+   "GASAND",
+   13
+  ],
+  [
+   162,
+   103,
+   "GASAND",
+   7
+  ],
+  [
+   162,
+   104,
+   "GASAND",
+   10
+  ],
+  [
+   162,
+   105,
+   "GASAND",
+   12
+  ],
+  [
+   161,
+   93,
+   "GASAND",
+   5
+  ],
+  [
+   161,
+   96,
+   "GASAND",
+   3
+  ],
+  [
+   161,
+   97,
+   "GASAND",
+   10
+  ],
+  [
+   161,
+   98,
+   "GASAND",
+   8
+  ],
+  [
+   161,
+   101,
+   "GASAND",
+   2
+  ],
+  [
+   161,
+   102,
+   "GASAND",
+   10
+  ],
+  [
+   161,
+   103,
+   "GASAND",
+   9
+  ],
+  [
+   161,
+   105,
+   "GASAND",
+   5
+  ],
+  [
+   160,
+   93,
+   "GASAND",
+   5
+  ],
+  [
+   160,
+   105,
+   "GASAND",
+   5
+  ],
+  [
+   159,
+   93,
+   "GASAND",
+   5
+  ],
+  [
+   159,
+   105,
+   "GASAND",
+   5
+  ],
+  [
+   158,
+   93,
+   "GASAND",
+   5
+  ],
+  [
+   158,
+   105,
+   "GASAND",
+   5
+  ],
+  [
+   157,
+   93,
+   "GASAND",
+   5
+  ],
+  [
+   157,
+   105,
+   "GASAND",
+   5
+  ],
+  [
+   156,
+   93,
+   "GASAND",
+   5
+  ],
+  [
+   156,
+   105,
+   "GASAND",
+   5
+  ],
+  [
+   155,
+   93,
+   "GASAND",
+   5
+  ],
+  [
+   155,
+   105,
+   "GASAND",
+   5
+  ],
+  [
+   154,
+   93,
+   "GASAND",
+   5
+  ],
+  [
+   154,
+   98,
+   "GASAND",
+   4
+  ],
+  [
+   154,
+   101,
+   "GASAND",
+   4
+  ],
+  [
+   154,
+   105,
+   "GASAND",
+   5
+  ],
+  [
+   153,
+   93,
+   "GASAND",
+   3
+  ],
+  [
+   153,
+   94,
+   "GASAND",
+   10
+  ],
+  [
+   153,
+   95,
+   "GASAND",
+   10
+  ],
+  [
+   153,
+   96,
+   "GASAND",
+   10
+  ],
+  [
+   153,
+   97,
+   "GASAND",
+   10
+  ],
+  [
+   153,
+   98,
+   "GASAND",
+   13
+  ],
+  [
+   153,
+   101,
+   "GASAND",
+   7
+  ],
+  [
+   153,
+   102,
+   "GASAND",
+   10
+  ],
+  [
+   153,
+   103,
+   "GASAND",
+   10
+  ],
+  [
+   153,
+   104,
+   "GASAND",
+   10
+  ],
+  [
+   153,
+   105,
+   "GASAND",
+   9
+  ],
+  [
+   152,
+   98,
+   "GASAND",
+   1
+  ],
+  [
+   152,
+   101,
+   "GASAND",
+   1
+  ],
+  [
+   147,
+   66,
+   "GASAND",
+   4
+  ],
+  [
+   147,
+   72,
+   "GASAND",
+   4
+  ],
+  [
+   146,
+   64,
+   "GASAND",
+   6
+  ],
+  [
+   146,
+   65,
+   "GASAND",
+   10
+  ],
+  [
+   146,
+   66,
+   "GASAND",
+   13
+  ],
+  [
+   146,
+   72,
+   "GASAND",
+   7
+  ],
+  [
+   146,
+   73,
+   "GASAND",
+   10
+  ],
+  [
+   146,
+   74,
+   "GASAND",
+   12
+  ],
+  [
+   145,
+   62,
+   "GASAND",
+   6
+  ],
+  [
+   145,
+   63,
+   "GASAND",
+   10
+  ],
+  [
+   145,
+   64,
+   "GASAND",
+   9
+  ],
+  [
+   145,
+   66,
+   "GASAND",
+   3
+  ],
+  [
+   145,
+   67,
+   "GASAND",
+   8
+  ],
+  [
+   145,
+   71,
+   "GASAND",
+   2
+  ],
+  [
+   145,
+   72,
+   "GASAND",
+   9
+  ],
+  [
+   145,
+   74,
+   "GASAND",
+   3
+  ],
+  [
+   145,
+   75,
+   "GASAND",
+   10
+  ],
+  [
+   145,
+   76,
+   "GASAND",
+   12
+  ],
+  [
+   144,
+   62,
+   "GASAND",
+   5
+  ],
+  [
+   144,
+   76,
+   "GASAND",
+   5
+  ],
+  [
+   143,
+   62,
+   "GASAND",
+   5
+  ],
+  [
+   143,
+   76,
+   "GASAND",
+   5
+  ],
+  [
+   142,
+   62,
+   "GASAND",
+   5
+  ],
+  [
+   142,
+   76,
+   "GASAND",
+   5
+  ],
+  [
+   141,
+   62,
+   "GASAND",
+   5
+  ],
+  [
+   141,
+   76,
+   "GASAND",
+   5
+  ],
+  [
+   140,
+   62,
+   "GASAND",
+   5
+  ],
+  [
+   140,
+   76,
+   "GASAND",
+   5
+  ],
+  [
+   139,
+   62,
+   "GASAND",
+   5
+  ],
+  [
+   139,
+   76,
+   "GASAND",
+   5
+  ],
+  [
+   138,
+   62,
+   "GASAND",
+   5
+  ],
+  [
+   138,
+   76,
+   "GASAND",
+   5
+  ],
+  [
+   137,
+   62,
+   "GASAND",
+   5
+  ],
+  [
+   137,
+   76,
+   "GASAND",
+   5
+  ],
+  [
+   136,
+   62,
+   "GASAND",
+   3
+  ],
+  [
+   136,
+   63,
+   "GASAND",
+   10
+  ],
+  [
+   136,
+   64,
+   "GASAND",
+   10
+  ],
+  [
+   136,
+   65,
+   "GASAND",
+   10
+  ],
+  [
+   136,
+   66,
+   "GASAND",
+   14
+  ],
+  [
+   136,
+   67,
+   "GASAND",
+   8
+  ],
+  [
+   136,
+   71,
+   "GASAND",
+   2
+  ],
+  [
+   136,
+   72,
+   "GASAND",
+   14
+  ],
+  [
+   136,
+   73,
+   "GASAND",
+   10
+  ],
+  [
+   136,
+   74,
+   "GASAND",
+   10
+  ],
+  [
+   136,
+   75,
+   "GASAND",
+   10
+  ],
+  [
+   136,
+   76,
+   "GASAND",
+   9
+  ],
+  [
+   135,
+   66,
+   "GASAND",
+   1
+  ],
+  [
+   135,
+   72,
+   "GASAND",
+   1
+  ],
+  [
+   132,
+   128,
+   "GASAND",
+   6
+  ],
+  [
+   132,
+   129,
+   "GASAND",
+   10
+  ],
+  [
+   132,
+   130,
+   "GASAND",
+   10
+  ],
+  [
+   132,
+   131,
+   "GASAND",
+   10
+  ],
+  [
+   132,
+   132,
+   "GASAND",
+   10
+  ],
+  [
+   132,
+   133,
+   "GASAND",
+   10
+  ],
+  [
+   132,
+   134,
+   "GASAND",
+   10
+  ],
+  [
+   132,
+   135,
+   "GASAND",
+   10
+  ],
+  [
+   132,
+   136,
+   "GASAND",
+   10
+  ],
+  [
+   132,
+   137,
+   "GASAND",
+   10
+  ],
+  [
+   132,
+   138,
+   "GASAND",
+   12
+  ],
+  [
+   131,
+   128,
+   "GASAND",
+   5
+  ],
+  [
+   131,
+   138,
+   "GASAND",
+   5
+  ],
+  [
+   130,
+   128,
+   "GASAND",
+   5
+  ],
+  [
+   130,
+   138,
+   "GASAND",
+   5
+  ],
+  [
+   129,
+   127,
+   "GASAND",
+   2
+  ],
+  [
+   129,
+   128,
+   "GASAND",
+   11
+  ],
+  [
+   129,
+   129,
+   "GASAND",
+   8
+  ],
+  [
+   129,
+   138,
+   "GASAND",
+   3
+  ],
+  [
+   129,
+   139,
+   "GASAND",
+   10
+  ],
+  [
+   129,
+   140,
+   "GASAND",
+   10
+  ],
+  [
+   129,
+   141,
+   "GASAND",
+   8
+  ],
+  [
+   125,
+   127,
+   "GASAND",
+   2
+  ],
+  [
+   125,
+   128,
+   "GASAND",
+   14
+  ],
+  [
+   125,
+   129,
+   "GASAND",
+   8
+  ],
+  [
+   125,
+   138,
+   "GASAND",
+   6
+  ],
+  [
+   125,
+   139,
+   "GASAND",
+   10
+  ],
+  [
+   125,
+   140,
+   "GASAND",
+   10
+  ],
+  [
+   125,
+   141,
+   "GASAND",
+   8
+  ],
+  [
+   124,
+   128,
+   "GASAND",
+   5
+  ],
+  [
+   124,
+   138,
+   "GASAND",
+   5
+  ],
+  [
+   123,
+   128,
+   "GASAND",
+   5
+  ],
+  [
+   123,
+   138,
+   "GASAND",
+   5
+  ],
+  [
+   122,
+   128,
+   "GASAND",
+   5
+  ],
+  [
+   122,
+   138,
+   "GASAND",
+   5
+  ],
+  [
+   121,
+   128,
+   "GASAND",
+   5
+  ],
+  [
+   121,
+   134,
+   "GASAND",
+   4
+  ],
+  [
+   121,
+   138,
+   "GASAND",
+   5
+  ],
+  [
+   120,
+   128,
+   "GASAND",
+   3
+  ],
+  [
+   120,
+   129,
+   "GASAND",
+   10
+  ],
+  [
+   120,
+   130,
+   "GASAND",
+   10
+  ],
+  [
+   120,
+   131,
+   "GASAND",
+   10
+  ],
+  [
+   120,
+   132,
+   "GASAND",
+   10
+  ],
+  [
+   120,
+   133,
+   "GASAND",
+   10
+  ],
+  [
+   120,
+   134,
+   "GASAND",
+   13
+  ],
+  [
+   120,
+   138,
+   "GASAND",
+   5
+  ],
+  [
+   119,
+   134,
+   "GASAND",
+   1
+  ],
+  [
+   119,
+   138,
+   "GASAND",
+   1
+  ],
+  [
+   79,
+   101,
+   "GAWALL",
+   4
+  ],
+  [
+   79,
+   105,
+   "GAWALL",
+   4
+  ],
+  [
+   78,
+   95,
+   "GAWALL",
+   6
+  ],
+  [
+   78,
+   96,
+   "GAWALL",
+   10
+  ],
+  [
+   78,
+   97,
+   "GAWALL",
+   10
+  ],
+  [
+   78,
+   98,
+   "GAWALL",
+   10
+  ],
+  [
+   78,
+   99,
+   "GAWALL",
+   10
+  ],
+  [
+   78,
+   100,
+   "GAWALL",
+   10
+  ],
+  [
+   78,
+   101,
+   "GAWALL",
+   13
+  ],
+  [
+   78,
+   105,
+   "GAWALL",
+   7
+  ],
+  [
+   78,
+   106,
+   "GAWALL",
+   10
+  ],
+  [
+   78,
+   107,
+   "GAWALL",
+   10
+  ],
+  [
+   78,
+   108,
+   "GAWALL",
+   10
+  ],
+  [
+   78,
+   109,
+   "GAWALL",
+   10
+  ],
+  [
+   78,
+   110,
+   "GAWALL",
+   10
+  ],
+  [
+   78,
+   111,
+   "GAWALL",
+   12
+  ],
+  [
+   77,
+   95,
+   "GAWALL",
+   5
+  ],
+  [
+   77,
+   101,
+   "GAWALL",
+   1
+  ],
+  [
+   77,
+   105,
+   "GAWALL",
+   1
+  ],
+  [
+   77,
+   111,
+   "GAWALL",
+   5
+  ],
+  [
+   76,
+   95,
+   "GAWALL",
+   5
+  ],
+  [
+   76,
+   111,
+   "GAWALL",
+   5
+  ],
+  [
+   75,
+   95,
+   "GAWALL",
+   5
+  ],
+  [
+   75,
+   111,
+   "GAWALL",
+   5
+  ],
+  [
+   74,
+   95,
+   "GAWALL",
+   5
+  ],
+  [
+   74,
+   111,
+   "GAWALL",
+   5
+  ],
+  [
+   73,
+   95,
+   "GAWALL",
+   5
+  ],
+  [
+   73,
+   111,
+   "GAWALL",
+   5
+  ],
+  [
+   72,
+   95,
+   "GAWALL",
+   5
+  ],
+  [
+   72,
+   111,
+   "GAWALL",
+   5
+  ],
+  [
+   71,
+   95,
+   "GAWALL",
+   5
+  ],
+  [
+   71,
+   111,
+   "GAWALL",
+   5
+  ],
+  [
+   70,
+   95,
+   "GAWALL",
+   5
+  ],
+  [
+   70,
+   111,
+   "GAWALL",
+   5
+  ],
+  [
+   69,
+   95,
+   "GAWALL",
+   5
+  ],
+  [
+   69,
+   111,
+   "GAWALL",
+   5
+  ],
+  [
+   68,
+   95,
+   "GAWALL",
+   5
+  ],
+  [
+   68,
+   111,
+   "GAWALL",
+   5
+  ],
+  [
+   67,
+   95,
+   "GAWALL",
+   5
+  ],
+  [
+   67,
+   111,
+   "GAWALL",
+   5
+  ],
+  [
+   66,
+   95,
+   "GAWALL",
+   5
+  ],
+  [
+   66,
+   102,
+   "GAWALL",
+   4
+  ],
+  [
+   66,
+   104,
+   "GAWALL",
+   4
+  ],
+  [
+   66,
+   111,
+   "GAWALL",
+   5
+  ],
+  [
+   65,
+   95,
+   "GAWALL",
+   3
+  ],
+  [
+   65,
+   96,
+   "GAWALL",
+   10
+  ],
+  [
+   65,
+   97,
+   "GAWALL",
+   10
+  ],
+  [
+   65,
+   98,
+   "GAWALL",
+   10
+  ],
+  [
+   65,
+   99,
+   "GAWALL",
+   10
+  ],
+  [
+   65,
+   100,
+   "GAWALL",
+   10
+  ],
+  [
+   65,
+   101,
+   "GAWALL",
+   10
+  ],
+  [
+   65,
+   102,
+   "GAWALL",
+   13
+  ],
+  [
+   65,
+   104,
+   "GAWALL",
+   7
+  ],
+  [
+   65,
+   105,
+   "GAWALL",
+   10
+  ],
+  [
+   65,
+   106,
+   "GAWALL",
+   10
+  ],
+  [
+   65,
+   107,
+   "GAWALL",
+   10
+  ],
+  [
+   65,
+   108,
+   "GAWALL",
+   10
+  ],
+  [
+   65,
+   109,
+   "GAWALL",
+   10
+  ],
+  [
+   65,
+   110,
+   "GAWALL",
+   10
+  ],
+  [
+   65,
+   111,
+   "GAWALL",
+   9
+  ],
+  [
+   64,
+   102,
+   "GAWALL",
+   1
+  ],
+  [
+   64,
+   104,
+   "GAWALL",
+   1
+  ],
+  [
+   29,
+   86,
+   "GAWALL",
+   6
+  ],
+  [
+   29,
+   87,
+   "GAWALL",
+   10
+  ],
+  [
+   29,
+   88,
+   "GAWALL",
+   10
+  ],
+  [
+   29,
+   89,
+   "GAWALL",
+   10
+  ],
+  [
+   29,
+   90,
+   "GAWALL",
+   10
+  ],
+  [
+   29,
+   91,
+   "GAWALL",
+   10
+  ],
+  [
+   29,
+   92,
+   "GAWALL",
+   12
+  ],
+  [
+   28,
+   85,
+   "GAWALL",
+   6
+  ],
+  [
+   28,
+   86,
+   "GAWALL",
+   9
+  ],
+  [
+   28,
+   92,
+   "GAWALL",
+   3
+  ],
+  [
+   28,
+   93,
+   "GAWALL",
+   12
+  ],
+  [
+   27,
+   84,
+   "GAWALL",
+   6
+  ],
+  [
+   27,
+   85,
+   "GAWALL",
+   9
+  ],
+  [
+   27,
+   93,
+   "GAWALL",
+   3
+  ],
+  [
+   27,
+   94,
+   "GAWALL",
+   12
+  ],
+  [
+   26,
+   84,
+   "GAWALL",
+   5
+  ],
+  [
+   26,
+   94,
+   "GAWALL",
+   5
+  ],
+  [
+   25,
+   84,
+   "GAWALL",
+   1
+  ],
+  [
+   25,
+   94,
+   "GAWALL",
+   1
+  ],
+  [
+   22,
+   84,
+   "GAWALL",
+   4
+  ],
+  [
+   22,
+   94,
+   "GAWALL",
+   4
+  ],
+  [
+   21,
+   84,
+   "GAWALL",
+   5
+  ],
+  [
+   21,
+   94,
+   "GAWALL",
+   5
+  ],
+  [
+   20,
+   84,
+   "GAWALL",
+   3
+  ],
+  [
+   20,
+   85,
+   "GAWALL",
+   12
+  ],
+  [
+   20,
+   93,
+   "GAWALL",
+   6
+  ],
+  [
+   20,
+   94,
+   "GAWALL",
+   9
+  ],
+  [
+   19,
+   85,
+   "GAWALL",
+   3
+  ],
+  [
+   19,
+   86,
+   "GAWALL",
+   12
+  ],
+  [
+   19,
+   92,
+   "GAWALL",
+   6
+  ],
+  [
+   19,
+   93,
+   "GAWALL",
+   9
+  ],
+  [
+   18,
+   86,
+   "GAWALL",
+   3
+  ],
+  [
+   18,
+   87,
+   "GAWALL",
+   10
+  ],
+  [
+   18,
+   88,
+   "GAWALL",
+   10
+  ],
+  [
+   18,
+   89,
+   "GAWALL",
+   10
+  ],
+  [
+   18,
+   90,
+   "GAWALL",
+   10
+  ],
+  [
+   18,
+   91,
+   "GAWALL",
+   10
+  ],
+  [
+   18,
+   92,
+   "GAWALL",
+   9
+  ]
+ ],
+ "waypoints": {
+  "0": {
+   "id": 0,
+   "xy": [
+    111,
+    181
+   ],
+   "uv": [
+    17.5,
+    100.5
+   ],
+   "inside": true
+  },
+  "1": {
+   "id": 1,
+   "xy": [
+    80,
+    58
+   ],
+   "uv": [
+    140.5,
+    69.5
+   ],
+   "inside": true
+  },
+  "2": {
+   "id": 2,
+   "xy": [
+    110,
+    41
+   ],
+   "uv": [
+    157.5,
+    99.5
+   ],
+   "inside": true
+  },
+  "3": {
+   "id": 3,
+   "xy": [
+    145,
+    72
+   ],
+   "uv": [
+    126.5,
+    134.5
+   ],
+   "inside": true
+  },
+  "4": {
+   "id": 4,
+   "xy": [
+    114,
+    126
+   ],
+   "uv": [
+    72.5,
+    103.5
+   ],
+   "inside": true
+  },
+  "5": {
+   "id": 5,
+   "xy": [
+    100,
+    174
+   ],
+   "uv": [
+    24.5,
+    89.5
+   ],
+   "inside": true
+  },
+  "6": {
+   "id": 6,
+   "xy": [
+    110,
+    14
+   ],
+   "uv": [
+    184.5,
+    99.5
+   ],
+   "inside": false
+  },
+  "7": {
+   "id": 7,
+   "xy": [
+    80,
+    36
+   ],
+   "uv": [
+    162.5,
+    69.5
+   ],
+   "inside": true
+  },
+  "8": {
+   "id": 8,
+   "xy": [
+    167,
+    71
+   ],
+   "uv": [
+    127.5,
+    156.5
+   ],
+   "inside": false
+  },
+  "9": {
+   "id": 9,
+   "xy": [
+    79,
+    42
+   ],
+   "uv": [
+    156.5,
+    68.5
+   ],
+   "inside": true
+  },
+  "10": {
+   "id": 10,
+   "xy": [
+    82,
+    41
+   ],
+   "uv": [
+    157.5,
+    71.5
+   ],
+   "inside": true
+  },
+  "11": {
+   "id": 11,
+   "xy": [
+    108,
+    21
+   ],
+   "uv": [
+    177.5,
+    97.5
+   ],
+   "inside": true
+  },
+  "12": {
+   "id": 12,
+   "xy": [
+    112,
+    23
+   ],
+   "uv": [
+    175.5,
+    101.5
+   ],
+   "inside": true
+  },
+  "13": {
+   "id": 13,
+   "xy": [
+    164,
+    74
+   ],
+   "uv": [
+    124.5,
+    153.5
+   ],
+   "inside": true
+  },
+  "14": {
+   "id": 14,
+   "xy": [
+    161,
+    69
+   ],
+   "uv": [
+    129.5,
+    150.5
+   ],
+   "inside": true
+  },
+  "15": {
+   "id": 15,
+   "xy": [
+    112,
+    128
+   ],
+   "uv": [
+    70.5,
+    101.5
+   ],
+   "inside": true
+  },
+  "16": {
+   "id": 16,
+   "xy": [
+    118,
+    128
+   ],
+   "uv": [
+    70.5,
+    107.5
+   ],
+   "inside": true
+  },
+  "17": {
+   "id": 17,
+   "xy": [
+    112,
+    124
+   ],
+   "uv": [
+    74.5,
+    101.5
+   ],
+   "inside": true
+  },
+  "18": {
+   "id": 18,
+   "xy": [
+    118,
+    124
+   ],
+   "uv": [
+    74.5,
+    107.5
+   ],
+   "inside": true
+  },
+  "19": {
+   "id": 19,
+   "xy": [
+    102,
+    176
+   ],
+   "uv": [
+    22.5,
+    91.5
+   ],
+   "inside": true
+  },
+  "20": {
+   "id": 20,
+   "xy": [
+    71,
+    65
+   ],
+   "uv": [
+    133.5,
+    60.5
+   ],
+   "inside": true
+  },
+  "21": {
+   "id": 21,
+   "xy": [
+    71,
+    51
+   ],
+   "uv": [
+    147.5,
+    60.5
+   ],
+   "inside": true
+  },
+  "22": {
+   "id": 22,
+   "xy": [
+    89,
+    51
+   ],
+   "uv": [
+    147.5,
+    78.5
+   ],
+   "inside": true
+  },
+  "23": {
+   "id": 23,
+   "xy": [
+    89,
+    65
+   ],
+   "uv": [
+    133.5,
+    78.5
+   ],
+   "inside": true
+  },
+  "24": {
+   "id": 24,
+   "xy": [
+    102,
+    47
+   ],
+   "uv": [
+    151.5,
+    91.5
+   ],
+   "inside": true
+  },
+  "25": {
+   "id": 25,
+   "xy": [
+    102,
+    34
+   ],
+   "uv": [
+    164.5,
+    91.5
+   ],
+   "inside": true
+  },
+  "26": {
+   "id": 26,
+   "xy": [
+    118,
+    34
+   ],
+   "uv": [
+    164.5,
+    107.5
+   ],
+   "inside": true
+  },
+  "27": {
+   "id": 27,
+   "xy": [
+    118,
+    47
+   ],
+   "uv": [
+    151.5,
+    107.5
+   ],
+   "inside": true
+  },
+  "28": {
+   "id": 28,
+   "xy": [
+    137,
+    64
+   ],
+   "uv": [
+    134.5,
+    126.5
+   ],
+   "inside": true
+  },
+  "29": {
+   "id": 29,
+   "xy": [
+    151,
+    64
+   ],
+   "uv": [
+    134.5,
+    140.5
+   ],
+   "inside": true
+  },
+  "30": {
+   "id": 30,
+   "xy": [
+    151,
+    81
+   ],
+   "uv": [
+    117.5,
+    140.5
+   ],
+   "inside": true
+  },
+  "31": {
+   "id": 31,
+   "xy": [
+    137,
+    80
+   ],
+   "uv": [
+    118.5,
+    126.5
+   ],
+   "inside": true
+  },
+  "32": {
+   "id": 32,
+   "xy": [
+    78,
+    58
+   ],
+   "uv": [
+    140.5,
+    67.5
+   ],
+   "inside": true
+  },
+  "33": {
+   "id": 33,
+   "xy": [
+    108,
+    43
+   ],
+   "uv": [
+    155.5,
+    97.5
+   ],
+   "inside": true
+  },
+  "34": {
+   "id": 34,
+   "xy": [
+    145,
+    75
+   ],
+   "uv": [
+    123.5,
+    134.5
+   ],
+   "inside": true
+  },
+  "35": {
+   "id": 35,
+   "xy": [
+    126,
+    137
+   ],
+   "uv": [
+    61.5,
+    115.5
+   ],
+   "inside": true
+  },
+  "36": {
+   "id": 36,
+   "xy": [
+    102,
+    137
+   ],
+   "uv": [
+    61.5,
+    91.5
+   ],
+   "inside": true
+  },
+  "37": {
+   "id": 37,
+   "xy": [
+    102,
+    116
+   ],
+   "uv": [
+    82.5,
+    91.5
+   ],
+   "inside": true
+  },
+  "38": {
+   "id": 38,
+   "xy": [
+    126,
+    116
+   ],
+   "uv": [
+    82.5,
+    115.5
+   ],
+   "inside": true
+  },
+  "39": {
+   "id": 39,
+   "xy": [
+    92,
+    87
+   ],
+   "uv": [
+    111.5,
+    81.5
+   ],
+   "inside": true
+  },
+  "40": {
+   "id": 40,
+   "xy": [
+    112,
+    82
+   ],
+   "uv": [
+    116.5,
+    101.5
+   ],
+   "inside": true
+  },
+  "41": {
+   "id": 41,
+   "xy": [
+    92,
+    193
+   ],
+   "uv": [
+    5.5,
+    81.5
+   ],
+   "inside": false
+  },
+  "42": {
+   "id": 42,
+   "xy": [
+    115,
+    138
+   ],
+   "uv": [
+    60.5,
+    104.5
+   ],
+   "inside": true
+  },
+  "43": {
+   "id": 43,
+   "xy": [
+    147,
+    149
+   ],
+   "uv": [
+    49.5,
+    136.5
+   ],
+   "inside": true
+  },
+  "44": {
+   "id": 44,
+   "xy": [
+    115,
+    160
+   ],
+   "uv": [
+    38.5,
+    104.5
+   ],
+   "inside": true
+  },
+  "45": {
+   "id": 45,
+   "xy": [
+    80,
+    128
+   ],
+   "uv": [
+    70.5,
+    69.5
+   ],
+   "inside": true
+  },
+  "46": {
+   "id": 46,
+   "xy": [
+    95,
+    104
+   ],
+   "uv": [
+    94.5,
+    84.5
+   ],
+   "inside": true
+  },
+  "47": {
+   "id": 47,
+   "xy": [
+    80,
+    110
+   ],
+   "uv": [
+    88.5,
+    69.5
+   ],
+   "inside": true
+  },
+  "48": {
+   "id": 48,
+   "xy": [
+    134,
+    109
+   ],
+   "uv": [
+    89.5,
+    123.5
+   ],
+   "inside": true
+  },
+  "49": {
+   "id": 49,
+   "xy": [
+    147,
+    114
+   ],
+   "uv": [
+    84.5,
+    136.5
+   ],
+   "inside": true
+  },
+  "50": {
+   "id": 50,
+   "xy": [
+    147,
+    133
+   ],
+   "uv": [
+    65.5,
+    136.5
+   ],
+   "inside": true
+  },
+  "51": {
+   "id": 51,
+   "xy": [
+    126,
+    180
+   ],
+   "uv": [
+    18.5,
+    115.5
+   ],
+   "inside": false
+  },
+  "52": {
+   "id": 52,
+   "xy": [
+    91,
+    151
+   ],
+   "uv": [
+    47.5,
+    80.5
+   ],
+   "inside": true
+  },
+  "53": {
+   "id": 53,
+   "xy": [
+    80,
+    154
+   ],
+   "uv": [
+    44.5,
+    69.5
+   ],
+   "inside": true
+  },
+  "54": {
+   "id": 54,
+   "xy": [
+    81,
+    170
+   ],
+   "uv": [
+    28.5,
+    70.5
+   ],
+   "inside": true
+  },
+  "55": {
+   "id": 55,
+   "xy": [
+    59,
+    90
+   ],
+   "uv": [
+    108.5,
+    48.5
+   ],
+   "inside": true
+  },
+  "56": {
+   "id": 56,
+   "xy": [
+    68,
+    78
+   ],
+   "uv": [
+    120.5,
+    57.5
+   ],
+   "inside": true
+  },
+  "57": {
+   "id": 57,
+   "xy": [
+    95,
+    35
+   ],
+   "uv": [
+    163.5,
+    84.5
+   ],
+   "inside": true
+  },
+  "58": {
+   "id": 58,
+   "xy": [
+    94,
+    94
+   ],
+   "uv": [
+    104.5,
+    83.5
+   ],
+   "inside": true
+  },
+  "59": {
+   "id": 59,
+   "xy": [
+    86,
+    83
+   ],
+   "uv": [
+    115.5,
+    75.5
+   ],
+   "inside": true
+  },
+  "60": {
+   "id": 60,
+   "xy": [
+    130,
+    46
+   ],
+   "uv": [
+    152.5,
+    119.5
+   ],
+   "inside": true
+  },
+  "61": {
+   "id": 61,
+   "xy": [
+    113,
+    110
+   ],
+   "uv": [
+    88.5,
+    102.5
+   ],
+   "inside": true
+  },
+  "62": {
+   "id": 62,
+   "xy": [
+    180,
+    127
+   ],
+   "uv": [
+    71.5,
+    169.5
+   ],
+   "inside": false
+  },
+  "63": {
+   "id": 63,
+   "xy": [
+    181,
+    126
+   ],
+   "uv": [
+    72.5,
+    170.5
+   ],
+   "inside": false
+  },
+  "64": {
+   "id": 64,
+   "xy": [
+    54,
+    148
+   ],
+   "uv": [
+    50.5,
+    43.5
+   ],
+   "inside": true
+  },
+  "65": {
+   "id": 65,
+   "xy": [
+    179,
+    129
+   ],
+   "uv": [
+    69.5,
+    168.5
+   ],
+   "inside": false
+  },
+  "66": {
+   "id": 66,
+   "xy": [
+    122,
+    99
+   ],
+   "uv": [
+    99.5,
+    111.5
+   ],
+   "inside": true
+  },
+  "67": {
+   "id": 67,
+   "xy": [
+    109,
+    59
+   ],
+   "uv": [
+    139.5,
+    98.5
+   ],
+   "inside": true
+  },
+  "68": {
+   "id": 68,
+   "xy": [
+    105,
+    87
+   ],
+   "uv": [
+    111.5,
+    94.5
+   ],
+   "inside": true
+  },
+  "69": {
+   "id": 69,
+   "xy": [
+    85,
+    78
+   ],
+   "uv": [
+    120.5,
+    74.5
+   ],
+   "inside": true
+  },
+  "70": {
+   "id": 70,
+   "xy": [
+    83,
+    108
+   ],
+   "uv": [
+    90.5,
+    72.5
+   ],
+   "inside": true
+  },
+  "71": {
+   "id": 71,
+   "xy": [
+    117,
+    110
+   ],
+   "uv": [
+    88.5,
+    106.5
+   ],
+   "inside": true
+  },
+  "72": {
+   "id": 72,
+   "xy": [
+    143,
+    135
+   ],
+   "uv": [
+    63.5,
+    132.5
+   ],
+   "inside": true
+  },
+  "73": {
+   "id": 73,
+   "xy": [
+    121,
+    149
+   ],
+   "uv": [
+    49.5,
+    110.5
+   ],
+   "inside": true
+  },
+  "74": {
+   "id": 74,
+   "xy": [
+    113,
+    165
+   ],
+   "uv": [
+    33.5,
+    102.5
+   ],
+   "inside": true
+  },
+  "75": {
+   "id": 75,
+   "xy": [
+    110,
+    192
+   ],
+   "uv": [
+    6.5,
+    99.5
+   ],
+   "inside": true
+  },
+  "76": {
+   "id": 76,
+   "xy": [
+    168,
+    109
+   ],
+   "uv": [
+    89.5,
+    157.5
+   ],
+   "inside": true
+  },
+  "77": {
+   "id": 77,
+   "xy": [
+    65,
+    109
+   ],
+   "uv": [
+    89.5,
+    54.5
+   ],
+   "inside": true
+  },
+  "78": {
+   "id": 78,
+   "xy": [
+    101,
+    161
+   ],
+   "uv": [
+    37.5,
+    90.5
+   ],
+   "inside": true
+  },
+  "79": {
+   "id": 79,
+   "xy": [
+    103,
+    171
+   ],
+   "uv": [
+    27.5,
+    92.5
+   ],
+   "inside": true
+  },
+  "80": {
+   "id": 80,
+   "xy": [
+    107,
+    165
+   ],
+   "uv": [
+    33.5,
+    96.5
+   ],
+   "inside": true
+  },
+  "81": {
+   "id": 81,
+   "xy": [
+    108,
+    169
+   ],
+   "uv": [
+    29.5,
+    97.5
+   ],
+   "inside": true
+  },
+  "82": {
+   "id": 82,
+   "xy": [
+    122,
+    183
+   ],
+   "uv": [
+    15.5,
+    111.5
+   ],
+   "inside": false
+  },
+  "83": {
+   "id": 83,
+   "xy": [
+    95,
+    161
+   ],
+   "uv": [
+    37.5,
+    84.5
+   ],
+   "inside": true
+  },
+  "84": {
+   "id": 84,
+   "xy": [
+    105,
+    182
+   ],
+   "uv": [
+    16.5,
+    94.5
+   ],
+   "inside": true
+  },
+  "85": {
+   "id": 85,
+   "xy": [
+    111,
+    41
+   ],
+   "uv": [
+    157.5,
+    100.5
+   ],
+   "inside": true
+  },
+  "86": {
+   "id": 86,
+   "xy": [
+    110,
+    40
+   ],
+   "uv": [
+    158.5,
+    99.5
+   ],
+   "inside": true
+  },
+  "87": {
+   "id": 87,
+   "xy": [
+    111,
+    40
+   ],
+   "uv": [
+    158.5,
+    100.5
+   ],
+   "inside": true
+  },
+  "88": {
+   "id": 88,
+   "xy": [
+    116,
+    117
+   ],
+   "uv": [
+    81.5,
+    105.5
+   ],
+   "inside": true
+  },
+  "89": {
+   "id": 89,
+   "xy": [
+    112,
+    117
+   ],
+   "uv": [
+    81.5,
+    101.5
+   ],
+   "inside": true
+  },
+  "90": {
+   "id": 90,
+   "xy": [
+    110,
+    79
+   ],
+   "uv": [
+    119.5,
+    99.5
+   ],
+   "inside": true
+  },
+  "91": {
+   "id": 91,
+   "xy": [
+    114,
+    80
+   ],
+   "uv": [
+    118.5,
+    103.5
+   ],
+   "inside": true
+  },
+  "98": {
+   "id": 98,
+   "xy": [
+    109,
+    20
+   ],
+   "uv": [
+    178.5,
+    98.5
+   ],
+   "inside": true
+  }
+ },
+ "celltags": [
+  {
+   "cell": "131118",
+   "tag": "0d4eaa7c",
+   "xy": [
+    118,
+    131
+   ],
+   "uv": [
+    67.5,
+    107.5
+   ],
+   "inside": true
+  },
+  {
+   "cell": "148054",
+   "tag": "043710ac",
+   "xy": [
+    54,
+    148
+   ],
+   "uv": [
+    50.5,
+    43.5
+   ],
+   "inside": true
+  }
+ ]
+}

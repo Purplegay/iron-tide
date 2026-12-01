@@ -73,7 +73,8 @@ func exercise(mode:String) -> void:
 		check(BattleRequest.unit_loadout("TESLA").passive=="","old battle does not import later profile equipment")
 		var meta=preload("res://scripts/screens/meta_screen.gd").new();add_child(meta);meta._set_page("units")
 		for id in GameData.building_index:
-			if Scope.defense(id):check(id in meta.refit_roster,"defense appears in refit "+id)
+			if Scope.defense(id):
+				check((id in meta.refit_roster) == MetaProgress.entity_refit_unlocked(id),"defense refit gating "+id)
 		meta._unit_sel="TESLA";meta._rebuild_unit_detail()
 		check(meta.unit_detail.get_child_count()>3,"defense refit renders both slots")
 		meta.free()

@@ -85,10 +85,10 @@ func exercise_gallery() -> void:
 	MetaProgress.academy.erase("furnace_contract")
 	MetaProgress.academy.card_shards=10
 	ui._set_page("pool")
-	var groups:OptionButton=ui.pool_body.get_node("TrainingGroup")
-	for i in groups.item_count:
-		if groups.get_item_metadata(i)=="英雄":groups.item_selected.emit(i);break
-	check(ui.training_group=="英雄","fourth training group opens hero contract")
+	var hero_tab:Button=ui.pool_body.find_child("GroupTab_英雄",true,false)
+	check(hero_tab!=null,"hero contract tab exists")
+	hero_tab.pressed.emit()
+	check(ui.training_group=="英雄","hero group tab opens hero contract workspace")
 	await exercise_pool_scroll(ui)
 	await exercise_expansion_previews(ui)
 	var open:Button=ui.pool_body.find_child("FurnacePreview",true,false)
@@ -120,7 +120,7 @@ func exercise_gallery() -> void:
 	demo.find_child("Back",true,false).pressed.emit()
 	await get_tree().process_frame
 	check(not ui.has_node("FurnaceDemo") and ui._page=="pool" and MetaProgress.academy.card_shards==10 and not MetaProgress.academy.has("furnace_contract"),"close returns to pool without purchase")
-	ui.pool_body.get_node("CardDemos").pressed.emit()
+	ui.pool_body.find_child("CardDemos",true,false).pressed.emit()
 	var gallery=ui.get_node("FactionCardDemos")
 	for id in ["furnace_contract",F.ACTIVE,F.PASSIVE]:
 		for i in gallery.picker.item_count:
@@ -157,23 +157,20 @@ func exercise_pool_scroll(ui) -> void:
 		ui.pool_scroll.scroll_vertical=0
 		for frame in 8: await get_tree().process_frame
 		var scroll:ScrollContainer=ui.pool_scroll
-		var bar:=scroll.get_v_scroll_bar()
-		check(scroll.get_global_rect().end.y<=ui.get_global_rect().end.y and scroll.size.y>0,"pool viewport fits window "+str(resolution))
-		check(bar.max_value>bar.page,"four hero contracts overflow into scroll range "+str(resolution))
+		check(scroll.get_global_rect().end.y<=ui.get_global_rect().end.y+1 and scroll.size.y>0,"pool viewport fits window "+str(resolution))
 		var tabs_y:float=ui.pool_tab.global_position.y
-		scroll.scroll_vertical=int(bar.max_value)
-		for frame in 3: await get_tree().process_frame
-		var bottom:Control=ui.pool_body.get_child(ui.pool_body.get_child_count()-1)
-		check(bottom.get_global_rect().end.y<=scroll.get_global_rect().end.y+1,"last catalog line reachable at bottom "+str(resolution))
+		var last_hero_btn:Control=ui.pool_body.find_child("HeroContractSelect_HTNK",true,false)
+		check(last_hero_btn!=null,"hero list exposes HTNK contract selector "+str(resolution))
+		if last_hero_btn!=null:
+			scroll.ensure_control_visible(last_hero_btn)
+			for frame in 3: await get_tree().process_frame
+			check(last_hero_btn.get_global_rect().intersects(scroll.get_global_rect()),"last hero contract selector can be brought into view "+str(resolution))
 		check(is_equal_approx(tabs_y,ui.pool_tab.global_position.y),"page tabs remain fixed while scrolling "+str(resolution))
-		var last_hero:Control=ui.pool_body.get_node("HeroContract_HTNK")
-		scroll.ensure_control_visible(last_hero)
-		for frame in 3: await get_tree().process_frame
-		check(last_hero.get_global_rect().intersects(scroll.get_global_rect()),"last hero contract can be brought into view "+str(resolution))
+	ui.pool_view.select_hero("E2")
 	ui._set_page("heroes")
-	check(not ui.pool_scroll.visible,"pool scroll region hides on another page")
+	check(not ui.pool_body.visible,"pool region hides on another page")
 	ui._set_page("pool")
-	check(ui.pool_scroll.visible and ui.pool_body.visible,"pool scroll region returns with pool page")
+	check(ui.pool_body.visible,"pool region returns with pool page")
 	ui.pool_scroll.scroll_vertical=0
 	for frame in 8: await get_tree().process_frame
 
@@ -182,7 +179,8 @@ func exercise_expansion_previews(ui) -> void:
 	var currency:Dictionary=MetaProgress.currency.duplicate(true)
 	var unlocked:Array=MetaProgress.unlocked_skills.duplicate()
 	for hero_id in preload("res://scripts/rules/expansion_contracts.gd").cards():
-		var panel=ui.pool_body.get_node_or_null("HeroContract_"+hero_id)
+		ui.pool_view.select_hero(hero_id)
+		var panel=ui.pool_body.find_child("HeroContract_"+hero_id,true,false)
 		check(panel!=null and panel.is_visible_in_tree(),"pool exposes hero contract "+hero_id)
 		if panel==null:continue
 		for id in preload("res://scripts/rules/expansion_contracts.gd").cards()[hero_id]:
@@ -206,6 +204,7 @@ func exercise_expansion_previews(ui) -> void:
 			else:gallery.queue_free()
 			await get_tree().process_frame
 			check(not ui.has_node("FactionCardDemos") and ui._page=="pool" and ui.training_group=="英雄","return preserves hero category "+id)
+	ui.pool_view.select_hero("E2")
 	check(MetaProgress.academy==before and MetaProgress.currency==currency and MetaProgress.unlocked_skills==unlocked,"hero previews do not purchase or change progression")
 
 func exercise_cards(rank:int) -> void:

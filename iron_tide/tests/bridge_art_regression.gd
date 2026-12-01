@@ -66,3 +66,82 @@ func exercise(mode: String) -> void:
 		for pair in [["LOBRDG19", true, false, "LOBRDG20"], ["LOBRDG21", false, true, "LOBRDG22"], ["LOBRDG23", true, false, "LOBRDG24"], ["LOBRDG25", false, true, "LOBRDG26"]]:
 			check(Art.damaged_name(pair[0], pair[1], pair[2]) == pair[3], layout + " native damaged head " + pair[3])
 		await finish()
+	await exercise_shrapnel_prebroken(mode)
+
+func exercise_shrapnel_prebroken(mode: String) -> void:
+	var layout := "yr_shrapnel"
+	BattleRequest.configure_skirmish(mode, {"map_layout": layout, "opening": "mcv", "fog_of_war": false})
+	screen = load("res://scenes/battle.tscn").instantiate()
+	add_child(screen)
+	screen.process_mode = Node.PROCESS_MODE_DISABLED
+	battle = screen.battle
+	var ground: Ground
+	for child in battle.get_children():
+		if child is Ground: ground = child
+	var row := Native.data(layout)
+	var prebroken_spans: Array = row.prebroken_bridge_spans.keys()
+	var prebroken_sections: Array = row.prebroken_bridge_sections
+	prefix = mode + "/" + layout + "/prebroken: "
+	check(prebroken_spans.size() == 2 and prebroken_sections.size() == 2, prefix + "both retail prebroken bridges detected", [prebroken_spans.size(), prebroken_sections.size()])
+	check(ground.broken_bridges.size() == 2, prefix + "both prebroken gaps active at match start", ground.broken_bridges.size())
+	check(ground.bridge_art.patches.is_empty(), prefix + "initial prebroken state reuses baked terrain without extra patches")
+	var prebroken_huts := []
+	for s: Rect2 in prebroken_spans:
+		var span_huts: Array = battle.buildings.filter(func(b): return b.building_id == "CABHUT" and b.special.get("bridge_span") == s)
+		check(span_huts.size() == 2 and span_huts.all(func(h): return not h.special.get("bridge_repaired", true)), prefix + "both bank huts start repairable")
+		prebroken_huts.append(span_huts)
+	for sec: Rect2 in prebroken_sections:
+		var gap_center := sec.get_center()
+		check(battle.path_service.is_blocked(gap_center, false) and not battle.path_service.is_blocked(gap_center, true), prefix + "initial gap blocks land and passes ships")
+	# Repair first prebroken bridge via repair hut
+	var first_span: Rect2 = prebroken_spans[0]
+	var first_sec: Rect2 = row.prebroken_bridge_spans[first_span][0]
+	var first_huts: Array = prebroken_huts[0]
+	var engineer = battle.spawn_unit("ENGINEER", "ally", first_huts[0].position + Vector2(60, 0))
+	check(engineer != null and AlliedAbilities.can_order(engineer, first_huts[0], "allied_bridge"), prefix + "engineer can be ordered to repair prebroken hut")
+	check(CivilianSites.repair(first_huts[0]), prefix + "first prebroken bridge repairs cleanly")
+	check(first_huts.all(func(h): return h.special.get("bridge_repaired", false)), prefix + "both huts mark first bridge repaired")
+	check(not battle.path_service.is_blocked(first_sec.get_center(), false) and battle.path_service.is_blocked(first_sec.get_center(), true), prefix + "repaired first gap passes land and blocks ships")
+	check(ground.broken_bridges.size() == 1 and ground.bridge_art.patches.size() == 1, prefix + "repaired first bridge draws intact patch while second remains broken")
+	# Repair second prebroken bridge so broken_bridges becomes empty
+	var second_span: Rect2 = prebroken_spans[1]
+	var second_sec: Rect2 = row.prebroken_bridge_spans[second_span][0]
+	var second_huts: Array = prebroken_huts[1]
+	check(CivilianSites.repair(second_huts[0]), prefix + "second prebroken bridge repairs cleanly")
+	check(second_huts.all(func(h): return h.special.get("bridge_repaired", false)), prefix + "both huts mark second bridge repaired")
+	check(not battle.path_service.is_blocked(second_sec.get_center(), false) and battle.path_service.is_blocked(second_sec.get_center(), true), prefix + "repaired second gap passes land and blocks ships")
+	check(ground.broken_bridges.is_empty() and ground.bridge_art.patches.size() == 2, prefix + "all repaired prebroken bridges stay visually intact when broken list is empty")
+	for cell: Vector2i in row.prebroken_bridge_cells:
+		for tile: Array in row.bridges:
+			if Vector2i(tile[0], tile[1]) == cell and int(tile[3]) == 1:
+				var key: String = ground.bridge_art.overlay_key(tile, {})
+				check(key == "LOBRDG01:1" or key == "LOBRDG10:1", prefix + "repaired gap cell renders full intact plank", key)
+	if mode == MatchRules.RA2:
+		for idx in ground.bridge_art.patches.size():
+			var img: Image = ground.bridge_art.patches[idx].texture.get_image()
+			img.save_png(output_dir.path_join("shrapnel_repaired_%d.png" % idx))
+	# Save & reload after repairing both: repaired state must persist
+	var codec = BattleSaves.Snapshot.new()
+	var saved: Dictionary = codec.capture(battle)
+	check(codec.error.is_empty(), prefix + "repaired prebroken save supported", codec.error)
+	codec.restore(battle, bytes_to_var(var_to_bytes(saved)))
+	first_huts = battle.buildings.filter(func(b): return b.building_id == "CABHUT" and b.special.get("bridge_span") == first_span)
+	second_huts = battle.buildings.filter(func(b): return b.building_id == "CABHUT" and b.special.get("bridge_span") == second_span)
+	check(ground.broken_bridges.is_empty() and ground.bridge_art.patches.size() == 2, prefix + "reload preserves repaired prebroken bridges and intact visual patches")
+	check(first_huts.all(func(h): return h.special.get("bridge_repaired", false)) and second_huts.all(func(h): return h.special.get("bridge_repaired", false)), prefix + "reload preserves repaired hut state")
+	# Legacy save migration (no native_prebroken_initialized and empty bridge_section_health)
+	battle.allied_state.erase(Bridges.INITIAL_BREAKS_KEY)
+	battle.allied_state.erase(Bridges.KEY)
+	var legacy_saved: Dictionary = codec.capture(battle)
+	codec.restore(battle, bytes_to_var(var_to_bytes(legacy_saved)))
+	first_huts = battle.buildings.filter(func(b): return b.building_id == "CABHUT" and b.special.get("bridge_span") == first_span)
+	second_huts = battle.buildings.filter(func(b): return b.building_id == "CABHUT" and b.special.get("bridge_span") == second_span)
+	check(ground.broken_bridges.size() == 2, prefix + "legacy shrapnel save migrates prebroken gaps into repairable broken state")
+	check(first_huts.all(func(h): return not h.special.get("bridge_repaired", true)) and second_huts.all(func(h): return not h.special.get("bridge_repaired", true)), prefix + "legacy shrapnel save exposes both broken bridges to engineers")
+	check(CivilianSites.repair(first_huts[0]) and CivilianSites.repair(second_huts[0]), prefix + "migrated legacy save bridges can be repaired immediately")
+	# Break a different section on a repaired prebroken bridge: original gap stays intact plank, new gap breaks cleanly
+	var parts: Array = Bridges.sections(battle, first_span)
+	var other_sec: Rect2 = parts[2] if parts[2] != first_sec else parts[3]
+	Bridges.damage_section(battle, other_sec, Bridges.strength())
+	check(ground.broken_bridges == [other_sec] and ground.bridge_art.patches.size() == 2, prefix + "breaking another section on repaired prebroken bridge keeps original gap intact")
+	await finish()

@@ -346,6 +346,10 @@ func run() -> void:
 	expect(BattleRequest.extensions_enabled()==extended,"实际进入所选规则模式")
 	if "--field-audit" in OS.get_cmdline_user_args():
 		preload("res://tests/allied_first_field_audit.gd").field(self,world)
+	if "--house-colors" in OS.get_cmdline_user_args():
+		preload("res://tests/allied_first_house_colors.gd").run(self,world)
+		finish()
+		return
 	var home: Vector2 = world.player_start()
 	expect(world.fog.is_visible_at("ally",home),"开场暂停前已刷新镜头落点迷雾")
 	var cell := Vector2i(home/float(world.fog.CELL))

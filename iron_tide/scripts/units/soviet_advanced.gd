@@ -1,4 +1,5 @@
 extends RefCounted
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 const DreadFlight = preload("res://scripts/units/dread_missile.gd")
 const RELOAD_ROUNDING_EPSILON := 1e-9
 
@@ -121,6 +122,12 @@ static func launch(unit, target) -> void:
 static func _launch_missile(unit, target, cfg: Dictionary, dread: bool, point: Vector2, rail: float):
 	var missile = unit._battle_world().spawn_unit("DMISL" if dread else "V3ROCKET", unit.side, point)
 	if missile == null: return null
+	var inherited := false
+	for key: String in ["allied_first_room", "allied_finale_room", "deja_vu_room", "head_games_wing", "time_shift_native_house", "expedition_reinforcement_paint"]:
+		if unit.special.has(key):
+			missile.special[key] = unit.special[key]
+			inherited = true
+	if inherited: missile.refresh_house_color()
 	var elite: bool = unit.veteran_level >= 2
 	missile.hull_angle = unit.position.direction_to(target.position).angle()
 	missile.logistics.air_lift = 1.0
@@ -142,8 +149,17 @@ static func _launch_missile(unit, target, cfg: Dictionary, dread: bool, point: V
 	return missile
 
 static func sync_rack(unit) -> void:
-	var empty: bool = ready_racks(unit) == 0 if unit.special.has("missile_racks") else unit._cd_timer > 0
-	var id: String = unit.unit_id + ("WO" if empty else "")
+	var id: String = unit.unit_id
+	if unit.unit_id == "DRED" and unit.special.has("missile_racks"):
+		var racks: Array = unit.special.missile_racks
+		var left_empty: bool = racks.size() > 0 and float(racks[0]) > 0.0
+		var right_empty: bool = racks.size() > 1 and float(racks[1]) > 0.0
+		if left_empty and right_empty: id = "DREDWO"
+		elif left_empty: id = "DRED_L"
+		elif right_empty: id = "DRED_R"
+	else:
+		var empty: bool = ready_racks(unit) == 0 if unit.special.has("missile_racks") else unit._cd_timer > 0
+		id = unit.unit_id + ("WO" if empty else "")
 	var hull := RA2Art.art(id)
 	if hull.is_empty() or unit._ra2.get("tex") == hull.tex: return
 	unit._ra2 = hull
@@ -164,22 +180,51 @@ static func fly(missile, delta: float) -> void:
 		missile.queue_redraw()
 		if not arrived: return
 	else:
+		var prev_elapsed := float(state.elapsed)
+		var prev_tick := floori(prev_elapsed * DreadFlight.TICKS / 2.0)
 		state.elapsed += delta
-		var raising := clampf(float(state.elapsed) / float(state.windup), 0, 1)
+		var windup := float(state.windup)
+		var raising := clampf(float(state.elapsed) / maxf(0.01, windup), 0, 1)
 		# Boomer cruise missiles use this path; preserve the pre-flight rise.
 		var pace := float(state.get("pace", 2.0 if missile.unit_id == "CMISL" else 1.0))
-		var progress := clampf((float(state.elapsed) - float(state.windup)) * pace / float(state.duration), 0, 1)
-		missile.position = Vector2(state.origin).lerp(state.aim, progress)
-		missile.logistics.air_lift = 1.0 + raising * (15.0 * (1.0 - progress) + float(state.altitude) * sin(progress * PI))
+		var progress := clampf((float(state.elapsed) - windup) * pace / float(state.duration), 0, 1)
+		if missile.unit_id == "CMISL":
+			var source = state.get("source")
+			if float(state.elapsed) < windup:
+				if AlliedAbilities.alive(source):
+					missile.position = source.position
+					state.origin = source.position
+				state.pitch = PI * 0.5
+			else:
+				missile.position = Vector2(state.origin).lerp(state.aim, progress)
+				missile.hull_angle = Vector2(state.origin).direction_to(state.aim).angle()
+				var dist := maxf(1.0, Vector2(state.origin).distance_to(state.aim))
+				var dz_dp := float(state.altitude) * PI * cos(progress * PI) - 15.0
+				var arc_pitch := atan2(dz_dp, dist)
+				var launch_blend := smoothstep(0.0, 0.22, progress)
+				state.pitch = lerpf(PI * 0.5, clampf(arc_pitch, deg_to_rad(-60.0), deg_to_rad(75.0)), launch_blend)
+			missile.logistics.air_lift = 1.0 + raising * (15.0 * (1.0 - progress) + float(state.altitude) * sin(progress * PI))
+			var cm_world = missile._battle_world()
+			if cm_world != null and prev_elapsed < windup and float(state.elapsed) >= windup:
+				DreadFlight.spawn_takeoff_fx(cm_world, missile)
+			if cm_world != null and float(state.elapsed) >= windup and floori(float(state.elapsed) * DreadFlight.TICKS / 2.0) > prev_tick and cm_world.position_visible_to("ally", missile.position):
+				var smoke = Ra2Fx.play(cm_world.effects_root, missile.position, "V3TRAIL")
+				if smoke != null:
+					smoke.z_index = DepthLayers.AIR - 1
+					smoke.draw_offset = DreadFlight.exhaust_offset(missile)
+					smoke.start_at_frame(DreadFlight.SMOKE_FRAME)
+		else:
+			missile.position = Vector2(state.origin).lerp(state.aim, progress)
+			missile.logistics.air_lift = 1.0 + raising * (15.0 * (1.0 - progress) + float(state.altitude) * sin(progress * PI))
 		missile.queue_redraw()
 		if progress < 1.0: return
 	var world = missile._battle_world()
 	var owner = state.source if AlliedAbilities.alive(state.source) else missile
 	preload("res://scripts/world/bridge_damage.gd").blast(world,missile.position,CombatMath.with_offense(float(state.damage),state.bonus),state.warhead,0.0,owner)
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(60)
+	var _call_log_scope = _COUNTERS.enter(60) if _COUNTERS.owner != 0 else null
 	if state.get("cluster_rank",-1)>=0: Unit.PoolCards.cluster(missile,owner,state)
 	var candidates := impact_candidates(world, missile.position, state.warhead)
-	preload("res://scripts/world/battle_call_counters.gd").iterations(60, candidates.size())
+	if _COUNTERS.owner != 0: _COUNTERS.iterations(60, candidates.size())
 	var affects_allies := not GameData.warhead_blocks_friendly_damage(state.warhead)
 	var scripted_target = state.get("allied_first_dx_target")
 	for target in candidates:

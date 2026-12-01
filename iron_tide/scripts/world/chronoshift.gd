@@ -46,6 +46,7 @@ static func move(building, destination: Vector2, origin := Vector2.INF) -> bool:
 		if unit.special.has("squid"): preload("res://scripts/units/soviet_specials.gd").release_squid(unit, true)
 		unit.order_stop()
 		for key in ["repair_exit_depot", "repair_exit_point", "repair_entry", "repair_stage"]: unit.special.erase(key)
+		ProductionExit.clear_rollout(unit)
 		if not outcome.organic:
 			unit.position = outcome.point
 			unit.reset_physics_interpolation()

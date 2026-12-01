@@ -84,6 +84,8 @@ static func area_guard(unit: Unit, target, reach: float, distance: float, delta:
 	return true
 
 static func busy(unit: Unit) -> bool:
+	if unit.unit_id == "DISK" and preload("res://scripts/units/disk_drain.gd").is_draining(unit, unit._battle_world()):
+		return true
 	var target = unit.attack_target
 	if not AlliedAbilities.alive(target): return false
 	if unit.attack_ordered: return true

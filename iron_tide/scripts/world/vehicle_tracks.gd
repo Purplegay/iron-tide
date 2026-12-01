@@ -2,6 +2,12 @@ class_name VehicleTracks
 extends Node2D
 ## Cosmetic ground marks only. Never changes movement, collision or saved orders.
 const TRACKED := ["R3MIRAGE", "R3FUTURE", "R3TESLA", "R3APOC", "MTNK", "TNKD", "SREF", "MGTK", "BFRT"]
+const TRACKED_SET := {"R3MIRAGE": true, "R3FUTURE": true, "R3TESLA": true, "R3APOC": true, "MTNK": true, "TNKD": true, "SREF": true, "MGTK": true, "BFRT": true}
+const _META_POS := &"track_position"
+const _META_HEAD := &"track_heading"
+const _META_REM := &"track_remainder"
+const _META_CHEV := &"chevron_stop"
+static var _battle_layers: Dictionary = {}
 const CHEVRON = preload("res://assets/cosmetics/chevron_track.svg")
 const Arrow = preload("res://scripts/world/chevron_arrow.gd")
 const STOP_DELAY := 0.25
@@ -50,53 +56,81 @@ var tank_texture: Texture2D = load(ROOT+"EXTnkTrack.png")
 static func supports_tire_skin(id: String) -> bool:
 	return id.begins_with("R3") and id in TRACKED
 
+static func _layer_for(battle):
+	var bid: int = battle.get_instance_id()
+	var cached = _battle_layers.get(bid)
+	if cached != null and is_instance_valid(cached) and cached.get_parent() == battle:
+		return cached
+	var found = battle.get_node_or_null("VehicleTracks")
+	if found != null:
+		_battle_layers[bid] = found
+	return found
+
 static func sample(unit, delta: float) -> void:
-	if unit.unit_id not in TRACKED: return
-	var chevron:bool=unit.side=="ally" and unit.unit_id.begins_with("R3") and MetaProgress.cosmetic_style(unit.unit_id).get("track")=="chevron_track"
+	var uid: String = unit.unit_id
+	if not TRACKED_SET.has(uid): return
 	var current: Vector2 = unit.global_position
-	var previous: Vector2 = unit.get_meta("track_position", current)
-	var old_heading: float = unit.get_meta("track_heading", unit.hull_angle)
-	unit.set_meta("track_position", current)
-	unit.set_meta("track_heading", unit.hull_angle)
+	var prev_raw = unit.get_meta(_META_POS, false)
+	var hull_ang: float = unit.hull_angle
+	if prev_raw is Vector2 and prev_raw == current:
+		var old_h = unit.get_meta(_META_HEAD, hull_ang)
+		if old_h != hull_ang:
+			unit.set_meta(_META_HEAD, hull_ang)
+		if float(unit.get_meta(_META_REM, 0.0)) == 0.0 and not unit.has_meta(_META_CHEV):
+			return
+	var is_r3: bool = uid.begins_with("R3")
+	var chevron: bool = unit.side == "ally" and is_r3 and MetaProgress.cosmetic_style(uid).get("track") == "chevron_track"
+	var previous: Vector2 = prev_raw if prev_raw is Vector2 else current
+	var old_heading: float = float(unit.get_meta(_META_HEAD, hull_ang))
+	if not (prev_raw is Vector2) or prev_raw != current:
+		unit.set_meta(_META_POS, current)
+	if old_heading != hull_ang or not unit.has_meta(_META_HEAD):
+		unit.set_meta(_META_HEAD, hull_ang)
 	var distance := current.distance_to(previous)
 	var battle = unit._battle_world()
-	if delta <= 0.0 or unit.special.has("walker_jump") or unit._dead or unit.embarked_in != null or unit.is_air or unit.is_naval or battle == null \
+	var sp: Dictionary = unit.special
+	if delta <= 0.0 or unit._dead or unit.embarked_in != null or unit.is_air or unit.is_naval or battle == null \
+		or (not sp.is_empty() and sp.has("walker_jump")) \
 		or not unit.is_visible_in_tree() or not battle.actor_visible_to("ally", unit) or AlliedAbilities.concealed(unit,"ally") \
 		or distance > maxf(80.0, unit.move_speed * delta * 4.0):
-		unit.set_meta("track_remainder", 0.0)
-		if unit.has_meta("chevron_stop"): unit.remove_meta("chevron_stop")
+		unit.set_meta(_META_REM, 0.0)
+		if unit.has_meta(_META_CHEV): unit.remove_meta(_META_CHEV)
 		return
-	if not chevron and unit.has_meta("chevron_stop"): unit.remove_meta("chevron_stop")
+	if not chevron and unit.has_meta(_META_CHEV): unit.remove_meta(_META_CHEV)
 	if distance < 0.001:
-		if chevron and unit.has_meta("chevron_stop"):
-			var left := float(unit.get_meta("chevron_stop")) - delta
+		if chevron and unit.has_meta(_META_CHEV):
+			var left := float(unit.get_meta(_META_CHEV)) - delta
 			if left > 0.0:
-				unit.set_meta("chevron_stop", left)
+				unit.set_meta(_META_CHEV, left)
 			else:
-				unit.remove_meta("chevron_stop")
-				var tracks: VehicleTracks = battle.get_node_or_null("VehicleTracks")
+				unit.remove_meta(_META_CHEV)
+				var tracks: VehicleTracks = _layer_for(battle)
 				if tracks != null: tracks.plant_arrow(unit)
 		return
-	var layer = battle.get_node_or_null("VehicleTracks")
+	var layer = _layer_for(battle)
 	if layer == null:
 		layer = VehicleTracks.new(); layer.name = "VehicleTracks"; layer.world = battle
 		layer.z_as_relative = false; layer.z_index = DepthLayers.DECAL + 1
 		battle.add_child(layer)
-	var remainder: float = unit.get_meta("track_remainder", 0.0)
+		_battle_layers[battle.get_instance_id()] = layer
+	var remainder: float = float(unit.get_meta(_META_REM, 0.0))
 	var cursor := STEP - remainder
-	if chevron and (cursor <= distance or unit.has_meta("chevron_stop")):
-		unit.set_meta("chevron_stop", STOP_DELAY)
+	if chevron and (cursor <= distance or unit.has_meta(_META_CHEV)):
+		unit.set_meta(_META_CHEV, STOP_DELAY)
+	var owner_id: int = unit.get_instance_id() if chevron else 0
+	var rad: float = unit.radius
+	var spacing: float = 16.0 if uid == "R3MIRAGE" else rad * 0.65
+	var back_off: float = rad * 0.6
 	while cursor <= distance:
 		var fraction := cursor / distance
-		var heading := lerp_angle(old_heading, unit.hull_angle, fraction)
+		var heading := lerp_angle(old_heading, hull_ang, fraction)
 		var forward := Vector2.RIGHT.rotated(heading)
-		var lateral := forward.orthogonal()
-		var center: Vector2 = previous.lerp(current, fraction) - forward * unit.radius * 0.6
-		var spacing: float = 16.0 if unit.unit_id == "R3MIRAGE" else unit.radius * 0.65
-		for sign in [-1, 1]:
-			layer.add_mark(center + lateral * spacing * sign, heading, unit.unit_id.begins_with("R3"),chevron,unit.get_instance_id() if chevron else 0)
+		var lateral := forward.orthogonal() * spacing
+		var center: Vector2 = previous.lerp(current, fraction) - forward * back_off
+		layer.add_mark(center - lateral, heading, is_r3, chevron, owner_id)
+		layer.add_mark(center + lateral, heading, is_r3, chevron, owner_id)
 		cursor += STEP
-	unit.set_meta("track_remainder", fmod(remainder + distance, STEP))
+	unit.set_meta(_META_REM, fmod(remainder + distance, STEP))
 
 func plant_arrow(unit) -> void:
 	var owner_id: int = unit.get_instance_id()
@@ -135,19 +169,52 @@ func _process(delta: float) -> void:
 		_refresh_batches()
 
 func _refresh_batches() -> void:
-	if _batches.is_empty():return
-	var counts := [0,0,0]
+	var n_batches := _batches.size()
+	if n_batches == 0: return
+	if not is_instance_valid(world) or marks.is_empty():
+		for i in n_batches: _batches[i].multimesh.visible_instance_count = 0
+		batch_updates += 1
+		return
+	var counts0 := 0
+	var counts1 := 0
+	var counts2 := 0
+	var mm0: MultiMesh = _batches[0].multimesh
+	var mm1: MultiMesh = _batches[1].multimesh if n_batches > 1 else null
+	var mm2: MultiMesh = _batches[2].multimesh if n_batches > 2 else null
 	var canvas := get_global_transform_with_canvas()
 	var screen := get_viewport_rect().grow(24.0)
+	var fog = world.fog
+	var use_fog: bool = fog != null and fog.visible_cells.has("ally")
+	var ally_cells: PackedByteArray = fog.visible_cells["ally"] if use_fog else PackedByteArray()
+	var fog_w: int = fog.width if use_fog else 0
+	var fog_len: int = ally_cells.size()
+	var fog_cell: float = float(fog.CELL) if use_fog else 40.0
+	var now_clock := clock
 	for mark: Dictionary in marks:
-		if not screen.has_point(canvas * mark.position): continue
-		if not is_instance_valid(world) or not world.position_visible_to("ally",mark.position): continue
-		var kind := 2 if mark.chevron else (1 if mark.ra3 else 0)
-		var index: int = counts[kind]
-		var multimesh := _batches[kind].multimesh
-		multimesh.set_instance_transform_2d(index,mark.transform)
-		var opacity := 0.8 * clampf((LIFETIME - (clock - float(mark.born))) / 5.0,0.0,1.0)
-		multimesh.set_instance_color(index,Color(1,1,1,opacity))
-		counts[kind] += 1
-	for i in _batches.size(): _batches[i].multimesh.visible_instance_count = counts[i]
+		var mp: Vector2 = mark["position"]
+		if not screen.has_point(canvas * mp): continue
+		if use_fog:
+			if mp.x < 0.0 or mp.y < 0.0: continue
+			var gx := int(mp.x / fog_cell)
+			var gy := int(mp.y / fog_cell)
+			if gx >= fog_w or gy >= fog_w: continue
+			var idx := gy * fog_w + gx
+			if idx >= fog_len or ally_cells[idx] == 0: continue
+		var opacity := 0.8 * clampf((LIFETIME - (now_clock - float(mark["born"]))) * 0.2, 0.0, 1.0)
+		var col := Color(1.0, 1.0, 1.0, opacity)
+		if mark["chevron"]:
+			mm2.set_instance_transform_2d(counts2, mark["transform"])
+			mm2.set_instance_color(counts2, col)
+			counts2 += 1
+		elif mark["ra3"]:
+			mm1.set_instance_transform_2d(counts1, mark["transform"])
+			mm1.set_instance_color(counts1, col)
+			counts1 += 1
+		else:
+			mm0.set_instance_transform_2d(counts0, mark["transform"])
+			mm0.set_instance_color(counts0, col)
+			counts0 += 1
+	mm0.visible_instance_count = counts0
+	if mm1 != null: mm1.visible_instance_count = counts1
+	if mm2 != null: mm2.visible_instance_count = counts2
 	batch_updates += 1

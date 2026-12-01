@@ -22,20 +22,34 @@ var landable := true
 var no_wobbles := true
 var wobble := 0.0
 var deviation := 0.0
+var _is_jumpjet := false
+var _wobble_freq := 0.0
+var _height_px := 0.0
+var _cache_valid := false
+var _cache_anim := -1.0
+var _cache_air_lift := -1.0
+var _cache_vel := Vector2.ZERO
+var _cache_move_speed := -1.0
+var _cache_seed := -1
+var _cache_lift := 0.0
+const _JJ_FREQ := TAU / 2.4
 
 func setup(actor) -> void:
 	unit = actor
+	_is_jumpjet = unit.unit_id == "JUMPJET"
+	_cache_valid = false
 	if unit.unit_id == "R3HARBINGER":
-		# Uprising AlliedGunshipAircraftLocomotor. Native seconds, independent of YR tick scale.
+		# Uprising AlliedGunshipAircraftLocomotor. Native wall seconds, normalized for BattleClock.NORMAL_SCALE.
 		jumpjet = true
 		balloon = true
 		landable = false
 		height = 190.0 * 1.5 / HEIGHT_PIXEL
-		climb = height # Continuous takeoff adapter; native acceleration is one second.
-		horizontal_speed = 120.0 * 1.5
-		turn_rate = PI / 2.5
-		acceleration = horizontal_speed
+		climb = height / BattleClock.NORMAL_SCALE # Continuous takeoff adapter; native acceleration is one wall second.
+		horizontal_speed = BattleClock.authored_speed(unit.data, 120.0 * 1.5)
+		turn_rate = (PI / 2.5) / BattleClock.NORMAL_SCALE
+		acceleration = horizontal_speed / BattleClock.NORMAL_SCALE
 		no_wobbles = true
+		_height_px = height * HEIGHT_PIXEL
 		return
 	var row: Dictionary = GameData.ra2_source_units.get(unit.unit_id, {})
 	var raw: Dictionary = {}
@@ -78,6 +92,8 @@ func setup(actor) -> void:
 	climb = maxf(1.0, climb)
 	turn_rate = maxf(0.01, turn_rate)
 	acceleration = maxf(1.0, acceleration)
+	_wobble_freq = wobble * TICKS * TAU
+	_height_px = height * HEIGHT_PIXEL
 
 ## Death is already credited. Only the SHP and its separation from the ground advance here.
 func begin_air_death(lift: float) -> bool:
@@ -102,19 +118,34 @@ func update_air_death() -> void:
 
 func visual_lift() -> float:
 	if crash_lift >= 0.0: return crash_lift
+	var air_lift: float = unit.logistics.air_lift
+	var anim: float = unit._anim
+	var seed_v: int = unit._seed
+	if _cache_valid and unit.night_skin == null and _cache_anim == anim and _cache_air_lift == air_lift and _cache_seed == seed_v:
+		if not _is_jumpjet or (_cache_vel == unit.velocity and _cache_move_speed == unit.move_speed):
+			return _cache_lift
 	var offset := 0.0
-	if jumpjet and not no_wobbles and unit.logistics.air_lift >= 0.99:
-		offset = sin(unit._anim * wobble * TICKS * TAU + float(unit._seed % 97)) * deviation
-	var lift := maxf(0.0, height * unit.logistics.air_lift + offset) * HEIGHT_PIXEL
-	if unit.unit_id == "JUMPJET":
+	if jumpjet and not no_wobbles and air_lift >= 0.99:
+		offset = sin(anim * _wobble_freq + float(seed_v % 97)) * deviation
+	var lift := maxf(0.0, height * air_lift + offset) * HEIGHT_PIXEL
+	if _is_jumpjet:
 		# Requested visual jetpack sway, independent of YR JumpjetNoWobbles and
 		# locomotor height. Share this offset with picking, muzzle and HP anchors.
-		var moving := clampf(unit.velocity.length() / maxf(1.0, max_speed()), 0.0, 1.0)
+		var vel: Vector2 = unit.velocity
+		var moving := 0.0 if vel == Vector2.ZERO else clampf(vel.length() / maxf(1.0, max_speed()), 0.0, 1.0)
 		var amplitude := lerpf(2.5, 0.8, moving)
-		var airborne := smoothstep(0.65, 1.0, unit.logistics.air_lift)
-		var phase := TAU * float(posmod(unit._seed, 997)) / 997.0
-		lift += sin(unit._anim * TAU / 2.4 + phase) * amplitude * airborne
-	if unit.night_skin!=null:lift+=unit.night_skin.hover_lift(unit)
+		var airborne := smoothstep(0.65, 1.0, air_lift)
+		var phase := TAU * float(posmod(seed_v, 997)) / 997.0
+		lift += sin(anim * _JJ_FREQ + phase) * amplitude * airborne
+		_cache_vel = vel
+		_cache_move_speed = unit.move_speed
+	if unit.night_skin != null:
+		return lift + unit.night_skin.hover_lift(unit)
+	_cache_anim = anim
+	_cache_air_lift = air_lift
+	_cache_seed = seed_v
+	_cache_lift = lift
+	_cache_valid = true
 	return lift
 
 func altitude(target: float, delta: float) -> void:
@@ -184,15 +215,26 @@ func process_combat(delta: float) -> void:
 		return
 	var target = unit.attack_target
 	var valid: bool = AlliedAbilities.alive(target) and (unit.attack_ordered or unit.fire_stance != "none") and unit._automatic_target_allowed(target) and unit._weapon_domain_valid(target)
-	var in_range: bool = valid and unit.position.distance_to(target.position) <= unit.attack_range and unit.position.distance_to(target.position) >= unit.min_range
+	var disk_drain := false
+	var effective_range := unit.attack_range
+	if valid and unit.unit_id == "DISK":
+		var disk_weapon: Dictionary = unit._weapon_for_target(target)
+		if disk_weapon.get("name", "") == "DiskDrain":
+			disk_drain = true
+			effective_range = float(disk_weapon.get("range", effective_range))
+	var target_dist: float = (CommandoCombat.distance_to(unit, target) if disk_drain else unit.position.distance_to(target.position)) if valid else INF
+	var in_range: bool = valid and target_dist <= effective_range and target_dist >= unit.min_range
 	# Retaliation can establish a pursuit origin even without a later chase.
 	# Ordinary air pursuit is read-only; ask it only when its answer matters.
-	var pursuing: bool = valid and unit._can_pursue_attacker(target,unit.attack_range)
-	if valid and not pursuing and (unit.unit_id == "ZEP" or (not unit.attack_ordered and ((unit.has_move_order and not unit.attack_move) or (not in_range and not unit.hold_position)))):
+	var pursuing: bool = valid and unit._can_pursue_attacker(target, effective_range)
+	if valid and not pursuing and (unit.unit_id == "ZEP" or disk_drain or (not unit.attack_ordered and ((unit.has_move_order and not unit.attack_move) or (not in_range and not unit.hold_position)))):
 		pursuing = preload("res://scripts/units/ai_engagement.gd").air_pursuit(unit,target,true)
 	if valid and (unit.attack_ordered or unit.attack_move or not unit.has_move_order or pursuing):
 		if unit.unit_id=="ZEP" and (in_range or unit.attack_ordered or pursuing) and not unit.hold_position and unit.position.distance_to(target.position)>8.0:
 			travel(target.position,delta)
+			return
+		if disk_drain and not unit.hold_position and unit.position.distance_to(target.position) > 16.0:
+			travel(target.position, delta, 14.0)
 			return
 		if in_range:
 			face(target.position, delta)
@@ -202,7 +244,7 @@ func process_combat(delta: float) -> void:
 			return
 		if not unit.hold_position and (unit.attack_ordered or pursuing):
 			var away: Vector2 = target.position.direction_to(unit.position)
-			var approach: Vector2 = target.position + away * maxf(unit.min_range + 12.0, unit.attack_range * 0.75)
+			var approach: Vector2 = target.position + away * maxf(unit.min_range + 12.0, effective_range * 0.75)
 			travel(approach, delta)
 			return
 	if unit.patrolling and unit.patrol_points.size() == 2 and not unit.has_move_order:

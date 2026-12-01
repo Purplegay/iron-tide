@@ -14,9 +14,12 @@ static func spin(actor,dt:float,charge:float,thresholds:Array) -> int:
 	return floori(phase)
 
 static func frame(unit) -> int:
+	if unit._ra2_tur.is_empty(): return 0
 	var facings: int = maxi(1, int(unit._ra2_tur.get("facings", 32)))
 	var facing: int = unit._sprite_facing(unit._ra2_tur, unit.turret_angle)
-	var count: int = maxi(1, int(unit._ra2_tur.get("count", facings)))
+	var poses: int = maxi(1, int(unit._ra2_tur.get("poses", 1)))
+	var raw_count: int = int(unit._ra2_tur.get("count", 0))
+	var count: int = raw_count if raw_count > 0 else facings * poses
 	var idx: int = facing + int(unit.special.get("barrel_phase", 0)) * facings
 	return idx if idx < count else facing % count
 

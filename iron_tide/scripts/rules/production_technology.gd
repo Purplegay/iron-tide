@@ -1,4 +1,5 @@
 extends RefCounted
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 ## Match-local snapshot of permanent progression, plus explicit debug grants.
 const REFINERY_MINER := "refinery_miner"
 const STRUCTURE_QUEUE := "structure_queue"
@@ -107,11 +108,11 @@ func structure_capacity(side: String) -> int:
 	return 9 if is_unlocked(STRUCTURE_QUEUE, side) else 1
 
 func block_reason(building_id: String, uid: String, side: String) -> String:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(57)
+	var _call_log_scope = _COUNTERS.enter(57) if _COUNTERS.owner != 0 else null
 	if building_id == "NAREFN" and uid == "HARV" and not is_unlocked(REFINERY_MINER, side):
 		return "需要科技：" + str(NODES[REFINERY_MINER].name)
 	for id in _product_nodes_by_building.get(building_id, []):
-		preload("res://scripts/world/battle_call_counters.gd").iterations(57, 1)
+		if _COUNTERS.owner != 0: _COUNTERS.iterations(57, 1)
 		var node: Dictionary = NODES[id]
 		if node.get("building", "") == building_id and node.get("unit", "") == uid and not is_unlocked(id, side):
 			return "需要科技：" + str(node.name)

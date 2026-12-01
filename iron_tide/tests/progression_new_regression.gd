@@ -3,10 +3,10 @@ const NewContent=preload("res://scripts/ui/progression_new.gd")
 const Gallery=preload("res://scripts/ui/faction_card_gallery.gd")
 
 func selector_mark(meta,id:String) -> bool:
-	var picker:OptionButton=meta.pool_body.get_node("TrainingCard")
-	for index in picker.item_count:
-		if picker.get_item_metadata(index)==id:return picker.get_item_text(index).contains("新！")
-	return false
+	var entry=meta.pool_body.find_child("PoolCard_"+id,true,false)
+	if entry==null:return false
+	var lbl:Label=entry.find_child("CardNameLabel",true,false)
+	return lbl!=null and lbl.text.contains("新！")
 
 func _ready() -> void:
 	output_dir=OS.get_environment("IRON_TIDE_REPORT_DIR")

@@ -85,7 +85,7 @@ static func gunship_slots(unit) -> Array:
 	return slots
 
 static func state(unit) -> Dictionary:
-	if not AlliedAbilities.alive(unit) or unit.side!="ally" or not unit.is_visible_in_tree():return {}
+	if not is_instance_valid(unit) or unit.side != "ally" or unit._dead or unit.hp <= 0.0 or unit.is_queued_for_deletion() or not unit.is_visible_in_tree(): return {}
 	if unit is Building:return building_state(unit)
 	if unit.embarked_in!=null:return {}
 	if unit.unit_id == "BORIS":
@@ -172,6 +172,7 @@ static func screen_right_edge(center: Vector2, info: Dictionary = {}) -> Vector2
 	return Layout.right_edge(center, info.mounts.size() if info.has("mounts") else 0)
 
 static func paint(unit, canvas: Node2D) -> Vector2:
+	if not is_instance_valid(unit) or unit.side != "ally": return Vector2.INF
 	var info := state(unit)
 	if info.is_empty(): return Vector2.INF
 	var center := screen_center(unit, canvas)

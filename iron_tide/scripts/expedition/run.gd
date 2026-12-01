@@ -32,6 +32,8 @@ func load_run() -> bool:
 	Army.Talents.freeze_unlocks(loaded.frozen)
 	if preload("res://scripts/expedition/contact_stories.gd").recover_contacts(loaded,MetaProgress.contact_transcripts):
 		MetaProgress.save()
+	if not MetaProgress.is_yuri_refit_unlocked() and _run_encountered_yuri(loaded):
+		MetaProgress.unlock_yuri_refit("expedition_recover")
 	if not loaded.has("known_dialogue"):
 		loaded.known_dialogue=GainJournal.keys_of(GainJournal.dialogue(int(loaded.cycle)))
 	Market.normalize_shop(loaded,true)
@@ -48,6 +50,15 @@ func flush_income() -> bool:
 		if not preload("res://scripts/units/yuriko_bonds.gd").deliver(state):
 			error="远征进度已保存，百合子遗物待归档"
 			return false
+		if not preload("res://scripts/expedition/futuretech_story.gd").deliver(state):
+			error="远征进度已保存，白频加密残片待归档"
+			return false
+		if state.get("pending_yuri_refit_unlock",false) and not MetaProgress.is_yuri_refit_unlocked():
+			if not MetaProgress.unlock_yuri_refit("expedition_pending"):
+				error="远征进度已保存，尤里单位养成解锁待归档"
+				return false
+		if error=="远征进度已保存，尤里单位养成解锁待归档":error=""
+		if error=="远征进度已保存，白频加密残片待归档":error=""
 		if error=="远征进度已保存，百合子遗物待归档":error=""
 		if error.begins_with("远征进度已保存，英雄故事待归档"):error=""
 		if error==pending_error:error=""
@@ -453,7 +464,8 @@ func prepare_battle() -> bool:
 	var config:Dictionary={"country":state.country,"enemy_country":route.enemy,"difficulty":Catalog.difficulty(int(state.stage)),
 		"map_layout":route.map,"map_size":route.size,"starting_funds":Campaign.funds(int(state.stage)),"victory_condition":"short","fog_of_war":true,"opponents":int(route.get("enemy_count",1))}
 	var houses:Array=[{"country":state.country,"team":1}]
-	for index in int(route.get("enemy_count",1)):houses.append({"country":route.enemy if index%2==0 else "苏俄" if route.enemy=="美国" else "美国","team":2,"difficulty":Catalog.difficulty(int(state.stage))})
+	for enemy_country:String in Campaign.enemy_roster(str(route.enemy),int(route.get("enemy_count",1))):
+		houses.append({"country":enemy_country,"team":2,"difficulty":Catalog.difficulty(int(state.stage))})
 	for contact:Dictionary in route.get("support_contacts",[]):houses.append({"country":contact.country,"team":1,"commander":contact.name,"difficulty":maxi(1,Catalog.difficulty(int(state.stage))-1)})
 	if houses.size()>2:config.houses=houses
 	BattleRequest.configure_skirmish(MatchRules.EXTENDED,config)
@@ -506,13 +518,31 @@ func checkpoint(world) -> bool:
 	next.checkpoint=snapshot
 	return commit(next)
 
+func _run_encountered_yuri(run:Dictionary) -> bool:
+	if run.get("pending_yuri_refit_unlock",false): return true
+	for contact:Dictionary in run.get("field_contacts",[]):
+		if str(contact.get("country",""))=="尤里": return true
+	for permit in run.get("training_permits",[]):
+		if str(GameData.get_unit(str(permit)).get("faction",""))=="yuri": return true
+	return false
+
 func settle(world,win:bool) -> bool:
 	if not owns_battle():error="本场远征已经结算或不属于当前存档";return false
 	var next:=state.duplicate(true)
 	next.erase("checkpoint")
 	next.kits=int(world.allied_state.get("expedition_kits",next.kits))
-	next.red_alert_charge=clampi(int(world.allied_state.get("expedition_red_alert",{}).get("charge",0)),0,1)
+	next.red_alert_charge=0
+	if win:
+		_release_hostile_mind_controls(world)
 	var report:=preload("res://scripts/expedition/insights.gd").snapshot(state,world,win)
+	if world.allied_state.get("expedition_yuri_encountered",false):
+		if not MetaProgress.is_yuri_refit_unlocked():
+			if MetaProgress.unlock_yuri_refit("expedition_settle"):
+				world.allied_state["expedition_yuri_just_unlocked"]=true
+			else:
+				next["pending_yuri_refit_unlock"]=true
+	if world.allied_state.get("expedition_yuri_just_unlocked",false):
+		report["yuri_refit_unlocked"]=true
 	next.battle_reports=next.get("battle_reports",[]).duplicate(true)
 	if not win:
 		next.battle_reports.append(report)
@@ -530,6 +560,7 @@ func settle(world,win:bool) -> bool:
 	var field:Dictionary=world.allied_state.get("expedition_field_ops",{})
 	preload("res://scripts/expedition/hero_field_stories.gd").settle(next, field.get("objectives", []), report)
 	preload("res://scripts/units/yuriko_bonds.gd").settle(next,field,report)
+	preload("res://scripts/expedition/futuretech_story.gd").settle(next, field, report)
 	var field_kits:=int(field.get("kits",0))
 	next.kits+=field_kits
 	if field_kits>0:report.field_kits=field_kits
@@ -574,6 +605,20 @@ func settle(world,win:bool) -> bool:
 		offer_partners(next)
 		next.offers=Market.rewards(next)
 	return commit(next)
+
+func _release_hostile_mind_controls(world) -> void:
+	if not is_instance_valid(world):return
+	for unit in world.units:
+		if not world.actor_alive(unit) or BattleRequest.friendly("ally",unit.side):continue
+		if unit.special.has("controller") and str(unit.special.get("original_side",""))=="ally":
+			var controller = unit.special.get("controller")
+			if is_instance_valid(controller):AlliedAbilities.release_control(controller)
+			else:AlliedAbilities._clear_mind_control(unit)
+		elif str(unit.special.get("dominator_original_side",""))=="ally":
+			var hero_id:=str(unit.special.get("academy_hero",""))
+			if not hero_id.is_empty():
+				var deaths:Array=world.allied_state.get_or_add("expedition_hero_deaths",[])
+				if hero_id not in deaths:deaths.append(hero_id)
 
 func settle_legion(next:Dictionary,world,heal:=true) -> void:
 	var survivors:=collect(world,heal)
@@ -648,6 +693,13 @@ func retreat(world) -> bool:
 	var next:=state.duplicate(true)
 	var report:=preload("res://scripts/expedition/insights.gd").snapshot(state,world,false)
 	report.reason="主动撤离";report.retreat=true
+	if world.allied_state.get("expedition_yuri_encountered",false) and not MetaProgress.is_yuri_refit_unlocked():
+		if MetaProgress.unlock_yuri_refit("expedition_retreat"):
+			world.allied_state["expedition_yuri_just_unlocked"]=true
+		else:
+			next["pending_yuri_refit_unlock"]=true
+	if world.allied_state.get("expedition_yuri_just_unlocked",false):
+		report["yuri_refit_unlocked"]=true
 	next.battle_reports=next.get("battle_reports",[]).duplicate(true);next.battle_reports.append(report)
 	next.supply_action="撤退"
 	next.retreat_used=true;next.supplies-=80
@@ -655,7 +707,7 @@ func retreat(world) -> bool:
 	next.reinforcements=[]
 	Army.synchronize(next)
 	next.kits=int(world.allied_state.get("expedition_kits",next.kits))
-	next.red_alert_charge=clampi(int(world.allied_state.get("expedition_red_alert",{}).get("charge",0)),0,1)
+	next.red_alert_charge=0
 	Heroes.update_wounded(next,world)
 	next.last_map=next.route.map
 	next.stage+=1

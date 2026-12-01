@@ -10,6 +10,7 @@ extends RefCounted
 ## 素材基准色固定为 BASE_HEX（盟军蓝）；目标色 == 基准色时不上 shader（零开销）。
 
 const BASE_HEX := "#57a8ff"                                   # 素材烘焙色（ra2pipe SIDE_HOUSE_RGB）
+const EXPEDITION_REINFORCEMENT_HEX := "#f4f8ff"               # 肉鸽敌方增援亮白色（RA3 起义未来科技风格）
 const SHADER_PATH := "res://shaders/house_remap.gdshader"
 const CLASH_DIST := 0.30                                      # 归一化 RGB 距离；低于此判为撞色
 
@@ -179,6 +180,10 @@ static func color_for_side(side: String, faction_hex: String) -> Color:
 	if hollywood_enemy(side):
 		# rulesmd.ini [Colors] Purple uses 8-bit HSV.
 		return Color.from_hsv(201.0 / 255, 201.0 / 255, 189.0 / 255)
+	if side == "neutral" and not BattleRequest.skirmish and BattleRequest.mission_id == "yr_hollywood":
+		return Color.from_hsv(0.0, 0.0, 131.0 / 255.0)
+	if side == "neutral":
+		return Color.from_hsv(0.0, 0.0, 131.0 / 255.0)
 	if side == "ally":
 		return player_color()
 	if BattleRequest.skirmish:
@@ -238,13 +243,38 @@ static func material_for(target: Color, paint_mode := PaintMode.NONE, skin := 0,
 static func allied_first() -> bool:
 	return not BattleRequest.skirmish and BattleRequest.mission_id=="yr_allied_first"
 
+static func first_room_name(room: String) -> String:
+	match room:
+		"Soviet2 Country": return "Soviet2House"
+		"PowerHouse Country": return "PowerHouse"
+		"Bridge Country": return "BridgeHouse"
+	return room
+
 static func first_room_color(room: String) -> Color:
 	var source: Dictionary = preload("res://data/ra2/allied_first_ai.json").data
-	var hsv: Array = source.colors[source.rooms[room].color]
+	var hsv: Array = source.colors[source.rooms[first_room_name(room)].color]
 	return Color.from_hsv(float(hsv[0])/255,float(hsv[1])/255,float(hsv[2])/255)
 
 static func allied_finale() -> bool:
 	return not BattleRequest.skirmish and BattleRequest.mission_id=="yr_allied_finale"
+
+static func deja_vu() -> bool:
+	return not BattleRequest.skirmish and BattleRequest.mission_id=="yr_deja_vu"
+
+static func deja_vu_color(side: String, room: String) -> Color:
+	if side == "ally": return Color.from_hsv(0.0, 230.0/255.0, 1.0) # DarkRed
+	if side == "neutral": return Color.from_hsv(0.0, 0.0, 131.0/255.0) # Grey
+	match room:
+		"German1 House", "Germany1", "German2 House", "Germany2", "German3 House", "Germany3":
+			return Color.from_hsv(138.0/255.0, 179.0/255.0, 1.0) # LightBlue
+		"Einstein House", "Einstein":
+			return Color.from_hsv(84.0/255.0, 209.0/255.0, 230.0/255.0) # Green
+		"Temp House", "Temp":
+			return Color.from_hsv(0.0, 0.0, 180.0/255.0) # LightGrey
+		"Civilian House", "Neutral":
+			return Color.from_hsv(0.0, 0.0, 131.0/255.0) # Grey
+		_:
+			return Color.from_hsv(153.0/255.0, 214.0/255.0, 212.0/255.0) # DarkBlue (BadGuy1/2/3)
 
 static func finale_color(side: String, room: String, faction: String) -> Color:
 	if side=="ally":
@@ -253,29 +283,114 @@ static func finale_color(side: String, room: String, faction: String) -> Color:
 		if room=="Special" or (room.is_empty() and faction=="soviet"): return Color.from_hsv(0,230.0/255,1)
 		return Color.from_hsv(153.0/255,214.0/255,212.0/255)
 	if side=="neutral": return Color.from_hsv(0,0,131.0/255)
-	var hue: float = {"YuriCountry":211.0,"Yuri2":191.0}.get(room,201.0)
+	var hue: float = {"YuriCountry":211.0,"Yuri2":191.0,"Yuri2Country":191.0}.get(room,201.0)
 	return Color.from_hsv(hue/255.0,201.0/255,189.0/255)
 
 ## 新造对象和放置预览还没有原图房 ID，按实际制式解析房色。
 static func player_building_preview_color(faction: String) -> Color:
+	if deja_vu(): return deja_vu_color("ally", "Player House")
 	return finale_color("ally", "", faction) if allied_finale() else color_for_side("ally", "")
+
+static func _has_expedition_reinforcement_flag(node: CanvasItem) -> bool:
+	return node is Unit and (node.special.has("expedition_wave_arrival") or node.special.get("expedition_escort_raider", false) or node.special.get("expedition_reinforcement_paint", false))
+
+static func expedition_reinforcement(node: CanvasItem, side: String) -> bool:
+	if not (node is Unit and BattleRequest.is_ai_house(side) and not BattleRequest.friendly("ally", side)):
+		return false
+	var paint = node.special.get("control_paint")
+	if paint is Dictionary and (paint as Dictionary).has("expedition_reinforcement"):
+		return bool((paint as Dictionary).get("expedition_reinforcement", false))
+	for key: String in ["controller", "dominator_source", "psi_controller"]:
+		var ctrl = node.special.get(key)
+		if is_instance_valid(ctrl) and ctrl != node and (ctrl is Unit or ctrl is Building) and ctrl.side == side:
+			return _has_expedition_reinforcement_flag(ctrl) or bool(ctrl.special.get("control_paint", {}).get("expedition_reinforcement", false))
+	return _has_expedition_reinforcement_flag(node)
+
+static func paint_identity(source, owner_side: String, target = null) -> Dictionary:
+	if not is_instance_valid(source) or not (source is Unit or source is Building):
+		return {}
+	var inherited: Dictionary = source.special.get("control_paint", {})
+	var result := {}
+	if allied_finale():
+		var room: String = str(inherited.get("allied_finale_room", source.special.get("allied_finale_room", "")))
+		if room.is_empty() and owner_side == "ally":
+			room = "Special" if source.faction == "soviet" else "Americans"
+		result["allied_finale_room"] = room
+	if deja_vu() and owner_side == "enemy":
+		var room: String = str(inherited.get("deja_vu_room", source.special.get("deja_vu_room", "")))
+		if room.is_empty(): room = "BadGuy1 House"
+		result["deja_vu_room"] = room
+	if allied_first() and owner_side == "enemy":
+		var room: String = first_room_name(str(inherited.get("allied_first_room", source.special.get("allied_first_room", ""))))
+		if room.is_empty() or room in ["PowerHouse", "Neutral", "BridgeHouse", "Americans", "Alliance", "British"]:
+			room = "YuriCountry"
+		result["allied_first_room"] = room
+	if head_games() and owner_side == "enemy":
+		result["head_games_wing"] = int(inherited.get("head_games_wing", source.special.get("head_games_wing", -1)))
+	if BattleRequest.mission_id == "yr_time_shift" and not BattleRequest.skirmish and owner_side == "enemy":
+		var is_yuri: bool
+		if inherited.has("time_shift_native_house"):
+			is_yuri = str(inherited.time_shift_native_house) in ["YuriCountry", "Arabs"]
+		else:
+			var ts_house: String = str(source.special.get("time_shift_native_house", ""))
+			is_yuri = source.special.get("yuri_power", false) or ts_house in ["YuriCountry", "Arabs"] or (ts_house.is_empty() and source.faction == "yuri")
+		result["time_shift_native_house"] = "YuriCountry" if is_yuri else "Americans"
+	if BattleRequest.is_ai_house(owner_side) and not BattleRequest.friendly("ally", owner_side):
+		var source_reinf := expedition_reinforcement(source, owner_side)
+		var target_reinf := target is CanvasItem and _has_expedition_reinforcement_flag(target)
+		if source_reinf or target_reinf:
+			result["expedition_reinforcement"] = source_reinf
+	return result
+
+static func _resolved_control_paint(node: CanvasItem, side: String) -> Dictionary:
+	if not (node is Unit or node is Building):
+		return {}
+	var stored = node.special.get("control_paint")
+	if stored is Dictionary and not (stored as Dictionary).is_empty():
+		return stored
+	for key: String in ["controller", "dominator_source", "psi_controller"]:
+		var ctrl = node.special.get(key)
+		if is_instance_valid(ctrl) and ctrl != node and (ctrl is Unit or ctrl is Building) and ctrl.side == side:
+			return paint_identity(ctrl, side, node)
+	if node is Unit and is_instance_valid(node.embarked_in) and node.embarked_in != node and node.embarked_in.side == side:
+		return _resolved_control_paint(node.embarked_in, side)
+	return {}
 
 ## 给一个 CanvasItem（单位/建筑）上色：设置其 material，并返回计算出的阵营色。
 ## `faction_hex` 为该对象所属阵营的本色（用于敌方避让判定）。
 static func apply_to(node: CanvasItem, side: String, faction_hex: String) -> Color:
 	var col := color_for_side(side, faction_hex)
+	var paint := _resolved_control_paint(node, side)
+	if expedition_reinforcement(node, side):
+		col = Color(EXPEDITION_REINFORCEMENT_HEX)
 	if allied_finale() and (node is Unit or node is Building):
-		col = finale_color(side,str(node.special.get("allied_finale_room","")),node.faction)
+		var room := str(paint.get("allied_finale_room", node.special.get("allied_finale_room", "")))
+		col = finale_color(side, room, node.faction)
+	if deja_vu() and (node is Unit or node is Building):
+		var room := str(paint.get("deja_vu_room", node.special.get("deja_vu_room", "")))
+		col = deja_vu_color(side, room)
 	if allied_first() and (node is Unit or node is Building):
-		var room: String = node.special.get("allied_first_room","")
+		var room: String = first_room_name(str(paint.get("allied_first_room", node.special.get("allied_first_room", ""))))
 		var rooms: Dictionary = preload("res://data/ra2/allied_first_ai.json").data.rooms
 		if rooms.has(room):
 			if side=="enemy" and room in ["PowerHouse","Neutral","BridgeHouse","Americans","Alliance","British"]: col=first_room_color("YuriCountry")
 			elif side=="neutral": col=first_room_color("Neutral")
 			elif side!="ally" or (room in ["Americans","Alliance","British"] and player_id=="allied"): col=first_room_color(room)
+		elif side=="neutral":
+			col=first_room_color("Neutral")
+		elif side=="enemy":
+			col=first_room_color("YuriCountry")
 	if head_games() and (node is Unit or node is Building):
-		col = mission_color(side,int(node.special.get("head_games_wing",-1)))
-	if BattleRequest.mission_id=="yr_time_shift" and side=="enemy" and (node is Unit or node is Building) and (node.faction=="yuri" or node.special.get("yuri_power",false) or node.special.get("time_shift_native_house")=="YuriCountry"):col=mission_color("enemy")
+		col = mission_color(side, int(paint.get("head_games_wing", node.special.get("head_games_wing", -1))))
+	if BattleRequest.mission_id=="yr_time_shift" and not BattleRequest.skirmish and side=="enemy" and (node is Unit or node is Building):
+		var is_yuri_enemy: bool
+		if paint.has("time_shift_native_house"):
+			is_yuri_enemy = str(paint.time_shift_native_house) in ["YuriCountry", "Arabs"]
+		else:
+			var ts_house := str(node.special.get("time_shift_native_house", ""))
+			is_yuri_enemy = node.special.get("yuri_power", false) or ts_house in ["YuriCountry", "Arabs"] or (ts_house.is_empty() and node.faction == "yuri")
+		if is_yuri_enemy:
+			col = mission_color("enemy")
 	var mode := PaintMode.NONE
 	if node is Building and BattleRequest.mission_id == "yr_allied_first" and not BattleRequest.skirmish and node.building_id.begins_with("CAPOWR0") and side == "neutral":
 		col = Color.from_hsv(0.0, 0.0, 131.0/255.0)

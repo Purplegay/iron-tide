@@ -10,7 +10,7 @@ static func state(world) -> Dictionary:
 	return world.allied_state.get_or_add(KEY,{"charge":0,"threat":0.0,"left":0.0})
 
 static func setup(world,run:Dictionary,restored:bool) -> void:
-	# Resume preserves this battle's snapshot. A new stage carries charges only.
+	# Resume preserves this battle's snapshot. A new stage never carries charge across battles.
 	if restored:
 		var saved:=state(world)
 
@@ -22,8 +22,7 @@ static func setup(world,run:Dictionary,restored:bool) -> void:
 	world.allied_state[KEY]={"charge":0,"threat":0.0,"left":0.0}
 	var s:=state(world)
 	s.alert_level=preload("res://scripts/expedition/relics.gd").level(run,"alert_array")
-	s.charge=clampi(int(run.get("red_alert_charge",0)),0,1)
-	if s.charge==0 and preload("res://scripts/expedition/relics.gd").owned(run,"red_alert_warrant"):
+	if preload("res://scripts/expedition/relics.gd").owned(run,"red_alert_warrant"):
 		s.threat=threshold(s)*0.5
 
 static func threshold(s:Dictionary) -> float:

@@ -7,6 +7,8 @@ const PATHS := {
 	"yuriko_uniform":"M8 3L12 5L16 3L21 7L18 12L16 11V21H8V11L6 12L3 7ZM8 3L12 10L16 3M12 10V20",
 	"yuriko_ticket":"M3 6H21V10Q17 12 21 14V18H3V14Q7 12 3 10ZM15 7V10M15 13V17",
 	"banner":"M5 22V3M5 4Q9 1 13 4T21 4L19 9L21 13Q17 16 13 13T5 13",
+	"campaign":"M7 2H17L15 6H9ZM12 7.5L14 12.2L19.2 12.6L15.2 16L16.5 21.1L12 18.4L7.5 21.1L8.8 16L4.8 12.6L10 12.2Z",
+	"skirmish":"M4 3L16 15M13.5 17.5L18.5 12.5M16 15L20 19M20 3L8 15M5.5 12.5L10.5 17.5M8 15L4 19",
 	"compass":"M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2ZM17 7L14 14L7 17L10 10Z",
 	"folder":"M2 18V5H9L12 8H20V11M3 19L6 11H22L19 19Z",
 	"handbook":"M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20",
@@ -126,7 +128,7 @@ static func texture(id: String) -> Texture2D:
 	if PATHS.has(scope):glyph=scope
 	var hash_id := id.hash()
 	var color := Color.from_hsv(float(hash_id % 360)/360.0,0.58,1).to_html(false)
-	color={"lock":"ffd166","expedition_map":"8ae7ab","draw_cards":"d6a3ff","unit_training":"ffca74"}.get(id,color)
+	color={"campaign":"6ec6ff","skirmish":"ff7866","lock":"ffd166","expedition_map":"8ae7ab","draw_cards":"d6a3ff","unit_training":"ffca74"}.get(id,color)
 	color={"vehicle":"ffbe76","air":"77caff","infantry":"91e891","defense":"a8bacf","electric":"ffe467","hightech":"7ff5ed","naval":"73b8ff","antiair":"c4e87b","explosive":"ff9275","heavy":"cf9aff"}.get(scope,color)
 	if card.has("rarity"):color=preload("res://scripts/rules/skill_scope.gd").rarity_color(card).to_html(false)
 	var ticks := ""

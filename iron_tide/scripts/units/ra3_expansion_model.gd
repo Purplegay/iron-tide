@@ -165,12 +165,18 @@ func cosmetic_skeleton() -> Skeleton3D:
 func project(point: Vector3) -> Vector2:
 	return frame_size*0.5+Vector2(point.x,point.z*0.5-(point.y-8.0)*sqrt(0.75))*1.5
 
-func sync_pose(_force := false) -> void:
+func sync_pose(force := false) -> void:
 	if not is_equal_approx(_material_map_angle, Iso.eff_angle()):
 		_material_map_angle = Iso.eff_angle()
 		for mat in materials:
 			if mat.shader == OBJECT_SHADER:
 				mat.set_shader_parameter("world_to_map", Basis(Vector3.UP, -_material_map_angle))
+	if force or _last_color != actor._col:
+		for mat in materials:
+			mat.set_shader_parameter("house_color", actor._col)
+		_last_color = actor._col
+		if viewport != null:
+			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	hull.rotation.y=Iso.eff_angle()-actor.hull_angle
 	var lift := actor._visual_lift() if actor.is_air else 0.0
 	draw_rect=Rect2(-project(Vector3.ZERO)+Vector2(0,actor.radius*0.35-lift-float(actor.special.get("walker_height",0))),frame_size)

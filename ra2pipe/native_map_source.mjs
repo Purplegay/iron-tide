@@ -47,18 +47,21 @@ const retailMaps = [
   ['HailMary','Hail Mary','URBAN'], ['Grinder','Meat Grinder','TEMPERATE']
 ].map(([id,title,theater]) => [id+'.mmx',title,theater,...({TEMPERATE:['temperatmd.ini','tem','isotem.pal'],SNOW:['snowmd.ini','sno','isosno.pal'],URBAN:['urbanmd.ini','urb','isourb.pal']}[theater])]);
 const alliedEnds = process.argv.includes('--allied-ends');
+const sov02 = process.argv.includes('--sov02');
+const sov02Maps = [['sov02smd.map','Deja Vu','SNOW','snowmd.ini','sno','isosno.pal']];
+const campaignSet = alliedEnds || sov02;
 const alliedMaps = [
   ['all01umd.map','Time Lapse','NEWURBAN','urbannmd.ini','ubn','isoubn.pal'],
   ['all07smd.map','Brain Dead','SNOW','snowmd.ini','sno','isosno.pal']
 ];
 const multiplayer=process.argv.includes('--multimd');
-if (alliedEnds && (multiplayer || process.argv.includes('--retail16') || process.argv.includes('--expedition'))) {
+if (campaignSet && (multiplayer || process.argv.includes('--retail16') || process.argv.includes('--expedition') || (alliedEnds && sov02))) {
   throw new Error('--allied-ends cannot be combined with other map sets');
 }
-const archiveName = alliedEnds ? 'mapsmd03.mix' : multiplayer ? 'multimd.mix' : null;
+const archiveName = campaignSet ? 'mapsmd03.mix' : multiplayer ? 'multimd.mix' : null;
 const container=archiveName ? source.loose(archiveName) : null;
 if(archiveName && !container)throw new Error('Missing map archive '+archiveName);
-const selectedMaps=alliedEnds ? alliedMaps : process.argv.includes('--retail16') ? retailMaps : multiplayer ? multiplayerMaps : process.argv.includes('--expedition') ? expansionMaps : maps;
+const selectedMaps=sov02 ? sov02Maps : alliedEnds ? alliedMaps : process.argv.includes('--retail16') ? retailMaps : multiplayer ? multiplayerMaps : process.argv.includes('--expedition') ? expansionMaps : maps;
 const manifest=[];
 for (const [archive,title,theater,ini,ext,pal] of selectedMaps) {
   const only=process.argv.find(arg=>arg.startsWith('--map='))?.slice(6);
@@ -114,7 +117,7 @@ for (const [archive,title,theater,ini,ext,pal] of selectedMaps) {
       if(file)fs.writeFileSync(path.join(destination,name),file.data);
     }
   }
-  manifest.push({archive,title,theater,ini,pal,tiles,bridges,sha256:sha256(raw),archive_sha256:sha256(bytes),...(container ? {container:archiveName} : {}),...(alliedEnds ? {campaign:true} : {})});
+  manifest.push({archive,title,theater,ini,pal,tiles,bridges,sha256:sha256(raw),archive_sha256:sha256(bytes),...(container ? {container:archiveName} : {}),...(campaignSet ? {campaign:true} : {})});
   console.log(archive,tiles.length,'tiles',tiles.filter(t=>t.exists).length,'available');
 }
 if (!manifest.length) throw new Error('No maps matched the selected map set');

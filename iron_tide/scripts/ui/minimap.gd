@@ -1,11 +1,13 @@
 extends Control
 class_name MiniMap
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 ## 小地图：绘制战场缩略图，可点击/拖动来移动相机。
 
 var _redraw_left := 0.0
 var _camera_layer: Node2D
 var battle: Battle
 const Contacts=preload("res://scripts/expedition/contact_catalog.gd")
+const FutureTechStory=preload("res://scripts/expedition/futuretech_story.gd")
 var radio_contact_id:=""
 var _radio_portrait: TextureRect
 var _radio_frame: ReferenceRect
@@ -30,6 +32,8 @@ var _ore_source_points := PackedVector2Array()
 var _ore_source_cells := PackedInt32Array()
 var _ore_source_empty := PackedByteArray()
 var _ore_cell_states := PackedByteArray()
+var _ore_source_mark := PackedInt32Array()
+var _ore_active_indices := PackedInt32Array()
 var _ore_source_mode := ""
 var _ore_source_revision := -1
 var _ore_source_fog: Object
@@ -299,7 +303,8 @@ func _get_tooltip(at_position: Vector2) -> String:
 	if campaign_radar_offline(): return "雷达离线。恢复雷达设施供电后可操作。"
 	var help := "左键点击或拖动，移动镜头；右键命令部队移动或设置集结点。\n按 %s 跳到最近的雷达事件，快速连按可回看。" % Hotkeys.label("radar_event")
 	if not radio_contact_id.is_empty():
-		return str(Contacts.PEOPLE[radio_contact_id].name) + " · 通讯中\n" + help
+		var speaker_name := str(FutureTechStory.npc_def(radio_contact_id).get("callsign", FutureTechStory.npc_def(radio_contact_id).get("name", ""))) if FutureTechStory.is_npc(radio_contact_id) else str(Contacts.PEOPLE.get(radio_contact_id, {}).get("name", radio_contact_id))
+		return speaker_name + " · 通讯中\n" + help
 	var hints:PackedStringArray=[]
 	for marker:Dictionary in objective_marks():
 		if marker.status=="base":
@@ -333,7 +338,8 @@ func _draw_objectives() -> void:
 		else:draw_circle(point,2.0,marker.color)
 
 func show_radio_contact(id:String) -> void:
-	var texture := Contacts.portrait(id)
+	var is_ft := FutureTechStory.is_npc(id)
+	var texture := FutureTechStory.npc_portrait(id) if is_ft else Contacts.portrait(id)
 	radio_contact_id = id if texture != null else ""
 	if texture != null and _radio_portrait == null:
 		_radio_portrait = TextureRect.new()
@@ -408,6 +414,7 @@ void fragment() {
 		_radio_portrait.texture = texture
 		_frame_radio_portrait()
 		_radio_phase = 0.0
+		_radio_frame.border_color = Color("#dff4ff") if is_ft else Color("#98f5ec")
 		_radio_frame.modulate.a = 1.0
 		_sync_radio_visibility()
 	queue_redraw()
@@ -455,7 +462,7 @@ func draw_portrait(id:String,rect:Rect2,color:Color) -> void:
 	draw_rect(rect.grow(1),color,false,1)
 
 func _draw() -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(35)
+	var _call_log_scope = _COUNTERS.enter(35) if _COUNTERS.owner != 0 else null
 	if battle == null or (_radio_portrait != null and _radio_portrait.visible):
 		return
 	var s := size
@@ -514,7 +521,7 @@ func _draw() -> void:
 			for s_key: String in teams:
 				if teams[s_key] == ally_team:
 					ally_friends[s_key] = true
-	var use_actor_col: bool = (not BattleRequest.skirmish and BattleRequest.mission_id == "yr_time_shift") or HouseColor.allied_first() or HouseColor.head_games() or HouseColor.allied_finale()
+	var use_actor_col: bool = (not BattleRequest.skirmish and BattleRequest.mission_id == "yr_time_shift") or HouseColor.allied_first() or HouseColor.head_games() or HouseColor.allied_finale() or HouseColor.deja_vu()
 	var is_hollywood_mission: bool = not BattleRequest.skirmish and BattleRequest.mission_id == "yr_hollywood"
 	var fog_ref = battle.fog
 	var use_fog_fast: bool = fog_ref != null and fog_ref.visible_cells.has("ally")
@@ -562,7 +569,7 @@ func _draw() -> void:
 							continue
 			if not battle.actor_visible_to("ally", u): continue
 		var p3: Vector2 = projection * u.global_position
-		var col2 := u._col if (use_actor_col or (is_hollywood_mission and u_side == "enemy")) else (col_u_ally if is_friendly else col_u_enemy)
+		var col2 := u._col if (use_actor_col or (is_hollywood_mission and u_side == "enemy") or HouseColor.expedition_reinforcement(u, u_side)) else (col_u_ally if is_friendly else col_u_enemy)
 		draw_circle(p3, 1.8, col2)
 	# 雷达事件闪烁（B3）：受袭红环 / 建成黄环，随时间扩散淡出
 	for pg in _pings:
@@ -610,40 +617,74 @@ func _draw_camera_outline() -> void:
 func _refresh_ore_marks(projection: Transform2D) -> void:
 	# Fog changes anywhere used to recluster every ore cell. First compare only
 	# the inputs that affect radar marks; harvesting a nonempty cell is unchanged.
-	var signature := PackedInt64Array()
-	var sources: Array = []
-	var seen_states: Array[bool] = []
 	var fog = battle.fog
 	var sources_changed := _refresh_ore_sources(fog)
 	var explored: PackedByteArray = fog.explored_cells.get("ally",PackedByteArray()) if fog!=null else PackedByteArray()
 	var visible_cells: PackedByteArray = fog.visible_cells.get("ally",PackedByteArray()) if fog!=null else PackedByteArray()
-	var cell_states := PackedByteArray()
-	cell_states.resize(_ore_sources.size())
-	for i in cell_states.size():
-		var index := _ore_source_cells[i]
-		if fog != null and (index < 0 or index >= explored.size() or explored[index] == 0): continue
-		var seen := fog == null or (index < visible_cells.size() and visible_cells[index] != 0)
-		if seen and _ore_source_empty[i] != 0: continue
-		cell_states[i] = 2 if seen else 1
-	if not sources_changed and cell_states == _ore_cell_states and projection.is_equal_approx(_ore_projection): return
-	_ore_cell_states = cell_states
-	for source_index in _ore_sources.size():
-		if cell_states[source_index] == 0: continue
+	var count := _ore_sources.size()
+	var same_proj := projection.is_equal_approx(_ore_projection)
+	var exp_size := explored.size()
+	var vis_size := visible_cells.size()
+	if not sources_changed and same_proj and _ore_cell_states.size() == count:
+		var states_changed := false
+		var membership_changed := false
+		for i in count:
+			var index := _ore_source_cells[i]
+			var st := 0
+			if fog == null or (index >= 0 and index < exp_size and explored[index] != 0):
+				var seen := fog == null or (index < vis_size and visible_cells[index] != 0)
+				if not seen or _ore_source_empty[i] == 0:
+					st = 2 if seen else 1
+			var prev_st := _ore_cell_states[i]
+			if prev_st != st:
+				_ore_cell_states[i] = st
+				states_changed = true
+				if (prev_st == 0) != (st == 0):
+					membership_changed = true
+		if not states_changed: return
+		if not membership_changed and _ore_source_mark.size() == count:
+			for mk in _ore_marks:
+				mk["seen"] = false
+			for i in _ore_active_indices:
+				if _ore_cell_states[i] == 2:
+					_ore_marks[_ore_source_mark[i]]["seen"] = true
+			return
+	else:
+		var cell_states := PackedByteArray()
+		cell_states.resize(count)
+		for i in count:
+			var index := _ore_source_cells[i]
+			if fog != null and (index < 0 or index >= exp_size or explored[index] == 0): continue
+			var seen := fog == null or (index < vis_size and visible_cells[index] != 0)
+			if seen and _ore_source_empty[i] != 0: continue
+			cell_states[i] = 2 if seen else 1
+		if not sources_changed and cell_states == _ore_cell_states and same_proj: return
+		_ore_cell_states = cell_states
+	var signature := PackedInt64Array()
+	var sources: Array = []
+	var seen_states: Array[bool] = []
+	for source_index in count:
+		if _ore_cell_states[source_index] == 0: continue
 		var rn: ResourceNode = _ore_sources[source_index]
 		if not is_instance_valid(rn): continue
-		var seen := cell_states[source_index] == 2
+		var seen := _ore_cell_states[source_index] == 2
 		signature.append(rn.get_instance_id())
 		signature.append(1 if seen else 0)
 		sources.append(source_index)
 		seen_states.append(seen)
-	if signature == _ore_signature and projection.is_equal_approx(_ore_projection): return
+	if signature == _ore_signature and same_proj: return
 	_ore_signature = signature
 	_ore_projection = projection
 	_ore_marks.clear()
+	_ore_source_mark.resize(count)
+	_ore_source_mark.fill(-1)
+	_ore_active_indices.resize(sources.size())
 	var bins := {}
 	for source_index in sources.size():
+		var src_i: int = sources[source_index]
+		_ore_active_indices[source_index] = src_i
 		var seen: bool = seen_states[source_index]
-		var p: Vector2 = projection * _ore_source_points[sources[source_index]]
+		var p: Vector2 = projection * _ore_source_points[src_i]
 		var cell := Vector2i((p / 5.0).floor())
 		var match_index := -1
 		# Preserve the original first matching mark, including cross-bin edges.
@@ -656,15 +697,23 @@ func _refresh_ore_marks(projection: Transform2D) -> void:
 		if match_index >= 0:
 			_ore_marks[match_index]["n"] = int(_ore_marks[match_index]["n"]) + 1
 			_ore_marks[match_index]["seen"] = _ore_marks[match_index]["seen"] or seen
+			_ore_source_mark[src_i] = match_index
 		else:
+			var new_id := _ore_marks.size()
 			if not bins.has(cell): bins[cell] = []
-			bins[cell].append(_ore_marks.size())
+			bins[cell].append(new_id)
 			_ore_marks.append({ "p": p, "n": 1, "seen": seen })
+			_ore_source_mark[src_i] = new_id
 
 func _refresh_ore_sources(fog) -> bool:
-	var nodes := battle.get_tree().get_nodes_in_group("resource_nodes")
 	var width: int = fog.width if fog != null else -1
 	var transform := battle.global_transform
+	if _ore_sources_owned and _ore_source_revision == battle.radar_ore_revision \
+			and _ore_source_fog == fog and _ore_source_width == width and _ore_source_transform == transform \
+			and _ore_source_map_size == battle.map_size and _ore_source_mode == BattleRequest.rules_mode \
+			and battle.get_tree().get_node_count_in_group("resource_nodes") == _ore_sources.size():
+		return false
+	var nodes := battle.get_tree().get_nodes_in_group("resource_nodes")
 	if _ore_sources_owned and nodes == _ore_sources and _ore_source_revision == battle.radar_ore_revision \
 			and _ore_source_fog == fog and _ore_source_width == width and _ore_source_transform == transform and _ore_source_map_size == battle.map_size and _ore_source_mode == BattleRequest.rules_mode:
 		return false

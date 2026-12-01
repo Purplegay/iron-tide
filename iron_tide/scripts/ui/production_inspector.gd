@@ -1,4 +1,5 @@
 extends PanelContainer
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 ## Sidebar-owned details: hover never creates a window over the battlefield.
 
 signal folded_changed(value: bool)
@@ -99,7 +100,7 @@ func _select_description(control: Control) -> void:
 			_descriptions[key].label.queue_free()
 			_descriptions.erase(key)
 	if _descriptions.has(id):
-		preload("res://scripts/world/battle_call_counters.gd").iterations(81, 1)
+		if _COUNTERS.owner != 0: _COUNTERS.iterations(81, 1)
 		var entry: Dictionary = _descriptions[id]
 		_descriptions.erase(id)
 		_descriptions[id] = entry
@@ -139,7 +140,7 @@ func _highlight(control, value: bool) -> void:
 
 func inspect(button: Control) -> void:
 	if not DisplayPreferences.show_production_details: return
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(81)
+	var _call_log_scope = _COUNTERS.enter(81) if _COUNTERS.owner != 0 else null
 	var previous = _source.get_ref() if _source != null else null
 	if previous == button:
 		refresh()
@@ -157,7 +158,7 @@ func inspect(button: Control) -> void:
 	description.scroll_to_line(0)
 
 func refresh() -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(82)
+	var _call_log_scope = _COUNTERS.enter(82) if _COUNTERS.owner != 0 else null
 	if _source == null: return
 	var button = _source.get_ref()
 	if not is_instance_valid(button) or not button.is_inside_tree():
@@ -174,7 +175,7 @@ func refresh() -> void:
 		if not details.is_empty(): text += "\n\n" + details
 	# Avoid resetting the reader's scroll position on each HUD tick.
 	if description.text != text:
-		preload("res://scripts/world/battle_call_counters.gd").iterations(82, text.length())
+		if _COUNTERS.owner != 0: _COUNTERS.iterations(82, text.length())
 		var scroll := description.get_v_scroll_bar().value
 		description.text = text
 		description.get_v_scroll_bar().value = scroll

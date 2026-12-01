@@ -196,7 +196,11 @@ func apply(world,s: Dictionary,cmd: Dictionary) -> bool:
 			s.power_camera_lock=true
 			world.cancel_pointer_gestures()
 		47: s.power_camera_lock=false
-		48: world.center_on(mission.wp(wp))
+		48:
+			# Opening bridge/harrier camera pans already ran (or were skipped) with A01_P01E;
+			# keep the Harrier sortie itself without hijacking the player's camera after handoff.
+			if not (s.get("assault_radio_delivered",false) and cmd.trigger in ["0972981c","0972907c","0c077bcc"]):
+				world.center_on(mission.wp(wp))
 		53,54: return handoff(world,s,arg.to_lower(),op==53)
 		55: Events.emit_radar_ping(mission.wp(wp),"campaign_site")
 		63: mission.PowerSequence.Transition.damage_at_waypoint(world,int(arg))

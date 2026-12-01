@@ -132,7 +132,8 @@ static func count(coil) -> int:
 	return chargers.size()
 
 static func update_weapon(coil) -> void:
-	var needed := 3 if coil.battle.side_power_low(coil.side) else 1
+	var low: bool = coil._actor_power_low() if coil.has_method("_actor_power_low") else coil.battle.side_power_low(coil.side)
+	var needed := 3 if low else 1
 	var armed: Dictionary = coil.data.charged_weapon if count(coil) >= needed else coil.data.weapon
 	coil.weapon = armed
 	coil.attack_range = float(armed.range)

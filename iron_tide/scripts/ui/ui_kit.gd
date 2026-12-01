@@ -88,9 +88,9 @@ static func make_check(text: String, pressed: bool = false) -> CheckBox:
 	c.add_theme_font_size_override("font_size", 14)
 	return c
 
-static func make_scroll() -> ScrollContainer:
+static func make_scroll(allow_horizontal: bool = false) -> ScrollContainer:
 	var s := ScrollContainer.new()
-	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if allow_horizontal else ScrollContainer.SCROLL_MODE_DISABLED
 	s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	return s
 

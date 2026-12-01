@@ -1,0 +1,1003 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1320" viewBox="0 0 1600 1320" role="img">
+  <title>铁潮 Iron Tide · 英雄列传 FPS / TPS 战斗 HUD 优化设计方案 v1</title>
+  <desc>建造栏移至右侧红警风侧边栏、换弹动态变形瞄准头、主角头顶世界空间血盾条、以及三层视觉信息减负设计规范</desc>
+  <defs>
+    <!-- 全局背景与面板渐变 -->
+    <linearGradient id="sheetBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b151e"/>
+      <stop offset="100%" stop-color="#060c12"/>
+    </linearGradient>
+    <linearGradient id="goldTrim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d89b3c"/>
+      <stop offset="50%" stop-color="#ffe29a"/>
+      <stop offset="100%" stop-color="#c47e2a"/>
+    </linearGradient>
+    <linearGradient id="panelBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#132331" stop-opacity="0.94"/>
+      <stop offset="100%" stop-color="#0a141d" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="hudGlass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0c1722" stop-opacity="0.86"/>
+      <stop offset="100%" stop-color="#071018" stop-opacity="0.90"/>
+    </linearGradient>
+
+    <!-- 3D 雪夜前哨模拟背景 -->
+    <linearGradient id="skyNight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#091321"/>
+      <stop offset="55%" stop-color="#15283d"/>
+      <stop offset="100%" stop-color="#223b50"/>
+    </linearGradient>
+    <linearGradient id="snowGround" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#273e52"/>
+      <stop offset="45%" stop-color="#1d3042"/>
+      <stop offset="100%" stop-color="#12202d"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#b9dcff" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#6ca2d4" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#6ca2d4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="fireGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff993b" stop-opacity="0.50"/>
+      <stop offset="50%" stop-color="#ff6b26" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#ff6b26" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shieldAura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#77dce8" stop-opacity="0.06"/>
+      <stop offset="72%" stop-color="#77dce8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#77dce8" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- 血条/护盾/耐力/补给色条渐变 -->
+    <linearGradient id="hpGreen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2ec96e"/>
+      <stop offset="100%" stop-color="#78f5a8"/>
+    </linearGradient>
+    <linearGradient id="hpRed" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d9382e"/>
+      <stop offset="100%" stop-color="#ff6c5c"/>
+    </linearGradient>
+    <linearGradient id="shieldCyan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#48c4e0"/>
+      <stop offset="100%" stop-color="#9cf7ff"/>
+    </linearGradient>
+    <linearGradient id="staminaBlue" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2c92d4"/>
+      <stop offset="100%" stop-color="#72e0ff"/>
+    </linearGradient>
+    <linearGradient id="reloadArcGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#58e1ff"/>
+      <stop offset="100%" stop-color="#d6fbff"/>
+    </linearGradient>
+    <linearGradient id="goldBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e3a63e"/>
+      <stop offset="100%" stop-color="#ffe08c"/>
+    </linearGradient>
+    <linearGradient id="buildCardOk" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#142d3a" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#0f202c" stop-opacity="0.90"/>
+    </linearGradient>
+    <linearGradient id="buildCardDim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#101820" stop-opacity="0.80"/>
+      <stop offset="100%" stop-color="#0c1218" stop-opacity="0.82"/>
+    </linearGradient>
+
+    <!-- 网格与扫描纹理 -->
+    <pattern id="bgGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#6aa5c4" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+    <pattern id="hpSegs" width="14" height="12" patternUnits="userSpaceOnUse">
+      <line x1="14" y1="0" x2="14" y2="12" stroke="#08121a" stroke-opacity="0.45" stroke-width="1.4"/>
+    </pattern>
+
+    <!-- 发光滤镜 -->
+    <filter id="cyanGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="0" stdDeviation="3.2" flood-color="#6ae8ff" flood-opacity="0.65"/>
+    </filter>
+    <filter id="goldGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="0" stdDeviation="3.0" flood-color="#ffd269" flood-opacity="0.55"/>
+    </filter>
+    <filter id="redGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="0" stdDeviation="3.2" flood-color="#ff4c40" flood-opacity="0.65"/>
+    </filter>
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+
+    <clipPath id="viewportClip">
+      <rect x="0" y="0" width="1280" height="720" rx="6"/>
+    </clipPath>
+    <clipPath id="radarClip">
+      <circle cx="85" cy="85" r="78"/>
+    </clipPath>
+  </defs>
+
+  <style>
+    text { font-family: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; }
+    .mono { font-family: 'Consolas', 'JetBrains Mono', monospace; }
+    .tag { font-weight: 700; letter-spacing: 0.5px; }
+  </style>
+
+  <!-- ==================== 1. 整体画布底板与页眉 ==================== -->
+  <rect x="0" y="0" width="1600" height="1320" fill="url(#sheetBg)"/>
+  <rect x="0" y="0" width="1600" height="1320" fill="url(#bgGrid)"/>
+  <rect x="0" y="0" width="1600" height="4" fill="url(#goldTrim)"/>
+
+  <text x="36" y="42" font-size="23" font-weight="700" fill="#ffe194">IRON TIDE · 英雄列传 FPS / TPS 战斗 HUD 优化方案</text>
+  <text x="36" y="68" font-size="13.5" fill="#97b4c4">核心改造：① 战地建造 [1~7] 移至右边栏（红警侧边栏逻辑）  ② 换弹动态变形瞄准头  ③ 主角血盾条上移至头顶  ④ 取消左下长句流水账，三层视觉减负</text>
+
+  <!-- 页眉右侧版本胶囊 -->
+  <rect x="1220" y="20" width="126" height="32" rx="4" fill="#132534" stroke="#3c6782"/>
+  <text x="1283" y="41" text-anchor="middle" font-size="12.5" font-weight="700" fill="#7be8ff">16:9 实机模拟</text>
+  <rect x="1356" y="20" width="108" height="32" rx="4" fill="#1e2418" stroke="#c89a42"/>
+  <text x="1410" y="41" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffd978">设计提案 v1</text>
+  <rect x="1474" y="20" width="90" height="32" rx="4" fill="#231619" stroke="#b94a3e"/>
+  <text x="1519" y="41" text-anchor="middle" font-size="12" class="mono" fill="#ff968a">hud.gd</text>
+
+  <!-- ==================== 2. 上半区左侧：1280x720 16:9 实机 HUD 模拟 ==================== -->
+  <g transform="translate(36, 94)" filter="url(#cardShadow)">
+    <g clip-path="url(#viewportClip)">
+      <!-- 3D 雪夜前哨场景模拟 -->
+      <rect x="0" y="0" width="1280" height="340" fill="url(#skyNight)"/>
+      <rect x="0" y="320" width="1280" height="400" fill="url(#snowGround)"/>
+
+      <!-- 冷月与天空氛围 -->
+      <circle cx="430" cy="118" r="130" fill="url(#moonGlow)"/>
+      <circle cx="430" cy="118" r="18" fill="#d8eeff" opacity="0.68"/>
+
+      <!-- 远景雪松林带剪影 -->
+      <path d="M0 324 L35 280 L65 316 L100 264 L134 314 L180 272 L212 318 L258 274 L292 318 L348 286 L385 320 L460 296 L515 322 L595 292 L650 322 L730 288 L790 320 L855 270 L902 318 L960 274 L1012 316 L1075 268 L1130 320 L1195 278 L1245 318 L1280 292 L1280 345 L0 345 Z" fill="#10202e"/>
+
+      <!-- 地面透视线与雪地战壕道路 -->
+      <polygon points="560,328 725,328 960,720 260,720" fill="#1f3447" opacity="0.55"/>
+      <line x1="640" y1="328" x2="640" y2="720" stroke="#7ca2bd" stroke-opacity="0.08" stroke-dasharray="10 12" stroke-width="2"/>
+      <!-- 沙袋掩体与野战电台剪影 -->
+      <g opacity="0.72">
+        <rect x="278" y="328" width="48" height="38" rx="3" fill="#182a38" stroke="#3d5f75"/>
+        <ellipse cx="302" cy="322" rx="18" ry="6" fill="none" stroke="#62d9a0" stroke-width="1.6"/>
+        <line x1="302" y1="322" x2="302" y2="302" stroke="#62d9a0" stroke-width="1.6"/>
+        <circle cx="302" cy="300" r="3" fill="#62f5a8"/>
+      </g>
+      <!-- 篝火暖光 -->
+      <circle cx="242" cy="456" r="92" fill="url(#fireGlow)"/>
+      <polygon points="242,442 234,462 250,462" fill="#ffb14d" opacity="0.82"/>
+
+      <!-- 远方敌军剪影与弹道（营造真实交火语境） -->
+      <!-- 火箭飞行兵 -->
+      <g transform="translate(762, 224)" opacity="0.88">
+        <circle cx="0" cy="-6" r="5" fill="#d95dff"/>
+        <rect x="-5" y="0" width="10" height="14" rx="2" fill="#3a6ba8"/>
+        <line x1="-10" y1="6" x2="-3" y2="16" stroke="#ffad4f" stroke-width="2"/>
+        <line x1="10" y1="6" x2="3" y2="16" stroke="#ffad4f" stroke-width="2"/>
+        <line x1="-2" y1="12" x2="-96" y2="122" stroke="#ffd873" stroke-width="1.2" stroke-dasharray="6 6" opacity="0.7"/>
+      </g>
+      <!-- 灰熊坦克剪影 -->
+      <g transform="translate(748, 336)" opacity="0.85">
+        <rect x="-24" y="-6" width="48" height="14" rx="3" fill="#234770" stroke="#5b95d6"/>
+        <rect x="-12" y="-15" width="24" height="10" rx="2" fill="#2e5c91"/>
+        <line x1="-12" y1="-10" x2="-34" y2="-13" stroke="#6ba5e6" stroke-width="3"/>
+      </g>
+      <!-- 己方哨戒炮剪影 -->
+      <g transform="translate(868, 434)" opacity="0.82">
+        <rect x="-14" y="0" width="28" height="18" rx="2" fill="#4f2222" stroke="#d9594c"/>
+        <circle cx="0" cy="-3" r="10" fill="#692d2d" stroke="#f07568"/>
+        <line x1="-6" y1="-6" x2="-34" y2="-28" stroke="#ffdf7a" stroke-width="1.6" stroke-dasharray="7 5"/>
+      </g>
+
+      <!-- L1 中心黄金视线圈（极淡示意环，帮助评审理解眼动半径） -->
+      <circle cx="640" cy="360" r="248" fill="none" stroke="#7be8ff" stroke-opacity="0.16" stroke-width="1.2" stroke-dasharray="6 8"/>
+      <text x="640" y="102" text-anchor="middle" font-size="11" fill="#7be8ff" opacity="0.58">L1 中心视野圈（准星 + 头顶血条同在余光内，无需扫四角）</text>
+
+      <!-- 越肩视角主角「炉火」剪影（中左下越肩位） -->
+      <g transform="translate(426, 444)">
+        <!-- 金鳞战垒半透明青蓝护盾光罩 -->
+        <ellipse cx="0" cy="112" rx="116" ry="136" fill="url(#shieldAura)" stroke="#77dce8" stroke-opacity="0.46" stroke-width="1.8" stroke-dasharray="10 6"/>
+        <!-- 脚下光环 -->
+        <ellipse cx="0" cy="242" rx="64" ry="16" fill="none" stroke="#ffb845" stroke-opacity="0.55" stroke-width="2.2"/>
+        <!-- 冬大衣身躯与肩甲 -->
+        <path d="M-46 58 Q0 38 48 58 L62 198 L34 252 L-38 252 L-58 198 Z" fill="#3b2626" stroke="#85453d" stroke-width="1.8"/>
+        <!-- 红星毛皮棉帽 -->
+        <rect x="-24" y="4" width="48" height="32" rx="10" fill="#4f3b35" stroke="#8c6c60" stroke-width="1.5"/>
+        <path d="M-28 24 L-20 44 L-12 30 M28 24 L20 44 L12 30" fill="#4a3731" stroke="#785b51"/>
+        <polygon points="0,12 2.5,19 10,19 4,23.5 6,30 0,26 -6,30 -4,23.5 -10,19 -2.5,19" fill="#ff4c3b"/>
+        <!-- 背负标志性凹窝炊事铁锅 + 金色锅盖 -->
+        <circle cx="-4" cy="118" r="36" fill="#2b2d33" stroke="#d9a13b" stroke-width="3.2"/>
+        <circle cx="-4" cy="118" r="24" fill="#3a332b" stroke="#f5cd6c" stroke-width="1.6" stroke-dasharray="8 4"/>
+        <ellipse cx="8" cy="110" rx="7" ry="5" fill="#1d1f24" opacity="0.7"/>
+        <!-- 双排气炉匣暖光 -->
+        <rect x="-46" y="76" width="12" height="36" rx="3" fill="#5c392b" stroke="#ff9640" stroke-width="1.2"/>
+        <rect x="34" y="76" width="12" height="36" rx="3" fill="#5c392b" stroke="#ff9640" stroke-width="1.2"/>
+        <!-- 右手持老兵冲锋步枪指向中心 -->
+        <path d="M40 94 L118 58 L124 66 L48 106 Z" fill="#2b313a" stroke="#7b8899" stroke-width="1.4"/>
+        <circle cx="84" cy="92" r="10" fill="#22272e" stroke="#8a96a6" stroke-width="1.2"/>
+      </g>
+
+      <!-- ==================== HUD 模块 ①：主角头顶世界空间血盾条 ==================== -->
+      <g transform="translate(338, 366)" filter="url(#cardShadow)">
+        <!-- 半透明极简浮板 -->
+        <rect x="0" y="0" width="176" height="52" rx="5" fill="#09131c" fill-opacity="0.82" stroke="#477a96" stroke-width="1.2"/>
+        <!-- 底部指向角色头顶的微三角 -->
+        <polygon points="82,52 94,52 88,59" fill="#09131c" stroke="#477a96" stroke-width="1"/>
+        <!-- 顶部微状态行：军衔 + 篝火回血 + 数值 -->
+        <text x="8" y="14" font-size="10.5" font-weight="700" fill="#ffd96b">★ 老兵</text>
+        <text x="54" y="14" font-size="10" fill="#ffa44f">♨ +8/s</text>
+        <text x="168" y="14" text-anchor="end" font-size="11" class="mono" font-weight="700" fill="#e6f7ee">142<tspan fill="#7be8ff" font-size="10"> +96</tspan></text>
+        <!-- 金鳞护盾覆层细条（青蓝高亮 + 倒计时胶囊） -->
+        <rect x="8" y="20" width="126" height="6" rx="2" fill="#102533"/>
+        <rect x="8" y="20" width="102" height="6" rx="2" fill="url(#shieldCyan)" filter="url(#cyanGlow)"/>
+        <rect x="138" y="18" width="31" height="11" rx="2" fill="#143a4a" stroke="#77dce8" stroke-width="0.9"/>
+        <text x="153.5" y="26.5" text-anchor="middle" font-size="8.5" class="mono" font-weight="700" fill="#a8f8ff">7.4s</text>
+        <!-- 主生命值分格条 -->
+        <rect x="8" y="30" width="160" height="11" rx="2" fill="#16222c"/>
+        <rect x="8" y="30" width="142" height="11" rx="2" fill="url(#hpGreen)"/>
+        <rect x="8" y="30" width="160" height="11" rx="2" fill="url(#hpSegs)"/>
+        <!-- 贴底极细冲刺耐力条（无文字，余光即知） -->
+        <rect x="8" y="44" width="160" height="3.5" rx="1.5" fill="#101c26"/>
+        <rect x="8" y="44" width="118" height="3.5" rx="1.5" fill="url(#staminaBlue)"/>
+      </g>
+
+      <!-- 标注浮标 ① -->
+      <g transform="translate(216, 336)">
+        <rect x="0" y="0" width="114" height="22" rx="11" fill="#193345" stroke="#7be8ff" stroke-width="1.2"/>
+        <text x="57" y="14.5" text-anchor="middle" font-size="11" font-weight="700" fill="#aef4ff">① 主角头顶血盾</text>
+        <line x1="114" y1="11" x2="130" y2="32" stroke="#7be8ff" stroke-width="1.2" stroke-dasharray="3 2"/>
+      </g>
+
+      <!-- ==================== HUD 模块 ②：中心动态瞄准头（演示 Reload 变形中） ==================== -->
+      <g transform="translate(640, 360)">
+        <!-- 左右极淡战斗微弧（左=护盾余量，右=弹匣回填） -->
+        <path d="M -38 -20 A 43 43 0 0 0 -38 20" fill="none" stroke="#77dce8" stroke-width="2.4" stroke-opacity="0.48" stroke-linecap="round"/>
+        <path d="M 38 -20 A 43 43 0 0 1 38 20" fill="none" stroke="#ffd269" stroke-width="2.4" stroke-opacity="0.30" stroke-linecap="round"/>
+        <path d="M 38 20 A 43 43 0 0 0 42 -6" fill="none" stroke="#6ceaff" stroke-width="2.8" stroke-linecap="round"/>
+
+        <!-- 换弹态：原四向十字刻度外缩淡出至 32%（清晰告知当前不可开火） -->
+        <g stroke="#d8eeff" stroke-opacity="0.32" stroke-width="2" stroke-linecap="round">
+          <line x1="-36" y1="0" x2="-28" y2="0"/>
+          <line x1="28" y1="0" x2="36" y2="0"/>
+          <line x1="0" y1="-36" x2="0" y2="-28"/>
+          <line x1="0" y1="28" x2="0" y2="36"/>
+        </g>
+
+        <!-- 核心：环形换弹装填进度弧（68% 扫满） -->
+        <circle cx="0" cy="0" r="24" fill="#07131d" fill-opacity="0.48" stroke="#224054" stroke-width="3.6"/>
+        <!-- 68% 顺时针进度弧（2*pi*24 ≈ 150.8，68% ≈ 102.5） -->
+        <circle cx="0" cy="0" r="24" fill="none" stroke="url(#reloadArcGrad)" stroke-width="4" stroke-linecap="round"
+                stroke-dasharray="103 151" transform="rotate(-90)" filter="url(#cyanGlow)"/>
+        <!-- 旋转内层战术双短弧（动效感） -->
+        <circle cx="0" cy="0" r="17" fill="none" stroke="#ffd978" stroke-width="1.5" stroke-opacity="0.78"
+                stroke-dasharray="16 37" transform="rotate(35)"/>
+        <!-- 进度头高光火花点 -->
+        <circle cx="-21.6" cy="10.4" r="3.2" fill="#ffffff" filter="url(#cyanGlow)"/>
+
+        <!-- 中心紧凑弹匣图标 + 剩余秒数 -->
+        <path d="M-4,-10 L4,-10 L5,-4 L-5,-4 Z" fill="#8cefff"/>
+        <text x="0" y="8" text-anchor="middle" font-size="11.5" class="mono" font-weight="700" fill="#eafaff">0.9s</text>
+        <text x="0" y="49" text-anchor="middle" font-size="10" font-weight="700" fill="#8cefff" opacity="0.92">RELOAD 装填中</text>
+      </g>
+
+      <!-- 标注浮标 ② -->
+      <g transform="translate(698, 294)">
+        <rect x="0" y="0" width="136" height="22" rx="11" fill="#173445" stroke="#6ceaff" stroke-width="1.2"/>
+        <text x="68" y="14.5" text-anchor="middle" font-size="11" font-weight="700" fill="#a8f7ff">② 换弹变形瞄准头</text>
+        <line x1="0" y1="16" x2="-30" y2="44" stroke="#6ceaff" stroke-width="1.2" stroke-dasharray="3 2"/>
+      </g>
+
+      <!-- ==================== HUD 模块 ⑤：左上角精简任务条（瘦身 40%） ==================== -->
+      <g transform="translate(16, 16)" filter="url(#cardShadow)">
+        <rect x="0" y="0" width="328" height="94" rx="5" fill="url(#hudGlass)" stroke="#7c3a32" stroke-width="1.3"/>
+        <rect x="0" y="0" width="4" height="94" rx="2" fill="#e05344"/>
+
+        <!-- Row 1：幕数胶囊 + 右侧微统计 -->
+        <rect x="12" y="10" width="98" height="19" rx="3" fill="#381918" stroke="#c85346" stroke-width="0.9"/>
+        <text x="61" y="23" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffd978">第一幕 · 标准</text>
+        <text x="316" y="23" text-anchor="end" font-size="11" class="mono" fill="#a4becc">☠ 24   ★ 2/3   1480</text>
+
+        <!-- Row 2：1 行高亮核心目标（取代旧版长句） -->
+        <text x="14" y="50" font-size="14" font-weight="700" fill="#f5f8fa">◆ 守卫野战电台</text>
+        <rect x="234" y="35" width="82" height="20" rx="10" fill="#162d3f" stroke="#4f94bd" stroke-width="1"/>
+        <text x="275" y="49" text-anchor="middle" font-size="11" font-weight="700" fill="#82dcff">第 3 / 5 波</text>
+
+        <!-- Row 3：电台血条 -->
+        <text x="14" y="72" font-size="11" fill="#7be8a8">野战电台</text>
+        <text x="316" y="72" text-anchor="end" font-size="11" class="mono" font-weight="700" fill="#a5f7c4">1080 / 1200</text>
+        <rect x="14" y="77" width="302" height="8" rx="3" fill="#12212c"/>
+        <rect x="14" y="77" width="272" height="8" rx="3" fill="url(#hpGreen)"/>
+      </g>
+
+      <!-- ==================== HUD 模块 ⑥：顶部居中精简台词条（非阻塞） ==================== -->
+      <g transform="translate(404, 16)">
+        <rect x="0" y="0" width="472" height="40" rx="5" fill="#081018" fill-opacity="0.82" stroke="#b88b37" stroke-width="1.1"/>
+        <rect x="0" y="0" width="4" height="40" rx="2" fill="#f5c663"/>
+        <text x="238" y="25" text-anchor="middle" font-size="13" fill="#fff2d4">“北坡出现火箭飞行兵！快按 [2] 架设防空炮掩护电台！”</text>
+      </g>
+
+      <!-- ==================== HUD 模块 ⑦：右上角圆形战术雷达（与右边栏严格对齐） ==================== -->
+      <g transform="translate(1094, 16)" filter="url(#cardShadow)">
+        <circle cx="85" cy="85" r="81" fill="#07121a" fill-opacity="0.88" stroke="#3c8a79" stroke-width="2.2"/>
+        <g clip-path="url(#radarClip)">
+          <!-- 雷达网格与扫描扇区 -->
+          <circle cx="85" cy="85" r="40" fill="none" stroke="#2f665d" stroke-opacity="0.55" stroke-width="1"/>
+          <line x1="7" y1="85" x2="163" y2="85" stroke="#2f665d" stroke-opacity="0.4" stroke-width="1"/>
+          <line x1="85" y1="7" x2="85" y2="163" stroke="#2f665d" stroke-opacity="0.4" stroke-width="1"/>
+          <!-- 前方视野锥 -->
+          <path d="M85,85 L44,12 A80,80 0 0,1 126,12 Z" fill="#5ce8c6" fill-opacity="0.10"/>
+          <!-- 电台、己方炮塔、敌军、空敌点位 -->
+          <rect x="64" y="72" width="8" height="8" fill="#4cf59e"/>
+          <rect x="108" y="96" width="6" height="6" fill="#55e8a4"/>
+          <circle cx="52" cy="40" r="3.2" fill="#ff4740"/>
+          <circle cx="62" cy="34" r="3.2" fill="#ff4740"/>
+          <circle cx="112" cy="42" r="4" fill="#d95eff"/>
+          <circle cx="96" cy="28" r="4.5" fill="#ff9436"/>
+          <rect x="122" y="24" width="9" height="9" fill="#ff6629"/>
+          <!-- 主角中心箭头 -->
+          <polygon points="85,77 79,90 85,87 91,90" fill="#ffe169"/>
+        </g>
+        <text x="85" y="18" text-anchor="middle" font-size="9.5" class="mono" font-weight="700" fill="#7be8c6">N</text>
+      </g>
+
+      <!-- ==================== HUD 模块 ③：右侧栏 战地建造 & 增援指挥带（NEW!） ==================== -->
+      <g transform="translate(1042, 194)" filter="url(#cardShadow)">
+        <rect x="0" y="0" width="222" height="408" rx="6" fill="url(#hudGlass)" stroke="#3b8270" stroke-width="1.4"/>
+        <!-- 顶部红警风青绿强调条 -->
+        <rect x="0" y="0" width="222" height="3" rx="1.5" fill="#4ce8a8"/>
+
+        <!-- 顶栏：战地补给大字显示 -->
+        <rect x="8" y="8" width="206" height="34" rx="4" fill="#0f252e" stroke="#2c6368"/>
+        <text x="18" y="29" font-size="12" font-weight="700" fill="#8ce8c4">战地补给</text>
+        <text x="204" y="31" text-anchor="end" font-size="21" class="mono" font-weight="700" fill="#5ef5a8">⚙ 220</text>
+
+        <!-- 分组 1：防御工事 [1~3] -->
+        <text x="12" y="57" font-size="10.5" font-weight="700" fill="#7ba6bd">防御工事</text>
+        <line x1="62" y1="53" x2="210" y2="53" stroke="#2c4e61" stroke-width="1"/>
+
+        <!-- [1] 哨戒炮 · 可买高亮 -->
+        <g transform="translate(8, 63)">
+          <rect x="0" y="0" width="206" height="40" rx="4" fill="url(#buildCardOk)" stroke="#3fa384" stroke-width="1.2"/>
+          <rect x="0" y="0" width="4" height="40" rx="2" fill="#5cf5a8"/>
+          <rect x="10" y="9" width="22" height="22" rx="3" fill="#1b473e" stroke="#6df2a4"/>
+          <text x="21" y="24" text-anchor="middle" font-size="12" class="mono" font-weight="700" fill="#b4ffd4">1</text>
+          <!-- 哨戒炮矢量微标 -->
+          <g transform="translate(46, 20)" stroke="#88f2bd" fill="none" stroke-width="1.6">
+            <rect x="-7" y="1" width="14" height="7" rx="1" fill="#204f43"/>
+            <circle cx="0" cy="-2" r="5" fill="#286656"/>
+            <line x1="3" y1="-4" x2="11" y2="-8"/>
+          </g>
+          <text x="64" y="17" font-size="12.5" font-weight="700" fill="#f0f8fc">哨戒炮</text>
+          <text x="64" y="32" font-size="10.5" class="mono" font-weight="700" fill="#6df2a4">⚙ 120</text>
+          <!-- 数量格点 1/4 -->
+          <text x="196" y="17" text-anchor="end" font-size="10.5" class="mono" fill="#a2cadb">1/4</text>
+          <rect x="156" y="24" width="8" height="5" rx="1" fill="#5cf5a8"/>
+          <rect x="167" y="24" width="8" height="5" rx="1" fill="#223b4a"/>
+          <rect x="178" y="24" width="8" height="5" rx="1" fill="#223b4a"/>
+          <rect x="189" y="24" width="8" height="5" rx="1" fill="#223b4a"/>
+        </g>
+
+        <!-- [2] 防空炮 · 可买高亮 + 对空标识 -->
+        <g transform="translate(8, 108)">
+          <rect x="0" y="0" width="206" height="40" rx="4" fill="url(#buildCardOk)" stroke="#48a8c7" stroke-width="1.3"/>
+          <rect x="0" y="0" width="4" height="40" rx="2" fill="#6ceaff"/>
+          <rect x="10" y="9" width="22" height="22" rx="3" fill="#183f52" stroke="#7be8ff"/>
+          <text x="21" y="24" text-anchor="middle" font-size="12" class="mono" font-weight="700" fill="#c4f6ff">2</text>
+          <!-- 防空双管微标 -->
+          <g transform="translate(46, 20)" stroke="#7be8ff" fill="none" stroke-width="1.6">
+            <path d="M-7,7 L7,7 L4,-1 L-4,-1 Z" fill="#1d4d63"/>
+            <line x1="-2" y1="-1" x2="6" y2="-10"/>
+            <line x1="2" y1="0" x2="10" y2="-9"/>
+          </g>
+          <text x="64" y="17" font-size="12.5" font-weight="700" fill="#f0f8fc">防空炮</text>
+          <rect x="108" y="6" width="28" height="13" rx="2" fill="#17455c"/>
+          <text x="122" y="15.5" text-anchor="middle" font-size="8.5" font-weight="700" fill="#7be8ff">对空</text>
+          <text x="64" y="32" font-size="10.5" class="mono" font-weight="700" fill="#6df2a4">⚙ 150</text>
+          <text x="196" y="17" text-anchor="end" font-size="10.5" class="mono" fill="#a2cadb">1/3</text>
+          <rect x="167" y="24" width="8" height="5" rx="1" fill="#6ceaff"/>
+          <rect x="178" y="24" width="8" height="5" rx="1" fill="#223b4a"/>
+          <rect x="189" y="24" width="8" height="5" rx="1" fill="#223b4a"/>
+        </g>
+
+        <!-- [3] 磁暴塔 · 已满编状态 -->
+        <g transform="translate(8, 153)">
+          <rect x="0" y="0" width="206" height="40" rx="4" fill="url(#buildCardDim)" stroke="#2b3d4a" stroke-width="1"/>
+          <rect x="10" y="9" width="22" height="22" rx="3" fill="#1b2630" stroke="#455b6b"/>
+          <text x="21" y="24" text-anchor="middle" font-size="12" class="mono" font-weight="700" fill="#7c92a3">3</text>
+          <!-- 磁暴线圈微标 -->
+          <g transform="translate(46, 20)" stroke="#7b96a8" fill="none" stroke-width="1.5">
+            <line x1="0" y1="8" x2="0" y2="-8"/>
+            <ellipse cx="0" cy="-2" rx="6" ry="2.2"/>
+            <ellipse cx="0" cy="3" rx="7" ry="2.4"/>
+            <circle cx="0" cy="-9" r="2.2" fill="#82a6bd"/>
+          </g>
+          <text x="64" y="17" font-size="12.5" font-weight="700" fill="#8aa1b0">磁暴塔</text>
+          <text x="64" y="32" font-size="10.5" class="mono" fill="#6c808f">⚙ 260</text>
+          <rect x="150" y="10" width="47" height="20" rx="3" fill="#1d2f36" stroke="#3c636b"/>
+          <text x="173.5" y="23.5" text-anchor="middle" font-size="10" font-weight="700" fill="#80c2b2">满编 2/2</text>
+        </g>
+
+        <!-- 分组 2：增援部队 [4~7] -->
+        <text x="12" y="211" font-size="10.5" font-weight="700" fill="#7ba6bd">增援部队</text>
+        <line x1="62" y1="207" x2="210" y2="207" stroke="#2c4e61" stroke-width="1"/>
+
+        <!-- [4] 动员兵 · 可买 -->
+        <g transform="translate(8, 217)">
+          <rect x="0" y="0" width="206" height="40" rx="4" fill="url(#buildCardOk)" stroke="#3fa384" stroke-width="1.1"/>
+          <rect x="0" y="0" width="4" height="40" rx="2" fill="#5cf5a8"/>
+          <rect x="10" y="9" width="22" height="22" rx="3" fill="#1b473e" stroke="#6df2a4"/>
+          <text x="21" y="24" text-anchor="middle" font-size="12" class="mono" font-weight="700" fill="#b4ffd4">4</text>
+          <g transform="translate(46, 20)" fill="#f08378">
+            <circle cx="0" cy="-6" r="4"/>
+            <path d="M-6,8 L-4,-1 L4,-1 L6,8 Z"/>
+          </g>
+          <text x="64" y="17" font-size="12.5" font-weight="700" fill="#f0f8fc">动员兵</text>
+          <text x="64" y="32" font-size="10.5" class="mono" font-weight="700" fill="#6df2a4">⚙ 80</text>
+          <text x="196" y="17" text-anchor="end" font-size="10.5" class="mono" fill="#a2cadb">3/8</text>
+          <rect x="150" y="25" width="47" height="4" rx="2" fill="#1c3140"/>
+          <rect x="150" y="25" width="18" height="4" rx="2" fill="#5cf5a8"/>
+        </g>
+
+        <!-- [5] 防空兵 · 可买 + 对空 -->
+        <g transform="translate(8, 262)">
+          <rect x="0" y="0" width="206" height="40" rx="4" fill="url(#buildCardOk)" stroke="#48a8c7" stroke-width="1.1"/>
+          <rect x="0" y="0" width="4" height="40" rx="2" fill="#6ceaff"/>
+          <rect x="10" y="9" width="22" height="22" rx="3" fill="#183f52" stroke="#7be8ff"/>
+          <text x="21" y="24" text-anchor="middle" font-size="12" class="mono" font-weight="700" fill="#c4f6ff">5</text>
+          <g transform="translate(46, 20)" stroke="#7be8ff" fill="#7be8ff">
+            <circle cx="-1" cy="-6" r="3.6"/>
+            <path d="M-6,8 L-4,-1 L3,-1 L5,8 Z"/>
+            <line x1="2" y1="0" x2="10" y2="-8" stroke-width="2"/>
+          </g>
+          <text x="64" y="17" font-size="12.5" font-weight="700" fill="#f0f8fc">防空兵</text>
+          <rect x="108" y="6" width="28" height="13" rx="2" fill="#17455c"/>
+          <text x="122" y="15.5" text-anchor="middle" font-size="8.5" font-weight="700" fill="#7be8ff">对空</text>
+          <text x="64" y="32" font-size="10.5" class="mono" font-weight="700" fill="#6df2a4">⚙ 110</text>
+          <text x="196" y="17" text-anchor="end" font-size="10.5" class="mono" fill="#a2cadb">2/6</text>
+          <rect x="150" y="25" width="47" height="4" rx="2" fill="#1c3140"/>
+          <rect x="150" y="25" width="16" height="4" rx="2" fill="#6ceaff"/>
+        </g>
+
+        <!-- [6] 磁暴兵 · 可买 -->
+        <g transform="translate(8, 307)">
+          <rect x="0" y="0" width="206" height="40" rx="4" fill="url(#buildCardOk)" stroke="#3fa384" stroke-width="1.1"/>
+          <rect x="0" y="0" width="4" height="40" rx="2" fill="#5cf5a8"/>
+          <rect x="10" y="9" width="22" height="22" rx="3" fill="#1b473e" stroke="#6df2a4"/>
+          <text x="21" y="24" text-anchor="middle" font-size="12" class="mono" font-weight="700" fill="#b4ffd4">6</text>
+          <path d="M47,10 L40,21 L46,21 L43,31 L53,18 L47,18 Z" fill="#82e8ff"/>
+          <text x="64" y="17" font-size="12.5" font-weight="700" fill="#f0f8fc">磁暴兵</text>
+          <text x="64" y="32" font-size="10.5" class="mono" font-weight="700" fill="#6df2a4">⚙ 160</text>
+          <text x="196" y="17" text-anchor="end" font-size="10.5" class="mono" fill="#a2cadb">1/4</text>
+          <rect x="156" y="24" width="8" height="5" rx="1" fill="#5cf5a8"/>
+          <rect x="167" y="24" width="8" height="5" rx="1" fill="#223b4a"/>
+          <rect x="178" y="24" width="8" height="5" rx="1" fill="#223b4a"/>
+          <rect x="189" y="24" width="8" height="5" rx="1" fill="#223b4a"/>
+        </g>
+
+        <!-- [7] 犀牛坦克 · 补给不足态（220 < 280） -->
+        <g transform="translate(8, 352)">
+          <rect x="0" y="0" width="206" height="40" rx="4" fill="url(#buildCardDim)" stroke="#3b282c" stroke-width="1"/>
+          <rect x="10" y="9" width="22" height="22" rx="3" fill="#1f1d24" stroke="#574a50"/>
+          <text x="21" y="24" text-anchor="middle" font-size="12" class="mono" font-weight="700" fill="#7c7d87">7</text>
+          <!-- 坦克微标 -->
+          <g transform="translate(46, 21)" fill="#6d7b87">
+            <rect x="-8" y="-2" width="16" height="7" rx="2"/>
+            <rect x="-4" y="-7" width="8" height="5" rx="1"/>
+            <line x1="4" y1="-5" x2="12" y2="-5" stroke="#6d7b87" stroke-width="2"/>
+          </g>
+          <text x="64" y="17" font-size="12.5" font-weight="700" fill="#8998a6">犀牛坦克</text>
+          <text x="64" y="32" font-size="10.5" class="mono" font-weight="700" fill="#ff736b">⚙ 280</text>
+          <text x="196" y="17" text-anchor="end" font-size="10.5" class="mono" fill="#6a7b8a">0/2</text>
+          <rect x="178" y="24" width="8" height="5" rx="1" fill="#1c2730"/>
+          <rect x="189" y="24" width="8" height="5" rx="1" fill="#1c2730"/>
+        </g>
+      </g>
+
+      <!-- 标注浮标 ③ -->
+      <g transform="translate(894, 216)">
+        <rect x="0" y="0" width="134" height="22" rx="11" fill="#143832" stroke="#5cf5a8" stroke-width="1.2"/>
+        <text x="67" y="14.5" text-anchor="middle" font-size="11" font-weight="700" fill="#9effce">③ 建造移至右边栏</text>
+        <line x1="134" y1="11" x2="148" y2="11" stroke="#5cf5a8" stroke-width="1.2" stroke-dasharray="3 2"/>
+      </g>
+
+      <!-- ==================== HUD 模块 ⑧：右下角精简弹药卡（与右边栏等宽对齐） ==================== -->
+      <g transform="translate(1042, 612)" filter="url(#cardShadow)">
+        <rect x="0" y="0" width="222" height="92" rx="6" fill="url(#hudGlass)" stroke="#3e6a91" stroke-width="1.3"/>
+        <!-- 姿态胶囊 + 武器名 -->
+        <rect x="10" y="10" width="100" height="20" rx="3" fill="#3b2b12" stroke="#f0c15a" stroke-width="0.9"/>
+        <text x="60" y="24" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffe18c">金鳞卧倒 ×2.5</text>
+        <text x="210" y="24" text-anchor="end" font-size="11" fill="#8ca8ba">冲锋步枪</text>
+
+        <!-- 换弹同步大数字 + 备弹 -->
+        <text x="12" y="64" font-size="13" font-weight="700" fill="#7be8ff">换弹 0.9s</text>
+        <text x="210" y="66" text-anchor="end" font-size="30" class="mono" font-weight="700" fill="#ffad54">06<tspan font-size="15" fill="#7c98ad"> / 252</tspan></text>
+
+        <!-- 底部装填同步进度条 + 极简 [R] 标 -->
+        <rect x="10" y="76" width="174" height="6" rx="3" fill="#132634"/>
+        <rect x="10" y="76" width="118" height="6" rx="3" fill="url(#reloadArcGrad)"/>
+        <text x="210" y="83" text-anchor="end" font-size="10" class="mono" fill="#7be8ff">[R]</text>
+      </g>
+
+      <!-- ==================== HUD 模块 ④：左下角图标化技能冷却条（砍掉 7 行长文字！） ==================== -->
+      <g transform="translate(16, 618)" filter="url(#cardShadow)">
+        <rect x="0" y="0" width="496" height="86" rx="6" fill="url(#hudGlass)" stroke="#5b3b3b" stroke-width="1.2"/>
+
+        <!-- 5 个主力战斗技能方块（图标 + 按键角标 + 冷却/激活态） -->
+        <!-- [Q/C] 金鳞战垒（护盾激活中） -->
+        <g transform="translate(10, 10)">
+          <rect x="0" y="0" width="58" height="66" rx="5" fill="#173847" stroke="#77dce8" stroke-width="1.6" filter="url(#cyanGlow)"/>
+          <rect x="4" y="4" width="26" height="14" rx="2" fill="#0b1f2b"/>
+          <text x="17" y="14" text-anchor="middle" font-size="9" class="mono" font-weight="700" fill="#ffd978">Q/C</text>
+          <!-- 护盾图标 -->
+          <path d="M29,21 L41,26 L38,41 L29,48 L20,41 L17,26 Z" fill="#2c7a94" stroke="#9cf7ff" stroke-width="1.5"/>
+          <text x="29" y="61" text-anchor="middle" font-size="10.5" class="mono" font-weight="700" fill="#a8f8ff">7.4s</text>
+        </g>
+
+        <!-- [H] 随身热汤（3 充能就绪） -->
+        <g transform="translate(76, 10)">
+          <rect x="0" y="0" width="58" height="66" rx="5" fill="#132c24" stroke="#53d98d" stroke-width="1.3"/>
+          <rect x="4" y="4" width="18" height="14" rx="2" fill="#0b1f18"/>
+          <text x="13" y="14" text-anchor="middle" font-size="9.5" class="mono" font-weight="700" fill="#8effbe">H</text>
+          <circle cx="46" cy="12" r="7.5" fill="#2db86c"/>
+          <text x="46" y="15.5" text-anchor="middle" font-size="9.5" class="mono" font-weight="700" fill="#ffffff">3</text>
+          <!-- 热汤碗图标 -->
+          <path d="M18,34 Q29,48 40,34 Z" fill="#ff9e42"/>
+          <path d="M24,29 Q25,24 23,21 M32,29 Q33,24 31,21" stroke="#ffd8a6" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+          <text x="29" y="61" text-anchor="middle" font-size="10" font-weight="700" fill="#92f7be">热汤</text>
+        </g>
+
+        <!-- [G] 高爆手雷（冷却中 4.2s） -->
+        <g transform="translate(142, 10)">
+          <rect x="0" y="0" width="58" height="66" rx="5" fill="#121820" stroke="#3d4b59" stroke-width="1.1"/>
+          <!-- 纵向冷却进度底 -->
+          <rect x="1" y="34" width="56" height="31" rx="4" fill="#2b3d4f" fill-opacity="0.45"/>
+          <rect x="4" y="4" width="18" height="14" rx="2" fill="#0d131a"/>
+          <text x="13" y="14" text-anchor="middle" font-size="9.5" class="mono" fill="#8094a3">G</text>
+          <circle cx="29" cy="34" r="9" fill="#3a454f" stroke="#758899" stroke-width="1.2"/>
+          <text x="29" y="38.5" text-anchor="middle" font-size="13" class="mono" font-weight="700" fill="#ffd978">4.2</text>
+          <text x="29" y="61" text-anchor="middle" font-size="10" fill="#7d909e">手雷</text>
+        </g>
+
+        <!-- [X] 肾上腺素（就绪） -->
+        <g transform="translate(208, 10)">
+          <rect x="0" y="0" width="58" height="66" rx="5" fill="#2b2112" stroke="#f0b643" stroke-width="1.3"/>
+          <rect x="4" y="4" width="18" height="14" rx="2" fill="#1c1408"/>
+          <text x="13" y="14" text-anchor="middle" font-size="9.5" class="mono" font-weight="700" fill="#ffe18c">X</text>
+          <path d="M31,20 L21,35 L29,35 L26,48 L38,31 L30,31 Z" fill="#ffd25e"/>
+          <text x="29" y="61" text-anchor="middle" font-size="10" font-weight="700" fill="#ffe18c">超载</text>
+        </g>
+
+        <!-- [F] 锅盖近战（就绪） -->
+        <g transform="translate(274, 10)">
+          <rect x="0" y="0" width="58" height="66" rx="5" fill="#182430" stroke="#628aa6" stroke-width="1.1"/>
+          <rect x="4" y="4" width="18" height="14" rx="2" fill="#0e1821"/>
+          <text x="13" y="14" text-anchor="middle" font-size="9.5" class="mono" font-weight="700" fill="#b4d5eb">F</text>
+          <circle cx="29" cy="34" r="11" fill="#3a404a" stroke="#e3b659" stroke-width="2"/>
+          <circle cx="29" cy="34" r="3" fill="#e3b659"/>
+          <text x="29" y="61" text-anchor="middle" font-size="10" fill="#c4d9e8">锅盖</text>
+        </g>
+
+        <!-- 分割线 + 右侧机动与被动紧凑胶囊栈 -->
+        <line x1="342" y1="12" x2="342" y2="74" stroke="#2c4354" stroke-width="1"/>
+        <g transform="translate(352, 10)">
+          <!-- [Space] 翻滚 -->
+          <rect x="0" y="0" width="134" height="20" rx="3" fill="#12212e" stroke="#355b75"/>
+          <text x="7" y="13.5" font-size="9.5" class="mono" fill="#82c8eb">Space</text>
+          <text x="52" y="13.5" font-size="10" fill="#dcebf5">翻滚</text>
+          <circle cx="122" cy="10" r="3.5" fill="#5cf5a8"/>
+
+          <!-- [Ctrl] 滑铲 CD -->
+          <rect x="0" y="23" width="134" height="20" rx="3" fill="#121c26" stroke="#2d4457"/>
+          <text x="7" y="36.5" font-size="9.5" class="mono" fill="#809eb3">Ctrl</text>
+          <text x="52" y="36.5" font-size="10" fill="#9fb5c4">滑铲</text>
+          <text x="126" y="36.5" text-anchor="end" font-size="10" class="mono" font-weight="700" fill="#ffd978">1.8s</text>
+
+          <!-- 被动：龙卫截空 -->
+          <rect x="0" y="46" width="134" height="20" rx="3" fill="#132b38" stroke="#48a8c7"/>
+          <text x="7" y="59.5" font-size="9.5" font-weight="700" fill="#7be8ff">被动</text>
+          <text x="36" y="59.5" font-size="10" fill="#dcf6ff">龙卫截空</text>
+          <text x="126" y="59.5" text-anchor="end" font-size="9.5" font-weight="700" fill="#6df2a4">就绪</text>
+        </g>
+      </g>
+
+      <!-- 底部正中已完全清空提示（微弱视觉批注） -->
+      <g transform="translate(556, 650)" opacity="0.88">
+        <rect x="0" y="0" width="442" height="36" rx="18" fill="#08141d" fill-opacity="0.65" stroke="#468576" stroke-dasharray="5 4"/>
+        <text x="221" y="22" text-anchor="middle" font-size="11.5" fill="#82e6be">✓ 底部中央已彻底释放（原 620px 建造横条移至右边栏，视野不再割裂）</text>
+      </g>
+
+      <!-- 标注浮标 ④ -->
+      <g transform="translate(24, 586)">
+        <rect x="0" y="0" width="152" height="22" rx="11" fill="#331d1d" stroke="#f08378" stroke-width="1.2"/>
+        <text x="76" y="14.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffc4bd">④ 图标化技能冷却栏</text>
+      </g>
+    </g>
+
+    <!-- 16:9 画框外边框 -->
+    <rect x="0" y="0" width="1280" height="720" rx="6" fill="none" stroke="#3c6782" stroke-width="1.6"/>
+  </g>
+
+  <!-- ==================== 3. 上半区右侧：信息减负三层视觉分区图例 ==================== -->
+  <g transform="translate(1332, 94)">
+    <!-- 卡片 1：L1 中心焦点层 -->
+    <rect x="0" y="0" width="232" height="226" rx="6" fill="url(#panelBg)" stroke="#48a8c7" stroke-width="1.3"/>
+    <rect x="0" y="0" width="232" height="30" rx="6" fill="#133447"/>
+    <text x="12" y="20" font-size="12.5" font-weight="700" fill="#82eeff">L1 中心焦点（0.1s 扫读）</text>
+    <text x="12" y="50" font-size="11.5" font-weight="700" fill="#f0f8fc">• 瞄准头即战斗仪表</text>
+    <text x="22" y="68" font-size="10.5" fill="#9eb8c7">换弹瞬间切换环形扫满进度，</text>
+    <text x="22" y="83" font-size="10.5" fill="#9eb8c7">残弹≤25% 出 [R] 脉冲提示。</text>
+    <text x="12" y="108" font-size="11.5" font-weight="700" fill="#f0f8fc">• 主角头顶血盾条</text>
+    <text x="22" y="126" font-size="10.5" fill="#9eb8c7">血量+金鳞盾+耐力细线贴头</text>
+    <text x="22" y="141" font-size="10.5" fill="#9eb8c7">顶，就在准星左下方余光内。</text>
+    <text x="12" y="166" font-size="11.5" font-weight="700" fill="#f0f8fc">• 危机自动拉到眼前</text>
+    <text x="22" y="184" font-size="10.5" fill="#9eb8c7">血量&lt;30% 血条红闪并弹出</text>
+    <text x="22" y="199" font-size="10.5" fill="#9eb8c7">[H] 热汤提醒，不需低头找。</text>
+
+    <!-- 卡片 2：L2 余光高频层 -->
+    <rect x="0" y="240" width="232" height="228" rx="6" fill="url(#panelBg)" stroke="#3fa384" stroke-width="1.3"/>
+    <rect x="0" y="240" width="232" height="30" rx="6" fill="#12362e"/>
+    <text x="12" y="260" font-size="12.5" font-weight="700" fill="#78f5b8">L2 余光区（0.3s 扫读）</text>
+    <text x="12" y="290" font-size="11.5" font-weight="700" fill="#f0f8fc">• 右侧红警建造指挥带</text>
+    <text x="22" y="308" font-size="10.5" fill="#9eb8c7">雷达→建造[1-7]→弹药垂直</text>
+    <text x="22" y="323" font-size="10.5" fill="#9eb8c7">对齐，贴合红警右侧操作肌肉</text>
+    <text x="22" y="338" font-size="10.5" fill="#9eb8c7">记忆；买得起亮绿、满编降灰。</text>
+    <text x="12" y="364" font-size="11.5" font-weight="700" fill="#f0f8fc">• 左下图标化技能槽</text>
+    <text x="22" y="382" font-size="10.5" fill="#9eb8c7">彻底删除 7 行汉字长句！改用</text>
+    <text x="22" y="397" font-size="10.5" fill="#9eb8c7">5 枚大图标方块+冷却数字，</text>
+    <text x="22" y="412" font-size="10.5" fill="#9eb8c7">亮色=就绪、灰遮罩=冷却。</text>
+    <text x="12" y="438" font-size="11.5" font-weight="700" fill="#f0f8fc">• 右下大号弹药与姿态</text>
+    <text x="22" y="456" font-size="10.5" fill="#9eb8c7">只留姿态徽章 + 大号弹数。</text>
+
+    <!-- 卡片 3：L3 边角低频 & 减负原则 -->
+    <rect x="0" y="482" width="232" height="238" rx="6" fill="url(#panelBg)" stroke="#c89a42" stroke-width="1.3"/>
+    <rect x="0" y="482" width="232" height="30" rx="6" fill="#332613"/>
+    <text x="12" y="502" font-size="12.5" font-weight="700" fill="#ffe18c">L3 边角与减负法则</text>
+    <text x="12" y="532" font-size="11.5" font-weight="700" fill="#f0f8fc">1. 图标 + 数字取代长句</text>
+    <text x="22" y="550" font-size="10.5" fill="#9eb8c7">战斗 HUD 严禁放教程说明书，</text>
+    <text x="22" y="565" font-size="10.5" fill="#9eb8c7">完整键位表统一收在 [Esc]。</text>
+    <text x="12" y="592" font-size="11.5" font-weight="700" fill="#f0f8fc">2. 状态驱动按需显示</text>
+    <text x="22" y="610" font-size="10.5" fill="#9eb8c7">非防守幕自动隐藏电台血条；</text>
+    <text x="22" y="625" font-size="10.5" fill="#9eb8c7">无护盾时不占头顶第二条。</text>
+    <text x="12" y="652" font-size="11.5" font-weight="700" fill="#f0f8fc">3. 色彩语义全屏统一</text>
+    <text x="22" y="670" font-size="10.5" fill="#6df2a4">■ 翠绿：血量 / 可买 / 就绪</text>
+    <text x="22" y="686" font-size="10.5" fill="#7be8ff">■ 青蓝：护盾 / 换弹 / 对空</text>
+    <text x="22" y="702" font-size="10.5" fill="#ffd978">■ 琥珀金：卧倒 ×2.5 / 超载</text>
+  </g>
+
+  <!-- ==================== 4. 下半区三大工程级组件特写规范 ==================== -->
+
+  <!-- === 特写 A：瞄准头 6 态动态变形矩阵 === -->
+  <g transform="translate(36, 836)">
+    <rect x="0" y="0" width="560" height="456" rx="7" fill="url(#panelBg)" stroke="#3d6b85" stroke-width="1.3"/>
+    <rect x="0" y="0" width="560" height="36" rx="7" fill="#132838"/>
+    <text x="16" y="23" font-size="14" font-weight="700" fill="#8ceeff">特写 A · 动态瞄准头（Crosshair）6 态演化规范</text>
+    <text x="544" y="23" text-anchor="end" font-size="11" class="mono" fill="#89a8ba">_draw_crosshair()</text>
+
+    <!-- Row 1, Col 1：站立机动 -->
+    <g transform="translate(16, 48)">
+      <rect x="0" y="0" width="168" height="162" rx="5" fill="#09131c" stroke="#284254"/>
+      <text x="84" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#dcebf5">1. 站立机动</text>
+      <g transform="translate(84, 84)">
+        <path d="M -29 -14 A 32 32 0 0 0 -29 14" fill="none" stroke="#56d8ff" stroke-width="2" stroke-opacity="0.35" stroke-linecap="round"/>
+        <path d="M 29 -14 A 32 32 0 0 1 29 14" fill="none" stroke="#eef7ff" stroke-width="2" stroke-opacity="0.45" stroke-linecap="round"/>
+        <g stroke="#eef7ff" stroke-width="2.2" stroke-linecap="round">
+          <line x1="-22" y1="0" x2="-13" y2="0"/>
+          <line x1="13" y1="0" x2="22" y2="0"/>
+          <line x1="0" y1="-22" x2="0" y2="-13"/>
+          <line x1="0" y1="13" x2="0" y2="22"/>
+        </g>
+        <circle cx="0" cy="0" r="2.2" fill="#ffffff"/>
+      </g>
+      <text x="84" y="138" text-anchor="middle" font-size="10" fill="#89a5b8">gap=13px · 白十字</text>
+      <text x="84" y="153" text-anchor="middle" font-size="9.5" fill="#6b8799">左淡弧=耐力 / 右淡弧=弹匣</text>
+    </g>
+
+    <!-- Row 1, Col 2：右键精瞄 ADS -->
+    <g transform="translate(196, 48)">
+      <rect x="0" y="0" width="168" height="162" rx="5" fill="#09131c" stroke="#2d5a73"/>
+      <text x="84" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#8eeaff">2. 右键精瞄 ADS</text>
+      <g transform="translate(84, 84)">
+        <circle cx="0" cy="0" r="22" fill="none" stroke="#7be8ff" stroke-opacity="0.22" stroke-width="1"/>
+        <g stroke="#9ef2ff" stroke-width="2" stroke-linecap="round">
+          <line x1="-15" y1="0" x2="-7" y2="0"/>
+          <line x1="7" y1="0" x2="15" y2="0"/>
+          <line x1="0" y1="-15" x2="0" y2="-7"/>
+          <line x1="0" y1="7" x2="0" y2="15"/>
+        </g>
+        <circle cx="0" cy="0" r="2" fill="#7be8ff"/>
+      </g>
+      <text x="84" y="138" text-anchor="middle" font-size="10" fill="#89a5b8">gap=7px · 锐利收束</text>
+      <text x="84" y="153" text-anchor="middle" font-size="9.5" fill="#6b8799">细距环辅助中远距点射</text>
+    </g>
+
+    <!-- Row 1, Col 3：金鳞卧倒架枪 -->
+    <g transform="translate(376, 48)">
+      <rect x="0" y="0" width="168" height="162" rx="5" fill="#0e1418" stroke="#85692e"/>
+      <text x="84" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ffe18c">3. 金鳞卧倒 ×2.5</text>
+      <g transform="translate(84, 82)">
+        <!-- 金色四角架枪锚框 -->
+        <path d="M-16,-10 L-16,-16 L-10,-16 M16,-10 L16,-16 L10,-16 M-16,10 L-16,16 L-10,16 M16,10 L16,16 L10,16"
+              fill="none" stroke="#ffd25e" stroke-opacity="0.65" stroke-width="1.6"/>
+        <g stroke="#ffd96b" stroke-width="2.4" stroke-linecap="round" filter="url(#goldGlow)">
+          <line x1="-13" y1="0" x2="-5" y2="0"/>
+          <line x1="5" y1="0" x2="13" y2="0"/>
+          <line x1="0" y1="-13" x2="0" y2="-5"/>
+          <line x1="0" y1="5" x2="0" y2="13"/>
+        </g>
+        <circle cx="0" cy="0" r="2.2" fill="#fff2b8"/>
+        <text x="0" y="30" text-anchor="middle" font-size="9.5" class="mono" font-weight="700" fill="#ffd96b">×2.5</text>
+      </g>
+      <text x="84" y="138" text-anchor="middle" font-size="10" fill="#d9c184">gap=5px · 琥珀金高火态</text>
+      <text x="84" y="153" text-anchor="middle" font-size="9.5" fill="#8f8364">零散射强化视觉反馈</text>
+    </g>
+
+    <!-- Row 2, Col 1：低弹预警 -->
+    <g transform="translate(16, 222)">
+      <rect x="0" y="0" width="168" height="162" rx="5" fill="#141114" stroke="#874834"/>
+      <text x="84" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ff9e66">4. 低弹预警 (≤25%)</text>
+      <g transform="translate(84, 84)">
+        <g stroke="#ffb378" stroke-width="2.1" stroke-linecap="round">
+          <line x1="-21" y1="0" x2="-12" y2="0"/>
+          <line x1="12" y1="0" x2="21" y2="0"/>
+          <line x1="0" y1="-21" x2="0" y2="-12"/>
+          <line x1="0" y1="12" x2="0" y2="21"/>
+        </g>
+        <!-- 底部橙红警戒短弧 -->
+        <path d="M -18 22 A 28 28 0 0 0 18 22" fill="none" stroke="#ff5c47" stroke-width="2.8" stroke-linecap="round" filter="url(#redGlow)"/>
+        <circle cx="0" cy="0" r="2.6" fill="#ff5c47"/>
+        <!-- 右侧脉冲 [R] 微标 -->
+        <rect x="26" y="-9" width="22" height="18" rx="3" fill="#471a16" stroke="#ff725e" stroke-width="1.2"/>
+        <text x="37" y="4" text-anchor="middle" font-size="11" class="mono" font-weight="700" fill="#ffc4ba">R</text>
+      </g>
+      <text x="84" y="138" text-anchor="middle" font-size="10" fill="#e0a48b">弹匣 ≤ 25% 触发红底弧</text>
+      <text x="84" y="153" text-anchor="middle" font-size="9.5" fill="#997367">提前提醒，避免空仓卡壳</text>
+    </g>
+
+    <!-- Row 2, Col 2：换弹装填中（核心重点！） -->
+    <g transform="translate(196, 222)">
+      <rect x="0" y="0" width="168" height="162" rx="5" fill="#0a1924" stroke="#58d7f5" stroke-width="1.6"/>
+      <rect x="116" y="4" width="48" height="16" rx="3" fill="#174c61"/>
+      <text x="140" y="15" text-anchor="middle" font-size="9" font-weight="700" fill="#9ef6ff">核心新增</text>
+      <text x="64" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#8ceeff">5. 换弹装填</text>
+      <g transform="translate(84, 84)">
+        <!-- 十字淡出外扩 -->
+        <g stroke="#b4d9eb" stroke-opacity="0.28" stroke-width="1.8" stroke-linecap="round">
+          <line x1="-32" y1="0" x2="-25" y2="0"/>
+          <line x1="25" y1="0" x2="32" y2="0"/>
+          <line x1="0" y1="-32" x2="0" y2="-25"/>
+          <line x1="0" y1="25" x2="0" y2="32"/>
+        </g>
+        <!-- 环形进度扫满 -->
+        <circle cx="0" cy="0" r="21" fill="none" stroke="#1c384a" stroke-width="3.5"/>
+        <circle cx="0" cy="0" r="21" fill="none" stroke="url(#reloadArcGrad)" stroke-width="3.8" stroke-linecap="round"
+                stroke-dasharray="92 132" transform="rotate(-90)" filter="url(#cyanGlow)"/>
+        <circle cx="0" cy="0" r="14.5" fill="none" stroke="#ffd978" stroke-width="1.4" stroke-opacity="0.75"
+                stroke-dasharray="14 31" transform="rotate(40)"/>
+        <text x="0" y="4" text-anchor="middle" font-size="10.5" class="mono" font-weight="700" fill="#e8fbff">0.9s</text>
+      </g>
+      <text x="84" y="138" text-anchor="middle" font-size="10" fill="#8eeaff">十字淡出 + 环形进度弧</text>
+      <text x="84" y="153" text-anchor="middle" font-size="9.5" fill="#ffd978">[X]超载换弹(0.55×) 变亮金</text>
+    </g>
+
+    <!-- Row 2, Col 3：命中 / 击杀 / 装填完成 -->
+    <g transform="translate(376, 222)">
+      <rect x="0" y="0" width="168" height="162" rx="5" fill="#151015" stroke="#803c42"/>
+      <text x="84" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ff9e96">6. 击杀 / 装填完毕</text>
+      <g transform="translate(84, 84)">
+        <!-- 装填完成瞬间收束亮环 -->
+        <circle cx="0" cy="0" r="24" fill="none" stroke="#a6f7ff" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <!-- 常规十字恢复 -->
+        <g stroke="#ffffff" stroke-opacity="0.82" stroke-width="1.8">
+          <line x1="-18" y1="0" x2="-10" y2="0"/>
+          <line x1="10" y1="0" x2="18" y2="0"/>
+          <line x1="0" y1="-18" x2="0" y2="-10"/>
+          <line x1="0" y1="10" x2="0" y2="18"/>
+        </g>
+        <!-- 绯红击杀 X 爆裂 -->
+        <g stroke="#ff483b" stroke-width="2.8" stroke-linecap="round" filter="url(#redGlow)">
+          <line x1="-16" y1="-16" x2="-6" y2="-6"/>
+          <line x1="16" y1="-16" x2="6" y2="-6"/>
+          <line x1="-16" y1="16" x2="-6" y2="6"/>
+          <line x1="16" y1="16" x2="6" y2="6"/>
+        </g>
+      </g>
+      <text x="84" y="138" text-anchor="middle" font-size="10" fill="#e6a8a3">命中淡金 X · 击杀绯红扩 X</text>
+      <text x="84" y="153" text-anchor="middle" font-size="9.5" fill="#8fb3c4">换弹完毕外环内缩闪白 0.12s</text>
+    </g>
+
+    <!-- 底部工程接线批注 -->
+    <rect x="16" y="394" width="528" height="48" rx="4" fill="#0b1721" stroke="#29485c"/>
+    <text x="28" y="412" font-size="10.5" font-weight="700" fill="#7be8ff">接线要点（hud.gd + player_controller.gd）：</text>
+    <text x="28" y="431" font-size="10" fill="#9fb9c9">补传 <tspan class="mono" fill="#ffe18c">reload_duration</tspan> → <tspan class="mono" fill="#82f2b4">progress = 1 - timer/duration</tspan>（含超载 0.55× 加速金弧）</text>
+  </g>
+
+  <!-- === 特写 B：主角头顶血盾条 3 态 & 避让机制 === -->
+  <g transform="translate(614, 836)">
+    <rect x="0" y="0" width="460" height="456" rx="7" fill="url(#panelBg)" stroke="#48a8c7" stroke-width="1.3"/>
+    <rect x="0" y="0" width="460" height="36" rx="7" fill="#123040"/>
+    <text x="16" y="23" font-size="14" font-weight="700" fill="#8ceeff">特写 B · 主角头顶状态条（3 态与防遮挡）</text>
+
+    <!-- 状态 1：常规 + 篝火暖身 -->
+    <g transform="translate(16, 48)">
+      <rect x="0" y="0" width="428" height="96" rx="5" fill="#09131c" stroke="#284759"/>
+      <text x="12" y="20" font-size="11.5" font-weight="700" fill="#7cf5ad">态 1 · 常规战斗 / 篝火回血（无护盾时不占第二行）</text>
+      <!-- 1.3x 放大血条组件 -->
+      <g transform="translate(22, 32)">
+        <rect x="0" y="0" width="236" height="50" rx="5" fill="#0b1824" stroke="#3c6e8a" stroke-width="1.2"/>
+        <text x="10" y="16" font-size="11" font-weight="700" fill="#ffd96b">★ 老兵</text>
+        <text x="64" y="16" font-size="10.5" fill="#ffa44f">♨ 篝火 +8/s</text>
+        <text x="226" y="16" text-anchor="end" font-size="12" class="mono" font-weight="700" fill="#e6f7ee">148 / 160</text>
+        <rect x="10" y="23" width="216" height="13" rx="2.5" fill="#16222c"/>
+        <rect x="10" y="23" width="200" height="13" rx="2.5" fill="url(#hpGreen)"/>
+        <rect x="10" y="23" width="216" height="13" rx="2.5" fill="url(#hpSegs)"/>
+        <rect x="10" y="40" width="216" height="4" rx="2" fill="#101c26"/>
+        <rect x="10" y="40" width="168" height="4" rx="2" fill="url(#staminaBlue)"/>
+      </g>
+      <text x="274" y="52" font-size="10.5" fill="#9fb9c9">• 绿色分格主血条</text>
+      <text x="274" y="68" font-size="10.5" fill="#72e0ff">• 底部 4px 耐力蓝线</text>
+      <text x="274" y="84" font-size="10.5" fill="#ffd96b">• 军衔星标 + 篝火微标</text>
+    </g>
+
+    <!-- 状态 2：金鳞护盾激活中 -->
+    <g transform="translate(16, 154)">
+      <rect x="0" y="0" width="428" height="96" rx="5" fill="#091620" stroke="#429bb5"/>
+      <text x="12" y="20" font-size="11.5" font-weight="700" fill="#8ceeff">态 2 · 金鳞战垒开盾（青蓝盾条叠加 + 爆盾余时）</text>
+      <g transform="translate(22, 30)">
+        <rect x="0" y="0" width="236" height="56" rx="5" fill="#0b1c29" stroke="#77dce8" stroke-width="1.4"/>
+        <text x="10" y="15" font-size="11" font-weight="700" fill="#ffd96b">★★★ 精英</text>
+        <text x="226" y="15" text-anchor="end" font-size="11.5" class="mono" font-weight="700" fill="#e6f7ee">160 <tspan fill="#7be8ff">+120</tspan></text>
+        <!-- 青蓝盾条 -->
+        <rect x="10" y="21" width="174" height="7" rx="2" fill="#102533"/>
+        <rect x="10" y="21" width="144" height="7" rx="2" fill="url(#shieldCyan)" filter="url(#cyanGlow)"/>
+        <rect x="188" y="19" width="38" height="12" rx="2" fill="#143a4a" stroke="#77dce8" stroke-width="0.9"/>
+        <text x="207" y="28" text-anchor="middle" font-size="9" class="mono" font-weight="700" fill="#a8f8ff">7.4s</text>
+        <!-- 主血条 -->
+        <rect x="10" y="32" width="216" height="12" rx="2" fill="#16222c"/>
+        <rect x="10" y="32" width="216" height="12" rx="2" fill="url(#hpGreen)"/>
+        <rect x="10" y="32" width="216" height="12" rx="2" fill="url(#hpSegs)"/>
+        <!-- 耐力线 -->
+        <rect x="10" y="48" width="216" height="3.5" rx="1.5" fill="url(#staminaBlue)"/>
+      </g>
+      <text x="274" y="52" font-size="10.5" fill="#8ceeff">• 盾条仅开盾时展开</text>
+      <text x="274" y="68" font-size="10.5" fill="#9fb9c9">• 右侧直接读剩余秒数</text>
+      <text x="274" y="84" font-size="10.5" fill="#ffe18c">• 方便卡点 Q/C 爆盾</text>
+    </g>
+
+    <!-- 状态 3：残血危急 (<30%) -->
+    <g transform="translate(16, 260)">
+      <rect x="0" y="0" width="428" height="96" rx="5" fill="#190e12" stroke="#b8423b"/>
+      <text x="12" y="20" font-size="11.5" font-weight="700" fill="#ff8980">态 3 · 低血危急（&lt;30% 红闪脉动 + 弹出 [H] 热汤急救）</text>
+      <g transform="translate(22, 32)">
+        <rect x="0" y="0" width="236" height="50" rx="5" fill="#1f0e12" stroke="#ff5247" stroke-width="1.6" filter="url(#redGlow)"/>
+        <text x="10" y="16" font-size="11" font-weight="700" fill="#ff948c">⚠ 生命危急</text>
+        <text x="226" y="16" text-anchor="end" font-size="12" class="mono" font-weight="700" fill="#ff736b">38 / 160</text>
+        <rect x="10" y="23" width="216" height="13" rx="2.5" fill="#291216"/>
+        <rect x="10" y="23" width="52" height="13" rx="2.5" fill="url(#hpRed)"/>
+        <rect x="10" y="40" width="216" height="4" rx="2" fill="#1c1115"/>
+        <rect x="10" y="40" width="84" height="4" rx="2" fill="url(#staminaBlue)"/>
+        <!-- 右侧动态弹出 [H] 热汤胶囊 -->
+        <rect x="244" y="6" width="82" height="38" rx="5" fill="#123826" stroke="#5cf5a8" stroke-width="1.5"/>
+        <text x="285" y="23" text-anchor="middle" font-size="12" class="mono" font-weight="700" fill="#9effce">[H] 热汤</text>
+        <text x="285" y="38" text-anchor="middle" font-size="10" fill="#7cf5ad">剩余 ×3</text>
+      </g>
+      <text x="358" y="54" font-size="10" fill="#ffb8b0">零延迟提醒</text>
+      <text x="358" y="70" font-size="10" fill="#9fb9c9">无热汤则改</text>
+      <text x="358" y="84" font-size="10" fill="#ffd978">「找补给箱」</text>
+    </g>
+
+    <!-- 底部 3D 投影与防遮挡机制 -->
+    <rect x="16" y="366" width="428" height="76" rx="4" fill="#0b1721" stroke="#29485c"/>
+    <text x="26" y="384" font-size="10.5" font-weight="700" fill="#7be8ff">3D 跟随投影与准星避让规范：</text>
+    <text x="26" y="402" font-size="10" fill="#9fb9c9">1. 头顶锚点 <tspan class="mono" fill="#ffe18c">pos + (0, prone?1.15:2.08, 0)</tspan> 经 <tspan class="mono" fill="#82f2b4">unproject_position()</tspan> 绘于 2D 层。</text>
+    <text x="26" y="418" font-size="10" fill="#9fb9c9">2. 距屏幕中心 <tspan class="mono" fill="#ffd978">&lt; 95px</tspan>（如 ADS 精瞄/仰视）自动向左肩侧让位并降至 70% 透明度，</text>
+    <text x="40" y="433" font-size="10" fill="#9fb9c9">确保任何视角下绝不遮挡中心准星与弹道视线。</text>
+  </g>
+
+  <!-- === 特写 C：右边栏建造卡片 4 态 & 信息减负对比 === -->
+  <g transform="translate(1092, 836)">
+    <rect x="0" y="0" width="472" height="456" rx="7" fill="url(#panelBg)" stroke="#3fa384" stroke-width="1.3"/>
+    <rect x="0" y="0" width="472" height="36" rx="7" fill="#12362d"/>
+    <text x="16" y="23" font-size="14" font-weight="700" fill="#82f5be">特写 C · 右边栏建造 4 态与信息减负对比</text>
+
+    <!-- 2x2 建造卡片状态规范 -->
+    <!-- 态 1：可部署 -->
+    <g transform="translate(16, 48)">
+      <text x="0" y="13" font-size="10.5" font-weight="700" fill="#6df2a4">① 可部署高亮（按数字键即建）</text>
+      <g transform="translate(0, 20)">
+        <rect x="0" y="0" width="214" height="44" rx="4" fill="url(#buildCardOk)" stroke="#48a8c7" stroke-width="1.3"/>
+        <rect x="0" y="0" width="4" height="44" rx="2" fill="#6ceaff"/>
+        <rect x="10" y="10" width="24" height="24" rx="3" fill="#183f52" stroke="#7be8ff"/>
+        <text x="22" y="26" text-anchor="middle" font-size="12" class="mono" font-weight="700" fill="#c4f6ff">2</text>
+        <text x="44" y="19" font-size="12.5" font-weight="700" fill="#f0f8fc">防空炮</text>
+        <rect x="88" y="7" width="28" height="14" rx="2" fill="#17455c"/>
+        <text x="102" y="17" text-anchor="middle" font-size="8.5" font-weight="700" fill="#7be8ff">对空</text>
+        <text x="44" y="35" font-size="10.5" class="mono" font-weight="700" fill="#6df2a4">⚙ 150</text>
+        <text x="204" y="19" text-anchor="end" font-size="10.5" class="mono" fill="#a2cadb">1/3</text>
+        <rect x="174" y="28" width="8" height="5" rx="1" fill="#6ceaff"/>
+        <rect x="185" y="28" width="8" height="5" rx="1" fill="#223b4a"/>
+        <rect x="196" y="28" width="8" height="5" rx="1" fill="#223b4a"/>
+      </g>
+    </g>
+
+    <!-- 态 2：按键部署瞬闪 -->
+    <g transform="translate(242, 48)">
+      <text x="0" y="13" font-size="10.5" font-weight="700" fill="#ffe18c">② 刚部署瞬闪（+1 / 扣费反馈）</text>
+      <g transform="translate(0, 20)">
+        <rect x="0" y="0" width="214" height="44" rx="4" fill="#262818" stroke="#ffd96b" stroke-width="1.6" filter="url(#goldGlow)"/>
+        <rect x="0" y="0" width="4" height="44" rx="2" fill="#ffd96b"/>
+        <rect x="10" y="10" width="24" height="24" rx="3" fill="#4a3a14" stroke="#ffe18c"/>
+        <text x="22" y="26" text-anchor="middle" font-size="12" class="mono" font-weight="700" fill="#fff3c4">1</text>
+        <text x="44" y="19" font-size="12.5" font-weight="700" fill="#fff7db">哨戒炮</text>
+        <text x="44" y="35" font-size="10.5" class="mono" font-weight="700" fill="#ffd96b">-120</text>
+        <rect x="148" y="10" width="56" height="22" rx="3" fill="#3d3414" stroke="#ffd96b"/>
+        <text x="176" y="25" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffe89c">已部署 +1</text>
+      </g>
+    </g>
+
+    <!-- 态 3：补给不足 -->
+    <g transform="translate(16, 126)">
+      <text x="0" y="13" font-size="10.5" font-weight="700" fill="#ff8f87">③ 补给不足（降亮 + 费用标红）</text>
+      <g transform="translate(0, 20)">
+        <rect x="0" y="0" width="214" height="44" rx="4" fill="url(#buildCardDim)" stroke="#472a2e" stroke-width="1"/>
+        <rect x="10" y="10" width="24" height="24" rx="3" fill="#1d1b22" stroke="#594a50"/>
+        <text x="22" y="26" text-anchor="middle" font-size="12" class="mono" fill="#7c7d87">7</text>
+        <text x="44" y="19" font-size="12.5" font-weight="700" fill="#8897a6">犀牛坦克</text>
+        <text x="44" y="35" font-size="10.5" class="mono" font-weight="700" fill="#ff736b">⚙ 280（差60）</text>
+        <text x="204" y="26" text-anchor="end" font-size="10.5" class="mono" fill="#6a7b8a">0/2</text>
+      </g>
+    </g>
+
+    <!-- 态 4：已满编 -->
+    <g transform="translate(242, 126)">
+      <text x="0" y="13" font-size="10.5" font-weight="700" fill="#8bbab0">④ 已达上限（锁灰过滤噪音）</text>
+      <g transform="translate(0, 20)">
+        <rect x="0" y="0" width="214" height="44" rx="4" fill="url(#buildCardDim)" stroke="#2b3d4a" stroke-width="1"/>
+        <rect x="10" y="10" width="24" height="24" rx="3" fill="#1b2630" stroke="#455b6b"/>
+        <text x="22" y="26" text-anchor="middle" font-size="12" class="mono" fill="#7c92a3">3</text>
+        <text x="44" y="19" font-size="12.5" font-weight="700" fill="#889fae">磁暴塔</text>
+        <text x="44" y="35" font-size="10.5" class="mono" fill="#6c808f">⚙ 260</text>
+        <rect x="150" y="11" width="54" height="22" rx="3" fill="#1c2f36" stroke="#3c636b"/>
+        <text x="177" y="25.5" text-anchor="middle" font-size="10" font-weight="700" fill="#80c2b2">满编 2/2</text>
+      </g>
+    </g>
+
+    <!-- 下半部分：旧版 vs 新版 信息减负对照表 -->
+    <g transform="translate(16, 208)">
+      <rect x="0" y="0" width="440" height="234" rx="5" fill="#09131c" stroke="#2a4a5e"/>
+      <rect x="0" y="0" width="440" height="30" rx="5" fill="#122433"/>
+      <text x="14" y="20" font-size="11.5" font-weight="700" fill="#cfe8f5">痛点维度</text>
+      <text x="132" y="20" font-size="11.5" font-weight="700" fill="#ff948c">旧版 HUD（来不及看）</text>
+      <text x="292" y="20" font-size="11.5" font-weight="700" fill="#7cf5ad">新版优化方案</text>
+
+      <!-- Row 1 -->
+      <line x1="0" y1="78" x2="440" y2="78" stroke="#1b3242"/>
+      <text x="14" y="51" font-size="11" font-weight="700" fill="#e6f2fa">主角血量</text>
+      <text x="14" y="67" font-size="10" fill="#7d96a6">与金鳞护盾</text>
+      <text x="132" y="51" font-size="10.5" fill="#c79a96">躲在最左下角，文字占</text>
+      <text x="132" y="67" font-size="10.5" fill="#c79a96">3 行，视线需离准星 550px</text>
+      <text x="292" y="51" font-size="10.5" font-weight="700" fill="#a2f7c4">上移至主角头顶</text>
+      <text x="292" y="67" font-size="10.5" fill="#a3c4d4">准星余光直视，残血闪[H]</text>
+
+      <!-- Row 2 -->
+      <line x1="0" y1="128" x2="440" y2="128" stroke="#1b3242"/>
+      <text x="14" y="100" font-size="11" font-weight="700" fill="#e6f2fa">换弹提示</text>
+      <text x="14" y="116" font-size="10" fill="#7d96a6">与残弹感知</text>
+      <text x="132" y="100" font-size="10.5" fill="#c79a96">准星毫无变化，只能低头</text>
+      <text x="132" y="116" font-size="10.5" fill="#c79a96">瞥右下角“换弹中 1.2s”</text>
+      <text x="292" y="100" font-size="10.5" font-weight="700" fill="#8ceeff">瞄准头环形进度变形</text>
+      <text x="292" y="116" font-size="10.5" fill="#a3c4d4">十字淡出+扫满环+低弹[R]</text>
+
+      <!-- Row 3 -->
+      <line x1="0" y1="178" x2="440" y2="178" stroke="#1b3242"/>
+      <text x="14" y="150" font-size="11" font-weight="700" fill="#e6f2fa">战地建造</text>
+      <text x="14" y="166" font-size="10" fill="#7d96a6">[1~7] 面板</text>
+      <text x="132" y="150" font-size="10.5" fill="#c79a96">底部 620px 横向纯字条，</text>
+      <text x="132" y="166" font-size="10.5" fill="#c79a96">挤占下视野且难扫清上限</text>
+      <text x="292" y="150" font-size="10.5" font-weight="700" fill="#7cf5ad">移至右边栏分组卡片</text>
+      <text x="292" y="166" font-size="10.5" fill="#a3c4d4">雷达下方红警布局+格点</text>
+
+      <!-- Row 4 -->
+      <text x="14" y="200" font-size="11" font-weight="700" fill="#e6f2fa">技能与任务</text>
+      <text x="14" y="216" font-size="10" fill="#7d96a6">阅读负担</text>
+      <text x="132" y="200" font-size="10.5" fill="#c79a96">左下 7 行 140 字流水账，</text>
+      <text x="132" y="216" font-size="10.5" fill="#c79a96">交火中完全来不及读</text>
+      <text x="292" y="200" font-size="10.5" font-weight="700" fill="#ffe18c">全图标方块 + 1行目标</text>
+      <text x="292" y="216" font-size="10.5" fill="#a3c4d4">长文本清零，扫一眼即懂</text>
+    </g>
+  </g>
+</svg>

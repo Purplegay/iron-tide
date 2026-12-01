@@ -12,5 +12,6 @@
   "shadow_projection": "ground-plane-v2",
   "surface_render": "surface-vpl-2x",
   "detail_scale": 2,
-  "palette_lit": true
+  "palette_lit": true,
+  "fixed_anchor": [34.0, 48.0]
 }

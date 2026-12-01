@@ -1,0 +1,197 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="780" viewBox="0 0 1280 780" role="img">
+  <title>铁潮远征 UI 优化 05 · 战后奖励抉择台</title>
+  <desc>高仪式感战后 4 选 1 卡牌台、多轮 Buff 进度节点、收益对象清晰标注与底部装备速览</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0d1822"/>
+      <stop offset="100%" stop-color="#081017"/>
+    </linearGradient>
+    <linearGradient id="topBarGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#132635"/>
+      <stop offset="60%" stop-color="#0f1e2b"/>
+      <stop offset="100%" stop-color="#142330"/>
+    </linearGradient>
+    <linearGradient id="goldBtn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f5ce7c"/>
+      <stop offset="100%" stop-color="#c99335"/>
+    </linearGradient>
+    <linearGradient id="cyanBtn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#285873"/>
+      <stop offset="100%" stop-color="#193b50"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#172a3b"/>
+      <stop offset="100%" stop-color="#101d29"/>
+    </linearGradient>
+    <linearGradient id="goldBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e8b24c"/>
+      <stop offset="100%" stop-color="#ffe194"/>
+    </linearGradient>
+    <linearGradient id="cyanBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2ea5c9"/>
+      <stop offset="100%" stop-color="#7be8ff"/>
+    </linearGradient>
+    <linearGradient id="okBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#35a865"/>
+      <stop offset="100%" stop-color="#72f0a4"/>
+    </linearGradient>
+    <pattern id="tacGrid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#68a2bd" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+    <pattern id="holoScan" width="6" height="4" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="2" x2="6" y2="2" stroke="#59ff7a" stroke-opacity="0.10" stroke-width="1"/>
+    </pattern>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+    <filter id="goldGlow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#f2c66d" flood-opacity="0.35"/>
+    </filter>
+    <filter id="greenGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="0" stdDeviation="2.2" flood-color="#59ff7a" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+  <style>
+    text { font-family: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; }
+    .mono { font-family: 'Consolas', 'JetBrains Mono', monospace; }
+  </style>
+  <rect x="0" y="0" width="1280" height="780" fill="url(#bgGrad)"/>
+  <rect x="0" y="0" width="1280" height="780" fill="url(#tacGrid)"/>
+  <rect x="0" y="0" width="1280" height="3" fill="url(#goldBar)"/>
+  <rect x="0" y="3" width="1280" height="58" rx="0" fill="url(#topBarGrad)" stroke="#2b465c" stroke-width="1" />
+  <rect x="22" y="14" width="36" height="36" rx="6" fill="#1a2f40" stroke="#f2c66d" stroke-width="1.4" />
+  <path d="M 40 20 L 50 25 L 48 39 L 40 45 L 32 39 L 30 25 Z" fill="none" stroke="#f2c66d" stroke-width="1.8"/>
+  <path d="M 35 31 L 40 26 L 45 31 L 40 38 Z" fill="#f2c66d"/>
+  <text x="70" y="31" font-size="20" fill="#f2c66d" font-weight="700" text-anchor="start">铁潮远征</text>
+  <text x="162" y="30" font-size="11" fill="#6b8294" font-weight="700" text-anchor="start" class="mono">IRON TIDE EXPEDITION</text>
+  <text x="70" y="49" font-size="12" fill="#9bb4c7" font-weight="400" text-anchor="start">第 15 关胜利 · 战后奖励结算（已激活寻珍罗盘 +1 候选）</text>
+  <rect x="1152" y="16" width="104" height="32" rx="5" fill="#101e2a" stroke="#2b4559" stroke-width="1" />
+  <text x="1204.0" y="36.68" font-size="13" fill="#9bb4c7" font-weight="500" text-anchor="middle">返回主菜单</text>
+  <rect x="1046" y="16" width="96" height="32" rx="5" fill="#182c3d" stroke="#375a75" stroke-width="1" />
+  <text x="1094.0" y="36.68" font-size="13" fill="#e8f0f7" font-weight="600" text-anchor="middle">支线百科</text>
+  <rect x="934" y="16" width="102" height="32" rx="5" fill="#182c3d" stroke="#375a75" stroke-width="1" />
+  <text x="985.0" y="36.68" font-size="13" fill="#e8f0f7" font-weight="600" text-anchor="middle">远征研究</text>
+  <circle cx="1028" cy="24" r="4.5" fill="#58dc8e" stroke="#0a131b" stroke-width="1.5"/>
+  <rect x="22" y="72" width="1236" height="72" rx="7" fill="#10202e" stroke="#a88746" stroke-width="1.2" />
+  <rect x="22" y="72" width="5" height="72" rx="2" fill="#58dc8e" stroke="none" />
+  <text x="42" y="102" font-size="20" fill="#f2c66d" font-weight="700" text-anchor="start">第 15 关胜利 · 额外 Buff 抉择</text>
+  <text x="42" y="126" font-size="12" fill="#9bb4c7" font-weight="400" text-anchor="start">本关战损：动员兵 ×2 · 获胜补给 +180 · 军需券 +145 · 战略核心 +55</text>
+  <rect x="760" y="92" width="108" height="32" rx="16" fill="#132e22" stroke="#58dc8e" stroke-width="1" />
+  <text x="814" y="112" font-size="11" fill="#58dc8e" font-weight="700" text-anchor="middle">✓ 主奖励</text>
+  <line x1="868" y1="108" x2="884" y2="108" stroke="#58dc8e" stroke-width="2"/>
+  <rect x="886" y="92" width="108" height="32" rx="16" fill="#2b2416" stroke="#f2c66d" stroke-width="1.3" />
+  <text x="940" y="112" font-size="11" fill="#f2c66d" font-weight="700" text-anchor="middle">额外 Buff 1</text>
+  <line x1="994" y1="108" x2="1010" y2="108" stroke="#2b465c" stroke-width="2"/>
+  <rect x="1012" y="92" width="108" height="32" rx="16" fill="#0c1721" stroke="#6b8294" stroke-width="1" />
+  <text x="1066" y="112" font-size="11" fill="#6b8294" font-weight="400" text-anchor="middle">额外 Buff 2</text>
+  <line x1="1120" y1="108" x2="1136" y2="108" stroke="#2b465c" stroke-width="2"/>
+  <rect x="1138" y="92" width="108" height="32" rx="16" fill="#0c1721" stroke="#6b8294" stroke-width="1" />
+  <text x="1192" y="112" font-size="11" fill="#6b8294" font-weight="400" text-anchor="middle">战后事件</text>
+  <text x="1238" y="172" font-size="13" fill="#62d6f0" font-weight="700" text-anchor="end">四选一 · 选择一项立即生效</text>
+  <rect x="22" y="154" width="162" height="30" rx="5" fill="#101e2a" stroke="#2b4559" stroke-width="1" />
+  <text x="103.0" y="173.32" font-size="12" fill="#9bb4c7" font-weight="500" text-anchor="middle">查看本关战报与收获</text>
+  <rect x="22" y="196" width="294" height="466" rx="9" fill="url(#cardGrad)" stroke="#f2c66d" stroke-width="2" filter="url(#goldGlow)"/>
+  <rect x="23" y="197" width="292" height="34" rx="8" fill="#1b2c3b" stroke="none" />
+  <rect x="22" y="196" width="294" height="4" rx="2" fill="#f2c66d" stroke="none" />
+  <text x="36" y="219" font-size="12" fill="#f2c66d" font-weight="700" text-anchor="start">传说</text>
+  <text x="302" y="219" font-size="11" fill="#9bb4c7" font-weight="400" text-anchor="end">圣遗物 · 1 → 2 / 3 层</text>
+  <rect x="109" y="248" width="120" height="88" rx="8" fill="#0b151e" stroke="#f2c66d" stroke-width="1.3" />
+  <rect x="129" y="260" width="80" height="64" rx="4" fill="#0b151e" stroke="#f2c66d" stroke-width="1.2" />
+  <rect x="131" y="262" width="76" height="32.0" rx="2" fill="#ffffff" stroke="none" opacity="0.05" />
+  <polygon points="169.0,279.0 182.0,292.0 169.0,305.0 156.0,292.0" fill="none" stroke="#f2c66d" stroke-width="2"/>
+  <circle cx="169.0" cy="292.0" r="4" fill="#f2c66d"/>
+  <text x="169.0" y="364" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">铁幕电容核心</text>
+  <rect x="36" y="380" width="266" height="86" rx="6" fill="#0d1924" stroke="#233a4d" stroke-width="1" />
+  <text x="46" y="404" font-size="12" fill="#e8f0f7" font-weight="400" text-anchor="start">重型载具首次生命低于 40% 时，触</text>
+  <text x="46" y="424" font-size="12" fill="#e8f0f7" font-weight="400" text-anchor="start">发 3 秒短暂无敌护盾并回复 15%</text>
+  <text x="46" y="444" font-size="12" fill="#e8f0f7" font-weight="400" text-anchor="start"> 装甲。</text>
+  <rect x="36" y="476" width="266" height="72" rx="6" fill="#112332" stroke="#2c4e68" stroke-width="1" />
+  <text x="46" y="500" font-size="11" fill="#62d6f0" font-weight="400" text-anchor="start">当前 1 层：护盾 2.0 秒</text>
+  <text x="46" y="524" font-size="11" fill="#62d6f0" font-weight="400" text-anchor="start">获得后 2 层：护盾 3.0 秒 + 回复 15%</text>
+  <text x="169.0" y="578" font-size="11" fill="#58dc8e" font-weight="600" text-anchor="middle">受益兵种：犀牛坦克、天启坦克</text>
+  <rect x="38" y="606" width="262" height="40" rx="5" fill="url(#goldBtn)" stroke="#ffe099" stroke-width="1.2" />
+  <text x="169.0" y="631.04" font-size="14" fill="#171104" font-weight="700" text-anchor="middle">选取此奖励</text>
+  <circle cx="292" cy="614" r="4.5" fill="#f2c66d" stroke="#0a131b" stroke-width="1.5"/>
+  <rect x="336" y="196" width="294" height="466" rx="9" fill="url(#cardGrad)" stroke="#b58cff" stroke-width="1.4" />
+  <rect x="337" y="197" width="292" height="34" rx="8" fill="#1b2c3b" stroke="none" />
+  <rect x="336" y="196" width="294" height="4" rx="2" fill="#b58cff" stroke="none" />
+  <text x="350" y="219" font-size="12" fill="#b58cff" font-weight="700" text-anchor="start">史诗</text>
+  <text x="616" y="219" font-size="11" fill="#9bb4c7" font-weight="400" text-anchor="end">羁绊 · 钢铁装甲 +2 层</text>
+  <rect x="423" y="248" width="120" height="88" rx="8" fill="#0b151e" stroke="#b58cff" stroke-width="1.3" />
+  <rect x="443" y="260" width="80" height="64" rx="4" fill="#0b151e" stroke="#b58cff" stroke-width="1.2" />
+  <rect x="445" y="262" width="76" height="32.0" rx="2" fill="#ffffff" stroke="none" opacity="0.05" />
+  <rect x="465.0" y="296.0" width="36" height="10" rx="3" fill="#b58cff" opacity="0.85"/>
+  <rect x="471.0" y="285.0" width="22" height="11" rx="2" fill="#d9e8f5"/>
+  <line x1="489.0" y1="290.0" x2="506.0" y2="287.0" stroke="#f2c66d" stroke-width="3" stroke-linecap="round"/>
+  <text x="483.0" y="364" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">钢铁装甲</text>
+  <rect x="350" y="380" width="266" height="86" rx="6" fill="#0d1924" stroke="#233a4d" stroke-width="1" />
+  <text x="360" y="404" font-size="12" fill="#e8f0f7" font-weight="400" text-anchor="start">获得后 6 / 9 层：全装甲单位生</text>
+  <text x="360" y="424" font-size="12" fill="#e8f0f7" font-weight="400" text-anchor="start">命 +18%、护甲减伤 +12%。</text>
+  <rect x="350" y="476" width="266" height="72" rx="6" fill="#112332" stroke="#2c4e68" stroke-width="1" />
+  <text x="360" y="500" font-size="11" fill="#f2c66d" font-weight="400" text-anchor="start">★ 立即解锁 6 层中期效果：受击触发反伤冲击</text>
+  <text x="360" y="524" font-size="11" fill="#62d6f0" font-weight="400" text-anchor="start">9 层终局：开场获得超载护盾</text>
+  <text x="483.0" y="578" font-size="11" fill="#58dc8e" font-weight="600" text-anchor="middle">追踪羁绊命中 · 当前 4 → 6 层</text>
+  <rect x="352" y="606" width="262" height="40" rx="5" fill="url(#cyanBtn)" stroke="#62d6f0" stroke-width="1.2" />
+  <text x="483.0" y="631.04" font-size="14" fill="#effaff" font-weight="700" text-anchor="middle">选取此奖励</text>
+  <circle cx="606" cy="614" r="4.5" fill="#f2c66d" stroke="#0a131b" stroke-width="1.5"/>
+  <rect x="650" y="196" width="294" height="466" rx="9" fill="url(#cardGrad)" stroke="#62d6f0" stroke-width="1.4" />
+  <rect x="651" y="197" width="292" height="34" rx="8" fill="#1b2c3b" stroke="none" />
+  <rect x="650" y="196" width="294" height="4" rx="2" fill="#62d6f0" stroke="none" />
+  <text x="664" y="219" font-size="12" fill="#62d6f0" font-weight="700" text-anchor="start">精良</text>
+  <text x="930" y="219" font-size="11" fill="#9bb4c7" font-weight="400" text-anchor="end">战术装备 · Lv.1 → Lv.2 / 3</text>
+  <rect x="737" y="248" width="120" height="88" rx="8" fill="#0b151e" stroke="#62d6f0" stroke-width="1.3" />
+  <rect x="757" y="260" width="80" height="64" rx="4" fill="#0b151e" stroke="#62d6f0" stroke-width="1.2" />
+  <rect x="759" y="262" width="76" height="32.0" rx="2" fill="#ffffff" stroke="none" opacity="0.05" />
+  <circle cx="797.0" cy="292.0" r="12" fill="none" stroke="#62d6f0" stroke-width="1.6"/>
+  <line x1="787.0" y1="300.0" x2="809.0" y2="282.0" stroke="#f2c66d" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="809.0" cy="282.0" r="3" fill="#ff7a5c"/>
+  <text x="797.0" y="364" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">机动弹药补给</text>
+  <rect x="664" y="380" width="266" height="86" rx="6" fill="#0d1924" stroke="#233a4d" stroke-width="1" />
+  <text x="674" y="404" font-size="12" fill="#e8f0f7" font-weight="400" text-anchor="start">全军攻击速度 +12%，步兵与防空单</text>
+  <text x="674" y="424" font-size="12" fill="#e8f0f7" font-weight="400" text-anchor="start">位换弹间隔缩短 20%。</text>
+  <rect x="664" y="476" width="266" height="72" rx="6" fill="#112332" stroke="#2c4e68" stroke-width="1" />
+  <text x="674" y="500" font-size="11" fill="#62d6f0" font-weight="400" text-anchor="start">自动装配 · 不占槽位上限</text>
+  <text x="674" y="524" font-size="11" fill="#62d6f0" font-weight="400" text-anchor="start">本轮持续生效</text>
+  <text x="797.0" y="578" font-size="11" fill="#58dc8e" font-weight="600" text-anchor="middle">受益兵种：全军 14 个单位</text>
+  <rect x="666" y="606" width="262" height="40" rx="5" fill="url(#cyanBtn)" stroke="#62d6f0" stroke-width="1.2" />
+  <text x="797.0" y="631.04" font-size="14" fill="#effaff" font-weight="700" text-anchor="middle">选取此奖励</text>
+  <circle cx="920" cy="614" r="4.5" fill="#f2c66d" stroke="#0a131b" stroke-width="1.5"/>
+  <rect x="964" y="196" width="294" height="466" rx="9" fill="url(#cardGrad)" stroke="#b58cff" stroke-width="1.4" />
+  <rect x="965" y="197" width="292" height="34" rx="8" fill="#1b2c3b" stroke="none" />
+  <rect x="964" y="196" width="294" height="4" rx="2" fill="#b58cff" stroke="none" />
+  <text x="978" y="219" font-size="12" fill="#b58cff" font-weight="700" text-anchor="start">史诗</text>
+  <text x="1244" y="219" font-size="11" fill="#9bb4c7" font-weight="400" text-anchor="end">跨阵营许可 · 盟军</text>
+  <rect x="1051" y="248" width="120" height="88" rx="8" fill="#0b151e" stroke="#b58cff" stroke-width="1.3" />
+  <rect x="1071" y="260" width="80" height="64" rx="4" fill="#0b151e" stroke="#b58cff" stroke-width="1.2" />
+  <rect x="1073" y="262" width="76" height="32.0" rx="2" fill="#ffffff" stroke="none" opacity="0.05" />
+  <circle cx="1111.0" cy="286.0" r="9" fill="none" stroke="#62d6f0" stroke-width="2"/>
+  <path d="M 1108.0 280.0 L 1115.0 288.0 L 1110.0 288.0 L 1115.0 298.0" fill="none" stroke="#ffe184" stroke-width="2.2"/>
+  <rect x="1101.0" y="298.0" width="20" height="8" rx="2" fill="#b58cff"/>
+  <text x="1111.0" y="364" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">光棱坦克 ×1</text>
+  <rect x="978" y="380" width="266" height="86" rx="6" fill="#0d1924" stroke="#233a4d" stroke-width="1" />
+  <text x="988" y="404" font-size="12" fill="#e8f0f7" font-weight="400" text-anchor="start">招募后获得本轮生产许可；商店将解锁该</text>
+  <text x="988" y="424" font-size="12" fill="#e8f0f7" font-weight="400" text-anchor="start">兵种攻防与专精强化。</text>
+  <rect x="978" y="476" width="266" height="72" rx="6" fill="#112332" stroke="#2c4e68" stroke-width="1" />
+  <text x="988" y="500" font-size="11" fill="#62d6f0" font-weight="400" text-anchor="start">远程聚焦光束 · 折射清群</text>
+  <text x="988" y="524" font-size="11" fill="#62d6f0" font-weight="400" text-anchor="start">适用羁绊：重炮火网 · 能量协同</text>
+  <text x="1111.0" y="578" font-size="11" fill="#58dc8e" font-weight="600" text-anchor="middle">联络人训练许可触发</text>
+  <rect x="980" y="606" width="262" height="40" rx="5" fill="url(#cyanBtn)" stroke="#62d6f0" stroke-width="1.2" />
+  <text x="1111.0" y="631.04" font-size="14" fill="#effaff" font-weight="700" text-anchor="middle">选取此奖励</text>
+  <circle cx="1234" cy="614" r="4.5" fill="#f2c66d" stroke="#0a131b" stroke-width="1.5"/>
+  <rect x="22" y="682" width="1236" height="76" rx="7" fill="#0f1d29" stroke="#2b465c" stroke-width="1" />
+  <text x="38" y="708" font-size="13" fill="#f2c66d" font-weight="700" text-anchor="start">当前构筑速览（辅助决策）</text>
+  <rect x="1124" y="692" width="120" height="28" rx="5" fill="#101e2a" stroke="#2b4559" stroke-width="1" />
+  <text x="1184.0" y="709.96" font-size="11" fill="#9bb4c7" font-weight="500" text-anchor="middle">展开全部装备 ▾</text>
+  <rect x="38" y="722" width="103" height="24" rx="4" fill="#152838" stroke="#2e4f68" stroke-width="1" />
+  <text x="89.5" y="737.96" font-size="11" fill="#e8f0f7" font-weight="500" text-anchor="middle">钢铁装甲 · 4/9</text>
+  <rect x="151" y="722" width="103" height="24" rx="4" fill="#152838" stroke="#2e4f68" stroke-width="1" />
+  <text x="202.5" y="737.96" font-size="11" fill="#e8f0f7" font-weight="500" text-anchor="middle">步兵军团 · 5/9</text>
+  <rect x="264" y="722" width="103" height="24" rx="4" fill="#152838" stroke="#2e4f68" stroke-width="1" />
+  <text x="315.5" y="737.96" font-size="11" fill="#e8f0f7" font-weight="500" text-anchor="middle">能量协同 · 4/9</text>
+  <rect x="377" y="722" width="115" height="24" rx="4" fill="#152838" stroke="#2e4f68" stroke-width="1" />
+  <text x="434.5" y="737.96" font-size="11" fill="#e8f0f7" font-weight="500" text-anchor="middle">穿甲弹药库 · Lv.1</text>
+  <rect x="502" y="722" width="107" height="24" rx="4" fill="#152838" stroke="#2e4f68" stroke-width="1" />
+  <text x="555.5" y="737.96" font-size="11" fill="#e8f0f7" font-weight="500" text-anchor="middle">应急工事 · Lv.2</text>
+  <rect x="619" y="722" width="100" height="24" rx="4" fill="#152838" stroke="#2e4f68" stroke-width="1" />
+  <text x="669.0" y="737.96" font-size="11" fill="#e8f0f7" font-weight="500" text-anchor="middle">寻珍罗盘 · 1/2</text>
+</svg>

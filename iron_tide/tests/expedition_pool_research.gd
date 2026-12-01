@@ -66,15 +66,29 @@ func _ready() -> void:
 
 func check_intel_preview() -> void:
 	const Campaign=preload("res://scripts/expedition/campaign.gd")
-	for uid in ["HTNK","HTK","TTNK","APOC"]:
+	for uid in ["HTNK","HTK","TTNK","APOC","YTNK","DISK"]:
 		var parts:Dictionary=R.GreenModel.preview_parts(uid)
+		var turned:Dictionary=R.GreenModel.preview_parts(uid, 0.6)
+		var full_turn:Dictionary=R.GreenModel.preview_parts(uid, R.GreenModel.VXL_TURN_SEC)
 		check(not parts.is_empty() and not parts.tur.is_empty() and parts.tur_src.has_area(),"turreted green model includes turret: "+uid)
 		check(parts.frame==parts.tur_frame and parts.vis.has_area(),"turret facing aligns with hull: "+uid)
-	for uid in ["V3","ZEP","E2","SHK","FLAKT","DESO","DRON"]:
+		check(turned.frame!=parts.frame and turned.frame==turned.tur_frame and turned.vis==parts.vis,"turreted green model rotates with synced turret and stable bounds: "+uid)
+		check(full_turn.frame==parts.frame and full_turn.tur_frame==parts.tur_frame,"turreted green model completes full turntable loop: "+uid)
+	for uid in ["V3","ZEP","E2","SHK","FLAKT","DESO","DRON","JUMPJET"]:
 		var parts:Dictionary=R.GreenModel.preview_parts(uid)
+		var later:Dictionary=R.GreenModel.preview_parts(uid, 0.25)
 		check(not parts.is_empty() and parts.vis.has_area(),"green model renders visible bounds: "+uid)
+		check(later.frame!=parts.frame and later.vis==parts.vis,"green model animates over time with stable bounds: "+uid)
 		if str(parts.art.get("kind",""))=="shp":
 			check(parts.vis.size.x<parts.src.size.x and parts.vis.size.y<parts.src.size.y,"shp preview crops transparent margin: "+uid)
+			var seen:Dictionary={}
+			for step in 8:
+				seen[R.GreenModel.preview_parts(uid, float(step)/R.GreenModel.SHP_FPS).frame]=true
+			check(seen.size()>=4,"shp green model cycles walk animation frames: "+uid)
+	var rotor_t0:Dictionary=R.GreenModel.preview_parts("SCHP", 0.0)
+	var rotor_t1:Dictionary=R.GreenModel.preview_parts("SCHP", 0.06)
+	if not rotor_t0.is_empty():
+		check(rotor_t0.frame!=rotor_t1.frame and rotor_t0.vis==rotor_t1.vis,"multi-pose vxl green model animates rotor pose")
 	var screen = load("res://scenes/expedition.tscn").instantiate()
 	add_child(screen)
 	var holder := VBoxContainer.new()
@@ -83,8 +97,9 @@ func check_intel_preview() -> void:
 	var standard_route := {"task":"supply","elite":true,"elite_tactic":"armor_column"}
 	R.intel_panel(screen, holder, {"stage":16,"research":{"intel":5}}, standard_route)
 	var labels:Array = holder.find_children("*","Label",true,false)
-	var rhino_labels := labels.filter(func(l): return l.text == "犀牛坦克 ×8")
-	check(rhino_labels.size()==1 and rhino_labels[0].autowrap_mode==TextServer.AUTOWRAP_OFF,"unit name and count stay on a single line")
+	var unit_count_labels := labels.filter(func(l): return l.text.contains(" ×"))
+	check(unit_count_labels.size()>=3 and unit_count_labels.all(func(l): return l.autowrap_mode==TextServer.AUTOWRAP_OFF),"unit name and count stay on a single line")
+	check(labels.any(func(l): return l.text.begins_with("光棱坦克 ×")) and labels.any(func(l): return l.text.begins_with("天启坦克 ×")) and labels.any(func(l): return l.text.begins_with("磁电坦克 ×")),"stage 16 preview shows tri-faction mixed units")
 	check(labels.any(func(l): return l.text=="首批敌援 · 约45秒") and labels.any(func(l): return l.text=="第二批敌援"),"rank 5 shows first wave time and second wave caption")
 	check(holder.find_children("*","HFlowContainer",true,false).size()==2,"wave rows use HFlowContainer")
 	for child in holder.get_children():
@@ -92,17 +107,29 @@ func check_intel_preview() -> void:
 		child.queue_free()
 	# Defend stage 19 elite at intel rank 10: matches defense_wave, side-by-side expansion, elite markings without black-box leak.
 	var defend_route := {"task":"defend","elite":true,"elite_tactic":"armor_column"}
-	check(Campaign.wave_intel(19, defend_route).contains("天启坦克"),"black-box wave intel matches defend wave composition")
+	check(Campaign.wave_intel(19, defend_route).contains("天启坦克") and Campaign.wave_intel(19, defend_route).contains("超时空军团兵") and Campaign.wave_intel(19, defend_route).contains("狂兽人"),"black-box wave intel matches tri-faction defend wave composition")
 	R.intel_panel(screen, holder, {"stage":19,"research":{"intel":10}}, defend_route)
 	var defend_labels:Array = holder.find_children("*","Label",true,false)
 	check(defend_labels.any(func(l): return l.text.begins_with("天启坦克 ×")),"defend wave 1 previews APOC from defense_wave")
-	check(defend_labels.any(func(l): return l.text.begins_with("基洛夫空艇 ×")),"defend wave 2 previews ZEP from defense_wave")
+	check(defend_labels.any(func(l): return l.text.begins_with("镭射幽浮 ×")),"defend wave 2 previews DISK from defense_wave")
 	check(not defend_labels.any(func(l): return l.text.contains("黑匣子情报")),"rank 9 elite summary does not leak black-box text")
 	check(defend_labels.any(func(l): return l.text.begins_with("精英标记 · 装甲纵队")),"rank 9 shows elite tactic mark summary")
 	var hboxes:Array = holder.find_children("*","HBoxContainer",true,false)
 	check(hboxes.size()==1 and hboxes[0].get_child_count()==2 and (hboxes[0].get_child(0).size_flags_horizontal & Control.SIZE_EXPAND_FILL)==Control.SIZE_EXPAND_FILL and (hboxes[0].get_child(1).size_flags_horizontal & Control.SIZE_EXPAND_FILL)==Control.SIZE_EXPAND_FILL,"rank 10 side-by-side columns expand evenly")
 	var models:Array = holder.find_children("*","Control",true,false).filter(func(n): return n is R.GreenModel)
-	check(models.any(func(m): return m.id=="APOC" and m.elite_marked) and models.any(func(m): return m.id=="SHK" and not m.elite_marked),"rank 9 marks elite-tactic vehicles without marking infantry")
+	check(models.any(func(m): return m.id=="APOC" and m.elite_marked) and models.any(func(m): return m.id=="CLEG" and not m.elite_marked),"rank 9 marks elite-tactic vehicles without marking infantry")
+	var apoc_model:Control = models.filter(func(m): return m.id=="APOC")[0]
+	var inf_model:Control = models.filter(func(m): return m.id=="CLEG")[0]
+	check(apoc_model.is_processing() and inf_model.is_processing(),"green models run animation process")
+	var apoc_f0:int = R.GreenModel.preview_parts("APOC", apoc_model._elapsed).frame
+	var inf_f0:int = R.GreenModel.preview_parts("CLEG", inf_model._elapsed).frame
+	apoc_model._process(0.45)
+	inf_model._process(0.25)
+	check(R.GreenModel.preview_parts("APOC", apoc_model._elapsed).frame != apoc_f0 and R.GreenModel.preview_parts("CLEG", inf_model._elapsed).frame != inf_f0,"visible green models advance animation frames in _process")
+	var hidden_elapsed:float = apoc_model._elapsed
+	apoc_model.visible = false
+	apoc_model._process(0.5)
+	check(is_equal_approx(apoc_model._elapsed, hidden_elapsed),"hidden green model pauses animation progression")
 	for child in holder.get_children():
 		holder.remove_child(child)
 		child.queue_free()
@@ -150,7 +177,7 @@ func check_research_dots() -> void:
 	var entries := [shortcut,entry,base.expedition_tab]
 	check(not entries.any(marked) and dot_count(base.expedition_tree)==0,"99 cores: no research reminders")
 	entry.pressed.emit()
-	var dialog: AcceptDialog = camp.find_children("*","AcceptDialog",true,false)[0]
+	var dialog: Node = camp.get_children().filter(func(c):return c is AcceptDialog or c.has_meta("expedition_research_modal"))[0]
 	MetaProgress.currency.cores = 100
 	Events.meta_changed.emit()
 	check(entries.all(marked) and dot_count(base.expedition_tree)==5 and dot_count(dialog)==5,"100 cores: all three entries and each first node marked")

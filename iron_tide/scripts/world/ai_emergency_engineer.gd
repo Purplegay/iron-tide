@@ -1,4 +1,5 @@
 extends RefCounted
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 ## One paid bridge-repair worker may exceed the ordinary AI population by one.
 ## Actor references and the reservation live in the existing snapshot graph.
 const KEY := "bridge_worker_reservation"
@@ -32,7 +33,7 @@ static func enqueue(world,line,id:String,hut) -> bool:
 	if state.has(KEY):return false
 	state[KEY]={"producer":line,"id":id,"target":hut}
 	if line.enqueue(id):
-		preload("res://scripts/world/battle_call_counters.gd").iterations(76,1)
+		if _COUNTERS.owner != 0: _COUNTERS.iterations(76,1)
 		return true
 	state.erase(KEY)
 	return false

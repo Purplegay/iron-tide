@@ -1,5 +1,6 @@
 class_name RepairDock
 extends RefCounted
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 const Access = preload("res://scripts/buildings/repair_access.gd")
 ## Approach uses normal navigation; only the final pad traversal ignores this depot.
 ## Transient collision exceptions are removed in the same physics call.
@@ -7,20 +8,42 @@ const Access = preload("res://scripts/buildings/repair_access.gd")
 static func pad(depot) -> Vector2:
 	return depot.depth_anchor()
 
+static func track(unit) -> void:
+	if not is_instance_valid(unit): return
+	var world = unit._combat_world
+	if is_instance_valid(world) and world.has_meta("_repair_tracked"):
+		(world.get_meta("_repair_tracked") as Dictionary)[unit] = true
+
 static func invalidate(world) -> void:
 	if is_instance_valid(world): world.remove_meta("repair_dock_candidates")
 
 static func candidates(world) -> Array:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(68)
-	# One broad scan per physics step, shared by every waiting vehicle/depot.
+	var _call_log_scope = _COUNTERS.enter(68) if _COUNTERS.owner != 0 else null
+	# One tracked scan per physics step, shared by every waiting vehicle/depot.
 	# Live occupancy is still checked below so simultaneous arrivals cannot enter.
 	var frame := Engine.get_physics_frames()
-	var cached: Dictionary = world.get_meta("repair_dock_candidates", {})
-	if cached.get("frame", -1) == frame: return cached.units
+	var cached = world.get_meta("repair_dock_candidates") if world.has_meta("repair_dock_candidates") else null
+	if cached != null and cached.frame == frame: return cached.units
+	var tracked: Dictionary
+	if world.has_meta("_repair_tracked"):
+		tracked = world.get_meta("_repair_tracked")
+	else:
+		tracked = {}
+		for other in world.units:
+			if is_instance_valid(other) and (other.repairing or other.special.has("repair_exit_depot")):
+				tracked[other] = true
+		world.set_meta("_repair_tracked", tracked)
 	var units: Array = []
-	preload("res://scripts/world/battle_call_counters.gd").iterations(68,world.units.size())
-	for other in world.units:
-		if is_instance_valid(other) and (other.repairing or other.special.has("repair_exit_depot")) and world.actor_alive(other): units.append(other)
+	var stale: Array = []
+	if _COUNTERS.owner != 0: _COUNTERS.iterations(68, tracked.size())
+	for other in tracked:
+		if not is_instance_valid(other) or not (other.repairing or other.special.has("repair_exit_depot")):
+			stale.append(other)
+			continue
+		if world.actor_alive(other):
+			units.append(other)
+	for s in stale:
+		tracked.erase(s)
 	world.set_meta("repair_dock_candidates", {"frame":frame, "units":units})
 	return units
 
@@ -73,7 +96,7 @@ static func step(unit, depot, point: Vector2, delta: float) -> bool:
 	return unit.position.distance_to(point) <= 2.0
 
 static func tick(unit, delta: float) -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(31)
+	var _call_log_scope = _COUNTERS.enter(31) if _COUNTERS.owner != 0 else null
 	var depot = unit.repair_depot
 	# Also upgrades old saves whose dock was outside the building.
 	unit._repair_dock = pad(depot)
@@ -172,6 +195,7 @@ static func leave(unit, depot) -> void:
 	if unit.position.distance_to(depot.position) <= depot.footprint_clearance(direction) + unit.radius + 4.0:
 		unit.special.repair_exit_depot = depot
 		unit.special.repair_exit_point = unit.special.get("repair_entry", depot.dock_point(unit.position))
+		track(unit)
 	unit.special.erase("repair_stage")
 	unit.special.erase("repair_entry")
 	unit.remove_meta("repair_access_epoch")

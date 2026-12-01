@@ -1,0 +1,647 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img">
+  <title>铁潮 Iron Tide · 远征养成 UI 方案 C（远征全息征程路线图）</title>
+  
+  <defs>
+    <linearGradient id="bgDeep" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#050a12"/>
+      <stop offset="55%" stop-color="#091320"/>
+      <stop offset="100%" stop-color="#050b14"/>
+    </linearGradient>
+    <radialGradient id="glowGold" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#b45309" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#b45309" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowCyan" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.20"/>
+      <stop offset="65%" stop-color="#0284c7" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="panelSteel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#112031" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#09121e" stop-opacity="0.98"/>
+    </linearGradient>
+    <linearGradient id="panelSteelHi" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#162a40" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#0b1624" stop-opacity="0.98"/>
+    </linearGradient>
+    <linearGradient id="btnGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#78350f"/>
+    </linearGradient>
+    <linearGradient id="goldBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fef08a"/>
+    </linearGradient>
+    <pattern id="bpGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1d3958" stroke-width="0.6" stroke-opacity="0.30"/>
+      <path d="M 200 0 L 0 0 0 200" fill="none" stroke="#38bdf8" stroke-width="0.8" stroke-opacity="0.14"/>
+    </pattern>
+    <filter id="softGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="lineGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2.4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g id="bg-layer">
+    <rect width="1920" height="1080" fill="#040911"/>
+    <rect width="1920" height="1080" fill="url(#bpGrid)" opacity="0.38"/>
+    <ellipse cx="1220" cy="440" rx="520" ry="260" fill="url(#glowGold)"/>
+    <ellipse cx="420" cy="480" rx="340" ry="340" fill="url(#glowCyan)"/>
+  </g>
+
+  
+  <g id="top-unified-bar">
+    <rect width="1920" height="64" fill="#060d17" fill-opacity="0.96"/>
+    <line x1="0" y1="64" x2="1920" y2="64" stroke="#224161" stroke-width="1.4"/>
+    <path d="M 34 12 L 156 12 L 162 18 L 162 46 L 156 52 L 34 52 L 28 46 L 28 18 Z" fill="#102032" stroke="#36628a" stroke-width="1.2"/>
+    <text x="95" y="37" text-anchor="middle" fill="#dbeafe" font-size="13.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">← 主菜单</text>
+    
+      <g>
+        <rect x="186" y="12" width="98" height="40" rx="5" fill="transparent" stroke="transparent" stroke-width="1.2"/>
+        
+        <text x="235" y="37" text-anchor="middle" fill="#8aa5c0" font-size="13.5" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">后勤/档位</text>
+      </g>
+      <g>
+        <rect x="290" y="12" width="84" height="40" rx="5" fill="transparent" stroke="transparent" stroke-width="1.2"/>
+        
+        <text x="332" y="37" text-anchor="middle" fill="#8aa5c0" font-size="13.5" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">单位养成</text>
+      </g>
+      <g>
+        <rect x="380" y="12" width="84" height="40" rx="5" fill="transparent" stroke="transparent" stroke-width="1.2"/>
+        
+        <text x="422" y="37" text-anchor="middle" fill="#8aa5c0" font-size="13.5" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">英雄养成</text>
+      </g>
+      <g>
+        <rect x="470" y="12" width="70" height="40" rx="5" fill="transparent" stroke="transparent" stroke-width="1.2"/>
+        
+        <text x="505" y="37" text-anchor="middle" fill="#8aa5c0" font-size="13.5" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">百合子</text>
+      </g>
+      <g>
+        <rect x="546" y="12" width="84" height="40" rx="5" fill="#132a42" stroke="#38bdf8" stroke-width="1.2"/>
+        <rect x="556" y="49" width="64" height="3" rx="1.5" fill="#fbbf24"/>
+        <text x="588" y="37" text-anchor="middle" fill="#fef08a" font-size="13.5" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">远征养成</text>
+      </g>
+      <g>
+        <rect x="636" y="12" width="84" height="40" rx="5" fill="transparent" stroke="transparent" stroke-width="1.2"/>
+        
+        <text x="678" y="37" text-anchor="middle" fill="#8aa5c0" font-size="13.5" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">技能抽卡</text>
+      </g>
+      <g>
+        <rect x="726" y="12" width="70" height="40" rx="5" fill="transparent" stroke="transparent" stroke-width="1.2"/>
+        
+        <text x="761" y="37" text-anchor="middle" fill="#8aa5c0" font-size="13.5" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">科技树</text>
+      </g>
+      <g>
+        <rect x="802" y="12" width="84" height="40" rx="5" fill="transparent" stroke="transparent" stroke-width="1.2"/>
+        
+        <text x="844" y="37" text-anchor="middle" fill="#8aa5c0" font-size="13.5" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">每日任务</text>
+      </g>
+      <g>
+        <rect x="892" y="12" width="56" height="40" rx="5" fill="transparent" stroke="transparent" stroke-width="1.2"/>
+        
+        <text x="920" y="37" text-anchor="middle" fill="#8aa5c0" font-size="13.5" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">商店</text>
+      </g>
+    <!-- 合并三货币胶囊 -->
+    <g transform="translate(1352, 13)">
+      <path d="M 7 0 L 533 0 L 540 7 L 540 31 L 533 38 L 7 38 L 0 31 L 0 7 Z" fill="#0c1826" stroke="#264769" stroke-width="1.2"/>
+      <g transform="translate(14,10) scale(0.9)">
+    <polygon points="10,1 18,5.5 18,14.5 10,19 2,14.5 2,5.5" fill="#143829" stroke="#4ade80" stroke-width="1.6"/>
+    <text x="10" y="13.8" text-anchor="middle" fill="#bbf7d0" font-size="10.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">$</text>
+  </g>
+      <text x="38" y="24" fill="#86efac" font-size="14" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">14,820</text>
+      <line x1="126" y1="8" x2="126" y2="30" stroke="#1e3852"/>
+      <g transform="translate(142,10) scale(0.9)">
+    <polygon points="10,1 18.5,6 18.5,14 10,19 1.5,14 1.5,6" fill="#2c220c" stroke="#fbbf24" stroke-width="1.6"/>
+    <polygon points="10,4 15.5,7.2 15.5,12.8 10,16 4.5,12.8 4.5,7.2" fill="#f59e0b" fill-opacity="0.35" stroke="#fde68a" stroke-width="1"/>
+    <polygon points="10,6.5 13,10 10,13.5 7,10" fill="#fef08a"/>
+  </g>
+      <text x="166" y="24" fill="#fde047" font-size="15" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">1,280 <tspan fill="#d4b464" font-size="11" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">战略核心</tspan></text>
+      <line x1="306" y1="8" x2="306" y2="30" stroke="#1e3852"/>
+      <g transform="translate(320,10) scale(0.9)">
+    <polygon points="5,3 15,3 19,8.5 10,18.5 1,8.5" fill="#0f2942" stroke="#38bdf8" stroke-width="1.5"/>
+    <polyline points="1,8.5 19,8.5" stroke="#7dd3fc" stroke-width="1"/>
+  </g>
+      <text x="344" y="24" fill="#7dd3fc" font-size="14" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">1,250</text>
+      <rect x="418" y="7" width="110" height="24" rx="4" fill="#172334" stroke="#38bdf8" stroke-opacity="0.5"/>
+      <text x="473" y="23" text-anchor="middle" fill="#bae6fd" font-size="11" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">方案 C · 全息征程路线图</text>
+    </g>
+  </g>
+
+  <!-- 顶部航标标尺 + 右上「折扣采购」便携芯片 -->
+  <g transform="translate(32, 80)">
+    <path d="M 10 0 L 1262 0 L 1272 10 L 1272 88 L 1262 98 L 10 98 L 0 88 L 0 10 Z" fill="#091522" stroke="#244666" stroke-width="1.3"/>
+    <text x="20" y="34" fill="#e0f2fe" font-size="20" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">远征全息征程推进图 · 42 节点全景总览</text>
+    <text x="20" y="58" fill="#89a8c4" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">横向一屏尽览 4 条 10 级远征推进线，菱形星标突出商店扩容、首胜 +300、百合子雨棚等核心质变里程碑</text>
+
+    <!-- 图例与推进概览条（替代重叠标尺） -->
+    <g transform="translate(20, 72)">
+      <circle cx="8" cy="10" r="5" fill="#4ade80"/>
+      <text x="20" y="14" fill="#cbd5e1" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">已永久研究（实线发光）</text>
+      <polygon points="184,3 191,10 184,17 177,10" fill="#2d220c" stroke="#fde047" stroke-width="1.5"/>
+      <text x="200" y="14" fill="#fde68a" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">菱形星标 = 关键机制质变（商店扩容 / 首胜+300 / 百合子雨棚等）</text>
+      <line x1="604" y1="10" x2="640" y2="10" stroke="#fde047" stroke-width="3" stroke-dasharray="5 3"/>
+      <text x="650" y="14" fill="#fef08a" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前沿可研究节点</text>
+      <text x="1232" y="14" text-anchor="end" fill="#7dd3fc" font-size="12.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">总推进度：22 / 42 (52%)</text>
+    </g>
+
+    <!-- 右上「折扣采购」双徽章便携卡 -->
+    <path d="M 1302 0 L 1846 0 L 1856 10 L 1856 88 L 1846 98 L 1302 98 L 1292 88 L 1292 10 Z" fill="#0a1c16" stroke="#4ade80" stroke-width="1.4"/>
+    <g transform="translate(1310,14) scale(0.8571428571428571)"><path d="M5 14 L14 5 H23 V14 L14 23 Z" fill="#4ade80" fill-opacity="0.26" stroke="#4ade80" stroke-width="1.8" stroke-linejoin="round"/>
+             <circle cx="18.5" cy="9.5" r="2.2" fill="#bbf7d0"/></g>
+    <text x="1342" y="31" fill="#86efac" font-size="14.5" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">折扣采购 · Lv.2 / 2（已满级）</text>
+    <rect x="1310" y="46" width="250" height="38" rx="5" fill="#0d261d" stroke="#4ade80"/>
+    <text x="1435" y="70" text-anchor="middle" fill="#dcfce7" font-size="12.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">✓ L1 一键锁定打折商品</text>
+    <rect x="1584" y="46" width="250" height="38" rx="5" fill="#0d261d" stroke="#4ade80"/>
+    <text x="1709" y="70" text-anchor="middle" fill="#dcfce7" font-size="12.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">✓ L2 一键购买打折商品</text>
+  </g>
+
+  <!-- 4 条横向并行推进轨道（一屏完整 40 节点） -->
+  
+      <g id="route-track-army">
+        <path d="M 42 194 L 1878 194 L 1888 204 L 1888 336 L 1878 346 L 42 346 L 32 336 L 32 204 Z" fill="#07111c" fill-opacity="0.76" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1.2"/>
+        <rect x="33" y="208" width="4" height="124" fill="#38bdf8"/>
+
+        <!-- 左侧分支铭牌 -->
+        <g transform="translate(52,218) scale(1.0714285714285714)"><path d="M4 20 L14 6 L24 20 L18 20 L14 14 L10 20 Z" fill="#38bdf8" fill-opacity="0.28" stroke="#38bdf8" stroke-width="1.8" stroke-linejoin="round"/>
+             <path d="M7 24 L14 17 L21 24" fill="none" stroke="#bae6fd" stroke-width="2" stroke-linecap="round"/></g>
+        <text x="92" y="236" fill="#38bdf8" font-size="18" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">军团调度</text>
+        <text x="92" y="256" fill="#6e8eac" font-size="10.5" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">ARMY DISPATCH</text>
+        <rect x="52" y="270" width="166" height="24" rx="4" fill="#0b1a2a" stroke="#38bdf8" stroke-opacity="0.65"/>
+        <text x="135" y="286" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">已推进 Lv.5 / 10</text>
+        <text x="52" y="316" fill="#90adc9" font-size="11" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">1/2/3批等待 -10% …</text>
+
+        <!-- 轨道主线（底线 + 已推进发光能源线 + 下一级待推进金虚线） -->
+        <line x1="278" y1="268" x2="1718" y2="268" stroke="#1c3045" stroke-width="4"/>
+        <line x1="278" y1="268" x2="918" y2="268" stroke="#38bdf8" stroke-width="4.5" filter="url(#lineGlow)"/>
+        <line x1="918" y1="268" x2="1078" y2="268" stroke="#fde047" stroke-width="3.5" stroke-dasharray="6 4" filter="url(#lineGlow)"/>
+        <g>
+          
+          <circle cx="278" cy="268" r="15" fill="#0d261d" stroke="#4ade80" stroke-width="1.6" />
+           <text x="278" y="272" text-anchor="middle" fill="#86efac" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">1</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="278" y="238" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">1批等待 -10%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="278" y="308" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <circle cx="438" cy="268" r="15" fill="#0d261d" stroke="#4ade80" stroke-width="1.6" />
+           <text x="438" y="272" text-anchor="middle" fill="#86efac" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">2</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="438" y="238" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">增援移速 +1%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="438" y="308" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <circle cx="598" cy="268" r="15" fill="#0d261d" stroke="#4ade80" stroke-width="1.6" />
+           <text x="598" y="272" text-anchor="middle" fill="#86efac" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">3</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="598" y="238" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">2批等待 -10%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="598" y="308" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <circle cx="758" cy="268" r="15" fill="#0d261d" stroke="#4ade80" stroke-width="1.6" />
+           <text x="758" y="272" text-anchor="middle" fill="#86efac" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">4</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="758" y="238" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">增援生命 +1%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="758" y="308" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <circle cx="918" cy="268" r="15" fill="#0d261d" stroke="#4ade80" stroke-width="1.6" />
+           <text x="918" y="272" text-anchor="middle" fill="#86efac" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">5</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="918" y="238" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">3批等待 -10%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="918" y="308" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <circle cx="1078" cy="268" r="15" fill="#231b0d" stroke="#fbbf24" stroke-width="2.2" filter="url(#softGlow)"/>
+           <text x="1078" y="272" text-anchor="middle" fill="#fde047" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">6</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1078" y="238" text-anchor="middle" fill="#fef08a" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">增援移速再+1%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1078" y="308" text-anchor="middle" fill="#fde047" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">600 核心</text>
+        </g>
+        <g>
+          
+          <circle cx="1238" cy="268" r="15" fill="#0a1420" stroke="#33485e" stroke-width="1.6" />
+           <text x="1238" y="272" text-anchor="middle" fill="#64748b" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">7</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1238" y="238" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">1批等待 -12%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1238" y="308" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">700 核心</text>
+        </g>
+        <g>
+          
+          <circle cx="1398" cy="268" r="15" fill="#0a1420" stroke="#33485e" stroke-width="1.6" />
+           <text x="1398" y="272" text-anchor="middle" fill="#64748b" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">8</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1398" y="238" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">增援生命再+1%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1398" y="308" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">800 核心</text>
+        </g>
+        <g>
+          
+          <circle cx="1558" cy="268" r="15" fill="#0a1420" stroke="#33485e" stroke-width="1.6" />
+           <text x="1558" y="272" text-anchor="middle" fill="#64748b" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">9</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1558" y="238" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">2批等待 -12%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1558" y="308" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">900 核心</text>
+        </g>
+        <g>
+          
+          <circle cx="1718" cy="268" r="15" fill="#0a1420" stroke="#33485e" stroke-width="1.6" />
+           <text x="1718" y="272" text-anchor="middle" fill="#64748b" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">10</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1718" y="238" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">3批等待 -12%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1718" y="308" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">1000 核心</text>
+        </g></g>
+      <g id="route-track-supply">
+        <path d="M 42 366 L 1878 366 L 1888 376 L 1888 508 L 1878 518 L 42 518 L 32 508 L 32 376 Z" fill="#07111c" fill-opacity="0.76" stroke="#fbbf24" stroke-opacity="0.35" stroke-width="1.2"/>
+        <rect x="33" y="380" width="4" height="124" fill="#fbbf24"/>
+
+        <!-- 左侧分支铭牌 -->
+        <g transform="translate(52,390) scale(1.0714285714285714)"><rect x="4" y="8" width="20" height="16" rx="2" fill="#fbbf24" fill-opacity="0.22" stroke="#fbbf24" stroke-width="1.8"/>
+             <path d="M9 8 V5 H19 V8" fill="none" stroke="#fbbf24" stroke-width="1.8"/>
+             <path d="M10 16 H18 M14 12 V20" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round"/></g>
+        <text x="92" y="408" fill="#fbbf24" font-size="18" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前线后勤</text>
+        <text x="92" y="428" fill="#6e8eac" font-size="10.5" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">FRONT LOGISTICS</text>
+        <rect x="52" y="442" width="166" height="24" rx="4" fill="#0b1a2a" stroke="#fbbf24" stroke-opacity="0.65"/>
+        <text x="135" y="458" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">已推进 Lv.6 / 10</text>
+        <text x="52" y="488" fill="#90adc9" font-size="11" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">出征+100 · 胜场+20…</text>
+
+        <!-- 轨道主线（底线 + 已推进发光能源线 + 下一级待推进金虚线） -->
+        <line x1="278" y1="440" x2="1718" y2="440" stroke="#1c3045" stroke-width="4"/>
+        <line x1="278" y1="440" x2="1078" y2="440" stroke="#fbbf24" stroke-width="4.5" filter="url(#lineGlow)"/>
+        <line x1="1078" y1="440" x2="1238" y2="440" stroke="#fde047" stroke-width="3.5" stroke-dasharray="6 4" filter="url(#lineGlow)"/>
+        <g>
+          
+          <circle cx="278" cy="440" r="15" fill="#0d261d" stroke="#4ade80" stroke-width="1.6" />
+           <text x="278" y="444" text-anchor="middle" fill="#86efac" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">1</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="278" y="410" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">出征补给 +50</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="278" y="480" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <circle cx="438" cy="440" r="15" fill="#0d261d" stroke="#4ade80" stroke-width="1.6" />
+           <text x="438" y="444" text-anchor="middle" fill="#86efac" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">2</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="438" y="410" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">胜场补给 +10</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="438" y="480" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <polygon points="598,420 618,440 598,460 578,440" fill="#0d261d" stroke="#4ade80" stroke-width="2" />
+           <text x="598" y="444.5" text-anchor="middle" fill="#86efac" font-size="11" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">3</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="598" y="410" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">商店 +1 货位</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="598" y="480" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <circle cx="758" cy="440" r="15" fill="#0d261d" stroke="#4ade80" stroke-width="1.6" />
+           <text x="758" y="444" text-anchor="middle" fill="#86efac" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">4</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="758" y="410" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">出征补给 +50</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="758" y="480" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <polygon points="918,420 938,440 918,460 898,440" fill="#0d261d" stroke="#4ade80" stroke-width="2" />
+           <text x="918" y="444.5" text-anchor="middle" fill="#86efac" font-size="11" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">5</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="918" y="410" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">免费刷新 +1</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="918" y="480" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <circle cx="1078" cy="440" r="15" fill="#0d261d" stroke="#4ade80" stroke-width="1.6" />
+           <text x="1078" y="444" text-anchor="middle" fill="#86efac" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">6</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1078" y="410" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">胜场补给 +10</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1078" y="480" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          <circle cx="1238" cy="440" r="28" fill="none" stroke="#fde047" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <polygon points="1238,420 1258,440 1238,460 1218,440" fill="#2d220c" stroke="#fef08a" stroke-width="2.6" filter="url(#softGlow)"/>
+           <text x="1238" y="444.5" text-anchor="middle" fill="#fde047" font-size="11" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">7</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1238" y="410" text-anchor="middle" fill="#fef08a" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">首胜补给 +300</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1238" y="480" text-anchor="middle" fill="#fde047" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">700 核心</text>
+        </g>
+        <g>
+          
+          <circle cx="1398" cy="440" r="15" fill="#0a1420" stroke="#33485e" stroke-width="1.6" />
+           <text x="1398" y="444" text-anchor="middle" fill="#64748b" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">8</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1398" y="410" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">出征补给 +30</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1398" y="480" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">800 核心</text>
+        </g>
+        <g>
+          
+          <circle cx="1558" cy="440" r="15" fill="#0a1420" stroke="#33485e" stroke-width="1.6" />
+           <text x="1558" y="444" text-anchor="middle" fill="#64748b" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">9</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1558" y="410" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">首营地 +30</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1558" y="480" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">900 核心</text>
+        </g>
+        <g>
+          
+          <polygon points="1718,420 1738,440 1718,460 1698,440" fill="#0a1420" stroke="#33485e" stroke-width="2" />
+           <text x="1718" y="444.5" text-anchor="middle" fill="#7c92a8" font-size="11" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">10</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1718" y="410" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">首营刷新 +1</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1718" y="480" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">1000 核心</text>
+        </g></g>
+      <g id="route-track-intel">
+        <path d="M 42 538 L 1878 538 L 1888 548 L 1888 680 L 1878 690 L 42 690 L 32 680 L 32 548 Z" fill="#07111c" fill-opacity="0.76" stroke="#c084fc" stroke-opacity="0.35" stroke-width="1.2"/>
+        <rect x="33" y="552" width="4" height="124" fill="#c084fc"/>
+
+        <!-- 左侧分支铭牌 -->
+        <g transform="translate(52,562) scale(1.0714285714285714)"><ellipse cx="14" cy="14" rx="11" ry="7.5" fill="#c084fc" fill-opacity="0.16" stroke="#c084fc" stroke-width="1.8"/>
+             <circle cx="14" cy="14" r="4" fill="#c084fc" fill-opacity="0.5" stroke="#e9d5ff" stroke-width="1.5"/>
+             <circle cx="14" cy="14" r="1.6" fill="#ffffff"/></g>
+        <text x="92" y="580" fill="#c084fc" font-size="18" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">战场情报</text>
+        <text x="92" y="600" fill="#6e8eac" font-size="10.5" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">BATTLEFIELD INTEL</text>
+        <rect x="52" y="614" width="166" height="24" rx="4" fill="#0b1a2a" stroke="#c084fc" stroke-opacity="0.65"/>
+        <text x="135" y="630" text-anchor="middle" fill="#c084fc" font-size="12" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">已推进 Lv.5 / 10</text>
+        <text x="52" y="660" fill="#90adc9" font-size="11" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">两批敌军预览 · 首批数量/…</text>
+
+        <!-- 轨道主线（底线 + 已推进发光能源线 + 下一级待推进金虚线） -->
+        <line x1="278" y1="612" x2="1718" y2="612" stroke="#1c3045" stroke-width="4"/>
+        <line x1="278" y1="612" x2="918" y2="612" stroke="#c084fc" stroke-width="4.5" filter="url(#lineGlow)"/>
+        <line x1="918" y1="612" x2="1078" y2="612" stroke="#fde047" stroke-width="3.5" stroke-dasharray="6 4" filter="url(#lineGlow)"/>
+        <g>
+          
+          <polygon points="278,592 298,612 278,632 258,612" fill="#0d261d" stroke="#4ade80" stroke-width="2" />
+           <text x="278" y="616.5" text-anchor="middle" fill="#86efac" font-size="11" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">1</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="278" y="582" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">预览任务敌军</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="278" y="652" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <polygon points="438,592 458,612 438,632 418,612" fill="#0d261d" stroke="#4ade80" stroke-width="2" />
+           <text x="438" y="616.5" text-anchor="middle" fill="#86efac" font-size="11" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">2</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="438" y="582" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">视野+1%·雨棚</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="438" y="652" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <circle cx="598" cy="612" r="15" fill="#0d261d" stroke="#4ade80" stroke-width="1.6" />
+           <text x="598" y="616" text-anchor="middle" fill="#86efac" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">3</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="598" y="582" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">首批敌军数量</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="598" y="652" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <circle cx="758" cy="612" r="15" fill="#0d261d" stroke="#4ade80" stroke-width="1.6" />
+           <text x="758" y="616" text-anchor="middle" fill="#86efac" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">4</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="758" y="582" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">首批抵达时间</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="758" y="652" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <polygon points="918,592 938,612 918,632 898,612" fill="#0d261d" stroke="#4ade80" stroke-width="2" />
+           <text x="918" y="616.5" text-anchor="middle" fill="#86efac" font-size="11" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">5</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="918" y="582" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">预览二批敌军</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="918" y="652" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <circle cx="1078" cy="612" r="15" fill="#231b0d" stroke="#fbbf24" stroke-width="2.2" filter="url(#softGlow)"/>
+           <text x="1078" y="616" text-anchor="middle" fill="#fde047" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">6</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1078" y="582" text-anchor="middle" fill="#fef08a" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">视野再 +1%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1078" y="652" text-anchor="middle" fill="#fde047" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">600 核心</text>
+        </g>
+        <g>
+          
+          <circle cx="1238" cy="612" r="15" fill="#0a1420" stroke="#33485e" stroke-width="1.6" />
+           <text x="1238" y="616" text-anchor="middle" fill="#64748b" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">7</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1238" y="582" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">二批敌军数量</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1238" y="652" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">700 核心</text>
+        </g>
+        <g>
+          
+          <circle cx="1398" cy="612" r="15" fill="#0a1420" stroke="#33485e" stroke-width="1.6" />
+           <text x="1398" y="616" text-anchor="middle" fill="#64748b" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">8</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1398" y="582" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">二批抵达时间</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1398" y="652" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">800 核心</text>
+        </g>
+        <g>
+          
+          <polygon points="1558,592 1578,612 1558,632 1538,612" fill="#0a1420" stroke="#33485e" stroke-width="2" />
+           <text x="1558" y="616.5" text-anchor="middle" fill="#7c92a8" font-size="11" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">9</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1558" y="582" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">标记精英战术</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1558" y="652" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">900 核心</text>
+        </g>
+        <g>
+          
+          <polygon points="1718,592 1738,612 1718,632 1698,612" fill="#0a1420" stroke="#33485e" stroke-width="2" />
+           <text x="1718" y="616.5" text-anchor="middle" fill="#7c92a8" font-size="11" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">10</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1718" y="582" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">两批并列比较</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1718" y="652" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">1000 核心</text>
+        </g></g>
+      <g id="route-track-factory">
+        <path d="M 42 710 L 1878 710 L 1888 720 L 1888 852 L 1878 862 L 42 862 L 32 852 L 32 720 Z" fill="#07111c" fill-opacity="0.76" stroke="#fb923c" stroke-opacity="0.35" stroke-width="1.2"/>
+        <rect x="33" y="724" width="4" height="124" fill="#fb923c"/>
+
+        <!-- 左侧分支铭牌 -->
+        <g transform="translate(52,734) scale(1.0714285714285714)"><path d="M4 23 V12 L11 16 V11 L18 15 V6 H24 V23 Z" fill="#fb923c" fill-opacity="0.26" stroke="#fb923c" stroke-width="1.8" stroke-linejoin="round"/>
+             <rect x="7" y="18" width="4" height="5" fill="#fed7aa" fill-opacity="0.6"/>
+             <rect x="14" y="18" width="4" height="5" fill="#fed7aa" fill-opacity="0.6"/></g>
+        <text x="92" y="752" fill="#fb923c" font-size="18" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">野战生产</text>
+        <text x="92" y="772" fill="#6e8eac" font-size="10.5" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">FIELD FACTORY</text>
+        <rect x="52" y="786" width="166" height="24" rx="4" fill="#0b1a2a" stroke="#fb923c" stroke-opacity="0.65"/>
+        <text x="135" y="802" text-anchor="middle" fill="#fb923c" font-size="12" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">已推进 Lv.4 / 10</text>
+        <text x="52" y="832" fill="#90adc9" font-size="11" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">载具产时-2% · 步兵费用…</text>
+
+        <!-- 轨道主线（底线 + 已推进发光能源线 + 下一级待推进金虚线） -->
+        <line x1="278" y1="784" x2="1718" y2="784" stroke="#1c3045" stroke-width="4"/>
+        <line x1="278" y1="784" x2="758" y2="784" stroke="#fb923c" stroke-width="4.5" filter="url(#lineGlow)"/>
+        <line x1="758" y1="784" x2="918" y2="784" stroke="#fde047" stroke-width="3.5" stroke-dasharray="6 4" filter="url(#lineGlow)"/>
+        <g>
+          
+          <circle cx="278" cy="784" r="15" fill="#0d261d" stroke="#4ade80" stroke-width="1.6" />
+           <text x="278" y="788" text-anchor="middle" fill="#86efac" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">1</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="278" y="754" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">载具产时 -1%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="278" y="824" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <circle cx="438" cy="784" r="15" fill="#0d261d" stroke="#4ade80" stroke-width="1.6" />
+           <text x="438" y="788" text-anchor="middle" fill="#86efac" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">2</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="438" y="754" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">步兵费用 -1%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="438" y="824" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <polygon points="598,764 618,784 598,804 578,784" fill="#0d261d" stroke="#4ade80" stroke-width="2" />
+           <text x="598" y="788.5" text-anchor="middle" fill="#86efac" font-size="11" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">3</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="598" y="754" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">首载具 -20%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="598" y="824" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <circle cx="758" cy="784" r="15" fill="#0d261d" stroke="#4ade80" stroke-width="1.6" />
+           <text x="758" y="788" text-anchor="middle" fill="#86efac" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">4</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="758" y="754" text-anchor="middle" fill="#e2f7eb" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">载具再快 1%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="758" y="824" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+        </g>
+        <g>
+          
+          <polygon points="918,764 938,784 918,804 898,784" fill="#231b0d" stroke="#fbbf24" stroke-width="2" filter="url(#softGlow)"/>
+           <text x="918" y="788.5" text-anchor="middle" fill="#fde047" font-size="11" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">5</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="918" y="754" text-anchor="middle" fill="#fef08a" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">首步兵 -20%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="918" y="824" text-anchor="middle" fill="#fde047" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">500 核心</text>
+        </g>
+        <g>
+          
+          <circle cx="1078" cy="784" r="15" fill="#0a1420" stroke="#33485e" stroke-width="1.6" />
+           <text x="1078" y="788" text-anchor="middle" fill="#64748b" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">6</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1078" y="754" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">步兵产时 -1%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1078" y="824" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">600 核心</text>
+        </g>
+        <g>
+          
+          <polygon points="1238,764 1258,784 1238,804 1218,784" fill="#0a1420" stroke="#33485e" stroke-width="2" />
+           <text x="1238" y="788.5" text-anchor="middle" fill="#7c92a8" font-size="11" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">7</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1238" y="754" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">首飞机 -15%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1238" y="824" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">700 核心</text>
+        </g>
+        <g>
+          
+          <circle cx="1398" cy="784" r="15" fill="#0a1420" stroke="#33485e" stroke-width="1.6" />
+           <text x="1398" y="788" text-anchor="middle" fill="#64748b" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">8</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1398" y="754" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">舰船产时 -1%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1398" y="824" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">800 核心</text>
+        </g>
+        <g>
+          
+          <circle cx="1558" cy="784" r="15" fill="#0a1420" stroke="#33485e" stroke-width="1.6" />
+           <text x="1558" y="788" text-anchor="middle" fill="#64748b" font-size="11" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">9</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1558" y="754" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="500" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">飞机产时 -1%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1558" y="824" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">900 核心</text>
+        </g>
+        <g>
+          
+          <polygon points="1718,764 1738,784 1718,804 1698,784" fill="#0a1420" stroke="#33485e" stroke-width="2" />
+           <text x="1718" y="788.5" text-anchor="middle" fill="#7c92a8" font-size="11" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">10</text>
+          <!-- 节点上方文字：短名 -->
+          <text x="1718" y="754" text-anchor="middle" fill="#7b92a8" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">首舰船 -15%</text>
+          <!-- 节点下方文字：状态/价格 -->
+          <text x="1718" y="824" text-anchor="middle" fill="#52667a" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">1000 核心</text>
+        </g></g>
+
+  <!-- 底部悬浮全息操作与出征战备浮坞 -->
+  <g id="exp-floating-dock" transform="translate(32, 886)">
+    <path d="M 12 0 L 1844 0 L 1856 12 L 1856 150 L 1844 162 L 12 162 L 0 150 L 0 12 Z" fill="#081320" fill-opacity="0.97" stroke="#fde047" stroke-width="2"/>
+    <rect x="28" y="0" width="280" height="3" fill="#fde047"/>
+
+    <!-- 左区：选中前沿节点详情与立即研究 -->
+    <path d="M 36 26 L 116 26 L 128 38 L 128 122 L 116 134 L 36 134 L 24 122 L 24 38 Z" fill="#211a0c" stroke="#fbbf24" stroke-width="2"/>
+    <g transform="translate(48,42) scale(2)"><rect x="4" y="8" width="20" height="16" rx="2" fill="#fbbf24" fill-opacity="0.22" stroke="#fbbf24" stroke-width="1.8"/>
+             <path d="M9 8 V5 H19 V8" fill="none" stroke="#fbbf24" stroke-width="1.8"/>
+             <path d="M10 16 H18 M14 12 V20" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round"/></g>
+    <text x="76" y="120" text-anchor="middle" fill="#fde047" font-size="11.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">SUPPLY L7</text>
+
+    <text x="148" y="48" fill="#ffffff" font-size="23" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">本轮首胜额外获得 300 补给</text>
+    <rect x="466" y="26" width="120" height="26" rx="4" fill="#2e220c" stroke="#fbbf24"/>
+    <text x="526" y="44" text-anchor="middle" fill="#fde047" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">★ 核心质变节点</text>
+    <text x="148" y="82" fill="#dbeafe" font-size="14" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">每轮远征首场战斗获胜立即额外奖励 +300 补给，大幅提前营地首轮扩军与核心遗物成型时机。</text>
+    <text x="148" y="114" fill="#86efac" font-size="12.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前置要求：✓ 前线后勤 Lv.6（已研究） · 研究后即刻保存，下次出征自动生效</text>
+
+    <!-- 中区：研究按钮 -->
+    <line x1="886" y1="22" x2="886" y2="140" stroke="#223e5c"/>
+    <text x="910" y="48" fill="#9fb7ce" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">研究消耗</text>
+    <g transform="translate(910,62) scale(1.2)">
+    <polygon points="10,1 18.5,6 18.5,14 10,19 1.5,14 1.5,6" fill="#2c220c" stroke="#fbbf24" stroke-width="1.6"/>
+    <polygon points="10,4 15.5,7.2 15.5,12.8 10,16 4.5,12.8 4.5,7.2" fill="#f59e0b" fill-opacity="0.35" stroke="#fde68a" stroke-width="1"/>
+    <polygon points="10,6.5 13,10 10,13.5 7,10" fill="#fef08a"/>
+  </g>
+    <text x="942" y="83" fill="#fde047" font-size="26" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">700</text>
+    <text x="998" y="81" fill="#d4b464" font-size="13" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">核心</text>
+    <text x="910" y="118" fill="#4ade80" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">余额 1,280 · 充足</text>
+
+    <path d="M 1070 40 L 1266 40 L 1274 48 L 1274 114 L 1266 122 L 1070 122 L 1062 114 L 1062 48 Z" fill="url(#btnGold)" stroke="#fef08a" stroke-width="2" filter="url(#softGlow)"/>
+    <text x="1168" y="76" text-anchor="middle" fill="#fffbeb" font-size="18" font-weight="900" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">立即研究 Lv.7</text>
+    <text x="1168" y="102" text-anchor="middle" fill="#fef3c7" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">永久保存 · 下次出征生效</text>
+
+    <!-- 右区：下次出征战备总览微芯片 -->
+    <line x1="1302" y1="22" x2="1302" y2="140" stroke="#223e5c"/>
+    <text x="1326" y="42" fill="#7dd3fc" font-size="13" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">下次出征累计已生效（22 / 42）</text>
+    <rect x="1326" y="56" width="162" height="36" rx="5" fill="#0c1b2b" stroke="#223e5c"/>
+              <text x="1336" y="79" fill="#9fb7ce" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">初始补给</text>
+              <text x="1478" y="79" text-anchor="end" fill="#fbbf24" font-size="12" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">+100</text><rect x="1498" y="56" width="162" height="36" rx="5" fill="#0c1b2b" stroke="#223e5c"/>
+              <text x="1508" y="79" fill="#9fb7ce" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">胜场补给</text>
+              <text x="1650" y="79" text-anchor="end" fill="#fbbf24" font-size="12" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">+20</text><rect x="1670" y="56" width="162" height="36" rx="5" fill="#0c1b2b" stroke="#223e5c"/>
+              <text x="1680" y="79" fill="#9fb7ce" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">商店/刷新</text>
+              <text x="1822" y="79" text-anchor="end" fill="#4ade80" font-size="12" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">+1格/+1次</text><rect x="1326" y="100" width="162" height="36" rx="5" fill="#0c1b2b" stroke="#223e5c"/>
+              <text x="1336" y="123" fill="#9fb7ce" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">增援等待</text>
+              <text x="1478" y="123" text-anchor="end" fill="#38bdf8" font-size="12" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">3批 -10%</text><rect x="1498" y="100" width="162" height="36" rx="5" fill="#0c1b2b" stroke="#223e5c"/>
+              <text x="1508" y="123" fill="#9fb7ce" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">敌军情报</text>
+              <text x="1650" y="123" text-anchor="end" fill="#c084fc" font-size="12" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">两批预览</text><rect x="1670" y="100" width="162" height="36" rx="5" fill="#0c1b2b" stroke="#223e5c"/>
+              <text x="1680" y="123" fill="#9fb7ce" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">首辆载具</text>
+              <text x="1822" y="123" text-anchor="end" fill="#fb923c" font-size="12" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">-20%产时</text>
+  </g>
+</svg>

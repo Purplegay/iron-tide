@@ -2,24 +2,35 @@ class_name SupportSystems
 extends RefCounted
 ## Independent continuous-map adapter; raw fields exported from local YR.
 static var _rules: Dictionary = {}
+static var _gap_radius_cache: Dictionary = {}
+static var _spysat_cache: Dictionary = {}
+const SHARED_CHARGE_TYPES := {"AmerParaDrop": true, "ParaDrop": true, "ForceShield": true, "SpyPlane": true, "PsychicReveal": true}
 
 static func shared_charge(source) -> bool:
-	return source.sw_type() in ["AmerParaDrop","ParaDrop","ForceShield","SpyPlane","PsychicReveal"]
+	return SHARED_CHARGE_TYPES.has(source.sw_type())
 
 static func charge_controller(source, exclude_self := false):
-	if not shared_charge(source): return source
+	var sw: String = source.sw_type()
+	if not SHARED_CHARGE_TYPES.has(sw): return source
+	var src_battle = source.battle
+	var src_side: String = source.side
 	var fallback = null
-	for other in source.get_tree().get_nodes_in_group("charge_sites_" + source.sw_type()):
+	for other in source.get_tree().get_nodes_in_group("charge_sites_" + sw):
 		if exclude_self and other == source: continue
-		if not source.battle.actor_alive(other) or other.battle != source.battle or other.side != source.side or other.under_construction: continue
+		if not is_instance_valid(other) or other._dead or other.hp <= 0.0 or other.is_queued_for_deletion(): continue
+		if other.battle != src_battle or other.side != src_side or other.under_construction: continue
 		if other.is_operational(): return other
 		if fallback == null: fallback = other
 	return fallback
 
 static func sync_charge(source) -> void:
-	if not shared_charge(source): return
-	for other in source.get_tree().get_nodes_in_group("charge_sites_" + source.sw_type()):
-		if other == source or not source.battle.actor_alive(other) or other.battle != source.battle or other.side != source.side: continue
+	var sw: String = source.sw_type()
+	if not SHARED_CHARGE_TYPES.has(sw): return
+	var src_battle = source.battle
+	var src_side: String = source.side
+	for other in source.get_tree().get_nodes_in_group("charge_sites_" + sw):
+		if other == source or not is_instance_valid(other) or other._dead or other.hp <= 0.0 or other.is_queued_for_deletion(): continue
+		if other.battle != src_battle or other.side != src_side: continue
 		other._sw_charge = source._sw_charge
 		other._sw_was_ready = source._sw_was_ready
 
@@ -37,32 +48,68 @@ static func general(key: String, fallback: float) -> float:
 	var value := str(rules().general.get(key, fallback))
 	return float(value.trim_suffix("%")) / (100.0 if value.ends_with("%") else 1.0)
 
+static func _gap_radius_for_id(bid: String) -> float:
+	var cached = _gap_radius_cache.get(bid)
+	if cached != null: return cached
+	var raw: Dictionary = rules().buildings.get(bid, {})
+	var r := float(raw.get("gapradiusincells", 0.0)) * 55.0 if GameData._ra2_flag(raw.get("gapgenerator")) else 0.0
+	_gap_radius_cache[bid] = r
+	return r
+
+static func _spysat_for_id(bid: String) -> bool:
+	var cached = _spysat_cache.get(bid)
+	if cached != null: return cached
+	var ok := GameData._ra2_flag(rules().buildings.get(bid, {}).get("spysat"))
+	_spysat_cache[bid] = ok
+	return ok
+
+static func is_intel_building_id(bid: String) -> bool:
+	return _spysat_for_id(bid) or _gap_radius_for_id(bid) > 0.0
+
 static func gap_radius(building) -> float:
-	var raw: Dictionary = rules().buildings.get(building.building_id, {})
-	return float(raw.get("gapradiusincells", 0.0)) * 55.0 if GameData._ra2_flag(raw.get("gapgenerator")) else 0.0
+	return _gap_radius_for_id(building.building_id)
 
 static func satellite(building) -> bool:
-	if building.building_id == "GASPYSAT" and is_instance_valid(building.battle) and building.battle.mission.get("id") == "yr_allied_first": return false
-	return GameData._ra2_flag(rules().buildings.get(building.building_id, {}).get("spysat"))
+	var bid: String = building.building_id
+	if bid == "GASPYSAT" and is_instance_valid(building.battle) and building.battle.mission.get("id") == "yr_allied_first": return false
+	return _spysat_for_id(bid)
 
 static func apply_intelligence(fog) -> void:
-	for b in fog.battle.buildings:
-		if not is_instance_valid(b) or not satellite(b) or not b.is_operational(): continue
+	var list: Array = fog.battle._intel_buildings_list() if fog.battle is Battle else fog.battle.buildings
+	if list.is_empty(): return
+	for cand in list:
+		if not is_instance_valid(cand): continue
+		var b: Building = cand
+		if not satellite(b) or not b.is_operational(): continue
 		fog.visible_cells[b.side].fill(1)
 		fog.explored_cells[b.side].fill(1)
 	# Gap denies satellite intelligence. Real nearby scouts reveal again below.
-	for b in fog.battle.buildings:
-		if not is_instance_valid(b): continue
-		var radius := gap_radius(b)
+	var cell_px: float = fog.CELL
+	var fw: int = fog.width
+	for cand in list:
+		if not is_instance_valid(cand): continue
+		var b: Building = cand
+		var radius := _gap_radius_for_id(b.building_id)
 		if radius <= 0.0 or not b.is_operational(): continue
 		var observer := "enemy" if b.side == "ally" else "ally"
-		var low := Vector2i((b.position - Vector2.ONE * radius) / fog.CELL).max(Vector2i.ZERO)
-		var high := Vector2i((b.position + Vector2.ONE * radius) / fog.CELL).min(Vector2i.ONE * (fog.width - 1))
-		for y in range(low.y, high.y + 1):
-			for x in range(low.x, high.x + 1):
-				if (Vector2(x + 0.5, y + 0.5) * fog.CELL).distance_to(b.position) <= radius:
-					fog.visible_cells[observer][y * fog.width + x] = 0
-					fog.explored_cells[observer][y * fog.width + x] = 0
+		var bp: Vector2 = b.position
+		var low_x := maxi(0, int((bp.x - radius) / cell_px))
+		var low_y := maxi(0, int((bp.y - radius) / cell_px))
+		var high_x := mini(fw - 1, int((bp.x + radius) / cell_px))
+		var high_y := mini(fw - 1, int((bp.y + radius) / cell_px))
+		var vis: PackedByteArray = fog.visible_cells[observer]
+		var exp: PackedByteArray = fog.explored_cells[observer]
+		var r_sq := radius * radius
+		for y in range(low_y, high_y + 1):
+			var dy := (float(y) + 0.5) * cell_px - bp.y
+			var dy_sq := dy * dy
+			var row_off := y * fw
+			for x in range(low_x, high_x + 1):
+				var dx := (float(x) + 0.5) * cell_px - bp.x
+				if dx * dx + dy_sq <= r_sq:
+					var idx := row_off + x
+					vis[idx] = 0
+					exp[idx] = 0
 
 static func chrono_units(world, point: Vector2, side: String) -> Array:
 	return preload("res://scripts/world/chronoshift.gd").actors(world, point, side)

@@ -5,6 +5,20 @@ const BLOCK_WAIT := 12.0
 const SALE_COOLDOWN := 30.0
 const CACHE := &"ai_access_lanes"
 const Routes=preload("res://scripts/world/ai_base_routes.gd")
+static var _unsellable_cache: Dictionary = {}
+
+static func _is_unsellable(bid: String) -> bool:
+	var cached = _unsellable_cache.get(bid)
+	if cached != null:
+		return bool(cached)
+	var src = GameData.ra2_source_buildings.get(bid)
+	var flag := false
+	if src is Dictionary:
+		var extra = (src as Dictionary).get("extra")
+		if extra is Dictionary:
+			flag = GameData._ra2_flag((extra as Dictionary).get("Unsellable", false))
+	_unsellable_cache[bid] = flag
+	return flag
 
 static func lanes(world, owner: String) -> Array:
 	var cache: Dictionary = world.get_meta(CACHE,{})
@@ -13,9 +27,10 @@ static func lanes(world, owner: String) -> Array:
 		world.set_meta(CACHE,cache)
 	if cache.owners.has(owner): return cache.owners[owner]
 	var result: Array=[]
-	for line in world.buildings:
-		if not world.actor_alive(line) or line.side!=owner: continue
-		if line.building_id not in ["GAWEAP","NAWEAP","GAPILE","NAHAND","GAREFN","NAREFN"]: continue
+	var side_bldgs: Array = world._buildings_for_side(owner) if world is Battle else world.buildings
+	for line in side_bldgs:
+		if not is_instance_valid(line) or line._dead or line.hp <= 0.0 or line.is_queued_for_deletion() or line.side != owner: continue
+		if line.building_id not in ["GAWEAP","NAWEAP","YAWEAP","GAPILE","NAHAND","YABRCK","GAREFN","NAREFN","YAREFN"]: continue
 		var product: String = "CMIN" if line.is_refinery() else ("BFRT" if line.building_id.ends_with("WEAP") else "GGI")
 		var radius: float = maxf(16.0,float(GameData.get_unit(product).radius))
 		var direction := ProductionExit.direction(line)
@@ -55,8 +70,11 @@ static func inspect(ai, lane: Dictionary, now: float) -> void:
 	if not world.actor_alive(line) or line.side!=ai.house_id or line.under_construction: return
 	var nearby:=false
 	var moved:=0
-	for unit in world.units:
-		if not world.actor_alive(unit) or unit.side!=ai.house_id or unit.is_air or unit.is_naval or unit.embarked_in!=null: continue
+	var side_units: Array = world._units_for_side(ai.house_id) if world is Battle else world.units
+	for entry in side_units:
+		if not is_instance_valid(entry): continue
+		var unit: Unit = entry
+		if unit._dead or unit.hp <= 0.0 or unit.is_queued_for_deletion() or unit.side!=ai.house_id or unit.is_air or unit.is_naval or unit.embarked_in!=null: continue
 		if not lane.rect.grow(60.0).has_point(unit.position): continue
 		nearby=true
 		if moved>=2 or unit.is_harvester or unit.repairing or unit.special.has("action") or AlliedAbilities.frozen(unit) or world.actor_alive(unit.attack_target): continue
@@ -96,7 +114,8 @@ static func inspect(ai, lane: Dictionary, now: float) -> void:
 		var route:PackedVector2Array=nav.find_path(lane.start,lane.end,false,800)
 		if route.size()>1 and route[-1].distance_to(lane.end)<20.0: return
 	var candidate=null
-	for building in world.buildings:
+	var side_bldgs: Array = world._buildings_for_side(ai.house_id) if world is Battle else world.buildings
+	for building in side_bldgs:
 		if building==line or not sellable(ai,building): continue
 		if not lane.rect.intersects(Placement.aabb(building.footprint_poly(),building.position),true): continue
 		# Removing exactly this building must open the full lane, terrain included.
@@ -119,19 +138,24 @@ static func sell_building(ai, candidate, now: float) -> void:
 	ai.ai_state.access_sales=int(ai.ai_state.get("access_sales",0))+1
 
 static func sellable(ai, building) -> bool:
-	if not ai.battle.actor_alive(building) or building.side!=ai.house_id or building.under_construction: return false
-	if building.is_hq or building.is_refinery() or building.building_id=="CAOILD" or building.data.get("tags",[]).has("civilian"): return false
-	var raw:Dictionary=GameData.ra2_source_buildings.get(building.building_id,{}).get("extra",{})
-	if GameData._ra2_flag(raw.get("Unsellable",false)): return false
-	if WallArt.is_wall(building.data): return true
+	if not is_instance_valid(building): return false
+	var owner: String = ai.house_id
+	if building._dead or building.hp <= 0.0 or building.side != owner or building.under_construction or building.is_queued_for_deletion(): return false
+	var bid: String = building.building_id
+	if building.is_hq or building.is_refinery() or bid == "CAOILD": return false
+	var bdata: Dictionary = building.data
+	if bdata.has("tags") and (bdata["tags"] as Array).has("civilian"): return false
+	if _is_unsellable(bid): return false
+	if building.is_wall_type: return true
 	# Preserve the last production/tech building and every power generator.
-	if building.power>0: return false
-	var copies:=0
-	for other in ai.battle.buildings:
-		if not is_instance_valid(other) or other.side!=ai.house_id or other.building_id!=building.building_id or other.under_construction: continue
-		if ai.battle.actor_alive(other):
-			copies+=1
-			if copies>1: return true
+	if building.power > 0: return false
+	var copies := 0
+	var world = ai.battle
+	var side_bldgs: Array = world._buildings_for_side(owner) if world is Battle else world.buildings
+	for other in side_bldgs:
+		if not is_instance_valid(other) or other._dead or other.hp <= 0.0 or other.side != owner or other.building_id != bid or other.under_construction or other.is_queued_for_deletion(): continue
+		copies += 1
+		if copies > 1: return true
 	return false
 
 static func clear_without(world, lane: Dictionary, omitted) -> bool:

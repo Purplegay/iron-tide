@@ -25,6 +25,7 @@ var shown: Dictionary = {}
 var _nodes: Dictionary = {}
 var _hit_images: Dictionary = {}
 var _view := Vector2.INF
+var _observe_meta: Dictionary = {}
 
 static func engineer_cursor_for(building: Building) -> String:
 	if building.under_construction or building.special.get("expedition_protected", false): return ""
@@ -39,23 +40,44 @@ static func engineer_cursor_for(building: Building) -> String:
 
 func observe(building: Building) -> void:
 	var point := building.global_position
+	var pose: Array = building.fog_pose()
+	var bid := building.get_instance_id()
+	var mat := building.material
+	var bside: String = building.side
+	var bcol: Color = building._col
+	var brad: float = building.radius
+	var bdepth: int = building.z_index
+	var ecursor := engineer_cursor_for(building)
+	var meta = _observe_meta.get(point)
+	if meta != null and records.has(point) and meta[0] == bid and is_same(meta[1], mat) \
+		and meta[2] == bside and meta[3] == bcol and meta[4] == brad and meta[5] == bdepth and meta[11] == ecursor:
+		if is_same(meta[10], pose):
+			return
+		meta[10] = pose
+		records[point] = {"pose": pose, "radius": brad, "color": bcol,
+			"radar": meta[9], "paint": meta[6], "skin": meta[7], "hollywood": meta[8], "depth": bdepth,
+			"engineer_cursor": ecursor, "footprint": meta[12]}
+		return
 	var paint := 0
 	var skin := 0
 	var hollywood := false
-	var shader := building.material as ShaderMaterial
+	var shader := mat as ShaderMaterial
 	if shader != null:
 		paint = int(shader.get_shader_parameter("paint_mode"))
 		skin = int(shader.get_shader_parameter("unit_skin"))
 		hollywood = bool(shader.get_shader_parameter("hollywood_paint"))
-	var radar := Color(0.65, 0.65, 0.6) if building.side == "neutral" else Color(1.0, 0.45, 0.4)
-	if (not BattleRequest.skirmish and BattleRequest.mission_id == "yr_time_shift") or HouseColor.allied_first() or HouseColor.head_games() or HouseColor.hollywood_enemy(building.side):
-		radar = building._col
-	records[point] = {"pose": building.fog_pose(), "radius": building.radius, "color": building._col,
-		"radar": radar, "paint": paint, "skin": skin, "hollywood": hollywood, "depth": building.z_index,
-		"engineer_cursor": engineer_cursor_for(building), "footprint": building.footprint_poly()}
+	var radar := Color(0.65, 0.65, 0.6) if bside == "neutral" else Color(1.0, 0.45, 0.4)
+	if (not BattleRequest.skirmish and BattleRequest.mission_id == "yr_time_shift") or HouseColor.allied_first() or HouseColor.head_games() or HouseColor.allied_finale() or HouseColor.deja_vu() or HouseColor.hollywood_enemy(bside):
+		radar = bcol
+	var footprint: PackedVector2Array = building.footprint_poly()
+	records[point] = {"pose": pose, "radius": brad, "color": bcol,
+		"radar": radar, "paint": paint, "skin": skin, "hollywood": hollywood, "depth": bdepth,
+		"engineer_cursor": ecursor, "footprint": footprint}
+	_observe_meta[point] = [bid, mat, bside, bcol, brad, bdepth, paint, skin, hollywood, radar, pose, ecursor, footprint]
 
 func forget(point: Vector2) -> void:
 	records.erase(point)
+	_observe_meta.erase(point)
 	_hide(point)
 
 func _hide(point: Vector2) -> void:
@@ -67,6 +89,7 @@ func _hide(point: Vector2) -> void:
 
 func restore(data: Dictionary) -> void:
 	for point: Vector2 in _nodes.keys(): _hide(point)
+	_observe_meta.clear()
 	records = data.duplicate(true)
 
 func publish(fog, observed: Dictionary) -> void:

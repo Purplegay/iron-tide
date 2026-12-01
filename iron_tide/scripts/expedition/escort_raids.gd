@@ -29,7 +29,7 @@ static func tick(tasks, delta:float) -> void:
 	var pending:Dictionary=s.get("escort_pending",{})
 	if not pending.is_empty():
 		if float(s.elapsed)<float(pending.due):return
-		var roster:=Campaign.wave_units(s.stage,Rules.context().get("elite",false),"",true)
+		var roster:=Campaign.wave_units(s.stage,Rules.context().get("elite",false),"",true,int(s.get("escort_raids",0))+1,false)
 		for index in roster.size():
 			var desired:Vector2=pending.position+Vector2.RIGHT.rotated(TAU*index/roster.size())*65.0
 			var at:Vector2=tasks.ground(desired)
@@ -37,6 +37,8 @@ static func tick(tasks, delta:float) -> void:
 			var unit=world.spawn_unit(roster[index],"enemy",at)
 			if unit==null:continue
 			unit.special.expedition_escort_raider=true
+			unit.special.expedition_reinforcement_paint=true
+			unit.refresh_house_color()
 			preload("res://scripts/world/chrono_miner_fx.gd").spawn(world,at,"WARPOUT")
 			unit.order_move(truck.position,true)
 		s.escort_raids=int(s.get("escort_raids",0))+1

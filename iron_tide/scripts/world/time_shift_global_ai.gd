@@ -90,6 +90,7 @@ static func produced(world,u,producer) -> void:
 		var house:String=group.get("house","YuriCountry")
 		if u.side!="enemy" or producer.side!="enemy" or native_house(producer)!=house or group.wanted.is_empty() or group.wanted[0]!=u.unit_id:return
 		u.special.time_shift_native_house=house
+		u.refresh_house_color()
 		u.order_guard()
 		u.special.shift_global_job=group.id
 		group.units.append(u)

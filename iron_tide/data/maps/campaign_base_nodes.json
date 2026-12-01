@@ -1488,5 +1488,787 @@
         }
       ]
     }
+  },
+  "yr_deja_vu": {
+    "sha256": "139a7f17a17cefc20d12c21e9221d94ff6e1e8894ac09ab716fc9f6975d5a665",
+    "credits": {
+      "BadGuy1 House": 40000,
+      "BadGuy2 House": 40000,
+      "BadGuy3 House": 40000,
+      "German1 House": 5000,
+      "German2 House": 5000,
+      "German3 House": 5000,
+      "Einstein House": 10000
+    },
+    "nodes": {
+      "BadGuy1 House": [
+        {
+          "id": "GACNST",
+          "uv": [
+            74.5,
+            102.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            77.5,
+            96.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            77.5,
+            109.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILE",
+          "uv": [
+            72.5,
+            108.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWEAP",
+          "uv": [
+            71.5,
+            96.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAAIRC",
+          "uv": [
+            67.5,
+            96.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILL",
+          "uv": [
+            64.5,
+            105.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILL",
+          "uv": [
+            64.5,
+            101.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILL",
+          "uv": [
+            79.5,
+            106.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILL",
+          "uv": [
+            79.5,
+            100.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            75.5,
+            109.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            75.5,
+            96.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "ATESLA",
+          "uv": [
+            77.5,
+            106.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "ATESLA",
+          "uv": [
+            77.5,
+            100.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "ATESLA",
+          "uv": [
+            75.5,
+            103.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAREFN",
+          "uv": [
+            68.5,
+            105.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            77.5,
+            98.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            77.5,
+            107.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILL",
+          "uv": [
+            75.5,
+            113.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILL",
+          "uv": [
+            76.5,
+            93.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "ATESLA",
+          "uv": [
+            75.5,
+            112.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "ATESLA",
+          "uv": [
+            76.5,
+            94.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GATECH",
+          "uv": [
+            67.5,
+            99.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "NASAM",
+          "uv": [
+            68.5,
+            96.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "NASAM",
+          "uv": [
+            68.5,
+            110.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            73.5,
+            96.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            73.5,
+            98.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GASPYSAT",
+          "uv": [
+            28.5,
+            89.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAOREP",
+          "uv": [
+            31.5,
+            82.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            72.5,
+            112.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            74.5,
+            93.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            72.5,
+            93.5
+          ],
+          "inside": true
+        }
+      ],
+      "BadGuy2 House": [
+        {
+          "id": "GAPOWR",
+          "uv": [
+            15.5,
+            95.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            13.5,
+            102.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAREFN",
+          "uv": [
+            16.5,
+            89.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILL",
+          "uv": [
+            19.5,
+            104.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILL",
+          "uv": [
+            14.5,
+            106.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILL",
+          "uv": [
+            9.5,
+            104.5
+          ],
+          "inside": false
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            17.5,
+            85.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILE",
+          "uv": [
+            18.5,
+            93.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "AMRADR",
+          "uv": [
+            18.5,
+            81.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAREFN",
+          "uv": [
+            27.5,
+            79.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            13.5,
+            96.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "NASAM",
+          "uv": [
+            25.5,
+            97.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "NASAM",
+          "uv": [
+            19.5,
+            103.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            21.5,
+            103.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            21.5,
+            104.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            20.5,
+            103.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            16.5,
+            103.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            16.5,
+            104.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            16.5,
+            105.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            15.5,
+            105.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            14.5,
+            105.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            13.5,
+            105.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            12.5,
+            105.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            11.5,
+            105.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            10.5,
+            105.5
+          ],
+          "inside": false
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            9.5,
+            105.5
+          ],
+          "inside": false
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            9.5,
+            106.5
+          ],
+          "inside": false
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            8.5,
+            106.5
+          ],
+          "inside": false
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            7.5,
+            106.5
+          ],
+          "inside": false
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            7.5,
+            107.5
+          ],
+          "inside": false
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            7.5,
+            108.5
+          ],
+          "inside": false
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            7.5,
+            109.5
+          ],
+          "inside": false
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            22.5,
+            101.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            22.5,
+            102.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWALL",
+          "uv": [
+            21.5,
+            102.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "ATESLA",
+          "uv": [
+            15.5,
+            104.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            15.5,
+            97.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "ATESLA",
+          "uv": [
+            21.5,
+            101.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "ATESLA",
+          "uv": [
+            18.5,
+            97.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "ATESLA",
+          "uv": [
+            10.5,
+            103.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILL",
+          "uv": [
+            12.5,
+            89.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILL",
+          "uv": [
+            21.5,
+            83.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            21.5,
+            79.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            23.5,
+            79.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            22.5,
+            81.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "NASAM",
+          "uv": [
+            24.5,
+            81.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "NASAM",
+          "uv": [
+            12.5,
+            104.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "NASAM",
+          "uv": [
+            19.5,
+            94.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILL",
+          "uv": [
+            24.5,
+            77.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAWEAP",
+          "uv": [
+            32.5,
+            85.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "NASAM",
+          "uv": [
+            34.5,
+            87.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "NASAM",
+          "uv": [
+            27.5,
+            88.5
+          ],
+          "inside": true
+        }
+      ],
+      "BadGuy3 House": [
+        {
+          "id": "GAPILL",
+          "uv": [
+            73.5,
+            164.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILL",
+          "uv": [
+            65.5,
+            166.5
+          ],
+          "inside": false
+        },
+        {
+          "id": "ATESLA",
+          "uv": [
+            69.5,
+            166.5
+          ],
+          "inside": false
+        },
+        {
+          "id": "ATESLA",
+          "uv": [
+            74.5,
+            166.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "ATESLA",
+          "uv": [
+            72.5,
+            171.5
+          ],
+          "inside": false
+        }
+      ],
+      "Einstein House": [
+        {
+          "id": "GAPOWR",
+          "uv": [
+            22.5,
+            85.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPOWR",
+          "uv": [
+            22.5,
+            92.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILL",
+          "uv": [
+            26.5,
+            95.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GAPILL",
+          "uv": [
+            21.5,
+            95.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "GACSPH",
+          "uv": [
+            21.5,
+            87.5
+          ],
+          "inside": true
+        },
+        {
+          "id": "CALAB",
+          "uv": [
+            25.5,
+            88.5
+          ],
+          "inside": true
+        }
+      ]
+    }
   }
 }

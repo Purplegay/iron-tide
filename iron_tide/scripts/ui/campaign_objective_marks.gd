@@ -3,25 +3,49 @@ extends RefCounted
 
 const GOLD := Color("ffda59")
 const CASTLE_TITLE := "摧毁尤里的城堡"
+const WarzoneRules = preload("res://scripts/warzone/rules.gd")
 
 static func entry(position: Vector2, title: String, actor = null, color := GOLD) -> Dictionary:
 	return {"position": position, "title": title, "actor": actor, "color": color, "status": "active"}
 
 static func eligible(world) -> bool:
+	if WarzoneRules.active():
+		return not world.endless and not world.gm_unit_lab and not preload("res://scripts/expedition/rules.gd").active()
 	return not world.skirmish and not world.endless and not world.gm_unit_lab and not preload("res://scripts/expedition/rules.gd").active()
 
 static func marks(world, radar: bool) -> Array:
 	if world.ended or not eligible(world): return []
+	if WarzoneRules.active(): return warzone_enemies(world)
 	if world.allied_state.has("time_shift"): return world.TimeShift.radar_marks(world)
 	if world.allied_state.has("hollywood"): return world.Hollywood.markers(world, radar)
 	if world.allied_state.has("allied_first"): return world.AlliedFirst.marks(world, radar)
 	if world.allied_state.has("allied_finale"): return world.AlliedFinale.marks(world, radar)
+	if world.allied_state.has("deja_vu"): return world.DejaVu.marks(world, radar)
 	if world.mission.get("id") == world.HeadGames.ID: return head_games(world)
 	var result: Array = []
 	if world.mission.get("objectives", {}).has("destroy_hives"):
 		for b in world.buildings:
 			if world.actor_alive(b) and b.side == "enemy" and b.is_spawner:
 				result.append(entry(b.position, "摧毁孵化巢", b))
+	return result
+
+static func warzone_enemies(world) -> Array:
+	var result: Array = []
+	for b in world.buildings:
+		if not world.actor_alive(b) or b.side != "enemy":
+			continue
+		var bname: String = str(b.display_name) if not str(b.display_name).is_empty() else str(b.building_id)
+		var title := "摧毁" + bname
+		if str(b.special.get("warzone_target", "")) == "enemy_hq":
+			title += "（总司令部）"
+		result.append(entry(b.position, title, b, Color.TOMATO))
+	for u in world.units:
+		if not world.actor_alive(u) or u.side != "enemy":
+			continue
+		if u.embarked_in != null:
+			continue
+		var uname: String = str(u.display_name) if not str(u.display_name).is_empty() else str(u.unit_id)
+		result.append(entry(u.position, "消灭" + uname, u, Color.TOMATO))
 	return result
 
 static func head_games(world) -> Array:

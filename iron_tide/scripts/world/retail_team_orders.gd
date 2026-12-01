@@ -4,6 +4,7 @@ const DB = preload("res://data/ra2/retail_skirmish.json")
 const Garrison = preload("res://scripts/units/civilian_orders.gd")
 const Shift = preload("res://scripts/world/chronoshift.gd")
 const Support = preload("res://scripts/world/skirmish_support.gd")
+const DiskDrain = preload("res://scripts/units/disk_drain.gd")
 
 static func quarry(actor,kind:int) -> bool:
 	match kind:
@@ -130,6 +131,105 @@ static func support(ai,j:Dictionary,op:int,arg:int) -> bool:
 				if b.fire_superweapon(goal,lead.position): return true
 	return false
 
+static func choose_for_unit(ai, u, op:int, arg:int, taken:Dictionary = {}):
+	var best=null
+	var score:=INF
+	var mode:=arg>>16 if op in [46,47,58] else 2
+	var own:=op in [58,61,62,63]
+	var id: String={61:"NATBNK",62:"YAPOWR",63:"NABNKR"}.get(op,"")
+	if op in [46,47,58]:
+		if (arg&65535)>=DB.data.buildings.size(): return null
+		id=DB.data.buildings[arg&65535]
+	var threats:Array=ai.Operations.targets(ai) if mode<2 else []
+	var list:Array=ai.battle.buildings if id!="" else ai.Operations.targets(ai)
+	for a in list:
+		if not ai.battle.actor_alive(a) or (not own and a.special.get("expedition_protected",false)): continue
+		if own:
+			if a.side!=ai.house_id or not a.is_operational(): continue
+		else:
+			if BattleRequest.friendly(ai.house_id,a.side) or not ai.battle.actor_visible_to(ai.house_id,a): continue
+			if a.side=="neutral" and (op!=46 or u.unit_id not in ["ENGINEER","SENGINEER","YENGINEER"]): continue
+		if id!="" and a.building_id!=id: continue
+		if id=="" and not quarry(a,arg): continue
+		if op==0 and (u.weapon.is_empty() or not u.attack_domain_valid(a)): continue
+		if u.unit_id == "DISK" and DiskDrain.drainable_building(a) and (taken.has(a) or DiskDrain.claimed_by_other(u, a, ai.battle, taken)):
+			continue
+		var d:float=u.position.distance_squared_to(a.position)
+		var rank:=d
+		if mode==3: rank=-d
+		if mode<2:
+			var threat:=0.0
+			for other in threats:
+				if other==a or other.position.distance_squared_to(a.position)>400.0*400.0: continue
+				threat+=1
+			rank=(threat if mode==0 else -threat)*1.0e9+d
+		if rank<score:
+			score=rank
+			best=a
+	return best
+
+static func engage_disks(ai, key:String, j:Dictionary, op:int, arg:int, script:Array, retail, elapsed:float) -> bool:
+	var taken := {}
+	var draining := 0
+	var assigned := 0
+	for u in j.members:
+		if u.embarked_in != null or u.unit_id != "DISK": continue
+		if DiskDrain.is_draining(u, ai.battle):
+			var drained = u.special.get(DiskDrain.TARGET_KEY)
+			if drained != null:
+				taken[drained] = true
+				draining += 1
+				assigned += 1
+	for u in j.members:
+		if u.embarked_in != null: continue
+		if u.unit_id == "DISK" and DiskDrain.is_draining(u, ai.battle):
+			continue
+		var t = null
+		if u.unit_id == "DISK":
+			var cur = u.attack_target
+			if ai.battle.actor_alive(cur) and not BattleRequest.friendly(ai.house_id, cur.side) \
+					and ai.battle.actor_visible_to(ai.house_id, cur) and u.attack_domain_valid(cur):
+				if DiskDrain.drainable_building(cur):
+					if not taken.has(cur) and not DiskDrain.occupied_by_other(u, cur, ai.battle):
+						t = cur
+				else:
+					# Prefer an unclaimed drainable building before falling back to laser fire.
+					t = choose_for_unit(ai, u, op, arg, taken)
+					if t == null:
+						var alt = DiskDrain.pick_alternate_target(u, ai.battle, [], taken)
+						t = alt if alt != null and DiskDrain.drainable_building(alt) else cur
+			if t == null:
+				t = choose_for_unit(ai, u, op, arg, taken)
+			if t == null:
+				t = DiskDrain.pick_alternate_target(u, ai.battle, [], taken)
+			if t != null:
+				if DiskDrain.drainable_building(t):
+					taken[t] = true
+				assigned += 1
+				if not u.attack_ordered or not is_same(u.attack_target, t):
+					retail.send(ai, u, key, {"kind": "attack", "target": t})
+		else:
+			var other_t = choose(ai, j, op, arg)
+			if other_t != null:
+				assigned += 1
+				if not u.weapon.is_empty() and u.attack_domain_valid(other_t) and (not u.attack_ordered or not is_same(u.attack_target, other_t)):
+					retail.send(ai, u, key, {"kind": "attack", "target": other_t})
+	if assigned == 0:
+		explore(ai, key, j, retail)
+		j.elapsed = elapsed
+		return elapsed < 180.0
+	if draining > 0:
+		# Drain deals no building HP damage; credit script success instead of timing out at 180s.
+		if not j.get("success", false):
+			for step_idx in range(int(j.step) + 1, script.size()):
+				if int(script[step_idx][0]) == 49:
+					j.success = true
+					break
+		j.elapsed = 0.0
+		return true
+	j.elapsed = elapsed
+	return elapsed < 180.0
+
 static func advance(ai,key:String,j:Dictionary,dt:float,retail) -> bool:
 	var script:Array=DB.data.scripts[DB.data.teams[j.team].script]
 	if j.step>=script.size(): return false
@@ -141,6 +241,8 @@ static func advance(ai,key:String,j:Dictionary,dt:float,retail) -> bool:
 	var done:=false
 	match op:
 		0,46,47,58:
+			if op in [0,46] and j.members.any(func(u): return u.unit_id == "DISK"):
+				return engage_disks(ai, key, j, op, arg, script, retail, elapsed)
 			var t=j.get("target")
 			if j.has("target") and (not ai.battle.actor_alive(t) or (op!=58 and BattleRequest.friendly(ai.house_id,t.side))):
 				done=true

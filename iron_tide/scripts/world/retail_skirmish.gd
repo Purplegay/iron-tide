@@ -15,11 +15,17 @@ static func construction(ai,group:String,fallback:String) -> String:
 		if str(GameData.get_building(id).get("faction",""))==ai.enemy_base and ai.battle.country_block_reason(id,ai.house_id).is_empty(): return id
 	return mapped
 
+static func structure_count(owned: Array) -> int:
+	var n := 0
+	for id in owned:
+		if not WallArt.is_wall(GameData.get_building(str(id))): n += 1
+	return n
+
 static func airfield(ai,owned:Array) -> String:
 	if ai.enemy_base!="allied" or not owned.has(construction(ai,"BuildTech","GATECH")): return ""
 	var id:=construction(ai,"BuildRadar","GAAIRC")
 	var n:=owned.count(id)
-	if n==0 or n>=quota("airfield",owned.size()): return ""
+	if n==0 or n>=quota("airfield",structure_count(owned)): return ""
 	var seats:int=ai.battle.aircraft_capacity(ai.house_id)
 	return id if seats>0 and ai.battle.aircraft_population(ai.house_id)>=seats else ""
 
@@ -27,13 +33,14 @@ static func ground_defense(ai,owned:Array) -> String:
 	var ids:Array=RULES.data.defenses.get(ai.enemy_base,[])
 	var total:=0
 	for id in ids: total+=owned.count(id)
-	if total>=quota("defense",owned.size()): return ""
+	var base_count := structure_count(owned)
+	if total>=quota("defense",base_count): return ""
 	var choice:=""
 	var least:=2147483647
 	for id in ids:
 		if id in ["NASAM","NAFLAK","YAGGUN"] or not GameData.ra2_prereq_ok(id,owned,ai.battle.allied_state,ai.house_id): continue
 		var n:=owned.count(id)
-		if id in ["ATESLA","TESLA","YAPSYT"] and n>=quota("tesla",owned.size()): continue
+		if id in ["ATESLA","TESLA","YAPSYT"] and n>=quota("tesla",base_count): continue
 		if n<least:
 			least=n
 			choice=id
@@ -106,8 +113,11 @@ static func recruit(ai,teams: Dictionary,slot: String,role: String,row: Dictiona
 	var groups := {}
 	var size := int(row.count)
 	var usable_count := 0
-	for unit in ai.battle.units:
-		if not ai.battle.actor_alive(unit) or unit.side != ai.house_id or unit.unit_id != row.unit: continue
+	var side_units: Array = ai.battle._units_for_side(ai.house_id) if ai.battle is Battle else ai.battle.units
+	for entry in side_units:
+		if not is_instance_valid(entry): continue
+		var unit: Unit = entry
+		if unit._dead or unit.hp <= 0.0 or unit.is_queued_for_deletion() or unit.side != ai.house_id or unit.unit_id != row.unit: continue
 		if unit.special.has("field_convoy") or unit.special.has("expedition_objective"): continue
 		usable_count += 1
 		if not available(ai,unit,row.unit): continue
@@ -124,8 +134,11 @@ static func recruit(ai,teams: Dictionary,slot: String,role: String,row: Dictiona
 		return
 	# Existing units and committed orders count once across both producers.
 	if usable_count >= size or ai.battle.ai_population_full(ai.house_id): return
-	for producer in ai.battle.buildings:
-		if ai.battle.actor_alive(producer) and producer.side == ai.house_id:
+	var side_bldgs: Array = ai.battle._buildings_for_side(ai.house_id) if ai.battle is Battle else ai.battle.buildings
+	for entry in side_bldgs:
+		if not is_instance_valid(entry): continue
+		var producer: Building = entry
+		if not producer._dead and producer.hp > 0.0 and not producer.is_queued_for_deletion() and producer.side == ai.house_id:
 			usable_count += producer.production.count(row.unit)
 	if usable_count >= size: return
 	buy_member(ai,row.unit)
@@ -140,21 +153,32 @@ static func buy_member(ai,id:String) -> bool:
 		var air_site:String=ai.Tactics.air_defense_order(world,ai.house_id,ai.difficulty,world.owned_building_ids(ai.house_id))
 		if air_site!="" and spare-price<float(GameData.get_building(air_site).cost): return false
 		var counts:={}
-		for u in world.units:
-			if world.actor_alive(u) and u.side==ai.house_id: counts[u.unit_id]=int(counts.get(u.unit_id,0))+1
-		for b in world.buildings:
-			if world.actor_alive(b) and b.side==ai.house_id:
+		var own_units: Array = world._units_for_side(ai.house_id) if world is Battle else world.units
+		for entry in own_units:
+			if not is_instance_valid(entry): continue
+			var u: Unit = entry
+			if not u._dead and u.hp > 0.0 and not u.is_queued_for_deletion() and u.side==ai.house_id: counts[u.unit_id]=int(counts.get(u.unit_id,0))+1
+		var own_bldgs: Array = world._buildings_for_side(ai.house_id) if world is Battle else world.buildings
+		for entry in own_bldgs:
+			if not is_instance_valid(entry): continue
+			var b: Building = entry
+			if not b._dead and b.hp > 0.0 and not b.is_queued_for_deletion() and b.side==ai.house_id:
 				for queued in b.production: counts[queued]=int(counts.get(queued,0))+1
-		for line in world.buildings:
-			if not world.actor_alive(line) or line.side!=ai.house_id or not line.is_operational() or not line.production.is_empty(): continue
+		for entry in own_bldgs:
+			if not is_instance_valid(entry): continue
+			var line: Building = entry
+			if line._dead or line.hp <= 0.0 or line.is_queued_for_deletion() or line.side!=ai.house_id or not line.is_operational() or not line.production.is_empty(): continue
 			var emergency:String=ai.Tactics.emergency_aa_product(world,ai.house_id,line,spotted,counts,spare)
 			if emergency!="" and emergency!=id: return false
 	return ai.Operations.enqueue(ai,id)
 
 static func site(ai, id: String, origin: Vector2):
 	var nearest = null
-	for building in ai.battle.buildings:
-		if not ai.battle.actor_alive(building) or building.side != ai.house_id or building.building_id != id or not building.is_operational(): continue
+	var own_bldgs: Array = ai.battle._buildings_for_side(ai.house_id) if ai.battle is Battle else ai.battle.buildings
+	for entry in own_bldgs:
+		if not is_instance_valid(entry): continue
+		var building: Building = entry
+		if building._dead or building.hp <= 0.0 or building.is_queued_for_deletion() or building.side != ai.house_id or building.building_id != id or not building.is_operational(): continue
 		if nearest == null or origin.distance_squared_to(building.position)<origin.distance_squared_to(nearest.position): nearest=building
 	return nearest
 

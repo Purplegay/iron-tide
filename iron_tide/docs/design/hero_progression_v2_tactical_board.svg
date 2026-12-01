@@ -1,0 +1,595 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img">
+  <title>铁潮 Iron Tide · 英雄养成 UI 方案 B（单行融合顶栏 + 英雄侧边栏 + 2×2 全屏零滚屏战术看板）</title>
+
+  <defs>
+    <linearGradient id="bgB" x1="0" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#050a11"/>
+      <stop offset="55%" stop-color="#0a1421"/>
+      <stop offset="100%" stop-color="#050b13"/>
+    </linearGradient>
+    <linearGradient id="cardB" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#111e2e" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#0a131f" stop-opacity="0.99"/>
+    </linearGradient>
+    <linearGradient id="cardSubB" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0d1826"/>
+      <stop offset="100%" stop-color="#09111b"/>
+    </linearGradient>
+    <radialGradient id="orcaGlow" cx="50%" cy="52%" r="48%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#0284c7" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#08131e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="btnGoldB" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </linearGradient>
+    <linearGradient id="btnCyanB" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="barCyanB" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#67e8f9"/>
+    </linearGradient>
+    <linearGradient id="barGoldB" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#fde047"/>
+    </linearGradient>
+    <linearGradient id="barGreenB" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#16a34a"/>
+      <stop offset="100%" stop-color="#4ade80"/>
+    </linearGradient>
+    <pattern id="gridB" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#1e3a5f" stroke-width="0.6" stroke-opacity="0.26"/>
+    </pattern>
+  </defs>
+
+  <style>
+    .f-zh { font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif; }
+    .f-mono { font-family: "Consolas", "Cascadia Code", monospace; }
+  </style>
+
+  <!-- 背景 -->
+  <rect width="1920" height="1080" fill="url(#bgB)"/>
+  <rect width="1920" height="1080" fill="url(#gridB)"/>
+
+  <!-- ==================== 1. 单行极简融合顶栏 (52px，将标题+9页签+资源+返回合为一行！) ==================== -->
+  <rect x="0" y="0" width="1920" height="52" fill="#09121e"/>
+  <line x1="0" y1="52" x2="1920" y2="52" stroke="#284b6e" stroke-width="1.5"/>
+
+  <!-- 基地标识 -->
+  <rect x="14" y="10" width="108" height="32" rx="5" fill="#102337" stroke="#2d5a82" stroke-width="1"/>
+  <text x="68" y="31" text-anchor="middle" class="f-zh" font-size="15" font-weight="700" fill="#93d5ff">驻防基地</text>
+
+  <!-- 单排紧凑页签胶囊（不折行、不占第二条 Bar！） -->
+  <g transform="translate(136, 11)">
+    <rect x="0" y="0" width="66" height="30" rx="4" fill="#0e1927" stroke="#213b56"/>
+    <text x="33" y="20" text-anchor="middle" class="f-zh" font-size="12.5" fill="#9ab2ca">后勤</text>
+    <circle cx="58" cy="7" r="3" fill="#4ade80"/>
+
+    <rect x="72" y="0" width="66" height="30" rx="4" fill="#0e1927" stroke="#213b56"/>
+    <text x="105" y="20" text-anchor="middle" class="f-zh" font-size="12.5" fill="#9ab2ca">单位</text>
+
+    <!-- 当前：英雄养成 -->
+    <rect x="144" y="0" width="84" height="30" rx="4" fill="#163a5c" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="186" y="20" text-anchor="middle" class="f-zh" font-size="13" font-weight="700" fill="#ffffff">★ 英雄</text>
+
+    <rect x="234" y="0" width="66" height="30" rx="4" fill="#0e1927" stroke="#213b56"/>
+    <text x="267" y="20" text-anchor="middle" class="f-zh" font-size="12.5" fill="#9ab2ca">百合子</text>
+
+    <rect x="306" y="0" width="66" height="30" rx="4" fill="#0e1927" stroke="#213b56"/>
+    <text x="339" y="20" text-anchor="middle" class="f-zh" font-size="12.5" fill="#9ab2ca">远征</text>
+
+    <rect x="378" y="0" width="66" height="30" rx="4" fill="#0e1927" stroke="#213b56"/>
+    <text x="411" y="20" text-anchor="middle" class="f-zh" font-size="12.5" fill="#9ab2ca">抽卡</text>
+    <circle cx="436" cy="7" r="3" fill="#fbbf24"/>
+
+    <rect x="450" y="0" width="66" height="30" rx="4" fill="#0e1927" stroke="#213b56"/>
+    <text x="483" y="20" text-anchor="middle" class="f-zh" font-size="12.5" fill="#9ab2ca">科技</text>
+
+    <rect x="522" y="0" width="66" height="30" rx="4" fill="#0e1927" stroke="#213b56"/>
+    <text x="555" y="20" text-anchor="middle" class="f-zh" font-size="12.5" fill="#9ab2ca">任务</text>
+
+    <rect x="594" y="0" width="66" height="30" rx="4" fill="#0e1927" stroke="#213b56"/>
+    <text x="627" y="20" text-anchor="middle" class="f-zh" font-size="12.5" fill="#9ab2ca">商店</text>
+  </g>
+
+  <!-- 方案标记 -->
+  <rect x="814" y="13" width="248" height="26" rx="4" fill="#132436" stroke="#2f668c"/>
+  <text x="938" y="30" text-anchor="middle" class="f-zh" font-size="12" fill="#7dd3fc">方案 B · 融合单顶栏 + 2×2 全屏零滚</text>
+
+  <!-- 右侧紧凑资源组 + 返回 -->
+  <g transform="translate(1240, 12)">
+    <rect width="128" height="28" rx="5" fill="#111d2c" stroke="#364e69"/>
+    <circle cx="15" cy="14" r="6" fill="#fbbf24" fill-opacity="0.25" stroke="#fbbf24" stroke-width="1.3"/>
+    <text x="28" y="19" class="f-mono" font-size="13" font-weight="700" fill="#fcd34d">48,600</text>
+    <text x="118" y="18" text-anchor="end" class="f-zh" font-size="11" fill="#8fa7bf">券</text>
+  </g>
+  <g transform="translate(1376, 12)">
+    <rect width="122" height="28" rx="5" fill="#111d2c" stroke="#2c5978"/>
+    <polygon points="15,7 21,14 15,21 9,14" fill="#38bdf8" fill-opacity="0.25" stroke="#38bdf8" stroke-width="1.3"/>
+    <text x="28" y="19" class="f-mono" font-size="13" font-weight="700" fill="#7dd3fc">3,240</text>
+    <text x="112" y="18" text-anchor="end" class="f-zh" font-size="11" fill="#8fa7bf">核</text>
+  </g>
+  <g transform="translate(1506, 12)">
+    <rect width="114" height="28" rx="5" fill="#111d2c" stroke="#364e69"/>
+    <polygon points="15,7 20,12 15,21 10,12" fill="#a78bfa" fill-opacity="0.25" stroke="#c4b5fd" stroke-width="1.3"/>
+    <text x="28" y="19" class="f-mono" font-size="13" font-weight="700" fill="#ddd6fe">1,180</text>
+    <text x="104" y="18" text-anchor="end" class="f-zh" font-size="11" fill="#8fa7bf">钻</text>
+  </g>
+  <g transform="translate(1628, 12)">
+    <rect width="116" height="28" rx="5" fill="#111d2c" stroke="#664f25"/>
+    <polygon points="15,8 20,12 18,20 12,20 10,12" fill="#f59e0b" fill-opacity="0.25" stroke="#fbbf24" stroke-width="1.3"/>
+    <text x="28" y="19" class="f-mono" font-size="13" font-weight="700" fill="#fde047">260</text>
+    <text x="106" y="18" text-anchor="end" class="f-zh" font-size="11" fill="#d8c08e">片</text>
+  </g>
+  <g transform="translate(1760, 11)">
+    <rect width="144" height="30" rx="5" fill="#152334" stroke="#386085" stroke-width="1.2"/>
+    <text x="72" y="20" text-anchor="middle" class="f-zh" font-size="13" fill="#d7e8f8">← 返回主菜单</text>
+  </g>
+
+  <!-- ==================== 2. 左侧英雄侧边栏 (x=14..262, w=248px，全高度固定选人) ==================== -->
+  <g transform="translate(14, 66)">
+    <rect width="248" height="1000" rx="8" fill="url(#cardB)" stroke="#264769" stroke-width="1.4"/>
+    <text x="14" y="27" class="f-zh" font-size="15" font-weight="700" fill="#93d5ff">英雄侧栏</text>
+    <text x="234" y="26" text-anchor="end" class="f-mono" font-size="12" fill="#7c9ab5">9 / 13</text>
+
+    <!-- 快捷过滤 + 搜索框合一行 -->
+    <rect x="12" y="38" width="224" height="28" rx="4" fill="#09131f" stroke="#254362"/>
+    <circle cx="26" cy="52" r="5" fill="none" stroke="#64748b" stroke-width="1.4"/>
+    <line x1="30" y1="56" x2="34" y2="60" stroke="#64748b" stroke-width="1.4"/>
+    <text x="40" y="56" class="f-zh" font-size="12" fill="#64748b">筛英雄名 / 兵种…</text>
+
+    <!-- 状态胶囊 -->
+    <g transform="translate(12, 74)">
+      <rect x="0" y="0" width="70" height="24" rx="4" fill="#173a59" stroke="#38bdf8"/>
+      <text x="35" y="16" text-anchor="middle" class="f-zh" font-size="11.5" font-weight="700" fill="#ffffff">全部</text>
+      <rect x="77" y="0" width="70" height="24" rx="4" fill="#0d1826" stroke="#223c58"/>
+      <text x="112" y="16" text-anchor="middle" class="f-zh" font-size="11.5" fill="#9ab2ca">有红点</text>
+      <rect x="154" y="0" width="70" height="24" rx="4" fill="#0d1826" stroke="#223c58"/>
+      <text x="189" y="16" text-anchor="middle" class="f-zh" font-size="11.5" fill="#9ab2ca">未解锁</text>
+    </g>
+
+    <!-- 13 个英雄全员一屏塞入（每个 64px 高，甚至侧边栏本身都不太需要滚动！） -->
+    <g transform="translate(10, 108)">
+      <!-- 常规 1~6 -->
+      <g transform="translate(0, 0)">
+        <rect width="222" height="58" rx="5" fill="#0e1927" stroke="#1e354d"/>
+        <rect x="8" y="8" width="42" height="42" rx="4" fill="#183047" stroke="#3b82f6"/>
+        <text x="58" y="25" class="f-zh" font-size="13.5" font-weight="700" fill="#e2eef8">守望者</text>
+        <text x="108" y="25" class="f-zh" font-size="11" fill="#7c98b5">美国大兵</text>
+        <text x="58" y="44" class="f-mono" font-size="11" fill="#4ade80">Lv.34 · 契约完成</text>
+      </g>
+      <g transform="translate(0, 64)">
+        <rect width="222" height="58" rx="5" fill="#0e1927" stroke="#1e354d"/>
+        <rect x="8" y="8" width="42" height="42" rx="4" fill="#381d18" stroke="#f59e0b"/>
+        <text x="58" y="25" class="f-zh" font-size="13.5" font-weight="700" fill="#e2eef8">炉火</text>
+        <text x="94" y="25" class="f-zh" font-size="11" fill="#7c98b5">动员兵</text>
+        <text x="58" y="44" class="f-mono" font-size="11" fill="#fbbf24">Lv.42 · 契约 2/3</text>
+        <circle cx="210" cy="12" r="4" fill="#fbbf24"/>
+      </g>
+      <g transform="translate(0, 128)">
+        <rect width="222" height="58" rx="5" fill="#0e1927" stroke="#1e354d"/>
+        <rect x="8" y="8" width="42" height="42" rx="4" fill="#16293d" stroke="#38bdf8"/>
+        <text x="58" y="25" class="f-zh" font-size="13.5" font-weight="700" fill="#e2eef8">北辰</text>
+        <text x="94" y="25" class="f-zh" font-size="11" fill="#7c98b5">灰熊坦克</text>
+        <text x="58" y="44" class="f-mono" font-size="11" fill="#4ade80">Lv.28 · 契约 1/3</text>
+      </g>
+      <g transform="translate(0, 192)">
+        <rect width="222" height="58" rx="5" fill="#0e1927" stroke="#1e354d"/>
+        <rect x="8" y="8" width="42" height="42" rx="4" fill="#2d1a1c" stroke="#ef4444"/>
+        <text x="58" y="25" class="f-zh" font-size="13.5" font-weight="700" fill="#e2eef8">铁脊</text>
+        <text x="94" y="25" class="f-zh" font-size="11" fill="#7c98b5">犀牛坦克</text>
+        <text x="58" y="44" class="f-mono" font-size="11" fill="#4ade80">Lv.19 · 契约 0/3</text>
+      </g>
+      <g transform="translate(0, 256)">
+        <rect width="222" height="58" rx="5" fill="#0e1927" stroke="#1e354d"/>
+        <rect x="8" y="8" width="42" height="42" rx="4" fill="#1b2640" stroke="#818cf8"/>
+        <text x="58" y="25" class="f-zh" font-size="13.5" font-weight="700" fill="#e2eef8">谭雅</text>
+        <text x="94" y="25" class="f-zh" font-size="11" fill="#7c98b5">盟军特种兵</text>
+        <text x="58" y="44" class="f-mono" font-size="11" fill="#4ade80">Lv.22 · 契约完成</text>
+      </g>
+      <g transform="translate(0, 320)">
+        <rect width="222" height="58" rx="5" fill="#0e1927" stroke="#1e354d"/>
+        <rect x="8" y="8" width="42" height="42" rx="4" fill="#2d1c19" stroke="#f97316"/>
+        <text x="58" y="25" class="f-zh" font-size="13.5" font-weight="700" fill="#e2eef8">鲍里斯</text>
+        <text x="108" y="25" class="f-zh" font-size="11" fill="#7c98b5">苏军英雄</text>
+        <text x="58" y="44" class="f-mono" font-size="11" fill="#fbbf24">Lv.17 · 可升天赋</text>
+        <circle cx="210" cy="12" r="4" fill="#fbbf24"/>
+      </g>
+
+      <!-- 7. 游隼 ORCA (当前选中) -->
+      <g transform="translate(0, 384)">
+        <rect width="222" height="64" rx="5" fill="#14334f" stroke="#38bdf8" stroke-width="1.8"/>
+        <rect x="0" y="6" width="4" height="52" rx="2" fill="#67e8f9"/>
+        <rect x="10" y="9" width="46" height="46" rx="4" fill="#0e2c3d" stroke="#22d3ee" stroke-width="1.5"/>
+        <polygon points="33,17 47,36 33,31 19,36" fill="#67e8f9"/>
+        <text x="64" y="27" class="f-zh" font-size="14.5" font-weight="700" fill="#ffffff">游隼</text>
+        <text x="102" y="27" class="f-zh" font-size="11" fill="#bae6fd">多机型合计</text>
+        <text x="64" y="48" class="f-mono" font-size="11" fill="#67e8f9">Lv.15 · 契约 2/3</text>
+        <circle cx="210" cy="14" r="4.5" fill="#fbbf24"/>
+      </g>
+
+      <g transform="translate(0, 454)">
+        <rect width="222" height="58" rx="5" fill="#0e1927" stroke="#1e354d"/>
+        <rect x="8" y="8" width="42" height="42" rx="4" fill="#2b2114" stroke="#eab308"/>
+        <text x="58" y="25" class="f-zh" font-size="13.5" font-weight="700" fill="#e2eef8">雷铸</text>
+        <text x="94" y="25" class="f-zh" font-size="11" fill="#7c98b5">磁能坦克</text>
+        <text x="58" y="44" class="f-mono" font-size="11" fill="#4ade80">Lv.11 · 已解锁</text>
+      </g>
+      <g transform="translate(0, 518)">
+        <rect width="222" height="58" rx="5" fill="#0e1927" stroke="#1e354d"/>
+        <rect x="8" y="8" width="42" height="42" rx="4" fill="#152638" stroke="#38bdf8"/>
+        <text x="58" y="25" class="f-zh" font-size="13.5" font-weight="700" fill="#e2eef8">引片</text>
+        <text x="94" y="25" class="f-zh" font-size="11" fill="#7c98b5">多功能步兵车</text>
+        <text x="58" y="44" class="f-mono" font-size="11" fill="#4ade80">Lv.8 · 已解锁</text>
+      </g>
+      <g transform="translate(0, 582)" opacity="0.68">
+        <rect width="222" height="58" rx="5" fill="#0b131e" stroke="#1b2d42"/>
+        <rect x="8" y="8" width="42" height="42" rx="4" fill="#131c28" stroke="#475569"/>
+        <text x="58" y="25" class="f-zh" font-size="13.5" font-weight="700" fill="#94a3b8">老秤</text>
+        <text x="94" y="25" class="f-zh" font-size="11" fill="#64748b">武装采矿车</text>
+        <text x="58" y="44" class="f-mono" font-size="11" fill="#64748b">未解锁 · 0 / 1</text>
+      </g>
+      <g transform="translate(0, 646)" opacity="0.65">
+        <rect width="222" height="58" rx="5" fill="#0b131e" stroke="#1b2d42"/>
+        <rect x="8" y="8" width="42" height="42" rx="4" fill="#131c28" stroke="#475569"/>
+        <text x="58" y="25" class="f-zh" font-size="13.5" font-weight="700" fill="#94a3b8">克林特</text>
+        <text x="108" y="25" class="f-zh" font-size="11" fill="#64748b">中立英雄</text>
+        <text x="58" y="44" class="f-zh" font-size="11" fill="#64748b">远征招募解锁</text>
+      </g>
+      <g transform="translate(0, 710)" opacity="0.65">
+        <rect width="222" height="58" rx="5" fill="#0b131e" stroke="#1b2d42"/>
+        <rect x="8" y="8" width="42" height="42" rx="4" fill="#131c28" stroke="#475569"/>
+        <text x="58" y="25" class="f-zh" font-size="13.5" font-weight="700" fill="#94a3b8">阿诺</text>
+        <text x="94" y="25" class="f-zh" font-size="11" fill="#64748b">中立英雄</text>
+        <text x="58" y="44" class="f-zh" font-size="11" fill="#64748b">远征招募解锁</text>
+      </g>
+      <g transform="translate(0, 774)" opacity="0.65">
+        <rect width="222" height="58" rx="5" fill="#0b131e" stroke="#1b2d42"/>
+        <rect x="8" y="8" width="42" height="42" rx="4" fill="#131c28" stroke="#475569"/>
+        <text x="58" y="25" class="f-zh" font-size="13.5" font-weight="700" fill="#94a3b8">史泰龙</text>
+        <text x="108" y="25" class="f-zh" font-size="11" fill="#64748b">中立英雄</text>
+        <text x="58" y="44" class="f-zh" font-size="11" fill="#64748b">远征招募解锁</text>
+      </g>
+    </g>
+
+    <!-- 底部一句话提示：13人全可见，零滚动！ -->
+    <rect x="12" y="950" width="224" height="36" rx="5" fill="#0c201b" stroke="#1e6140"/>
+    <text x="124" y="973" text-anchor="middle" class="f-zh" font-size="11.5" fill="#86efac">13 位英雄一屏尽览 · 零拖拽切换</text>
+  </g>
+
+  <!-- ==================== 3. 主体区：2×2 全屏一屏流战术看板 (x=276..1906, w=1630, h=1000, 完全无主滚动条!) ==================== -->
+
+  <!-- 【象限 1：左上】英雄档案 + 3D/2D 展示 + 外观 + 好感度 + 本体继承 (w=798, h=492) -->
+  <g transform="translate(276, 66)">
+    <rect width="798" height="492" rx="8" fill="url(#cardB)" stroke="#29527a" stroke-width="1.4"/>
+    <!-- 顶部英雄信息条 -->
+    <text x="18" y="32" class="f-zh" font-size="24" font-weight="700" fill="#ffffff">游隼</text>
+    <text x="76" y="30" class="f-zh" font-size="14" fill="#67e8f9">极地游隼 · 航空英雄（多机型合计解锁）</text>
+    <rect x="650" y="10" width="132" height="28" rx="4" fill="#0e2a1e" stroke="#22864d"/>
+    <text x="716" y="29" text-anchor="middle" class="f-zh" font-size="12" font-weight="700" fill="#86efac">已解锁 · 14 / 5 架</text>
+
+    <!-- 左侧展示台 (w=418, h=418) -->
+    <g transform="translate(18, 52)">
+      <rect width="418" height="422" rx="7" fill="#091826" stroke="#255075" stroke-width="1.3"/>
+      <rect width="418" height="422" rx="7" fill="url(#orcaGlow)"/>
+      <!-- 机坪圆环 -->
+      <ellipse cx="209" cy="278" rx="146" ry="42" fill="#071320" stroke="#38bdf8" stroke-width="1.4" stroke-opacity="0.7"/>
+      <ellipse cx="209" cy="278" rx="96" ry="26" fill="none" stroke="#67e8f9" stroke-width="1" stroke-dasharray="6 4"/>
+      <!-- 矢量白金双涡轮战机（极地游隼） -->
+      <g transform="translate(209, 178)">
+        <!-- 机身主翼 -->
+        <polygon points="0,-78 24,-18 118,22 104,42 26,24 14,68 -14,68 -26,24 -104,42 -118,22 -24,-18" fill="#e2e8f0" stroke="#38bdf8" stroke-width="2"/>
+        <!-- 座舱盖 -->
+        <polygon points="0,-54 12,-14 0,6 -12,-14" fill="#0ea5e9" stroke="#bae6fd" stroke-width="1.4"/>
+        <!-- 双涡轮引擎发光 -->
+        <circle cx="-48" cy="18" r="14" fill="#0c4a6e" stroke="#67e8f9" stroke-width="2"/>
+        <circle cx="-48" cy="18" r="6" fill="#7dd3fc"/>
+        <circle cx="48" cy="18" r="14" fill="#0c4a6e" stroke="#67e8f9" stroke-width="2"/>
+        <circle cx="48" cy="18" r="6" fill="#7dd3fc"/>
+        <!-- 阵营蓝饰条 -->
+        <line x1="-88" y1="24" x2="-30" y2="6" stroke="#0284c7" stroke-width="4"/>
+        <line x1="88" y1="24" x2="30" y2="6" stroke="#0284c7" stroke-width="4"/>
+      </g>
+      <rect x="12" y="12" width="166" height="24" rx="4" fill="#07121e" fill-opacity="0.86" stroke="#22d3ee"/>
+      <text x="22" y="28" class="f-zh" font-size="12" fill="#67e8f9">英雄自带外观 · 极地游隼</text>
+      <text x="404" y="28" text-anchor="end" class="f-zh" font-size="11" fill="#7fa0bd">左键暂停 · 拖动转向</text>
+
+      <!-- 底部简介浮条 -->
+      <rect x="12" y="362" width="394" height="48" rx="5" fill="#08121e" fill-opacity="0.92" stroke="#1f4263"/>
+      <text x="22" y="382" class="f-zh" font-size="11.5" fill="#cbd5e1">白金翼甲、双涡轮与阵营标识；悬停呼吸发光，降落收束气流。</text>
+      <text x="22" y="400" class="f-zh" font-size="11" fill="#7dd3fc">含完整保存恢复演示 → 点击右下角「演示」随时弹出查看</text>
+    </g>
+
+    <!-- 右侧档案三联块 (w=334) -->
+    <g transform="translate(448, 52)">
+      <!-- 1. 好感度卡片 -->
+      <rect x="0" y="0" width="334" height="128" rx="6" fill="url(#cardSubB)" stroke="#244564"/>
+      <text x="14" y="24" class="f-zh" font-size="14" font-weight="700" fill="#93d5ff">好感度</text>
+      <text x="68" y="24" class="f-mono" font-size="14" font-weight="700" fill="#ffffff">Lv.15 / 200</text>
+      <rect x="242" y="8" width="80" height="24" rx="4" fill="#152b42" stroke="#3b6e99"/>
+      <text x="282" y="24" text-anchor="middle" class="f-zh" font-size="11" fill="#bae6fd">奖励表 ↗</text>
+      <rect x="14" y="40" width="306" height="9" rx="4.5" fill="#0a1624"/>
+      <rect x="14" y="40" width="136" height="9" rx="4.5" fill="url(#barGoldB)"/>
+      <text x="14" y="68" class="f-zh" font-size="12" fill="#fcd34d">本级 45/100 · 下一级：+40 战略核心</text>
+      <text x="14" y="90" class="f-zh" font-size="11" fill="#89a5c0">出场 +10 · 击杀 +5 · 助攻 +2 · 获胜 +20</text>
+      <text x="14" y="110" class="f-zh" font-size="11" fill="#64748b">升级奖励自动发放，点击右上可分页查 1~200 级</text>
+
+      <!-- 2. 继承本体改造卡 -->
+      <rect x="0" y="142" width="334" height="154" rx="6" fill="url(#cardSubB)" stroke="#244564"/>
+      <text x="14" y="166" class="f-zh" font-size="14" font-weight="700" fill="#93d5ff">继承本体改造 · 入侵者战机</text>
+      <text x="14" y="190" class="f-zh" font-size="12.5" font-weight="700" fill="#4ade80">火力 ×1.30 · 减伤系数 ×0.88（与英雄训练叠加）</text>
+      <rect x="14" y="204" width="306" height="28" rx="4" fill="#101f31"/>
+      <text x="24" y="222" class="f-zh" font-size="12" fill="#d7e8f8">定制火力 Lv.4 / 10</text>
+      <text x="310" y="222" text-anchor="end" class="f-zh" font-size="11" fill="#4ade80">继承生效</text>
+      <rect x="14" y="238" width="306" height="28" rx="4" fill="#101f31"/>
+      <text x="24" y="256" class="f-zh" font-size="12" fill="#d7e8f8">定制装甲 Lv.3 / 10</text>
+      <text x="310" y="256" text-anchor="end" class="f-zh" font-size="11" fill="#4ade80">继承生效</text>
+      <text x="14" y="284" class="f-zh" font-size="11" fill="#7c98b5">建造 SHAD / ORCA / BEAG 均累计解锁进度</text>
+
+      <!-- 3. 快捷演示抽屉入口（把长演示收进按需弹窗！） -->
+      <rect x="0" y="310" width="334" height="112" rx="6" fill="#0d1d2e" stroke="#2c5880"/>
+      <text x="14" y="334" class="f-zh" font-size="13.5" font-weight="700" fill="#7dd3fc">机制演示中心（弹窗直达 · 不占主屏）</text>
+      <g transform="translate(14, 346)">
+        <rect x="0" y="0" width="148" height="28" rx="4" fill="#152f49" stroke="#38bdf8"/>
+        <text x="74" y="18" text-anchor="middle" class="f-zh" font-size="11.5" fill="#e0f2fe">▶ 天赋分级演示</text>
+        <rect x="158" y="0" width="148" height="28" rx="4" fill="#152f49" stroke="#38bdf8"/>
+        <text x="232" y="18" text-anchor="middle" class="f-zh" font-size="11.5" fill="#e0f2fe">▶ 完整联动演示</text>
+        <rect x="0" y="36" width="148" height="28" rx="4" fill="#152f49" stroke="#3b6e99"/>
+        <text x="74" y="54" text-anchor="middle" class="f-zh" font-size="11.5" fill="#cbd5e1">▶ 额外出场演示</text>
+        <rect x="158" y="36" width="148" height="28" rx="4" fill="#152f49" stroke="#3b6e99"/>
+        <text x="232" y="54" text-anchor="middle" class="f-zh" font-size="11.5" fill="#cbd5e1">▶ 保存恢复示意</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- 【象限 2：右上】双专属天赋阶梯看板（用 Lv.0~5 阶梯胶囊取代展开 12 行文字！）(w=818, h=492) -->
+  <g transform="translate(1088, 66)">
+    <rect width="818" height="492" rx="8" fill="url(#cardB)" stroke="#29527a" stroke-width="1.4"/>
+    <text x="18" y="30" class="f-zh" font-size="18" font-weight="700" fill="#93d5ff">英雄专属天赋（点击任意阶梯查看详情 / 演练）</text>
+    <text x="800" y="29" text-anchor="end" class="f-zh" font-size="12" fill="#7c98b5">此前各级效果自动叠加生效</text>
+
+    <!-- 上半：天赋 A · 王牌航线 -->
+    <g transform="translate(18, 48)">
+      <rect width="782" height="206" rx="7" fill="url(#cardSubB)" stroke="#2b5a82" stroke-width="1.3"/>
+      <text x="16" y="28" class="f-zh" font-size="16" font-weight="700" fill="#ffffff">1 · 王牌航线</text>
+      <rect x="122" y="11" width="76" height="22" rx="4" fill="#143752" stroke="#38bdf8"/>
+      <text x="160" y="26" text-anchor="middle" class="f-mono" font-size="11.5" font-weight="700" fill="#7dd3fc">Lv.3 / 5</text>
+      <text x="210" y="26" class="f-zh" font-size="12" fill="#4ade80">当前空中补弹 5.0 秒/发（每级 -1.0 秒）</text>
+      <rect x="688" y="10" width="80" height="24" rx="4" fill="#152f49" stroke="#38bdf8"/>
+      <text x="728" y="26" text-anchor="middle" class="f-zh" font-size="11.5" fill="#bae6fd">▶ 演示</text>
+
+      <!-- 6 级横排阶梯药丸（彻底省去 240px 垂直展开！） -->
+      <g transform="translate(16, 44)">
+        <rect x="0" y="0" width="118" height="32" rx="5" fill="#0d261c" stroke="#22864d"/>
+        <text x="59" y="20" text-anchor="middle" class="f-mono" font-size="12" fill="#86efac">Lv.0 ✓</text>
+
+        <rect x="126" y="0" width="118" height="32" rx="5" fill="#0d261c" stroke="#22864d"/>
+        <text x="185" y="20" text-anchor="middle" class="f-mono" font-size="12" fill="#86efac">Lv.1 ✓</text>
+
+        <rect x="252" y="0" width="118" height="32" rx="5" fill="#0d261c" stroke="#22864d"/>
+        <text x="311" y="20" text-anchor="middle" class="f-mono" font-size="12" fill="#86efac">Lv.2 ✓</text>
+
+        <rect x="378" y="0" width="118" height="32" rx="5" fill="#133328" stroke="#4ade80" stroke-width="1.6"/>
+        <text x="437" y="20" text-anchor="middle" class="f-mono" font-size="12" font-weight="700" fill="#ffffff">Lv.3 当前</text>
+
+        <rect x="504" y="0" width="118" height="32" rx="5" fill="#2c2110" stroke="#fbbf24" stroke-width="1.6"/>
+        <text x="563" y="20" text-anchor="middle" class="f-mono" font-size="12" font-weight="700" fill="#fde047">Lv.4 下一级</text>
+
+        <rect x="630" y="0" width="120" height="32" rx="5" fill="#0d1623" stroke="#22364d"/>
+        <text x="690" y="20" text-anchor="middle" class="f-mono" font-size="12" fill="#64748b">Lv.5 待解锁</text>
+      </g>
+
+      <!-- 当前聚焦等级效果框 + 右侧升级按钮同行 -->
+      <rect x="16" y="88" width="516" height="102" rx="6" fill="#0c1724" stroke="#264769"/>
+      <text x="28" y="110" class="f-zh" font-size="12" font-weight="700" fill="#4ade80">当前 Lv.3 生效：</text>
+      <text x="128" y="110" class="f-zh" font-size="12" fill="#d1fae5">空中悬停持续自动补弹，连击目标触发追猎导引增伤。</text>
+      <line x1="28" y1="124" x2="518" y2="124" stroke="#1b344d"/>
+      <text x="28" y="146" class="f-zh" font-size="12" font-weight="700" fill="#fde047">下一级 Lv.4 解锁：</text>
+      <text x="142" y="146" class="f-zh" font-size="12" fill="#fef3c7">空中补弹缩短至 4.0 秒/发，返航装填窗口额外加速。</text>
+      <text x="28" y="174" class="f-zh" font-size="11" fill="#7c98b5">点击上方 Lv.0～Lv.5 任意胶囊，此处实时切换对应等级说明</text>
+
+      <!-- 右侧直达升级按钮 -->
+      <g transform="translate(546, 94)">
+        <rect width="220" height="90" rx="6" fill="url(#btnCyanB)" stroke="#7dd3fc" stroke-width="1.5"/>
+        <text x="110" y="34" text-anchor="middle" class="f-zh" font-size="15" font-weight="700" fill="#ffffff">升级王牌航线</text>
+        <text x="110" y="56" text-anchor="middle" class="f-mono" font-size="13" fill="#bae6fd">Lv.3 → Lv.4</text>
+        <polygon points="62,67 68,74 62,81 56,74" fill="#fde047"/>
+        <text x="76" y="79" class="f-zh" font-size="13" font-weight="700" fill="#fef08a">400 战略核心</text>
+        <circle cx="204" cy="14" r="5" fill="#fde047"/>
+      </g>
+    </g>
+
+    <!-- 下半：天赋 B · 滞空保障 -->
+    <g transform="translate(18, 268)">
+      <rect width="782" height="206" rx="7" fill="url(#cardSubB)" stroke="#2b5a82" stroke-width="1.3"/>
+      <text x="16" y="28" class="f-zh" font-size="16" font-weight="700" fill="#ffffff">2 · 滞空保障</text>
+      <rect x="122" y="11" width="76" height="22" rx="4" fill="#143752" stroke="#38bdf8"/>
+      <text x="160" y="26" text-anchor="middle" class="f-mono" font-size="11.5" font-weight="700" fill="#7dd3fc">Lv.2 / 5</text>
+      <text x="210" y="26" class="f-zh" font-size="12" fill="#89a5c0">对空防秒杀与迫降应急回收机制</text>
+      <rect x="688" y="10" width="80" height="24" rx="4" fill="#152f49" stroke="#38bdf8"/>
+      <text x="728" y="26" text-anchor="middle" class="f-zh" font-size="11.5" fill="#bae6fd">▶ 演示</text>
+
+      <!-- 6 级横排阶梯药丸 -->
+      <g transform="translate(16, 44)">
+        <rect x="0" y="0" width="118" height="32" rx="5" fill="#0d261c" stroke="#22864d"/>
+        <text x="59" y="20" text-anchor="middle" class="f-mono" font-size="12" fill="#86efac">Lv.0 ✓</text>
+
+        <rect x="126" y="0" width="118" height="32" rx="5" fill="#0d261c" stroke="#22864d"/>
+        <text x="185" y="20" text-anchor="middle" class="f-mono" font-size="12" fill="#86efac">Lv.1 ✓</text>
+
+        <rect x="252" y="0" width="118" height="32" rx="5" fill="#133328" stroke="#4ade80" stroke-width="1.6"/>
+        <text x="311" y="20" text-anchor="middle" class="f-mono" font-size="12" font-weight="700" fill="#ffffff">Lv.2 当前</text>
+
+        <rect x="378" y="0" width="118" height="32" rx="5" fill="#2c2110" stroke="#fbbf24" stroke-width="1.6"/>
+        <text x="437" y="20" text-anchor="middle" class="f-mono" font-size="12" font-weight="700" fill="#fde047">Lv.3 下一级</text>
+
+        <rect x="504" y="0" width="118" height="32" rx="5" fill="#0d1623" stroke="#22364d"/>
+        <text x="563" y="20" text-anchor="middle" class="f-mono" font-size="12" fill="#64748b">Lv.4 待解锁</text>
+
+        <rect x="630" y="0" width="120" height="32" rx="5" fill="#0d1623" stroke="#22364d"/>
+        <text x="690" y="20" text-anchor="middle" class="f-mono" font-size="12" fill="#64748b">Lv.5 待解锁</text>
+      </g>
+
+      <rect x="16" y="88" width="516" height="102" rx="6" fill="#0c1724" stroke="#264769"/>
+      <text x="28" y="110" class="f-zh" font-size="12" font-weight="700" fill="#4ade80">当前 Lv.2 生效：</text>
+      <text x="128" y="110" class="f-zh" font-size="12" fill="#d1fae5">高威胁防空集火触发应急护甲减伤并维持机动撤离。</text>
+      <line x1="28" y1="124" x2="518" y2="124" stroke="#1b344d"/>
+      <text x="28" y="146" class="f-zh" font-size="12" font-weight="700" fill="#fde047">下一级 Lv.3 解锁：</text>
+      <text x="142" y="146" class="f-zh" font-size="12" fill="#fef3c7">低血迫降后自动开启紧急抢修窗口，缩短重飞时间。</text>
+      <text x="28" y="174" class="f-zh" font-size="11" fill="#7c98b5">再也不需要把 6 级超长文字全部铺开拉滚条！</text>
+
+      <g transform="translate(546, 94)">
+        <rect width="220" height="90" rx="6" fill="url(#btnCyanB)" stroke="#7dd3fc" stroke-width="1.5"/>
+        <text x="110" y="34" text-anchor="middle" class="f-zh" font-size="15" font-weight="700" fill="#ffffff">升级滞空保障</text>
+        <text x="110" y="56" text-anchor="middle" class="f-mono" font-size="13" fill="#bae6fd">Lv.2 → Lv.3</text>
+        <polygon points="62,67 68,74 62,81 56,74" fill="#fde047"/>
+        <text x="76" y="79" class="f-zh" font-size="13" font-weight="700" fill="#fef08a">300 战略核心</text>
+        <circle cx="204" cy="14" r="5" fill="#fde047"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- 【象限 3：左下】英雄训练（左右双长按卡）+ 英雄独立 W 主动 / 被动双槽 (w=798, h=494) -->
+  <g transform="translate(276, 572)">
+    <rect width="798" height="494" rx="8" fill="url(#cardB)" stroke="#29527a" stroke-width="1.4"/>
+    <text x="18" y="30" class="f-zh" font-size="18" font-weight="700" fill="#93d5ff">英雄训练与独立装配</text>
+    <text x="780" y="29" text-anchor="end" class="f-zh" font-size="12" fill="#7c98b5">与普通兵种分开保存 · 共享已获卡牌等级</text>
+
+    <!-- 上半：火力训练 & 生命训练 并排 (不再竖着堆！) -->
+    <g transform="translate(18, 46)">
+      <!-- 火力训练 -->
+      <rect x="0" y="0" width="374" height="128" rx="7" fill="url(#cardSubB)" stroke="#2b557a"/>
+      <text x="14" y="26" class="f-zh" font-size="15" font-weight="700" fill="#ffffff">火力训练</text>
+      <text x="86" y="26" class="f-mono" font-size="13" fill="#7dd3fc">Lv.24 / 200</text>
+      <text x="360" y="26" text-anchor="end" class="f-mono" font-size="14" font-weight="700" fill="#4ade80">+48% → +50%</text>
+      <rect x="14" y="42" width="346" height="8" rx="4" fill="#09131f"/>
+      <rect x="14" y="42" width="90" height="8" rx="4" fill="url(#barCyanB)"/>
+      <rect x="14" y="66" width="346" height="46" rx="5" fill="url(#btnGoldB)" stroke="#fcd34d"/>
+      <text x="187" y="94" text-anchor="middle" class="f-zh" font-size="14" font-weight="700" fill="#ffffff">长按强化火力 · 820 军需券</text>
+
+      <!-- 生命训练 -->
+      <rect x="388" y="0" width="374" height="128" rx="7" fill="url(#cardSubB)" stroke="#2b557a"/>
+      <text x="402" y="26" class="f-zh" font-size="15" font-weight="700" fill="#ffffff">生命训练</text>
+      <text x="474" y="26" class="f-mono" font-size="13" fill="#7dd3fc">Lv.20 / 200</text>
+      <text x="748" y="26" text-anchor="end" class="f-mono" font-size="14" font-weight="700" fill="#4ade80">+40% → +42%</text>
+      <rect x="402" y="42" width="346" height="8" rx="4" fill="#09131f"/>
+      <rect x="402" y="42" width="76" height="8" rx="4" fill="url(#barGreenB)"/>
+      <rect x="402" y="66" width="346" height="46" rx="5" fill="url(#btnGoldB)" stroke="#fcd34d"/>
+      <text x="575" y="94" text-anchor="middle" class="f-zh" font-size="14" font-weight="700" fill="#ffffff">长按强化生命 · 700 军需券</text>
+    </g>
+
+    <!-- 下半：英雄独立装配 · W 主动 + 被动双卡片槽 -->
+    <text x="18" y="204" class="f-zh" font-size="15" font-weight="700" fill="#93d5ff">英雄独立技能槽（W 主动 + 1 被动）</text>
+
+    <!-- W 主动卡槽 -->
+    <g transform="translate(18, 218)">
+      <rect width="762" height="120" rx="7" fill="url(#cardSubB)" stroke="#c28e2c" stroke-width="1.3"/>
+      <rect x="14" y="14" width="52" height="52" rx="6" fill="#2a1f10" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="40" y="47" text-anchor="middle" class="f-mono" font-size="22" font-weight="700" fill="#fde047">W</text>
+      <text x="80" y="30" class="f-zh" font-size="13" fill="#9fb5cc">英雄 W 主动槽</text>
+      <!-- 下拉选择框 -->
+      <rect x="186" y="12" width="424" height="32" rx="4" fill="#132234" stroke="#d97706"/>
+      <text x="200" y="33" class="f-zh" font-size="13.5" font-weight="700" fill="#fde047">专属 · 极地俯冲导引 · Lv.2 / 3</text>
+      <text x="596" y="33" text-anchor="end" class="f-zh" font-size="12" fill="#93c5fd">▾</text>
+      <!-- 演示按钮 -->
+      <rect x="622" y="12" width="124" height="32" rx="4" fill="#17344f" stroke="#38bdf8"/>
+      <text x="684" y="33" text-anchor="middle" class="f-zh" font-size="12.5" fill="#e0f2fe">▶ 技能演示</text>
+      <!-- 效果说明 -->
+      <text x="80" y="64" class="f-zh" font-size="12.5" fill="#dbeafe">向指定区域高速发射追猎主弹齐射，命中后刷新机载补弹节拍。</text>
+      <text x="80" y="88" class="f-zh" font-size="11.5" fill="#7c98b5">冷却 18 秒 · 已接入 Auto W · 新开扩展对局生效</text>
+    </g>
+
+    <!-- 被动卡槽 -->
+    <g transform="translate(18, 352)">
+      <rect width="762" height="120" rx="7" fill="url(#cardSubB)" stroke="#386896" stroke-width="1.3"/>
+      <rect x="14" y="14" width="52" height="52" rx="6" fill="#142b40" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="40" y="46" text-anchor="middle" class="f-zh" font-size="18" font-weight="700" fill="#7dd3fc">被</text>
+      <text x="80" y="30" class="f-zh" font-size="13" fill="#9fb5cc">英雄被动槽</text>
+      <rect x="186" y="12" width="424" height="32" rx="4" fill="#132234" stroke="#38bdf8"/>
+      <text x="200" y="33" class="f-zh" font-size="13.5" font-weight="700" fill="#bae6fd">专属 · 高空冷流循环 · Lv.1 / 3</text>
+      <text x="596" y="33" text-anchor="end" class="f-zh" font-size="12" fill="#93c5fd">▾</text>
+      <rect x="622" y="12" width="124" height="32" rx="4" fill="#17344f" stroke="#38bdf8"/>
+      <text x="684" y="33" text-anchor="middle" class="f-zh" font-size="12.5" fill="#e0f2fe">▶ 技能演示</text>
+      <text x="80" y="64" class="f-zh" font-size="12.5" fill="#dbeafe">命中后自动装填弹药时额外恢复机体耐久并缩短转向迟滞。</text>
+      <text x="80" y="88" class="f-zh" font-size="11.5" fill="#7c98b5">常驻触发 · Q / E 与英雄专属天赋保持原规则</text>
+    </g>
+  </g>
+
+  <!-- 【象限 4：右下】英雄专属契约任务 + 2 张奖励卡并排 (w=818, h=494) -->
+  <g transform="translate(1088, 572)">
+    <rect width="818" height="494" rx="8" fill="#1a1511" stroke="#ba8739" stroke-width="1.6"/>
+    <!-- 契约头部 -->
+    <rect x="18" y="16" width="44" height="44" rx="6" fill="#3b2610" stroke="#fde047" stroke-width="1.5"/>
+    <polygon points="40,24 46,36 58,38 48,46 51,58 40,51 29,58 32,46 22,38 34,36" fill="#fde047" transform="scale(0.68) translate(19, 13)"/>
+    <text x="74" y="36" class="f-zh" font-size="19" font-weight="700" fill="#ffe397">专属技能契约 · 游隼航路</text>
+    <text x="74" y="56" class="f-zh" font-size="12" fill="#d8c08e">完成全部 3 项解锁 2 张游隼专属卡 · 英雄本体按上方条件独立出场</text>
+    <rect x="652" y="18" width="148" height="30" rx="5" fill="#2e2112" stroke="#f59e0b"/>
+    <text x="726" y="38" text-anchor="middle" class="f-zh" font-size="12.5" font-weight="700" fill="#fde047">进行中 · 2 / 3</text>
+
+    <!-- 3 项紧凑任务条 -->
+    <g transform="translate(18, 76)">
+      <!-- 任务 1 已完成 -->
+      <rect x="0" y="0" width="782" height="50" rx="6" fill="#0f231a" stroke="#227549"/>
+      <circle cx="24" cy="25" r="10" fill="#15803d"/>
+      <path d="M 19 25 L 23 29 L 30 21" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+      <text x="46" y="30" class="f-zh" font-size="13" fill="#d1fae5">1. 游隼普通导弹或追猎主弹亲自击毁 20 辆敌作战地面载具</text>
+      <text x="766" y="30" text-anchor="end" class="f-mono" font-size="13" font-weight="700" fill="#4ade80">20 / 20</text>
+
+      <!-- 任务 2 已完成 -->
+      <rect x="0" y="58" width="782" height="50" rx="6" fill="#0f231a" stroke="#227549"/>
+      <circle cx="24" cy="83" r="10" fill="#15803d"/>
+      <path d="M 19 83 L 23 87 L 30 79" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+      <text x="46" y="88" class="f-zh" font-size="13" fill="#d1fae5">2. 用普通对地导弹命中敌人后，自动补满弹药 12 次（出场满弹不计）</text>
+      <text x="766" y="88" text-anchor="end" class="f-mono" font-size="13" font-weight="700" fill="#4ade80">12 / 12</text>
+
+      <!-- 任务 3 进行中 -->
+      <rect x="0" y="116" width="782" height="54" rx="6" fill="#231c13" stroke="#d97706" stroke-width="1.3"/>
+      <circle cx="24" cy="143" r="10" fill="none" stroke="#fbbf24" stroke-width="1.8"/>
+      <text x="46" y="140" class="f-zh" font-size="13" font-weight="700" fill="#fef3c7">3. 普通以上获胜：本局命中至少 3 个不同敌作战目标且最终存活</text>
+      <text x="46" y="160" class="f-zh" font-size="11" fill="#c7b28e">结算计入，自定义测试与临时单位不计</text>
+      <text x="766" y="146" text-anchor="end" class="f-mono" font-size="13" font-weight="700" fill="#fde047">0 / 1</text>
+    </g>
+
+    <!-- 2 张奖励卡横向并排（再也不竖着叠两个巨型卡！） -->
+    <text x="18" y="274" class="f-zh" font-size="14" font-weight="700" fill="#ffe397">契约奖励 · 2 张英雄专属卡（可直达演示与培养）</text>
+
+    <g transform="translate(18, 288)">
+      <!-- 奖励卡 1 -->
+      <rect x="0" y="0" width="384" height="146" rx="6" fill="#121c28" stroke="#c28e2c" stroke-width="1.2"/>
+      <rect x="12" y="12" width="44" height="44" rx="5" fill="#2b2010" stroke="#fbbf24"/>
+      <text x="34" y="40" text-anchor="middle" class="f-mono" font-size="18" font-weight="700" fill="#fde047">W</text>
+      <text x="68" y="29" class="f-zh" font-size="14.5" font-weight="700" fill="#fde047">极地俯冲导引</text>
+      <text x="68" y="49" class="f-zh" font-size="11.5" fill="#9fb5cc">传说 · 专属 W 主动 · Lv.2 / 3</text>
+      <text x="12" y="80" class="f-zh" font-size="12" fill="#cbd5e1">齐射高跟踪导引弹并联动补弹循环，适合压制重甲。</text>
+      <rect x="12" y="98" width="112" height="34" rx="4" fill="#152f49" stroke="#38bdf8"/>
+      <text x="68" y="120" text-anchor="middle" class="f-zh" font-size="12" fill="#e0f2fe">▶ 技能演示</text>
+      <rect x="134" y="98" width="238" height="34" rx="4" fill="url(#btnCyanB)" stroke="#7dd3fc"/>
+      <text x="253" y="120" text-anchor="middle" class="f-zh" font-size="12.5" font-weight="700" fill="#ffffff">升至 Lv.3 · 300 战略核心</text>
+
+      <!-- 奖励卡 2 -->
+      <rect x="398" y="0" width="384" height="146" rx="6" fill="#121c28" stroke="#427aa8" stroke-width="1.2"/>
+      <rect x="410" y="12" width="44" height="44" rx="5" fill="#142b40" stroke="#38bdf8"/>
+      <text x="432" y="40" text-anchor="middle" class="f-zh" font-size="16" font-weight="700" fill="#7dd3fc">被</text>
+      <text x="466" y="29" class="f-zh" font-size="14.5" font-weight="700" fill="#bae6fd">高空冷流循环</text>
+      <text x="466" y="49" class="f-zh" font-size="11.5" fill="#9fb5cc">传说 · 专属被动 · Lv.1 / 3</text>
+      <text x="410" y="80" class="f-zh" font-size="12" fill="#cbd5e1">自动补弹回复耐久并优化高速盘旋时的姿态回复。</text>
+      <rect x="410" y="98" width="112" height="34" rx="4" fill="#152f49" stroke="#38bdf8"/>
+      <text x="466" y="120" text-anchor="middle" class="f-zh" font-size="12" fill="#e0f2fe">▶ 技能演示</text>
+      <rect x="532" y="98" width="238" height="34" rx="4" fill="url(#btnCyanB)" stroke="#7dd3fc"/>
+      <text x="651" y="120" text-anchor="middle" class="f-zh" font-size="12.5" font-weight="700" fill="#ffffff">升至 Lv.2 · 200 战略核心</text>
+    </g>
+
+    <!-- 底部任务演示胶囊条 -->
+    <g transform="translate(18, 448)">
+      <text x="0" y="22" class="f-zh" font-size="12" fill="#c7b28e">任务与联动说明：</text>
+      <rect x="116" y="2" width="160" height="28" rx="4" fill="#2c2112" stroke="#d97706"/>
+      <text x="196" y="20" text-anchor="middle" class="f-zh" font-size="12" fill="#fde047">▶ 任务与结算演示</text>
+      <rect x="288" y="2" width="160" height="28" rx="4" fill="#2c2112" stroke="#d97706"/>
+      <text x="368" y="20" text-anchor="middle" class="f-zh" font-size="12" fill="#fde047">▶ 完整联动演示</text>
+      <text x="782" y="21" text-anchor="end" class="f-zh" font-size="11.5" fill="#4ade80">全屏 4 象限 0 竖向主滚条</text>
+    </g>
+  </g>
+</svg>

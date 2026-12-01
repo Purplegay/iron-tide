@@ -42,11 +42,17 @@ func _ready() -> void:
 		check(battle.path_service.same_zone(ally_exit,enemy_exit),id+" original roads and bridges connect both starting regions",[ally_exit,enemy_exit])
 		check(battle.units.all(func(u):return battle.path_service.same_zone(u.position,ally_exit)),id+" starting miners can leave their base into the main land region")
 		var low_blocked := true
+		var prebroken_ok := true
 		for bridge:Array in row.bridges:
 			if not str(bridge[2]).begins_with("LOBRDG"): continue
+			var cell := Vector2i(bridge[0], bridge[1])
 			var center := Vector2(bridge[0]+0.5,bridge[1]+0.5) * Native.CELL
-			low_blocked = low_blocked and Native.flags(id,center) == 1 and battle.path_service.is_blocked(center,true)
-		if not row.bridges.is_empty(): check(low_blocked,id+" every imported low bridge blocks ships")
+			if row.prebroken_bridge_cells.has(cell):
+				prebroken_ok = prebroken_ok and battle.path_service.is_blocked(center,false) and not battle.path_service.is_blocked(center,true)
+			else:
+				low_blocked = low_blocked and Native.flags(id,center) == 1 and battle.path_service.is_blocked(center,true)
+		if not row.bridges.is_empty(): check(low_blocked,id+" every intact imported low bridge blocks ships")
+		if not row.prebroken_bridge_cells.is_empty(): check(prebroken_ok,id+" prebroken native low bridge gaps block land and allow ships")
 		var kinds:Dictionary={}
 		for tile:Array in row.cells:
 			var point:Vector2=Vector2(tile[0]+.5,tile[1]+.5)*Native.CELL

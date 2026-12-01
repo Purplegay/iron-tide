@@ -23,20 +23,28 @@ func _end_clip(unit: Unit) -> void:
 	clip = ""
 	frame = -1
 
-func tick(unit: Unit, delta: float) -> void:
-	if unit._dead or unit._deployed or unit.embarked_in != null or unit.has_move_order or unit.patrolling or unit.attack_ordered \
+const _SF_IDLE_CHECK := Unit._SF_AIR_LIFT | Unit._SF_INF_IDLE
+
+func tick(unit: Unit, delta: float, sf: int = -1) -> void:
+	if unit.has_move_order or unit._deployed or unit.attack_ordered or unit._dead or unit.embarked_in != null or unit.patrolling \
 			or unit._stun_timer > 0.0 or unit._fire_anim_time >= 0.0 or unit._muzzle > 0.0 \
-			or unit._moving() or unit.is_air_target():
+			or unit.velocity.length_squared() > 64.0:
 		if wait_left >= 0.0 or frame >= 0 or not clip.is_empty(): reset(unit)
 		return
 	var s: Dictionary = unit.special
-	if not s.is_empty():
-		if s.has("pounce") or (s.has("action") and not str(s.action).is_empty()):
+	var s_has := not s.is_empty()
+	var s_flags := sf if sf >= 0 else (unit._special_flags if (not s_has or unit._special_keys_snap.size() == s.size()) else -1)
+	if unit.is_air or (s_has and (s_flags < 0 or (s_flags & _SF_IDLE_CHECK) != 0)):
+		if (unit.is_air or s_flags < 0 or (s_flags & Unit._SF_AIR_LIFT) != 0) and unit.is_air_target():
 			if wait_left >= 0.0 or frame >= 0 or not clip.is_empty(): reset(unit)
 			return
-		if (s.has("chrono_left") or s.has("temporal_by")) and AlliedAbilities.frozen(unit):
-			if wait_left >= 0.0 or frame >= 0 or not clip.is_empty(): reset(unit)
-			return
+		if s_has and (s_flags < 0 or (s_flags & Unit._SF_INF_IDLE) != 0):
+			if s.has("pounce") or (s.has("action") and not str(s.action).is_empty()):
+				if wait_left >= 0.0 or frame >= 0 or not clip.is_empty(): reset(unit)
+				return
+			if not AlliedAbilities._frozen_candidates.is_empty() and (s.has("chrono_left") or s.has("temporal_by")) and AlliedAbilities.frozen(unit):
+				if wait_left >= 0.0 or frame >= 0 or not clip.is_empty(): reset(unit)
+				return
 	var at = unit.attack_target
 	if at != null and is_instance_valid(at) and unit._weapon_target_valid(at):
 		if wait_left >= 0.0 or frame >= 0 or not clip.is_empty(): reset(unit)
@@ -45,8 +53,8 @@ func tick(unit: Unit, delta: float) -> void:
 	wait_left = maxf(0.0, wait_left - delta)
 	if clip.is_empty() and wait_left > 0: return
 	var id: String = unit.unit_id
-	if unit.special.has("disguise") and float(unit.special.get("reveal", 0.0)) <= 0:
-		id = str(unit.special.disguise)
+	if s_has and s.has("disguise") and float(s.get("reveal", 0.0)) <= 0:
+		id = str(s.disguise)
 	var water: bool = unit._swimming()
 	var table: Dictionary = unit._seq if id == unit.unit_id else RA2Art.seq(id)
 	if clip.is_empty():

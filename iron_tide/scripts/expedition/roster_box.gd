@@ -3,6 +3,7 @@ extends VBoxContainer
 const Army=preload("res://scripts/expedition/army.gd")
 const Plan=preload("res://scripts/expedition/reinforcement_plan.gd")
 const Insights=preload("res://scripts/expedition/insights.gd")
+const Style=preload("res://scripts/expedition/ui_style.gd")
 signal changed(ok:bool)
 var picked:=""
 var times:Dictionary={}
@@ -16,7 +17,7 @@ class Slot extends Button:
 	func _get_drag_data(_at:Vector2) -> Variant:
 		if unit_id.is_empty():return null
 		board.select_unit(unit_id)
-		var ghost:=UiKit.make_label(text,15,UiKit.COL_ACCENT_2)
+		var ghost:=UiKit.make_label(text,14,Style.CYAN)
 		set_drag_preview(ghost)
 		return {"board":board,"unit":unit_id}
 
@@ -37,11 +38,11 @@ func _ready() -> void:
 		if not str(unit.get("hero","")).is_empty():continue
 		var due:=Plan.delay_for(unit.id,"",run,str(unit.get("variant","")))
 		times[unit.id]=minf(float(times.get(unit.id,INF)),due)
-	var active:=section("本关出战")
+	var active:=section("本关出战",Style.CYAN_DIM)
 	var slots:=make_grid(active,280.0,4)
 	var cells:=Expedition.formation_slots()
 	for i in cells.size():tile(slots,cells[i],i)
-	var reserve:=section("预备兵种")
+	var reserve:=section("预备兵种",Style.BORDER)
 	var reserves:=make_grid(reserve,220.0,6)
 	for id:String in Army.available(run):
 		if id not in cells:tile(reserves,id,-1)
@@ -50,27 +51,34 @@ func _ready() -> void:
 func make_grid(parent:VBoxContainer,card_width:float,max_columns:int) -> GridContainer:
 	var grid:=GridContainer.new()
 	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation",6)
-	grid.add_theme_constant_override("v_separation",6)
+	grid.add_theme_constant_override("h_separation",8)
+	grid.add_theme_constant_override("v_separation",8)
 	parent.add_child(grid)
 	var update:=func():
 		var viewport_w:=get_viewport_rect().size.x
 		var available:=grid.size.x if grid.size.x>0.0 else maxf(0.0,viewport_w-76.0)
 		var cap:=2 if viewport_w<=1024.0 else max_columns
 		var min_cols:=1 if viewport_w<=1024.0 else 2
-		grid.columns=clampi(floori((available+6.0)/(card_width+6.0)),min_cols,cap)
+		grid.columns=clampi(floori((available+8.0)/(card_width+8.0)),min_cols,cap)
 	grid.resized.connect(update)
 	update.call()
 	return grid
 
-func section(title:String) -> VBoxContainer:
-	var panel:=UiKit.make_panel(UiKit.COL_PANEL,UiKit.COL_LINE)
-	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+func section(title:String,border_color:Color) -> VBoxContainer:
+	var panel:=Style.make_surface(Style.BG_PANEL,border_color,7,12,10)
 	add_child(panel)
 	var column:=VBoxContainer.new()
+	column.add_theme_constant_override("separation",8)
 	panel.add_child(column)
-	column.add_child(UiKit.make_label(title,17,UiKit.COL_GOLD))
+	column.add_child(UiKit.make_label(title,16,Style.GOLD))
 	return column
+
+func _slot_style(bg:Color,border:Color,pad_left:int,pad_right:int,border_w:=1) -> StyleBoxFlat:
+	var sb:=Style.box_style(bg,border,6,8,6)
+	sb.set_border_width_all(border_w)
+	sb.content_margin_left=pad_left
+	sb.content_margin_right=pad_right
+	return sb
 
 func tile(parent:Control,id:String,index:int) -> void:
 	var button:=Slot.new()
@@ -79,12 +87,27 @@ func tile(parent:Control,id:String,index:int) -> void:
 	button.slot_index=index
 	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	button.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size.y=54
+	button.custom_minimum_size.y=60
 	button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	button.toggle_mode=true
-	button.text="拖回预备栏" if index<0 else "空槽 %d"%[index+1]
+	button.add_theme_font_size_override("font_size",13)
+	button.text="↩ 拖回预备栏" if index<0 else "空槽 %02d"%[index+1]
 	var current:=int(plan.counts.get(id,0))
 	var maximum:=0
+	var is_drop_zone:bool=index<0 and id.is_empty()
+	var pad_left:=56 if not id.is_empty() else 10
+	var pad_right:=58 if (index>=0 and not id.is_empty()) else 10
+	var base_bg:Color=Style.WARN_BG if is_drop_zone else (Style.BG_CARD if not id.is_empty() else Style.BG_SUB)
+	var base_bd:Color=Style.WARN_BORDER if is_drop_zone else (Style.CYAN_DIM if index>=0 and not id.is_empty() else Style.BORDER)
+	button.add_theme_stylebox_override("normal",_slot_style(base_bg,base_bd,pad_left,pad_right,1))
+	button.add_theme_stylebox_override("hover",_slot_style(Color("#1d3549") if not is_drop_zone else Color("#4a2220"),Style.CYAN if not is_drop_zone else Style.WARN,pad_left,pad_right,1))
+	button.add_theme_stylebox_override("pressed",_slot_style(Color("#203b4f"),Style.GOLD,pad_left,pad_right,2))
+	button.add_theme_stylebox_override("hover_pressed",_slot_style(Color("#26465d"),Style.GOLD_BRIGHT,pad_left,pad_right,2))
+	button.add_theme_stylebox_override("focus",_slot_style(Color(0,0,0,0),Color(0,0,0,0),pad_left,pad_right,0))
+	button.add_theme_color_override("font_color",Style.WARN if is_drop_zone else (Color.WHITE if not id.is_empty() else Style.TEXT_DIM))
+	button.add_theme_color_override("font_hover_color",Color.WHITE)
+	button.add_theme_color_override("font_pressed_color",Style.GOLD_BRIGHT)
+
 	if not id.is_empty():
 		var owned:=int(plan.owned.get(id,0))
 		button.text=Army.training_name(id)
@@ -96,32 +119,24 @@ func tile(parent:Control,id:String,index:int) -> void:
 		if times.has(id):button.text+="\n首批 "+Insights.time_text(times[id])
 		var portrait:=UnitIcon.new()
 		portrait.animate=false;portrait.show_status=false
-		portrait.setup(GameData.get_unit(id),UiKit.COL_ACCENT_2)
+		portrait.setup(GameData.get_unit(id),Style.CYAN)
 		portrait.custom_minimum_size=Vector2(44,36)
 		portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		button.add_child(portrait)
 		portrait.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-		portrait.offset_left=4;portrait.offset_right=48
+		portrait.offset_left=6;portrait.offset_right=50
 		portrait.offset_top=-18;portrait.offset_bottom=18
 		button.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		# Keep the button's normal, hover and selection backgrounds.
-		for state in ["normal","hover","pressed","hover_pressed","focus"]:
-			var style:=button.get_theme_stylebox(state).duplicate() as StyleBox
-			style.content_margin_left=52
-			if index>=0:style.content_margin_right=54
-			button.add_theme_stylebox_override(state,style)
 	if index>=0 and not id.is_empty():
 		var controls:=HBoxContainer.new()
 		button.add_child(controls)
 		controls.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-		controls.offset_left=-52;controls.offset_right=-4
-		controls.offset_top=-11;controls.offset_bottom=11
-		controls.add_theme_constant_override("separation",2)
+		controls.offset_left=-54;controls.offset_right=-4
+		controls.offset_top=-12;controls.offset_bottom=12
+		controls.add_theme_constant_override("separation",3)
 		for delta:int in [-1,1]:
-			var step:=Button.new()
-			step.text="−" if delta<0 else "+"
-			step.add_theme_font_size_override("font_size",13)
-			step.custom_minimum_size=Vector2(22,22)
+			var step:=Style.make_button("−" if delta<0 else "+","cyan" if delta>0 else "stepper",13,24)
+			step.custom_minimum_size=Vector2(24,24)
 			step.tooltip_text=("减少" if delta<0 else "增加")+" 1 个"+Army.training_name(id)+"出战"
 			step.disabled=current<=0 if delta<0 else current>=maximum
 			controls.add_child(step)

@@ -73,8 +73,9 @@ func _run_cold_load() -> void:
 	var bears := w.units.filter(func(u): return w.actor_alive(u) and u.side == "neutral" and u.unit_id == "POLARB")
 	expect(bears.size() == 4, "冷读后 4 只北极熊保持存活")
 	expect(w.get_node_or_null("AlliedFinaleSmudges") != null, "冷读后原图 Smudge 层重建")
-	var rebuilding := w.buildings.any(func(b): return w.actor_alive(b) and b.side == "enemy" and b.under_construction and b.special.get("allied_finale_room") == "YuriCountry")
-	expect(rebuilding, "冷读后 NodeCount 在建建筑保持在建状态")
+	var rebuilding_list := w.buildings.filter(func(b): return w.actor_alive(b) and b.side == "enemy" and b.under_construction and b.special.get("allied_finale_room") == "YuriCountry")
+	expect(not rebuilding_list.is_empty(), "冷读后 NodeCount 在建建筑保持在建状态")
+	expect(not rebuilding_list.is_empty() and bool(rebuilding_list[0].special.get("campaign_base_node", false)) and rebuilding_list[0].construction_work_rate() < 1.5, "冷读后 NodeCount 在建建筑保留原版重建速率(非 4x)")
 	print("SUMMARY: passed=%d failed=%d" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
 
@@ -264,6 +265,90 @@ func run() -> void:
 	var orcas := w.units.filter(func(u): return w.actor_alive(u) and u.side == "enemy" and u.unit_id == "ORCA" and int(u.special.get("head_games_wing", -1)) == 1)
 	expect(orcas.size() == 4 and orcas.all(func(u): return u.logistics.home != null and u.logistics.home.building_id == "GAAIRC"), "SOV07 预置 4 架 BadGuy3 入侵者战机停靠西翼空指部")
 	expect(w.get_node_or_null("HeadGamesSmudges") != null, "SOV07 加载原图 Smudge 层")
+	# Verify SOV07 BaseNode rebuild pacing, retail gates, wall ban, prereqs, cooldown, contested suppression & per-wing power
+	var s07_sentry = null
+	for b in w.buildings:
+		if w.actor_alive(b) and b.side == "enemy" and b.building_id == "NALASR" and int(b.special.get("head_games_wing", -1)) == 0:
+			s07_sentry = b
+			break
+	if s07_sentry != null:
+		var sentry_pos: Vector2 = s07_sentry.position
+		s07_sentry._die(null, false)
+		await get_tree().process_frame
+		w.allied_state.campaign_rebuild_wait = 0.0
+		w.CampaignEconomy.tick_base_nodes(w, 0.1)
+		expect(not w.buildings.any(func(b): return w.actor_alive(b) and b.side == "enemy" and b.under_construction and int(b.special.get("head_games_wing", -1)) == 0), "SOV07 未展开建造场(0bed4abc)前敌方不重建节点")
+		w.allied_state.head_deployed = 1.0
+		w.allied_state.campaign_rebuild_wait = 0.0
+		w.CampaignEconomy.tick_base_nodes(w, 5.0)
+		expect(not w.buildings.any(func(b): return w.actor_alive(b) and b.side == "enemy" and b.under_construction and b.building_id == "NALASR" and b.position.distance_to(sentry_pos) < 28.0), "SOV07 防御塔真实击毁后处于单点冷却期不原地秒刷")
+		# Advance past normal cooldown (16s), place an ally tank next to the site -> contested suppression blocks rebuild
+		var blocker = w.spawn_unit("HTNK", "ally", sentry_pos + Vector2(120.0, 0.0))
+		w.allied_state.campaign_rebuild_wait = 0.0
+		w.CampaignEconomy.tick_base_nodes(w, 12.0)
+		expect(not w.buildings.any(func(b): return w.actor_alive(b) and b.side == "enemy" and b.under_construction and b.building_id == "NALASR" and b.position.distance_to(sentry_pos) < 28.0), "SOV07 玩家单位在节点 5 格内压制时不原地刷工地")
+		if blocker != null: blocker.queue_free()
+		await get_tree().process_frame
+		w.allied_state.campaign_rebuild_wait = 0.0
+		w.CampaignEconomy.tick_base_nodes(w, 0.1)
+		var rebuilt_sentries := w.buildings.filter(func(b): return w.actor_alive(b) and b.side == "enemy" and b.under_construction and b.building_id == "NALASR" and b.position.distance_to(sentry_pos) < 28.0)
+		expect(rebuilt_sentries.size() == 1 and bool(rebuilt_sentries[0].special.get("campaign_base_node", false)) and is_equal_approx(rebuilt_sentries[0].construction_work_rate(), 0.67), "SOV07 解除压制后按原版普通难度速率(0.67x，非 4x)重建哨戒炮")
+	# AIBuildsWalls=no: destroying BadGuy3 GAWALL must never rebuild walls
+	var s07_wall = null
+	for b in w.buildings:
+		if w.actor_alive(b) and b.side == "enemy" and b.building_id == "GAWALL":
+			s07_wall = b
+			break
+	if s07_wall != null:
+		s07_wall._die(null, true)
+		await get_tree().process_frame
+		w.allied_state.campaign_rebuild_wait = 0.0
+		w.CampaignEconomy.tick_base_nodes(w, 0.1)
+		expect(not w.buildings.any(func(b): return w.actor_alive(b) and b.side == "enemy" and b.under_construction and b.building_id == "GAWALL"), "SOV07 遵循 AIBuildsWalls=no 不重建盟军围墙")
+	# Prereq gate: destroy all BadGuy3 RADAR sites (GAAIRC + GASPYSAT) & one ATESLA, block radar spots -> cannot rebuild ATESLA without radar prereq
+	var west_radars: Array = []
+	var west_prism = null
+	for b in w.buildings:
+		if w.actor_alive(b) and b.side == "enemy" and int(b.special.get("head_games_wing", -1)) == 1:
+			if b.building_id in ["GAAIRC", "GASPYSAT"]: west_radars.append(b)
+			elif b.building_id == "ATESLA" and west_prism == null: west_prism = b
+	if not west_radars.is_empty() and west_prism != null:
+		var radar_positions: Array[Vector2] = []
+		var prism_pos: Vector2 = west_prism.position
+		for rb in west_radars:
+			radar_positions.append(rb.position)
+			rb._die(null, true)
+		west_prism._die(null, true)
+		await get_tree().process_frame
+		var radar_blockers: Array = []
+		for rp in radar_positions:
+			var bk = w.spawn_unit("HTNK", "ally", rp)
+			if bk != null: radar_blockers.append(bk)
+		w.allied_state.campaign_rebuild_wait = 0.0
+		w.CampaignEconomy.tick_base_nodes(w, 0.1)
+		expect(not w.buildings.any(func(b): return w.actor_alive(b) and b.side == "enemy" and b.under_construction and b.building_id == "ATESLA" and b.position.distance_to(prism_pos) < 28.0), "SOV07 失去全部雷达前置(GAAIRC/GASPYSAT)后西翼无法跳前置重建光棱塔")
+		for bk in radar_blockers:
+			if is_instance_valid(bk): bk.queue_free()
+		await get_tree().process_frame
+	# Per-wing power isolation: destroying east wing NANRCT cuts east uncharged TESLA power & slows east rebuild without darkening west ATESLA
+	var east_nuke = null
+	var east_tesla = null
+	var west_prism_alive = null
+	const TeslaSupport = preload("res://scripts/units/tesla_support.gd")
+	for b in w.buildings:
+		if not w.actor_alive(b) or b.side != "enemy" or b.under_construction: continue
+		var wing := int(b.special.get("head_games_wing", -1))
+		if wing == 0 and b.building_id == "NANRCT": east_nuke = b
+		elif wing == 0 and b.building_id == "TESLA" and east_tesla == null and TeslaSupport.count(b) < 2: east_tesla = b
+		elif wing == 1 and b.building_id == "ATESLA" and west_prism_alive == null: west_prism_alive = b
+	if east_nuke != null and east_tesla != null and west_prism_alive != null:
+		east_nuke._die(null, true)
+		await get_tree().process_frame
+		w._update_power()
+		var east_rebuilding := w.buildings.filter(func(b): return w.actor_alive(b) and b.side == "enemy" and b.under_construction and int(b.special.get("head_games_wing", -1)) == 0)
+		expect(w.actor_power_low(east_tesla) and not east_tesla.is_operational(), "SOV07 摧毁东翼核电站后东翼独立低电、无充能磁暴线圈断电离线")
+		expect(not w.actor_power_low(west_prism_alive) and west_prism_alive.is_operational(), "SOV07 东翼断电不影响西翼独立电网与光棱塔运转")
+		expect(not east_rebuilding.is_empty() and east_rebuilding[0].construction_work_rate() < 0.67 * 0.85, "SOV07 东翼低电时东翼基地重建速度进一步衰减")
 
 	# 4. SOV01 Time Shift: NAPOWR=250, YAPPET=-675, YTNK AA=100, CBLC speed=3, MinLowPower=1.0, smudges
 	w = await _launch("yr_time_shift", "苏俄", 1)

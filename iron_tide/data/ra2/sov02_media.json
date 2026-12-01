@@ -1,0 +1,62 @@
+{
+  "clips": {
+    "S02_F00E": {
+      "source": "movmd03.mix > 0xf9098a76",
+      "sha256": "99aa2971ec57544bb478ae274f458ad874ad7639bee3826dd15fdf6a11ae33bf",
+      "size": 14181872,
+      "converted": true
+    }
+  },
+  "voices": {
+    "xs2so01": {
+      "source": "langmd.mix > audiomd.mix > 0x3c4435f4",
+      "sha256": "89bbfbcdead789148a467442a1d1bbdf8db65665cb1e732656ea9b52226123d3",
+      "duration_s": 6.13
+    },
+    "xs2so02": {
+      "source": "langmd.mix > audiomd.mix > 0xbad0475a",
+      "sha256": "8529472349b1cc2808ddf4c8b47c1f3c7d3a27ed3c10cb174149fcebd7b8a5ec",
+      "duration_s": 5.53
+    },
+    "xs2so03": {
+      "source": "langmd.mix > audiomd.mix > 0x718c94ff",
+      "sha256": "71c4b66de0efabc8ba0223a632317a75f9839f44656b2bbe6e3a2451680b4573",
+      "duration_s": 10.61
+    },
+    "xs2so04": {
+      "source": "langmd.mix > audiomd.mix > 0x6c89a447",
+      "sha256": "a52b20ab1728a7531863a72d1ce43b5e2fe3e4ced00d05da5590c5c1be033568",
+      "duration_s": 6.69
+    },
+    "xs2so06": {
+      "source": "langmd.mix > audiomd.mix > 0x2141054c",
+      "sha256": "1e433c4eaf795f478cd63482e9ee211f29b85682cc6cdb641308290daef33cc8",
+      "duration_s": 8.72
+    },
+    "csof120": {
+      "source": "langmd.mix > audiomd.mix > 0x4137343e",
+      "sha256": "2d8d612df57b54eee88e68ce86fdb39ec06044fbd95e0b197eaa9f4b57b7448a",
+      "duration_s": 1.8
+    },
+    "csof038": {
+      "source": "langmd.mix > audiomd.mix > 0xc7b9bd79",
+      "sha256": "bac475da4b8c5619d9b11713b8237b57fc9968edbe40ae29923782bfd76412a5",
+      "duration_s": 1.94
+    },
+    "csofu71": {
+      "source": "langmd.mix > audiomd.mix > 0x8cf2667d",
+      "sha256": "06ec186b69a22bc30d35198524bd5c1baf393b9bc5446f441e24927d354d14b0",
+      "duration_s": 10.98
+    },
+    "csofu31": {
+      "source": "langmd.mix > audiomd.mix > 0x78bd426e",
+      "sha256": "84c30637c11b906d0b8222315d7a840325fc24a5fdc3e297a5b582aa58865651",
+      "duration_s": 10.1
+    },
+    "csofu86": {
+      "source": "langmd.mix > audiomd.mix > 0x67bf262c",
+      "sha256": "efd3fbae695febf9193028e5ae7a0b0f4a276aae33a71f2c2863f87a31f1c3aa",
+      "duration_s": 7.89
+    }
+  }
+}

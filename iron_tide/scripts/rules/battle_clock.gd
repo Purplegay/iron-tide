@@ -1,19 +1,25 @@
 extends RefCounted
 class_name BattleClock
-## Saved seconds stay on the 15-tick data basis; Yuri speed 3 advances 20 rule ticks per wall second.
+## Saved seconds stay on the 15-tick data basis; Yuri speed 4 advances 30 rule ticks per wall second.
 ## Rendering FPS is independent; stored progress and prices keep their existing units.
 const RULE_TICKS_PER_SECOND := 15.0
-const NORMAL_TICKS_PER_SECOND := 20.0
-## Classic production uses one 60-tick equivalent; this does not change physics Hz.
+const NORMAL_TICKS_PER_SECOND := 30.0
+## Classic production uses one 60-tick equivalent relative to wall time (Conscript 1.05s, War Factory 21s); this does not change physics Hz.
 const PRODUCTION_TICKS_PER_SECOND := 60.0
-const PRODUCTION_SCALE := PRODUCTION_TICKS_PER_SECOND / RULE_TICKS_PER_SECOND
 const NORMAL_SCALE := NORMAL_TICKS_PER_SECOND / RULE_TICKS_PER_SECOND
+const PRODUCTION_SCALE := PRODUCTION_TICKS_PER_SECOND / NORMAL_TICKS_PER_SECOND
 ## Placed buildup and special action clocks are independent of production.
-const PLACED_BUILDUP_SCALE := 60.0 / RULE_TICKS_PER_SECOND
+const PLACED_BUILDUP_SCALE := 60.0 / NORMAL_TICKS_PER_SECOND
 const KIROV_BOMB_TICKS_PER_SECOND := 30.0
 
+static func native_seconds_speed(data: Dictionary) -> bool:
+	return bool(data.get("ra3_native", false)) or bool(data.get("production_seconds_native", false)) or str(data.get("id", "")) == "YURIKO"
+
+static func authored_speed(data: Dictionary, speed: float) -> float:
+	return speed / NORMAL_SCALE if native_seconds_speed(data) else speed
+
 static func production_scale(data: Dictionary) -> float:
-	return 1.0 if data.get("production_seconds_native", false) else PRODUCTION_SCALE
+	return (1.0 / NORMAL_SCALE) if data.get("production_seconds_native", false) else PRODUCTION_SCALE
 
 static func set_speed(multiplier: float = 1.0) -> void:
 	GM.fast_forward = clampf(multiplier, 0.25, 3.0)

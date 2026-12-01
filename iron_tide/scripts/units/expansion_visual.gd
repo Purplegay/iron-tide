@@ -3,6 +3,7 @@ const COUNT_LABELS = [["heat_charges","余温填弹"],["sonic_count","声波计�
 const LIST_LABELS = [["scrap","废铁装甲"],["crystals","棱镜晶体"],["echoes","昨日弹仓"]]
 const STATUS_ICONS = {"succession_available":"ps_watch_succession","succession":"ps_watch_succession","temporary_post":"ap_watch_posts","temporary_reserve":"ps_watch_succession","temporary_twin":"ap_north_twin","temporary_mirror":"ap_mirror_fork","scrap":"ps_spine_scrap","echoes":"ps_north_echo","crystals":"ps_prism_crystal","mark":"ap_tracer_mark","mirror_shield":"guard","mirrors":"ap_mirror_fork","dive_cloak":"smoke","heat_charges":"reload","arc_count":"electric","sonic_count":"naval","cover":"guard"}
 const R=preload("res://scripts/units/expansion_rules.gd")
+const Idle=preload("res://scripts/units/unit_expansion_idle.gd")
 const TIMERS={"swap_cd":"交换冷却","rebirth_lock":"继任整备","tracer_arm":"曳光待发","relay_left":"接力填弹","relay_cd":"接力冷却","deck_cd":"甲板轮换冷却","dive":"潜水跳脱","afterheat_cd":"余温冷却","capacitor_cd":"电容冷却","dive_boost":"俯冲余势","dive_cloak":"投弹隐身","move_lock":"断电定身","speed_left":"机动加速"}
 const EMPTY_DICT: Dictionary = {}
 const EMPTY_ARR: Array = []
@@ -15,6 +16,10 @@ static func entries(unit) -> Array:
 	if not has_state and not is_temp and passive_id != "ps_spine_scrap" and passive_id != "ps_watch_succession":
 		return []
 	var s: Dictionary = unit.special[R.KEY] if has_state else EMPTY_DICT
+	if has_state and not is_temp and passive_id != "ps_spine_scrap" and passive_id != "ps_watch_succession":
+		var sz := s.size()
+		if sz <= 8 and int(s.get("arc_count", 0)) == 0 and ((sz == 8 and s.has_all(Idle.INERT_KEY_LIST_8)) or (sz == 2 and s.has("arc_count") and s.has("shot_idle")) or Idle.INERT_KEYS.has_all(s.keys())):
+			return []
 	var out: Array = []
 	var s_has_effect_keys: bool = not s.is_empty() and not (s.size() == 1 and s.has("side"))
 	if s_has_effect_keys:
@@ -68,14 +73,13 @@ static func has_visual_state(unit: Unit, state: Dictionary) -> bool:
 	if unit.special.has("expansion_temporary") or unit.passive.get("id")=="ps_watch_succession": return true
 	if unit.selected and unit.special.get("academy_hero")=="E1": return true
 	if int(state.get("arc_count",0))>0 or float(state.get("prism_damage",0.0))!=0.0: return true
-	const Idle = preload("res://scripts/units/unit_expansion_idle.gd")
-	if state.size()>Idle.INERT_KEYS.size(): return true
-	for key in state:
-		if not Idle.INERT_KEYS.has(key): return true
-	return false
+	var sz := state.size()
+	if sz == 0: return false
+	if sz > 8: return true
+	return not ((sz == 8 and state.has_all(Idle.INERT_KEY_LIST_8)) or (sz == 2 and state.has("arc_count") and state.has("shot_idle")) or Idle.INERT_KEYS.has_all(state.keys()))
 
 static func draw(unit: Unit) -> void:
-	var s:Dictionary=unit.special.get(R.KEY,{})
+	var s:Dictionary=unit.special.get(R.KEY,EMPTY_DICT)
 	if not has_visual_state(unit, s): return
 	var center:=Vector2(0,-unit.radius-16-unit._visual_lift())
 	if s.has("mirror_shield"):

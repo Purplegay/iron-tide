@@ -123,11 +123,13 @@ static func recruit(ai,j: Dictionary,key: String,retail) -> bool:
 	var ready:=true
 	var queued:=false
 	var starting_size:int=j.members.size()
+	var side_units: Array = ai.battle._units_for_side(ai.house_id) if ai.battle is Battle else ai.battle.units
+	var side_bldgs: Array = ai.battle._buildings_for_side(ai.house_id) if ai.battle is Battle else ai.battle.buildings
 	for part in DB.data.formations[DB.data.teams[j.team].force]:
 		var id:=formation_product(part.product)
 		var need:=int(part.count)-int(counts_by_id.get(id,0))
 		if need<=0: continue
-		for u in ai.battle.units:
+		for u in side_units:
 			if not retail.available(ai,u,id): continue
 			if u.is_harvester and ai.Economy.miners(ai,false)<=ai.Economy.desired_miners(ai): continue
 			u.special[MEMBER]=key
@@ -139,7 +141,7 @@ static func recruit(ai,j: Dictionary,key: String,retail) -> bool:
 		ready=false
 		if queued or ai.battle.ai_population_full(ai.house_id) or not GameData.unit_in_production_catalog(id): continue
 		var in_line:=0
-		for b in ai.battle.buildings:
+		for b in side_bldgs:
 			if ai.battle.actor_alive(b) and b.side==ai.house_id: in_line+=b.production.count(id)
 		if need<=in_line: continue
 		queued=retail.buy_member(ai,id)

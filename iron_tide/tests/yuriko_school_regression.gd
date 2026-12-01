@@ -244,15 +244,9 @@ func check_wedding_cg(view) -> void:
 	var original:=MetaProgress.yuriko_school.duplicate(true)
 	var wallet:=MetaProgress.currency.duplicate(true)
 	var gallery=preload("res://scripts/screens/yuriko_cg.gd")
-	MetaProgress.currency.diamonds=100000
-	for candidate in [{"affinity":19,"read":{"desk":0}},{"affinity":20,"read":{}}]:
-		MetaProgress.yuriko_school.affinity=candidate.affinity
-		MetaProgress.yuriko_school.read=candidate.read
-		view.hub(8)
-		check(not click(view.stage,"收藏整组") and Book.buy_wedding_cg()==Book.WEDDING_HEAD_REQUIREMENT and MetaProgress.balance("diamonds")==100000 and not Book.owns_wedding_cg(),"both head milestones required before gallery purchase")
-	MetaProgress.yuriko_school.read={"desk":0}
-	MetaProgress.yuriko_school.journal_head=false
-	check(Book.journal_head_unlocked() and not Book.wear(Book.WEDDING_OUTFIT),"head alone does not grant wedding outfit")
+	MetaProgress.yuriko_school.classic_head_unlocked=true
+	MetaProgress.yuriko_school.classic_head=true
+	check(Book.journal_head_unlocked() and not Book.wear(Book.WEDDING_OUTFIT),"default anime head alone does not grant wedding outfit")
 	MetaProgress.currency.diamonds=99999
 	view.hub(0)
 	check(click(view.stage,"CG 集"),"gallery opens from journal")
@@ -278,10 +272,10 @@ func check_wedding_cg(view) -> void:
 	check(Book.wear(Book.WEDDING_OUTFIT),"album grants wearable outfit after reload")
 	view.hub(3)
 	check(click(view.stage,"头部外观"),"open head catalog")
-	check(view.model.journal_head and view.model.body.find_child("YurikoUnitHead",true,false)!=null and not click(view.stage,"原版头型"),"wedding forces AI head without altering ordinary outfit preference")
+	check(view.model.journal_head and view.model.body.find_child("YurikoUnitHead",true,false)!=null and not click(view.stage,"原版头型"),"wedding forces anime head without altering ordinary outfit preference")
 	var garment:MeshInstance3D=view.model.body.find_child("YurikoBody",true,false)
 	check(garment.mesh.get_surface_count()==3 and garment.get_node(garment.skeleton)==view.model.rig and view.model.rig.get_bone_count()==36,"bridal mesh bound to the moving unit rig")
-	check(Book.wear(0) and not Book.journal_head_equipped(),"returning to ordinary outfit restores preferred head")
+	check(Book.wear(0) and Book.classic_head_equipped() and not Book.journal_head_equipped(),"returning to ordinary outfit restores preferred classic head")
 	view.hub(8)
 	click(view.stage,"重温 · 等你看够")
 	var next_rect:=Rect2()
@@ -316,59 +310,265 @@ func check_wedding_cg(view) -> void:
 	view.hub(3)
 
 func check_head_wardrobe(view) -> void:
-	var previous:=MetaProgress.yuriko_school.duplicate(true)
-	var progress:=previous.duplicate(true)
-	progress.affinity=20
-	progress.pages=8
-	progress.gm_open=true
-	progress.journal_head=true
-	check(Book.commit(progress),"load high-affinity profile without completed chapter")
+	var Unread = preload("res://scripts/units/yuriko_unread.gd")
+	var previous := MetaProgress.yuriko_school.duplicate(true)
+	var progress := previous.duplicate(true)
+	progress.affinity = 100
+	progress.pages = 8
+	progress.gm_open = true
+	progress.classic_head = true
+	progress.journal_head = false
+	progress.erase("classic_head_unlocked")
+	progress.erase("classic_head_unread")
+	progress.erase("classic_head_echo")
+	check(Book.commit(progress), "load high-affinity GM profile with stale classic preference")
 	view.hub(3)
-	check(click(view.stage,"头部外观"),"open head catalog")
-	check(not click(view.stage,"手记头型") and not Book.wear_journal_head(true) and not view.model.journal_head,"available pages, GM story access and stale preference cannot unlock head")
-	progress=progress.duplicate(true)
+	check(Book.journal_head_equipped() and not Book.classic_head_unlocked() and not Book.classic_head_equipped(), "anime head is default and stale classic preference is rejected")
+	check(view.model.journal_head and view.model.body.find_child("YurikoUnitHead", true, false) != null and not view.model.body.scene_file_path.contains("/classic/"), "wardrobe defaults to anime 3D head")
+	check(Psi.portrait_texture(0) is AtlasTexture and (Psi.portrait_texture(0) as AtlasTexture).atlas.resource_path.ends_with("story_portraits.png"), "2D portrait defaults to anime face")
+	var Guide = preload("res://scripts/expedition/field_guide.gd")
+	var guide_view := Guide.new()
+	var guide_scroll := ScrollContainer.new()
+	var guide_col := VBoxContainer.new()
+	guide_scroll.add_child(guide_col)
+	guide_view.show_hero_story(0, ["YURIKO"], guide_col)
+	var fg_tex: Texture2D = (guide_col.find_children("*", "TextureRect", true, false)[0] as TextureRect).texture
+	check(fg_tex is AtlasTexture and (fg_tex as AtlasTexture).atlas.resource_path.ends_with("story_portraits.png"), "field guide uses default anime portrait")
+	var unit_icon := UnitIcon.new()
+	unit_icon.setup(GameData.get_unit("YURIKO"), Color.WHITE)
+	check(unit_icon.cameo_texture is AtlasTexture and (unit_icon.cameo_texture as AtlasTexture).atlas.resource_path.ends_with("story_portraits.png"), "unit icon uses default anime portrait")
+	unit_icon.free()
+	guide_scroll.free()
+	guide_view.free()
+	check(not click(view.wardrobe_catalog, "头部外观") and not click(view.stage, "原版头型") and not Book.wear_journal_head(false), "classic head tab, card, icon and equip are completely hidden before secret line")
+	var leaked_classic_icon := false
+	for btn: Button in view.wardrobe_catalog.find_children("*", "Button", true, false):
+		if btn.text.contains("原版") or btn.text.contains("头部外观"):
+			leaked_classic_icon = true
+		if btn.icon != null and btn.icon.resource_path.contains("Portrait_Japan_Yuriko"):
+			leaked_classic_icon = true
+	check(not leaked_classic_icon, "no classic head button, text or portrait icon exists before unlock")
+	check(not view.message.text.contains("原版") and not view.message.text.contains("头型"), "wardrobe header gives zero hint about hidden classic head")
+
+	# Complete the 3-step hidden dark questline in real skirmish battles (wearing ward outfit 0).
+	progress = previous.duplicate(true)
+	progress.pages = 8
+	progress.read = {}
+	progress.learned = ["Shield_Rank1"]
+	progress.skin = 0
 	progress.erase("gm_open")
-	progress.erase("journal_head")
-	progress.read={"desk":0}
-	progress.affinity=19
-	progress.gifts={"cola":1}
-	progress.given={"cola":1}
-	check(Book.commit(progress),"load completed chapter below threshold")
-	view.hub(3)
-	check(click(view.stage,"头部外观"),"open head catalog")
-	check(not click(view.stage,"手记头型") and view.model.body.scene_file_path.contains("/classic/"),"chapter alone uses retail body")
-	view.present("cola")
-	check(Book.affinity_level()==20 and view.message.text.contains("已解锁手记头型"),"repeat gift unlocks at level 20 after reading chapter five")
-	view.hub(3)
-	check(click(view.stage,"头部外观"),"open head catalog")
-	check(not view.model.journal_head and click(view.stage,"手记头型") and view.model.journal_head,"optional head equips from wardrobe")
-	check(click(view.stage,"衣装　"),"open outfit catalog" )
-	for skin_index in [0,1]:
-		check(click(view.stage,Psi.SKINS[skin_index]) and view.model.body.find_child("YurikoUnitHead",true,false)!=null,"journal head follows outfit")
-	MetaProgress.yuriko_school={}
+	progress.erase("classic_head_unlocked")
+	progress.erase("classic_head_unread")
+	progress.erase("classic_head_echo")
+	progress.erase("classic_head")
+	check(Book.commit(progress), "prepare clean met profile before chapter one")
+
+	BattleRequest.configure_skirmish(MatchRules.EXTENDED, {"country":"美国", "map_size":2400, "starting_funds":8000})
+	var field = load("res://scenes/battle.tscn").instantiate()
+	add_child(field)
+	var w = field.battle
+	w._place_building("GAPILE", "ally", w.player_start() + Vector2(175, 95), true)
+	check(Psi.summon(w), "summon Yuriko in ward outfit for secret echo")
+	var u = Psi.hero(w)
+	check(u != null and u.yuriko_model.outfit == 0 and u.yuriko_model.body.find_child("YurikoUnitHead", true, false) != null, "summoned Yuriko defaults to anime head in battle")
+	var enemy_b = w._place_building("NAHAND", "enemy", u.position + Vector2(90, 0), true)
+	var enemy_u = w.spawn_unit("E1", "enemy", u.position + Vector2(60, 0))
+	check(Psi.shield(u), "cast active psi power in ward outfit")
+	for k in 20:
+		Book.record_classic_echo_kill(w, u, enemy_u)
+	Book.record_classic_echo_kill(w, u, enemy_b)
+	Book.record_classic_echo_burst_kill(w, u, enemy_u)
+	# GM-forced win must NOT settle the secret questline.
+	w.end_battle(true, false, true)
+	check(not Book.classic_head_unlocked() and MetaProgress.yuriko_school.get("classic_head_echo", {}).is_empty(), "GM-forced victory cannot advance secret classic head line")
+	field.free()
+
+	# Real (non-GM) victory banks the 3 battle feats silently; still locked until chapter one (gate) is read.
+	BattleRequest.configure_skirmish(MatchRules.EXTENDED, {"country":"美国", "map_size":2400, "starting_funds":8000})
+	field = load("res://scenes/battle.tscn").instantiate()
+	add_child(field)
+	w = field.battle
+	w._place_building("GAPILE", "ally", w.player_start() + Vector2(175, 95), true)
+	check(Psi.summon(w), "summon Yuriko for real victory secret echo")
+	u = Psi.hero(w)
+	enemy_b = w._place_building("NAHAND", "enemy", u.position + Vector2(90, 0), true)
+	enemy_u = w.spawn_unit("E1", "enemy", u.position + Vector2(60, 0))
+	check(Psi.shield(u), "cast shield for breakout feat")
+	for k in 20:
+		Book.record_classic_echo_kill(w, u, enemy_u)
+	Book.record_classic_echo_kill(w, u, enemy_b)
+	Book.record_classic_echo_burst_kill(w, u, enemy_u)
+	w.end_battle(true, false, false)
+	field.free()
+	check(not Book.classic_head_unlocked() and MetaProgress.yuriko_school.get("classic_head_echo", {}).get("kills", false), "real victory banks feats silently without unlocking before chapter one")
+
+	# Reading chapter one (gate) completes the hidden dark questline and raises the red dot!
+	var gate: Dictionary = Book.episodes[0]
+	view.hub(0)
+	view.read_episode(gate)
+	for step in 80:
+		if Book.classic_head_unlocked(): break
+		view.advance(0 if Book.choosing(gate) else -1)
+	check(Book.classic_head_unlocked() and Book.classic_head_unread() and Book.journal_head_equipped(), "secret line unlocks classic head with red dot without replacing default anime face")
+	check(Unread.classic_head() and Unread.section(3), "unread tracker marks wardrobe section for newly unlocked classic head")
+
+	# Verify red dot propagates to Main Menu, Base, and CG Collection entries.
+	var menu_check := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	add_child(menu_check)
+	var menu_yuriko: Button = null
+	for b: Button in menu_check.find_children("*", "Button", true, false):
+		if b.text == "百合子手记":
+			menu_yuriko = b
+			break
+	check(menu_yuriko != null and menu_yuriko.has_node("AttentionDot") and str(menu_yuriko.get_meta("attention_reason", "")).contains("已解锁原版头型"), "main menu Yuriko entry shows red dot for newly unlocked classic head")
+	menu_check.free()
+
+	var base_check := (load("res://scenes/meta.tscn") as PackedScene).instantiate()
+	add_child(base_check)
+	var base_yuriko: Button = base_check.find_child("YurikoBaseTab", true, false)
+	check(base_yuriko != null and base_yuriko.has_node("AttentionDot"), "base Yuriko tab shows red dot for newly unlocked classic head")
+	base_check.free()
+
+	var cg_check := (load("res://scenes/cg_collection.tscn") as PackedScene).instantiate()
+	add_child(cg_check)
+	var cg_yuriko: Button = cg_check.find_child("YurikoJournal", true, false)
+	check(cg_yuriko != null and cg_yuriko.has_node("AttentionDot"), "CG collection Yuriko entry shows red dot for newly unlocked classic head")
+	cg_check.free()
+
+	# Inside Yuriko journal: wardrobe nav tab and head sub-tab show red dots; opening head sub-tab shows card red dot and marks read.
+	view.hub(0)
+	check(view.wardrobe_nav_btn != null and view.wardrobe_nav_btn.has_node("AttentionDot"), "journal wardrobe nav tab shows red dot")
+	check(click(view.stage, "试衣间"), "open wardrobe via red dot")
+	var head_sub_btn: Button = null
+	for b: Button in view.wardrobe_catalog.find_children("*", "Button", true, false):
+		if b.text.begins_with("头部外观"):
+			head_sub_btn = b
+			break
+	check(head_sub_btn != null and head_sub_btn.has_node("AttentionDot"), "head catalog tab appears with red dot after unlock")
+	check(click(view.wardrobe_catalog, "头部外观"), "open newly unlocked head catalog")
+	var classic_card: Button = null
+	for b: Button in view.wardrobe_catalog.find_children("*", "Button", true, false):
+		if b.text.begins_with("原版头型"):
+			classic_card = b
+			break
+	check(classic_card != null and classic_card.has_node("AttentionDot") and classic_card.icon != null and classic_card.icon.resource_path.ends_with("Portrait_Japan_Yuriko_01.png"), "classic head card appears with icon and red dot on first view")
+	check(not Book.classic_head_unread() and not Unread.section(3), "viewing head catalog clears classic head unread red dot")
+
+	# Equip classic head, verify 3D + 2D + reload + demo, then switch back to default anime face.
+	check(view.model.journal_head and click(view.stage, "原版头型") and not view.model.journal_head and view.model.body.find_child("YurikoUnitHead", true, false) == null, "classic head equips from wardrobe")
+	check(Psi.portrait_texture(0).resource_path.ends_with("Portrait_Japan_Yuriko_01.png"), "equipping classic head switches 2D portrait to classic")
+	MetaProgress.yuriko_school = {}
 	MetaProgress.load_save()
-	check(Book.journal_head_equipped(),"equipped head survives profile reload")
+	check(Book.classic_head_equipped() and not Book.journal_head_equipped(), "equipped classic head survives profile reload")
 	view.show_demo()
-	var preview=view.get_child(-1)
-	check(preview.model.body.find_child("YurikoUnitHead",true,false)!=null,"skill demo uses equipped head")
+	var preview = view.get_child(-1)
+	check(preview.model.body.find_child("YurikoUnitHead", true, false) == null, "skill demo uses equipped classic head")
 	preview.hide()
 	view.hub(3)
-	check(click(view.stage,"头部外观"),"open head catalog")
-	check(click(view.stage,"原版头型") and view.model.body.find_child("YurikoUnitHead",true,false)==null and Book.journal_head_unlocked(),"switch to original and keep entitlement")
-	progress=previous.duplicate(true)
-	progress.affinity=20
-	progress.pages=5
-	progress.read={"gate":0,"rice":0,"map":0,"again":0}
-	check(Book.commit(progress),"prepare level 20 before chapter five")
-	var desk:Dictionary=Book.episodes[4]
+	check(click(view.wardrobe_catalog, "头部外观"), "reopen head catalog")
+	check(click(view.stage, "动漫脸") and view.model.body.find_child("YurikoUnitHead", true, false) != null and Book.classic_head_unlocked(), "switch back to default anime head while keeping classic entitlement")
+	check(Psi.portrait_texture(0) is AtlasTexture, "switching back restores anime 2D portrait")
+
+	check(Book.commit(previous), "restore profile after head boundary checks")
+	view.hub(3)
+
+func find_button(root:Node, prefix:String) -> Button:
+	for b:Button in root.find_children("*","Button",true,false):
+		if b.text.begins_with(prefix):
+			return b
+	return null
+
+func check_daily_activity_red_dot(view) -> void:
+	var Unread = preload("res://scripts/units/yuriko_unread.gd")
+	var previous := MetaProgress.yuriko_school.duplicate(true)
+	var all_base_read := {}
+	var diary_eps:Array = []
+	for ep:Dictionary in Book.episodes:
+		if ep.has("diary_cost"):
+			diary_eps.append(ep)
+		else:
+			all_base_read[ep.id] = 0
+	var first_diary:Dictionary = diary_eps[0]
+	var second_diary:Dictionary = diary_eps[1]
+
+	# Unmet profile with diary cannot unlock or raise red dots.
+	check(Book.commit({"pages":0, "daily_diaries":1}), "seed unmet profile with diary")
+	check(not Unread.has_unlockable_diary() and not Unread.section(1), "unmet profile suppresses diary unlock red dot")
+
+	# All non-diary episodes read and 0 diaries -> no red dot anywhere.
+	var base_state := {"pages":8, "read":all_base_read.duplicate(true), "daily_diaries":0}
+	check(Book.commit(base_state), "seed read profile with zero diaries")
+	check(not Unread.has_unlockable_diary() and not Unread.section(1), "zero diaries leaves daily activity section clear")
+	view.hub(1)
+	var activity_tab := find_button(view.stage, "日常活动")
+	var first_btn := find_button(view.stage, first_diary.title + "　")
+	check(activity_tab != null and not activity_tab.has_node("AttentionDot"), "daily activity tab has no red dot at zero diaries")
+	check(first_btn != null and not first_btn.has_node("AttentionDot"), "locked diary activity row has no red dot at zero diaries")
+
+	# Holding 1 daily diary raises red dots on external entries, nav tab (both unselected & selected), and unlockable rows.
+	var with_diary := base_state.duplicate(true)
+	with_diary.daily_diaries = 1
+	check(Book.commit(with_diary), "seed profile with one daily diary")
+	check(Unread.has_unlockable_diary() and Unread.section(1), "holding a daily diary marks daily activity section")
+
+	var menu_check := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	add_child(menu_check)
+	var menu_yuriko := find_button(menu_check, "百合子手记")
+	check(menu_yuriko != null and menu_yuriko.has_node("AttentionDot") and str(menu_yuriko.get_meta("attention_reason", "")).contains("日常日记"), "main menu Yuriko entry shows red dot for unlockable daily diary")
+	menu_check.free()
+
+	var base_check := (load("res://scenes/meta.tscn") as PackedScene).instantiate()
+	add_child(base_check)
+	var base_yuriko:Button = base_check.find_child("YurikoBaseTab", true, false)
+	check(base_yuriko != null and base_yuriko.has_node("AttentionDot"), "base Yuriko tab shows red dot for unlockable daily diary")
+	base_check.free()
+
+	var cg_check := (load("res://scenes/cg_collection.tscn") as PackedScene).instantiate()
+	add_child(cg_check)
+	var cg_yuriko:Button = cg_check.find_child("YurikoJournal", true, false)
+	check(cg_yuriko != null and cg_yuriko.has_node("AttentionDot"), "CG collection Yuriko entry shows red dot for unlockable daily diary")
+	cg_check.free()
+
 	view.hub(0)
-	view.read_episode(desk)
-	check(not Book.journal_head_unlocked(),"opening the chapter leaves the head locked")
-	for step in 80:
-		if Book.journal_head_unlocked():break
-		view.advance(0 if Book.choosing(desk) else -1)
-	check(Book.journal_head_unlocked() and view.message.text.contains("已解锁手记头型") and not Book.journal_head_equipped(),"finishing chapter five unlocks without auto-equipping")
-	check(Book.commit(previous),"restore profile after head boundary checks")
+	activity_tab = find_button(view.stage, "日常活动")
+	check(activity_tab != null and activity_tab.has_node("AttentionDot"), "daily activity tab shows red dot while viewing chapters")
+	view.hub(1)
+	activity_tab = find_button(view.stage, "日常活动")
+	first_btn = find_button(view.stage, first_diary.title + "　")
+	var second_btn := find_button(view.stage, second_diary.title + "　")
+	check(activity_tab != null and activity_tab.has_node("AttentionDot"), "selected daily activity tab keeps red dot while diary can unlock")
+	check(first_btn != null and first_btn.has_node("AttentionDot") and second_btn != null and second_btn.has_node("AttentionDot"), "unlockable diary activity rows show red dots")
+
+	# Spending the diary unlocks the first diary activity: remaining locked rows lose dots; unlocked unread row keeps dot.
+	check(click(view.stage, first_diary.title + "　") and Book.diary_balance() == 0 and Book.available(first_diary), "unlock first diary activity via button")
+	check(click(view.stage, "收起手记") and view.tab == 1, "return to daily activity list before finishing")
+	activity_tab = find_button(view.stage, "日常活动")
+	first_btn = find_button(view.stage, first_diary.title + "　")
+	second_btn = find_button(view.stage, second_diary.title + "　")
+	check(activity_tab != null and activity_tab.has_node("AttentionDot"), "daily activity tab keeps red dot for newly unlocked unread activity")
+	check(first_btn != null and first_btn.has_node("AttentionDot"), "unlocked unread diary activity shows unread red dot")
+	check(second_btn != null and not second_btn.has_node("AttentionDot"), "remaining locked diary activities clear red dot when diaries reach zero")
+
+	# Finishing the unlocked activity clears all daily activity red dots.
+	check(click(view.stage, first_diary.title + "　"), "reopen unlocked diary activity")
+	finish(view, first_diary, 0)
+	activity_tab = find_button(view.stage, "日常活动")
+	first_btn = find_button(view.stage, first_diary.title + "　")
+	check(not Unread.section(1) and activity_tab != null and not activity_tab.has_node("AttentionDot"), "finishing unlocked diary activity clears daily activity tab red dot")
+	check(first_btn != null and not first_btn.has_node("AttentionDot"), "finished diary activity clears row red dot")
+
+	# Surplus diaries after all diary activities are unlocked & read must not raise ghost red dots.
+	var all_done := base_state.duplicate(true)
+	all_done.daily_diaries = 3
+	var all_unlocked := {}
+	for ep:Dictionary in diary_eps:
+		all_unlocked[ep.id] = true
+		all_done.read[ep.id] = 0
+	all_done.diary_unlocked = all_unlocked
+	check(Book.commit(all_done), "seed fully unlocked profile with surplus diaries")
+	check(not Unread.has_unlockable_diary() and not Unread.section(1), "surplus diaries with no locked activities do not trigger ghost red dot")
+
+	check(Book.commit(previous), "restore profile after daily activity red dot checks")
 	view.hub(3)
 
 func run() -> void:
@@ -420,7 +620,8 @@ func run() -> void:
 			event.pressed = pressed
 			view.get_viewport().push_input(event, true)
 	check(click(view.stage,"试衣间"),"open wardrobe from daily activities")
-	for section in ["衣装","头部外观","衣装"]:
+	check(not click(view.wardrobe_catalog,"头部外观"),"head catalog hidden before secret unlock")
+	for section in ["衣装"]:
 		check(click(view.wardrobe_catalog,section),"switch wardrobe section "+section)
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -452,6 +653,7 @@ func run() -> void:
 	view.photo.gui_input.emit(middle)
 	check(is_equal_approx(view.zoom,1.15),"middle click zooms in once")
 	check_head_wardrobe(view)
+	check_daily_activity_red_dot(view)
 	check_gift_shop(view)
 	var first:Dictionary=Book.episodes[0]
 	check(not Book.available(Book.episodes[8]) and not Book.learn("Shield_Rank1"),"school activities and unpaid study locked")
@@ -584,21 +786,20 @@ func run() -> void:
 	add_child(field)
 	var w=field.battle
 	w._place_building("GAPILE","ally",w.player_start()+Vector2(175,95),true)
-	var qualified:=MetaProgress.yuriko_school.duplicate(true)
-	qualified.affinity=maxi(int(qualified.get("affinity",0)),20)
-	check(Book.commit(qualified) and Book.wear_journal_head(true),"equip qualified head before skirmish")
 	check(Psi.summon(w),"profile to skirmish summon")
 	var u=Psi.hero(w)
 	check(u!=null and u.yuriko_model.outfit==2 and Psi.rank(w,"Lure")==3 and Psi.shield(u) and is_equal_approx(u.special.psi_shield,9.0),"equipped skin, trained W and nine-second shield in live battle")
-	check(u.yuriko_model.body.find_child("YurikoUnitHead",true,false)!=null,"real summoned unit uses equipped head on outfit III")
-	qualified=MetaProgress.yuriko_school.duplicate(true)
+	check(u.yuriko_model.body.find_child("YurikoUnitHead",true,false)!=null,"real summoned unit uses default anime head on outfit III")
+	var qualified:=MetaProgress.yuriko_school.duplicate(true)
 	qualified.cg_album={"same_stop":true}
-	qualified.journal_head=false
-	check(Book.commit(qualified),"seed owned wedding outfit for field change")
+	qualified.classic_head_unlocked=true
+	qualified.classic_head=true
+	check(Book.commit(qualified),"seed owned wedding outfit with classic head active for field change")
 	Psi.dress(w,Book.WEDDING_OUTFIT)
-	check(u.yuriko_model.outfit==Book.WEDDING_OUTFIT and u.yuriko_model.journal_head,"real summoned unit wears bridal rig and forced AI head")
+	check(u.yuriko_model.outfit==Book.WEDDING_OUTFIT and u.yuriko_model.journal_head,"real summoned unit wears bridal rig and forced anime head")
 	var profile:=MetaProgress.yuriko_school.duplicate(true)
 	profile.read={}
+	profile.erase("cg_album")
 	check(Book.commit(profile) and Book.snapshot().skin==0,"stale equipped outfit is resolved to the starting clothes")
 	u.special.yuriko_skin=2
 	u.yuriko_model.set_skin(0)

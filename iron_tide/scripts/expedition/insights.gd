@@ -132,6 +132,14 @@ static func review_text(report:Dictionary) -> String:
 	if hero_time>=0:lines.append("首位英雄到场："+time_text(hero_time))
 	if report.has("school_loot"):lines.append("收藏品入库："+str(report.school_loot))
 	if report.has("school_page"):lines.append("驻防基地 · 百合子手记开放第 %d 章"%int(report.school_page))
+	if report.get("yuri_refit_unlocked",false):lines.append("驻防基地 · 单位养成已解锁「尤里阵营」")
+	if report.has("futuretech_fragment"):
+		var ft := preload("res://scripts/expedition/futuretech_story.gd")
+		var frag := ft.fragment_by_id(str(report.futuretech_fragment))
+		if not frag.is_empty():
+			lines.append("白频档案 · 截获加密残片 [%02d/%d]《%s》（已收入支线百科）" % [int(frag.index), ft.TOTAL_FRAGMENTS, str(frag.title)])
+	if report.get("futuretech_truth", false):
+		lines.append("白频终章 · 10/10 加密残片全部校验通过，《白幕协议》完整卷宗已解封！")
 	for id: String in report.get("field_heroes", []):
 		lines.append("%s 加入本轮远征。%s" % [preload("res://scripts/expedition/hero_field_stories.gd").name_of(id), preload("res://scripts/expedition/hero_field_stories.gd").BOOK[id].reply])
 	for id: String in report.get("driver_portrait_rewards", []):

@@ -76,7 +76,7 @@ func probe(mode: String,id: String,distance: int) -> void:
 			var expected := int(shots[0].release) + (400 if id == "V3" else 80)
 			check(next_frame == expected, prefix + id + " reload counts from release without extra tick", row)
 	if id == "BSUB" and not shots.is_empty():
-		# Speed=20 means 165 world units per stored second, or 220/s at Yuri 3.
+		# Speed=20 means 165 world units per stored second, or 330/s at Yuri 4.
 		check(shots[0].release == 20 and shots[0].impact == (70 if distance == 550 else 95), prefix + "Boomer keeps rise and uses the retail cruise pace", row)
 	if id == "FV" and not shots.is_empty():
 		check(shots[0].speed == 520.0, prefix + "IFV missile uses the configured base speed", row)

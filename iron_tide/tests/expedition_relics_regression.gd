@@ -140,8 +140,10 @@ func check_reward_flow() -> void:
 	check(Expedition.launch(0),"launch relic reward battle")
 	if not instantiate_battle():await finish();return
 	check(Rules.context().relics==next.relics,"launch freezes owned relics")
+	battle.allied_state[preload("res://scripts/expedition/red_alert.gd").KEY].charge=1
 	satisfy_objective(screen.expedition_runtime.tasks)
 	check(Expedition.state.phase=="reward" and Expedition.state.supplies==399+380+25+39,"raised boss settlement uses pre-reward interest once")
+	check(int(Expedition.state.get("red_alert_charge",0))==0,"victory settlement does not carry unused red alert charge")
 	check(not Expedition.settle(battle,true),"settlement replay cannot repeat relic income")
 	check(Expedition.state.offers.size()==4,"compass expands actual main reward")
 	var relic_index:=-1
@@ -169,8 +171,9 @@ func check_reward_flow() -> void:
 		next=Expedition.state.duplicate(true);next.relics={"supply_ledger":true,"reserve_bond":true};next.supplies=500;Expedition.commit(next)
 		Expedition.launch(0)
 		if not instantiate_battle():await finish();return
+		battle.allied_state[preload("res://scripts/expedition/red_alert.gd").KEY].charge=1
 		if mode=="defeat":check(Expedition.settle(battle,false) and Expedition.state.supplies==500,"defeat grants no relic income")
-		else:check(Expedition.retreat(battle) and Expedition.state.supplies==420,"retreat only charges retreat cost")
+		else:check(Expedition.retreat(battle) and Expedition.state.supplies==420 and int(Expedition.state.get("red_alert_charge",0))==0,"retreat only charges retreat cost and drops unused red alert charge")
 		await finish()
 
 func actor(id:String,side:String="ally"):

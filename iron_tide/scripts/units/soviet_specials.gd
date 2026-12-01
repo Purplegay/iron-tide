@@ -3,8 +3,24 @@ extends RefCounted
 const Rules = preload("res://scripts/core/yr_death_rules.gd")
 const NativeRules = preload("res://scripts/world/special_rules.gd")
 const Death = preload("res://scripts/core/yr_death_combat.gd")
-const SILO_OFFSET := Vector2(0,-22) # artmd NAMISL PrimaryFirePixelOffset=0,44 projected at 2:1.
+const SILO_OFFSET := Vector2(0,-22) # Legacy fallback offset.
+# Measured from retail NAMISL_G - NAMISL_H (238x202 canvas, anchor (119, 180)):
+# ready missile sits centered at x=117.5 with nose at y=3 and well lip clipping at y=106.
+const SILO_MISSILE_X := 117.5
+const SILO_NOSE_Y := 3.0
+const SILO_LIP_Y := 106.0
+const SILO_RADIUS := 30.0
 const HEIGHT_PIXEL := preload("res://scripts/units/unit_flight.gd").HEIGHT_PIXEL
+
+static func silo_base() -> Vector2:
+	var art := RA2Art.art("NAMISL")
+	if art.is_empty(): return Vector2(-119.0, SILO_RADIUS * 0.35 - 180.0)
+	var a := RA2Art.anchor(art, [0])
+	return Vector2(-a.x, SILO_RADIUS * 0.35 - a.y)
+
+static func silo_lip_offset() -> Vector2:
+	var base := silo_base()
+	return Vector2(base.x + SILO_MISSILE_X, base.y + SILO_LIP_Y)
 const RadField=preload("res://scripts/world/radiation_field.gd")
 const Growth=preload("res://scripts/units/radiation_growth.gd")
 const TargetVisual=preload("res://scripts/units/temporal_visual.gd")
@@ -93,7 +109,12 @@ static func tick_world(world, delta: float) -> void:
 				var pose := missile_pose(launch)
 				if pose.lift < world.get_viewport_rect().size.y:
 					var smoke = Ra2Fx.play(world.effects_root,pose.point,"NUKEPUFF")
-					if smoke != null: smoke.draw_offset = SILO_OFFSET + Vector2.UP * float(pose.lift)
+					if smoke != null:
+						var base := silo_base()
+						var art := RA2Art.fx("SILO_MISSILES")
+						var missile_h := float(art.cell.y) if not art.is_empty() else 153.0
+						var tail_y := minf(base.y + SILO_NOSE_Y + missile_h - float(pose.lift), base.y + SILO_LIP_Y)
+						smoke.draw_offset = Vector2(base.x + SILO_MISSILE_X, tail_y)
 			continue
 		launches.erase(launch)
 		var payload: Dictionary = Rules.data().weapons.NUKEPAYLOAD
@@ -144,13 +165,28 @@ static func draw_missiles(canvas: Node2D, world) -> void:
 		if art.is_empty(): continue
 		var rising: bool = pose.image=="NKMSLUP"
 		var size: Vector2 = art.cell
-		var foot := Iso.dir(pose.point) + Vector2.UP * float(pose.lift)
-		if rising: foot += SILO_OFFSET
-		var rect := Rect2(foot-Vector2(size.x*0.5,size.y),size)
 		var frame := 0 if rising else 2
-		canvas.draw_texture_rect_region(art.tex,rect,RA2Art.fx_rect(art,frame))
 		var house: Color = launch.get("house",HouseColor.color_for_side(launch.side,"#ff5b4a"))
-		canvas.draw_texture_rect_region(art.tex,rect,RA2Art.fx_rect(art,frame+1),house)
+		if rising:
+			var base := silo_base()
+			var origin_iso := Iso.dir(pose.point)
+			var cx := origin_iso.x + base.x + SILO_MISSILE_X
+			var top_y := origin_iso.y + base.y + SILO_NOSE_Y - float(pose.lift)
+			var lip_y := origin_iso.y + base.y + SILO_LIP_Y
+			var visible_h := minf(size.y, lip_y - top_y)
+			if visible_h <= 0.5: continue
+			var dst := Rect2(cx - size.x * 0.5, top_y, size.x, visible_h)
+			var body_src := RA2Art.fx_rect(art, frame)
+			body_src.size.y = visible_h
+			var mask_src := RA2Art.fx_rect(art, frame + 1)
+			mask_src.size.y = visible_h
+			canvas.draw_texture_rect_region(art.tex, dst, body_src)
+			canvas.draw_texture_rect_region(art.tex, dst, mask_src, house)
+		else:
+			var foot := Iso.dir(pose.point) + Vector2.UP * float(pose.lift)
+			var rect := Rect2(foot-Vector2(size.x*0.5,size.y),size)
+			canvas.draw_texture_rect_region(art.tex,rect,RA2Art.fx_rect(art,frame))
+			canvas.draw_texture_rect_region(art.tex,rect,RA2Art.fx_rect(art,frame+1),house)
 
 static func target_radius(type: String) -> float:
 	match type:
@@ -301,10 +337,16 @@ static func bomb_frame(left: float, count: int) -> int:
 	var stage := mini(pairs-1,floori(elapsed*pairs/float(combat.ivantimeddelay)))
 	return mini(count-1,2*stage + (floori(elapsed / maxi(1,int(combat.ivaniconflickerrate))) % 2))
 
+static var _squid_grip_ids: Dictionary = {}
+
 static func draw_status(actor) -> void:
-	var squid = actor.special.get("squid")
-	var grip := actor.get_node_or_null("SquidGrip") as Sprite2D
-	if AlliedAbilities.alive(squid):
+	var s: Dictionary = actor.special
+	var squid = s.get("squid")
+	var actor_id: int = actor.get_instance_id()
+	var grip: Sprite2D = null
+	if squid != null or (not _squid_grip_ids.is_empty() and _squid_grip_ids.has(actor_id)):
+		grip = actor.get_node_or_null("SquidGrip") as Sprite2D
+	if squid != null and AlliedAbilities.alive(squid):
 		var art := RA2Art.fx(grip_image(actor, squid))
 		if not art.is_empty():
 			if grip == null:
@@ -313,6 +355,7 @@ static func draw_status(actor) -> void:
 				grip.region_enabled = true
 				grip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 				actor.add_child(grip)
+			_squid_grip_ids[actor_id] = true
 			var cell: Vector2 = art.cell
 			# Use one closed-grip frame as a stable pivot. Fitting every animation
 			# frame would cancel the natural movement as the arms open and close.
@@ -321,12 +364,15 @@ static func draw_status(actor) -> void:
 			var scale_factor := bounds.size.length() * 0.9 / maxf(1.0, reference.size.length())
 			var center := Iso.dir(actor._rest_art_center() - actor.global_position)
 			grip.texture = art.tex
-			grip.region_rect = RA2Art.fx_rect(art, grip_frame(actor.special.get("grip_age", 0.0), art))
+			grip.region_rect = RA2Art.fx_rect(art, grip_frame(s.get("grip_age", 0.0), art))
 			grip.transform = actor.body_draw_transform() * Transform2D(0, Vector2.ONE * scale_factor, 0, center - reference.get_center() * scale_factor)
 			grip.material = HouseColor.material_for(squid._col,HouseColor.PaintMode.SQUID_GRIP)
 			grip.show()
 	elif grip != null:
 		grip.hide()
+		_squid_grip_ids.erase(actor_id)
+	else:
+		_squid_grip_ids.erase(actor_id)
 	if actor is Building and actor.special.has("airstrike_mark"):
 		var spotter = visible_designator(actor)
 		if spotter != null:

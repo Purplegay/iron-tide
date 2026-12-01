@@ -19,6 +19,7 @@ description: 在 Iron Tide 中快速接入、续作、排查或验收《红色�
 | AI 有启用记录但未出兵，或对象动作找不到目标 | [执行流程与双表模板](references/workflow.md) 的「AI 规则已启用」和「依赖绑定对象的动作」 |
 | 跨场景恢复原对象并执行延迟动作 | [无头取证](references/headless-evidence.md) 的「跨场景对象和延迟动作」 |
 | 迁移地图、桥坡、预置对象或换时代 | [完整检查表](references/full-checklist.md) 的地图、覆层、预置建筑与换场；另读项目 `YR_SLOPE_PORTING.md`、`BRIDGE_PORTING.md`、`TERRAIN_PORT_GATE.md` |
+| 核查或修复阵营色（房色）、空降/建造动画重映射 | [完整检查表](references/full-checklist.md) 的「阵营色（房色）全链路硬门槛」与 [无头取证](references/headless-evidence.md) 的「全关房色无头审计」 |
 | 分支卡住、存档、结算或 CG | [执行流程与双表模板](references/workflow.md) 的「验收」；再查[完整检查表](references/full-checklist.md) 对应门槛 |
 | 批跑逐 ID AI，或复测超时项 | [无头取证](references/headless-evidence.md)，先辨路点、择敌和设施，不盲目倍速复跑 |
 
@@ -36,4 +37,5 @@ description: 在 Iron Tide 中快速接入、续作、排查或验收《红色�
 - 在正式菜单、Battle/HUD、真实生产和存档入口取证；覆盖胜利、普通及专属失败、结算与返回。关键断点成对 `seed/cold`，检查未执行动作不漏、已执行动作不重发。只看退出码或只 `load()` 不算通过。
 - 开场交控单独验收：从正式菜单出击，在正常帧循环分别走简报自然结束与主动跳过，记录每段影片、续音、交控和第一条命令的墙钟时间。手动步进、倍速或强行回调只能作专项证据。锁控期间必须有可见的画面、字幕或明确进度与跳过路径；查完播/落地门槛后是否又叠加原图计时，避免无提示长等。见[无头取证](references/headless-evidence.md)。
 - 地图桥坡、覆层、碰撞和建筑不能凭画面或格表互相替代；按项目专题逐格、逐桥验。新增/重烘单位建筑同批验高光和玩家中文。新增或换源 CG 同批登记原片节选，分别验战场播放和收藏回看。
+- 阵营色（房色）必须做全链路验：核对原图全部房及别名、`neutral` 中立灰兜底、可重映射贴图（含 `*MK` 建造动画与 `PARACH` 等附属层）16..31 基准蓝及 2× 细节页，以及所有写房号后刷色与 6 类派生路径（空降、逃兵、基地车展开、民房驻军进出、舰载机/导弹、覆盖围墙）。见[完整检查表](references/full-checklist.md)。
 - 开窗口或截图先取得同意。用户跳过自然通关或有头实景时，按要求停止并记录未验，不宣称零售整关等价或已发行。阶段证据和完整签发标准见 [完整检查表](references/full-checklist.md)。

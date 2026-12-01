@@ -1,0 +1,539 @@
+{
+  "map_id": "vladivostok_harbor",
+  "source_map": "camp_ep01_j03_vladivostok_smith",
+  "source_big": "MapsCampaign.big",
+  "scale_m_per_sage": 0.133333,
+  "center_sage": [
+    4840.0,
+    4750.0
+  ],
+  "base_height_sage": 220.0,
+  "tiles_x": 108,
+  "tiles_z": 90,
+  "cell_size_m": 1.3333,
+  "span_x_m": 144.0,
+  "span_z_m": 120.0,
+  "min_y_m": -6.933,
+  "max_y_m": 0.533,
+  "water_enabled": true,
+  "water_y_m": -2.667,
+  "atlas_slots": [
+    {
+      "slot": 0,
+      "name": "Asphalt01",
+      "tga": ""
+    },
+    {
+      "slot": 1,
+      "name": "Pavement_SaintPetersburg02",
+      "tga": "art\\terrain\\pavement_saintpetersburg02.tga"
+    },
+    {
+      "slot": 2,
+      "name": "Pavement_Gibraltar1",
+      "tga": ""
+    },
+    {
+      "slot": 3,
+      "name": "Pavement_SaintPetersburg07",
+      "tga": "art\\terrain\\pavement_saintpetersburg07.tga"
+    },
+    {
+      "slot": 4,
+      "name": "Pavement_Heidel09",
+      "tga": "art\\terrain\\tpave_heidel09.tga"
+    },
+    {
+      "slot": 5,
+      "name": "Grass_Heidelberg01",
+      "tga": "art\\terrain\\grass_heidelberg01.tga"
+    },
+    {
+      "slot": 6,
+      "name": "Pavement_Geneva01",
+      "tga": "art\\terrain\\tpave_geneva01.tga"
+    },
+    {
+      "slot": 7,
+      "name": "Pavement_Gibraltar3",
+      "tga": ""
+    },
+    {
+      "slot": 8,
+      "name": "Pave_Golf04",
+      "tga": "art\\terrain\\tpave_golf04.tga"
+    },
+    {
+      "slot": 9,
+      "name": "Pavement_SaintPetersburg05",
+      "tga": "art\\terrain\\pavement_saintpetersburg05.tga"
+    },
+    {
+      "slot": 10,
+      "name": "Pavement_Heidelberg10",
+      "tga": "art\\terrain\\pavement_heidelberg10.tga"
+    },
+    {
+      "slot": 11,
+      "name": "Grass_MtRush06",
+      "tga": "art\\terrain\\grass_mtrush06.tga"
+    },
+    {
+      "slot": 12,
+      "name": "Grass_Heidelberg10",
+      "tga": "art\\terrain\\grass_heidelberg10.tga"
+    },
+    {
+      "slot": 13,
+      "name": "Pavement_Geneva03",
+      "tga": "art\\terrain\\tpave_geneva03.tga"
+    },
+    {
+      "slot": 14,
+      "name": "Grass_Heidelberg05",
+      "tga": "art\\terrain\\grass_heidelberg05.tga"
+    },
+    {
+      "slot": 15,
+      "name": "Grass_Heidelberg11",
+      "tga": "art\\terrain\\grass_heidelberg11.tga"
+    }
+  ],
+  "lighting": {
+    "ambient": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "sun_color": [
+      1.65,
+      1.6,
+      1.55
+    ],
+    "sun_dir_sage": [
+      0.239,
+      0.832,
+      -0.5
+    ]
+  },
+  "prop_catalog": [
+    {
+      "prop_id": "od_cargocontainer05",
+      "template": "OD_CARGOCONTAINER05",
+      "aabb_min": [
+        -2.631,
+        -0.015,
+        -3.954
+      ],
+      "aabb_max": [
+        2.762,
+        4.715,
+        4.048
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "st_cargocontainer04",
+      "template": "ST_CARGOCONTAINER04",
+      "aabb_min": [
+        -2.631,
+        -0.015,
+        -3.954
+      ],
+      "aabb_max": [
+        2.762,
+        4.715,
+        4.048
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "sp_cargocontainer02",
+      "template": "SP_CARGOCONTAINER02",
+      "aabb_min": [
+        -2.603,
+        -0.015,
+        -1.254
+      ],
+      "aabb_max": [
+        2.593,
+        2.369,
+        1.257
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "sp_cargocontainer01",
+      "template": "SP_CARGOCONTAINER01",
+      "aabb_min": [
+        -2.603,
+        -0.015,
+        -1.254
+      ],
+      "aabb_max": [
+        2.593,
+        2.369,
+        1.257
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "hb_tree11",
+      "template": "HB_Tree11",
+      "aabb_min": [
+        -3.243,
+        -0.029,
+        -3.663
+      ],
+      "aabb_max": [
+        2.955,
+        14.008,
+        3.019
+      ],
+      "part_count": 1,
+      "collision": "trunk"
+    },
+    {
+      "prop_id": "hb_grass01",
+      "template": "HB_GRASS01",
+      "aabb_min": [
+        -2.727,
+        -1.129,
+        -2.82
+      ],
+      "aabb_max": [
+        2.715,
+        2.356,
+        2.82
+      ],
+      "part_count": 1,
+      "collision": "none"
+    },
+    {
+      "prop_id": "hb_tree04",
+      "template": "HB_Tree04",
+      "aabb_min": [
+        -3.064,
+        -0.029,
+        -3.397
+      ],
+      "aabb_max": [
+        2.91,
+        14.008,
+        3.079
+      ],
+      "part_count": 1,
+      "collision": "trunk"
+    },
+    {
+      "prop_id": "hb_tree08",
+      "template": "HB_TREE08",
+      "aabb_min": [
+        -3.243,
+        -0.028,
+        -3.663
+      ],
+      "aabb_max": [
+        2.955,
+        8.031,
+        3.019
+      ],
+      "part_count": 1,
+      "collision": "trunk"
+    },
+    {
+      "prop_id": "st_sovietcrate02",
+      "template": "ST_SOVIETCRATE02",
+      "aabb_min": [
+        -0.939,
+        0.0,
+        -0.768
+      ],
+      "aabb_max": [
+        1.066,
+        1.601,
+        0.49
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "st_sovietoildrum02",
+      "template": "ST_SOVIETOILDRUM02",
+      "aabb_min": [
+        -0.807,
+        0.0,
+        -0.756
+      ],
+      "aabb_max": [
+        0.61,
+        1.181,
+        0.781
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "st_light01",
+      "template": "ST_LIGHT01",
+      "aabb_min": [
+        -0.227,
+        0.0,
+        -1.042
+      ],
+      "aabb_max": [
+        0.227,
+        6.825,
+        1.042
+      ],
+      "part_count": 1,
+      "collision": "pole"
+    },
+    {
+      "prop_id": "st_sovietoildrum04",
+      "template": "ST_SOVIETOILDRUM04",
+      "aabb_min": [
+        -0.807,
+        -0.036,
+        -0.409
+      ],
+      "aabb_max": [
+        0.741,
+        1.181,
+        1.43
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "hv_tollbooth01",
+      "template": "HV_TOLLBOOTH01",
+      "aabb_min": [
+        -0.842,
+        -0.0,
+        -1.309
+      ],
+      "aabb_max": [
+        0.883,
+        2.622,
+        1.44
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "hb_fence05",
+      "template": "HB_FENCE05",
+      "aabb_min": [
+        -0.625,
+        0.0,
+        -0.625
+      ],
+      "aabb_max": [
+        0.625,
+        3.311,
+        0.625
+      ],
+      "part_count": 1,
+      "collision": "fence"
+    },
+    {
+      "prop_id": "st_auto01",
+      "template": "ST_Auto01",
+      "aabb_min": [
+        -0.869,
+        0.006,
+        -2.097
+      ],
+      "aabb_max": [
+        0.869,
+        1.226,
+        2.209
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "st_sidewalksegment01",
+      "template": "ST_SIDEWALKSEGMENT01",
+      "aabb_min": [
+        -4.399,
+        -0.154,
+        -4.388
+      ],
+      "aabb_max": [
+        4.406,
+        0.056,
+        4.398
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "st_auto03",
+      "template": "ST_AUTO03",
+      "aabb_min": [
+        -0.65,
+        0.001,
+        -1.641
+      ],
+      "aabb_max": [
+        0.65,
+        1.122,
+        1.641
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "st_auto02",
+      "template": "ST_AUTO02",
+      "aabb_min": [
+        -0.769,
+        -0.002,
+        -1.868
+      ],
+      "aabb_max": [
+        0.769,
+        1.425,
+        1.868
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "st_auto04",
+      "template": "ST_AUTO04",
+      "aabb_min": [
+        -0.722,
+        0.003,
+        -1.481
+      ],
+      "aabb_max": [
+        0.722,
+        1.148,
+        1.481
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "st_streetsegment32",
+      "template": "ST_STREETSEGMENT32",
+      "aabb_min": [
+        -1.625,
+        -0.175,
+        -6.667
+      ],
+      "aabb_max": [
+        1.2,
+        0.162,
+        6.667
+      ],
+      "part_count": 1,
+      "collision": "trunk"
+    },
+    {
+      "prop_id": "st_streetsegment01",
+      "template": "ST_STREETSEGMENT01",
+      "aabb_min": [
+        -6.667,
+        -0.199,
+        -6.667
+      ],
+      "aabb_max": [
+        6.667,
+        0.088,
+        6.667
+      ],
+      "part_count": 1,
+      "collision": "trunk"
+    },
+    {
+      "prop_id": "st_streetsegment06",
+      "template": "ST_STREETSEGMENT06",
+      "aabb_min": [
+        -6.766,
+        -0.175,
+        -6.667
+      ],
+      "aabb_max": [
+        6.667,
+        0.088,
+        6.667
+      ],
+      "part_count": 1,
+      "collision": "trunk"
+    },
+    {
+      "prop_id": "st_streetsegment07",
+      "template": "ST_STREETSEGMENT07",
+      "aabb_min": [
+        -6.755,
+        -0.175,
+        -6.667
+      ],
+      "aabb_max": [
+        6.667,
+        0.088,
+        6.667
+      ],
+      "part_count": 1,
+      "collision": "trunk"
+    },
+    {
+      "prop_id": "st_streetsegment02",
+      "template": "ST_STREETSEGMENT02",
+      "aabb_min": [
+        -6.667,
+        -0.175,
+        -6.667
+      ],
+      "aabb_max": [
+        6.667,
+        0.088,
+        6.667
+      ],
+      "part_count": 1,
+      "collision": "trunk"
+    },
+    {
+      "prop_id": "hb_tree07",
+      "template": "HB_Tree07",
+      "aabb_min": [
+        -3.243,
+        -0.028,
+        -3.663
+      ],
+      "aabb_max": [
+        2.955,
+        8.031,
+        3.019
+      ],
+      "part_count": 1,
+      "collision": "trunk"
+    },
+    {
+      "prop_id": "od_wall08",
+      "template": "OD_WALL08",
+      "aabb_min": [
+        -6.864,
+        -8.752,
+        -1.213
+      ],
+      "aabb_max": [
+        6.768,
+        2.196,
+        5.049
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    }
+  ],
+  "prop_instance_count": 57,
+  "road_segment_count": 156
+}

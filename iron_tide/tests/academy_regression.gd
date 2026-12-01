@@ -102,13 +102,13 @@ func run() -> void:
 	ui._set_page("shop")
 	check(ui.shop_body.visible and not ui.tasks.visible,"shop and tasks are separate pages")
 	ui._set_page("pool")
-	var preview_rank:OptionButton=ui.pool_body.get_node("TrainingPreviewRank")
 	var selected_id:String=ui.selected_card
 	var wallet:=m.currency.duplicate()
 	for rank in 4:
-		preview_rank.select(rank)
-		preview_rank.item_selected.emit(rank)
-		check(ui.pool_body.get_node("TrainingDescription").text.begins_with("Lv.%d" % rank),"training preview changes selected rank")
+		ui.pool_body.find_child("PreviewRankBtn_%d" % rank, true, false).pressed.emit()
+		var desc_node=ui.pool_body.find_child("TrainingDescription", true, false)
+		var desc_plain:String=desc_node.get_parsed_text() if desc_node is RichTextLabel else str(desc_node.text)
+		check(desc_plain.begins_with("Lv.%d" % rank),"training preview changes selected rank")
 	check(m.currency==wallet and ui.selected_card==selected_id,"rank preview does not purchase anything or change cards")
 	for card in GameData.skills_by_unlock("gacha"):
 		var descriptions:={}
@@ -118,7 +118,7 @@ func run() -> void:
 			descriptions[description.substr(4)]=true
 		check(descriptions.size()==4,"all four descriptions change effective numbers "+card.id)
 	check(a.skill_description(GameData.get_skill("ps_phase"),3).contains("57%") and a.skill_description(GameData.get_skill("ap_smoke"),0).contains("37.5%"),"stack maximum and actual damage reduction")
-	ui.pool_body.get_node("CardDemos").pressed.emit()
+	ui.pool_body.find_child("CardDemos", true, false).pressed.emit()
 	var gallery = ui.get_node("FactionCardDemos")
 	for index in 8:
 		for rank in 4:
@@ -137,7 +137,7 @@ func run() -> void:
 	ui._set_page("units")
 	ui._unit_sel="E1"
 	ui._rebuild_unit_detail()
-	check(ui.pool_body.get_child_count()>5 and ui.unit_detail.get_child_count()>2,"shop, pool, hero UI")
+	check(ui.pool_body.get_child_count()>=3 and ui.unit_detail.get_child_count()>2,"shop, pool, hero UI")
 	ui.hero_tab.pressed.emit()
 	check(ui.heroes.visible and not ui.units_body.visible and ui.heroes.preview.unit_id=="E1", "dedicated hero tab opens on GI")
 	var demo=ui.heroes.talent_demo

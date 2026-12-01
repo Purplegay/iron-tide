@@ -172,6 +172,7 @@ static func cloning_house(world, building) -> String:
 			"yr_hollywood": return str(building.special.get("hollywood_house", ""))
 			"yr_allied_first": return str(building.special.get("allied_first_room", ""))
 			"yr_allied_finale": return str(building.special.get("allied_finale_room", ""))
+			"yr_deja_vu": return str(building.special.get("deja_vu_room", ""))
 	return world.economy_owner(building)
 
 const SENSOR_RANGE := 15.0 * 55.0
@@ -272,7 +273,9 @@ static func launch(source, point: Vector2) -> bool:
 			if not world.actor_alive(victim) or victim.embarked_in != null or victim.is_air or victim.position.distance_to(point) > DOMINATOR_MIND_RADIUS: continue
 			if victim.special.get("expedition_mission_unit", false): continue
 			if not BattleRequest.friendly(source.side,victim.side) and not AlliedAbilities.flag(victim,"ImmuneToPsionics"):
-				AlliedAbilities.change_side(victim,source.side)
+				if not victim.special.has("dominator_original_side"):
+					victim.special.dominator_original_side = str(victim.special.get("original_side", victim.side))
+				AlliedAbilities.change_side(victim, source.side, true, false, source)
 				victim.special.dominator_source = source
 				converted_units[victim] = true
 				converted_points.append(victim.position)

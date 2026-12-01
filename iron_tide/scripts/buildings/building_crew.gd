@@ -79,8 +79,23 @@ static func eject(building) -> Array:
 		unit.order_stop()
 		unit.hp = float(rng.randi_range(5, maxi(5, int(unit.max_hp))))
 		unit.special.escaped_crew = true
-		if building.side=="enemy" and building.special.has("allied_finale_room"):
-			unit.special.allied_finale_room = building.special.allied_finale_room
+		var inherited := false
+		if building.side != "neutral" and building.special.has("allied_first_room"):
+			unit.special.allied_first_room = building.special.allied_first_room
+			inherited = true
+		if building.side == "enemy":
+			if building.special.has("allied_finale_room"):
+				unit.special.allied_finale_room = building.special.allied_finale_room
+				inherited = true
+			if building.special.has("head_games_wing"):
+				unit.special.head_games_wing = int(building.special.head_games_wing)
+				inherited = true
+			if building.special.has("time_shift_native_house"):
+				unit.special.time_shift_native_house = building.special.time_shift_native_house
+				inherited = true
+			if building.special.has("hollywood_house"):
+				unit.special.hollywood_house = building.special.hollywood_house
+		if inherited:
 			unit.refresh_house_color()
 		spawned.append(unit); remaining -= 1
 	return spawned

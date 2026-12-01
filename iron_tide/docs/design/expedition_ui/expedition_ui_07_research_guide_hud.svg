@@ -1,0 +1,264 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="780" viewBox="0 0 1280 780" role="img">
+  <title>铁潮远征 UI 优化 07 · 永久研究、支线百科与战场远征 HUD</title>
+  <desc>上半屏：全自定义远征永久研究 5 分支科技轨道；左下：支线百科统一卷宗；右下：战场远征 HUD 与撤离弹窗</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0d1822"/>
+      <stop offset="100%" stop-color="#081017"/>
+    </linearGradient>
+    <linearGradient id="topBarGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#132635"/>
+      <stop offset="60%" stop-color="#0f1e2b"/>
+      <stop offset="100%" stop-color="#142330"/>
+    </linearGradient>
+    <linearGradient id="goldBtn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f5ce7c"/>
+      <stop offset="100%" stop-color="#c99335"/>
+    </linearGradient>
+    <linearGradient id="cyanBtn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#285873"/>
+      <stop offset="100%" stop-color="#193b50"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#172a3b"/>
+      <stop offset="100%" stop-color="#101d29"/>
+    </linearGradient>
+    <linearGradient id="goldBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e8b24c"/>
+      <stop offset="100%" stop-color="#ffe194"/>
+    </linearGradient>
+    <linearGradient id="cyanBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2ea5c9"/>
+      <stop offset="100%" stop-color="#7be8ff"/>
+    </linearGradient>
+    <linearGradient id="okBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#35a865"/>
+      <stop offset="100%" stop-color="#72f0a4"/>
+    </linearGradient>
+    <pattern id="tacGrid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#68a2bd" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+    <pattern id="holoScan" width="6" height="4" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="2" x2="6" y2="2" stroke="#59ff7a" stroke-opacity="0.10" stroke-width="1"/>
+    </pattern>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+    <filter id="goldGlow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#f2c66d" flood-opacity="0.35"/>
+    </filter>
+    <filter id="greenGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="0" stdDeviation="2.2" flood-color="#59ff7a" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+  <style>
+    text { font-family: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; }
+    .mono { font-family: 'Consolas', 'JetBrains Mono', monospace; }
+  </style>
+  <rect x="0" y="0" width="1280" height="780" fill="url(#bgGrad)"/>
+  <rect x="0" y="0" width="1280" height="780" fill="url(#tacGrid)"/>
+  <rect x="0" y="0" width="1280" height="3" fill="url(#goldBar)"/>
+  <rect x="0" y="3" width="1280" height="58" rx="0" fill="url(#topBarGrad)" stroke="#2b465c" stroke-width="1" />
+  <rect x="22" y="14" width="36" height="36" rx="6" fill="#1a2f40" stroke="#f2c66d" stroke-width="1.4" />
+  <path d="M 40 20 L 50 25 L 48 39 L 40 45 L 32 39 L 30 25 Z" fill="none" stroke="#f2c66d" stroke-width="1.8"/>
+  <path d="M 35 31 L 40 26 L 45 31 L 40 38 Z" fill="#f2c66d"/>
+  <text x="70" y="31" font-size="20" fill="#f2c66d" font-weight="700" text-anchor="start">铁潮远征</text>
+  <text x="162" y="30" font-size="11" fill="#6b8294" font-weight="700" text-anchor="start" class="mono">IRON TIDE EXPEDITION</text>
+  <text x="70" y="49" font-size="12" fill="#9bb4c7" font-weight="400" text-anchor="start">附属系统统一重构 · 永久研究 / 支线百科 / 战场 HUD</text>
+  <rect x="1152" y="16" width="104" height="32" rx="5" fill="#101e2a" stroke="#2b4559" stroke-width="1" />
+  <text x="1204.0" y="36.68" font-size="13" fill="#9bb4c7" font-weight="500" text-anchor="middle">返回主菜单</text>
+  <rect x="1046" y="16" width="96" height="32" rx="5" fill="#182c3d" stroke="#375a75" stroke-width="1" />
+  <text x="1094.0" y="36.68" font-size="13" fill="#e8f0f7" font-weight="600" text-anchor="middle">支线百科</text>
+  <rect x="934" y="16" width="102" height="32" rx="5" fill="#182c3d" stroke="#375a75" stroke-width="1" />
+  <text x="985.0" y="36.68" font-size="13" fill="#e8f0f7" font-weight="600" text-anchor="middle">远征研究</text>
+  <circle cx="1028" cy="24" r="4.5" fill="#58dc8e" stroke="#0a131b" stroke-width="1.5"/>
+  <rect x="22" y="72" width="1236" height="368" rx="8" fill="#0e1b26" stroke="#f2c66d" stroke-width="1.5" />
+  <rect x="22" y="72" width="1236" height="46" rx="8" fill="#162a3b" stroke="none" />
+  <rect x="22" y="72" width="1236" height="3" rx="2" fill="url(#goldBar)" stroke="none" />
+  <text x="40" y="102" font-size="17" fill="#f2c66d" font-weight="700" text-anchor="start">远征司令部 · 永久研究</text>
+  <rect x="230" y="84" width="235" height="22" rx="4" fill="#2b2416" stroke="#f2c66d" stroke-width="1" />
+  <text x="347.5" y="99.32" font-size="12" fill="#f2c66d" font-weight="700" text-anchor="middle">◈ 可用战略核心：640 · 下次出征生效</text>
+  <rect x="500" y="85" width="153" height="22" rx="4" fill="#112b38" stroke="#62d6f0" stroke-width="1" />
+  <text x="576.5" y="99.96" font-size="11" fill="#62d6f0" font-weight="700" text-anchor="middle">替换原 AcceptDialog 灰窗</text>
+  <rect x="1164" y="81" width="80" height="28" rx="5" fill="#101e2a" stroke="#2b4559" stroke-width="1" />
+  <text x="1204.0" y="99.32" font-size="12" fill="#9bb4c7" font-weight="500" text-anchor="middle">关闭 ✕</text>
+  <rect x="36" y="130" width="232" height="298" rx="6" fill="#11202d" stroke="#2b465c" stroke-width="1" />
+  <text x="48" y="154" font-size="14" fill="#f2c66d" font-weight="700" text-anchor="start">军团调度</text>
+  <text x="256" y="154" font-size="11" fill="#62d6f0" font-weight="400" text-anchor="end" class="mono">Lv.3/10</text>
+  <line x1="58" y1="178" x2="58" y2="370" stroke="#2c4960" stroke-width="2"/>
+  <rect x="46" y="166" width="212" height="40" rx="5" fill="#132c24" stroke="#3c9969" stroke-width="1" />
+  <circle cx="58" cy="186" r="5" fill="#58dc8e"/>
+  <text x="70" y="183" font-size="11" fill="#dfffea" font-weight="500" text-anchor="start">01 首批等待 -10%</text>
+  <text x="70" y="199" font-size="10" fill="#58dc8e" font-weight="400" text-anchor="start" class="mono">✓ 已研究</text>
+  <rect x="46" y="214" width="212" height="40" rx="5" fill="#132c24" stroke="#3c9969" stroke-width="1" />
+  <circle cx="58" cy="234" r="5" fill="#58dc8e"/>
+  <text x="70" y="231" font-size="11" fill="#dfffea" font-weight="500" text-anchor="start">02 增援移速 +1%</text>
+  <text x="70" y="247" font-size="10" fill="#58dc8e" font-weight="400" text-anchor="start" class="mono">✓ 已研究</text>
+  <rect x="46" y="262" width="212" height="40" rx="5" fill="#132c24" stroke="#3c9969" stroke-width="1" />
+  <circle cx="58" cy="282" r="5" fill="#58dc8e"/>
+  <text x="70" y="279" font-size="11" fill="#dfffea" font-weight="500" text-anchor="start">03 第二批 -10%</text>
+  <text x="70" y="295" font-size="10" fill="#58dc8e" font-weight="400" text-anchor="start" class="mono">✓ 已研究</text>
+  <rect x="46" y="310" width="212" height="40" rx="5" fill="#282214" stroke="#f2c66d" stroke-width="1.4" />
+  <circle cx="58" cy="330" r="5" fill="#f2c66d"/>
+  <text x="70" y="327" font-size="11" fill="#fff4d6" font-weight="700" text-anchor="start">04 增援生命 +1%</text>
+  <text x="70" y="343" font-size="10" fill="#f2c66d" font-weight="400" text-anchor="start" class="mono">◈ 400 核心 · 可研究</text>
+  <rect x="46" y="358" width="212" height="40" rx="5" fill="#0d1720" stroke="#223444" stroke-width="1" />
+  <circle cx="58" cy="378" r="5" fill="#6b8294"/>
+  <text x="70" y="375" font-size="11" fill="#6b8091" font-weight="500" text-anchor="start">05 第三批 -10%</text>
+  <text x="70" y="391" font-size="10" fill="#6b8294" font-weight="400" text-anchor="start" class="mono">🔒 500 核心</text>
+  <rect x="279" y="130" width="232" height="298" rx="6" fill="#11202d" stroke="#2b465c" stroke-width="1" />
+  <text x="291" y="154" font-size="14" fill="#f2c66d" font-weight="700" text-anchor="start">前线后勤</text>
+  <text x="499" y="154" font-size="11" fill="#62d6f0" font-weight="400" text-anchor="end" class="mono">Lv.2/10</text>
+  <line x1="301" y1="178" x2="301" y2="370" stroke="#2c4960" stroke-width="2"/>
+  <rect x="289" y="166" width="212" height="40" rx="5" fill="#132c24" stroke="#3c9969" stroke-width="1" />
+  <circle cx="301" cy="186" r="5" fill="#58dc8e"/>
+  <text x="313" y="183" font-size="11" fill="#dfffea" font-weight="500" text-anchor="start">01 出征 +50 补给</text>
+  <text x="313" y="199" font-size="10" fill="#58dc8e" font-weight="400" text-anchor="start" class="mono">✓ 已研究</text>
+  <rect x="289" y="214" width="212" height="40" rx="5" fill="#132c24" stroke="#3c9969" stroke-width="1" />
+  <circle cx="301" cy="234" r="5" fill="#58dc8e"/>
+  <text x="313" y="231" font-size="11" fill="#dfffea" font-weight="500" text-anchor="start">02 胜场 +10 补给</text>
+  <text x="313" y="247" font-size="10" fill="#58dc8e" font-weight="400" text-anchor="start" class="mono">✓ 已研究</text>
+  <rect x="289" y="262" width="212" height="40" rx="5" fill="#282214" stroke="#f2c66d" stroke-width="1.4" />
+  <circle cx="301" cy="282" r="5" fill="#f2c66d"/>
+  <text x="313" y="279" font-size="11" fill="#fff4d6" font-weight="700" text-anchor="start">03 商店 +1 货位</text>
+  <text x="313" y="295" font-size="10" fill="#f2c66d" font-weight="400" text-anchor="start" class="mono">◈ 300 核心 · 可研究</text>
+  <rect x="289" y="310" width="212" height="40" rx="5" fill="#0d1720" stroke="#223444" stroke-width="1" />
+  <circle cx="301" cy="330" r="5" fill="#6b8294"/>
+  <text x="313" y="327" font-size="11" fill="#6b8091" font-weight="500" text-anchor="start">04 出征再 +50</text>
+  <text x="313" y="343" font-size="10" fill="#6b8294" font-weight="400" text-anchor="start" class="mono">🔒 400 核心</text>
+  <rect x="289" y="358" width="212" height="40" rx="5" fill="#0d1720" stroke="#223444" stroke-width="1" />
+  <circle cx="301" cy="378" r="5" fill="#6b8294"/>
+  <text x="313" y="375" font-size="11" fill="#6b8091" font-weight="500" text-anchor="start">05 营地多1免费刷</text>
+  <text x="313" y="391" font-size="10" fill="#6b8294" font-weight="400" text-anchor="start" class="mono">🔒 500 核心</text>
+  <rect x="522" y="130" width="232" height="298" rx="6" fill="#11202d" stroke="#2b465c" stroke-width="1" />
+  <text x="534" y="154" font-size="14" fill="#f2c66d" font-weight="700" text-anchor="start">战场情报</text>
+  <text x="742" y="154" font-size="11" fill="#62d6f0" font-weight="400" text-anchor="end" class="mono">Lv.4/10</text>
+  <line x1="544" y1="178" x2="544" y2="370" stroke="#2c4960" stroke-width="2"/>
+  <rect x="532" y="166" width="212" height="40" rx="5" fill="#132c24" stroke="#3c9969" stroke-width="1" />
+  <circle cx="544" cy="186" r="5" fill="#58dc8e"/>
+  <text x="556" y="183" font-size="11" fill="#dfffea" font-weight="500" text-anchor="start">01 预览任务敌军</text>
+  <text x="556" y="199" font-size="10" fill="#58dc8e" font-weight="400" text-anchor="start" class="mono">✓ 已研究</text>
+  <rect x="532" y="214" width="212" height="40" rx="5" fill="#132c24" stroke="#3c9969" stroke-width="1" />
+  <circle cx="544" cy="234" r="5" fill="#58dc8e"/>
+  <text x="556" y="231" font-size="11" fill="#dfffea" font-weight="500" text-anchor="start">02 视野+1%/雨棚</text>
+  <text x="556" y="247" font-size="10" fill="#58dc8e" font-weight="400" text-anchor="start" class="mono">✓ 已研究</text>
+  <rect x="532" y="262" width="212" height="40" rx="5" fill="#132c24" stroke="#3c9969" stroke-width="1" />
+  <circle cx="544" cy="282" r="5" fill="#58dc8e"/>
+  <text x="556" y="279" font-size="11" fill="#dfffea" font-weight="500" text-anchor="start">03 首批敌军数量</text>
+  <text x="556" y="295" font-size="10" fill="#58dc8e" font-weight="400" text-anchor="start" class="mono">✓ 已研究</text>
+  <rect x="532" y="310" width="212" height="40" rx="5" fill="#132c24" stroke="#3c9969" stroke-width="1" />
+  <circle cx="544" cy="330" r="5" fill="#58dc8e"/>
+  <text x="556" y="327" font-size="11" fill="#dfffea" font-weight="500" text-anchor="start">04 首批抵达时间</text>
+  <text x="556" y="343" font-size="10" fill="#58dc8e" font-weight="400" text-anchor="start" class="mono">✓ 已研究</text>
+  <rect x="532" y="358" width="212" height="40" rx="5" fill="#282214" stroke="#f2c66d" stroke-width="1.4" />
+  <circle cx="544" cy="378" r="5" fill="#f2c66d"/>
+  <text x="556" y="375" font-size="11" fill="#fff4d6" font-weight="700" text-anchor="start">05 预览二批敌军</text>
+  <text x="556" y="391" font-size="10" fill="#f2c66d" font-weight="400" text-anchor="start" class="mono">◈ 500 核心 · 可研究</text>
+  <rect x="765" y="130" width="232" height="298" rx="6" fill="#11202d" stroke="#2b465c" stroke-width="1" />
+  <text x="777" y="154" font-size="14" fill="#f2c66d" font-weight="700" text-anchor="start">野战生产</text>
+  <text x="985" y="154" font-size="11" fill="#62d6f0" font-weight="400" text-anchor="end" class="mono">Lv.1/10</text>
+  <line x1="787" y1="178" x2="787" y2="370" stroke="#2c4960" stroke-width="2"/>
+  <rect x="775" y="166" width="212" height="40" rx="5" fill="#132c24" stroke="#3c9969" stroke-width="1" />
+  <circle cx="787" cy="186" r="5" fill="#58dc8e"/>
+  <text x="799" y="183" font-size="11" fill="#dfffea" font-weight="500" text-anchor="start">01 载具生产 -1%</text>
+  <text x="799" y="199" font-size="10" fill="#58dc8e" font-weight="400" text-anchor="start" class="mono">✓ 已研究</text>
+  <rect x="775" y="214" width="212" height="40" rx="5" fill="#282214" stroke="#f2c66d" stroke-width="1.4" />
+  <circle cx="787" cy="234" r="5" fill="#f2c66d"/>
+  <text x="799" y="231" font-size="11" fill="#fff4d6" font-weight="700" text-anchor="start">02 步兵费用 -1%</text>
+  <text x="799" y="247" font-size="10" fill="#f2c66d" font-weight="400" text-anchor="start" class="mono">◈ 200 核心 · 可研究</text>
+  <rect x="775" y="262" width="212" height="40" rx="5" fill="#0d1720" stroke="#223444" stroke-width="1" />
+  <circle cx="787" cy="282" r="5" fill="#6b8294"/>
+  <text x="799" y="279" font-size="11" fill="#6b8091" font-weight="500" text-anchor="start">03 首载具 -20%</text>
+  <text x="799" y="295" font-size="10" fill="#6b8294" font-weight="400" text-anchor="start" class="mono">🔒 300 核心</text>
+  <rect x="775" y="310" width="212" height="40" rx="5" fill="#0d1720" stroke="#223444" stroke-width="1" />
+  <circle cx="787" cy="330" r="5" fill="#6b8294"/>
+  <text x="799" y="327" font-size="11" fill="#6b8091" font-weight="500" text-anchor="start">04 载具再快 1%</text>
+  <text x="799" y="343" font-size="10" fill="#6b8294" font-weight="400" text-anchor="start" class="mono">🔒 400 核心</text>
+  <rect x="775" y="358" width="212" height="40" rx="5" fill="#0d1720" stroke="#223444" stroke-width="1" />
+  <circle cx="787" cy="378" r="5" fill="#6b8294"/>
+  <text x="799" y="375" font-size="11" fill="#6b8091" font-weight="500" text-anchor="start">05 首步兵 -20%</text>
+  <text x="799" y="391" font-size="10" fill="#6b8294" font-weight="400" text-anchor="start" class="mono">🔒 500 核心</text>
+  <rect x="1008" y="130" width="232" height="298" rx="6" fill="#11202d" stroke="#2b465c" stroke-width="1" />
+  <text x="1020" y="154" font-size="14" fill="#f2c66d" font-weight="700" text-anchor="start">折扣采购</text>
+  <text x="1228" y="154" font-size="11" fill="#62d6f0" font-weight="400" text-anchor="end" class="mono">Lv.1/2</text>
+  <line x1="1030" y1="178" x2="1030" y2="226" stroke="#2c4960" stroke-width="2"/>
+  <rect x="1018" y="166" width="212" height="40" rx="5" fill="#132c24" stroke="#3c9969" stroke-width="1" />
+  <circle cx="1030" cy="186" r="5" fill="#58dc8e"/>
+  <text x="1042" y="183" font-size="11" fill="#dfffea" font-weight="500" text-anchor="start">01 一键锁定打折</text>
+  <text x="1042" y="199" font-size="10" fill="#58dc8e" font-weight="400" text-anchor="start" class="mono">✓ 已研究</text>
+  <rect x="1018" y="214" width="212" height="40" rx="5" fill="#282214" stroke="#f2c66d" stroke-width="1.4" />
+  <circle cx="1030" cy="234" r="5" fill="#f2c66d"/>
+  <text x="1042" y="231" font-size="11" fill="#fff4d6" font-weight="700" text-anchor="start">02 一键购买打折</text>
+  <text x="1042" y="247" font-size="10" fill="#f2c66d" font-weight="400" text-anchor="start" class="mono">◈ 200 核心 · 可研究</text>
+  <rect x="22" y="454" width="720" height="306" rx="8" fill="#0e1b26" stroke="#4b7b9e" stroke-width="1.2" />
+  <rect x="22" y="454" width="720" height="40" rx="8" fill="#162939" stroke="none" />
+  <text x="38" y="480" font-size="15" fill="#f3f0de" font-weight="700" text-anchor="start">支线百科 · 战术卷宗</text>
+  <rect x="212" y="461" width="64" height="26" rx="5" fill="url(#cyanBtn)" stroke="#62d6f0" stroke-width="1.2" />
+  <text x="244.0" y="477.96" font-size="11" fill="#effaff" font-weight="700" text-anchor="middle">支线任务</text>
+  <rect x="282" y="461" width="76" height="26" rx="5" fill="#101e2a" stroke="#2b4559" stroke-width="1" />
+  <text x="320.0" y="477.96" font-size="11" fill="#9bb4c7" font-weight="500" text-anchor="middle">指挥官档案</text>
+  <rect x="364" y="461" width="64" height="26" rx="5" fill="#101e2a" stroke="#2b4559" stroke-width="1" />
+  <text x="396.0" y="477.96" font-size="11" fill="#9bb4c7" font-weight="500" text-anchor="middle">英雄故事</text>
+  <rect x="434" y="461" width="87" height="26" rx="5" fill="#101e2a" stroke="#2b4559" stroke-width="1" />
+  <text x="477.5" y="477.96" font-size="11" fill="#9bb4c7" font-weight="500" text-anchor="middle">未来科技暗线</text>
+  <rect x="36" y="506" width="186" height="240" rx="5" fill="#0b151e" stroke="#2b465c" stroke-width="1" />
+  <text x="52" y="534" font-size="12" fill="#9bb4c7" font-weight="400" text-anchor="start">救援联络人</text>
+  <text x="52" y="570" font-size="12" fill="#9bb4c7" font-weight="400" text-anchor="start">军需物资点</text>
+  <text x="52" y="606" font-size="12" fill="#9bb4c7" font-weight="400" text-anchor="start">前线情报点</text>
+  <rect x="40" y="622" width="178" height="30" rx="4" fill="#193346" stroke="#62d6f0" stroke-width="1" />
+  <rect x="40" y="622" width="3" height="30" rx="1" fill="#f2c66d" stroke="none" />
+  <text x="52" y="642" font-size="12" fill="#ffffff" font-weight="700" text-anchor="start">黑匣子回收</text>
+  <text x="52" y="678" font-size="12" fill="#9bb4c7" font-weight="400" text-anchor="start">油罐车前哨站</text>
+  <text x="52" y="714" font-size="12" fill="#9bb4c7" font-weight="400" text-anchor="start">侧桥工兵抢修</text>
+  <rect x="234" y="506" width="494" height="240" rx="6" fill="#122230" stroke="#2b465c" stroke-width="1" />
+  <text x="250" y="532" font-size="17" fill="#f2c66d" font-weight="700" text-anchor="start">黑匣子回收</text>
+  <rect x="250" y="548" width="462" height="50" rx="5" fill="#0d1822" stroke="#243c4f" stroke-width="1" />
+  <text x="260" y="566" font-size="11" fill="#62d6f0" font-weight="700" text-anchor="start">触发条件</text>
+  <text x="260" y="585" font-size="11" fill="#9bb4c7" font-weight="400" text-anchor="start">护送车队与最终关以外的路线有机会刷出加密黑匣子。</text>
+  <rect x="250" y="606" width="462" height="50" rx="5" fill="#0d1822" stroke="#243c4f" stroke-width="1" />
+  <text x="260" y="624" font-size="11" fill="#e8f0f7" font-weight="700" text-anchor="start">执行方式</text>
+  <text x="260" y="643" font-size="11" fill="#9bb4c7" font-weight="400" text-anchor="start">派地面部队碰触闪框箱子，点远征面板「送回交付点」带回。</text>
+  <rect x="250" y="664" width="462" height="50" rx="5" fill="#0d1822" stroke="#243c4f" stroke-width="1" />
+  <text x="260" y="682" font-size="11" fill="#58dc8e" font-weight="700" text-anchor="start">胜利收益</text>
+  <text x="260" y="701" font-size="11" fill="#9bb4c7" font-weight="400" text-anchor="start">带回 1 个维修包，下关路线提前揭示首波敌军兵种与数量。</text>
+  <rect x="758" y="454" width="500" height="306" rx="8" fill="#0b151c" stroke="#4b7b9e" stroke-width="1.2" />
+  <rect x="758" y="454" width="500" height="36" rx="8" fill="#162939" stroke="none" />
+  <text x="774" y="477" font-size="13" fill="#f2c66d" font-weight="700" text-anchor="start">战场内远征战术 HUD（展开态）</text>
+  <text x="1244" y="477" font-size="10" fill="#6b8294" font-weight="400" text-anchor="end">支持一键极简收起</text>
+  <rect x="772" y="500" width="300" height="246" rx="6" fill="#0f1d29" stroke="#f2c66d" stroke-width="1.4" filter="url(#shadow)"/>
+  <rect x="772" y="500" width="300" height="30" rx="5" fill="#1a2f40" stroke="none" />
+  <text x="782" y="520" font-size="12" fill="#f2c66d" font-weight="700" text-anchor="start">第 12 关 · 冻土铁路枢纽</text>
+  <rect x="1016" y="504" width="50" height="22" rx="5" fill="#101e2a" stroke="#2b4559" stroke-width="1" />
+  <text x="1041.0" y="518.6" font-size="10" fill="#9bb4c7" font-weight="500" text-anchor="middle">收起</text>
+  <rect x="780" y="538" width="284" height="40" rx="4" fill="#162838" stroke="#a88746" stroke-width="1" />
+  <text x="788" y="554" font-size="11" fill="#ffffff" font-weight="700" text-anchor="start">主线：摧毁敌军雷达站 (1 / 2)</text>
+  <text x="788" y="570" font-size="10" fill="#f2c66d" font-weight="400" text-anchor="start" class="mono">可选 6 分钟内完胜 · 剩余 03:42</text>
+  <rect x="780" y="586" width="284" height="24" rx="4" fill="#102636" stroke="#8fd4ff" stroke-width="0.9" />
+  <text x="788" y="602" font-size="11" fill="#8fd4ff" font-weight="600" text-anchor="start">◎ 定位 · 救援联络人 (65%)</text>
+  <rect x="780" y="614" width="284" height="24" rx="4" fill="#2e1a29" stroke="#f38fc2" stroke-width="0.9" />
+  <text x="788" y="630" font-size="11" fill="#f38fc2" font-weight="600" text-anchor="start">◈ 定位 · 百合子雨棚</text>
+  <rect x="780" y="642" width="284" height="24" rx="4" fill="#112b38" stroke="#62d6f0" stroke-width="0.9" />
+  <text x="788" y="658" font-size="11" fill="#62d6f0" font-weight="600" text-anchor="start">◈ 定位 · 白频信号中继器</text>
+  <rect x="780" y="674" width="138" height="28" rx="5" fill="url(#cyanBtn)" stroke="#62d6f0" stroke-width="1.2" />
+  <text x="849.0" y="691.96" font-size="11" fill="#effaff" font-weight="700" text-anchor="middle">✚ 紧急维修 (×2)</text>
+  <rect x="926" y="674" width="138" height="28" rx="5" fill="#182c3d" stroke="#375a75" stroke-width="1" />
+  <text x="995.0" y="691.96" font-size="11" fill="#e8f0f7" font-weight="600" text-anchor="middle">◎ 定位主目标</text>
+  <rect x="780" y="708" width="152" height="28" rx="5" fill="#101e2a" stroke="#2b4559" stroke-width="1" />
+  <text x="856.0" y="725.96" font-size="11" fill="#9bb4c7" font-weight="500" text-anchor="middle">保存远征并返回</text>
+  <rect x="940" y="708" width="124" height="28" rx="5" fill="#361c19" stroke="#d65d5d" stroke-width="1" />
+  <text x="1002.0" y="725.96" font-size="11" fill="#ffb4a6" font-weight="700" text-anchor="middle">撤离 · 80补给</text>
+  <text x="1084" y="514" font-size="11" fill="#9bb4c7" font-weight="700" text-anchor="start">极简收起态</text>
+  <rect x="1084" y="522" width="160" height="34" rx="5" fill="#112230" stroke="#f2c66d" stroke-width="1.2" />
+  <text x="1094" y="543" font-size="11" fill="#f2c66d" font-weight="700" text-anchor="start" class="mono">▸ 雷达 1/2 · 03:42</text>
+  <text x="1084" y="582" font-size="11" fill="#ff7a5c" font-weight="700" text-anchor="start">统一撤离确认框</text>
+  <rect x="1084" y="590" width="160" height="156" rx="6" fill="#12202d" stroke="#d65d5d" stroke-width="1.3" />
+  <rect x="1084" y="590" width="160" height="26" rx="5" fill="#2e181a" stroke="none" />
+  <text x="1094" y="608" font-size="11" fill="#ff7a5c" font-weight="700" text-anchor="start">! 撤离当前战区</text>
+  <text x="1094" y="632" font-size="10" fill="#e8f0f7" font-weight="400" text-anchor="start">消耗 80 补给保留幸存</text>
+  <text x="1094" y="648" font-size="10" fill="#e8f0f7" font-weight="400" text-anchor="start">部队并跳至下一关，放</text>
+  <text x="1094" y="664" font-size="10" fill="#9bb4c7" font-weight="400" text-anchor="start">弃本关奖励（限 1 次）</text>
+  <rect x="1094" y="680" width="140" height="24" rx="5" fill="#361c19" stroke="#d65d5d" stroke-width="1" />
+  <text x="1164.0" y="695.96" font-size="11" fill="#ffb4a6" font-weight="700" text-anchor="middle">确认撤离 (-80)</text>
+  <rect x="1094" y="710" width="140" height="24" rx="5" fill="#101e2a" stroke="#2b4559" stroke-width="1" />
+  <text x="1164.0" y="725.96" font-size="11" fill="#9bb4c7" font-weight="500" text-anchor="middle">继续战斗</text>
+</svg>

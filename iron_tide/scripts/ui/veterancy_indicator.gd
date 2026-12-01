@@ -3,6 +3,7 @@ extends RefCounted
 const PROMOTION := &"veterancy_promotion_visual"
 const DURATION := 1.25
 const GOLD := Color(1.0, 0.83, 0.28)
+static var _active_ids: Dictionary = {}
 
 static func state(unit) -> Dictionary:
 	if not is_instance_valid(unit) or unit.is_queued_for_deletion() or unit._dead or unit.hp <= 0.0:
@@ -18,11 +19,16 @@ static func promote(unit) -> void:
 	# No delayed flash when an unseen enemy emerges from fog or cargo unloads.
 	if state(unit).is_empty(): return
 	unit.set_meta(PROMOTION, DURATION)
+	_active_ids[unit.get_instance_id()] = true
 
 static func tick(unit, delta: float) -> void:
-	if not unit.has_meta(PROMOTION): return
+	if not unit.has_meta(PROMOTION):
+		_active_ids.erase(unit.get_instance_id())
+		return
 	var left := maxf(0.0, float(unit.get_meta(PROMOTION)) - delta)
-	if left <= 0.0 or state(unit).is_empty(): unit.remove_meta(PROMOTION)
+	if left <= 0.0 or state(unit).is_empty():
+		unit.remove_meta(PROMOTION)
+		_active_ids.erase(unit.get_instance_id())
 	else: unit.set_meta(PROMOTION, left)
 
 const CooldownLayout = preload("res://scripts/ui/cooldown_layout.gd")

@@ -13,8 +13,8 @@ func exercise_mode(mode: String) -> void:
 	var target=actor("MTNK","enemy",Vector2(1960,1800))
 	target.max_hp=100000; target.hp=100000
 	check(tank.data.cost==1600 and GameData.ra2_build_time(tank.data)==15.0,"SDK cost1600 / BuildTime15 without YR price formula")
-	check(BattleClock.production_scale(tank.data)==1.0,"RA3 production bypasses YR production scaling")
-	check(tank.base_speed==120.0 and tank.sight==750.0,"SDK speed80 and shroud500 share distance scale1.5 with weapon range")
+	check(is_equal_approx(BattleClock.production_scale(tank.data),1.0/BattleClock.NORMAL_SCALE),"RA3 production compensates NORMAL_SCALE for native wall seconds")
+	check(is_equal_approx(tank.base_speed,120.0/BattleClock.NORMAL_SCALE) and tank.sight==750.0,"SDK speed80 normalized for wall seconds and shroud500 share distance scale1.5 with weapon range")
 	check(tank.data.move.accel_time==0.01,"SDK acceleration seconds preserved")
 	check(is_equal_approx(Ra3UnitModel.SIZE.y/64.0,Ra3Mirage.WORLD_SCALE),"movement/range adapter matches model projection scale")
 	var mover=actor("R3MIRAGE","ally",Vector2(1300,1300))
@@ -118,12 +118,12 @@ func exercise_mode(mode: String) -> void:
 	BattleSaves.Snapshot.new().restore(battle,native_old)
 	restored_tank=battle.units.filter(func(u):return u.unit_id=="R3MIRAGE")[0]
 	check(restored_tank.veteran_level==2 and restored_tank._vet_kills==900.0,"native old save keeps elite rank and partial experience")
-	check(restored_tank._base_speed==150.0 and restored_tank.attack_range==187.5 and restored_tank.sight==750.0,"native old save replaces spatial scale and retains progression speed multiplier")
+	check(is_equal_approx(restored_tank._base_speed,150.0/BattleClock.NORMAL_SCALE) and restored_tank.attack_range==187.5 and restored_tank.sight==750.0,"native old save replaces spatial scale and retains progression speed multiplier")
 	check(restored_tank.hp==400.0 and is_equal_approx(restored_tank._cd_timer,0.8),"native old save preserves health and firing progress")
 	var native_again:=BattleSaves.Snapshot.new().capture(battle)
 	BattleSaves.Snapshot.new().restore(battle,native_again)
 	restored_tank=battle.units.filter(func(u):return u.unit_id=="R3MIRAGE")[0]
-	check(restored_tank._base_speed==150.0 and restored_tank.veteran_level==2 and restored_tank._vet_kills==900.0,"spatial migration is idempotent on next load")
+	check(is_equal_approx(restored_tank._base_speed,150.0/BattleClock.NORMAL_SCALE) and restored_tank.veteran_level==2 and restored_tank._vet_kills==900.0,"spatial migration is idempotent on next load")
 	# Recreate serialized v0.3.6.1 values, not just a newly spawned native unit.
 	restored_tank.data=restored_tank.data.duplicate(true)
 	restored_tank.data.veteran={"elite":{"ROF":true,"SELF_HEAL":true}}
@@ -140,15 +140,15 @@ func exercise_mode(mode: String) -> void:
 	check(restored_tank.veteran_level==3 and restored_tank.data.veteran.native_ra3,"legacy top rank migrates once to native heroic")
 	check(not restored_tank.bonuses.has("veteran_rof") and not restored_tank.bonuses.has("veteran_speed"),"legacy snapshot cannot restore Yuri speed/ROF leak")
 	check(is_equal_approx(restored_tank._cd_timer,0.675) and is_equal_approx(restored_tank.cooldown,1.35),"legacy load preserves half of corrected reload cycle")
-	check(is_equal_approx(restored_tank._base_speed,150.0) and is_equal_approx(restored_tank._mv("accel_time",0),0.01),"legacy load refreshes movement but preserves progression multiplier")
+	check(is_equal_approx(restored_tank._base_speed,150.0/BattleClock.NORMAL_SCALE) and is_equal_approx(restored_tank._mv("accel_time",0),0.01),"legacy load refreshes movement but preserves progression multiplier")
 	check(restored_tank.hp==375.0 and restored_tank.max_hp==750.0,"legacy load preserves health fraction and progression multiplier")
 	var again:=BattleSaves.Snapshot.new().capture(battle)
 	BattleSaves.Snapshot.new().restore(battle,again)
 	restored_tank=battle.units.filter(func(u):return u.unit_id=="R3MIRAGE")[0]
-	check(restored_tank.hp==375.0 and restored_tank._base_speed==150.0 and is_equal_approx(restored_tank._cd_timer,0.675),"native reload does not repeat migration")
+	check(restored_tank.hp==375.0 and is_equal_approx(restored_tank._base_speed,150.0/BattleClock.NORMAL_SCALE) and is_equal_approx(restored_tank._cd_timer,0.675),"native reload does not repeat migration")
 	for multiplier in [1.0,2.0]:
 		BattleClock.set_speed(multiplier)
-		check(is_equal_approx(Engine.time_scale,multiplier),"match speed has no hidden15/30 conversion")
+		check(is_equal_approx(Engine.time_scale,BattleClock.NORMAL_SCALE*multiplier),"match speed multiplies BattleClock.NORMAL_SCALE")
 		check(is_equal_approx(BattleClock.production_real_seconds(15.0,restored_tank.data),15.0/multiplier),"RA3 native production follows only match multiplier")
 	BattleClock.leave_battle()
 	screen.free(); Music.stop(); Ra2Sfx.stop_all()

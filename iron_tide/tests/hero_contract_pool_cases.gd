@@ -87,17 +87,17 @@ static func interface(t) -> void:
 	ui.training_group="英雄";ui._set_page("pool")
 	var ordinary:int=MetaProgress.skill_draw_candidates().size()
 	var count:=Pool.entries().size()
-	t.check(ui.pool_body.get_node("PoolCollection").text.contains("/ %d"%(ordinary+count)) and ui.pool_body.get_node("PoolCollection").text.contains("英雄契约 %d/%d"%[count,count]),"collection totals include regular cards and all acquired contracts")
-	var groups:OptionButton=ui.pool_body.get_node("TrainingGroup")
-	for i in groups.item_count:
-		if groups.get_item_metadata(i)=="英雄":t.check(groups.get_item_text(i).contains("%d 个契约 · %d 张奖励卡"%[count,count*2]),"hero category dynamically displays contract and reward counts")
+	var coll:Label=ui.pool_body.find_child("PoolCollection",true,false)
+	t.check(coll!=null and coll.text.contains("/ %d"%(ordinary+count)) and coll.text.contains("英雄契约 %d/%d"%[count,count]),"collection totals include regular cards and all acquired contracts")
+	var hero_tab:Button=ui.pool_body.find_child("GroupTab_英雄",true,false)
+	t.check(hero_tab!=null and hero_tab.text.contains("%d 个契约 · %d 张奖励卡"%[count,count*2]),"hero category dynamically displays contract and reward counts")
 	var original:Array=Pool.entries().duplicate(true)
 	Pool.rules().entries=original.slice(0,3)
 	ui._refresh_pool()
-	t.check(ui.pool_body.get_node("PoolCollection").text.contains("/ %d"%(ordinary+3)) and not ui.pool_body.has_node("HeroContract_HTNK"),"removing catalog entry updates total and panels without UI changes")
-	groups=ui.pool_body.get_node("TrainingGroup")
-	for i in groups.item_count:
-		if groups.get_item_metadata(i)=="英雄":t.check(groups.get_item_text(i).contains("3 个契约 · 6 张奖励卡"),"reward count derives from catalog after configuration change")
+	coll=ui.pool_body.find_child("PoolCollection",true,false)
+	t.check(coll.text.contains("/ %d"%(ordinary+3)) and ui.pool_body.find_child("HeroContractSelect_HTNK",true,false)==null,"removing catalog entry updates total and panels without UI changes")
+	hero_tab=ui.pool_body.find_child("GroupTab_英雄",true,false)
+	t.check(hero_tab!=null and hero_tab.text.contains("3 个契约 · 6 张奖励卡"),"reward count derives from catalog after configuration change")
 	Pool.rules().entries=original
 	ui.free()
 	await t.get_tree().process_frame

@@ -2,8 +2,35 @@ extends RefCounted
 
 const ID := "YURIKO"
 const ART := "res://assets/ra3/yuriko/"
+const STORY_PORTRAIT_SHEET := "res://assets/ra3/yuriko/school_days/story_portraits.png"
 const SKINS := ["实验服 · I","校服 · II","校服 · III","婚纱 · 同一站下车"]
 const PORTRAITS := ["Portrait_Japan_Yuriko_01","Portrait_Japan_Yuriko_03","Portrait_Japan_Yuriko_02","Portrait_Yuriko_Wedding"]
+static var _anime_portraits: Array[Texture2D] = []
+
+static func anime_portrait(index: int) -> Texture2D:
+	var clamped := clampi(index, 0, PORTRAITS.size() - 1)
+	if clamped == preload("res://scripts/units/yuriko_school.gd").WEDDING_OUTFIT:
+		return load(ART + PORTRAITS[clamped] + ".png")
+	if _anime_portraits.is_empty():
+		var sheet: Texture2D = load(STORY_PORTRAIT_SHEET)
+		var side := sheet.get_height()
+		for i in 3:
+			var tex := AtlasTexture.new()
+			tex.atlas = sheet
+			tex.region = Rect2(i * side, 0, side, side)
+			tex.filter_clip = true
+			_anime_portraits.append(tex)
+	return _anime_portraits[clampi(clamped, 0, _anime_portraits.size() - 1)]
+
+static func classic_portrait(index: int) -> Texture2D:
+	return load(ART + PORTRAITS[clampi(index, 0, PORTRAITS.size() - 1)] + ".png")
+
+static func portrait_texture(index: int) -> Texture2D:
+	var clamped := clampi(index, 0, PORTRAITS.size() - 1)
+	var Book = preload("res://scripts/units/yuriko_school.gd")
+	if clamped == Book.WEDDING_OUTFIT or Book.journal_head_equipped():
+		return anime_portrait(clamped)
+	return classic_portrait(clamped)
 const COLORS := [Color("#94df72"),Color("#ac9cff"),Color("#f48a56"),Color("#f3d6ac")]
 const THROW_RADIUS := 37.5
 const BASE_DURATION := 180
@@ -180,6 +207,7 @@ static func burst(u) -> bool:
 		elif distance<=187.5:
 			if t is Building and "civilian" not in t.data.get("tags",[]):
 				t.special.chrono_left=maxf(t.special.get("chrono_left",0),4.0)
+				AlliedAbilities.register_frozen_candidate(t)
 			elif t is Unit and not AlliedAbilities.infantry(t):t.stun(4)
 	return true
 
@@ -209,6 +237,7 @@ static func shield(u) -> bool:
 	u.special.psi_cd_Shield = cooldown_duration(u,"Shield")
 	u.special.psi_shield = 3.0+2.0*level
 	world.allied_state.yuriko_field = u
+	preload("res://scripts/units/yuriko_school.gd").record_classic_echo_power(world, u)
 	Audio.start(u,"Shield")
 	return true
 
@@ -273,7 +302,8 @@ static func cast_at(u,key: String,p:Vector2,level:int) -> bool:
 			var t=targets[index]
 			t.special.psi_guard_offset=offsets[index]*1.5
 			t.special.psi_original_side = t.side
-			AlliedAbilities.change_side(t,u.side)
+			t.special.psi_controller = u
+			AlliedAbilities.change_side(t, u.side, true, false, u)
 			t.set_fire_stance("free")
 			guard_marker(world,t,u)
 		Ra2Sfx.play("JAP_Yuriko_PsychicDomination2",p)
@@ -291,6 +321,7 @@ static func cast_at(u,key: String,p:Vector2,level:int) -> bool:
 		Audio.start(u,"Slam")
 		u.special.psi_held = targets
 		u.special.psi_cd_Slam = cooldown_duration(u,"Slam",level)
+	preload("res://scripts/units/yuriko_school.gd").record_classic_echo_power(world, u)
 	return true
 
 static func guard_marker(world,t,caster=null) -> void:
@@ -315,6 +346,7 @@ static func release_guard(t) -> void:
 	if marker!=null:
 		t.remove_child(marker)
 		marker.queue_free()
+	t.special.erase("psi_controller")
 	t.special.erase("psi_original_side")
 	t.special.erase("psi_guard_offset")
 	t.order_stop()
@@ -502,6 +534,8 @@ static func tick(u,dt:float) -> void:
 				if point.distance_squared_to(origin)>187.5*187.5:continue
 				world.reveal_attack(u,t)
 				t.receive_hit(500*u.bonuses.attack_bonus,"energy",{},u)
+				if t._dead or not world.actor_alive(t):
+					preload("res://scripts/units/yuriko_school.gd").record_classic_echo_burst_kill(world, u, t)
 				if t is Unit and t._dead and AlliedAbilities.infantry(t):FX.show_fx(world,point,"FX_JapanInfantryPsyonicBlastDeath")
 	if u.special.has("psi_order"):
 		var req: Dictionary = u.special.psi_order

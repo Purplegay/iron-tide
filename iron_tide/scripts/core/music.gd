@@ -325,7 +325,7 @@ func _target_mix_gain() -> float:
 	if get_tree().has_group(&"hollywood_cg_audio"): return 0.0
 	var gain := 0.8
 	if get_tree().paused: gain *= 0.55
-	if Ra2Sfx._eva_player.playing or Ra2Sfx.unit_voice_active(): gain *= 0.35
+	if Ra2Sfx._eva_player.playing or Ra2Sfx.unit_voice_active() or Ra2Sfx.campaign_voice_active(): gain *= 0.35
 	return gain
 
 func _process(_delta: float) -> void:

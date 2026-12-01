@@ -35,7 +35,7 @@ func boundaries() -> void:
 		GM.no_build_time=false
 		check(is_equal_approx(GameData.ra2_buildup_seconds(),3.6),"native stored animation duration unchanged")
 		check(is_equal_approx(GameData.ra2_build_time(GameData.get_building("GAPOWR")),33.6),"native sidebar production duration unchanged")
-		check(Engine.physics_ticks_per_second==15 and Engine.max_physics_steps_per_frame==64,"action pace preserves selected sixty-four-step scheduling")
+		check(Engine.physics_ticks_per_second==15 and Engine.max_physics_steps_per_frame==1,"action pace preserves single-step 15 Hz scheduling")
 		await finish()
 
 func _process(delta: float) -> void:

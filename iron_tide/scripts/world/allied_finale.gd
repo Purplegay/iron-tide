@@ -141,6 +141,8 @@ static func resume_media(world) -> void:
 			world.center_on(AI.waypoint(world,107))
 			speech(world,"ceva120","战场控制已上线。分别占领苏军建造场和磁能反应炉。")
 
+const VOICE_GROUP := &"allied_finale_voice"
+
 static func speech(world, sample: String, text: String, speaker := "伊娃") -> void:
 	world.hud.show_field_transmission(speaker, text, "")
 	var file := "res://assets/ra2/sfx/allied_finale/%s.wav" % sample
@@ -149,10 +151,21 @@ static func speech(world, sample: String, text: String, speaker := "伊娃") -> 
 	if voice.stream == null:
 		voice.free()
 		return
+	voice.volume_db = Ra2Sfx.EVA_VOLUME_DB
 	voice.set_meta("allied_finale_voice",sample)
+	voice.add_to_group(VOICE_GROUP)
+	var tree: SceneTree = world.get_tree()
+	var busy := tree != null and (tree.has_group(&"hollywood_cg_audio") or tree.get_nodes_in_group(VOICE_GROUP).any(func(n): return is_instance_valid(n) and not n.is_queued_for_deletion() and n.playing))
 	world.add_child(voice)
-	voice.finished.connect(voice.queue_free)
-	voice.play()
+	voice.finished.connect(func():
+		voice.remove_from_group(VOICE_GROUP)
+		voice.queue_free()
+		Ra2Sfx.sync_eva_hold())
+	if busy:
+		voice.set_meta("allied_finale_queued", true)
+	else:
+		voice.play()
+	Ra2Sfx.sync_eva_hold()
 
 static func marks(world, radar: bool) -> Array:
 	var s: Dictionary = world.allied_state.get("allied_finale", {})

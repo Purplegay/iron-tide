@@ -22,6 +22,7 @@ func run() -> void:
 	var measure := "--opening-metrics" in args
 	var difficulty := 2 if "--hard" in args else (0 if "--easy" in args else 1)
 	var verify_hollywood := "--verify-hollywood-opening" in args
+	var verify_allied_first := "--verify-allied-first-opening" in args
 	var title := ""
 	for item in GameData.missions:
 		if item.id==id: title=item.name; break
@@ -73,6 +74,11 @@ func run() -> void:
 	var initial_guards := {}
 	var grinder_demo_seen := false
 	var yuri_cam_seen := false
+	var a01_stages := {}
+	var a01_cam_hijacked := false
+	var a01_voice_overlap := false
+	var a01_harriers_seen := false
+	var a01_usable_cam := Vector2.ZERO
 	while true:
 		var film = world.get_node_or_null("HollywoodFilm")
 		var usable: bool = world.world_input_enabled()
@@ -120,6 +126,27 @@ func run() -> void:
 				guard_ok = guard_ok and int(initial_guards.get("093C2ADC",0))==(8 if difficulty==2 else 0) and int(initial_guards.get("092C9D5C",0))==(20 if difficulty>=1 else 0)
 				guard_ok = guard_ok and int(initial_guards.get("0B0F83EC",0))==9 and int(initial_guards.get("04EF835C",0))==32 and bunker_orders==9 and reactor_orders==32
 				print("OPEN guards ",initial_guards," bunker_orders=",bunker_orders," reactor_orders=",reactor_orders," ok=",guard_ok)
+		if verify_allied_first:
+			var a01: Dictionary = world.allied_state.get("allied_first", {})
+			if clip != "-":
+				audio_ok = audio_ok and not usable and Music._target_mix_gain() == 0.0
+				if clip == "A01_P01E":
+					var st := int(a01.get("opening_brief_stage", 0))
+					if st > 0 and not a01_stages.has(st):
+						var cue_wp: int = world.AlliedFirst.OPENING_BRIEF_CUES[st - 1].wp
+						var expected_cam: Vector2 = world.AlliedFirst.wp(cue_wp)
+						var cam_dist: float = (world.camera.position + world.camera_focus_offset()).distance_to(expected_cam)
+						a01_stages[st] = cam_dist < 8.0
+						print("OPEN a01_stage ", st, " wp=", cue_wp, " cam_dist=", cam_dist, " subtitle=", film.subtitle.text)
+			else:
+				var a01_voice = world.get_node_or_null("AlliedFirstVoice")
+				if a01_voice != null and a01_voice.playing and not a01_voice.stream_paused and Ra2Sfx._eva_player.playing and not Ra2Sfx._eva_player.stream_paused:
+					a01_voice_overlap = true
+				if was_usable:
+					if world.camera.position.distance_to(a01_usable_cam) > 32.0:
+						a01_cam_hijacked = true
+					if world.units.any(func(u): return world.actor_alive(u) and u.special.get("allied_first_team", "") in ["0780F21C", "0780BC8C"]):
+						a01_harriers_seen = true
 		if clip!="-" and film!=last_film:
 			last_film=film
 			checked+=1
@@ -135,7 +162,8 @@ func run() -> void:
 			var actors: Array = world.units.filter(func(u): return world.actor_alive(u) and u.side=="ally" and not u.is_air and u.embarked_in==null)
 			if not actors.is_empty():
 				was_usable=true
-				audio_end=ms+3500
+				audio_end=ms+(5500 if verify_allied_first else 3500)
+				a01_usable_cam=world.camera.position
 				var u = actors[0]
 				for actor in actors:
 					if actor.unit_id == "AMCV":
@@ -155,6 +183,11 @@ func run() -> void:
 		var demo_ok: bool = skip or (grinder_demo_seen and yuri_cam_seen)
 		print("OPEN hollywood assertions convoy=",opening_convoys," followups=",followup_ok," audio=",audio_ok," guards=",guard_ok," grinder_demo=",grinder_demo_seen," yuri_cam=",yuri_cam_seen)
 		layout_ok = layout_ok and opening_convoys==1 and followup_ok and audio_ok and guard_ok and demo_ok
+	if verify_allied_first:
+		var stages_ok: bool = skip or (a01_stages.get(1, false) and a01_stages.get(2, false) and a01_stages.get(3, false) and a01_stages.get(4, false))
+		var post_ok: bool = not a01_cam_hijacked and not a01_voice_overlap and (not track_radio or a01_harriers_seen)
+		print("OPEN allied_first assertions stages=", a01_stages, " stages_ok=", stages_ok, " audio=", audio_ok, " overlap=", a01_voice_overlap, " hijacked=", a01_cam_hijacked, " harriers=", a01_harriers_seen)
+		layout_ok = layout_ok and stages_ok and audio_ok and post_ok
 	var expected_clips := 1 if id=="yr_time_shift" else (3 if id=="yr_hollywood" else 2)
 	# Brain Dead still waits for physical flight and landing even when the film is skipped.
 	var gap_limit := 28000 if id=="yr_allied_finale" else (16000 if id=="yr_hollywood" else (9000 if id in ["yr_allied_first","yr_head_games"] else 5000))

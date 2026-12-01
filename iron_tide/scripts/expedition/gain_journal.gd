@@ -26,6 +26,9 @@ static func dialogue(cycle:int) -> Dictionary:
 			if record.has("joint_record"):pages[[id,"joint"]] = speaker+" · 合击战记\n"+gift.after
 		var letters:=Letters.letters(id,cycle,record)
 		for title:String in letters:pages[[id,"letter",title]] = speaker+" · "+title+"\n"+letters[title]
+	var ft_pages:Dictionary = preload("res://scripts/expedition/futuretech_story.gd").journal_pages()
+	for key in ft_pages:
+		pages[key] = ft_pages[key]
 	return pages
 
 static func capture(previous:Dictionary,next:Dictionary) -> void:

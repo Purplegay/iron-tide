@@ -97,9 +97,63 @@ const AFTER_FILM := {
 	"S01_P03E": ["Mis_xS1_ZofiaSovietBase", "Mis_xS1_ZofiaBorisInPast", "Mis_xS1_BorisPuzzled", "Mis_xS1_ZofiaRespondsToBoris"],
 }
 
+# Original SOV01UMD landing briefing cues synced to S01_P01E (19.52s):
+# 0.00s "时光机就在金门大桥以南" -> CATIME01 (Time Machine)
+# 4.45s "尤里正抢占发电厂，为恶魔岛上的心灵控制器供电" -> Alcatraz (wp144)
+# 11.45s "我们的部队在这里" -> Landing beach (wp55)
+const LANDING_BRIEF_CUES := [
+	{"at": 0.0, "target": "machine", "reveal": 420.0},
+	{"at": 4.45, "wp": 144, "reveal": 460.0},
+	{"at": 11.45, "wp": 55},
+]
+
+static func _clear_landing_brief_flash(world) -> void:
+	for b in world.buildings:
+		if world.actor_alive(b) and b.special.erase("time_shift_brief_flash"):
+			b.modulate = Color.WHITE
+
+static func sync_landing_briefing(seconds: float, world) -> void:
+	var state: Dictionary = world.allied_state.get("time_shift", {})
+	if state.is_empty(): return
+	var stage := 0
+	for i in range(LANDING_BRIEF_CUES.size()):
+		if seconds >= float(LANDING_BRIEF_CUES[i].at): stage = i + 1
+	if stage != int(state.get("landing_brief_stage", 0)):
+		_clear_landing_brief_flash(world)
+		state.landing_brief_stage = stage
+		var cue: Dictionary = LANDING_BRIEF_CUES[stage - 1]
+		var at: Vector2 = wp(55)
+		if cue.get("target", "") == "machine":
+			var machine = state.get("machine")
+			if world.actor_alive(machine):
+				at = machine.position
+				machine.special.time_shift_brief_flash = true
+			else:
+				at = Vector2(94.5, 132.5) * 55.0
+		elif cue.has("wp"):
+			at = wp(int(cue.wp))
+		world.center_on(at)
+		world.camera.force_update_scroll()
+		if cue.has("reveal") and world.fog != null:
+			world.fog._reveal("ally", at, float(cue.reveal), world.fog.FIRE_REVEAL_SECONDS)
+			world.fog.rebuild()
+	var glow := 1.0 + 0.85 * pow(sin(seconds * PI * 2.0), 2)
+	for b in world.buildings:
+		if world.actor_alive(b) and b.special.get("time_shift_brief_flash", false):
+			b.modulate = Color(glow, glow, 1.0, 1.0)
+
 static func scenario_film(world,clip:String) -> void:
+	var on_time := Callable()
+	if clip == "S01_P01E":
+		world.allied_state.time_shift.erase("landing_brief_stage")
+		on_time = sync_landing_briefing.bind(world)
 	Film.show_clip(world,clip,func():
 		var state:Dictionary=world.allied_state.time_shift
+		if clip == "S01_P01E":
+			_clear_landing_brief_flash(world)
+			state.erase("landing_brief_stage")
+			world.center_on(wp(55))
+			world.camera.force_update_scroll()
 		match clip:
 			"S01_F00E":
 				Staging.run(world,state,"0B76DF3C",false)
@@ -120,7 +174,7 @@ static func scenario_film(world,clip:String) -> void:
 		if clip=="S01_F00E" and int(world.allied_state.time_shift.phase)==0:
 			var s:Dictionary=world.allied_state.time_shift
 			s.naval_reminder_due=float(s.elapsed)+float(Story.FLEET.reminder.delay)
-			Staging.opening(world,s))
+			Staging.opening(world,s), on_time)
 
 static func place(world,id:String,owner:String,pos:Vector2,tag:String=""):
 	var def:=GameData.get_building(id)
@@ -165,6 +219,7 @@ static func populate(world,era:int) -> void:
 			u.hp=u.max_hp*float(row[4])/256.0
 			u.special.time_shift_tag=row[5]
 			u.special.time_shift_native_house=row[3]
+			u.refresh_house_color()
 
 static func setup(world) -> void:
 	scenery(world)

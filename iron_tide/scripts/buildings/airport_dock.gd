@@ -22,13 +22,20 @@ static func destroy_assigned_aircraft(building, temporal_erasure: bool) -> void:
 
 static func free_slot(building) -> int:
 	var docks := int(GameData.ra2_source_buildings.get(building.building_id, {}).get("extra", {}).get("NumberOfDocks", 0))
+	if docks <= 0: return -1
+	var used := 0
+	var full_mask := (1 << docks) - 1
+	var world = building.battle
+	var units: Array = world._units_for_side(building.side) if world is Battle else world.units
+	for other in units:
+		if is_instance_valid(other) and other.hp > 0.0 and other.logistics.home == building:
+			var sl: int = other.logistics.dock_slot
+			if sl >= 0 and sl < docks:
+				used |= (1 << sl)
+				if used == full_mask: return -1
 	for slot in docks:
-		var busy := false
-		for other in building.battle.units:
-			if is_instance_valid(other) and other.hp > 0.0 and other.logistics.home == building and other.logistics.dock_slot == slot:
-				busy = true
-				break
-		if not busy: return slot
+		if (used & (1 << slot)) == 0:
+			return slot
 	return -1
 
 static func production_point(building, uid: String) -> Vector2:

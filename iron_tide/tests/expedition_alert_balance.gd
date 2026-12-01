@@ -1,6 +1,7 @@
 extends Node
 const Alert = preload("res://scripts/expedition/red_alert.gd")
 const Plan = preload("res://scripts/expedition/reinforcement_plan.gd")
+const SUPPORT_FLIGHTS := []
 var allied_state := {}
 var units := []
 var ended := false
@@ -38,10 +39,26 @@ func _ready() -> void:
 	check(not Alert.activate(self),"half cannot activate")
 	run.red_alert_charge=1
 	Alert.setup(self,run,false)
+	var carried_ignored:=Alert.state(self)
+	check(carried_ignored.charge==0 and is_equal_approx(carried_ignored.threat,Alert.threshold(carried_ignored)*0.5),"new stage ignores carried charge and keeps warrant half")
+	check(not Alert.activate(self),"carried charge cannot activate in new stage")
+	var plain_run:={"stage":2,"red_alert_charge":1,"relics":{},"relic_levels":{}}
+	Alert.setup(self,plain_run,false)
+	var plain_state:=Alert.state(self)
+	check(plain_state.charge==0 and is_equal_approx(plain_state.threat,0.0),"new stage without warrant starts empty even if save had charge")
+	Alert.setup(self,run,false)
+	var fallen:=tank("fallen",0,0.0)
+	fallen.data={"cost":8000}
+	Alert.defeated(self,fallen)
+	check(Alert.state(self).charge==1 and is_equal_approx(Alert.state(self).threat,0.0),"in-stage losses can still fill charge")
+	Alert.setup(self,run,true)
+	check(Alert.state(self).charge==1,"in-stage checkpoint restore preserves earned charge")
+	units.erase(fallen)
+	fallen.free()
 	Expedition.state={"catalog":["MTNK"]}
 	var rookie:=tank("rookie",0,13.0)
 	tank("elite",2,17.0)
-	check(Alert.activate(self),"carried charge activates")
+	check(Alert.activate(self),"in-stage earned charge activates")
 	tank("during",1,22.0)
 	Alert.tick(self,1.0)
 	check(rookie.veteran_level==2,"actual promotion to native cap")

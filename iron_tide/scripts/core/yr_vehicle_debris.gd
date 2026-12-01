@@ -5,8 +5,44 @@ const Blast = preload("res://scripts/core/yr_death_combat.gd")
 const Fx = preload("res://scripts/core/yr_death_fx.gd")
 const KEY := "yr_vehicle_debris"
 const PX_PER_LEPTON := 55.0 / 256.0
+static var _meta_cache: Dictionary = {}
+static var _gravity_accel: float = -1.0
 var world
 var textures: Dictionary = {}
+var _had_drawn := false
+
+static func _get_gravity_accel() -> float:
+	if _gravity_accel < 0.0:
+		_gravity_accel = float(Rules.data().gravity) * PX_PER_LEPTON * 225.0
+	return _gravity_accel
+
+static func _meta_for(id: String, shp: bool) -> Dictionary:
+	var mkey := ("s:" if shp else "v:") + id
+	var cached = _meta_cache.get(mkey)
+	if cached != null: return cached
+	var art: Dictionary = Rules.data().get("animations" if shp else "voxels")[id]
+	var raw: Dictionary = art.raw
+	var trailer := str(raw.get("traileranim", "")).to_upper()
+	var expire := str(raw.get("expireanim", "")).to_upper()
+	var sz := Vector2(float(art.cell[0]), float(art.cell[1]))
+	var org := sz * 0.5 if shp else Vector2(float(art.origin[0]), float(art.origin[1]))
+	var m := {
+		"trailer": trailer,
+		"has_trailer": not trailer.is_empty(),
+		"trailer_sep": maxf(1.0, float(raw.get("trailerseperation", 2))) / 15.0,
+		"duration": maxf(1.0, float(raw.get("duration", 75))) / 15.0,
+		"elasticity": clampf(float(raw.get("elasticity", 0)), 0.0, 1.0),
+		"expire": expire,
+		"has_expire": not expire.is_empty(),
+		"damage": float(raw.get("damage", 0)),
+		"warhead": str(raw.get("warhead", "")),
+		"count": int(art.get("count", 1)),
+		"rects": art.rects,
+		"size": sz,
+		"origin": org,
+	}
+	_meta_cache[mkey] = m
+	return m
 
 static func rng_for(world) -> RandomNumberGenerator:
 	if not world.allied_state.has("yr_debris_rng"):
@@ -82,61 +118,93 @@ static func launch(world, id: String, point: Vector2, side: String, height := 8.
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(world): queue_free(); return
 	if world.paused or world.ended or get_tree().paused: return
+	var states = world.allied_state.get(KEY)
+	if states == null or (states as Array).is_empty():
+		if _had_drawn:
+			_had_drawn = false
+			queue_redraw()
+		return
 	# Keep integration stable on slow frames; gameplay never depends on visibility.
 	var remaining := delta
 	while remaining > 0.000001:
 		var step := minf(remaining, 1.0 / 60.0)
 		advance(step)
 		remaining -= step
+		if (states as Array).is_empty():
+			break
+	_had_drawn = not (states as Array).is_empty()
 	queue_redraw()
 
 func advance(delta: float) -> void:
-	var states: Array = world.allied_state.get(KEY, [])
-	# Damage can append debris through a chain explosion. Remove only spent items.
-	for state in states.duplicate():
-		var entry: Dictionary = Rules.data().get("animations" if state.get("kind", "vxl") == "shp" else "voxels")[state.id]
-		var raw: Dictionary = entry.raw
-		state.age += delta
-		state.point += state.velocity * delta
-		state.vz -= float(Rules.data().gravity) * PX_PER_LEPTON * 225.0 * delta
-		state.lift += state.vz * delta
-		if not str(raw.get("traileranim", "")).is_empty() and state.age >= float(state.get("next_smoke", 0.0)):
-			var smoke = Fx.play(world, state.point, str(raw.traileranim).to_upper())
-			if smoke != null: smoke.lift = maxf(0.0, state.lift)
-			state.next_smoke = state.age + maxf(1.0, float(raw.get("trailerseperation", 2))) / 15.0
-		var expired: bool = state.age >= maxf(1.0, float(raw.get("duration", 75))) / 15.0
-		var impact: bool = state.lift <= 0.0
-		if not expired and not impact: continue
-		var elasticity := clampf(float(raw.get("elasticity", 0)), 0.0, 1.0)
-		var water: bool = world.in_water_world(state.point)
-		if impact and not expired and not water and elasticity > 0.0 and absf(float(state.vz)) > 12.0 and int(state.bounces) < 8:
-			state.lift = 0.0; state.vz = absf(float(state.vz)) * elasticity
-			state.velocity *= elasticity; state.bounces += 1
+	var states_var = world.allied_state.get(KEY)
+	if states_var == null: return
+	var states: Array = states_var
+	var n := states.size()
+	if n == 0: return
+	var grav_step := _get_gravity_accel() * delta
+	# Damage can append debris through a chain explosion. Only process items
+	# present at the start of this substep (indices < n) in original order.
+	var i := 0
+	while i < n:
+		var state: Dictionary = states[i]
+		var shp: bool = state.get("kind", "vxl") == "shp"
+		var meta: Dictionary = _meta_for(str(state.id), shp)
+		var age: float = float(state.age) + delta
+		state.age = age
+		state.point = (state.point as Vector2) + (state.velocity as Vector2) * delta
+		var vz: float = float(state.vz) - grav_step
+		state.vz = vz
+		var lift: float = float(state.lift) + vz * delta
+		state.lift = lift
+		if meta.has_trailer and age >= float(state.get("next_smoke", 0.0)):
+			var smoke = Fx.play(world, state.point, meta.trailer)
+			if smoke != null: smoke.lift = maxf(0.0, lift)
+			state.next_smoke = age + float(meta.trailer_sep)
+		var expired: bool = age >= float(meta.duration)
+		var impact: bool = lift <= 0.0
+		if not expired and not impact:
+			i += 1
 			continue
-		states.erase(state) # Consumption precedes any reentrant damage callbacks.
+		var elasticity: float = meta.elasticity
+		var water: bool = world.in_water_world(state.point)
+		if impact and not expired and not water and elasticity > 0.0 and absf(vz) > 12.0 and int(state.bounces) < 8:
+			state.lift = 0.0
+			state.vz = absf(vz) * elasticity
+			state.velocity = (state.velocity as Vector2) * elasticity
+			state.bounces = int(state.bounces) + 1
+			i += 1
+			continue
+		states.remove_at(i) # Consumption precedes any reentrant damage callbacks.
+		n -= 1
 		if water: continue
-		var animation := str(raw.get("expireanim", "")).to_upper()
-		if not animation.is_empty(): Fx.play(world, state.point, animation)
+		if meta.has_expire: Fx.play(world, state.point, meta.expire)
 		# ExpireAnim already supplies the original impact; do not layer a second blast.
-		if state.damages: Blast.queue_blast(world, state.point, state.side, float(raw.get("damage", 0)), str(raw.get("warhead", "")), "", false)
+		if state.damages: Blast.queue_blast(world, state.point, state.side, float(meta.damage), meta.warhead, "", false)
 
 func _draw() -> void:
+	var states_var = world.allied_state.get(KEY)
+	if states_var == null: return
+	var states: Array = states_var
+	if states.is_empty(): return
 	Iso.begin(self)
-	for state in world.allied_state.get(KEY, []):
+	draw_set_transform(Vector2.ZERO, Iso.eff_angle(), Iso.up())
+	for state in states:
 		if not world.position_visible_to("ally", state.point): continue
 		var shp: bool = state.get("kind", "vxl") == "shp"
-		var art: Dictionary = Rules.data().get("animations" if shp else "voxels")[state.id]
-		if not textures.has(state.id): textures[state.id] = load("res://assets/ra2/death/" + str(state.id) + ".png")
-		var texture: Texture2D = textures[state.id]
+		var sid: String = str(state.id)
+		var meta: Dictionary = _meta_for(sid, shp)
+		var texture: Texture2D = textures.get(sid)
+		if texture == null:
+			texture = load("res://assets/ra2/death/" + sid + ".png")
+			textures[sid] = texture
 		var pose := posmod(int((float(state.phase) + float(state.spin) * float(state.age)) / TAU * 8.0), 8)
-		var frame := posmod(int(float(state.age) * float(state.fps)), int(art.count)) if shp else pose * 16 + int(state.facing)
-		var rect: Dictionary = art.rects[frame]
+		var frame := posmod(int(float(state.age) * float(state.fps)), int(meta.count)) if shp else pose * 16 + int(state.facing)
+		var rect: Dictionary = meta.rects[frame]
 		var point := Iso.dir(state.point)
-		draw_set_transform(Vector2.ZERO, Iso.eff_angle(), Iso.up())
 		draw_ellipse_shadow(point, 3.0)
-		var size := Vector2(float(art.cell[0]), float(art.cell[1]))
-		var origin := size * 0.5 if shp else Vector2(float(art.origin[0]), float(art.origin[1]))
-		draw_texture_rect_region(texture, Rect2(point - origin - Vector2(0, maxf(0, state.lift)), size), Rect2(rect.x, rect.y, rect.w, rect.h))
+		var size: Vector2 = meta.size
+		var origin: Vector2 = meta.origin
+		draw_texture_rect_region(texture, Rect2(point - origin - Vector2(0.0, maxf(0.0, float(state.lift))), size), Rect2(rect.x, rect.y, rect.w, rect.h))
 
 func draw_ellipse_shadow(point: Vector2, radius: float) -> void:
 	draw_circle(point, radius, Color(0, 0, 0, 0.2))

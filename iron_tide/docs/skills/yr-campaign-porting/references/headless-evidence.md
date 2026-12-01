@@ -33,3 +33,9 @@
 ## 可复跑样本：盟军终关《脑死》
 
 从项目 `docs/memory/YR_CAMPAIGN_MEMORY_INDEX.md` 找该关「验收经验总结」和「84 条 AI 加速矩阵」。真实入口 `res://tests/allied_finale_playable.tscn`，参数 `-- --ai-id-matrix`；`IRON_TIDE_AI_MATRIX_ID` 传逗号分隔的小写 ID，`IRON_TIDE_AI_MATRIX_EXTENDED=1` 延长进攻至 3600 个固定步，`IRON_TIDE_AI_MATRIX_THIRD_READY=1` 仅第三房设施就绪夹具。冷读用 `--seed-opening-gap` / `--cold-opening-gap`、`--seed-opening-flight` / `--cold-opening-flight`、`--seed-ai-queue` / `--cold-ai-queue` 成对复跑。其它关复用方法，不能直接复用《脑死》的场景、航点、阈值或统计结果。
+
+## 全关房色无头审计
+
+新移植或修房色时，从正式战役菜单点击出击，按两层取证（可参考 `tests/allied_first_house_colors.gd` 与 `tests/yr_campaigns_house_colors.tscn`）：
+1. **贴图与 2× 细节页扫描**：离线扫描本关全部用到的 SHP/建造动画/附属层 PNG，确认可重映射图集的 `PLTE[16..31]` 为基准蓝 `#57a8ff` 且无纯红房色像素残留；在真实战场中通过 `RA2Art.art(id)` 与 `ShpDetail.page_texture()` 读取实际加载的主图和 2× 细节页像素复验。
+2. **战场实体与着色器断言**：遍历开局全部预置建筑（含覆盖围墙）、载具、步兵与中立单位，逐一断言 `_col` 及 `ShaderMaterial.get_shader_parameter("target_color")` 吻合原图房色（含 `neutral` 灰与别名归一化）；另行实测敌我空降（`PDPLANE` + 落伞步兵 + `PARACH` 材质）、夺厂/特殊脚本生成单位、建筑被毁逃兵、中立民房驻军进出与还原、基地车展开及舰载机/导弹继承。

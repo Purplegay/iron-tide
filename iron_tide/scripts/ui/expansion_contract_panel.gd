@@ -32,6 +32,7 @@ func refresh(id:String) -> void:
 	var quest:Dictionary=MetaProgress.academy.get("hero_contracts",{}).get(id,{})
 	if quest.is_empty():
 		var buy:=UiKit.make_button("开启契约 · %d 兑换碎片"%Contracts.Pool.cost())
+		buy.icon=preload("res://scripts/ui/resource_cost_icon.gd").texture("card_shards")
 		buy.disabled=int(MetaProgress.academy.get("card_shards",0))<Contracts.Pool.cost()
 		buy.pressed.connect(_buy);rows.add_child(buy)
 	else:rows.add_child(UiKit.make_label("已完成 · 两张专属卡已解锁" if quest.get("complete",false) else "契约任务进行中",15,Color.GOLD))
@@ -47,9 +48,19 @@ func refresh(id:String) -> void:
 		task.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;rows.add_child(task)
 	rows.add_child(UiKit.make_label("获得契约后的新对局累计，结算计入；自定义测试和临时单位不计。",12,UiKit.COL_DIM))
 	rows.add_child(UiKit.make_label("完成奖励 · 两张英雄专属卡"+({"FV":"及皮肤「雨幕放映师」","HARV":"及皮肤「第九地磅」"}.get(id,"") as String),16,Color.GOLD))
+	var cards_box := BoxContainer.new()
+	cards_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards_box.add_theme_constant_override("separation", 10)
+	var eff_w := size.x if size.x > 0.0 else get_viewport_rect().size.x
+	cards_box.vertical = eff_w > 0.0 and eff_w < 700.0
+	rows.add_child(cards_box)
 	for card_id in Contracts.cards()[id]:
+		var card_wrap := UiKit.make_panel(Color(0.085, 0.075, 0.068, 0.92), Color(0.62, 0.46, 0.22, 0.72), 6, 1, 8)
+		card_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cards_box.add_child(card_wrap)
 		var reward:=Reward.new()
-		rows.add_child(reward)
+		reward.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card_wrap.add_child(reward)
 		reward.demo_requested.connect(demo_requested.emit)
 		reward.refresh(str(card_id),id)
 

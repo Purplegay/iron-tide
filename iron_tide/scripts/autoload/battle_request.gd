@@ -3,7 +3,55 @@ extends Node
 
 var mission_id: String = "m01"
 const Houses = preload("res://scripts/rules/skirmish_houses.gd")
+const SLOT_ALLY := 0
+const SLOT_ENEMY := 1
+const SLOT_NEUTRAL := 8
+const _SN_ALLIES: StringName = &"allies"
+const _SN_ENEMIES: StringName = &"enemies"
 var house_teams := {}
+var _side_slots: Dictionary = {
+	"ally": 0, "enemy": 1, "ai2": 2, "ai3": 3, "ai4": 4, "ai5": 5, "ai6": 6, "ai7": 7, "neutral": 8,
+}
+var _next_side_slot: int = 9
+var _foes_group_cache: Dictionary = {
+	"ally": "opponents_of_ally", "enemy": "opponents_of_enemy",
+	"ai2": "opponents_of_ai2", "ai3": "opponents_of_ai3",
+	"ai4": "opponents_of_ai4", "ai5": "opponents_of_ai5",
+	"ai6": "opponents_of_ai6", "ai7": "opponents_of_ai7",
+}
+var _foes_group_sn_cache: Dictionary = {
+	"ally": &"opponents_of_ally", "enemy": &"opponents_of_enemy",
+	"ai2": &"opponents_of_ai2", "ai3": &"opponents_of_ai3",
+	"ai4": &"opponents_of_ai4", "ai5": &"opponents_of_ai5",
+	"ai6": &"opponents_of_ai6", "ai7": &"opponents_of_ai7",
+}
+
+func slot_for_side(s: String) -> int:
+	var idx = _side_slots.get(s)
+	if idx != null:
+		return int(idx)
+	var assigned := _next_side_slot
+	_next_side_slot += 1
+	_side_slots[s] = assigned
+	return assigned
+
+func ally_friend_slots() -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(_next_side_slot)
+	out.fill(0)
+	out[SLOT_ALLY] = 1
+	if not house_teams.is_empty():
+		var at = house_teams.get("ally")
+		if at != null:
+			for s_key in house_teams:
+				if house_teams[s_key] == at:
+					var sl := slot_for_side(str(s_key))
+					if sl >= out.size():
+						var prev := out.size()
+						out.resize(sl + 1)
+						for k in range(prev, sl + 1): out[k] = 0
+					out[sl] = 1
+	return out
 
 func refresh_houses() -> void:
 	house_teams.clear()
@@ -24,8 +72,25 @@ func is_ai_house(side: String) -> bool:
 	return side == "enemy" or (side != "ally" and house_teams.has(side))
 
 func foes_group(side: String) -> String:
-	if not house_teams.is_empty(): return "opponents_of_" + side
+	if not house_teams.is_empty():
+		var cached = _foes_group_cache.get(side)
+		if cached != null: return cached
+		var built := "opponents_of_" + side
+		_foes_group_cache[side] = built
+		_foes_group_sn_cache[side] = StringName(built)
+		return built
 	return "enemies" if side == "ally" else "allies"
+
+func foes_group_name(side: String) -> StringName:
+	if not house_teams.is_empty():
+		var cached = _foes_group_sn_cache.get(side)
+		if cached != null: return cached
+		var built := "opponents_of_" + side
+		var sn := StringName(built)
+		_foes_group_cache[side] = built
+		_foes_group_sn_cache[side] = sn
+		return sn
+	return _SN_ENEMIES if side == "ally" else _SN_ALLIES
 
 func sync_house_groups(actor, active := true) -> void:
 	for observer: String in house_teams:
@@ -45,11 +110,15 @@ func sync_unit_target_groups(unit, active := true) -> void:
 
 var skirmish: bool = false
 var skirmish_config: Dictionary = {}
-var rules_mode: String = MatchRules.EXTENDED
+var _ext_enabled: bool = true
+var rules_mode: String = MatchRules.EXTENDED:
+	set(v):
+		rules_mode = v
+		_ext_enabled = v != MatchRules.RA2
 var combat_context: Dictionary = {}
 
 func extensions_enabled() -> bool:
-	return rules_mode != MatchRules.RA2
+	return _ext_enabled
 
 func combat_bonuses() -> Dictionary:
 	if not combat_context.is_empty(): return combat_context.bonuses
@@ -60,6 +129,19 @@ func unit_bonus(id: String) -> Dictionary:
 	var bonuses: Dictionary = combat_context.get("unit_bonus", {})
 	if bonuses.has(id): return bonuses[id]
 	return MetaProgress.unit_stat_bonus(id)
+
+## 英雄列传永久自身加成（严格仅作用于该英雄本人，在列传 TPS 与常规战场中完全一致生效；经典 RA2 模式为中性 1.0）
+func chronicle_hero_bonus(hero_id: String) -> Dictionary:
+	var neutral := {"has_any": false, "attack_mult": 1.0, "hp_mult": 1.0, "shield_mult": 1.0, "burst_mult": 1.0, "flak_extra_life": 0.0}
+	if not extensions_enabled():
+		return neutral
+	if not combat_context.is_empty():
+		var frozen: Dictionary = combat_context.get("chronicle_hero_bonuses", {})
+		var row = frozen.get(hero_id, {})
+		if row is Dictionary and not (row as Dictionary).is_empty():
+			return row
+		return neutral
+	return ChroniclesProgress.hero_self_permanent_bonus(hero_id)
 
 func card_scale(id: String) -> float:
 	# Redesigned cards keep the saved rank, not their retired value curves.
@@ -92,7 +174,10 @@ func has_unit_talent(id:String,talent:String,side:String) -> bool:
 	if not extensions_enabled() or side!="ally":return false
 	if not MetaProgress.talent_options(id).has(talent):return false
 	if combat_context.has("unit_talents"):
-		return talent in MetaProgress.selected_talents(id,combat_context.unit_talents)
+		var value = combat_context.unit_talents.get(id)
+		if value is Dictionary: return value.has(talent)
+		if value is Array: return value.has(talent)
+		return value is String and value == talent
 	# Battles saved before talents existed retain the technology they started with.
 	return id=="R3REAPER" and talent=="reaper_fire_control" and combat_context.get("technologies",[]).has(talent)
 
@@ -156,6 +241,7 @@ func freeze_combat_context() -> void:
 		if extensions_enabled() and not MetaProgress.academy.hero_contracts[id].get("complete",false):combat_context.hero_contracts[id]=true
 	combat_context.furnace_contract = extensions_enabled() and MetaProgress.academy.get("furnace_contract",false) and not MetaProgress.academy.get("furnace_complete",false)
 	combat_context.hero_training_scale = MetaProgress.Academy.HERO_TRAINING_SCALE
+	combat_context.chronicle_hero_bonuses = ChroniclesProgress.all_hero_self_permanent_bonuses() if extensions_enabled() else {}
 	combat_context.auto_w_preferences=preload("res://scripts/units/auto_w.gd").preferences()
 	combat_context.hollywood_roster=[]
 	if extensions_enabled():

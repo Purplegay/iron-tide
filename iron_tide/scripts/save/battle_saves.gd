@@ -285,6 +285,7 @@ func validate(snapshot) -> String:
 	if not context.skirmish and context.mission_id=="yr_time_shift":native_id="yr_sov01"
 	if not context.skirmish and context.mission_id=="yr_allied_finale":native_id="yr_all07smd"
 	if not context.skirmish and context.mission_id=="yr_allied_first":native_id="yr_all01umd"
+	if not context.skirmish and context.mission_id=="yr_deja_vu":native_id="yr_sov02smd"
 	var native_sites:Dictionary=native.data(native_id).get("site_types",{}) if native.has(native_id) else {}
 	if context.has("native_map_sha") and (not native.has(native_id) or context.native_map_sha!=FileAccess.get_sha256("res://data/maps/%s.json"%native_id)):
 		return "原版地图导入数据已变化，无法按旧地形恢复"
@@ -333,18 +334,18 @@ func validate(snapshot) -> String:
 			if not record.get("position") is Vector2 or not record.position.is_finite() or not record.get("groups") is Array or not record.get("visible") is bool: return "实体位置无效"
 		if kind in ["unit", "building"]:
 			var id = record.fields.get("unit_id" if kind == "unit" else "building_id")
-			var civilian: bool = kind == "building" and (id in ["CAHSE01", "CABHUT", "CAOILD"] or ((context.skirmish or context.mission_id in ["yr_hollywood","yr_head_games","yr_time_shift","yr_allied_finale","yr_allied_first"]) and native_sites.has(id)))
-			var hollywood_fence:bool=kind=="building" and not context.skirmish and context.mission_id in ["yr_hollywood","yr_allied_first"] and id in ["CAFNCP","CAFNCB","CAFNCW"] and record.fields.side=="neutral"
+			var civilian: bool = kind == "building" and (id in ["CAHSE01", "CABHUT", "CAOILD"] or ((context.skirmish or context.mission_id in ["yr_hollywood","yr_head_games","yr_time_shift","yr_allied_finale","yr_allied_first","yr_deja_vu"]) and native_sites.has(id)))
+			var hollywood_fence:bool=kind=="building" and not context.skirmish and ((context.mission_id in ["yr_hollywood","yr_allied_first"] and id in ["CAFNCP","CAFNCB","CAFNCW"] and record.fields.side=="neutral") or (context.mission_id == "yr_deja_vu" and id in ["GASAND","CALAB"]))
 			# Expedition rescue/escort NPCs are neutral units and must survive checkpoints.
 			var neutral_actor: bool = record.fields.side == "neutral"
 			if record.fields.side not in house_ids and not neutral_actor and not (civilian and record.fields.side == "neutral"): return "单位或阵营不兼容"
-			if not civilian and not hollywood_fence and ((kind == "unit" and GameData.get_unit(str(id)).is_empty() and not (context.mission_id == "yr_allied_finale" and id == "POLARB") and not ((context.mission_id=="yr_time_shift" or (context.mission_id=="yr_allied_first" and id in GameData.ALL01_SHARED_UNITS)) and preload("res://data/time_shift_assets.json").data.units.has(id))) or (kind == "building" and not GameData.building_index.has(id) and not (context.mission_id=="yr_time_shift" and (preload("res://data/time_shift_assets.json").data.defs.has(id) or GameData.hollywood_yuri.buildings.has(id))) and not (context.mission_id == "yr_allied_first" and id == "YAPPPT") and not ((context.mission_id == "yr_hollywood" and GameData.hollywood_yuri.buildings.has(id) or context.mission_id == "yr_head_games" and GameData.hollywood_yuri.buildings.has(id))))): return "单位或阵营不兼容"
+			if not civilian and not hollywood_fence and ((kind == "unit" and GameData.get_unit(str(id)).is_empty() and not (context.mission_id in ["yr_allied_finale","yr_deja_vu"] and id == "POLARB") and not (context.mission_id == "yr_deja_vu" and id in ["CONA","EUROC","STANG","SUVB","SUVW","CTECH"]) and not ((context.mission_id=="yr_time_shift" or (context.mission_id=="yr_allied_first" and id in GameData.ALL01_SHARED_UNITS)) and preload("res://data/time_shift_assets.json").data.units.has(id))) or (kind == "building" and not GameData.building_index.has(id) and not (context.mission_id=="yr_time_shift" and (preload("res://data/time_shift_assets.json").data.defs.has(id) or GameData.hollywood_yuri.buildings.has(id))) and not (context.mission_id == "yr_allied_first" and id == "YAPPPT") and not ((context.mission_id == "yr_hollywood" and GameData.hollywood_yuri.buildings.has(id) or context.mission_id == "yr_head_games" and GameData.hollywood_yuri.buildings.has(id))))): return "单位或阵营不兼容"
 			if not record.fields.data is Dictionary or not record.fields.data.has("@dict"): return "缺少实体定义"
 		if kind in ["unit", "building", "obstacle"]:
 			if not record.get("collision") is Array or record.collision.size() != 2: return "缺少碰撞状态"
 	var skirmish: bool = context.skirmish == true
 	var hollywood: bool = not skirmish and context.mission_id == "yr_hollywood"
-	var expects_fog: bool = hollywood or context.mission_id in ["yr_head_games","yr_time_shift","yr_allied_finale","yr_allied_first"] or (skirmish and context.config.get("fog_of_war", false))
+	var expects_fog: bool = hollywood or context.mission_id in ["yr_head_games","yr_time_shift","yr_allied_finale","yr_allied_first","yr_deja_vu"] or (skirmish and context.config.get("fog_of_war", false))
 	# Earlier Hollywood snapshots contain neither the fog record nor its sight timers.
 	var legacy_clear_map: bool = fog_count == 0 and (hollywood and not context.has("death_sight") or context.mission_id=="yr_head_games")
 	if ai_count != (1 if skirmish and house_ids.size() == 2 else 0) or (not legacy_clear_map and fog_count != int(expects_fog)): return "地图状态不匹配"

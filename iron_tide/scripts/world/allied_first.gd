@@ -123,9 +123,55 @@ static func install_overlay_walls(world,s: Dictionary) -> void:
 		if wall != null:
 			wall.special.native_wall_pitch = Places.CELL
 			wall.special.allied_first_overlay = true
+			wall.special.allied_first_room = "Neutral"
+			wall.refresh_house_color()
 			wall.queue_redraw()
 	world._refresh_pathing()
 	if world.fog != null: world.fog.rebuild()
+
+# Original ALL01UMD waypoints cued to a01_p01.wav (14.02s):
+# 0.0s bridge entrance destroyed -> DW (126, Camera_Bridge 0972981C)
+# 4.0s protect the Time Machine -> P (15, Camera_Time_Machine 0B022DEC)
+# 6.3s capture power plants -> R (17, Ping_PP_Two 08A8E55C)
+# 10.2s Yuri's initiates sweeping the city -> O (14, Camera_Player_Base 0B0246CC)
+const OPENING_BRIEF_CUES := [
+	{"at": 0.0, "wp": 126, "reveal": 420.0},
+	{"at": 4.0, "wp": 15, "flash": ["CATIME01"]},
+	{"at": 6.3, "wp": 17, "reveal": 440.0, "sfx": "CameraSwitch", "ping": true, "flash": ["CAPOWR01", "CAPOWR02"]},
+	{"at": 10.2, "wp": 14},
+]
+
+static func _clear_briefing_flash(world) -> void:
+	for b in world.buildings:
+		if world.actor_alive(b) and b.special.erase("opening_brief_flash"):
+			b.modulate = Color.WHITE
+
+static func sync_opening_briefing(seconds: float, world) -> void:
+	var s: Dictionary = world.allied_state.get("allied_first", {})
+	if s.is_empty() or int(s.get("phase", 0)) != -1: return
+	var stage := 0
+	for i in range(OPENING_BRIEF_CUES.size()):
+		if seconds >= float(OPENING_BRIEF_CUES[i].at): stage = i + 1
+	if stage != int(s.get("opening_brief_stage", 0)):
+		_clear_briefing_flash(world)
+		s.opening_brief_stage = stage
+		var cue: Dictionary = OPENING_BRIEF_CUES[stage - 1]
+		var at: Vector2 = wp(int(cue.wp))
+		if cue.has("sfx"): Ra2Sfx.play(str(cue.sfx))
+		world.center_on(at)
+		world.camera.force_update_scroll()
+		if cue.has("reveal") and world.fog != null:
+			world.fog._reveal("ally", at, float(cue.reveal), world.fog.FIRE_REVEAL_SECONDS)
+			world.fog.rebuild()
+		if cue.get("ping", false):
+			Events.emit_radar_ping(at, "campaign_site")
+		for id in cue.get("flash", []):
+			var b = site(world, str(id))
+			if b != null: b.special.opening_brief_flash = true
+	var glow := 1.0 + 0.85 * pow(sin(seconds * PI * 2.0), 2)
+	for b in world.buildings:
+		if world.actor_alive(b) and b.special.get("opening_brief_flash", false):
+			b.modulate = Color(glow, glow, 1.0, 1.0)
 
 static func resume_media(world) -> void:
 	var s: Dictionary = world.allied_state.get("allied_first",{})
@@ -143,7 +189,8 @@ static func resume_media(world) -> void:
 			else:
 				resume_media.call_deferred(world))
 	elif s.get("phase") == -1 and not world.has_node("HollywoodFilm"):
-		Film.show_clip(world,"A01_P01E",func(): open_orders(world))
+		s.erase("opening_brief_stage")
+		Film.show_clip(world,"A01_P01E",func(): open_orders(world),sync_opening_briefing.bind(world))
 	else:
 		# Restored objectives must be visible even if the loaded battle is paused.
 		world.hud._refresh_timer()
@@ -163,11 +210,15 @@ static func record_missing(world, id: String) -> void:
 	if not id in missing: missing.append(id)
 
 static func open_orders(world) -> void:
+	_clear_briefing_flash(world)
+	world.allied_state.allied_first.erase("opening_brief_stage")
 	world.allied_state.allied_first.phase = 1
 	if world.allied_state.allied_first.get("map_assault_rows",false): world.allied_state.allied_first.assault_radio_delivered=true
 	world.allied_state.allied_first.power_sequence_new = true
 	world.allied_state.allied_first.ggi_intro_left = 1.0
 	world.allied_state.allied_first.opening_from_table = true
+	world.center_on(wp(14))
+	world.camera.force_update_scroll()
 	if world.allied_state.allied_first.get("map_assault_rows",false): tick_opening_ggi(world,world.allied_state.allied_first,0.0)
 	else: Ra2Sfx.play_player_eva(world,"EVA_EstablishBattlefieldControl",0)
 	world.hud.show_field_transmission("伊娃", "派工程师占领发电厂，为时光机恢复供电。", "")
@@ -183,6 +234,7 @@ static func send_opening_attack(world,s: Dictionary) -> void:
 		if infantry==null: continue
 		infantry.special.allied_first_room = "YuriCountry"
 		infantry.special.allied_first_team = "09F3BC1C"
+		infantry.refresh_house_color()
 		infantry.order_move(wp(14),true)
 
 # Camera_GGI -> Flash_GGI. Use the already placed allied team near N.
@@ -252,6 +304,8 @@ static func plants(world) -> int:
 static func grid_ready(world) -> bool:
 	return plants(world)>0 and not world._side_power("ally").low
 
+const VOICE_GROUP := &"allied_first_voice"
+
 static func speech(world, who: String, text: String, sample := "") -> void:
 	world.hud.show_field_transmission(who,text,"")
 	if sample.is_empty(): return
@@ -260,14 +314,21 @@ static func speech(world, who: String, text: String, sample := "") -> void:
 	if stream==null: return
 	var previous = world.get_node_or_null("AlliedFirstVoice")
 	if previous != null:
+		previous.remove_from_group(VOICE_GROUP)
 		previous.stop()
 		previous.queue_free()
 	var voice := AudioStreamPlayer.new()
 	voice.name = "AlliedFirstVoice"
 	voice.stream = stream
+	voice.volume_db = Ra2Sfx.EVA_VOLUME_DB
+	voice.add_to_group(VOICE_GROUP)
 	world.add_child(voice)
-	voice.finished.connect(voice.queue_free)
+	voice.finished.connect(func():
+		voice.remove_from_group(VOICE_GROUP)
+		voice.queue_free()
+		Ra2Sfx.sync_eva_hold())
 	voice.play()
+	Ra2Sfx.sync_eva_hold()
 
 static func objective(world) -> Dictionary:
 	var s: Dictionary = world.allied_state.get("allied_first",{})
@@ -375,6 +436,7 @@ static func contest_plants(world,s: Dictionary,delta: float) -> void:
 		if engineer != null:
 			engineer.special.allied_first_room = "YuriCountry"
 			engineer.special.allied_first_retake = id
+			engineer.refresh_house_color()
 			Orders.use(engineer,"allied_engineer",plant)
 		tickets[id] = -1.0
 	s.plant_contests = tickets
@@ -394,7 +456,8 @@ static func begin_charge(world,s: Dictionary,machine,duration: float) -> void:
 	s.charge = duration
 	s.machine_hp = machine.hp
 	world.hud._refresh_timer()
-	speech(world,"伊娃","电力已恢复。保护时光机，直到充能完成。","xa1ev06")
+	# Retail Power_Online (0691357C) plays SpyUplinkOn and shows objective text; xa1ev06 is the under-attack warning.
+	speech(world,"伊娃","电力已恢复。保护时光机，直到充能完成。")
 	Events.emit_radar_ping(machine.position,"campaign_site")
 
 static func armor_remaining(world) -> int:
@@ -659,7 +722,9 @@ static func release_tanya(world,s: Dictionary,target) -> void:
 	if city!=null: city.enable(city.TANYA_REMINDER)
 	var tanya = world.spawn_unit("TANY","ally",wp(420))
 	if tanya != null:
+		tanya.special.allied_first_room = "Americans"
 		tanya.special.allied_first_tanya = true
+		tanya.refresh_house_color()
 		tanya._grant_veteran(2,false)
 		world.center_on(tanya.position)
 		world.select_unit(tanya,false)
@@ -674,7 +739,9 @@ static func send_carriers(world, s: Dictionary) -> void:
 	for i in range(3):
 		var ship = world.spawn_unit("CARRIER","ally",wp(68)+Vector2(i*34,0))
 		if ship != null:
+			ship.special.allied_first_room = "Americans"
 			ship.special.allied_first_carrier = true
+			ship.refresh_house_color()
 			ship.order_move(wp(417)+Vector2(i*34,0))
 	if s.carrier_waves==1:
 		world.center_on(wp(68))
@@ -709,7 +776,7 @@ static func tick_engineer_rescue(world,s: Dictionary,delta: float) -> void:
 		return
 	s.engineer_rescue_left = float(s.get("engineer_rescue_left",30.0))-delta
 	if s.engineer_rescue_left>0.0: return
-	if preload("res://scripts/world/american_paradrop.gd").launch_story(world,wp(142),"ENGINEER",4):
+	if preload("res://scripts/world/american_paradrop.gd").launch_story(world,wp(142),"ENGINEER",4,Vector2.INF,{"allied_first_room":"Americans"}):
 		s.erase("engineer_rescue_left")
 		s.engineer_drop_pending = true
 
@@ -961,7 +1028,7 @@ static func tick_plant_driver(world,s: Dictionary,delta: float,late_plants := ""
 			19:
 				Ra2Sfx.play(str(command.fields[2]))
 			21:
-				if command.trigger=="0617d71c": Ra2Sfx.play_hollywood_line("xa1ev05")
+				if command.trigger=="0617d71c": speech(world,"伊娃","警告：不要攻击发电厂！","xa1ev05")
 				elif command.trigger=="0c9733cc":
 					if not s.get("more_power_reported",false) and not grid_ready(world):
 						s.more_power_reported = true

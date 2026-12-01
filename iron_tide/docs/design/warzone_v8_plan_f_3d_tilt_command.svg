@@ -1,0 +1,355 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  
+  <defs>
+    <filter id="glowC" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowS" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="11" result="b1"/>
+      <feGaussianBlur stdDeviation="3.5" result="b2"/>
+      <feMerge><feMergeNode in="b1"/><feMergeNode in="b2"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowR" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="7" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowG" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <radialGradient id="holoRoom" cx="50%" cy="46%" r="68%">
+      <stop offset="0%" stop-color="#0b223a"/>
+      <stop offset="48%" stop-color="#061221"/>
+      <stop offset="100%" stop-color="#02060c"/>
+    </radialGradient>
+    <linearGradient id="tableBase" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0c2640" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#040d18" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="snowGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6588a4"/><stop offset="100%" stop-color="#355069"/>
+    </linearGradient>
+    <linearGradient id="greenGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#447850"/><stop offset="100%" stop-color="#23452e"/>
+    </linearGradient>
+    <linearGradient id="urbanGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#536275"/><stop offset="100%" stop-color="#2d3747"/>
+    </linearGradient>
+    <linearGradient id="desertGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#96774d"/><stop offset="100%" stop-color="#594329"/>
+    </linearGradient>
+    <linearGradient id="trailCyan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.18"/>
+      <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="trailGold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.2"/>
+      <stop offset="62%" stop-color="#fde047" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="1"/>
+    </linearGradient>
+    <radialGradient id="redPulse" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.72"/>
+      <stop offset="60%" stop-color="#ef4444" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pillarCyan" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <!-- 精致悬浮红警单位/建筑小图标套件 -->
+    <g id="uTankA">
+      <rect x="-15" y="-11" width="30" height="22" rx="4" fill="#061b30" stroke="#38bdf8" stroke-width="1.6"/>
+      <rect x="-10" y="-6" width="16" height="3.5" rx="1" fill="#1e3a5f"/>
+      <rect x="-10" y="2.5" width="16" height="3.5" rx="1" fill="#1e3a5f"/>
+      <rect x="-8" y="-4" width="12" height="8" rx="1.5" fill="#38bdf8"/>
+      <circle cx="-2" cy="0" r="3.4" fill="#bae6fd"/>
+      <rect x="0" y="-1.3" width="11" height="2.6" fill="#f0f9ff"/>
+    </g>
+    <g id="uPrismA">
+      <rect x="-15" y="-11" width="30" height="22" rx="4" fill="#0a1e3c" stroke="#60a5fa" stroke-width="1.6"/>
+      <rect x="-9" y="-4" width="14" height="8" rx="1.5" fill="#2563eb"/>
+      <polygon points="0,-5 6,0 0,5 -4,0" fill="#e0f2fe"/>
+      <line x1="5" y1="0" x2="12" y2="0" stroke="#7dd3fc" stroke-width="2.4"/>
+    </g>
+    <g id="uInfA">
+      <circle cx="0" cy="0" r="11.5" fill="#071e36" stroke="#38bdf8" stroke-width="1.6"/>
+      <circle cx="0" cy="-4" r="2.3" fill="#e0f2fe"/>
+      <circle cx="-4" cy="3" r="2.3" fill="#7dd3fc"/>
+      <circle cx="4" cy="3" r="2.3" fill="#7dd3fc"/>
+    </g>
+    <g id="uBaseA">
+      <rect x="-14" y="-12" width="28" height="24" rx="4" fill="#09223a" stroke="#fde047" stroke-width="1.8"/>
+      <polygon points="0,-6.5 2,-1.5 7,-1.5 3,1.8 4.5,6.8 0,3.8 -4.5,6.8 -3,1.8 -7,-1.5 -2,-1.5" fill="#fef08a"/>
+    </g>
+    <g id="uRefA">
+      <rect x="-12" y="-11" width="24" height="22" rx="4" fill="#2c1f05" stroke="#fbbf24" stroke-width="1.5"/>
+      <polygon points="0,-7 7,0 0,7 -7,0" fill="#fde047"/>
+    </g>
+    <g id="uDefA">
+      <polygon points="0,-12 12,0 0,12 -12,0" fill="#09243d" stroke="#38bdf8" stroke-width="1.6"/>
+      <circle cx="0" cy="0" r="4" fill="#bae6fd"/>
+    </g>
+    <g id="uMcvG">
+      <rect x="-18" y="-12" width="36" height="24" rx="4" fill="#3b2604" stroke="#fde047" stroke-width="2" filter="url(#glowG)"/>
+      <rect x="-12" y="-5" width="18" height="10" rx="1.5" fill="#f59e0b"/>
+      <rect x="6" y="-3.5" width="6" height="7" rx="1" fill="#fef08a"/>
+      <text x="-11" y="2.5" fill="#1c1102" font-size="7" font-weight="900" font-family="Microsoft YaHei, sans-serif">MCV</text>
+    </g>
+    <g id="uTankE">
+      <rect x="-15" y="-11" width="30" height="22" rx="4" fill="#3b090c" stroke="#ef4444" stroke-width="1.6"/>
+      <rect x="-4" y="-4" width="12" height="8" rx="1.5" fill="#ef4444"/>
+      <circle cx="2" cy="0" r="3.4" fill="#fca5a5"/>
+      <rect x="-11" y="-1.3" width="11" height="2.6" fill="#fee2e2"/>
+    </g>
+    <g id="uBaseE">
+      <rect x="-14" y="-12" width="28" height="24" rx="4" fill="#3a0a0d" stroke="#f87171" stroke-width="1.8"/>
+      <polygon points="0,-6.5 2,-1.5 7,-1.5 3,1.8 4.5,6.8 0,3.8 -4.5,6.8 -3,1.8 -7,-1.5 -2,-1.5" fill="#fecaca"/>
+    </g>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#holoRoom)"/>
+  <!-- 背景雷达弧装饰 -->
+  <circle cx="960" cy="480" r="760" fill="none" stroke="#38bdf8" stroke-width="1" opacity="0.09" stroke-dasharray="14,12"/>
+  
+    <polygon points="386.75199999999995,NaN 1533.248,NaN 1894.752,850.8458730142474 25.248000000000047,850.8458730142474" fill="#030a15" stroke="#1e3a5f" stroke-width="2"/>
+    <polygon points="386.75199999999995,NaN 1533.248,NaN 1894.752,826.8458730142474 25.248000000000047,826.8458730142474" fill="url(#tableBase)" stroke="#38bdf8" stroke-width="2.5" filter="url(#glowC)"/>
+  <polygon points="310.65689999999995,350.7620583298038 547.0230999999999,350.7620583298038 547.0230999999999,360.7620583298038 310.65689999999995,360.7620583298038" fill="#0b2c4a"/><polygon points="406.4031000000001,185.14777636960122 607.9168999999999,185.14777636960122 547.0230999999999,350.7620583298038 310.65689999999995,350.7620583298038" fill="url(#snowGrad)" stroke="#38bdf8" stroke-width="1.8" /><line x1="456.78155000000004" y1="185.14777636960122" x2="369.74844999999993" y2="350.7620583298038" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="507.16" y1="185.14777636960122" x2="428.8399999999999" y2="350.7620583298038" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="557.53845" y1="185.14777636960122" x2="487.93155" y2="350.7620583298038" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="374.4877" y1="235.09941958524374" x2="587.6189666666667" y2="235.09941958524374" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="342.57230000000004" y1="291.28669245638173" x2="567.3210333333333" y2="291.28669245638173" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/>
+    <g>
+      <ellipse cx="439.33639299999993" cy="270.290723096768" rx="11" ry="5" fill="#38bdf8" opacity="0.25"/>
+      
+      <line x1="439.33639299999993" y1="269.290723096768" x2="439.33639299999993" y2="258.290723096768" stroke="#38bdf8" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(439.33639299999993,250.29072309676798) scale(0.72)"><use href="#uBaseA"/></g>
+      
+    </g>
+    <g>
+      <ellipse cx="512.6341764000001" cy="287.17134702551687" rx="11" ry="5" fill="#38bdf8" opacity="0.25"/>
+      
+      <line x1="512.6341764000001" y1="286.17134702551687" x2="512.6341764000001" y2="275.17134702551687" stroke="#38bdf8" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(512.6341764000001,267.17134702551687) scale(0.72)"><use href="#uDefA"/></g>
+      
+    </g><text x="434.12" y="338.52445619777416" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="800" font-family="Microsoft YaHei, sans-serif">极光哨站</text><polygon points="576.2368999999999,350.7620583298038 812.6031,350.7620583298038 812.6031,360.7620583298038 576.2368999999999,360.7620583298038" fill="#0b2c4a"/><polygon points="632.8231000000001,185.14777636960122 834.3369,185.14777636960122 812.6031,350.7620583298038 576.2368999999999,350.7620583298038" fill="url(#snowGrad)" stroke="#ef4444" stroke-width="1.8" /><line x1="683.20155" y1="185.14777636960122" x2="635.32845" y2="350.7620583298038" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="733.58" y1="185.14777636960122" x2="694.42" y2="350.7620583298038" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="783.95845" y1="185.14777636960122" x2="753.5115499999999" y2="350.7620583298038" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="613.9610333333333" y1="235.09941958524374" x2="827.0923" y2="235.09941958524374" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="595.0989666666667" y1="291.28669245638173" x2="819.8477" y2="291.28669245638173" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/>
+    <g>
+      <ellipse cx="766.8906708" cy="253.8036375381166" rx="11" ry="5" fill="#ef4444" opacity="0.25"/>
+      
+      <line x1="766.8906708" y1="252.8036375381166" x2="766.8906708" y2="241.8036375381166" stroke="#ef4444" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(766.8906708,233.8036375381166) scale(0.72)"><use href="#uBaseE"/></g>
+      
+    </g>
+    <g>
+      <ellipse cx="650.04850176" cy="320.13458030944565" rx="18" ry="8" fill="#ef4444" opacity="0.36"/>
+      <ellipse cx="650.04850176" cy="320.13458030944565" rx="22" ry="10" fill="none" stroke="#ff4d4d" stroke-width="1.6" stroke-dasharray="5,3"/>
+      <line x1="650.04850176" y1="319.13458030944565" x2="650.04850176" y2="308.13458030944565" stroke="#ef4444" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(650.04850176,300.13458030944565) scale(0.72)"><use href="#uTankE"/></g>
+      <rect x="655.04850176" y="288.13458030944565" width="18" height="13" rx="6" fill="#040d18" stroke="#ef4444" stroke-width="1.2"/>
+        <text x="664.04850176" y="297.63458030944565" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="800" font-family="Microsoft YaHei, sans-serif">8</text>
+    </g><text x="697.06" y="338.52445619777416" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="800" font-family="Microsoft YaHei, sans-serif">冰河防线 · 2v2</text><rect x="672.3" y="192.13168164710183" width="112" height="18" rx="9" fill="#450a0a" stroke="#f87171" stroke-width="1.1"/><text x="728.3" y="205.13168164710183" text-anchor="middle" fill="#fecaca" font-size="10" font-weight="700" font-family="Microsoft YaHei, sans-serif">⚠ 下回合突袭</text><polygon points="859.2431,185.14777636960122 1060.7568999999999,185.14777636960122 1078.1831,350.7620583298038 841.8169,350.7620583298038" fill="#030811" stroke="#12263f" stroke-width="1.3"/><text x="960" y="266.6859081250655" text-anchor="middle" fill="#2d4866" font-size="10.5" font-family="Microsoft YaHei, sans-serif">? 黑幕未知战区</text><polygon points="1085.6631,185.14777636960122 1287.1769,185.14777636960122 1343.7631000000001,350.7620583298038 1107.3969,350.7620583298038" fill="#030811" stroke="#12263f" stroke-width="1.3"/><text x="1206" y="266.6859081250655" text-anchor="middle" fill="#2d4866" font-size="10.5" font-family="Microsoft YaHei, sans-serif">? 黑幕未知战区</text><polygon points="1312.0830999999998,185.14777636960122 1513.5969,185.14777636960122 1609.3431,350.7620583298038 1372.9769,350.7620583298038" fill="#030811" stroke="#12263f" stroke-width="1.3"/><text x="1452" y="266.6859081250655" text-anchor="middle" fill="#2d4866" font-size="10.5" font-family="Microsoft YaHei, sans-serif">? 黑幕未知战区</text><polygon points="203.07690000000002,565.7525856572645 478.60309999999987,565.7525856572645 478.60309999999987,575.7525856572645 203.07690000000002,575.7525856572645" fill="#a16207"/><polygon points="298.82310000000007,373.43732016213596 539.4969,373.43732016213596 478.60309999999987,565.7525856572645 203.07690000000002,565.7525856572645" fill="url(#snowGrad)" stroke="#fde047" stroke-width="3.2" filter="url(#glowG)"/><line x1="358.9915500000001" y1="373.43732016213596" x2="271.95844999999997" y2="565.7525856572645" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="419.15999999999997" y1="373.43732016213596" x2="340.8399999999999" y2="565.7525856572645" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="479.32845000000003" y1="373.43732016213596" x2="409.72155" y2="565.7525856572645" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="266.9077" y1="435.9518817917906" x2="519.1989666666666" y2="435.9518817917906" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="234.9923000000001" y1="500.147815208014" x2="498.9010333333333" y2="500.147815208014" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/>
+    <g>
+      <ellipse cx="288.35469216" cy="526.5556500529306" rx="11" ry="5" fill="#38bdf8" opacity="0.25"/>
+      
+      <line x1="288.35469216" y1="525.5556500529306" x2="288.35469216" y2="514.5556500529306" stroke="#38bdf8" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(288.35469216,506.5556500529306) scale(0.86)"><use href="#uBaseA"/></g>
+      
+    </g>
+    <g>
+      <ellipse cx="349.747476" cy="532.425502486978" rx="11" ry="5" fill="#38bdf8" opacity="0.25"/>
+      
+      <line x1="349.747476" y1="531.425502486978" x2="349.747476" y2="520.425502486978" stroke="#38bdf8" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(349.747476,512.425502486978) scale(0.86)"><use href="#uRefA"/></g>
+      
+    </g>
+    <g>
+      <ellipse cx="423.75558976" cy="534.3845559780707" rx="11" ry="5" fill="#38bdf8" opacity="0.25"/>
+      
+      <line x1="423.75558976" y1="533.3845559780707" x2="423.75558976" y2="522.3845559780707" stroke="#38bdf8" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(423.75558976,514.3845559780707) scale(0.86)"><use href="#uMcvG"/></g>
+      
+    </g>
+    <g>
+      <ellipse cx="467.35149216" cy="441.8279266452902" rx="11" ry="5" fill="#38bdf8" opacity="0.25"/>
+      
+      <line x1="467.35149216" y1="440.8279266452902" x2="467.35149216" y2="429.8279266452902" stroke="#38bdf8" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(467.35149216,421.8279266452902) scale(0.86)"><use href="#uDefA"/></g>
+      
+    </g>
+    <g>
+      <ellipse cx="365.8406553599999" cy="468.4939385591926" rx="11" ry="5" fill="#38bdf8" opacity="0.25"/>
+      
+      <line x1="365.8406553599999" y1="467.4939385591926" x2="365.8406553599999" y2="456.4939385591926" stroke="#38bdf8" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(365.8406553599999,448.4939385591926) scale(0.86)"><use href="#uPrismA"/></g>
+      <rect x="370.8406553599999" y="436.4939385591926" width="18" height="13" rx="6" fill="#040d18" stroke="#38bdf8" stroke-width="1.2"/>
+        <text x="379.8406553599999" y="445.9939385591926" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="800" font-family="Microsoft YaHei, sans-serif">6</text>
+    </g><text x="346.12" y="552.3807079952112" text-anchor="middle" fill="#f8fafc" font-size="12.5" font-weight="800" font-family="Microsoft YaHei, sans-serif">霜港总指挥部</text><polygon points="512.6569,565.7525856572645 788.1831,565.7525856572645 788.1831,575.7525856572645 512.6569,575.7525856572645" fill="#0b2c4a"/><polygon points="569.2430999999999,373.43732016213596 809.9169,373.43732016213596 788.1831,565.7525856572645 512.6569,565.7525856572645" fill="url(#greenGrad)" stroke="#fbbf24" stroke-width="1.8" /><line x1="629.41155" y1="373.43732016213596" x2="581.53845" y2="565.7525856572645" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="689.5799999999999" y1="373.43732016213596" x2="650.42" y2="565.7525856572645" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="749.74845" y1="373.43732016213596" x2="719.3015499999999" y2="565.7525856572645" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="550.3810333333332" y1="435.9518817917906" x2="802.6723" y2="435.9518817917906" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="531.5189666666666" y1="500.147815208014" x2="795.4277000000001" y2="500.147815208014" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/>
+    <g>
+      <ellipse cx="604.5175380000001" cy="487.7142641861306" rx="11" ry="5" fill="#38bdf8" opacity="0.25"/>
+      
+      <line x1="604.5175380000001" y1="486.7142641861306" x2="604.5175380000001" y2="475.7142641861306" stroke="#38bdf8" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(604.5175380000001,467.7142641861306) scale(0.86)"><use href="#uTankA"/></g>
+      <rect x="609.5175380000001" y="455.7142641861306" width="18" height="13" rx="6" fill="#040d18" stroke="#38bdf8" stroke-width="1.2"/>
+        <text x="618.5175380000001" y="465.2142641861306" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="800" font-family="Microsoft YaHei, sans-serif">4</text>
+    </g>
+    <g>
+      <ellipse cx="638.44547008" cy="534.3845559780707" rx="11" ry="5" fill="#38bdf8" opacity="0.25"/>
+      
+      <line x1="638.44547008" y1="533.3845559780707" x2="638.44547008" y2="522.3845559780707" stroke="#38bdf8" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(638.44547008,514.3845559780707) scale(0.86)"><use href="#uInfA"/></g>
+      <rect x="643.44547008" y="502.3845559780707" width="18" height="13" rx="6" fill="#040d18" stroke="#38bdf8" stroke-width="1.2"/>
+        <text x="652.44547008" y="511.8845559780707" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="800" font-family="Microsoft YaHei, sans-serif">4</text>
+    </g>
+    <g>
+      <ellipse cx="747.56023904" cy="449.41683229882426" rx="11" ry="5" fill="#ef4444" opacity="0.25"/>
+      
+      <line x1="747.56023904" y1="448.41683229882426" x2="747.56023904" y2="437.41683229882426" stroke="#ef4444" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(747.56023904,429.41683229882426) scale(0.86)"><use href="#uBaseE"/></g>
+      
+    </g>
+    <g>
+      <ellipse cx="699.2231144" cy="493.50715810662814" rx="11" ry="5" fill="#ef4444" opacity="0.25"/>
+      
+      <line x1="699.2231144" y1="492.50715810662814" x2="699.2231144" y2="481.50715810662814" stroke="#ef4444" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(699.2231144,473.50715810662814) scale(0.86)"><use href="#uTankE"/></g>
+      <rect x="704.2231144" y="461.50715810662814" width="18" height="13" rx="6" fill="#040d18" stroke="#ef4444" stroke-width="1.2"/>
+        <text x="713.2231144" y="471.00715810662814" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="800" font-family="Microsoft YaHei, sans-serif">5</text>
+    </g><text x="653.06" y="552.3807079952112" text-anchor="middle" fill="#f8fafc" font-size="12.5" font-weight="800" font-family="Microsoft YaHei, sans-serif">宝石富矿谷</text><rect x="628.3" y="386.49926937403086" width="112" height="18" rx="9" fill="#081829" stroke="#38bdf8" stroke-width="1.1"/><text x="684.3" y="399.49926937403086" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700" font-family="Microsoft YaHei, sans-serif">⚙ 扩建重工</text><polygon points="822.2369000000001,565.7525856572645 1097.7631,565.7525856572645 1097.7631,575.7525856572645 822.2369000000001,575.7525856572645" fill="#0b2c4a"/><polygon points="839.6631000000001,373.43732016213596 1080.3369,373.43732016213596 1097.7631,565.7525856572645 822.2369000000001,565.7525856572645" fill="url(#urbanGrad)" stroke="#ef4444" stroke-width="1.8" /><line x1="899.8315500000001" y1="373.43732016213596" x2="891.11845" y2="565.7525856572645" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="960" y1="373.43732016213596" x2="960" y2="565.7525856572645" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="1020.16845" y1="373.43732016213596" x2="1028.88155" y2="565.7525856572645" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="833.8543666666667" y1="435.9518817917906" x2="1086.1456333333333" y2="435.9518817917906" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="828.0456333333334" y1="500.147815208014" x2="1091.9543666666666" y2="500.147815208014" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/>
+    <g>
+      <ellipse cx="1025.6561401600002" cy="453.2204098822261" rx="11" ry="5" fill="#ef4444" opacity="0.25"/>
+      
+      <line x1="1025.6561401600002" y1="452.2204098822261" x2="1025.6561401600002" y2="441.2204098822261" stroke="#ef4444" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(1025.6561401600002,433.2204098822261) scale(0.86)"><use href="#uBaseE"/></g>
+      
+    </g>
+    <g>
+      <ellipse cx="949.5923542400001" cy="495.44080512715374" rx="11" ry="5" fill="#ef4444" opacity="0.25"/>
+      
+      <line x1="949.5923542400001" y1="494.44080512715374" x2="949.5923542400001" y2="483.44080512715374" stroke="#ef4444" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(949.5923542400001,475.44080512715374) scale(0.86)"><use href="#uTankE"/></g>
+      <rect x="954.5923542400001" y="463.44080512715374" width="18" height="13" rx="6" fill="#040d18" stroke="#ef4444" stroke-width="1.2"/>
+        <text x="963.5923542400001" y="472.94080512715374" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="800" font-family="Microsoft YaHei, sans-serif">7</text>
+    </g><text x="960" y="552.3807079952112" text-anchor="middle" fill="#f8fafc" font-size="12.5" font-weight="800" font-family="Microsoft YaHei, sans-serif">丘陵立交 · 2v2</text><rect x="904" y="386.49926937403086" width="112" height="18" rx="9" fill="#081829" stroke="#38bdf8" stroke-width="1.1"/><text x="960" y="399.49926937403086" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700" font-family="Microsoft YaHei, sans-serif">☄ 轨道重创</text><polygon points="1110.0831,373.43732016213596 1350.7568999999999,373.43732016213596 1407.3431,565.7525856572645 1131.8169,565.7525856572645" fill="#030811" stroke="#12263f" stroke-width="1.3"/><text x="1250" y="471.8591099468356" text-anchor="middle" fill="#2d4866" font-size="12" font-family="Microsoft YaHei, sans-serif">? 黑幕未知战区</text><polygon points="1380.5031,373.43732016213596 1621.1769,373.43732016213596 1716.9231,565.7525856572645 1441.3969,565.7525856572645" fill="#030811" stroke="#12263f" stroke-width="1.3"/><text x="1540" y="471.8591099468356" text-anchor="middle" fill="#2d4866" font-size="12" font-family="Microsoft YaHei, sans-serif">? 黑幕未知战区</text><polygon points="95.49689999999998,795.0783067900519 410.18309999999985,795.0783067900519 410.18309999999985,805.0783067900519 95.49689999999998,805.0783067900519" fill="#0b2c4a"/><polygon points="191.24310000000003,590.3955682234939 471.07689999999997,590.3955682234939 410.18309999999985,795.0783067900519 95.49689999999998,795.0783067900519" fill="url(#greenGrad)" stroke="#38bdf8" stroke-width="1.8" /><line x1="261.20155" y1="590.3955682234939" x2="174.1684499999999" y2="795.0783067900519" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="331.15999999999997" y1="590.3955682234939" x2="252.83999999999992" y2="795.0783067900519" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="401.11845000000005" y1="590.3955682234939" x2="331.51154999999994" y2="795.0783067900519" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="159.32769999999994" y1="657.6291822250887" x2="450.7789666666665" y2="657.6291822250887" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/><line x1="127.41230000000007" y1="725.8909269672587" x2="430.48103333333324" y2="725.8909269672587" stroke="#bae6fd" stroke-opacity="0.16" stroke-width="1"/>
+    <g>
+      <ellipse cx="235.10946272" cy="715.8373696557621" rx="11" ry="5" fill="#38bdf8" opacity="0.25"/>
+      
+      <line x1="235.10946272" y1="714.8373696557621" x2="235.10946272" y2="703.8373696557621" stroke="#38bdf8" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(235.10946272,695.8373696557621) scale(1)"><use href="#uBaseA"/></g>
+      
+    </g>
+    <g>
+      <ellipse cx="314.242524" cy="728.1615711748784" rx="11" ry="5" fill="#38bdf8" opacity="0.25"/>
+      
+      <line x1="314.242524" y1="727.1615711748784" x2="314.242524" y2="716.1615711748784" stroke="#38bdf8" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(314.242524,708.1615711748784) scale(1)"><use href="#uRefA"/></g>
+      
+    </g>
+    <g>
+      <ellipse cx="376.6040265600001" cy="703.5442768488183" rx="11" ry="5" fill="#38bdf8" opacity="0.25"/>
+      
+      <line x1="376.6040265600001" y1="702.5442768488183" x2="376.6040265600001" y2="691.5442768488183" stroke="#38bdf8" stroke-width="1.6" opacity="0.7"/>
+      <g transform="translate(376.6040265600001,683.5442768488183) scale(1)"><use href="#uTankA"/></g>
+      <rect x="381.6040265600001" y="671.5442768488183" width="18" height="13" rx="6" fill="#040d18" stroke="#38bdf8" stroke-width="1.2"/>
+        <text x="390.6040265600001" y="681.0442768488183" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="800" font-family="Microsoft YaHei, sans-serif">4</text>
+    </g><text x="258.12" y="781.0149228097932" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="800" font-family="Microsoft YaHei, sans-serif">翠林补给站</text><polygon points="505.6631,590.3955682234939 785.4969000000001,590.3955682234939 763.7631,795.0783067900519 449.0768999999999,795.0783067900519" fill="#030811" stroke="#12263f" stroke-width="1.3"/><text x="626" y="695.6384821001338" text-anchor="middle" fill="#2d4866" font-size="13.5" font-family="Microsoft YaHei, sans-serif">? 黑幕未知战区</text><polygon points="820.0831000000001,590.3955682234939 1099.9169,590.3955682234939 1117.3431,795.0783067900519 802.6569000000001,795.0783067900519" fill="#030811" stroke="#12263f" stroke-width="1.3"/><text x="960" y="695.6384821001338" text-anchor="middle" fill="#2d4866" font-size="13.5" font-family="Microsoft YaHei, sans-serif">? 黑幕未知战区</text><polygon points="1134.5031000000001,590.3955682234939 1414.3369,590.3955682234939 1470.9231,795.0783067900519 1156.2369,795.0783067900519" fill="#030811" stroke="#12263f" stroke-width="1.3"/><text x="1294" y="695.6384821001338" text-anchor="middle" fill="#2d4866" font-size="13.5" font-family="Microsoft YaHei, sans-serif">? 黑幕未知战区</text><polygon points="1448.9231,590.3955682234939 1728.7568999999999,590.3955682234939 1824.5031000000001,795.0783067900519 1509.8168999999998,795.0783067900519" fill="#030811" stroke="#12263f" stroke-width="1.3"/><text x="1628" y="695.6384821001338" text-anchor="middle" fill="#2d4866" font-size="13.5" font-family="Microsoft YaHei, sans-serif">? 黑幕未知战区</text>
+
+  <!-- 双流光演示：1) 沙盘编队向东青蓝流光推进  2) 直接从底部「光棱坦克图标」拖上北路极光哨站的金色分流流光！ -->
+  
+    <g>
+      <path d="M396.216,463.5340237175855 Q521.0328,408.5816172856479 645.8496,472.1911220461771" fill="none" stroke="url(#trailCyan)" stroke-width="13" stroke-linecap="round" opacity="0.42" filter="url(#glowS)"/>
+      <path d="M396.216,463.5340237175855 Q521.0328,408.5816172856479 645.8496,472.1911220461771" fill="none" stroke="url(#trailCyan)" stroke-width="4.8" stroke-linecap="round"/>
+      <path d="M396.216,463.5340237175855 Q521.0328,408.5816172856479 645.8496,472.1911220461771" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.95"/>
+      <circle cx="585.937536" cy="448.4877258458092" r="9.5" fill="#38bdf8" filter="url(#glowS)"/>
+      <circle cx="585.937536" cy="448.4877258458092" r="4.5" fill="#ffffff"/>
+      <ellipse cx="645.8496" cy="472.1911220461771" rx="34" ry="16" fill="none" stroke="#4ade80" stroke-width="2.6" opacity="0.78"/>
+      <ellipse cx="645.8496" cy="472.1911220461771" rx="18" ry="8.5" fill="none" stroke="#ffffff" stroke-width="1.8" opacity="0.92"/>
+      <g transform="translate(537.0328,384.5816172856479)">
+        <rect x="-82" y="-12" width="164" height="23" rx="11.5" fill="#041526" stroke="#4ade80" stroke-width="1.4" opacity="0.96"/>
+        <text x="0" y="3.5" text-anchor="middle" fill="#e0f2fe" font-size="11.5" font-weight="800" font-family="Microsoft YaHei, sans-serif">⚡ 编队流光行军</text>
+      </g>
+    </g>
+  
+    <g>
+      <path d="M562,932 Q519.005,232.22604364921062 476.01,272.2260436492106" fill="none" stroke="url(#trailGold)" stroke-width="13" stroke-linecap="round" opacity="0.42" filter="url(#glowS)"/>
+      <path d="M562,932 Q519.005,232.22604364921062 476.01,272.2260436492106" fill="none" stroke="url(#trailGold)" stroke-width="4.8" stroke-linecap="round"/>
+      <path d="M562,932 Q519.005,232.22604364921062 476.01,272.2260436492106" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.95"/>
+      <circle cx="496.6476" cy="295.63702353501606" r="9.5" fill="#fde047" filter="url(#glowS)"/>
+      <circle cx="496.6476" cy="295.63702353501606" r="4.5" fill="#ffffff"/>
+      <ellipse cx="476.01" cy="272.2260436492106" rx="34" ry="16" fill="none" stroke="#fde047" stroke-width="2.6" opacity="0.78"/>
+      <ellipse cx="476.01" cy="272.2260436492106" rx="18" ry="8.5" fill="none" stroke="#ffffff" stroke-width="1.8" opacity="0.92"/>
+      <g transform="translate(629.005,652.2260436492106)">
+        <rect x="-82" y="-12" width="164" height="23" rx="11.5" fill="#041526" stroke="#fde047" stroke-width="1.4" opacity="0.96"/>
+        <text x="0" y="3.5" text-anchor="middle" fill="#e0f2fe" font-size="11.5" font-weight="800" font-family="Microsoft YaHei, sans-serif">✂ 拖图标直出分流 (2 光棱)</text>
+      </g>
+    </g>
+
+  <!-- 黑幕雷达预警 -->
+  <ellipse cx="459" cy="691.6384821001338" rx="56" ry="26" fill="url(#redPulse)"/>
+  <ellipse cx="459" cy="691.6384821001338" rx="38" ry="18" fill="none" stroke="#ef4444" stroke-width="2.2" stroke-dasharray="6,4"/>
+  <rect x="387" y="655.6384821001338" width="144" height="22" rx="11" fill="#450a0a" stroke="#f87171" stroke-width="1.5"/>
+  <text x="459" y="670.6384821001338" text-anchor="middle" fill="#fecaca" font-size="11.5" font-weight="800" font-family="Microsoft YaHei, sans-serif">🚨 黑幕敌袭 · 下回合</text>
+
+  <!-- 顶部科技指挥栏 -->
+  <rect x="20" y="14" width="1880" height="54" rx="10" fill="#05101d" stroke="#38bdf8" stroke-width="1.6" opacity="0.96"/>
+  <text x="40" y="47" fill="#fde047" font-size="18" font-weight="900" font-family="Microsoft YaHei, sans-serif">方案 F · 3D 倾斜透视科技战盘（近大远小纵深感 + 底部兵种图标直拖分流）</text>
+  <text x="790" y="46" fill="#e0f2fe" font-size="14" font-weight="700" font-family="Microsoft YaHei, sans-serif">第 4/45 回合 · 军费 $3,420 (+$620) · ⚡ 3/4 · 解放 3/24</text>
+  <rect x="1260" y="24" width="108" height="34" rx="7" fill="#0c243b" stroke="#38bdf8" stroke-width="1.3"/>
+  <text x="1314" y="46" text-anchor="middle" fill="#7dd3fc" font-size="13" font-weight="700" font-family="Microsoft YaHei, sans-serif">军工改造局</text>
+  <rect x="1380" y="24" width="118" height="34" rx="7" fill="#2b2006" stroke="#fde047" stroke-width="1.3"/>
+  <text x="1439" y="46" text-anchor="middle" fill="#fef08a" font-size="13" font-weight="700" font-family="Microsoft YaHei, sans-serif">科技树 14/40</text>
+  <rect x="1570" y="22" width="150" height="38" rx="8" fill="#15803d" stroke="#86efac" stroke-width="2" filter="url(#glowC)"/>
+  <text x="1645" y="46" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="900" font-family="Microsoft YaHei, sans-serif">▶ 结束回合</text>
+  <rect x="1734" y="24" width="150" height="34" rx="7" fill="#0c1b2b" stroke="#475569" stroke-width="1.2"/>
+  <text x="1809" y="46" text-anchor="middle" fill="#cbd5e1" font-size="13" font-family="Microsoft YaHei, sans-serif">全景 / 主菜单</text>
+
+  <!-- 顶部热驻留与直推提示条 -->
+  <rect x="570" y="76" width="780" height="28" rx="14" fill="#06202e" stroke="#4ade80" stroke-width="1.3"/>
+  <text x="960" y="95" text-anchor="middle" fill="#86efac" font-size="12.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">🔥 霜港已热驻留：滚轮俯冲自动拉平直入原地图（无烟雾、不重载建造） · 可从下方直接拖兵种图标分流派兵！</text>
+
+  <!-- 底部：兵种图标直拖分流坞 + 空降/指令区 -->
+  <rect x="20" y="914" width="1880" height="148" rx="12" fill="#05111f" stroke="#38bdf8" stroke-width="1.8" opacity="0.97"/>
+  <rect x="36" y="930" width="286" height="116" rx="8" fill="#081a2e" stroke="#284c70" stroke-width="1.3"/>
+  <text x="52" y="958" fill="#fde047" font-size="16" font-weight="900" font-family="Microsoft YaHei, sans-serif">霜港总指挥部 · 热驻留</text>
+  <text x="52" y="982" fill="#4ade80" font-size="12" font-weight="700" font-family="Microsoft YaHei, sans-serif">★ 放大直入原地图（建筑 100% 驻留）</text>
+  <text x="52" y="1006" fill="#94a3b8" font-size="11.5" font-family="Microsoft YaHei, sans-serif">按住右侧任意兵种卡片拖到邻近战区</text>
+  <text x="52" y="1028" fill="#fde047" font-size="11.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">即可一键「✂ 分流」出流光分队！</text>
+
+  
+      <rect x="338" y="930" width="200" height="116" rx="8" fill="#16283e" stroke="#fde047" stroke-width="2.2"/>
+      <g transform="translate(382,986) scale(1.35)"><use href="#uPrismA"/></g>
+      <text x="420" y="974" fill="#f8fafc" font-size="14" font-weight="800" font-family="Microsoft YaHei, sans-serif">光棱坦克 ×6</text>
+      <text x="420" y="998" fill="#fde047" font-size="11" font-family="Microsoft YaHei, sans-serif">拖上沙盘直接分流</text>
+      <rect x="420" y="1010" width="104" height="24" rx="5" fill="#1e293b" stroke="#fde047" stroke-width="1"/>
+      <text x="472" y="1026" text-anchor="middle" fill="#fef08a" font-size="11" font-weight="700" font-family="Microsoft YaHei, sans-serif">✂ 分流一半</text>
+      <rect x="552" y="930" width="200" height="116" rx="8" fill="#09192b" stroke="#38bdf8" stroke-width="1.4"/>
+      <g transform="translate(596,986) scale(1.35)"><use href="#uTankA"/></g>
+      <text x="634" y="974" fill="#f8fafc" font-size="14" font-weight="800" font-family="Microsoft YaHei, sans-serif">灰熊主战 ×6</text>
+      <text x="634" y="998" fill="#7dd3fc" font-size="11" font-family="Microsoft YaHei, sans-serif">拖上沙盘直接分流</text>
+      <rect x="634" y="1010" width="104" height="24" rx="5" fill="#1e293b" stroke="#fde047" stroke-width="1"/>
+      <text x="686" y="1026" text-anchor="middle" fill="#fef08a" font-size="11" font-weight="700" font-family="Microsoft YaHei, sans-serif">✂ 分流一半</text>
+      <rect x="766" y="930" width="200" height="116" rx="8" fill="#09192b" stroke="#38bdf8" stroke-width="1.4"/>
+      <g transform="translate(810,986) scale(1.35)"><use href="#uInfA"/></g>
+      <text x="848" y="974" fill="#f8fafc" font-size="14" font-weight="800" font-family="Microsoft YaHei, sans-serif">美国大兵 ×4</text>
+      <text x="848" y="998" fill="#7dd3fc" font-size="11" font-family="Microsoft YaHei, sans-serif">拖上沙盘直接分流</text>
+      <rect x="848" y="1010" width="104" height="24" rx="5" fill="#1e293b" stroke="#fde047" stroke-width="1"/>
+      <text x="900" y="1026" text-anchor="middle" fill="#fef08a" font-size="11" font-weight="700" font-family="Microsoft YaHei, sans-serif">✂ 分流一半</text>
+      <rect x="980" y="930" width="200" height="116" rx="8" fill="#09192b" stroke="#38bdf8" stroke-width="1.4"/>
+      <g transform="translate(1024,986) scale(1.35)"><use href="#uMcvG"/></g>
+      <text x="1062" y="974" fill="#f8fafc" font-size="14" font-weight="800" font-family="Microsoft YaHei, sans-serif">空降MCV ×1</text>
+      <text x="1062" y="998" fill="#7dd3fc" font-size="11" font-family="Microsoft YaHei, sans-serif">热驻留原图待展开</text>
+      <rect x="1062" y="1010" width="104" height="24" rx="5" fill="#1e293b" stroke="#fde047" stroke-width="1"/>
+      <text x="1114" y="1026" text-anchor="middle" fill="#fef08a" font-size="11" font-weight="700" font-family="Microsoft YaHei, sans-serif">✂ 分流一半</text>
+
+  <rect x="1208" y="930" width="218" height="54" rx="8" fill="#14532d" stroke="#4ade80" stroke-width="2"/>
+  <text x="1317" y="962" text-anchor="middle" fill="#ffffff" font-size="14.5" font-weight="900" font-family="Microsoft YaHei, sans-serif">🔍 放平直入原地图</text>
+  <rect x="1208" y="992" width="218" height="54" rx="8" fill="#422006" stroke="#fde047" stroke-width="2"/>
+  <text x="1317" y="1024" text-anchor="middle" fill="#fef08a" font-size="13.5" font-weight="800" font-family="Microsoft YaHei, sans-serif">✈ 空降MCV (军费 $1,200)</text>
+
+  <rect x="1440" y="930" width="210" height="54" rx="8" fill="#0c2842" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="1545" y="962" text-anchor="middle" fill="#7dd3fc" font-size="13.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">📡 卫星扫图 (1⚡)</text>
+  <rect x="1440" y="992" width="210" height="54" rx="8" fill="#3f1116" stroke="#f87171" stroke-width="1.5"/>
+  <text x="1545" y="1024" text-anchor="middle" fill="#fecaca" font-size="13.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">☄ 轨道轰炸 (2⚡)</text>
+
+  <rect x="1664" y="930" width="220" height="116" rx="8" fill="#0d2238" stroke="#38bdf8" stroke-width="1.6"/>
+  <text x="1774" y="974" text-anchor="middle" fill="#e0f2fe" font-size="15" font-weight="800" font-family="Microsoft YaHei, sans-serif">+ 增援 3 辆主战坦</text>
+  <text x="1774" y="1002" text-anchor="middle" fill="#4ade80" font-size="14" font-weight="800" font-family="Microsoft YaHei, sans-serif">消耗军费 $650</text>
+  <text x="1774" y="1028" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="Microsoft YaHei, sans-serif">实时加入当前选区驻军</text>
+</svg>

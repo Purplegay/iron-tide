@@ -29,11 +29,12 @@ func _ready() -> void:
 			var light:Dictionary=GameData.raw_docs["hollywood_combat.json"].daylight
 			var intensity:float=light.ambient+light.ground
 			modulate=Color(light.red*intensity,light.green*intensity,light.blue*intensity)
-		if not preload("res://scripts/world/native_maps.gd").data(native_id).bridges.is_empty():
+		var maps := preload("res://scripts/world/native_maps.gd")
+		if not maps.data(native_id).bridges.is_empty():
 			bridge_art.prepare(native_id)
-		if native_id in ["yr_all02umd", "yr_hills"]:
+		if native_id in maps.OVERPASS_IDS:
 			_surface.texture = load("res://assets/maps/yr/%s_bridge_ground.png" % native_id)
-			overpass = preload("res://scripts/world/hills_overpass.gd").new() if native_id == "yr_hills" else preload("res://scripts/world/hollywood_overpass.gd").new()
+			overpass = preload("res://scripts/world/hollywood_overpass.gd").new() if native_id == "yr_all02umd" else preload("res://scripts/world/hills_overpass.gd").new()
 			overpass.setup(bridge_art)
 			add_child(overpass)
 	_surface.show_behind_parent = true

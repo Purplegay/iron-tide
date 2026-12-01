@@ -2,13 +2,20 @@ extends RefCounted
 const Scope = preload("res://scripts/rules/skill_scope.gd")
 const RARITY := {"common":0,"rare":1,"epic":2,"legend":3,"ultimate":4}
 
+static func refit_factions() -> Array[String]:
+	var factions: Array[String] = ["allied", "soviet"]
+	if is_instance_valid(MetaProgress) and MetaProgress.is_yuri_refit_unlocked():
+		factions.append("yuri")
+	return factions
+
 static func roster() -> Array:
 	var ids: Array = []
-	for faction in ["allied","soviet"]:
+	var factions := refit_factions()
+	for faction in factions:
 		for id in GameData.faction_unit_catalog(faction,true):
 			if GameData.building_index.has(str(GameData.unit_index[id].get("built_at",""))) and not ids.has(id): ids.append(id)
 	for id in GameData.building_index:
-		if Scope.defense(id) and not ids.has(id): ids.append(id)
+		if Scope.defense(id) and str(GameData.building_index[id].get("faction","")) in factions and not ids.has(id): ids.append(id)
 	return ids
 
 static func priority(meta, card: Dictionary) -> int:

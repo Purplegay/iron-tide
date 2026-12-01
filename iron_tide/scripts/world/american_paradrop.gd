@@ -7,7 +7,7 @@ static func profile() -> Dictionary:
 	return rules
 
 static func configure(field) -> void:
-	if field.building_id in ["GAAIRC", "AMRADR"] and field.battle.mission.get("id") == "yr_hollywood":
+	if field.building_id in ["GAAIRC", "AMRADR"] and field.battle.mission.get("id") in ["yr_hollywood", "yr_deja_vu"]:
 		field.special.american_airfield = false
 		if field.sw_type() == "AmerParaDrop":
 			field.superweapon = {}
@@ -32,7 +32,14 @@ static func _start_drop(world, side: String, point: Vector2, infantry: String, c
 	plane.special.para_count = count
 	plane.special.para_infantry = infantry
 	plane.special.para_left = count
-	if not story_tags.is_empty(): plane.special.para_story_tags=story_tags.duplicate()
+	if not story_tags.is_empty():
+		plane.special.para_story_tags=story_tags.duplicate()
+		var house_changed := false
+		for key: String in ["allied_first_room", "allied_finale_room", "head_games_wing", "time_shift_native_house", "expedition_wave_arrival", "expedition_reinforcement_paint"]:
+			if story_tags.has(key):
+				plane.special[key] = story_tags[key]
+				house_changed = true
+		if house_changed: plane.refresh_house_color()
 	plane.special.para_dir = dir
 	plane.hull_angle = 0.0 if dir == 1 else PI
 	plane.logistics.air_lift = 1.0
@@ -51,23 +58,36 @@ static func launch_story(world, point: Vector2, infantry: String, count: int, en
 	if entry.is_finite():
 		var plane = world.units.back()
 		plane.position = entry
-		plane.special.para_approach = true
+		plane.special.para_approach = not is_equal_approx(entry.y, point.y)
 		plane.special.para_dir = 1 if point.x > entry.x else -1
 		plane.hull_angle = 0.0 if int(plane.special.para_dir)==1 else PI
 		plane.reset_physics_interpolation()
 	return true
 
-static func launch_story_manifest(world, point: Vector2, manifest: Array[String], entry: Vector2, tags: Dictionary) -> bool:
-	if manifest.is_empty() or not launch_story(world,point,manifest[0],manifest.size(),entry,tags): return false
+static func launch_story_manifest(world, point: Vector2, manifest: Array[String], entry: Vector2, tags: Dictionary, side: String = "ally") -> bool:
+	if manifest.is_empty() or not launch_story(world,point,manifest[0],manifest.size(),entry,tags,side): return false
 	world.units.back().special.para_manifest=manifest.duplicate()
 	return true
 
-static func open_ground(world, at: Vector2, except = null) -> Vector2:
-	for ring in 4:
+static func launch_manifest(world, side: String, point: Vector2, manifest: Array[String], entry := Vector2.INF, tags: Dictionary = {}, order_goal := Vector2.INF, elite_tactic := "", drop_span := 0.0) -> bool:
+	if not launch_story_manifest(world, point, manifest, entry, tags, side): return false
+	var plane = world.units.back()
+	if order_goal.is_finite(): plane.special.para_order_goal = order_goal
+	if not elite_tactic.is_empty(): plane.special.para_elite_tactic = elite_tactic
+	if drop_span > 0.0: plane.special.para_drop_span = drop_span
+	return true
+
+static func open_ground(world, at: Vector2, except = null, clearance: float = 9.0) -> Vector2:
+	var pad := maxf(9.0, clearance)
+	var rings := 4 if pad <= 10.0 else 8
+	var step := 28.0 if pad <= 10.0 else maxf(28.0, pad * 1.45)
+	var check_buildings := pad > 10.0
+	for ring in rings:
 		for i in maxi(1, ring * 8):
-			var p := at + Vector2.RIGHT.rotated(TAU * i / maxi(1, ring * 8)) * ring * 28
+			var p := at + Vector2.RIGHT.rotated(TAU * i / maxi(1, ring * 8)) * ring * step
 			if not valid_zone(world,p): continue
-			if world.units.any(func(u): return u != except and world.actor_alive(u) and not u.is_air and u.embarked_in == null and u.position.distance_to(p) < u.radius + 9): continue
+			if check_buildings and world.buildings.any(func(b): return world.actor_alive(b) and Placement.circle_hits_poly(b.footprint_poly(), p, pad, b.position)): continue
+			if world.units.any(func(u): return u != except and world.actor_alive(u) and not u.is_air and u.embarked_in == null and u.position.distance_to(p) < u.radius + pad): continue
 			return p
 	return Vector2.INF
 
@@ -78,7 +98,7 @@ static func fly(plane, delta: float) -> void:
 	var dir := int(plane.special.para_dir)
 	var goal: Vector2 = plane.special.para_target
 	var radius := float(spec.radius_leptons) * 55.0 / 256.0
-	var span := minf(radius, 120.0)
+	var span := float(plane.special.para_drop_span) if plane.special.has("para_drop_span") else minf(radius, 120.0)
 	var count := int(plane.special.get("para_count", spec.count))
 	var start_x := clampf(goal.x - span, 16, world.map_size - 2 * span - 16)
 	if plane.special.get("para_approach",false):
@@ -102,14 +122,21 @@ static func fly(plane, delta: float) -> void:
 		var x := start_x + (lane + 0.5) * 2.0 * span / count
 		if (plane.position.x - x) * dir < 0: break
 		plane.special.para_left -= 1
-		var point := open_ground(world,Vector2(x,goal.y))
-		if not point.is_finite(): point = open_ground(world,goal)
-		if not point.is_finite(): continue
 		var manifest: Array = plane.special.get("para_manifest",[])
 		var infantry: String = manifest[index] if index<manifest.size() else str(plane.special.get("para_infantry",spec.infantry))
+		var pad := maxf(9.0, float(GameData.get_unit(infantry).get("radius", 9.0)))
+		var point := open_ground(world,Vector2(x,goal.y),null,pad)
+		if not point.is_finite(): point = open_ground(world,goal,null,pad)
+		if not point.is_finite(): continue
 		var soldier = world.spawn_unit(infantry,plane.side,point)
 		if soldier == null: continue
-		if plane.special.has("para_story_tags"): soldier.special.merge(plane.special.para_story_tags)
+		if plane.special.has("para_story_tags"):
+			soldier.special.merge(plane.special.para_story_tags, true)
+			soldier.refresh_house_color()
+		if plane.special.has("para_order_goal"):
+			soldier.special.para_order_goal = plane.special.para_order_goal
+		if plane.special.has("para_elite_tactic"):
+			preload("res://scripts/expedition/elite_tactics.gd").apply(soldier, str(plane.special.para_elite_tactic))
 		soldier.special.para_height = plane._visual_lift()
 		soldier.special.para_age = 0.0
 		soldier.special.para_collision = [soldier.collision_layer,soldier.collision_mask]
@@ -127,7 +154,10 @@ static func descend(unit, delta: float) -> void:
 	var fall_pixels_per_second: float = float(profile().fall_leptons) * BattleClock.RULE_TICKS_PER_SECOND * unit.flight.HEIGHT_PIXEL
 	unit.special.para_height = move_toward(float(unit.special.para_height), 0.0, fall_pixels_per_second * delta)
 	if unit.special.para_height <= 0:
-		var landing := open_ground(world,unit.position,unit)
+		var landing := open_ground(world,unit.position,unit,maxf(9.0,float(unit.radius)))
+		if not landing.is_finite() and float(unit.radius) > 10.0 and valid_zone(world,unit.position):
+			var snapped: Vector2 = world.path_service.nearest_reachable(unit.position,unit.position,false,12)
+			if valid_zone(world,snapped): landing = snapped
 		unit.collision_layer = int(unit.special.para_collision[0])
 		unit.collision_mask = int(unit.special.para_collision[1])
 		unit.remove_from_group("air_units")
@@ -138,6 +168,10 @@ static func descend(unit, delta: float) -> void:
 			unit._die()
 			return
 		unit.position = landing
+		if unit.special.has("para_order_goal"):
+			var move_goal: Vector2 = unit.special.para_order_goal
+			unit.special.erase("para_order_goal")
+			if move_goal.is_finite(): unit.order_move(move_goal,true)
 	unit.queue_redraw()
 
 static func draw_chute(unit) -> void:

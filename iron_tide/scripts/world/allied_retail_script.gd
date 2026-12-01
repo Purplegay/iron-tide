@@ -4,16 +4,22 @@ extends RefCounted
 ## An adapter must execute the command and acknowledge its token before advancing.
 
 const DATA = preload("res://data/ra2/allied_script_slice.json")
+const SOV02_DATA = preload("res://data/ra2/sov02_script.json")
 const SCHEMA := 1
 
 var definition: Dictionary = {}
 var rows: Dictionary = {}
 var state: Dictionary = {}
 
+static func _map_def(map_id: String) -> Dictionary:
+	if map_id == "yr_sov02smd": return SOV02_DATA.data
+	return DATA.data.get(map_id, {})
+
 func start(map_id: String, difficulty: int) -> bool:
-	if not DATA.data.has(map_id) or difficulty < 0 or difficulty > 2:
+	var candidate := _map_def(map_id)
+	if candidate.is_empty() or difficulty < 0 or difficulty > 2:
 		return false
-	definition = DATA.data[map_id]
+	definition = candidate
 	rows.clear()
 	var enabled := {}
 	for row in definition.triggers:
@@ -54,9 +60,10 @@ func restore(saved: Dictionary) -> bool:
 		return false
 	var difficulty := int(saved_difficulty)
 	var map_id := str(saved.get("map", ""))
-	if saved.get("schema") != SCHEMA or not DATA.data.has(map_id):
+	var candidate := _map_def(map_id)
+	if saved.get("schema") != SCHEMA or candidate.is_empty():
 		return false
-	if saved.get("hash") != DATA.data[map_id].sha256:
+	if saved.get("hash") != candidate.sha256:
 		return false
 	for key in ["enabled", "locals", "fired", "pending"]:
 		if not saved.get(key) is Dictionary:
@@ -64,7 +71,6 @@ func restore(saved: Dictionary) -> bool:
 	for key in ["active", "cursor", "serial", "time"]:
 		if not saved.has(key):
 			return false
-	var candidate: Dictionary = DATA.data[map_id]
 	var active_row := {}
 	var ids := {}
 	for row in candidate.triggers:
@@ -167,7 +173,12 @@ func advance(seconds: float, query := Callable(), row_gate := Callable(), timer_
 			state.serial = int(state.serial) + 1
 			state.pending = _command(row, action, int(state.serial))
 			return state.pending.duplicate(true)
-		state.enabled.erase(state.active)
+		var repeat_row: bool = str(state.map) == "yr_sov02smd" and str(state.active) in ["0882e27c", "0881f32c", "0944643c", "07a3ea2c"]
+		if repeat_row and state.enabled.has(state.active):
+			state.fired.erase(state.active)
+			state.enabled[state.active] = state.time
+		else:
+			state.enabled.erase(state.active)
 		state.active = ""
 		state.cursor = 0
 	return {} # Unreachable; keeps the return type explicit.
@@ -183,7 +194,8 @@ func _ready_to_fire(row: Dictionary, query: Callable, timer_overrides: Dictionar
 			36, 37:
 				if not state.locals.has(event[2]) or state.locals[event[2]] != (int(event[0]) == 36): return false
 			47:
-				if float(state.time) < float(event[2]): return false
+				var delay := float(timer_overrides.get(row.id, event[2]))
+				if float(state.time) + 0.000000001 < delay: return false
 			_:
 				if not query.is_valid() or query.call(row.duplicate(true), event.duplicate()) != true: return false
 	return true
@@ -197,6 +209,8 @@ func _internal(action: Array) -> bool:
 			if not rows.has(target): return false
 			if op == 53:
 				if state.map=="yr_all07smd" and target!=state.active and target in ["0960d93c","0464c5fc","0b7ae1ec","0b2e9edc","0b829cac","09713f3c","0b8000cc","0b80c2bc","0b82737c","0b807b1c","079b37cc"]:
+					state.fired.erase(target)
+				if state.map=="yr_sov02smd" and target!=state.active and target in ["06b0a1bc","08c5d25c","08e3167c","0944643c"]:
 					state.fired.erase(target)
 				enable(target)
 			else: state.enabled.erase(target)

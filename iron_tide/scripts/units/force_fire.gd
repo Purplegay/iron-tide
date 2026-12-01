@@ -1,5 +1,6 @@
 class_name ForceFire
 extends RefCounted
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 ## Ctrl-left orders share normal aiming, movement, ammo, cooldown and damage paths.
 const KEY := "force_fire_target"
 
@@ -95,7 +96,7 @@ static func issue(world, point: Vector2, append := false) -> int:
 	return ordered.size()
 
 static func impact_candidates(shot) -> Array:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(59)
+	var _call_log_scope = _COUNTERS.enter(59) if _COUNTERS.owner != 0 else null
 	var result: Array
 	var native_spread: bool = shot.base_damage > 0 and not str(shot.ra2_warhead).begins_with("RA3_") and Ra2Damage.cells(shot.ra2_warhead) > 0.0
 	var groups: Array[String] = []
@@ -106,7 +107,7 @@ static func impact_candidates(shot) -> Array:
 	else:
 		groups.append("ally_targets" if shot.owner_side == "ally" else "enemy_targets")
 	result = _near_impact_groups(shot, groups)
-	preload("res://scripts/world/battle_call_counters.gd").iterations(59, result.size())
+	if _COUNTERS.owner != 0: _COUNTERS.iterations(59, result.size())
 	# A projectile can outlive its target. Use its last known layer in that case.
 	var ground_only: bool = shot.splinters.get("bomb_drop", false) or (is_instance_valid(shot.target) and shot.target is ForceFirePoint)
 	if native_spread or ground_only or shot.splinters.has("flak_airburst"):

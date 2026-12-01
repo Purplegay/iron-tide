@@ -22,6 +22,14 @@ func prepare(id: String) -> void:
 		var rect: Array = metadata.frames[key]
 		frames[key] = atlas.get_region(Rect2i(rect[0], rect[1], rect[2], rect[3]))
 
+static func intact_name(name: String) -> String:
+	if not name.begins_with("LOBRDG"): return name
+	var number := int(name.trim_prefix("LOBRDG"))
+	if number in [8, 9, 27]: return "LOBRDG01"
+	if number in [17, 18, 28]: return "LOBRDG10"
+	if number in [20, 22, 24, 26]: return "LOBRDG%02d" % (number - 1)
+	return name
+
 static func damaged_name(name: String, before: bool, after: bool) -> String:
 	var number := int(name.trim_prefix("LOBRDG"))
 	# Bridge heads face opposite banks; their damaged mates are consecutive SHPs.
@@ -34,7 +42,7 @@ static func damaged_name(name: String, before: bool, after: bool) -> String:
 
 func overlay_key(tile: Array, broken_cells: Dictionary) -> String:
 	var cell := Vector2i(tile[0], tile[1])
-	var name: String = tile[2]
+	var name := intact_name(str(tile[2]))
 	var original := name + ":" + str(int(tile[3]))
 	# OverlayData 0/2 are usually invisible footprint placeholders, not extra sprites.
 	if broken_cells.has(cell) or not frames.has(original): return ""
@@ -51,17 +59,32 @@ func overlay_key(tile: Array, broken_cells: Dictionary) -> String:
 	push_error("Missing native bridge damage art: " + replacement)
 	return original
 
+static func _span_matches_baked(span: Rect2, broken: Array, prebroken_spans: Dictionary) -> bool:
+	var baked: Array = prebroken_spans.get(span, [])
+	var current_count := 0
+	for section: Rect2 in broken:
+		if not span.encloses(section): continue
+		if not baked.has(section): return false
+		current_count += 1
+	return current_count == baked.size()
+
 func rebuild(id: String, broken: Array) -> void:
 	patches.clear()
-	if broken.is_empty() or not Maps.has(id): return
-	prepare(id)
+	if not Maps.has(id): return
 	var row := Maps.data(id)
+	var prebroken_spans: Dictionary = row.prebroken_bridge_spans
+	if broken.is_empty() and prebroken_spans.is_empty(): return
+	var dirty_spans: Array = []
+	for span: Rect2 in row.bridge_decks:
+		if not _span_matches_baked(span, broken, prebroken_spans):
+			dirty_spans.append(span)
+	if dirty_spans.is_empty(): return
+	prepare(id)
 	var broken_cells := {}
 	for cell: Vector2i in row.bridge_section_by_cell:
 		if broken.has(row.bridge_section_by_cell[cell]): broken_cells[cell] = true
 	var scale := 24.0 / Maps.CELL
-	for span: Rect2 in row.bridge_decks:
-		if not broken.any(func(section): return span.encloses(section)): continue
+	for span: Rect2 in dirty_spans:
 		var bounds := Rect2i((span.position * scale).floor() - Vector2.ONE * 96, (span.size * scale).ceil() + Vector2.ONE * 192)
 		bounds = bounds.intersection(Rect2i(Vector2i.ZERO, ground.get_size()))
 		var patch := ground.get_region(bounds)

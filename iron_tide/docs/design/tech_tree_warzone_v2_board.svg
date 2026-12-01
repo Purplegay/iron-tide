@@ -1,0 +1,425 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img">
+  <title>铁潮 Iron Tide · 战区战略科技树 UI 方案 2（高密度指挥官卡片看板）</title>
+  
+  <defs>
+    <linearGradient id="bgDeep" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0%" stop-color="#040912"/>
+      <stop offset="55%" stop-color="#081321"/>
+      <stop offset="100%" stop-color="#040a13"/>
+    </linearGradient>
+    <radialGradient id="glowGold" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#b45309" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#b45309" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowCyan" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.20"/>
+      <stop offset="65%" stop-color="#0369a1" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#0369a1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="panelSteel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#112031" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#09121e" stop-opacity="0.98"/>
+    </linearGradient>
+    <linearGradient id="panelSteelHi" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#172c43" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#0b1725" stop-opacity="0.98"/>
+    </linearGradient>
+    <linearGradient id="btnGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#78350f"/>
+    </linearGradient>
+    <linearGradient id="btnCyan" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="btnGreen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#15803d"/>
+      <stop offset="100%" stop-color="#14532d"/>
+    </linearGradient>
+    <pattern id="bpGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1d3958" stroke-width="0.6" stroke-opacity="0.32"/>
+      <path d="M 200 0 L 0 0 0 200" fill="none" stroke="#38bdf8" stroke-width="0.8" stroke-opacity="0.14"/>
+    </pattern>
+    <filter id="softGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="lineGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g id="bg-layer">
+    <rect width="1920" height="1080" fill="url(#bgDeep)"/>
+    <rect width="1920" height="1080" fill="url(#bpGrid)" opacity="0.5"/>
+    <ellipse cx="1100" cy="240" rx="700" ry="260" fill="url(#glowCyan)"/>
+  </g>
+
+  <!-- 顶栏 -->
+  <g id="warzone-board-top">
+    <rect width="1920" height="96" fill="#060d17" fill-opacity="0.96"/>
+    <line x1="0" y1="96" x2="1920" y2="96" stroke="#264769" stroke-width="1.5"/>
+    <rect x="36" y="24" width="5" height="46" fill="#38bdf8"/>
+    <text x="54" y="48" fill="#e0f2fe" font-size="25" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">战区战略科技树 · 指挥官高密度看板</text>
+    <text x="54" y="72" fill="#7c9ab5" font-size="12.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">无需二级弹窗，卡片直接内置研究按钮与前置导管 · 方案 B · 高密度指挥官卡片看板</text>
+
+    <!-- 双货币 + 关闭 -->
+    <g transform="translate(1196, 26)">
+      <path d="M 7 0 L 237 0 L 244 7 L 244 37 L 237 44 L 7 44 L 0 37 L 0 7 Z" fill="#0c201b" stroke="#2e7d56" stroke-width="1.4"/>
+      <g transform="translate(12,12) scale(1)">
+    <polygon points="10,1 18,5.5 18,14.5 10,19 2,14.5 2,5.5" fill="#143829" stroke="#4ade80" stroke-width="1.6"/>
+    <circle cx="10" cy="10" r="5.5" fill="none" stroke="#86efac" stroke-width="1.1" stroke-dasharray="2.5 1.5"/>
+    <text x="10" y="13.8" text-anchor="middle" fill="#bbf7d0" font-size="10.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">$</text>
+  </g>
+      <text x="38" y="27" fill="#bbf7d0" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">军需券（数值）</text>
+      <text x="230" y="29" text-anchor="end" fill="#4ade80" font-size="18" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">2,480</text>
+
+      <path d="M 263 0 L 493 0 L 500 7 L 500 37 L 493 44 L 263 44 L 256 37 L 256 7 Z" fill="#1d180c" stroke="#ca8a04" stroke-width="1.5"/>
+      <g transform="translate(268,12) scale(1)">
+    <polygon points="10,1 18.5,6 18.5,14 10,19 1.5,14 1.5,6" fill="#2c220c" stroke="#fbbf24" stroke-width="1.6"/>
+    <polygon points="10,4 15.5,7.2 15.5,12.8 10,16 4.5,12.8 4.5,7.2" fill="#f59e0b" fill-opacity="0.35" stroke="#fde68a" stroke-width="1"/>
+    <polygon points="10,6.5 13,10 10,13.5 7,10" fill="#fef08a"/>
+  </g>
+      <text x="294" y="27" fill="#fef08a" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">战略点（性质）</text>
+      <text x="486" y="29" text-anchor="end" fill="#fde047" font-size="18" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">112</text>
+
+      <path d="M 521 0 L 681 0 L 688 7 L 688 37 L 681 44 L 521 44 L 514 37 L 514 7 Z" fill="#152436" stroke="#3b6b94" stroke-width="1.4"/>
+      <text x="601" y="28" text-anchor="middle" fill="#e0f2fe" font-size="14" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">关闭 (Esc)</text>
+    </g>
+  </g>
+
+  <!-- 左侧：4 大分支总览与全局战区生效面板 -->
+  <g id="warzone-sidebar">
+    <path d="M 46 114 L 376 114 L 386 124 L 386 1036 L 376 1046 L 46 1046 L 36 1036 L 36 124 Z" fill="#07111c" stroke="#213d5a" stroke-width="1.4"/>
+    <text x="54" y="136" fill="#7dd3fc" font-size="13" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">BRANCHES // 40 节点总览 (18/40)</text>
+    
+    <g>
+      <path d="M 60 144 L 362 144 L 370 152 L 370 230 L 362 238 L 60 238 L 52 230 L 52 152 Z" fill="#10253a" stroke="#38bdf8" stroke-width="2"/>
+      <rect x="53" y="156" width="4" height="70" fill="#38bdf8"/>
+      <g transform="translate(68,160) scale(0.9285714285714286)"><path d="M4 18 L14 6 L24 18 L18 18 L14 13 L10 18 Z" fill="#38bdf8" fill-opacity="0.3" stroke="#38bdf8" stroke-width="1.8" stroke-linejoin="round"/>
+             <path d="M7 23 L14 16 L21 23" fill="none" stroke="#bae6fd" stroke-width="2" stroke-linecap="round"/></g>
+      <text x="104" y="178" fill="#38bdf8" font-size="16" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">行军与机动</text>
+      <text x="354" y="178" text-anchor="end" fill="#38bdf8" font-size="14" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">5/10</text>
+      <rect x="68" y="194" width="286" height="8" rx="4" fill="#07101a" stroke="#1e344d"/>
+      <rect x="69" y="195" width="142" height="6" rx="3" fill="#38bdf8"/>
+      <text x="68" y="222" fill="#7c9ab5" font-size="11" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">提升单纯行军跨格距离、军团行动点、MCV 机…</text>
+      <text x="354" y="222" text-anchor="end" fill="#94a3b8" font-size="11" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">50%</text>
+    </g>
+    <g>
+      <path d="M 60 250 L 362 250 L 370 258 L 370 336 L 362 344 L 60 344 L 52 336 L 52 258 Z" fill="#091320" stroke="#1f3650" stroke-width="1.2"/>
+      
+      <g transform="translate(68,266) scale(0.9285714285714286)"><rect x="4" y="15" width="5" height="9" fill="#4ade80" fill-opacity="0.4" stroke="#4ade80" stroke-width="1.4"/>
+             <rect x="11.5" y="10" width="5" height="14" fill="#4ade80" fill-opacity="0.6" stroke="#4ade80" stroke-width="1.4"/>
+             <rect x="19" y="5" width="5" height="19" fill="#4ade80" fill-opacity="0.85" stroke="#bbf7d0" stroke-width="1.4"/></g>
+      <text x="104" y="284" fill="#e2e8f0" font-size="16" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">后勤与经济</text>
+      <text x="354" y="284" text-anchor="end" fill="#4ade80" font-size="14" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">4/10</text>
+      <rect x="68" y="300" width="286" height="8" rx="4" fill="#07101a" stroke="#1e344d"/>
+      <rect x="69" y="301" width="114" height="6" rx="3" fill="#4ade80"/>
+      <text x="68" y="328" fill="#7c9ab5" font-size="11" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">强化领地税收、铁路贸易、自建采矿车产出、野区…</text>
+      <text x="354" y="328" text-anchor="end" fill="#94a3b8" font-size="11" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">40%</text>
+    </g>
+    <g>
+      <path d="M 60 356 L 362 356 L 370 364 L 370 442 L 362 450 L 60 450 L 52 442 L 52 364 Z" fill="#091320" stroke="#1f3650" stroke-width="1.2"/>
+      
+      <g transform="translate(68,372) scale(0.9285714285714286)"><polygon points="14,3 24,9 24,20 14,25 4,20 4,9" fill="#fbbf24" fill-opacity="0.22" stroke="#fbbf24" stroke-width="1.8"/>
+             <path d="M9 19 V12 L14 9 L19 12 V19 Z" fill="#fbbf24" fill-opacity="0.5" stroke="#fef08a" stroke-width="1.3"/></g>
+      <text x="104" y="390" fill="#e2e8f0" font-size="16" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">军工与基地</text>
+      <text x="354" y="390" text-anchor="end" fill="#fbbf24" font-size="14" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">5/10</text>
+      <rect x="68" y="406" width="286" height="8" rx="4" fill="#07101a" stroke="#1e344d"/>
+      <rect x="69" y="407" width="142" height="6" rx="3" fill="#fbbf24"/>
+      <text x="68" y="434" fill="#7c9ab5" font-size="11" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">降低建筑与招募造价、扩大车厂/兵营/船厂与 …</text>
+      <text x="354" y="434" text-anchor="end" fill="#94a3b8" font-size="11" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">50%</text>
+    </g>
+    <g>
+      <path d="M 60 462 L 362 462 L 370 470 L 370 548 L 362 556 L 60 556 L 52 548 L 52 470 Z" fill="#091320" stroke="#1f3650" stroke-width="1.2"/>
+      
+      <g transform="translate(68,478) scale(0.9285714285714286)"><circle cx="14" cy="14" r="9.5" fill="#f87171" fill-opacity="0.18" stroke="#f87171" stroke-width="1.8"/>
+             <circle cx="14" cy="14" r="3.5" fill="#f87171"/>
+             <path d="M14 2 V7 M14 21 V26 M2 14 H7 M21 14 H26" stroke="#fecaca" stroke-width="1.8"/></g>
+      <text x="104" y="496" fill="#e2e8f0" font-size="16" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">实战与情报</text>
+      <text x="354" y="496" text-anchor="end" fill="#f87171" font-size="14" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">4/10</text>
+      <rect x="68" y="512" width="286" height="8" rx="4" fill="#07101a" stroke="#1e344d"/>
+      <rect x="69" y="513" width="114" height="6" rx="3" fill="#f87171"/>
+      <text x="68" y="540" fill="#7c9ab5" font-size="11" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">增强全军攻防耐久、战争黑雾侦察视野、断供应急…</text>
+      <text x="354" y="540" text-anchor="end" fill="#94a3b8" font-size="11" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">40%</text>
+    </g>
+
+    <!-- 下方全局生效参数速览 -->
+    <g transform="translate(52, 580)">
+      <path d="M 8 0 L 310 0 L 318 8 L 318 440 L 310 448 L 8 448 L 0 440 L 0 8 Z" fill="#091522" stroke="#234260" stroke-width="1.2"/>
+      <text x="16" y="28" fill="#fde047" font-size="14" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">全局已激活战区加成</text>
+      <line x1="16" y1="38" x2="302" y2="38" stroke="#1b344d"/>
+      <text x="16" y="62" fill="#b7cde2" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">军团安全行军距离</text>
+                <text x="302" y="62" text-anchor="end" fill="#38bdf8" font-size="12.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">3 格 (+1)</text>
+                <line x1="16" y1="72" x2="302" y2="72" stroke="#122436" stroke-width="1"/><text x="16" y="96" fill="#b7cde2" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">增援纵队行军距离</text>
+                <text x="302" y="96" text-anchor="end" fill="#38bdf8" font-size="12.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">4 格 (+2)</text>
+                <line x1="16" y1="106" x2="302" y2="106" stroke="#122436" stroke-width="1"/><text x="16" y="130" fill="#b7cde2" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">MCV 展开基地消耗</text>
+                <text x="302" y="130" text-anchor="end" fill="#38bdf8" font-size="12.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">0 AP (免耗)</text>
+                <line x1="16" y1="140" x2="302" y2="140" stroke="#122436" stroke-width="1"/><text x="16" y="164" fill="#b7cde2" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">MCV 施工覆盖范围</text>
+                <text x="302" y="164" text-anchor="end" fill="#fbbf24" font-size="12.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">2 跳 (+1)</text>
+                <line x1="16" y1="174" x2="302" y2="174" stroke="#122436" stroke-width="1"/><text x="16" y="198" fill="#b7cde2" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">车厂 / 兵营 / 船厂</text>
+                <text x="302" y="198" text-anchor="end" fill="#fbbf24" font-size="12.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">3 跳 (+1)</text>
+                <line x1="16" y1="208" x2="302" y2="208" stroke="#122436" stroke-width="1"/><text x="16" y="232" fill="#b7cde2" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">单军团编队上限</text>
+                <text x="302" y="232" text-anchor="end" fill="#fbbf24" font-size="12.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">12 编队 (+2)</text>
+                <line x1="16" y1="242" x2="302" y2="242" stroke="#122436" stroke-width="1"/><text x="16" y="266" fill="#b7cde2" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">铁路枢纽贸易红利</text>
+                <text x="302" y="266" text-anchor="end" fill="#4ade80" font-size="12.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">+$90/座 (2×)</text>
+                <line x1="16" y1="276" x2="302" y2="276" stroke="#122436" stroke-width="1"/><text x="16" y="300" fill="#b7cde2" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">单基地采矿车上限</text>
+                <text x="302" y="300" text-anchor="end" fill="#4ade80" font-size="12.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">3 辆 (+1)</text>
+                <line x1="16" y1="310" x2="302" y2="310" stroke="#122436" stroke-width="1"/><text x="16" y="334" fill="#b7cde2" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">全军攻防火力加成</text>
+                <text x="302" y="334" text-anchor="end" fill="#f87171" font-size="12.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">攻+8% 血+10%</text>
+                <line x1="16" y1="344" x2="302" y2="344" stroke="#122436" stroke-width="1"/><text x="16" y="368" fill="#b7cde2" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">军团驻防防守加成</text>
+                <text x="302" y="368" text-anchor="end" fill="#f87171" font-size="12.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">+38% (+18%)</text>
+                <line x1="16" y1="378" x2="302" y2="378" stroke="#122436" stroke-width="1"/><text x="16" y="402" fill="#b7cde2" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">据点与军团侦察视野</text>
+                <text x="302" y="402" text-anchor="end" fill="#f87171" font-size="12.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">+1 跳</text>
+                <line x1="16" y1="412" x2="302" y2="412" stroke="#122436" stroke-width="1"/>
+    </g>
+  </g>
+
+  <!-- 右侧：当前分支标题带 + 5 阶双轨道高密度卡片矩阵 -->
+  <g id="warzone-board-matrix">
+    <path d="M 416 114 L 1876 114 L 1884 122 L 1884 162 L 1876 170 L 416 170 L 408 162 L 408 122 Z" fill="#0c1d2e" stroke="#38bdf8" stroke-width="1.5"/>
+    <g transform="translate(426,128) scale(1)"><path d="M4 18 L14 6 L24 18 L18 18 L14 13 L10 18 Z" fill="#38bdf8" fill-opacity="0.3" stroke="#38bdf8" stroke-width="1.8" stroke-linejoin="round"/>
+             <path d="M7 23 L14 16 L21 23" fill="none" stroke="#bae6fd" stroke-width="2" stroke-linecap="round"/></g>
+    <text x="466" y="140" fill="#38bdf8" font-size="18" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">行军与机动（5 / 10）</text>
+    <text x="466" y="160" fill="#a8c3dd" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">提升单纯行军跨格距离、军团行动点、MCV 机动与基地增援投送效率。</text>
+
+    <!-- 左右轨道列头（精准对齐下方两列卡片） -->
+    <rect x="476" y="126" width="0" height="0"/>
+    <rect x="920" y="128" width="234" height="30" rx="5" fill="#081523" stroke="#244a6e"/>
+    <text x="1037" y="148" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">左轨 · 军团行军与 AP 突击线</text>
+    <rect x="1188" y="128" width="678" height="30" rx="5" fill="#081523" stroke="#244a6e"/>
+    <text x="1527" y="148" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">右轨 · MCV 展开、舟桥与撤退保障线</text>
+
+    <line x1="815" y1="328" x2="815" y2="354" stroke="#4ade80" stroke-width="3.2" />
+                 <polygon points="809,347 821,347 815,354" fill="#4ade80"/><line x1="1527" y1="328" x2="1527" y2="354" stroke="#4ade80" stroke-width="3.2" />
+                 <polygon points="1521,347 1533,347 1527,354" fill="#4ade80"/><line x1="815" y1="494" x2="815" y2="520" stroke="#4ade80" stroke-width="3.2" />
+                 <polygon points="809,513 821,513 815,520" fill="#4ade80"/><line x1="1527" y1="494" x2="1527" y2="520" stroke="#fde047" stroke-width="3.2" />
+                 <polygon points="1521,513 1533,513 1527,520" fill="#fde047"/><line x1="815" y1="660" x2="815" y2="686" stroke="#fde047" stroke-width="3.2" />
+                 <polygon points="809,679 821,679 815,686" fill="#fde047"/><line x1="1527" y1="660" x2="1527" y2="686" stroke="#334155" stroke-width="2" stroke-dasharray="4 3"/>
+                 <polygon points="1521,679 1533,679 1527,686" fill="#334155"/><line x1="815" y1="826" x2="815" y2="852" stroke="#334155" stroke-width="2" stroke-dasharray="4 3"/>
+                 <polygon points="809,845 821,845 815,852" fill="#334155"/><line x1="1527" y1="826" x2="1527" y2="852" stroke="#334155" stroke-width="2" stroke-dasharray="4 3"/>
+                 <polygon points="1521,845 1533,845 1527,852" fill="#334155"/>
+    
+      <path d="M 416 214 L 456 214 L 462 220 L 462 296 L 456 302 L 416 302 L 410 296 L 410 220 Z" fill="#0c1b2c" stroke="#38bdf8" stroke-opacity="0.7" stroke-width="1.3"/>
+      <text x="436" y="254" text-anchor="middle" fill="#38bdf8" font-size="16" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">T1</text>
+      <text x="436" y="276" text-anchor="middle" fill="#6d8ba8" font-size="10.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">第1阶</text>
+      <g id="board-wz-mob_fuel_1">
+        <path d="M 484 188 L 1146 188 L 1154 196 L 1154 320 L 1146 328 L 484 328 L 476 320 L 476 196 Z" fill="#0c2019" stroke="#4ade80" stroke-width="1.8"/>
+        <rect x="477" y="202" width="4" height="112" fill="#4ade80"/>
+        <!-- 标题行 -->
+        <text x="494" y="220" fill="#ffffff" font-size="17.5" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">高辛烷野战燃油</text>
+        <rect x="494" y="230" width="118" height="22" rx="4" fill="#0b2236" stroke="#38bdf8" stroke-opacity="0.75" stroke-width="1"/>
+        <text x="553" y="245" text-anchor="middle" fill="#7dd3fc" font-size="11" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">● 数值 · 军需券</text>
+        <rect x="622" y="230" width="176" height="22" rx="4" fill="#08131f" stroke="#1f3a54"/>
+        <text x="632" y="245" fill="#93c5fd" font-size="11.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">应急整补费用 -12%</text>
+        <!-- 说明 -->
+        <text x="494" y="276" fill="#d1e3f5" font-size="13" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">军团应急手动整补费用 -12%。</text>
+        <!-- 前置状态 -->
+        <text x="494" y="308" fill="#86efac" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前置：无（初始解锁）</text>
+        <path d="M 972 236 L 1132 236 L 1138 242 L 1138 276 L 1132 282 L 972 282 L 966 276 L 966 242 Z" fill="#123825" stroke="#4ade80" stroke-width="1.4"/>
+                  <text x="1052" y="264" text-anchor="middle" fill="#86efac" font-size="14" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">✓ 已永久激活</text>
+      </g>
+      <g id="board-wz-mob_mcv_wheels">
+        <path d="M 1196 188 L 1858 188 L 1866 196 L 1866 320 L 1858 328 L 1196 328 L 1188 320 L 1188 196 Z" fill="#0c2019" stroke="#4ade80" stroke-width="1.8"/>
+        <rect x="1189" y="202" width="4" height="112" fill="#4ade80"/>
+        <!-- 标题行 -->
+        <text x="1206" y="220" fill="#ffffff" font-size="17.5" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">重载装甲轮毂</text>
+        <rect x="1206" y="230" width="118" height="22" rx="4" fill="#0b2236" stroke="#38bdf8" stroke-opacity="0.75" stroke-width="1"/>
+        <text x="1265" y="245" text-anchor="middle" fill="#7dd3fc" font-size="11" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">● 数值 · 军需券</text>
+        <rect x="1334" y="230" width="176" height="22" rx="4" fill="#08131f" stroke="#1f3a54"/>
+        <text x="1344" y="245" fill="#93c5fd" font-size="11.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">MCV 造价 -15%</text>
+        <!-- 说明 -->
+        <text x="1206" y="276" fill="#d1e3f5" font-size="13" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">生产新机动基地车（MCV）战区军费造价 -15%。</text>
+        <!-- 前置状态 -->
+        <text x="1206" y="308" fill="#86efac" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前置：无（初始解锁）</text>
+        <path d="M 1684 236 L 1844 236 L 1850 242 L 1850 276 L 1844 282 L 1684 282 L 1678 276 L 1678 242 Z" fill="#123825" stroke="#4ade80" stroke-width="1.4"/>
+                  <text x="1764" y="264" text-anchor="middle" fill="#86efac" font-size="14" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">✓ 已永久激活</text>
+      </g>
+      <path d="M 416 380 L 456 380 L 462 386 L 462 462 L 456 468 L 416 468 L 410 462 L 410 386 Z" fill="#0c1b2c" stroke="#38bdf8" stroke-opacity="0.7" stroke-width="1.3"/>
+      <text x="436" y="420" text-anchor="middle" fill="#38bdf8" font-size="16" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">T2</text>
+      <text x="436" y="442" text-anchor="middle" fill="#6d8ba8" font-size="10.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">第2阶</text>
+      <g id="board-wz-mob_march_3">
+        <path d="M 484 354 L 1146 354 L 1154 362 L 1154 486 L 1146 494 L 484 494 L 476 486 L 476 362 Z" fill="#0c2019" stroke="#4ade80" stroke-width="1.8"/>
+        <rect x="477" y="368" width="4" height="112" fill="#4ade80"/>
+        <!-- 标题行 -->
+        <text x="494" y="386" fill="#ffffff" font-size="17.5" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">强行军纵队</text>
+        <rect x="494" y="396" width="118" height="22" rx="4" fill="#2b200c" stroke="#fbbf24" stroke-opacity="0.75" stroke-width="1"/>
+        <text x="553" y="411" text-anchor="middle" fill="#fde047" font-size="11" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">◆ 性质 · 战略点</text>
+        <rect x="622" y="396" width="176" height="22" rx="4" fill="#08131f" stroke="#1f3a54"/>
+        <text x="632" y="411" fill="#93c5fd" font-size="11.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">安全行军 2→3 格</text>
+        <!-- 说明 -->
+        <text x="494" y="442" fill="#d1e3f5" font-size="13" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">【性质】军团与 MCV 单纯安全行军跨格上限 +1（2→3 格）。</text>
+        <!-- 前置状态 -->
+        <text x="494" y="474" fill="#86efac" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前置：✓ 高辛烷野战燃油</text>
+        <path d="M 972 402 L 1132 402 L 1138 408 L 1138 442 L 1132 448 L 972 448 L 966 442 L 966 408 Z" fill="#123825" stroke="#4ade80" stroke-width="1.4"/>
+                  <text x="1052" y="430" text-anchor="middle" fill="#86efac" font-size="14" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">✓ 已永久激活</text>
+      </g>
+      <g id="board-wz-mob_mcv_march">
+        <path d="M 1196 354 L 1858 354 L 1866 362 L 1866 486 L 1858 494 L 1196 494 L 1188 486 L 1188 362 Z" fill="#0c2019" stroke="#4ade80" stroke-width="1.8"/>
+        <rect x="1189" y="368" width="4" height="112" fill="#4ade80"/>
+        <!-- 标题行 -->
+        <text x="1206" y="386" fill="#ffffff" font-size="17.5" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">液压快展底盘</text>
+        <rect x="1206" y="396" width="118" height="22" rx="4" fill="#2b200c" stroke="#fbbf24" stroke-opacity="0.75" stroke-width="1"/>
+        <text x="1265" y="411" text-anchor="middle" fill="#fde047" font-size="11" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">◆ 性质 · 战略点</text>
+        <rect x="1334" y="396" width="176" height="22" rx="4" fill="#08131f" stroke="#1f3a54"/>
+        <text x="1344" y="411" fill="#93c5fd" font-size="11.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">MCV+1格且免费展开</text>
+        <!-- 说明 -->
+        <text x="1206" y="442" fill="#d1e3f5" font-size="13" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">【性质】未展开 MCV 行军额外 +1，展开基地不消耗 AP。</text>
+        <!-- 前置状态 -->
+        <text x="1206" y="474" fill="#86efac" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前置：✓ 重载装甲轮毂</text>
+        <path d="M 1684 402 L 1844 402 L 1850 408 L 1850 442 L 1844 448 L 1684 448 L 1678 442 L 1678 408 Z" fill="#123825" stroke="#4ade80" stroke-width="1.4"/>
+                  <text x="1764" y="430" text-anchor="middle" fill="#86efac" font-size="14" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">✓ 已永久激活</text>
+      </g>
+      <path d="M 416 546 L 456 546 L 462 552 L 462 628 L 456 634 L 416 634 L 410 628 L 410 552 Z" fill="#0c1b2c" stroke="#38bdf8" stroke-opacity="0.7" stroke-width="1.3"/>
+      <text x="436" y="586" text-anchor="middle" fill="#38bdf8" font-size="16" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">T3</text>
+      <text x="436" y="608" text-anchor="middle" fill="#6d8ba8" font-size="10.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">第3阶</text>
+      <g id="board-wz-mob_convoy_1">
+        <path d="M 484 520 L 1146 520 L 1154 528 L 1154 652 L 1146 660 L 484 660 L 476 652 L 476 528 Z" fill="#0c2019" stroke="#4ade80" stroke-width="1.8"/>
+        <rect x="477" y="534" width="4" height="112" fill="#4ade80"/>
+        <!-- 标题行 -->
+        <text x="494" y="552" fill="#ffffff" font-size="17.5" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">快反增援车队</text>
+        <rect x="494" y="562" width="118" height="22" rx="4" fill="#0b2236" stroke="#38bdf8" stroke-opacity="0.75" stroke-width="1"/>
+        <text x="553" y="577" text-anchor="middle" fill="#7dd3fc" font-size="11" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">● 数值 · 军需券</text>
+        <rect x="622" y="562" width="176" height="22" rx="4" fill="#08131f" stroke="#1f3a54"/>
+        <text x="632" y="577" fill="#93c5fd" font-size="11.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">增援纵队行军 +1 格</text>
+        <!-- 说明 -->
+        <text x="494" y="608" fill="#d1e3f5" font-size="13" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">基地招募出厂的增援纵队行军跨格额外 +1 格。</text>
+        <!-- 前置状态 -->
+        <text x="494" y="640" fill="#86efac" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前置：✓ 强行军纵队</text>
+        <path d="M 972 568 L 1132 568 L 1138 574 L 1138 608 L 1132 614 L 972 614 L 966 608 L 966 574 Z" fill="#123825" stroke="#4ade80" stroke-width="1.4"/>
+                  <text x="1052" y="596" text-anchor="middle" fill="#86efac" font-size="14" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">✓ 已永久激活</text>
+      </g>
+      <g id="board-wz-mob_evac_safe">
+        <path d="M 1196 520 L 1858 520 L 1866 528 L 1866 652 L 1858 660 L 1196 660 L 1188 652 L 1188 528 Z" fill="#101d2e" stroke="#38bdf8" stroke-width="1.8"/>
+        <rect x="1189" y="534" width="4" height="112" fill="#38bdf8"/>
+        <!-- 标题行 -->
+        <text x="1206" y="552" fill="#ffffff" font-size="17.5" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">殿后烟幕掩护</text>
+        <rect x="1206" y="562" width="118" height="22" rx="4" fill="#0b2236" stroke="#38bdf8" stroke-opacity="0.75" stroke-width="1"/>
+        <text x="1265" y="577" text-anchor="middle" fill="#7dd3fc" font-size="11" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">● 数值 · 军需券</text>
+        <rect x="1334" y="562" width="176" height="22" rx="4" fill="#08131f" stroke="#1f3a54"/>
+        <text x="1344" y="577" fill="#93c5fd" font-size="11.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">撤退损耗 10%→5%</text>
+        <!-- 说明 -->
+        <text x="1206" y="608" fill="#d1e3f5" font-size="13" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">战术撤退殿后耐久损耗减半（10% → 5%）。</text>
+        <!-- 前置状态 -->
+        <text x="1206" y="640" fill="#86efac" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前置：✓ 液压快展底盘</text>
+        <path d="M 1684 568 L 1844 568 L 1850 574 L 1850 608 L 1844 614 L 1684 614 L 1678 608 L 1678 574 Z" fill="url(#btnCyan)" stroke="#7dd3fc" stroke-width="1.6"/>
+                  <g transform="translate(1692,581) scale(1)">
+    <polygon points="10,1 18,5.5 18,14.5 10,19 2,14.5 2,5.5" fill="#143829" stroke="#4ade80" stroke-width="1.6"/>
+    <circle cx="10" cy="10" r="5.5" fill="none" stroke="#86efac" stroke-width="1.1" stroke-dasharray="2.5 1.5"/>
+    <text x="10" y="13.8" text-anchor="middle" fill="#bbf7d0" font-size="10.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">$</text>
+  </g>
+                  <text x="1720" y="589" fill="#ffffff" font-size="11.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">立即研究</text>
+                  <text x="1720" y="606" fill="#e0f2fe" font-size="13.5" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">280 军需券</text>
+      </g>
+      <path d="M 416 712 L 456 712 L 462 718 L 462 794 L 456 800 L 416 800 L 410 794 L 410 718 Z" fill="#0c1b2c" stroke="#38bdf8" stroke-opacity="0.7" stroke-width="1.3"/>
+      <text x="436" y="752" text-anchor="middle" fill="#38bdf8" font-size="16" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">T4</text>
+      <text x="436" y="774" text-anchor="middle" fill="#6d8ba8" font-size="10.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">第4阶</text>
+      <g id="board-wz-mob_forced_ap">
+        <path d="M 484 686 L 1146 686 L 1154 694 L 1154 818 L 1146 826 L 484 826 L 476 818 L 476 694 Z" fill="#101d2e" stroke="#fbbf24" stroke-width="1.8"/>
+        <rect x="477" y="700" width="4" height="112" fill="#fbbf24"/>
+        <!-- 标题行 -->
+        <text x="494" y="718" fill="#ffffff" font-size="17.5" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">摩托化连续突击</text>
+        <rect x="494" y="728" width="118" height="22" rx="4" fill="#2b200c" stroke="#fbbf24" stroke-opacity="0.75" stroke-width="1"/>
+        <text x="553" y="743" text-anchor="middle" fill="#fde047" font-size="11" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">◆ 性质 · 战略点</text>
+        <rect x="622" y="728" width="176" height="22" rx="4" fill="#08131f" stroke="#1f3a54"/>
+        <text x="632" y="743" fill="#93c5fd" font-size="11.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">主力军团 AP 2→3</text>
+        <!-- 说明 -->
+        <text x="494" y="774" fill="#d1e3f5" font-size="13" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">【性质】所有主力军团每回合最大行动点 AP +1（2 → 3 AP）。</text>
+        <!-- 前置状态 -->
+        <text x="494" y="806" fill="#86efac" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前置：✓ 快反增援车队</text>
+        <path d="M 972 734 L 1132 734 L 1138 740 L 1138 774 L 1132 780 L 972 780 L 966 774 L 966 740 Z" fill="url(#btnGold)" stroke="#fef08a" stroke-width="1.6"/>
+                  <g transform="translate(980,747) scale(1)">
+    <polygon points="10,1 18.5,6 18.5,14 10,19 1.5,14 1.5,6" fill="#2c220c" stroke="#fbbf24" stroke-width="1.6"/>
+    <polygon points="10,4 15.5,7.2 15.5,12.8 10,16 4.5,12.8 4.5,7.2" fill="#f59e0b" fill-opacity="0.35" stroke="#fde68a" stroke-width="1"/>
+    <polygon points="10,6.5 13,10 10,13.5 7,10" fill="#fef08a"/>
+  </g>
+                  <text x="1008" y="755" fill="#ffffff" font-size="11.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">立即研究</text>
+                  <text x="1008" y="772" fill="#fef08a" font-size="13.5" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">35 战略点</text>
+      </g>
+      <g id="board-wz-mob_bridge_eng">
+        <path d="M 1196 686 L 1858 686 L 1866 694 L 1866 818 L 1858 826 L 1196 826 L 1188 818 L 1188 694 Z" fill="#08101a" stroke="#293b4f" stroke-width="1.2"/>
+        <rect x="1189" y="700" width="4" height="112" fill="#293b4f"/>
+        <!-- 标题行 -->
+        <text x="1206" y="718" fill="#94a3b8" font-size="17.5" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">舟桥工兵连</text>
+        <rect x="1206" y="728" width="118" height="22" rx="4" fill="#2b200c" stroke="#fbbf24" stroke-opacity="0.75" stroke-width="1"/>
+        <text x="1265" y="743" text-anchor="middle" fill="#fde047" font-size="11" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">◆ 性质 · 战略点</text>
+        <rect x="1334" y="728" width="176" height="22" rx="4" fill="#08131f" stroke="#1f3a54"/>
+        <text x="1344" y="743" fill="#64748b" font-size="11.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">修桥 -40% 且免 AP</text>
+        <!-- 说明 -->
+        <text x="1206" y="774" fill="#64748b" font-size="13" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">【性质】抢修断桥费用 -40%，且修桥不消耗行动点 AP。</text>
+        <!-- 前置状态 -->
+        <text x="1206" y="806" fill="#64748b" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前置：未解锁 · 殿后烟幕掩护</text>
+        <path d="M 1684 734 L 1844 734 L 1850 740 L 1850 774 L 1844 780 L 1684 780 L 1678 774 L 1678 740 Z" fill="#0e1724" stroke="#2c3e52" stroke-width="1.1"/>
+                  <g transform="translate(1692,747) scale(0.9)">
+    <polygon points="10,1 18.5,6 18.5,14 10,19 1.5,14 1.5,6" fill="#2c220c" stroke="#fbbf24" stroke-width="1.6"/>
+    <polygon points="10,4 15.5,7.2 15.5,12.8 10,16 4.5,12.8 4.5,7.2" fill="#f59e0b" fill-opacity="0.35" stroke="#fde68a" stroke-width="1"/>
+    <polygon points="10,6.5 13,10 10,13.5 7,10" fill="#fef08a"/>
+  </g>
+                  <g transform="translate(1716,743) scale(0.8125)">
+    <path d="M4.5 7 V5 A3.5 3.5 0 0 1 11.5 5 V7" fill="none" stroke="#64748b" stroke-width="1.7" stroke-linecap="round"/>
+    <rect x="2.5" y="7" width="11" height="7.5" rx="1.8" fill="#0d1724" stroke="#64748b" stroke-width="1.5"/>
+    <circle cx="8" cy="10.7" r="1.2" fill="#64748b"/>
+  </g>
+                  <text x="1734" y="755" fill="#64748b" font-size="11" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前置未满足</text>
+                  <text x="1718" y="772" fill="#64748b" font-size="12.5" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">30 战略点</text>
+      </g>
+      <path d="M 416 878 L 456 878 L 462 884 L 462 960 L 456 966 L 416 966 L 410 960 L 410 884 Z" fill="#0c1b2c" stroke="#38bdf8" stroke-opacity="0.7" stroke-width="1.3"/>
+      <text x="436" y="918" text-anchor="middle" fill="#38bdf8" font-size="16" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">T5</text>
+      <text x="436" y="940" text-anchor="middle" fill="#6d8ba8" font-size="10.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">第5阶</text>
+      <g id="board-wz-mob_march_4">
+        <path d="M 484 852 L 1146 852 L 1154 860 L 1154 984 L 1146 992 L 484 992 L 476 984 L 476 860 Z" fill="#08101a" stroke="#293b4f" stroke-width="1.2"/>
+        <rect x="477" y="866" width="4" height="112" fill="#293b4f"/>
+        <!-- 标题行 -->
+        <text x="494" y="884" fill="#94a3b8" font-size="17.5" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">闪电战公路直达</text>
+        <rect x="494" y="894" width="118" height="22" rx="4" fill="#2b200c" stroke="#fbbf24" stroke-opacity="0.75" stroke-width="1"/>
+        <text x="553" y="909" text-anchor="middle" fill="#fde047" font-size="11" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">◆ 性质 · 战略点</text>
+        <rect x="622" y="894" width="176" height="22" rx="4" fill="#08131f" stroke="#1f3a54"/>
+        <text x="632" y="909" fill="#64748b" font-size="11.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">安全行军 3→4 格</text>
+        <!-- 说明 -->
+        <text x="494" y="940" fill="#64748b" font-size="13" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">【性质】单纯安全行军跨格上限再 +1（3→4 格，增援可达 5 格）。</text>
+        <!-- 前置状态 -->
+        <text x="494" y="972" fill="#64748b" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前置：未解锁 · 摩托化连续突击</text>
+        <path d="M 972 900 L 1132 900 L 1138 906 L 1138 940 L 1132 946 L 972 946 L 966 940 L 966 906 Z" fill="#0e1724" stroke="#2c3e52" stroke-width="1.1"/>
+                  <g transform="translate(980,913) scale(0.9)">
+    <polygon points="10,1 18.5,6 18.5,14 10,19 1.5,14 1.5,6" fill="#2c220c" stroke="#fbbf24" stroke-width="1.6"/>
+    <polygon points="10,4 15.5,7.2 15.5,12.8 10,16 4.5,12.8 4.5,7.2" fill="#f59e0b" fill-opacity="0.35" stroke="#fde68a" stroke-width="1"/>
+    <polygon points="10,6.5 13,10 10,13.5 7,10" fill="#fef08a"/>
+  </g>
+                  <g transform="translate(1004,909) scale(0.8125)">
+    <path d="M4.5 7 V5 A3.5 3.5 0 0 1 11.5 5 V7" fill="none" stroke="#64748b" stroke-width="1.7" stroke-linecap="round"/>
+    <rect x="2.5" y="7" width="11" height="7.5" rx="1.8" fill="#0d1724" stroke="#64748b" stroke-width="1.5"/>
+    <circle cx="8" cy="10.7" r="1.2" fill="#64748b"/>
+  </g>
+                  <text x="1022" y="921" fill="#64748b" font-size="11" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前置未满足</text>
+                  <text x="1006" y="938" fill="#64748b" font-size="12.5" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">48 战略点</text>
+      </g>
+      <g id="board-wz-mob_rally_speed">
+        <path d="M 1196 852 L 1858 852 L 1866 860 L 1866 984 L 1858 992 L 1196 992 L 1188 984 L 1188 860 Z" fill="#08101a" stroke="#293b4f" stroke-width="1.2"/>
+        <rect x="1189" y="866" width="4" height="112" fill="#293b4f"/>
+        <!-- 标题行 -->
+        <text x="1206" y="884" fill="#94a3b8" font-size="17.5" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前线接驳调度</text>
+        <rect x="1206" y="894" width="118" height="22" rx="4" fill="#0b2236" stroke="#38bdf8" stroke-opacity="0.75" stroke-width="1"/>
+        <text x="1265" y="909" text-anchor="middle" fill="#7dd3fc" font-size="11" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">● 数值 · 军需券</text>
+        <rect x="1334" y="894" width="176" height="22" rx="4" fill="#08131f" stroke="#1f3a54"/>
+        <text x="1344" y="909" fill="#64748b" font-size="11.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">新出厂增援 AP +1</text>
+        <!-- 说明 -->
+        <text x="1206" y="940" fill="#64748b" font-size="13" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">基地新出厂增援纵队初始 AP +1，当回合高速直奔前线。</text>
+        <!-- 前置状态 -->
+        <text x="1206" y="972" fill="#64748b" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前置：未解锁 · 舟桥工兵连</text>
+        <path d="M 1684 900 L 1844 900 L 1850 906 L 1850 940 L 1844 946 L 1684 946 L 1678 940 L 1678 906 Z" fill="#0e1724" stroke="#2c3e52" stroke-width="1.1"/>
+                  <g transform="translate(1692,913) scale(0.9)">
+    <polygon points="10,1 18,5.5 18,14.5 10,19 2,14.5 2,5.5" fill="#143829" stroke="#4ade80" stroke-width="1.6"/>
+    <circle cx="10" cy="10" r="5.5" fill="none" stroke="#86efac" stroke-width="1.1" stroke-dasharray="2.5 1.5"/>
+    <text x="10" y="13.8" text-anchor="middle" fill="#bbf7d0" font-size="10.5" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">$</text>
+  </g>
+                  <g transform="translate(1716,909) scale(0.8125)">
+    <path d="M4.5 7 V5 A3.5 3.5 0 0 1 11.5 5 V7" fill="none" stroke="#64748b" stroke-width="1.7" stroke-linecap="round"/>
+    <rect x="2.5" y="7" width="11" height="7.5" rx="1.8" fill="#0d1724" stroke="#64748b" stroke-width="1.5"/>
+    <circle cx="8" cy="10.7" r="1.2" fill="#64748b"/>
+  </g>
+                  <text x="1734" y="921" fill="#64748b" font-size="11" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前置未满足</text>
+                  <text x="1718" y="938" fill="#64748b" font-size="12.5" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">400 军需券</text>
+      </g>
+  </g>
+</svg>

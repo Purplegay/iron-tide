@@ -8,13 +8,31 @@ static func targets(ai) -> Array:
 	if world is Battle and world.ai_prerequisite_scan and world.ai_scan_contacts.has(owner):
 		return world.ai_scan_contacts[owner]
 	var result := []
-	for actors: Array in [world.units, world.buildings]:
-		for actor in actors:
-			if is_instance_valid(actor) and actor is Building and (actor as Building).is_wall_type: continue
-			if not world.actor_alive(actor) or not BattleRequest.is_house(actor.side) or BattleRequest.friendly(actor.side,owner):
-				continue
-			if world.actor_visible_to(owner, actor):
-				result.append(actor)
+	var teams: Dictionary = BattleRequest.house_teams
+	if world is Battle and not teams.is_empty():
+		var hostile_sides: Array[String] = []
+		for side_name: String in teams:
+			if not BattleRequest.friendly(side_name, owner):
+				hostile_sides.append(side_name)
+		for side_name: String in hostile_sides:
+			for u in world._units_for_side(side_name):
+				if not is_instance_valid(u) or u._dead or u.hp <= 0.0 or u.is_queued_for_deletion() or u.side != side_name: continue
+				if world.actor_visible_to(owner, u):
+					result.append(u)
+		for side_name: String in hostile_sides:
+			for b in world._buildings_for_side(side_name):
+				if not is_instance_valid(b) or b.is_wall_type or b._dead or b.hp <= 0.0 or b.is_queued_for_deletion() or b.side != side_name: continue
+				if world.actor_visible_to(owner, b):
+					result.append(b)
+	else:
+		for u in world.units:
+			if not is_instance_valid(u) or u._dead or u.hp <= 0.0 or u.is_queued_for_deletion() or not BattleRequest.is_house(u.side) or BattleRequest.friendly(u.side, owner): continue
+			if world.actor_visible_to(owner, u):
+				result.append(u)
+		for b in world.buildings:
+			if not is_instance_valid(b) or b.is_wall_type or b._dead or b.hp <= 0.0 or b.is_queued_for_deletion() or not BattleRequest.is_house(b.side) or BattleRequest.friendly(b.side, owner): continue
+			if world.actor_visible_to(owner, b):
+				result.append(b)
 	if world is Battle and world.ai_prerequisite_scan:
 		world.ai_scan_contacts[owner] = result
 	return result
@@ -30,17 +48,24 @@ static func visible_contacts(ai, supplied, batch: Dictionary) -> Array:
 
 static func count(ai, id: String) -> int:
 	var n := 0
-	for u in ai.battle.units:
-		if ai.battle.actor_alive(u) and u.side == ai.house_id and u.unit_id == id: n += 1
-	for b in ai.battle.buildings:
-		if ai.battle.actor_alive(b) and b.side == ai.house_id: n += b.production.count(id)
+	var world = ai.battle
+	var owner: String = ai.house_id
+	var side_units: Array = world._units_for_side(owner) if world is Battle else world.units
+	for u in side_units:
+		if is_instance_valid(u) and not u._dead and u.hp > 0.0 and not u.is_queued_for_deletion() and u.side == owner and u.unit_id == id: n += 1
+	var side_bldgs: Array = world._buildings_for_side(owner) if world is Battle else world.buildings
+	for b in side_bldgs:
+		if is_instance_valid(b) and not b.production.is_empty() and not b._dead and b.hp > 0.0 and not b.is_queued_for_deletion() and b.side == owner: n += b.production.count(id)
 	return n
 
 static func enqueue(ai, id: String) -> bool:
-	var budget: float = ai.funds - Tactics.committed(ai.battle,ai.house_id)
+	var world = ai.battle
+	var owner: String = ai.house_id
+	var budget: float = ai.funds - Tactics.committed(world, owner)
 	if not GameData.ai_product_allowed(id) or budget < float(GameData.get_unit(id).get("cost", INF)): return false
-	for b in ai.battle.buildings:
-		if ai.battle.actor_alive(b) and b.side == ai.house_id and b.is_operational() and b.production.is_empty() and b.can_queue(id): return b.enqueue(id)
+	var side_bldgs: Array = world._buildings_for_side(owner) if world is Battle else world.buildings
+	for b in side_bldgs:
+		if is_instance_valid(b) and not b._dead and b.hp > 0.0 and not b.is_queued_for_deletion() and b.side == owner and b.production.is_empty() and b.is_operational() and b.can_queue(id): return b.enqueue(id)
 	return false
 
 # The navigable region at the port, measured in map cells. Cached only until
@@ -69,11 +94,13 @@ static func limited_navy_turn(ai, yard, basin: Dictionary, opponents: Array, pri
 	var world = ai.battle
 	var nav = world.path_service
 	var fleet := 0
-	for ship in world.units:
-		if world.actor_alive(ship) and ship.side == ai.house_id and ship.is_naval and nav.zone_at(ship.position,true) == basin.zone:
+	var side_units: Array = world._units_for_side(ai.house_id) if world is Battle else world.units
+	for ship in side_units:
+		if is_instance_valid(ship) and ship.is_naval and not ship._dead and ship.hp > 0.0 and not ship.is_queued_for_deletion() and ship.side == ai.house_id and nav.zone_at(ship.position,true) == basin.zone:
 			fleet += 1
-	for line in world.buildings:
-		if not world.actor_alive(line) or line.side != ai.house_id or line.building_id != yard.building_id or line.production.is_empty(): continue
+	var side_bldgs: Array = world._buildings_for_side(ai.house_id) if world is Battle else world.buildings
+	for line in side_bldgs:
+		if not is_instance_valid(line) or line.production.is_empty() or line.building_id != yard.building_id or line._dead or line.hp <= 0.0 or line.is_queued_for_deletion() or line.side != ai.house_id: continue
 		if naval_basin(line).zone == basin.zone: fleet += line.production.size()
 	var enemies := 0
 	for target in opponents:
@@ -91,8 +118,9 @@ static func limited_navy_turn(ai, yard, basin: Dictionary, opponents: Array, pri
 static func train_navy(ai, reserve:float, priority := false, contacts: Dictionary = {}) -> void:
 	var world=ai.battle
 	var yard_id:String=world.roster_id("GAYARD",ai.house_id)
-	for yard in world.buildings:
-		if not world.actor_alive(yard) or yard.side != ai.house_id or yard.building_id != yard_id or not yard.is_operational(): continue
+	var side_bldgs: Array = world._buildings_for_side(ai.house_id) if world is Battle else world.buildings
+	for yard in side_bldgs:
+		if not is_instance_valid(yard) or yard.building_id != yard_id or yard._dead or yard.hp <= 0.0 or yard.is_queued_for_deletion() or yard.side != ai.house_id or not yard.is_operational(): continue
 		if yard.production.size() >= mini(2, yard.queue_capacity()) or yard.production_paused() or yard.exit_blocked: continue
 		var budget: float = ai.funds - Tactics.committed(world,ai.house_id) - reserve
 		if budget <= 0.0: return
@@ -134,8 +162,10 @@ static func train_navy(ai, reserve:float, priority := false, contacts: Dictionar
 # Fill one nearby defense post per decision, leaving the rest of the field army available.
 static func staff_soviet_defense(ai) -> void:
 	var world = ai.battle
-	for building in world.buildings:
-		if not world.actor_alive(building) or building.side != ai.house_id or building.under_construction: continue
+	var side_bldgs: Array = world._buildings_for_side(ai.house_id) if world is Battle else world.buildings
+	var side_units: Array = world._units_for_side(ai.house_id) if world is Battle else world.units
+	for building in side_bldgs:
+		if not is_instance_valid(building) or building.is_queued_for_deletion() or building.hp <= 0.0 or building._dead or building.side != ai.house_id or building.under_construction: continue
 		var coil: bool = building.data.has("charged_weapon")
 		if not coil and not building.data.has("garrison_slots"): continue
 		var action := "tesla_charge" if coil else "allied_garrison"
@@ -143,8 +173,8 @@ static func staff_soviet_defense(ai) -> void:
 		var assigned: int = building.special.get("occupants", []).size()
 		var nearest = null
 		var distance := 650.0
-		for u in world.units:
-			if not world.actor_alive(u) or u.side != ai.house_id or u.embarked_in != null: continue
+		for u in side_units:
+			if not is_instance_valid(u) or u.is_queued_for_deletion() or u.hp <= 0.0 or u._dead or u.side != ai.house_id or u.embarked_in != null: continue
 			if u.special.get("action") == action and u.special.get("target") == building:
 				assigned += 1
 				continue
@@ -165,7 +195,9 @@ static func staff_yuri_power(ai) -> void:
 	var world = ai.battle
 	var Power = preload("res://scripts/world/skirmish_power.gd")
 	if not world.side_power_low(ai.house_id) and Power.margin(ai) >= 100.0: return
-	for building in world.buildings:
+	var side_bldgs: Array = world._buildings_for_side(ai.house_id) if world is Battle else world.buildings
+	var side_units: Array = world._units_for_side(ai.house_id) if world is Battle else world.units
+	for building in side_bldgs:
 		if not world.actor_alive(building) or building.side != ai.house_id or building.under_construction: continue
 		if not building.data.has("extra_power") or not building.is_operational(): continue
 		var slots: int = int(building.data.get("garrison_slots", 0))
@@ -173,7 +205,7 @@ static func staff_yuri_power(ai) -> void:
 		if assigned >= slots: continue
 		var nearest = null
 		var distance := 750.0
-		for u in world.units:
+		for u in side_units:
 			if not world.actor_alive(u) or u.side != ai.house_id or u.embarked_in != null: continue
 			if u.special.get("action") == "allied_garrison" and u.special.get("target") == building:
 				assigned += 1
@@ -194,7 +226,12 @@ static func staff_yuri_power(ai) -> void:
 static func next_building(ai, owned: Array) -> String:
 	if ai.difficulty == 0: return ""
 	var wanted := []
-	if ai.enemy_base == "allied" and ai.battle.units.any(func(u): return ai.battle.actor_alive(u) and u.side == ai.house_id and not u.is_air and not AlliedAbilities.infantry(u) and u.hp < u.max_hp * 0.6): wanted.append("GADEPT")
+	if ai.enemy_base == "allied":
+		var side_units: Array = ai.battle._units_for_side(ai.house_id) if ai.battle is Battle else ai.battle.units
+		for u in side_units:
+			if is_instance_valid(u) and not u.is_queued_for_deletion() and u.hp > 0.0 and not u._dead and u.side == ai.house_id and not u.is_air and not AlliedAbilities.infantry(u) and u.hp < u.max_hp * 0.6:
+				wanted.append("GADEPT")
+				break
 	if ai.enemy_base == "allied" and ai.difficulty >= 2: wanted.append_array(["GAWEAT", "GACSPH"])
 	for id in wanted:
 		if not owned.has(id) and GameData.ra2_prereq_ok(id, owned, ai.battle.allied_state, ai.house_id) and ai.funds - Tactics.committed(ai.battle,ai.house_id) >= float(GameData.get_building(id).get("cost", INF)): return id
@@ -207,8 +244,9 @@ static func build_spot(ai, id: String) -> Vector2:
 	var data: Dictionary = GameData.get_building(id)
 	var coastal: bool = data.get("water_bound", false)
 	var front: Vector2 = ai.objective() if coastal else Vector2.ZERO
-	for anchor in ai.battle.buildings:
-		if not ai.battle.actor_alive(anchor) or anchor.side != ai.house_id or anchor.under_construction: continue
+	var side_bldgs: Array = ai.battle._buildings_for_side(ai.house_id) if ai.battle is Battle else ai.battle.buildings
+	for anchor in side_bldgs:
+		if not is_instance_valid(anchor) or anchor.is_queued_for_deletion() or anchor.hp <= 0.0 or anchor._dead or anchor.side != ai.house_id or anchor.under_construction: continue
 		for distance in [150.0, 220.0, 300.0, 380.0]:
 			for direction in 16:
 				var point: Vector2 = ai.battle.snap_build_pos(anchor.position + Vector2.RIGHT.rotated(TAU * direction / 16.0) * distance)
@@ -252,8 +290,9 @@ static func naval_orders(ai, ship, visible: Array) -> void:
 	if ship.fire_stance == "none" or naval_counterfire(ai, ship): return
 	if ship.unit_id=="DLPH":
 		visible=visible.duplicate()
-		for host in ai.battle.units:
-			if ai.battle.actor_alive(host) and host.side==ship.side and AlliedAbilities.alive(host.special.get("squid")):
+		var ship_side_units: Array = ai.battle._units_for_side(ship.side) if ai.battle is Battle else ai.battle.units
+		for host in ship_side_units:
+			if is_instance_valid(host) and not host.is_queued_for_deletion() and host.hp > 0.0 and not host._dead and host.side==ship.side and AlliedAbilities.alive(host.special.get("squid")):
 				visible.append(host.special.squid)
 	var target = preferred(ai, ship, visible)
 	if target != null:
@@ -350,17 +389,19 @@ static func tick(ai) -> void:
 	claim_oil(ai)
 	preload("res://scripts/world/ai_bridge_repair.gd").tick(ai)
 	var visible := targets(ai)
-	for unit in world.units:
-		if not world.actor_alive(unit) or unit.side != ai.house_id or unit.embarked_in != null: continue
+	var side_units: Array = world._units_for_side(ai.house_id) if world is Battle else world.units
+	var side_bldgs: Array = world._buildings_for_side(ai.house_id) if world is Battle else world.buildings
+	for unit in side_units:
+		if not is_instance_valid(unit) or unit.is_queued_for_deletion() or unit.hp <= 0.0 or unit._dead or unit.side != ai.house_id or unit.embarked_in != null: continue
 		if not (unit.special.get("ai_transport_reserved",false) or unit.hp < unit.max_hp*0.3 or unit.is_naval or unit.logistics.ammo_max>0 or unit.unit_id in ["SPY","SHAD","LCRF","SAPC","GHOST","BFRT"]): continue
 		if not world.ai_dispatch.defer_job(world,unit,"operations",true): unit_decision(ai,unit,visible)
-	for b in world.buildings:
-		if not world.actor_alive(b) or b.side != ai.house_id: continue
+	for b in side_bldgs:
+		if not is_instance_valid(b) or b.is_queued_for_deletion() or b.hp <= 0.0 or b._dead or b.side != ai.house_id: continue
 		if b.hp < b.max_hp * 0.65 and not b.repairing and ai.funds - Tactics.committed(world,ai.house_id) > 300: b.set_repairing(true)
 		if b.sw_ready(): preload("res://scripts/world/skirmish_support.gd").consider(ai, b, visible)
 		if b.sw_type().to_lower() == "ironcurtain" and b.sw_ready():
-			for unit in world.units:
-				if world.actor_alive(unit) and unit.side == b.side and unit.unit_id in ["APOC","HTNK","DRED"] and world.actor_alive(unit.attack_target):
+			for unit in side_units:
+				if is_instance_valid(unit) and not unit.is_queued_for_deletion() and unit.hp > 0.0 and not unit._dead and unit.side == b.side and unit.unit_id in ["APOC","HTNK","DRED"] and world.actor_alive(unit.attack_target):
 					b.fire_superweapon(unit.position)
 					break
 		if b.sw_type().to_lower() in ["lightningstorm","multimissile"] and b.sw_ready():
@@ -385,7 +426,7 @@ static func claim_oil(ai) -> void:
 	var revisit := remembered.duplicate()
 	revisit.erase(point) # Scouts reconfirm midfield before an engineer sets out.
 	for b in world.buildings:
-		if not world.actor_alive(b) or b.building_id != "CAOILD" or not world.actor_visible_to(ai.house_id, b): continue
+		if not is_instance_valid(b) or b.is_queued_for_deletion() or b.hp <= 0.0 or b._dead or b.building_id != "CAOILD" or not world.actor_visible_to(ai.house_id, b): continue
 		if b.position == point: mid = b
 		if b.side == "neutral" and not remembered.has(b.position): remembered.append(b.position)
 		if b.side == "neutral" or (b == mid and BattleRequest.is_house(b.side) and not BattleRequest.friendly(b.side,ai.house_id)): sites.append(b)
@@ -395,15 +436,16 @@ static func claim_oil(ai) -> void:
 	var suspended: bool = float(ai.ai_state.get("oil_retry_left", 0)) > 0
 	if suspended: sites.erase(mid)
 	var engineer_id := "SENGINEER" if ai.enemy_base == "soviet" else ("YENGINEER" if ai.enemy_base == "yuri" else "ENGINEER")
-	for unit in world.units:
-		if world.actor_alive(unit) and unit.side == ai.house_id and unit.special.get("action") == "allied_engineer":
+	var side_units: Array = world._units_for_side(ai.house_id) if world is Battle else world.units
+	for unit in side_units:
+		if is_instance_valid(unit) and not unit.is_queued_for_deletion() and unit.hp > 0.0 and not unit._dead and unit.side == ai.house_id and unit.special.get("action") == "allied_engineer":
 			if mid != null and unit.special.get("target") == mid and (suspended or not threats.is_empty()):
 				unit.ai_order("move",ai.rally, false)
 				continue
 			sites.erase(unit.special.get("target"))
 	if sites.is_empty() and revisit.is_empty(): return
-	for unit in world.units:
-		if not world.actor_alive(unit) or unit.side != ai.house_id or unit.unit_id != engineer_id or unit.embarked_in != null: continue
+	for unit in side_units:
+		if not is_instance_valid(unit) or unit.is_queued_for_deletion() or unit.hp <= 0.0 or unit._dead or unit.side != ai.house_id or unit.unit_id != engineer_id or unit.embarked_in != null: continue
 		if unit.special.get("ai_bridge_repair_worker",false): continue
 		if unit.special.has("action"): continue
 		if world.allied_state.get("ai_dispatch_waiting",{}).get(unit,{}).get("jobs",{}).has("interaction"): continue
@@ -429,8 +471,9 @@ static func claim_oil(ai) -> void:
 	if count(ai, engineer_id) > 0: return
 	var reserve: float = preload("res://scripts/world/skirmish_economy.gd").reserve(ai)
 	if ai.funds - Tactics.committed(world,ai.house_id) - reserve < world.production_price(GameData.get_unit(engineer_id), ai.house_id): return
-	for producer in world.buildings:
-		if world.actor_alive(producer) and producer.side == ai.house_id and producer.is_operational() and producer.can_queue(engineer_id):
+	var side_bldgs: Array = world._buildings_for_side(ai.house_id) if world is Battle else world.buildings
+	for producer in side_bldgs:
+		if is_instance_valid(producer) and not producer.is_queued_for_deletion() and producer.hp > 0.0 and not producer._dead and producer.side == ai.house_id and producer.is_operational() and producer.can_queue(engineer_id):
 			if not producer.production_paused() and producer.enqueue(engineer_id): return
 
 static func spy(ai, unit, visible: Array) -> void:
@@ -483,7 +526,11 @@ static func meet_passengers(world, carrier) -> void:
 static func transport(ai, carrier, visible: Array) -> void:
 	var phase: String = carrier.special.get("ai_transport_phase", "load")
 	if phase == "load":
-		var troops: Array = ai.battle.units.filter(func(u): return ai.battle.actor_alive(u) and u.side == ai.house_id and u.unit_id == "GHOST" and not u.special.has("yr_skirmish_team") and u.embarked_in == null and u.logistics.boarding == null)
+		var side_units: Array = ai.battle._units_for_side(ai.house_id) if ai.battle is Battle else ai.battle.units
+		var troops: Array = []
+		for u in side_units:
+			if is_instance_valid(u) and not u.is_queued_for_deletion() and u.hp > 0.0 and not u._dead and u.side == ai.house_id and u.unit_id == "GHOST" and not u.special.has("yr_skirmish_team") and u.embarked_in == null and u.logistics.boarding == null:
+				troops.append(u)
 		for unit in troops.slice(0, maxi(0, 2 - carrier.logistics.passengers.size() - carrier.logistics.incoming.size())):
 			unit.cancel_stance()
 			if ai.battle.ai_dispatch.defer_job(ai.battle,unit,"board",carrier) or unit.logistics.request_board(carrier):
@@ -512,8 +559,9 @@ static func transport(ai, carrier, visible: Array) -> void:
 	elif phase == "unload" and carrier.logistics.passengers.is_empty():
 		carrier.special.ai_transport_phase = "return"
 		carrier.ai_order("move",ai.rally, false)
-		for u in ai.battle.units:
-			if ai.battle.actor_alive(u) and u.side == ai.house_id and u.embarked_in == null and u.special.get("ai_carrier") == carrier:
+		var side_units: Array = ai.battle._units_for_side(ai.house_id) if ai.battle is Battle else ai.battle.units
+		for u in side_units:
+			if is_instance_valid(u) and not u.is_queued_for_deletion() and u.hp > 0.0 and not u._dead and u.side == ai.house_id and u.embarked_in == null and u.special.get("ai_carrier") == carrier:
 				u.special.erase("ai_transport_reserved")
 				u.special.erase("ai_carrier")
 	elif phase == "return" and carrier.position.distance_to(ai.rally) < 80:
@@ -533,10 +581,11 @@ static func unit_decision(ai,unit,visible, batch: Dictionary = {}) -> void:
 			return
 		unit.special.erase("ai_transport_reserved")
 		unit.special.erase("ai_carrier")
-	if unit.repairing or unit.special.has("repair_exit_point"): return
+	if unit.repairing or unit.special.has("repair_exit_point") or unit.special.has("production_exit_point"): return
 	if not unit.is_harvester and unit.hp < unit.max_hp * 0.3:
 		var repairing := false
-		for depot in world.buildings:
+		var side_bldgs: Array = world._buildings_for_side(ai.house_id) if world is Battle else world.buildings
+		for depot in side_bldgs:
 			if unit.can_repair_at(depot) and unit.order_repair(depot): repairing = true; break
 		if repairing: ai._army.erase(unit); return
 	if unit.unit_id == "SPY":

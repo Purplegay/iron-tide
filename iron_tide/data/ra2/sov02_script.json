@@ -1,0 +1,7484 @@
+{
+ "id": "yr_sov02smd",
+ "sha256": "139a7f17a17cefc20d12c21e9221d94ff6e1e8894ac09ab716fc9f6975d5a665",
+ "locals": {
+  "0": false,
+  "1": false,
+  "2": false,
+  "3": false,
+  "4": false,
+  "5": false,
+  "6": false,
+  "7": false,
+  "8": false,
+  "9": false,
+  "10": false,
+  "11": false,
+  "12": false,
+  "13": false,
+  "14": false,
+  "15": false,
+  "16": false
+ },
+ "triggers": [
+  {
+   "id": "06b76d8c",
+   "name": "Reclaimed Refinery (Player)",
+   "house": "Neutral",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "1",
+     "0",
+     "15"
+    ]
+   ],
+   "actions": [
+    [
+     "53",
+     "2",
+     "0915344C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "108",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "BL"
+    ],
+    [
+     "99",
+     "7",
+     "Bonus",
+     "0",
+     "0",
+     "0",
+     "0",
+     "BL"
+    ],
+    [
+     "56",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "08E3167C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "06B755BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "06B70CEC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "08E3176C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "06B76D8C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "0915344c",
+   "name": "Refinery_Is_Players",
+   "house": "Americans",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "1"
+    ]
+   ],
+   "actions": [
+    [
+     "14",
+     "0",
+     "15",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "09151cac"
+   ]
+  },
+  {
+   "id": "08e3167c",
+   "name": "Kill_Me",
+   "house": "Americans",
+   "linked": "08d2b3bc",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "32",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "08E3167C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "08d2acac"
+   ]
+  },
+  {
+   "id": "06b755bc",
+   "name": "Reclaimed Refinery (BG1)",
+   "house": "Neutral",
+   "linked": "06b76d8c",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "1",
+     "0",
+     "16"
+    ]
+   ],
+   "actions": [
+    [
+     "14",
+     "0",
+     "16",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "06B72DCC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "56",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "56",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "06B70CEC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "06B755BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "06b70cec",
+   "name": "Reclaimed Refinery (BG2)",
+   "house": "Neutral",
+   "linked": "06b755bc",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "1",
+     "0",
+     "17"
+    ]
+   ],
+   "actions": [
+    [
+     "14",
+     "0",
+     "16",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "06B72DCC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "56",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "56",
+     "0",
+     "2",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "06B755BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "06B70CEC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "08e3176c",
+   "name": "Refinery_Gone",
+   "house": "Americans",
+   "linked": "06b70cec",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "48",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "53",
+     "2",
+     "08E3167C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "06B755BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "06B70CEC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "06B76D8C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "08E3176C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "06b7570c"
+   ]
+  },
+  {
+   "id": "08d2b3bc",
+   "name": "BG3 ConYard Killer",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "57",
+     "0",
+     "2"
+    ]
+   ],
+   "actions": [
+    [
+     "32",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "08D2B3BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "0b5ed59c",
+   "name": "Refinery Owned",
+   "house": "Neutral",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "36",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "116",
+     "0",
+     "63",
+     "0",
+     "0",
+     "0",
+     "0",
+     "BL"
+    ],
+    [
+     "54",
+     "2",
+     "0882EBAC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "0882E27C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "0882E58C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "5",
+     "1",
+     "0437EE9C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "0881FD3C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "0881F32C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "0881F6EC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "5",
+     "1",
+     "0437CD8C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "0437C61C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0b5efb5c"
+   ]
+  },
+  {
+   "id": "0882ebac",
+   "name": "Refinery Grabber BG1 (Easy)",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    false,
+    false
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "720"
+    ]
+   ],
+   "actions": [
+    [
+     "4",
+     "1",
+     "0437EE9C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "0882e27c",
+   "name": "Refinery Grabber BG1 (Hrd)",
+   "house": "BadGuy1",
+   "linked": "0882e58c",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "180"
+    ]
+   ],
+   "actions": [
+    [
+     "4",
+     "1",
+     "0437EE9C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0882e67c"
+   ]
+  },
+  {
+   "id": "0882e58c",
+   "name": "Refinery Grabber BG1 (Med)",
+   "house": "BadGuy1",
+   "linked": "0882ebac",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    false,
+    true,
+    false
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "600"
+    ]
+   ],
+   "actions": [
+    [
+     "4",
+     "1",
+     "0437EE9C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "0881fd3c",
+   "name": "Refinery Grabber BG2 (Easy)",
+   "house": "BadGuy2",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    false,
+    false
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "720"
+    ]
+   ],
+   "actions": [
+    [
+     "4",
+     "1",
+     "0437CD8C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "0881f32c",
+   "name": "Refinery Grabber BG2 (Hrd)",
+   "house": "BadGuy2",
+   "linked": "0881f6ec",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "180"
+    ]
+   ],
+   "actions": [
+    [
+     "4",
+     "1",
+     "0437CD8C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0881f7dc"
+   ]
+  },
+  {
+   "id": "0881f6ec",
+   "name": "Refinery Grabber BG2 (Med)",
+   "house": "BadGuy2",
+   "linked": "0881fd3c",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    false,
+    true,
+    false
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "600"
+    ]
+   ],
+   "actions": [
+    [
+     "4",
+     "1",
+     "0437CD8C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "0437c61c",
+   "name": "BG2 Refinery Grabber On",
+   "house": "BadGuy2",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "36",
+     "0",
+     "3"
+    ]
+   ],
+   "actions": [
+    [
+     "53",
+     "2",
+     "0881FD3C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "0881F32C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "0881F6EC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0437d90c"
+   ]
+  },
+  {
+   "id": "0b5ee99c",
+   "name": "Crate at BM",
+   "house": "Neutral",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "8",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "108",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "BM"
+    ]
+   ],
+   "tags": [
+    "043710ac"
+   ]
+  },
+  {
+   "id": "0c2af54c",
+   "name": "BG2 MCV Deployment (Easy)",
+   "house": "BadGuy2",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    false,
+    false
+   ],
+   "events": [
+    [
+     "47",
+     "0",
+     "300"
+    ]
+   ],
+   "actions": [
+    [
+     "4",
+     "1",
+     "0A011CBC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "0c2a649c",
+   "name": "BG2 MCV Deployment (M_H)",
+   "house": "BadGuy2",
+   "linked": "0c2af54c",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "47",
+     "0",
+     "90"
+    ]
+   ],
+   "actions": [
+    [
+     "4",
+     "1",
+     "0A011CBC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "0c2c797c",
+   "name": "BG2 MCV Deployment (attkd)",
+   "house": "BadGuy2",
+   "linked": "0c2a649c",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "6",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "4",
+     "1",
+     "0A011CBC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0c2af46c"
+   ]
+  },
+  {
+   "id": "0aa91b1c",
+   "name": "BG2 Production Start",
+   "house": "BadGuy2",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "32",
+     "0",
+     "2"
+    ]
+   ],
+   "actions": [
+    [
+     "3",
+     "0",
+     "17",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "74",
+     "0",
+     "17",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "38",
+     "0",
+     "15",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0aa916ac"
+   ]
+  },
+  {
+   "id": "0aa915bc",
+   "name": "BG1 Production Start",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "47",
+     "0",
+     "120"
+    ]
+   ],
+   "actions": [
+    [
+     "3",
+     "0",
+     "16",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "74",
+     "0",
+     "16",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0aa9672c"
+   ]
+  },
+  {
+   "id": "0882e07c",
+   "name": "BG3 Production Start (BG1)",
+   "house": "BadGuy3",
+   "linked": "06b0a1bc",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "36",
+     "0",
+     "1"
+    ]
+   ],
+   "actions": [
+    [
+     "14",
+     "0",
+     "18",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "3",
+     "0",
+     "18",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "0882E07C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "0AF468CC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "06B0A1BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "06b0a1bc",
+   "name": "BG3 Power Supply (Off)",
+   "house": "BadGuy3",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "30",
+     "0",
+     "16"
+    ]
+   ],
+   "actions": [
+    [
+     "14",
+     "0",
+     "22",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "06B0A1BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "08C5D25C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "0af468cc",
+   "name": "BG3 Production Start (BG2)",
+   "house": "BadGuy3",
+   "linked": "0882e07c",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "36",
+     "0",
+     "2"
+    ]
+   ],
+   "actions": [
+    [
+     "14",
+     "0",
+     "18",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "3",
+     "0",
+     "18",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "0AF468CC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "0882E07C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "06B0A1BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "08c5d25c",
+   "name": "BG3 Power Supply (On)",
+   "house": "BadGuy3",
+   "linked": "0af468cc",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "58",
+     "0",
+     "16"
+    ]
+   ],
+   "actions": [
+    [
+     "14",
+     "0",
+     "18",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "08C5D25C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "06B0A1BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "06b0cbfc"
+   ]
+  },
+  {
+   "id": "0d4ed32c",
+   "name": "_Briefing 0",
+   "house": "Neutral",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "8",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "46",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "17",
+     "0",
+     "98",
+     "0",
+     "0",
+     "0",
+     "0",
+     "CU"
+    ],
+    [
+     "7",
+     "1",
+     "0437C33C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "0AD50DEC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "0437A6BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "4",
+     "1",
+     "07909EFC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "4",
+     "1",
+     "0BEF16CC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0d4eaa7c"
+   ]
+  },
+  {
+   "id": "06bce16c",
+   "name": "_Briefing 1",
+   "house": "Neutral",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "47",
+     "0",
+     "10"
+    ]
+   ],
+   "actions": [
+    [
+     "112",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "B"
+    ],
+    [
+     "19",
+     "7",
+     "CameraSwitch",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "55",
+     "0",
+     "5",
+     "0",
+     "0",
+     "0",
+     "0",
+     "B"
+    ],
+    [
+     "21",
+     "6",
+     "Mis_xS2_ZofiaBriefing01",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "17",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "B"
+    ],
+    [
+     "4",
+     "1",
+     "07909EFC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "4",
+     "1",
+     "0BEF16CC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "11",
+     "4",
+     "MISSION:Sov2Obj1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "088b789c"
+   ]
+  },
+  {
+   "id": "088b897c",
+   "name": "_Briefing 2",
+   "house": "Neutral",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "47",
+     "0",
+     "15"
+    ]
+   ],
+   "actions": [
+    [
+     "112",
+     "0",
+     "2",
+     "0",
+     "0",
+     "0",
+     "0",
+     "C"
+    ],
+    [
+     "19",
+     "7",
+     "CameraSwitch",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "55",
+     "0",
+     "5",
+     "0",
+     "0",
+     "0",
+     "0",
+     "C"
+    ],
+    [
+     "17",
+     "0",
+     "2",
+     "0",
+     "0",
+     "0",
+     "0",
+     "C"
+    ]
+   ],
+   "tags": [
+    "088b808c"
+   ]
+  },
+  {
+   "id": "088aff3c",
+   "name": "_Briefing 3",
+   "house": "Neutral",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "47",
+     "0",
+     "20"
+    ]
+   ],
+   "actions": [
+    [
+     "112",
+     "0",
+     "3",
+     "0",
+     "0",
+     "0",
+     "0",
+     "D"
+    ],
+    [
+     "19",
+     "7",
+     "CameraSwitch",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "55",
+     "0",
+     "5",
+     "0",
+     "0",
+     "0",
+     "0",
+     "D"
+    ],
+    [
+     "17",
+     "0",
+     "3",
+     "0",
+     "0",
+     "0",
+     "0",
+     "D"
+    ]
+   ],
+   "tags": [
+    "088b52dc"
+   ]
+  },
+  {
+   "id": "0883e72c",
+   "name": "_Briefing 4",
+   "house": "Einstein",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "26"
+    ]
+   ],
+   "actions": [
+    [
+     "112",
+     "0",
+     "5",
+     "0",
+     "0",
+     "0",
+     "0",
+     "F"
+    ],
+    [
+     "19",
+     "7",
+     "CameraSwitch",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "55",
+     "0",
+     "5",
+     "0",
+     "0",
+     "0",
+     "0",
+     "F"
+    ],
+    [
+     "17",
+     "0",
+     "19",
+     "0",
+     "0",
+     "0",
+     "0",
+     "T"
+    ],
+    [
+     "21",
+     "6",
+     "Mis_xS2_ZofiaBriefing03",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "131",
+     "9",
+     "CALAB",
+     "0",
+     "0",
+     "0",
+     "0",
+     "60"
+    ],
+    [
+     "131",
+     "9",
+     "GACSPH",
+     "0",
+     "0",
+     "0",
+     "0",
+     "60"
+    ],
+    [
+     "11",
+     "4",
+     "MISSION:Sov2Obj2",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0883e43c"
+   ]
+  },
+  {
+   "id": "0883fbac",
+   "name": "_Briefing 6 (Send in Troops Again)",
+   "house": "Neutral",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "47",
+     "0",
+     "65"
+    ]
+   ],
+   "actions": [
+    [
+     "112",
+     "0",
+     "98",
+     "0",
+     "0",
+     "0",
+     "0",
+     "CU"
+    ],
+    [
+     "19",
+     "7",
+     "CameraSwitch",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "078BB93C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "078BCEFC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "078BC7BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "56",
+     "0",
+     "4",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "21",
+     "6",
+     "Mis_xS2_ZofiaBriefing02",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "19",
+     "7",
+     "BeaconPlaced",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "55",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "K"
+    ],
+    [
+     "55",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "O"
+    ],
+    [
+     "55",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "CU"
+    ]
+   ],
+   "tags": [
+    "0883f7ec"
+   ]
+  },
+  {
+   "id": "0883f17c",
+   "name": "_Briefing 5 (Send in Troops)",
+   "house": "Neutral",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "47",
+     "0",
+     "50"
+    ]
+   ],
+   "actions": [
+    [
+     "112",
+     "0",
+     "4",
+     "0",
+     "0",
+     "0",
+     "0",
+     "E"
+    ],
+    [
+     "19",
+     "7",
+     "CameraSwitch",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "55",
+     "0",
+     "5",
+     "0",
+     "0",
+     "0",
+     "0",
+     "E"
+    ],
+    [
+     "7",
+     "1",
+     "078BB93C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "078BCEFC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "078BC7BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "17",
+     "0",
+     "4",
+     "0",
+     "0",
+     "0",
+     "0",
+     "E"
+    ],
+    [
+     "17",
+     "0",
+     "15",
+     "0",
+     "0",
+     "0",
+     "0",
+     "P"
+    ],
+    [
+     "17",
+     "0",
+     "16",
+     "0",
+     "0",
+     "0",
+     "0",
+     "Q"
+    ],
+    [
+     "17",
+     "0",
+     "17",
+     "0",
+     "0",
+     "0",
+     "0",
+     "R"
+    ],
+    [
+     "17",
+     "0",
+     "18",
+     "0",
+     "0",
+     "0",
+     "0",
+     "S"
+    ],
+    [
+     "21",
+     "6",
+     "Mis_xS2_ZofiaBriefing04",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0a82b89c"
+   ]
+  },
+  {
+   "id": "0883e27c",
+   "name": "_Briefing 7 (Enable Game)",
+   "house": "Neutral",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "36",
+     "0",
+     "4"
+    ]
+   ],
+   "actions": [
+    [
+     "53",
+     "2",
+     "0884076C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0884085c"
+   ]
+  },
+  {
+   "id": "0884076c",
+   "name": "_Briefing 8 (Briefing Over)",
+   "house": "Neutral",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "12"
+    ]
+   ],
+   "actions": [
+    [
+     "53",
+     "2",
+     "0437980C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "0B6830CC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "0A4B6D9C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "0A4B69BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "0A4B62AC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "4",
+     "1",
+     "08D2D7EC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "21",
+     "6",
+     "EVA_BattlefieldControlOnline",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "47",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "07D4D4AC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0884046c"
+   ]
+  },
+  {
+   "id": "0437980c",
+   "name": "Germany3 Tank Destroyers Go (H)",
+   "house": "Germany3",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "30"
+    ]
+   ],
+   "actions": [
+    [
+     "4",
+     "1",
+     "0437B71C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "38",
+     "0",
+     "15",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "0b6830cc",
+   "name": "Germany3 Tank Destroyers Go (M)",
+   "house": "Germany3",
+   "linked": "0437980c",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    false,
+    true,
+    false
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "60"
+    ]
+   ],
+   "actions": [
+    [
+     "4",
+     "1",
+     "0437B71C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "38",
+     "0",
+     "15",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0437925c"
+   ]
+  },
+  {
+   "id": "0a4b6d9c",
+   "name": "Germany1 Production Start",
+   "house": "Germany1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "60"
+    ],
+    [
+     "37",
+     "0",
+     "11"
+    ]
+   ],
+   "actions": [
+    [
+     "38",
+     "0",
+     "15",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "3",
+     "0",
+     "19",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "74",
+     "0",
+     "19",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "4",
+     "1",
+     "0A4B243C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "0AE83EFC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0a4b6aac"
+   ]
+  },
+  {
+   "id": "0a4b69bc",
+   "name": "Germany2 Production Start",
+   "house": "Germany2",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "60"
+    ],
+    [
+     "37",
+     "0",
+     "12"
+    ]
+   ],
+   "actions": [
+    [
+     "38",
+     "0",
+     "15",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "3",
+     "0",
+     "20",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "74",
+     "0",
+     "20",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "4",
+     "1",
+     "0A4B5DEC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "0AE83A4C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0a4b639c"
+   ]
+  },
+  {
+   "id": "0a4b62ac",
+   "name": "Germany3 Production Start",
+   "house": "Germany3",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "60"
+    ],
+    [
+     "37",
+     "0",
+     "13"
+    ]
+   ],
+   "actions": [
+    [
+     "38",
+     "0",
+     "15",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "3",
+     "0",
+     "21",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "74",
+     "0",
+     "21",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "4",
+     "1",
+     "0A4B5CBC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "0AE8391C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0a4b5d2c"
+   ]
+  },
+  {
+   "id": "07d4d4ac",
+   "name": "_Lose",
+   "house": "Player",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "11",
+     "0",
+     "15"
+    ]
+   ],
+   "actions": [
+    [
+     "2",
+     "0",
+     "15",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "07d5428c"
+   ]
+  },
+  {
+   "id": "08d2f8bc",
+   "name": "Player MCV Reinforcment_E",
+   "house": "Player",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    false,
+    false
+   ],
+   "events": [
+    [
+     "11",
+     "0",
+     "21"
+    ],
+    [
+     "11",
+     "0",
+     "19"
+    ],
+    [
+     "11",
+     "0",
+     "20"
+    ]
+   ],
+   "actions": [
+    [
+     "7",
+     "1",
+     "0A0E17BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "21",
+     "6",
+     "EVA_ReinforcementsHaveArrived",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "55",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "CU"
+    ],
+    [
+     "108",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "C"
+    ],
+    [
+     "108",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "CH"
+    ],
+    [
+     "108",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "CI"
+    ],
+    [
+     "108",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "CJ"
+    ],
+    [
+     "99",
+     "7",
+     "Bonus",
+     "0",
+     "0",
+     "0",
+     "0",
+     "C"
+    ],
+    [
+     "53",
+     "2",
+     "07A3EA2C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "077FF39C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "07a3ea2c",
+   "name": "Objective2_Text",
+   "house": "Americans",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "120"
+    ]
+   ],
+   "actions": [
+    [
+     "11",
+     "4",
+     "MISSION:Sov2Obj2",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "07a3e50c"
+   ]
+  },
+  {
+   "id": "077ff39c",
+   "name": "Center_On_MCV",
+   "house": "Americans",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "3"
+    ]
+   ],
+   "actions": [
+    [
+     "112",
+     "0",
+     "98",
+     "0",
+     "0",
+     "0",
+     "0",
+     "CU"
+    ],
+    [
+     "19",
+     "7",
+     "CameraSwitch",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "077f8d4c"
+   ]
+  },
+  {
+   "id": "08d2c96c",
+   "name": "BG1 Check on Germans",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "11",
+     "0",
+     "19"
+    ],
+    [
+     "11",
+     "0",
+     "20"
+    ],
+    [
+     "11",
+     "0",
+     "21"
+    ]
+   ],
+   "actions": [
+    [
+     "53",
+     "2",
+     "079504DC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "08D2AC9C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "0437882C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "0B518B7C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "0B51987C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "0B51848C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "09479E6C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "0947BD7C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "094558EC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "08d2c0ac"
+   ]
+  },
+  {
+   "id": "079504dc",
+   "name": "BG1 German Check Team",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "7",
+     "1",
+     "0B517A4C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "09a4f7ec"
+   ]
+  },
+  {
+   "id": "08d2ac9c",
+   "name": "BG1 Hill Holders Go",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "20"
+    ]
+   ],
+   "actions": [
+    [
+     "4",
+     "1",
+     "0B41AEFC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "08d2aa7c"
+   ]
+  },
+  {
+   "id": "0437882c",
+   "name": "1st Battle Fort Attk Go",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "4",
+     "1",
+     "098F40EC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "4",
+     "1",
+     "0990A93C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "AO"
+    ],
+    [
+     "17",
+     "0",
+     "40",
+     "0",
+     "0",
+     "0",
+     "0",
+     "AO"
+    ],
+    [
+     "0",
+     "0",
+     "4",
+     "0",
+     "0",
+     "0",
+     "0",
+     "AO"
+    ],
+    [
+     "55",
+     "0",
+     "5",
+     "0",
+     "0",
+     "0",
+     "0",
+     "AO"
+    ],
+    [
+     "21",
+     "6",
+     "Unit_Sofia_BattleFortress",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "0AC7C6EC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "0AA915BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0437cabc"
+   ]
+  },
+  {
+   "id": "094558ec",
+   "name": "BG1 Early Attks",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "10"
+    ]
+   ],
+   "actions": [
+    [
+     "53",
+     "2",
+     "08CF47CC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "08CF3B4C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "7",
+     "1",
+     "0B831B7C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "56",
+     "0",
+     "10",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "09453bcc"
+   ]
+  },
+  {
+   "id": "0ac7c6ec",
+   "name": "Mirage Warning Audio",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "26"
+    ]
+   ],
+   "actions": [
+    [
+     "21",
+     "6",
+     "Unit_Sofia_MirageTank",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "0B5F81EC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0ac7c0dc"
+   ]
+  },
+  {
+   "id": "08cf47cc",
+   "name": "BG1 Early Attks 01",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "1"
+    ]
+   ],
+   "actions": [
+    [
+     "7",
+     "1",
+     "0909945C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "08cf46ec"
+   ]
+  },
+  {
+   "id": "08cf3b4c",
+   "name": "BG1 Early Attks 02",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "1"
+    ]
+   ],
+   "actions": [
+    [
+     "7",
+     "1",
+     "094579DC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "08cf376c"
+   ]
+  },
+  {
+   "id": "0b5f81ec",
+   "name": "Mirage Warning Go",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "3"
+    ]
+   ],
+   "actions": [
+    [
+     "4",
+     "1",
+     "08F91C8C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "095031DC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0b5fc80c"
+   ]
+  },
+  {
+   "id": "095031dc",
+   "name": "Delay_Reinforcement",
+   "house": "Americans",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "20"
+    ]
+   ],
+   "actions": [
+    [
+     "53",
+     "2",
+     "094B91CC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "08D2F8BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "094BA1DC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0950016c"
+   ]
+  },
+  {
+   "id": "094b91cc",
+   "name": "Player MCV Reinforcment_M",
+   "house": "Player",
+   "linked": "08d2f8bc",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    false,
+    true,
+    false
+   ],
+   "events": [
+    [
+     "11",
+     "0",
+     "21"
+    ],
+    [
+     "11",
+     "0",
+     "20"
+    ],
+    [
+     "11",
+     "0",
+     "19"
+    ]
+   ],
+   "actions": [
+    [
+     "7",
+     "1",
+     "0A0E17BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "21",
+     "6",
+     "EVA_ReinforcementsHaveArrived",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "55",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "CU"
+    ],
+    [
+     "108",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "C"
+    ],
+    [
+     "108",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "CH"
+    ],
+    [
+     "99",
+     "7",
+     "Bonus",
+     "0",
+     "0",
+     "0",
+     "0",
+     "C"
+    ],
+    [
+     "53",
+     "2",
+     "07A3EA2C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "077FF39C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "094ba1dc",
+   "name": "Player MCV Reinforcment_H",
+   "house": "Player",
+   "linked": "094b91cc",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "events": [
+    [
+     "11",
+     "0",
+     "21"
+    ],
+    [
+     "11",
+     "0",
+     "20"
+    ],
+    [
+     "11",
+     "0",
+     "19"
+    ]
+   ],
+   "actions": [
+    [
+     "7",
+     "1",
+     "0A0E17BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "21",
+     "6",
+     "EVA_ReinforcementsHaveArrived",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "55",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "CU"
+    ],
+    [
+     "53",
+     "2",
+     "07A3EA2C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "077FF39C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "08d2f27c"
+   ]
+  },
+  {
+   "id": "0a0c3e5c",
+   "name": "Chronosphere Transfer",
+   "house": "BadGuy2",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "36",
+     "0",
+     "6"
+    ]
+   ],
+   "actions": [
+    [
+     "14",
+     "0",
+     "17",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "21",
+     "6",
+     "Mis_xS2_ZofiaChronosphere",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "0439E1BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0a0c3cac"
+   ]
+  },
+  {
+   "id": "0439e1bc",
+   "name": "_Win (BG2 Chronosphere KIA)",
+   "house": "BadGuy2",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "57",
+     "0",
+     "27"
+    ]
+   ],
+   "actions": [
+    [
+     "56",
+     "0",
+     "8",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "0a0c334c",
+   "name": "Chronosphere Timer Hack",
+   "house": "Neutral",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "8",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "7",
+     "1",
+     "0B8486FC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0a0c312c"
+   ]
+  },
+  {
+   "id": "0439777c",
+   "name": "_Win (Einstein Lab KIA)",
+   "house": "Player",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "48",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "56",
+     "0",
+     "7",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0439b62c"
+   ]
+  },
+  {
+   "id": "0439c2cc",
+   "name": "_Win (Cheer)",
+   "house": "Player",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "3"
+    ]
+   ],
+   "actions": [
+    [
+     "113",
+     "0",
+     "15",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": []
+  },
+  {
+   "id": "0a3c3b8c",
+   "name": "_Win (Mission Over)",
+   "house": "Player",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "10"
+    ]
+   ],
+   "actions": [
+    [
+     "1",
+     "0",
+     "15",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0a3c365c"
+   ]
+  },
+  {
+   "id": "08bc0c2c",
+   "name": "_Win (Einstein Chronosphere KIA)",
+   "house": "Einstein",
+   "linked": "0439e1bc",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "57",
+     "0",
+     "27"
+    ]
+   ],
+   "actions": [
+    [
+     "56",
+     "0",
+     "8",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0439ecbc"
+   ]
+  },
+  {
+   "id": "08c5eb3c",
+   "name": "Chrono Transfer Win Switch",
+   "house": "Neutral",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "36",
+     "0",
+     "9"
+    ]
+   ],
+   "actions": [
+    [
+     "54",
+     "2",
+     "08BC0C2C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "08c5e20c"
+   ]
+  },
+  {
+   "id": "0c26610c",
+   "name": "BG2 Garrison Barn",
+   "house": "BadGuy2",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "19",
+     "0",
+     "3"
+    ]
+   ],
+   "actions": [
+    [
+     "7",
+     "1",
+     "0B75521C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0c26c8dc"
+   ]
+  },
+  {
+   "id": "0944643c",
+   "name": "BG1 Early Air Assault",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "120"
+    ]
+   ],
+   "actions": [
+    [
+     "4",
+     "1",
+     "0B831B7C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "094567ec"
+   ]
+  },
+  {
+   "id": "094566fc",
+   "name": "BG1 Early Air Assault Off",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "360"
+    ]
+   ],
+   "actions": [
+    [
+     "54",
+     "2",
+     "0944643C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "094564cc"
+   ]
+  },
+  {
+   "id": "094563dc",
+   "name": "BG1 Early Air Asslt Go",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "36",
+     "0",
+     "10"
+    ]
+   ],
+   "actions": [
+    [
+     "53",
+     "2",
+     "0944643C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "094566FC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "09451acc"
+   ]
+  },
+  {
+   "id": "043b06cc",
+   "name": "Germany1 Sell KIA_01",
+   "house": "Germany1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "17",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "53",
+     "2",
+     "043A9BBC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "043a9cac"
+   ]
+  },
+  {
+   "id": "043a9bbc",
+   "name": "Germany1 Sell KIA_02",
+   "house": "Germany1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "45"
+    ]
+   ],
+   "actions": [
+    [
+     "9",
+     "0",
+     "19",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "043a999c"
+   ]
+  },
+  {
+   "id": "043a98ac",
+   "name": "Germany2 Sell KIA_02",
+   "house": "Germany2",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "45"
+    ]
+   ],
+   "actions": [
+    [
+     "9",
+     "0",
+     "20",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "06b6647c"
+   ]
+  },
+  {
+   "id": "0950d82c",
+   "name": "Germany2 Sell KIA_01",
+   "house": "Germany2",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "17",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "53",
+     "2",
+     "043A98AC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0951720c"
+   ]
+  },
+  {
+   "id": "0951711c",
+   "name": "Germany3 Sell KIA_02",
+   "house": "Germany3",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "45"
+    ]
+   ],
+   "actions": [
+    [
+     "9",
+     "0",
+     "21",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "09517d0c"
+   ]
+  },
+  {
+   "id": "09517c1c",
+   "name": "Germany3 Sell KIA_01",
+   "house": "Germany3",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "17",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "53",
+     "2",
+     "0951711C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0951757c"
+   ]
+  },
+  {
+   "id": "079e4b7c",
+   "name": "Industrial_Plant_Brief",
+   "house": "Player",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "32",
+     "0",
+     "10"
+    ]
+   ],
+   "actions": [
+    [
+     "114",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "115",
+     "9",
+     "NAINDP",
+     "0",
+     "0",
+     "0",
+     "0",
+     "120"
+    ],
+    [
+     "21",
+     "6",
+     "Unit_Sofia_IndustrialPlant",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "079e448c"
+   ]
+  },
+  {
+   "id": "07b14c3c",
+   "name": "_Win (Check)",
+   "house": "Americans",
+   "linked": "0439c2cc",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "36",
+     "0",
+     "8"
+    ],
+    [
+     "36",
+     "0",
+     "7"
+    ]
+   ],
+   "actions": [
+    [
+     "54",
+     "2",
+     "07D4D4AC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "0439C2CC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "53",
+     "2",
+     "0A3C3B8C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "54",
+     "2",
+     "07B14C3C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0439b7fc"
+   ]
+  },
+  {
+   "id": "078c61ec",
+   "name": "G1_Barracks_Gone",
+   "house": "Germany1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "48",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "56",
+     "0",
+     "11",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "078c6e7c"
+   ]
+  },
+  {
+   "id": "078c6d8c",
+   "name": "G2_Barracks_Gone",
+   "house": "Germany2",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "48",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "56",
+     "0",
+     "12",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "078c6b4c"
+   ]
+  },
+  {
+   "id": "078c6a5c",
+   "name": "G3_Barracks_Gone",
+   "house": "Germany3",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "48",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "56",
+     "0",
+     "13",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "078c681c"
+   ]
+  },
+  {
+   "id": "04f5d48c",
+   "name": "All_Hunt_Player",
+   "house": "Americans",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": true,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "10",
+     "0",
+     "15"
+    ]
+   ],
+   "actions": [
+    [
+     "6",
+     "0",
+     "16",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ],
+    [
+     "6",
+     "0",
+     "17",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "04f58e4c"
+   ]
+  },
+  {
+   "id": "04f58d5c",
+   "name": "Player_Deployed_MCV",
+   "house": "Player",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "32",
+     "0",
+     "25"
+    ]
+   ],
+   "actions": [
+    [
+     "53",
+     "2",
+     "04F5D48C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "04f58b1c"
+   ]
+  },
+  {
+   "id": "078370fc",
+   "name": "Battlefortress_Found",
+   "house": "Americans",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "4",
+     "0",
+     "0"
+    ]
+   ],
+   "actions": [
+    [
+     "53",
+     "2",
+     "0437882C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "07831c2c"
+   ]
+  },
+  {
+   "id": "09025b6c",
+   "name": "Troops1_Arrived",
+   "house": "Americans",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "36",
+     "0",
+     "15"
+    ]
+   ],
+   "actions": [
+    [
+     "5",
+     "1",
+     "078BB93C",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "090255ec"
+   ]
+  },
+  {
+   "id": "090254fc",
+   "name": "Troops2_Arrived",
+   "house": "Americans",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "36",
+     "0",
+     "14"
+    ]
+   ],
+   "actions": [
+    [
+     "5",
+     "1",
+     "078BCEFC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "090252bc"
+   ]
+  },
+  {
+   "id": "090251cc",
+   "name": "Troops3_Arrived",
+   "house": "Americans",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "36",
+     "0",
+     "16"
+    ]
+   ],
+   "actions": [
+    [
+     "5",
+     "1",
+     "078BC7BC",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0902179c"
+   ]
+  },
+  {
+   "id": "0790c9cc",
+   "name": "_BG1_Hates_Player",
+   "house": "BadGuy1",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "5"
+    ]
+   ],
+   "actions": [
+    [
+     "38",
+     "0",
+     "15",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0790c44c"
+   ]
+  },
+  {
+   "id": "0790c35c",
+   "name": "_BG2_Hates_Player",
+   "house": "BadGuy2",
+   "linked": "<none>",
+   "transfer": false,
+   "disabled": false,
+   "difficulty": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    [
+     "13",
+     "0",
+     "5"
+    ]
+   ],
+   "actions": [
+    [
+     "38",
+     "0",
+     "15",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A"
+    ]
+   ],
+   "tags": [
+    "0790ff4c"
+   ]
+  }
+ ],
+ "teams": {
+  "06b72dcc": {
+   "team": {
+    "name": "Reclaimed Harvester BG1",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "no",
+    "suicide": "no",
+    "priority": "7",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "BK",
+    "script": "06B71DBC",
+    "taskforce": "06B72CBC"
+   },
+   "task_force": {
+    "0": "1,CMIN",
+    "name": "Reclaimed Harvester TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "49,0",
+    "name": "Reclaimed Harvester SCR"
+   }
+  },
+  "0437ee9c": {
+   "team": {
+    "name": "Refinery Grabber BG1",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "no",
+    "suicide": "no",
+    "priority": "20",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "yes",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "script": "0A8258EC",
+    "taskforce": "0437ED8C"
+   },
+   "task_force": {
+    "0": "1,ENGINEER",
+    "name": "Refinery Grabber TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "1,65",
+    "1": "49,0",
+    "name": "Refinery Grabber SCR"
+   }
+  },
+  "0437cd8c": {
+   "team": {
+    "name": "Refinery Grabber BG2",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy2",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "no",
+    "suicide": "no",
+    "priority": "20",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "yes",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "script": "0A8258EC",
+    "taskforce": "0437ED8C"
+   },
+   "task_force": {
+    "0": "1,ENGINEER",
+    "name": "Refinery Grabber TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "1,65",
+    "1": "49,0",
+    "name": "Refinery Grabber SCR"
+   }
+  },
+  "0a011cbc": {
+   "team": {
+    "name": "BG2 MCV Deployement",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy2",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "no",
+    "aggressive": "no",
+    "suicide": "no",
+    "priority": "50",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "yes",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "script": "0A011A4C",
+    "taskforce": "0A01193C"
+   },
+   "task_force": {
+    "0": "1,AMCV",
+    "name": "BG2 MCV Deployement TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "3,0",
+    "1": "9,0",
+    "2": "39,3",
+    "3": "49,0",
+    "name": "BG2 MCV Deployement SCR"
+   }
+  },
+  "0437c33c": {
+   "team": {
+    "name": "Player Starters 2Armor",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "Player",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "no",
+    "suicide": "no",
+    "priority": "7",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "G",
+    "script": "0437ADBC",
+    "taskforce": "0AD50A6C"
+   },
+   "task_force": {
+    "0": "4,HTNK",
+    "1": "2,V3",
+    "name": "Player Starters Armor TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "3,11",
+    "1": "11,5",
+    "name": "Player Starters 2Armor SCR"
+   }
+  },
+  "0ad50dec": {
+   "team": {
+    "name": "Player Starters 1Armor",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "Player",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "no",
+    "suicide": "no",
+    "priority": "7",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "H",
+    "script": "04372B1C",
+    "taskforce": "0AD50A6C"
+   },
+   "task_force": {
+    "0": "4,HTNK",
+    "1": "2,V3",
+    "name": "Player Starters Armor TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "3,9",
+    "1": "11,5",
+    "name": "Player Starters 1Armor SCR"
+   }
+  },
+  "0437a6bc": {
+   "team": {
+    "name": "Player Starters 3Armor",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "Player",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "no",
+    "suicide": "no",
+    "priority": "7",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "I",
+    "script": "0437A44C",
+    "taskforce": "0AD50A6C"
+   },
+   "task_force": {
+    "0": "4,HTNK",
+    "1": "2,V3",
+    "name": "Player Starters Armor TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "3,14",
+    "1": "11,5",
+    "name": "Player Starters 3Armor SCR"
+   }
+  },
+  "07909efc": {
+   "team": {
+    "name": "Rocketeer_Guard_CK",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "7",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "no",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "CK",
+    "script": "0BEF190C",
+    "taskforce": "0790816C"
+   },
+   "task_force": {
+    "0": "1,JUMPJET",
+    "name": "Rocketeer_Guard_CK",
+    "group": "-1"
+   },
+   "script": {
+    "0": "3,88",
+    "1": "11,11",
+    "name": "Rocketeer_Guard_CK"
+   }
+  },
+  "0bef16cc": {
+   "team": {
+    "name": "Rocketeer_Guard_CL",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "7",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "no",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "CL",
+    "script": "095F265C",
+    "taskforce": "0790F94C"
+   },
+   "task_force": {
+    "0": "1,JUMPJET",
+    "name": "Rocketeer_Guard_CL",
+    "group": "-1"
+   },
+   "script": {
+    "0": "3,89",
+    "1": "11,11",
+    "name": "Rocketeer_Guard_CL"
+   }
+  },
+  "078bb93c": {
+   "team": {
+    "name": "Player Starters 1Troops",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "yes",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "Player",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "no",
+    "suicide": "no",
+    "priority": "7",
+    "max": "2",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "H",
+    "script": "078BB6CC",
+    "taskforce": "0AD505BC"
+   },
+   "task_force": {
+    "0": "1,DOG",
+    "1": "1,SENGINEER",
+    "2": "3,E2",
+    "3": "1,HTK",
+    "name": "Player Starters Troops TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "3,10",
+    "1": "39,15",
+    "name": "Player Starters 1Troops SCR"
+   }
+  },
+  "078bcefc": {
+   "team": {
+    "name": "Player Starters 2Troops",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "yes",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "Player",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "no",
+    "suicide": "no",
+    "priority": "7",
+    "max": "2",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "G",
+    "script": "078BCC8C",
+    "taskforce": "0AD505BC"
+   },
+   "task_force": {
+    "0": "1,DOG",
+    "1": "1,SENGINEER",
+    "2": "3,E2",
+    "3": "1,HTK",
+    "name": "Player Starters Troops TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "3,12",
+    "1": "39,14",
+    "name": "Player Starters 2Troops SCR"
+   }
+  },
+  "078bc7bc": {
+   "team": {
+    "name": "Player Starters 3Troops",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "yes",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "Player",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "no",
+    "suicide": "no",
+    "priority": "7",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "I",
+    "script": "078BC54C",
+    "taskforce": "0AD505BC"
+   },
+   "task_force": {
+    "0": "1,DOG",
+    "1": "1,SENGINEER",
+    "2": "3,E2",
+    "3": "1,HTK",
+    "name": "Player Starters Troops TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "3,13",
+    "1": "39,16",
+    "name": "Player Starters 3Troops SCR"
+   }
+  },
+  "08d2d7ec": {
+   "team": {
+    "name": "BG1 Base Patrol",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "yes",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "yes",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "15",
+    "max": "2",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "yes",
+    "onlytargethouseenemy": "no",
+    "waypoint": "P",
+    "script": "08D2EA0C",
+    "taskforce": "08D2D6DC"
+   },
+   "task_force": {
+    "0": "2,FV",
+    "1": "2,MTNK",
+    "name": "BG1 Base Patrol TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "3,37",
+    "1": "5,26",
+    "2": "3,38",
+    "3": "5,22",
+    "4": "3,35",
+    "5": "5,15",
+    "6": "3,36",
+    "7": "5,12",
+    "8": "6,1",
+    "name": "BG1 Base Patrol SCR"
+   }
+  },
+  "0437b71c": {
+   "team": {
+    "name": "German3 Tank Destroyers",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "Germany3",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "yes",
+    "aggressive": "no",
+    "suicide": "yes",
+    "priority": "15",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "D",
+    "script": "04379B7C",
+    "taskforce": "0437B5AC"
+   },
+   "task_force": {
+    "0": "3,TNKD",
+    "name": "German3 Tank Destroyers TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "0,5",
+    "1": "49,0",
+    "2": "11,11",
+    "name": "German3 Tank Destroyers SCR"
+   }
+  },
+  "0a4b243c": {
+   "team": {
+    "name": "German1 Infantry Defenders",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "yes",
+    "house": "Germany1",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "yes",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "yes",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "10",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "yes",
+    "onlytargethouseenemy": "no",
+    "waypoint": "B",
+    "script": "0A4B21CC",
+    "taskforce": "0AFC60BC"
+   },
+   "task_force": {
+    "0": "5,E1",
+    "name": "German Infantry Defenders TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "16,20",
+    "1": "5,10",
+    "2": "16,21",
+    "3": "5,10",
+    "4": "16,22",
+    "5": "5,10",
+    "6": "16,23",
+    "7": "5,10",
+    "8": "49,0",
+    "9": "16,1",
+    "10": "21,0",
+    "11": "21,0",
+    "12": "11,11",
+    "name": "German1 Infantry Defenders SCR"
+   }
+  },
+  "0ae83efc": {
+   "team": {
+    "name": "German1 Infantry Attackers",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "yes",
+    "guardslower": "no",
+    "house": "Germany1",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "yes",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "yes",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "15",
+    "max": "3",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "AG",
+    "script": "0AF8BC7C",
+    "taskforce": "0AF8CAEC"
+   },
+   "task_force": {
+    "0": "5,E1",
+    "name": "German Infantry Attackers TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "0,5",
+    "1": "49,0",
+    "2": "11,11",
+    "name": "German Infantry Attackers SCR"
+   }
+  },
+  "0a4b5dec": {
+   "team": {
+    "name": "German2 Infantry Defenders",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "Germany2",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "yes",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "yes",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "10",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "yes",
+    "onlytargethouseenemy": "no",
+    "waypoint": "C",
+    "script": "0AF8FD3C",
+    "taskforce": "0AFC60BC"
+   },
+   "task_force": {
+    "0": "5,E1",
+    "name": "German Infantry Defenders TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "16,24",
+    "1": "5,10",
+    "2": "16,25",
+    "3": "5,10",
+    "4": "16,26",
+    "5": "5,10",
+    "6": "16,27",
+    "7": "5,10",
+    "8": "49,0",
+    "9": "16,3",
+    "10": "21,0",
+    "11": "21,0",
+    "12": "11,11",
+    "name": "German2 Infantry Defenders SCR"
+   }
+  },
+  "0ae83a4c": {
+   "team": {
+    "name": "German2 Infantry Attackers",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "yes",
+    "guardslower": "no",
+    "house": "Germany2",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "yes",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "yes",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "15",
+    "max": "3",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "AH",
+    "script": "0AF8BC7C",
+    "taskforce": "0AF8CAEC"
+   },
+   "task_force": {
+    "0": "5,E1",
+    "name": "German Infantry Attackers TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "0,5",
+    "1": "49,0",
+    "2": "11,11",
+    "name": "German Infantry Attackers SCR"
+   }
+  },
+  "0a4b5cbc": {
+   "team": {
+    "name": "German3 Infantry Defenders",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "Germany3",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "yes",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "yes",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "10",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "yes",
+    "onlytargethouseenemy": "no",
+    "waypoint": "D",
+    "script": "0AF8F14C",
+    "taskforce": "0AFC60BC"
+   },
+   "task_force": {
+    "0": "5,E1",
+    "name": "German Infantry Defenders TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "16,28",
+    "1": "5,10",
+    "2": "16,29",
+    "3": "5,10",
+    "4": "16,30",
+    "5": "5,10",
+    "6": "16,31",
+    "7": "5,10",
+    "8": "49,0",
+    "9": "16,3",
+    "10": "21,0",
+    "11": "21,0",
+    "12": "11,11",
+    "name": "German3 Infantry Defenders SCR"
+   }
+  },
+  "0ae8391c": {
+   "team": {
+    "name": "German3 Infantry Attackers",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "yes",
+    "guardslower": "no",
+    "house": "Germany3",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "yes",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "yes",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "15",
+    "max": "3",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "AI",
+    "script": "0AF8BC7C",
+    "taskforce": "0AF8CAEC"
+   },
+   "task_force": {
+    "0": "5,E1",
+    "name": "German Infantry Attackers TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "0,5",
+    "1": "49,0",
+    "2": "11,11",
+    "name": "German Infantry Attackers SCR"
+   }
+  },
+  "0a0e17bc": {
+   "team": {
+    "name": "Player MCV Reinforcments",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "Player",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "no",
+    "suicide": "yes",
+    "priority": "20",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "G",
+    "script": "08D2C21C",
+    "taskforce": "0B133F1C"
+   },
+   "task_force": {
+    "0": "1,SMCV",
+    "name": "Player MCV Reinforcments TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "3,98",
+    "1": "49,0",
+    "name": "Player MCV Reinforcments SCR"
+   }
+  },
+  "0b518b7c": {
+   "team": {
+    "name": "Ptrl_Einstein01",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "yes",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "14",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "BV",
+    "script": "0B06F90C",
+    "taskforce": "094607FC"
+   },
+   "task_force": {
+    "0": "2,FV",
+    "1": "2,MTNK",
+    "name": "Ptrl_Einstein01 TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "49,0",
+    "1": "3,42",
+    "2": "3,44",
+    "3": "16,51",
+    "4": "5,5",
+    "5": "16,44",
+    "6": "5,5",
+    "7": "16,52",
+    "8": "5,5",
+    "9": "16,53",
+    "10": "5,5",
+    "11": "16,54",
+    "12": "5,5",
+    "13": "16,53",
+    "14": "5,5",
+    "15": "16,52",
+    "16": "5,5",
+    "17": "16,44",
+    "18": "5,5",
+    "19": "6,4",
+    "name": "Ptrl_Einstein SCR"
+   }
+  },
+  "0b51987c": {
+   "team": {
+    "name": "Ptrl_LFlank01",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "yes",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "14",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "AT",
+    "script": "0948EA8C",
+    "taskforce": "04388B6C"
+   },
+   "task_force": {
+    "0": "1,FV",
+    "1": "2,MTNK",
+    "name": "Ptrl_ArmorPatrol TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "49,0",
+    "1": "3,36",
+    "2": "5,15",
+    "3": "3,37",
+    "4": "5,15",
+    "5": "3,46",
+    "6": "5,15",
+    "7": "3,47",
+    "8": "5,15",
+    "9": "3,45",
+    "10": "5,15",
+    "11": "6,2",
+    "name": "Ptrl_LFlank SCR"
+   }
+  },
+  "0b51848c": {
+   "team": {
+    "name": "Ptrl_RFlank01",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "yes",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "14",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "AY",
+    "script": "043935BC",
+    "taskforce": "04388B6C"
+   },
+   "task_force": {
+    "0": "1,FV",
+    "1": "2,MTNK",
+    "name": "Ptrl_ArmorPatrol TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "49,0",
+    "1": "3,35",
+    "2": "5,15",
+    "3": "3,38",
+    "4": "5,10",
+    "5": "3,48",
+    "6": "5,20",
+    "7": "3,49",
+    "8": "5,15",
+    "9": "3,50",
+    "10": "5,15",
+    "11": "6,2",
+    "name": "Ptrl_RFlank SCR"
+   }
+  },
+  "09479e6c": {
+   "team": {
+    "name": "BG1 Check on G1",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "yes",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "yes",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "20",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "BG",
+    "script": "0947A38C",
+    "taskforce": "09479D5C"
+   },
+   "task_force": {
+    "0": "5,E1",
+    "1": "3,GGI",
+    "name": "BG1 Check on G1 TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "3,59",
+    "1": "3,1",
+    "2": "49,0",
+    "3": "0,4",
+    "4": "0,5",
+    "5": "0,1",
+    "name": "BG1 Check on G1 SCR"
+   }
+  },
+  "0947bd7c": {
+   "team": {
+    "name": "BG1 Check on G3",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "yes",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "no",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "20",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "AY",
+    "script": "0947B9FC",
+    "taskforce": "0947BC6C"
+   },
+   "task_force": {
+    "0": "3,E1",
+    "1": "4,GGI",
+    "name": "BG1 Check on G3 TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "3,49",
+    "1": "3,3",
+    "2": "49,0",
+    "3": "46,131081",
+    "4": "0,9",
+    "5": "0,5",
+    "6": "0,1",
+    "name": "BG1 Check on G3 SCR"
+   }
+  },
+  "0b517a4c": {
+   "team": {
+    "name": "BG1 Check on Germans",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "yes",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "15",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "AQ",
+    "script": "0B5177DC",
+    "taskforce": "0B5176CC"
+   },
+   "task_force": {
+    "0": "4,MTNK",
+    "1": "2,FV",
+    "name": "BG1 Check on Germans TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "16,2",
+    "1": "0,5",
+    "2": "49,0",
+    "3": "0,4",
+    "4": "0,9",
+    "5": "0,2",
+    "6": "0,1",
+    "name": "BG1 Check on Germans SCR"
+   }
+  },
+  "0b41aefc": {
+   "team": {
+    "name": "BG1 Hill Holders",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "yes",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "15",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "script": "0B538DBC",
+    "taskforce": "0B41AB7C"
+   },
+   "task_force": {
+    "0": "5,E1",
+    "1": "3,GGI",
+    "name": "BG1 Hill Holders TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "3,39",
+    "1": "49,0",
+    "2": "11,5",
+    "name": "BG1 Hill Holders SCR"
+   }
+  },
+  "098f40ec": {
+   "team": {
+    "name": "1st Battle Fort Attk",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "20",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "no",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "CN",
+    "script": "090E56CC",
+    "taskforce": "0954621C"
+   },
+   "task_force": {
+    "0": "1,BFRT",
+    "1": "1,E1",
+    "name": "1st Battle Fort Attk TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "34,4",
+    "1": "14,0",
+    "2": "50,150",
+    "3": "5,30",
+    "4": "16,67",
+    "5": "5,50",
+    "6": "16,2",
+    "7": "0,5",
+    "8": "49,0",
+    "9": "16,5",
+    "10": "11,11",
+    "name": "1st Battle Fort Attk SCR"
+   }
+  },
+  "0990a93c": {
+   "team": {
+    "name": "1st Battle Fort Attk 02",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "20",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "no",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "CM",
+    "script": "090E56CC",
+    "taskforce": "0840966C"
+   },
+   "task_force": {
+    "0": "1,BFRT",
+    "1": "1,E1",
+    "name": "1st BattleFort Attk TF2",
+    "group": "-1"
+   },
+   "script": {
+    "0": "34,4",
+    "1": "14,0",
+    "2": "50,150",
+    "3": "5,30",
+    "4": "16,67",
+    "5": "5,50",
+    "6": "16,2",
+    "7": "0,5",
+    "8": "49,0",
+    "9": "16,5",
+    "10": "11,11",
+    "name": "1st Battle Fort Attk SCR"
+   }
+  },
+  "0b831b7c": {
+   "team": {
+    "name": "BG1 Early Attk Air",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "no",
+    "suicide": "no",
+    "priority": "20",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "yes",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "AP",
+    "script": "09456B1C",
+    "taskforce": "0B8317FC"
+   },
+   "task_force": {
+    "0": "2,ORCA",
+    "name": "BG1 Early Attk Air TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "0,5",
+    "1": "49,0",
+    "name": "BG1 Early Attk Air SCR"
+   }
+  },
+  "0909945c": {
+   "team": {
+    "name": "BG1 Early Attk 01",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "yes",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "yes",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "20",
+    "max": "2",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "yes",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "AK",
+    "script": "0943532C",
+    "taskforce": "09452F1C"
+   },
+   "task_force": {
+    "0": "4,E1",
+    "1": "2,GGI",
+    "name": "BG1 Early Attk 01 TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "54,0",
+    "1": "3,66",
+    "2": "53,0",
+    "3": "49,0",
+    "4": "0,4",
+    "5": "0,4",
+    "6": "0,5",
+    "7": "0,1",
+    "name": "BG1 Early Attk 01 SCR"
+   }
+  },
+  "094579dc": {
+   "team": {
+    "name": "BG1 Early Attk 02",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "yes",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "yes",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "yes",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "20",
+    "max": "3",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "AJ",
+    "script": "0945765C",
+    "taskforce": "094578CC"
+   },
+   "task_force": {
+    "0": "2,FV",
+    "1": "3,MTNK",
+    "name": "BG1 Early Attk 02 TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "54,0",
+    "name": "BG1 Early Attk 02 SCR"
+   }
+  },
+  "08f91c8c": {
+   "team": {
+    "name": "Mirage Warning",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy1",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "yes",
+    "suicide": "no",
+    "priority": "20",
+    "max": "1",
+    "techlevel": "0",
+    "group": "6",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "AO",
+    "script": "08F91A1C",
+    "taskforce": "0B5F8A2C"
+   },
+   "task_force": {
+    "0": "2,MGTK",
+    "name": "Mirage Warning TF",
+    "group": "6"
+   },
+   "script": {
+    "0": "50,120",
+    "1": "49,0",
+    "2": "5,10",
+    "3": "3,67",
+    "4": "11,11",
+    "name": "Mirage Warning SCR"
+   }
+  },
+  "0b8486fc": {
+   "team": {
+    "name": "Chronosphere Timer Hack",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "Einstein",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "yes",
+    "looserecruit": "no",
+    "aggressive": "no",
+    "suicide": "yes",
+    "priority": "80",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "yes",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "AP",
+    "script": "0B84848C",
+    "taskforce": "09FD334C"
+   },
+   "task_force": {
+    "0": "3,MTNK",
+    "name": "Chronosphere Timer Hack TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "3,75",
+    "1": "5,605",
+    "2": "39,9",
+    "3": "56,196619",
+    "4": "39,6",
+    "5": "46,196619",
+    "6": "49,0",
+    "name": "Chronosphere Timer Hack SCR"
+   }
+  },
+  "0b75521c": {
+   "team": {
+    "name": "BG2 Barn Garrison",
+    "veteranlevel": "1",
+    "mindcontroldecision": "0",
+    "loadable": "no",
+    "full": "no",
+    "annoyance": "no",
+    "guardslower": "no",
+    "house": "BadGuy2",
+    "recruiter": "no",
+    "autocreate": "no",
+    "prebuild": "no",
+    "reinforce": "no",
+    "droppod": "no",
+    "usetransportorigin": "no",
+    "whiner": "no",
+    "looserecruit": "no",
+    "aggressive": "no",
+    "suicide": "yes",
+    "priority": "20",
+    "max": "1",
+    "techlevel": "0",
+    "group": "-1",
+    "ontransonly": "no",
+    "avoidthreats": "no",
+    "ionimmune": "no",
+    "transportsreturnonunload": "no",
+    "areteammembersrecruitable": "no",
+    "isbasedefense": "no",
+    "onlytargethouseenemy": "no",
+    "waypoint": "CG",
+    "script": "0C27148C",
+    "taskforce": "0C27366C"
+   },
+   "task_force": {
+    "0": "6,E1",
+    "name": "BG2 Barn Garrison TF",
+    "group": "-1"
+   },
+   "script": {
+    "0": "1,79",
+    "1": "49,0",
+    "name": "BG2 Barn Garrison SCR"
+   }
+  }
+ },
+ "waypoints": {
+  "BL": {
+   "id": 63,
+   "xy": [
+    181,
+    126
+   ],
+   "uv": [
+    72.5,
+    170.5
+   ],
+   "inside": false
+  },
+  "BK": {
+   "id": 62,
+   "xy": [
+    180,
+    127
+   ],
+   "uv": [
+    71.5,
+    169.5
+   ],
+   "inside": false
+  },
+  "BM": {
+   "id": 64,
+   "xy": [
+    54,
+    148
+   ],
+   "uv": [
+    50.5,
+    43.5
+   ],
+   "inside": true
+  },
+  "CU": {
+   "id": 98,
+   "xy": [
+    109,
+    20
+   ],
+   "uv": [
+    178.5,
+    98.5
+   ],
+   "inside": true
+  },
+  "G": {
+   "id": 6,
+   "xy": [
+    110,
+    14
+   ],
+   "uv": [
+    184.5,
+    99.5
+   ],
+   "inside": false
+  },
+  "H": {
+   "id": 7,
+   "xy": [
+    80,
+    36
+   ],
+   "uv": [
+    162.5,
+    69.5
+   ],
+   "inside": true
+  },
+  "I": {
+   "id": 8,
+   "xy": [
+    167,
+    71
+   ],
+   "uv": [
+    127.5,
+    156.5
+   ],
+   "inside": false
+  },
+  "CK": {
+   "id": 88,
+   "xy": [
+    116,
+    117
+   ],
+   "uv": [
+    81.5,
+    105.5
+   ],
+   "inside": true
+  },
+  "CL": {
+   "id": 89,
+   "xy": [
+    112,
+    117
+   ],
+   "uv": [
+    81.5,
+    101.5
+   ],
+   "inside": true
+  },
+  "B": {
+   "id": 1,
+   "xy": [
+    80,
+    58
+   ],
+   "uv": [
+    140.5,
+    69.5
+   ],
+   "inside": true
+  },
+  "C": {
+   "id": 2,
+   "xy": [
+    110,
+    41
+   ],
+   "uv": [
+    157.5,
+    99.5
+   ],
+   "inside": true
+  },
+  "D": {
+   "id": 3,
+   "xy": [
+    145,
+    72
+   ],
+   "uv": [
+    126.5,
+    134.5
+   ],
+   "inside": true
+  },
+  "F": {
+   "id": 5,
+   "xy": [
+    100,
+    174
+   ],
+   "uv": [
+    24.5,
+    89.5
+   ],
+   "inside": true
+  },
+  "T": {
+   "id": 19,
+   "xy": [
+    102,
+    176
+   ],
+   "uv": [
+    22.5,
+    91.5
+   ],
+   "inside": true
+  },
+  "K": {
+   "id": 10,
+   "xy": [
+    82,
+    41
+   ],
+   "uv": [
+    157.5,
+    71.5
+   ],
+   "inside": true
+  },
+  "O": {
+   "id": 14,
+   "xy": [
+    161,
+    69
+   ],
+   "uv": [
+    129.5,
+    150.5
+   ],
+   "inside": true
+  },
+  "E": {
+   "id": 4,
+   "xy": [
+    114,
+    126
+   ],
+   "uv": [
+    72.5,
+    103.5
+   ],
+   "inside": true
+  },
+  "P": {
+   "id": 15,
+   "xy": [
+    112,
+    128
+   ],
+   "uv": [
+    70.5,
+    101.5
+   ],
+   "inside": true
+  },
+  "Q": {
+   "id": 16,
+   "xy": [
+    118,
+    128
+   ],
+   "uv": [
+    70.5,
+    107.5
+   ],
+   "inside": true
+  },
+  "R": {
+   "id": 17,
+   "xy": [
+    112,
+    124
+   ],
+   "uv": [
+    74.5,
+    101.5
+   ],
+   "inside": true
+  },
+  "S": {
+   "id": 18,
+   "xy": [
+    118,
+    124
+   ],
+   "uv": [
+    74.5,
+    107.5
+   ],
+   "inside": true
+  },
+  "AG": {
+   "id": 32,
+   "xy": [
+    78,
+    58
+   ],
+   "uv": [
+    140.5,
+    67.5
+   ],
+   "inside": true
+  },
+  "AH": {
+   "id": 33,
+   "xy": [
+    108,
+    43
+   ],
+   "uv": [
+    155.5,
+    97.5
+   ],
+   "inside": true
+  },
+  "AI": {
+   "id": 34,
+   "xy": [
+    145,
+    75
+   ],
+   "uv": [
+    123.5,
+    134.5
+   ],
+   "inside": true
+  },
+  "CH": {
+   "id": 85,
+   "xy": [
+    111,
+    41
+   ],
+   "uv": [
+    157.5,
+    100.5
+   ],
+   "inside": true
+  },
+  "CI": {
+   "id": 86,
+   "xy": [
+    110,
+    40
+   ],
+   "uv": [
+    158.5,
+    99.5
+   ],
+   "inside": true
+  },
+  "CJ": {
+   "id": 87,
+   "xy": [
+    111,
+    40
+   ],
+   "uv": [
+    158.5,
+    100.5
+   ],
+   "inside": true
+  },
+  "BV": {
+   "id": 73,
+   "xy": [
+    121,
+    149
+   ],
+   "uv": [
+    49.5,
+    110.5
+   ],
+   "inside": true
+  },
+  "AT": {
+   "id": 45,
+   "xy": [
+    80,
+    128
+   ],
+   "uv": [
+    70.5,
+    69.5
+   ],
+   "inside": true
+  },
+  "AY": {
+   "id": 50,
+   "xy": [
+    147,
+    133
+   ],
+   "uv": [
+    65.5,
+    136.5
+   ],
+   "inside": true
+  },
+  "BG": {
+   "id": 58,
+   "xy": [
+    94,
+    94
+   ],
+   "uv": [
+    104.5,
+    83.5
+   ],
+   "inside": true
+  },
+  "AQ": {
+   "id": 42,
+   "xy": [
+    115,
+    138
+   ],
+   "uv": [
+    60.5,
+    104.5
+   ],
+   "inside": true
+  },
+  "CN": {
+   "id": 91,
+   "xy": [
+    114,
+    80
+   ],
+   "uv": [
+    118.5,
+    103.5
+   ],
+   "inside": true
+  },
+  "CM": {
+   "id": 90,
+   "xy": [
+    110,
+    79
+   ],
+   "uv": [
+    119.5,
+    99.5
+   ],
+   "inside": true
+  },
+  "AO": {
+   "id": 40,
+   "xy": [
+    112,
+    82
+   ],
+   "uv": [
+    116.5,
+    101.5
+   ],
+   "inside": true
+  },
+  "AP": {
+   "id": 41,
+   "xy": [
+    92,
+    193
+   ],
+   "uv": [
+    5.5,
+    81.5
+   ],
+   "inside": false
+  },
+  "AK": {
+   "id": 36,
+   "xy": [
+    102,
+    137
+   ],
+   "uv": [
+    61.5,
+    91.5
+   ],
+   "inside": true
+  },
+  "AJ": {
+   "id": 35,
+   "xy": [
+    126,
+    137
+   ],
+   "uv": [
+    61.5,
+    115.5
+   ],
+   "inside": true
+  },
+  "CG": {
+   "id": 84,
+   "xy": [
+    105,
+    182
+   ],
+   "uv": [
+    16.5,
+    94.5
+   ],
+   "inside": true
+  }
+ },
+ "tag_defs": {
+  "06b7570c": {
+   "id": "06b7570c",
+   "repeat": 2,
+   "name": "Reclaimed Refinery",
+   "trigger": "08e3176c"
+  },
+  "0b5efb5c": {
+   "id": "0b5efb5c",
+   "repeat": 0,
+   "name": "Refinery Owned",
+   "trigger": "0b5ed59c"
+  },
+  "043710ac": {
+   "id": "043710ac",
+   "repeat": 0,
+   "name": "Crate at BM",
+   "trigger": "0b5ee99c"
+  },
+  "0882e67c": {
+   "id": "0882e67c",
+   "repeat": 2,
+   "name": "Refinery Grabber BG1",
+   "trigger": "0882e27c"
+  },
+  "0881f7dc": {
+   "id": "0881f7dc",
+   "repeat": 2,
+   "name": "Refinery Grabber BG2",
+   "trigger": "0881f32c"
+  },
+  "0c2af46c": {
+   "id": "0c2af46c",
+   "repeat": 0,
+   "name": "BG2 MCV Deployment",
+   "trigger": "0c2c797c"
+  },
+  "0437d90c": {
+   "id": "0437d90c",
+   "repeat": 0,
+   "name": "BG2 Refinery Grabber On",
+   "trigger": "0437c61c"
+  },
+  "0aa916ac": {
+   "id": "0aa916ac",
+   "repeat": 0,
+   "name": "BG2 Production Start",
+   "trigger": "0aa91b1c"
+  },
+  "0aa9672c": {
+   "id": "0aa9672c",
+   "repeat": 0,
+   "name": "BG1 Production Start",
+   "trigger": "0aa915bc"
+  },
+  "0d4eaa7c": {
+   "id": "0d4eaa7c",
+   "repeat": 0,
+   "name": "_Briefing 0 (Armor)",
+   "trigger": "0d4ed32c"
+  },
+  "06b0cbfc": {
+   "id": "06b0cbfc",
+   "repeat": 2,
+   "name": "BG3 Power n Production",
+   "trigger": "08c5d25c"
+  },
+  "088b789c": {
+   "id": "088b789c",
+   "repeat": 0,
+   "name": "_Briefing 1",
+   "trigger": "06bce16c"
+  },
+  "088b808c": {
+   "id": "088b808c",
+   "repeat": 0,
+   "name": "_Briefing 2",
+   "trigger": "088b897c"
+  },
+  "088b52dc": {
+   "id": "088b52dc",
+   "repeat": 0,
+   "name": "_Briefing 3",
+   "trigger": "088aff3c"
+  },
+  "0883e43c": {
+   "id": "0883e43c",
+   "repeat": 0,
+   "name": "_Briefing 4",
+   "trigger": "0883e72c"
+  },
+  "0883f7ec": {
+   "id": "0883f7ec",
+   "repeat": 0,
+   "name": "_Briefing 6 (Troops 2)",
+   "trigger": "0883fbac"
+  },
+  "0a82b89c": {
+   "id": "0a82b89c",
+   "repeat": 0,
+   "name": "_Briefing 5 (Troops 1)",
+   "trigger": "0883f17c"
+  },
+  "0884085c": {
+   "id": "0884085c",
+   "repeat": 0,
+   "name": "_Briefing 7 enable game",
+   "trigger": "0883e27c"
+  },
+  "0884046c": {
+   "id": "0884046c",
+   "repeat": 0,
+   "name": "_Briefing 8 (Brf Over)",
+   "trigger": "0884076c"
+  },
+  "08d2acac": {
+   "id": "08d2acac",
+   "repeat": 2,
+   "name": "BG3 ConYard Killer",
+   "trigger": "08e3167c"
+  },
+  "0437925c": {
+   "id": "0437925c",
+   "repeat": 0,
+   "name": "Germany3 Tank Destroyer",
+   "trigger": "0b6830cc"
+  },
+  "08d2f27c": {
+   "id": "08d2f27c",
+   "repeat": 0,
+   "name": "Player MCV Reinforcment",
+   "trigger": "094ba1dc"
+  },
+  "0a4b6aac": {
+   "id": "0a4b6aac",
+   "repeat": 0,
+   "name": "Germany1 Production Go",
+   "trigger": "0a4b6d9c"
+  },
+  "0a4b639c": {
+   "id": "0a4b639c",
+   "repeat": 0,
+   "name": "Germany2 Production Go",
+   "trigger": "0a4b69bc"
+  },
+  "0a4b5d2c": {
+   "id": "0a4b5d2c",
+   "repeat": 0,
+   "name": "Germany3 Production Go",
+   "trigger": "0a4b62ac"
+  },
+  "08d2c0ac": {
+   "id": "08d2c0ac",
+   "repeat": 0,
+   "name": "BG1 Check on Germans",
+   "trigger": "08d2c96c"
+  },
+  "08d2aa7c": {
+   "id": "08d2aa7c",
+   "repeat": 0,
+   "name": "BG1 Hill Holders Go",
+   "trigger": "08d2ac9c"
+  },
+  "0437cabc": {
+   "id": "0437cabc",
+   "repeat": 0,
+   "name": "1st Battle Fort Attk Go",
+   "trigger": "0437882c"
+  },
+  "0a0c3cac": {
+   "id": "0a0c3cac",
+   "repeat": 0,
+   "name": "Chronosphere Transfer",
+   "trigger": "0a0c3e5c"
+  },
+  "0a0c312c": {
+   "id": "0a0c312c",
+   "repeat": 0,
+   "name": "Chronosphere Timer Hack",
+   "trigger": "0a0c334c"
+  },
+  "0439b62c": {
+   "id": "0439b62c",
+   "repeat": 0,
+   "name": "_Win (Einstein Lab KIA)",
+   "trigger": "0439777c"
+  },
+  "0439ecbc": {
+   "id": "0439ecbc",
+   "repeat": 0,
+   "name": "_Win (Chronosphere KIA)",
+   "trigger": "08bc0c2c"
+  },
+  "0439b7fc": {
+   "id": "0439b7fc",
+   "repeat": 2,
+   "name": "_Win (Cheer)",
+   "trigger": "07b14c3c"
+  },
+  "08c5e20c": {
+   "id": "08c5e20c",
+   "repeat": 0,
+   "name": "Chrono xfer Win Switch",
+   "trigger": "08c5eb3c"
+  },
+  "0a3c365c": {
+   "id": "0a3c365c",
+   "repeat": 0,
+   "name": "_Win (Mission Over)",
+   "trigger": "0a3c3b8c"
+  },
+  "0c26c8dc": {
+   "id": "0c26c8dc",
+   "repeat": 0,
+   "name": "BG2 Garrison Barn",
+   "trigger": "0c26610c"
+  },
+  "09453bcc": {
+   "id": "09453bcc",
+   "repeat": 0,
+   "name": "BG1 Early Attks",
+   "trigger": "094558ec"
+  },
+  "094567ec": {
+   "id": "094567ec",
+   "repeat": 2,
+   "name": "BG1 Early Air Assault",
+   "trigger": "0944643c"
+  },
+  "094564cc": {
+   "id": "094564cc",
+   "repeat": 0,
+   "name": "BG1 Early Air Asslt Off",
+   "trigger": "094566fc"
+  },
+  "09451acc": {
+   "id": "09451acc",
+   "repeat": 0,
+   "name": "BG1 Early Air Asslt Go",
+   "trigger": "094563dc"
+  },
+  "0b5fc80c": {
+   "id": "0b5fc80c",
+   "repeat": 0,
+   "name": "Mirage Warning Go",
+   "trigger": "0b5f81ec"
+  },
+  "0ac7c0dc": {
+   "id": "0ac7c0dc",
+   "repeat": 0,
+   "name": "Mirage Warning Audio",
+   "trigger": "0ac7c6ec"
+  },
+  "043a9cac": {
+   "id": "043a9cac",
+   "repeat": 0,
+   "name": "Germany1 Sell KIA_01",
+   "trigger": "043b06cc"
+  },
+  "043a999c": {
+   "id": "043a999c",
+   "repeat": 0,
+   "name": "Germany1 Sell KIA_02",
+   "trigger": "043a9bbc"
+  },
+  "06b6647c": {
+   "id": "06b6647c",
+   "repeat": 0,
+   "name": "Germany2 Sell KIA_02",
+   "trigger": "043a98ac"
+  },
+  "0951720c": {
+   "id": "0951720c",
+   "repeat": 0,
+   "name": "Germany2 Sell KIA_01",
+   "trigger": "0950d82c"
+  },
+  "09517d0c": {
+   "id": "09517d0c",
+   "repeat": 0,
+   "name": "Germany3 Sell KIA_02",
+   "trigger": "0951711c"
+  },
+  "0951757c": {
+   "id": "0951757c",
+   "repeat": 0,
+   "name": "Germany3 Sell KIA_01",
+   "trigger": "09517c1c"
+  },
+  "07d5428c": {
+   "id": "07d5428c",
+   "repeat": 0,
+   "name": "_Lose (Lost All)",
+   "trigger": "07d4d4ac"
+  },
+  "08cf46ec": {
+   "id": "08cf46ec",
+   "repeat": 0,
+   "name": "BG1 Early Attks 01",
+   "trigger": "08cf47cc"
+  },
+  "08cf376c": {
+   "id": "08cf376c",
+   "repeat": 0,
+   "name": "BG1 Early Attks 02",
+   "trigger": "08cf3b4c"
+  },
+  "09a4f7ec": {
+   "id": "09a4f7ec",
+   "repeat": 0,
+   "name": "BG1 German Check Team",
+   "trigger": "079504dc"
+  },
+  "079e448c": {
+   "id": "079e448c",
+   "repeat": 0,
+   "name": "Industrial_Plant_Brief",
+   "trigger": "079e4b7c"
+  },
+  "078c6e7c": {
+   "id": "078c6e7c",
+   "repeat": 0,
+   "name": "G1_Barracks_Gone",
+   "trigger": "078c61ec"
+  },
+  "078c6b4c": {
+   "id": "078c6b4c",
+   "repeat": 0,
+   "name": "G2_Barracks_Gone",
+   "trigger": "078c6d8c"
+  },
+  "078c681c": {
+   "id": "078c681c",
+   "repeat": 0,
+   "name": "G3_Barracks_Gone",
+   "trigger": "078c6a5c"
+  },
+  "07a3e50c": {
+   "id": "07a3e50c",
+   "repeat": 2,
+   "name": "Objective2_Text",
+   "trigger": "07a3ea2c"
+  },
+  "09151cac": {
+   "id": "09151cac",
+   "repeat": 0,
+   "name": "Refinery_Is_Players",
+   "trigger": "0915344c"
+  },
+  "04f58e4c": {
+   "id": "04f58e4c",
+   "repeat": 0,
+   "name": "All_Hunt_Player",
+   "trigger": "04f5d48c"
+  },
+  "04f58b1c": {
+   "id": "04f58b1c",
+   "repeat": 0,
+   "name": "Player_Deployed_MCV",
+   "trigger": "04f58d5c"
+  },
+  "07831c2c": {
+   "id": "07831c2c",
+   "repeat": 0,
+   "name": "Battlefortress_Found",
+   "trigger": "078370fc"
+  },
+  "090255ec": {
+   "id": "090255ec",
+   "repeat": 0,
+   "name": "Troops1_Arrived",
+   "trigger": "09025b6c"
+  },
+  "090252bc": {
+   "id": "090252bc",
+   "repeat": 0,
+   "name": "Troops2_Arrived",
+   "trigger": "090254fc"
+  },
+  "0902179c": {
+   "id": "0902179c",
+   "repeat": 0,
+   "name": "Troops3_Arrived",
+   "trigger": "090251cc"
+  },
+  "077f8d4c": {
+   "id": "077f8d4c",
+   "repeat": 0,
+   "name": "Center_On_MCV",
+   "trigger": "077ff39c"
+  },
+  "0950016c": {
+   "id": "0950016c",
+   "repeat": 0,
+   "name": "Delay_Reinforcement",
+   "trigger": "095031dc"
+  },
+  "0790c44c": {
+   "id": "0790c44c",
+   "repeat": 0,
+   "name": "_BG1_Hates_Player",
+   "trigger": "0790c9cc"
+  },
+  "0790ff4c": {
+   "id": "0790ff4c",
+   "repeat": 0,
+   "name": "_BG2_Hates_Player",
+   "trigger": "0790c35c"
+  }
+ },
+ "celltags": [
+  {
+   "cell": "131118",
+   "tag": "0d4eaa7c",
+   "xy": [
+    118,
+    131
+   ],
+   "uv": [
+    67.5,
+    107.5
+   ],
+   "inside": true
+  },
+  {
+   "cell": "148054",
+   "tag": "043710ac",
+   "xy": [
+    54,
+    148
+   ],
+   "uv": [
+    50.5,
+    43.5
+   ],
+   "inside": true
+  }
+ ]
+}

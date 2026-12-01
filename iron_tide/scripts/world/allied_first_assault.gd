@@ -130,7 +130,10 @@ func apply(w,s: Dictionary,cmd: Dictionary,opening) -> bool:
 		5:
 			for u in w.units:
 				if w.actor_alive(u) and u.special.get("allied_first_team","")==arg: u.special.erase("allied_first_team")
-		19: Ra2Sfx.play(arg)
+		19:
+			# Ping_PP_Two's CameraSwitch already played during the synchronized A01_P01E briefing.
+			if not (cmd.trigger=="08a8e55c" and arg=="CameraSwitch" and s.get("assault_radio_delivered",false)):
+				Ra2Sfx.play(arg)
 		21:
 			if arg=="A01_p01":
 				if not s.get("assault_radio_delivered",false): m.speech(w,"伊娃","指挥官，请占领发电厂，为时光机供电。","a01_p01")
@@ -142,7 +145,10 @@ func apply(w,s: Dictionary,cmd: Dictionary,opening) -> bool:
 			s.assault_input_locked=true
 			w.cancel_pointer_gestures()
 		47: s.assault_input_locked=false
-		48,112: w.center_on(m.wp(wp))
+		48,112:
+			# Base/TM/PP camera cuts already ran (or were skipped) with A01_P01E; avoid a zero-delay camera flash.
+			if not (s.get("assault_radio_delivered",false) and cmd.trigger in ["0b0246cc","0b022dec","08a8e55c"]):
+				w.center_on(m.wp(wp))
 		53,54:
 			var id:=arg.to_lower()
 			match id:

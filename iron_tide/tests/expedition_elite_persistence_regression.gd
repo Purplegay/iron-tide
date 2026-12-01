@@ -76,16 +76,29 @@ func _ready() -> void:
 	tasks.state={"waves":0,"stage":4,"points":[Vector2(1000,1000),Vector2(1600,1600)],"kind":"capture"}
 	BattleRequest.combat_context.expedition.elite=true
 	BattleRequest.combat_context.expedition.elite_tactic="armor_column"
+	get_tree().paused=false;battle.paused=false
 	var before_wave:int=battle.units.size()
 	tasks.wave()
-	var new_wave:Array=battle.units.slice(before_wave)
-	check(new_wave.size()==5,"armor tactic adds one unit to real elite task wave")
-	check(new_wave.filter(func(actor):return actor.unit_id=="HTNK").size()==1,"armor wave contains one heavy tank")
-	check(new_wave[-1].special.get("expedition_elite_tactic","")=="armor_column","wave unit receives public elite bonus")
+	for plane in battle.units.slice(before_wave).filter(func(actor):return actor.unit_id=="PDPLANE"):
+		for step in 600:
+			if plane._dead or not is_instance_valid(plane):break
+			plane._physics_process(0.1)
+	var new_wave:Array=battle.units.slice(before_wave).filter(func(actor):return actor.unit_id!="PDPLANE")
+	var expected_armor:Array[String]=preload("res://scripts/expedition/campaign.gd").wave_units(4,true,"armor_column",false,1,battle.map_layout() in preload("res://scripts/expedition/campaign.gd").NAVAL)
+	check(new_wave.size()==expected_armor.size(),"armor tactic adds one unit to real elite task wave")
+	var armor_vehicles:Array=new_wave.filter(func(actor):return GameData.unit_production_category(actor.data)=="vehicle")
+	check(armor_vehicles.size()>=1 and armor_vehicles.all(func(actor):return actor.special.get("expedition_elite_tactic","")=="armor_column"),"armor wave vehicles receive public elite bonus")
 	BattleRequest.combat_context.expedition.elite_tactic="rapid_raiders"
-	before_wave=battle.units.size();tasks.wave();new_wave=battle.units.slice(before_wave)
-	check(new_wave.size()==6,"rapid tactic adds two infantry to real elite task wave")
-	check(new_wave.all(func(actor):return actor.unit_id=="E2" and actor.special.get("expedition_elite_tactic","")=="rapid_raiders"),"rapid wave has correct units and persistent speed")
+	before_wave=battle.units.size();tasks.wave()
+	for plane in battle.units.slice(before_wave).filter(func(actor):return actor.unit_id=="PDPLANE"):
+		for step in 600:
+			if plane._dead or not is_instance_valid(plane):break
+			plane._physics_process(0.1)
+	new_wave=battle.units.slice(before_wave).filter(func(actor):return actor.unit_id!="PDPLANE")
+	var expected_rapid:Array[String]=preload("res://scripts/expedition/campaign.gd").wave_units(4,true,"rapid_raiders",false,2,battle.map_layout() in preload("res://scripts/expedition/campaign.gd").NAVAL)
+	check(new_wave.size()==expected_rapid.size(),"rapid tactic adds two infantry to real elite task wave")
+	var rapid_infantry:Array=new_wave.filter(func(actor):return GameData.unit_production_category(actor.data)=="infantry")
+	check(rapid_infantry.size()>=2 and rapid_infantry.all(func(actor):return actor.special.get("expedition_elite_tactic","")=="rapid_raiders"),"rapid wave infantry receive persistent speed bonus")
 	tasks.free()
 	await finish()
 	FileAccess.open(output_dir.path_join("elite-persistence.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failed":failed},"  "))

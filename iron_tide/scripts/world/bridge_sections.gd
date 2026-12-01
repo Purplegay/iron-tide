@@ -20,5 +20,5 @@ static func native_horizontal(name: String, span: Rect2) -> bool:
 	if name.begins_with("LOBRDG"):
 		var number := int(name.trim_prefix("LOBRDG"))
 		# Imported axes are u=-ry, v=rx. The two low-bridge overlay sets rotate.
-		return number in range(10,19) or number in range(23,27)
+		return number in range(10,19) or number in range(23,27) or number == 28
 	return span.size.x >= span.size.y

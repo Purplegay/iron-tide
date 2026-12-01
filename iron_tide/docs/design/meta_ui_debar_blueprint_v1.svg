@@ -1,0 +1,467 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img">
+  <title>铁潮 Iron Tide · 全界面“去 Bar 化”与极细滚动条治理蓝图（顶栏瘦身 / 单位养成 / 涂装与设置 / 全局 ScrollBar 规范）</title>
+
+  <defs>
+    <linearGradient id="bgC" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#050a11"/>
+      <stop offset="55%" stop-color="#091320"/>
+      <stop offset="100%" stop-color="#050b13"/>
+    </linearGradient>
+    <linearGradient id="cardC" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#111d2d" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#0a121d" stop-opacity="0.99"/>
+    </linearGradient>
+    <linearGradient id="subC" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0d1725"/>
+      <stop offset="100%" stop-color="#08101a"/>
+    </linearGradient>
+    <linearGradient id="badGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3b161b"/>
+      <stop offset="100%" stop-color="#261116"/>
+    </linearGradient>
+    <linearGradient id="goodGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0d2a20"/>
+      <stop offset="100%" stop-color="#0b1f1a"/>
+    </linearGradient>
+    <pattern id="gridC" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1e3a5f" stroke-width="0.6" stroke-opacity="0.26"/>
+    </pattern>
+  </defs>
+
+  <style>
+    .f-zh { font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif; }
+    .f-mono { font-family: "Consolas", "Cascadia Code", monospace; }
+  </style>
+
+  <!-- 背景 -->
+  <rect width="1920" height="1080" fill="url(#bgC)"/>
+  <rect width="1920" height="1080" fill="url(#gridC)"/>
+
+  <!-- 顶部标题条 -->
+  <rect x="0" y="0" width="1920" height="60" fill="#09111c"/>
+  <line x1="0" y1="60" x2="1920" y2="60" stroke="#284b6e" stroke-width="1.5"/>
+  <rect x="0" y="0" width="6" height="60" fill="#fbbf24"/>
+  <text x="24" y="38" class="f-zh" font-size="22" font-weight="700" fill="#ffffff">全界面“去 Bar 化”与滚动条治理系统蓝图</text>
+  <rect x="448" y="16" width="440" height="28" rx="5" fill="#132538" stroke="#38bdf8"/>
+  <text x="668" y="35" text-anchor="middle" class="f-zh" font-size="13" fill="#bae6fd">针对：顶栏多层横条叠叠乐 · 多页超长瀑布流 · 粗灰默认滚动条</text>
+  <text x="1894" y="37" text-anchor="end" class="f-zh" font-size="13" fill="#89a5c0">可与方案 A 或方案 B 配套落地</text>
+
+  <!-- ==================== 象限 1（左上）：顶栏“Bar 叠叠乐”瘦身前后对照 (x=20, y=76, w=930, h=486) ==================== -->
+  <g transform="translate(20, 76)">
+    <rect width="930" height="486" rx="8" fill="url(#cardC)" stroke="#29527a" stroke-width="1.4"/>
+    <rect x="16" y="14" width="28" height="28" rx="5" fill="#2a1d10" stroke="#fbbf24"/>
+    <text x="30" y="33" text-anchor="middle" class="f-mono" font-size="14" font-weight="700" fill="#fde047">1</text>
+    <text x="56" y="34" class="f-zh" font-size="18" font-weight="700" fill="#93d5ff">驻防基地顶栏瘦身：消除 5~6 层横条叠叠乐</text>
+    <text x="912" y="33" text-anchor="end" class="f-zh" font-size="12" fill="#7c98b5">meta_screen.gd 公共外壳改造</text>
+
+    <!-- 左侧 BEFORE：现状 6 层 Bar -->
+    <g transform="translate(18, 56)">
+      <rect width="438" height="410" rx="7" fill="#0d121a" stroke="#991b1b" stroke-width="1.3"/>
+      <rect x="0" y="0" width="438" height="32" rx="7" fill="#331518"/>
+      <text x="14" y="21" class="f-zh" font-size="13" font-weight="700" fill="#fca5a5">现状痛点（进入单位页顶部被吃掉 ~250px）</text>
+
+      <!-- 堆叠的 6 条 Bar 示意 -->
+      <g transform="translate(12, 42)">
+        <rect x="0" y="0" width="414" height="28" rx="3" fill="url(#badGrad)" stroke="#ef4444"/>
+        <text x="10" y="18" class="f-zh" font-size="11.5" fill="#fecaca">Bar 1：驻防基地大标题 + 3 货币 + 返回主菜单 (42px)</text>
+
+        <rect x="0" y="34" width="414" height="48" rx="3" fill="url(#badGrad)" stroke="#ef4444"/>
+        <text x="10" y="53" class="f-zh" font-size="11.5" fill="#fecaca">Bar 2：HFlowContainer 9 个大页签，窄屏直接折成 2 行！(74px)</text>
+        <text x="10" y="72" class="f-zh" font-size="10.5" fill="#f87171">[后勤] [单位] [英雄] [百合子] [远征] [抽卡] [科技] / [任务] [商店]</text>
+
+        <rect x="0" y="88" width="414" height="28" rx="3" fill="url(#badGrad)" stroke="#f97316"/>
+        <text x="10" y="106" class="f-zh" font-size="11.5" fill="#fed7aa">Bar 3：子页长说明文字 + 阵营下拉 + 专属筛选框 (38px)</text>
+
+        <rect x="0" y="122" width="414" height="28" rx="3" fill="url(#badGrad)" stroke="#f97316"/>
+        <text x="10" y="140" class="f-zh" font-size="11.5" fill="#fed7aa">Bar 4：尤里未解锁紫色横幅整条占行 (34px)</text>
+
+        <rect x="0" y="156" width="414" height="28" rx="3" fill="url(#badGrad)" stroke="#f97316"/>
+        <text x="10" y="174" class="f-zh" font-size="11.5" fill="#fed7aa">Bar 5：自动装配当前 / 全部兵种按钮行 + 结果文字 (36px)</text>
+
+        <rect x="0" y="190" width="414" height="22" rx="3" fill="#2a1a16" stroke="#b45309"/>
+        <text x="10" y="205" class="f-zh" font-size="10.5" fill="#fde68a">Bar 6：自动装配规则灰色提示长句 (24px)</text>
+
+        <!-- 被压扁的真正内容区（拆分为左右两栏，模拟两道粗灰滚条且不压字） -->
+        <rect x="0" y="220" width="136" height="134" rx="4" fill="#101a27" stroke="#334155" stroke-dasharray="4 3"/>
+        <text x="60" y="276" text-anchor="middle" class="f-zh" font-size="12" font-weight="700" fill="#94a3b8">左栏列表</text>
+        <text x="60" y="298" text-anchor="middle" class="f-zh" font-size="10.5" fill="#f87171">被压矮狂滚</text>
+        <rect x="120" y="224" width="14" height="126" fill="#334155"/>
+        <rect x="122" y="236" width="10" height="44" rx="2" fill="#94a3b8"/>
+
+        <rect x="144" y="220" width="270" height="134" rx="4" fill="#101a27" stroke="#334155" stroke-dasharray="4 3"/>
+        <text x="270" y="276" text-anchor="middle" class="f-zh" font-size="13" font-weight="700" fill="#94a3b8">真正的内容区被压得又扁又矮</text>
+        <text x="270" y="298" text-anchor="middle" class="f-zh" font-size="11" fill="#f87171">两栏各挂粗灰 ScrollBar 上下猛拉！</text>
+        <rect x="398" y="224" width="14" height="126" fill="#334155"/>
+        <rect x="400" y="236" width="10" height="28" rx="2" fill="#94a3b8"/>
+      </g>
+    </g>
+
+    <!-- 中间箭头 -->
+    <g transform="translate(461, 240)">
+      <path d="M 0 18 L 16 18 L 16 8 L 30 22 L 16 36 L 16 26 L 0 26 Z" fill="#38bdf8"/>
+    </g>
+
+    <!-- 右侧 AFTER：优化后仅 1 条极薄顶栏 -->
+    <g transform="translate(496, 56)">
+      <rect width="416" height="410" rx="7" fill="#0b1520" stroke="#22864d" stroke-width="1.4"/>
+      <rect x="0" y="0" width="416" height="32" rx="7" fill="#0f2e22"/>
+      <text x="14" y="21" class="f-zh" font-size="13" font-weight="700" fill="#86efac">优化后：释放 +180px 垂直空间（+32% 视野）</text>
+
+      <g transform="translate(12, 42)">
+        <!-- 唯一的 34px 极薄顶栏 -->
+        <rect x="0" y="0" width="392" height="30" rx="4" fill="url(#goodGrad)" stroke="#4ade80"/>
+        <text x="10" y="19" class="f-zh" font-size="11.5" font-weight="700" fill="#d1fae5">唯一顶栏 (48px)：页面名 + 3货币胶囊 + 返回</text>
+
+        <!-- 下方全屏高度主体区 -->
+        <!-- 左导航轨 -->
+        <rect x="0" y="38" width="76" height="316" rx="4" fill="#0f1f30" stroke="#38bdf8"/>
+        <text x="38" y="64" text-anchor="middle" class="f-zh" font-size="11" font-weight="700" fill="#7dd3fc">左侧</text>
+        <text x="38" y="82" text-anchor="middle" class="f-zh" font-size="11" font-weight="700" fill="#7dd3fc">基地轨</text>
+        <text x="38" y="106" text-anchor="middle" class="f-zh" font-size="10" fill="#94a3b8">9 个模块</text>
+        <text x="38" y="122" text-anchor="middle" class="f-zh" font-size="10" fill="#94a3b8">不再占</text>
+        <text x="38" y="138" text-anchor="middle" class="f-zh" font-size="10" fill="#94a3b8">顶部高度</text>
+
+        <!-- 中右超大主体区 -->
+        <rect x="84" y="38" width="308" height="316" rx="4" fill="#102133" stroke="#2f668c"/>
+        <text x="238" y="120" text-anchor="middle" class="f-zh" font-size="15" font-weight="700" fill="#e0f2fe">95% 屏幕高度归还给核心内容</text>
+
+        <!-- 3 条具体收纳规则 -->
+        <rect x="98" y="148" width="280" height="44" rx="4" fill="#0b1724" stroke="#225075"/>
+        <text x="108" y="167" class="f-zh" font-size="11" fill="#bae6fd">① 规则与提示 → 收进「?」角标或折叠抽屉</text>
+        <text x="108" y="184" class="f-zh" font-size="10.5" fill="#7c98b5">不再常驻一整行灰字占高度</text>
+
+        <rect x="98" y="200" width="280" height="44" rx="4" fill="#0b1724" stroke="#225075"/>
+        <text x="108" y="219" class="f-zh" font-size="11" fill="#bae6fd">② 筛选与一键装配 → 沉入左侧列表顶头</text>
+        <text x="108" y="236" class="f-zh" font-size="10.5" fill="#7c98b5">操作就近原则，右栏从顶到底全看详情</text>
+
+        <rect x="98" y="252" width="280" height="44" rx="4" fill="#0b1724" stroke="#225075"/>
+        <text x="108" y="271" class="f-zh" font-size="11" fill="#bae6fd">③ 未解锁提示 → 合并进阵营药丸气泡</text>
+        <text x="108" y="288" class="f-zh" font-size="10.5" fill="#7c98b5">取消整条紫色横幅，悬停即知解锁条件</text>
+
+        <text x="238" y="330" text-anchor="middle" class="f-zh" font-size="12" font-weight="700" fill="#4ade80">适用于：英雄 · 单位 · 技能抽卡 · 远征 · 科技</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ==================== 象限 2（右上）：单位养成页去 Bar + 去长滚屏重构示意 (x=970, y=76, w=930, h=486) ==================== -->
+  <g transform="translate(970, 76)">
+    <rect width="930" height="486" rx="8" fill="url(#cardC)" stroke="#29527a" stroke-width="1.4"/>
+    <rect x="16" y="14" width="28" height="28" rx="5" fill="#132d45" stroke="#38bdf8"/>
+    <text x="30" y="33" text-anchor="middle" class="f-mono" font-size="14" font-weight="700" fill="#7dd3fc">2</text>
+    <text x="56" y="34" class="f-zh" font-size="18" font-weight="700" fill="#93d5ff">单位养成重构：把顶部 4 条 Bar 沉入侧栏 + 右侧分页</text>
+    <text x="912" y="33" text-anchor="end" class="f-zh" font-size="12" fill="#7c98b5">meta_screen.gd 单位页</text>
+
+    <!-- 模拟重构后的单位养成微型线框图 -->
+    <g transform="translate(18, 56)">
+      <rect width="894" height="410" rx="7" fill="#09121e" stroke="#25486b" stroke-width="1.2"/>
+
+      <!-- 左侧单位侧边栏 (w=264) -->
+      <g transform="translate(12, 12)">
+        <rect width="264" height="386" rx="6" fill="url(#subC)" stroke="#2a5278"/>
+        <!-- 阵营药丸一行（取代原下拉+尤里横条） -->
+        <rect x="10" y="10" width="54" height="24" rx="4" fill="#173a59" stroke="#38bdf8"/>
+        <text x="37" y="26" text-anchor="middle" class="f-zh" font-size="11" font-weight="700" fill="#ffffff">全部</text>
+        <rect x="69" y="10" width="54" height="24" rx="4" fill="#0e1a28" stroke="#223c58"/>
+        <text x="96" y="26" text-anchor="middle" class="f-zh" font-size="11" fill="#9ab2ca">盟军</text>
+        <rect x="128" y="10" width="54" height="24" rx="4" fill="#0e1a28" stroke="#223c58"/>
+        <text x="155" y="26" text-anchor="middle" class="f-zh" font-size="11" fill="#9ab2ca">苏军</text>
+        <rect x="187" y="10" width="67" height="24" rx="4" fill="#1b1326" stroke="#6b428a"/>
+        <text x="220" y="26" text-anchor="middle" class="f-zh" font-size="11" fill="#c084fc">尤里(锁)</text>
+
+        <!-- 搜索 + 仅专属开关合一行 -->
+        <rect x="10" y="42" width="154" height="26" rx="4" fill="#08101a" stroke="#223e5b"/>
+        <text x="20" y="59" class="f-zh" font-size="11" fill="#64748b">搜单位名…</text>
+        <rect x="170" y="42" width="84" height="26" rx="4" fill="#13293d" stroke="#38bdf8"/>
+        <text x="212" y="59" text-anchor="middle" class="f-zh" font-size="11" fill="#bae6fd">仅看专属 ✓</text>
+
+        <!-- 紧凑单位列表（整行可点击，取消冗余“查看”小按钮！） -->
+        <g transform="translate(10, 78)">
+          <rect x="0" y="0" width="236" height="48" rx="5" fill="#15324e" stroke="#38bdf8" stroke-width="1.4"/>
+          <rect x="8" y="8" width="36" height="32" rx="3" fill="#1d4466"/>
+          <text x="52" y="22" class="f-zh" font-size="12.5" font-weight="700" fill="#ffffff">光棱坦克</text>
+          <text x="52" y="39" class="f-zh" font-size="10.5" fill="#7dd3fc">W 已装 · 被动已装 · 专属天赋</text>
+
+          <rect x="0" y="54" width="236" height="48" rx="5" fill="#0e1a28" stroke="#1e354d"/>
+          <rect x="8" y="62" width="36" height="32" rx="3" fill="#2c1d1b"/>
+          <text x="52" y="76" class="f-zh" font-size="12.5" fill="#d7e8f8">天启坦克</text>
+          <text x="52" y="93" class="f-zh" font-size="10.5" fill="#7c98b5">W 已装 · 被动空 · 专属天赋</text>
+          <circle cx="226" cy="64" r="3.5" fill="#fbbf24"/>
+
+          <rect x="0" y="108" width="236" height="48" rx="5" fill="#0e1a28" stroke="#1e354d"/>
+          <rect x="8" y="116" width="36" height="32" rx="3" fill="#162d3e"/>
+          <text x="52" y="130" class="f-zh" font-size="12.5" fill="#d7e8f8">幻影坦克</text>
+          <text x="52" y="147" class="f-zh" font-size="10.5" fill="#7c98b5">W 已装 · 被动已装</text>
+
+          <rect x="0" y="162" width="236" height="48" rx="5" fill="#0e1a28" stroke="#1e354d"/>
+          <rect x="8" y="170" width="36" height="32" rx="3" fill="#2b2216"/>
+          <text x="52" y="184" class="f-zh" font-size="12.5" fill="#d7e8f8">基洛夫空艇</text>
+          <text x="52" y="201" class="f-zh" font-size="10.5" fill="#7c98b5">W 空 · 被动空</text>
+        </g>
+
+        <!-- 底部沉底的一键装配工具（不再浮在顶栏占整行！） -->
+        <rect x="10" y="344" width="244" height="32" rx="5" fill="#152b42" stroke="#3b6e99"/>
+        <text x="132" y="364" text-anchor="middle" class="f-zh" font-size="11.5" font-weight="700" fill="#bae6fd">一键为全部单位智能配技能</text>
+        <!-- 5px细条 -->
+        <rect x="252" y="80" width="4" height="252" rx="2" fill="#38bdf8" fill-opacity="0.45"/>
+      </g>
+
+      <!-- 右侧改造工作台 (x=288..882, w=594) -->
+      <g transform="translate(288, 12)">
+        <rect width="594" height="386" rx="6" fill="url(#subC)" stroke="#2a5278"/>
+
+        <!-- 上半：左模型 + 右 3 条属性轨道并排（告别模型占满整宽再往下拉！） -->
+        <g transform="translate(12, 12)">
+          <!-- 模型展示小框 -->
+          <rect x="0" y="0" width="224" height="150" rx="6" fill="#091725" stroke="#285075"/>
+          <text x="12" y="22" class="f-zh" font-size="14" font-weight="700" fill="#ffffff">光棱坦克 · 盟军</text>
+          <rect x="150" y="7" width="64" height="20" rx="3" fill="#142d44" stroke="#38bdf8"/>
+          <text x="182" y="21" text-anchor="middle" class="f-zh" font-size="10.5" fill="#bae6fd">涂装 ↗</text>
+          <ellipse cx="112" cy="108" rx="68" ry="18" fill="#07121c" stroke="#38bdf8" stroke-opacity="0.6"/>
+          <rect x="78" y="78" width="68" height="26" rx="4" fill="#38bdf8" fill-opacity="0.4" stroke="#7dd3fc"/>
+          <text x="112" y="140" text-anchor="middle" class="f-zh" font-size="10.5" fill="#4ade80">攻 ×1.35 · 减伤 ×0.85</text>
+
+          <!-- 右侧 3 条属性轨道紧凑卡 -->
+          <rect x="236" y="0" width="334" height="46" rx="5" fill="#101f30" stroke="#25486b"/>
+          <text x="248" y="20" class="f-zh" font-size="12" font-weight="700" fill="#e2eef8">定制火力 Lv.5/10</text>
+          <rect x="248" y="28" width="170" height="6" rx="3" fill="#09131f"/>
+          <rect x="248" y="28" width="85" height="6" rx="3" fill="#38bdf8"/>
+          <rect x="444" y="9" width="116" height="28" rx="4" fill="#b45309" stroke="#fcd34d"/>
+          <text x="502" y="27" text-anchor="middle" class="f-zh" font-size="11.5" font-weight="700" fill="#ffffff">升级 600 券</text>
+
+          <rect x="236" y="52" width="334" height="46" rx="5" fill="#101f30" stroke="#25486b"/>
+          <text x="248" y="72" class="f-zh" font-size="12" font-weight="700" fill="#e2eef8">定制装甲 Lv.4/10</text>
+          <rect x="248" y="80" width="170" height="6" rx="3" fill="#09131f"/>
+          <rect x="248" y="80" width="68" height="6" rx="3" fill="#4ade80"/>
+          <rect x="444" y="61" width="116" height="28" rx="4" fill="#b45309" stroke="#fcd34d"/>
+          <text x="502" y="79" text-anchor="middle" class="f-zh" font-size="11.5" font-weight="700" fill="#ffffff">升级 520 券</text>
+
+          <rect x="236" y="104" width="334" height="46" rx="5" fill="#101f30" stroke="#25486b"/>
+          <text x="248" y="124" class="f-zh" font-size="12" font-weight="700" fill="#e2eef8">机制强化 Lv.2/5</text>
+          <rect x="248" y="132" width="170" height="6" rx="3" fill="#09131f"/>
+          <rect x="248" y="132" width="68" height="6" rx="3" fill="#fbbf24"/>
+          <rect x="444" y="113" width="116" height="28" rx="4" fill="#0369a1" stroke="#7dd3fc"/>
+          <text x="502" y="131" text-anchor="middle" class="f-zh" font-size="11.5" font-weight="700" fill="#ffffff">升级 200 核</text>
+        </g>
+
+        <!-- 下半：3 枚子页签切换（告别专属卡+天赋+技能槽竖着叠 3000px！） -->
+        <g transform="translate(12, 174)">
+          <rect x="0" y="0" width="144" height="30" rx="5" fill="#173a59" stroke="#38bdf8"/>
+          <text x="72" y="20" text-anchor="middle" class="f-zh" font-size="12" font-weight="700" fill="#ffffff">技能装配 (W+被动)</text>
+
+          <rect x="152" y="0" width="144" height="30" rx="5" fill="#0d1826" stroke="#223e59"/>
+          <text x="224" y="20" text-anchor="middle" class="f-zh" font-size="12" fill="#9fb5cc">专属天赋 (2/2)</text>
+
+          <rect x="304" y="0" width="144" height="30" rx="5" fill="#0d1826" stroke="#223e59"/>
+          <text x="376" y="20" text-anchor="middle" class="f-zh" font-size="12" fill="#9fb5cc">适用专属卡 (2)</text>
+
+          <rect x="466" y="0" width="104" height="30" rx="5" fill="#132c42" stroke="#38bdf8"/>
+          <text x="518" y="20" text-anchor="middle" class="f-zh" font-size="11.5" fill="#bae6fd">智能配本兵种</text>
+
+          <!-- 下方当前页签内容区 -->
+          <rect x="0" y="38" width="570" height="162" rx="6" fill="#0c1724" stroke="#234566"/>
+          <rect x="14" y="52" width="264" height="134" rx="5" fill="#112032" stroke="#c28e2c"/>
+          <text x="26" y="76" class="f-zh" font-size="13" font-weight="700" fill="#fde047">W 主动槽 · 光棱折射齐射</text>
+          <text x="26" y="98" class="f-zh" font-size="11" fill="#cbd5e1">Lv.2 / 3 · 下拉直接切换已获主动卡</text>
+          <rect x="26" y="142" width="106" height="30" rx="4" fill="#17344f" stroke="#38bdf8"/>
+          <text x="79" y="162" text-anchor="middle" class="f-zh" font-size="11.5" fill="#e0f2fe">▶ 技能演示</text>
+          <rect x="142" y="142" width="124" height="30" rx="4" fill="#182a3d" stroke="#476c8f"/>
+          <text x="204" y="162" text-anchor="middle" class="f-zh" font-size="11.5" fill="#d7e8f8">更换 / 升级 ▾</text>
+
+          <rect x="292" y="52" width="264" height="134" rx="5" fill="#112032" stroke="#386896"/>
+          <text x="304" y="76" class="f-zh" font-size="13" font-weight="700" fill="#7dd3fc">被动槽 · 聚能镜片校准</text>
+          <text x="304" y="98" class="f-zh" font-size="11" fill="#cbd5e1">Lv.1 / 3 · 常驻增益，含效果启停开关</text>
+          <rect x="304" y="142" width="106" height="30" rx="4" fill="#17344f" stroke="#38bdf8"/>
+          <text x="357" y="162" text-anchor="middle" class="f-zh" font-size="11.5" fill="#e0f2fe">▶ 技能演示</text>
+          <rect x="420" y="142" width="124" height="30" rx="4" fill="#182a3d" stroke="#476c8f"/>
+          <text x="482" y="162" text-anchor="middle" class="f-zh" font-size="11.5" fill="#d7e8f8">更换 / 升级 ▾</text>
+        </g>
+      </g>
+    </g>
+  </g>
+
+  <!-- ==================== 象限 3（左下）：涂装工房 & 设置页消除 580px 窄居中长滚条 (x=20, y=578, w=930, h=486) ==================== -->
+  <g transform="translate(20, 578)">
+    <rect width="930" height="486" rx="8" fill="url(#cardC)" stroke="#29527a" stroke-width="1.4"/>
+    <rect x="16" y="14" width="28" height="28" rx="5" fill="#163628" stroke="#4ade80"/>
+    <text x="30" y="33" text-anchor="middle" class="f-mono" font-size="14" font-weight="700" fill="#86efac">3</text>
+    <text x="56" y="34" class="f-zh" font-size="18" font-weight="700" fill="#93d5ff">涂装工房 &amp; 设置：打破 580px 居中窄竖条，铺满宽屏</text>
+    <text x="912" y="33" text-anchor="end" class="f-zh" font-size="12" fill="#7c98b5">paint_screen.gd / settings_screen.gd</text>
+
+    <!-- 左半：涂装工房三栏化 (w=440) -->
+    <g transform="translate(18, 56)">
+      <rect width="440" height="410" rx="7" fill="url(#subC)" stroke="#2a5278"/>
+      <text x="14" y="26" class="f-zh" font-size="14" font-weight="700" fill="#bae6fd">涂装工房 · 三栏宽屏工作台（零主滚屏）</text>
+      <text x="14" y="45" class="f-zh" font-size="11.5" fill="#89a5c0">现状：580px 居中卡片放进全屏 ScrollContainer，两侧黑边浪费 65%</text>
+
+      <!-- 三栏线框 -->
+      <g transform="translate(12, 60)">
+        <!-- 左：兵种目录 -->
+        <rect x="0" y="0" width="112" height="334" rx="5" fill="#0d1a2a" stroke="#285075"/>
+        <text x="56" y="22" text-anchor="middle" class="f-zh" font-size="11.5" font-weight="700" fill="#93d5ff">系列与兵种</text>
+        <rect x="8" y="32" width="96" height="22" rx="3" fill="#173a59"/>
+        <text x="56" y="47" text-anchor="middle" class="f-zh" font-size="10" fill="#ffffff">RA3 / 尤复</text>
+        <rect x="8" y="62" width="96" height="28" rx="3" fill="#14324c" stroke="#38bdf8"/>
+        <text x="56" y="80" text-anchor="middle" class="f-zh" font-size="10.5" fill="#ffffff">天启坦克</text>
+        <rect x="8" y="96" width="96" height="28" rx="3" fill="#101f30"/>
+        <text x="56" y="114" text-anchor="middle" class="f-zh" font-size="10.5" fill="#9ab2ca">灰熊坦克</text>
+        <rect x="8" y="130" width="96" height="28" rx="3" fill="#101f30"/>
+        <text x="56" y="148" text-anchor="middle" class="f-zh" font-size="10.5" fill="#9ab2ca">磁暴线圈</text>
+        <rect x="8" y="164" width="96" height="28" rx="3" fill="#101f30"/>
+        <text x="56" y="182" text-anchor="middle" class="f-zh" font-size="10.5" fill="#9ab2ca">战斗碉堡</text>
+        <rect x="8" y="294" width="96" height="28" rx="4" fill="#14283d" stroke="#36628a"/>
+        <text x="56" y="312" text-anchor="middle" class="f-zh" font-size="10.5" fill="#bae6fd">建造统计 ↗</text>
+
+        <!-- 中：大号模型舞台 -->
+        <rect x="120" y="0" width="166" height="334" rx="5" fill="#091826" stroke="#2f668c"/>
+        <text x="203" y="24" text-anchor="middle" class="f-zh" font-size="12" font-weight="700" fill="#e0f2fe">中央 3D/2D 舞台</text>
+        <ellipse cx="203" cy="186" rx="64" ry="20" fill="#07121c" stroke="#38bdf8"/>
+        <rect x="166" y="138" width="74" height="38" rx="5" fill="#1f4466" stroke="#7dd3fc"/>
+        <text x="203" y="248" text-anchor="middle" class="f-zh" font-size="10.5" fill="#9fb5cc">车辙预览条 /</text>
+        <text x="203" y="266" text-anchor="middle" class="f-zh" font-size="10.5" fill="#9fb5cc">武器特效试放条</text>
+        <text x="203" y="312" text-anchor="middle" class="f-zh" font-size="10.5" fill="#4ade80">不再被下方槽位挤出屏</text>
+
+        <!-- 右：皮肤/挂件/车辙槽 -->
+        <rect x="294" y="0" width="122" height="334" rx="5" fill="#0d1a2a" stroke="#285075"/>
+        <text x="355" y="22" text-anchor="middle" class="f-zh" font-size="11.5" font-weight="700" fill="#fde047">外观槽位</text>
+        <rect x="8" y="36" width="106" height="58" rx="4" fill="#122234" stroke="#386896" transform="translate(294, 0)"/>
+        <text x="355" y="60" text-anchor="middle" class="f-zh" font-size="10.5" fill="#e0f2fe">专属皮肤</text>
+        <text x="355" y="80" text-anchor="middle" class="f-zh" font-size="10" fill="#7dd3fc">点选即穿</text>
+
+        <rect x="8" y="102" width="106" height="58" rx="4" fill="#122234" stroke="#386896" transform="translate(294, 0)"/>
+        <text x="355" y="126" text-anchor="middle" class="f-zh" font-size="10.5" fill="#e0f2fe">履带车辙</text>
+        <text x="355" y="146" text-anchor="middle" class="f-zh" font-size="10" fill="#7dd3fc">双脊箭纹</text>
+
+        <rect x="8" y="168" width="106" height="58" rx="4" fill="#122234" stroke="#386896" transform="translate(294, 0)"/>
+        <text x="355" y="192" text-anchor="middle" class="f-zh" font-size="10.5" fill="#e0f2fe">武器特效</text>
+        <text x="355" y="212" text-anchor="middle" class="f-zh" font-size="10" fill="#7dd3fc">实时预览</text>
+
+        <rect x="8" y="234" width="106" height="58" rx="4" fill="#122234" stroke="#386896" transform="translate(294, 0)"/>
+        <text x="355" y="258" text-anchor="middle" class="f-zh" font-size="10.5" fill="#e0f2fe">挂件饰品</text>
+        <text x="355" y="278" text-anchor="middle" class="f-zh" font-size="10" fill="#7dd3fc">即时保存</text>
+      </g>
+    </g>
+
+    <!-- 右半：设置页 & 远征养成去长滚屏 (w=440) -->
+    <g transform="translate(472, 56)">
+      <rect width="440" height="410" rx="7" fill="url(#subC)" stroke="#2a5278"/>
+      <text x="14" y="26" class="f-zh" font-size="14" font-weight="700" fill="#bae6fd">设置页 &amp; 远征养成 · 双列化消除滚屏</text>
+
+      <!-- 上半：设置页双列卡片示意 -->
+      <g transform="translate(12, 42)">
+        <rect width="416" height="172" rx="6" fill="#0d1927" stroke="#24486b"/>
+        <text x="12" y="22" class="f-zh" font-size="12.5" font-weight="700" fill="#fde047">设置页 (settings_screen.gd)：1120px 宽双列卡</text>
+        <rect x="12" y="34" width="190" height="124" rx="5" fill="#112133" stroke="#2d577d"/>
+        <text x="22" y="56" class="f-zh" font-size="11.5" font-weight="700" fill="#7dd3fc">左列 · 操控与节奏</text>
+        <text x="22" y="78" class="f-zh" font-size="11" fill="#cbd5e1">• 指挥官名字</text>
+        <text x="22" y="98" class="f-zh" font-size="11" fill="#cbd5e1">• 镜头滚屏速度 / 缩放</text>
+        <text x="22" y="118" class="f-zh" font-size="11" fill="#cbd5e1">• 默认战斗倍速</text>
+        <text x="22" y="138" class="f-zh" font-size="11" fill="#cbd5e1">• 快捷键编辑器入口</text>
+
+        <rect x="214" y="34" width="190" height="124" rx="5" fill="#112133" stroke="#2d577d"/>
+        <text x="224" y="56" class="f-zh" font-size="11.5" font-weight="700" fill="#7dd3fc">右列 · 画面与声音</text>
+        <text x="224" y="78" class="f-zh" font-size="11" fill="#cbd5e1">• 分辨率 / 窗口模式</text>
+        <text x="224" y="98" class="f-zh" font-size="11" fill="#cbd5e1">• 模型渲染 / 高光显示</text>
+        <text x="224" y="118" class="f-zh" font-size="11" fill="#cbd5e1">• 战斗事件字幕开关</text>
+        <text x="224" y="138" class="f-zh" font-size="11" fill="#cbd5e1">• 音乐与音效音量滑块</text>
+      </g>
+
+      <!-- 下半：远征养成折叠已研究节点 -->
+      <g transform="translate(12, 226)">
+        <rect width="416" height="170" rx="6" fill="#0d1927" stroke="#24486b"/>
+        <text x="12" y="22" class="f-zh" font-size="12.5" font-weight="700" fill="#fde047">远征养成 (expedition/research.gd)：5 栏聚焦节点</text>
+        <text x="12" y="42" class="f-zh" font-size="11" fill="#9fb5cc">现状：5 栏 × 10 级全部展开，要滚很长才能点最下面的 7~10 级</text>
+        <rect x="12" y="54" width="392" height="102" rx="5" fill="#102032" stroke="#2c5980"/>
+        <text x="24" y="76" class="f-zh" font-size="12" font-weight="700" fill="#4ade80">优化：每分支顶部直接置顶「下一可研究节点」大按钮！</text>
+        <text x="24" y="100" class="f-zh" font-size="11.5" fill="#dbeafe">• 10 格进度指示条一排展示（绿=已研 / 金=下一级 / 灰=未开）</text>
+        <text x="24" y="122" class="f-zh" font-size="11.5" fill="#dbeafe">• 已研究节点默认折成「已获效果汇总」，彻底消灭上下翻找</text>
+        <text x="24" y="144" class="f-zh" font-size="11.5" fill="#7dd3fc">• 5 大分支（军团/后勤/情报/生产/折扣）一屏完整显示</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ==================== 象限 4（右下）：全局 ScrollBar 视觉与交互治理规范 (x=970, y=578, w=930, h=486) ==================== -->
+  <g transform="translate(970, 578)">
+    <rect width="930" height="486" rx="8" fill="url(#cardC)" stroke="#29527a" stroke-width="1.4"/>
+    <rect x="16" y="14" width="28" height="28" rx="5" fill="#2c1d3d" stroke="#a78bfa"/>
+    <text x="30" y="33" text-anchor="middle" class="f-mono" font-size="14" font-weight="700" fill="#ddd6fe">4</text>
+    <text x="56" y="34" class="f-zh" font-size="18" font-weight="700" fill="#93d5ff">全局 ScrollBar 治理规范（一次修改，全游戏生效）</text>
+    <text x="912" y="33" text-anchor="end" class="f-zh" font-size="12" fill="#7c98b5">ui_theme.gd + ui_kit.gd</text>
+
+    <!-- 上半：视觉前后直观对比 -->
+    <g transform="translate(18, 56)">
+      <!-- 旧版默认粗灰滚动条 -->
+      <rect x="0" y="0" width="436" height="194" rx="7" fill="#0d121a" stroke="#991b1b" stroke-width="1.2"/>
+      <text x="14" y="24" class="f-zh" font-size="13.5" font-weight="700" fill="#fca5a5">旧版：Godot 默认未定制 ScrollBar</text>
+      <!-- 模拟窗口+难看的双滚动条 -->
+      <rect x="14" y="38" width="210" height="140" rx="3" fill="#131c28" stroke="#334155"/>
+      <text x="108" y="96" text-anchor="middle" class="f-zh" font-size="11.5" fill="#94a3b8">内容稍微宽 2px</text>
+      <text x="108" y="114" text-anchor="middle" class="f-zh" font-size="11.5" fill="#f87171">横竖两条粗灰条一起冒出</text>
+      <!-- 粗竖条 -->
+      <rect x="206" y="38" width="18" height="122" fill="#3a414c"/>
+      <rect x="208" y="42" width="14" height="12" fill="#525b68"/>
+      <rect x="208" y="64" width="14" height="44" rx="2" fill="#8b95a5"/>
+      <rect x="208" y="144" width="14" height="12" fill="#525b68"/>
+      <!-- 粗横条 -->
+      <rect x="14" y="160" width="192" height="18" fill="#3a414c"/>
+      <rect x="24" y="163" width="110" height="12" rx="2" fill="#8b95a5"/>
+
+      <text x="238" y="62" class="f-zh" font-size="12" fill="#fecaca">• 16px+ 厚灰槽 + 上下箭头</text>
+      <text x="238" y="88" class="f-zh" font-size="12" fill="#fecaca">• 与深色军工 UI 极不协调</text>
+      <text x="238" y="114" class="f-zh" font-size="12" fill="#fecaca">• make_scroll() 默认开横向</text>
+      <text x="238" y="140" class="f-zh" font-size="12" fill="#fecaca">• 双栏并排出现 2~3 条粗杠</text>
+      <text x="238" y="166" class="f-zh" font-size="12" fill="#fca5a5">• 视觉噪音重，极易误拖</text>
+
+      <!-- 新版军工极细滚动条 -->
+      <rect x="458" y="0" width="436" height="194" rx="7" fill="#0b1622" stroke="#22864d" stroke-width="1.3"/>
+      <text x="472" y="24" class="f-zh" font-size="13.5" font-weight="700" fill="#86efac">新版：铁潮 6px 极细战术青滑块</text>
+      <rect x="472" y="38" width="210" height="140" rx="5" fill="#0d1b2a" stroke="#285075"/>
+      <text x="572" y="96" text-anchor="middle" class="f-zh" font-size="11.5" fill="#e0f2fe">全局默认禁横向滚动条</text>
+      <text x="572" y="116" text-anchor="middle" class="f-zh" font-size="11.5" fill="#4ade80">视觉通透，滚轮丝滑</text>
+      <!-- 极细 6px 滑块 -->
+      <rect x="672" y="46" width="6" height="124" rx="3" fill="#0b1724"/>
+      <rect x="672" y="54" width="6" height="58" rx="3" fill="#38bdf8" fill-opacity="0.7"/>
+
+      <text x="696" y="62" class="f-zh" font-size="12" fill="#d1fae5">• 槽宽 6px（透明底槽）</text>
+      <text x="696" y="88" class="f-zh" font-size="12" fill="#d1fae5">• 隐藏上下箭头图标</text>
+      <text x="696" y="114" class="f-zh" font-size="12" fill="#d1fae5">• 悬停高亮战术青 #38bdf8</text>
+      <text x="696" y="140" class="f-zh" font-size="12" fill="#d1fae5">• make_scroll() 默认禁横滚</text>
+      <text x="696" y="166" class="f-zh" font-size="12" fill="#4ade80">• 写入 ui_theme.gd 全站生效</text>
+    </g>
+
+    <!-- 下半：三项信息降维法则 + 推荐落地优先级 -->
+    <g transform="translate(18, 266)">
+      <rect width="894" height="200" rx="7" fill="url(#subC)" stroke="#2a5278"/>
+      <text x="16" y="28" class="f-zh" font-size="15" font-weight="700" fill="#fde047">建议分 3 步渐进落地（每步独立可验收，不破坏现有存档与测试）</text>
+
+      <!-- Step 1 -->
+      <rect x="16" y="44" width="278" height="140" rx="6" fill="#101f30" stroke="#38bdf8" stroke-width="1.3"/>
+      <rect x="28" y="56" width="62" height="20" rx="3" fill="#0369a1"/>
+      <text x="59" y="70" text-anchor="middle" class="f-mono" font-size="11" font-weight="700" fill="#ffffff">STEP 1</text>
+      <text x="98" y="71" class="f-zh" font-size="13" font-weight="700" fill="#ffffff">全局极细滚动条 + 英雄页</text>
+      <text x="28" y="98" class="f-zh" font-size="11.5" fill="#cbd5e1">• ui_theme.gd 定制 6px 极细条</text>
+      <text x="28" y="118" class="f-zh" font-size="11.5" fill="#cbd5e1">• hero_progression.gd 改侧边栏</text>
+      <text x="28" y="138" class="f-zh" font-size="11.5" fill="#cbd5e1">• 按所选方案 A/B 消除主滚屏</text>
+      <text x="28" y="166" class="f-zh" font-size="11" font-weight="700" fill="#4ade80">体感提升最大，直击核心痛点</text>
+
+      <!-- Step 2 -->
+      <rect x="308" y="44" width="278" height="140" rx="6" fill="#101f30" stroke="#2c5880"/>
+      <rect x="320" y="56" width="62" height="20" rx="3" fill="#1e3a5f"/>
+      <text x="351" y="70" text-anchor="middle" class="f-mono" font-size="11" font-weight="700" fill="#bae6fd">STEP 2</text>
+      <text x="390" y="71" class="f-zh" font-size="13" font-weight="700" fill="#e2eef8">驻防基地顶栏 + 单位页瘦身</text>
+      <text x="320" y="98" class="f-zh" font-size="11.5" fill="#cbd5e1">• 顶部 9 页签改左导航轨或单行</text>
+      <text x="320" y="118" class="f-zh" font-size="11.5" fill="#cbd5e1">• 单位页 4 条横栏沉入左栏头</text>
+      <text x="320" y="138" class="f-zh" font-size="11.5" fill="#cbd5e1">• 单位详情右侧改为子页签切换</text>
+      <text x="320" y="166" class="f-zh" font-size="11" fill="#7dd3fc">全基地统一去 Bar，视野 +32%</text>
+
+      <!-- Step 3 -->
+      <rect x="600" y="44" width="278" height="140" rx="6" fill="#101f30" stroke="#2c5880"/>
+      <rect x="612" y="56" width="62" height="20" rx="3" fill="#1e3a5f"/>
+      <text x="643" y="70" text-anchor="middle" class="f-mono" font-size="11" font-weight="700" fill="#bae6fd">STEP 3</text>
+      <text x="682" y="71" class="f-zh" font-size="13" font-weight="700" fill="#e2eef8">涂装 / 设置 / 远征全宽化</text>
+      <text x="612" y="98" class="f-zh" font-size="11.5" fill="#cbd5e1">• 涂装工房改三栏宽屏布局</text>
+      <text x="612" y="118" class="f-zh" font-size="11.5" fill="#cbd5e1">• 设置页改双列零滚卡片</text>
+      <text x="612" y="138" class="f-zh" font-size="11.5" fill="#cbd5e1">• 远征研究置顶下一可研节点</text>
+      <text x="612" y="166" class="f-zh" font-size="11" fill="#7dd3fc">彻底终结“到处拉到底”体验</text>
+    </g>
+  </g>
+</svg>

@@ -92,9 +92,11 @@ static func recruit_ready() -> bool:
 static func diary_balance() -> int:
 	return int(MetaProgress.yuriko_school.get("daily_diaries",0))
 
+static func can_unlock_diary(ep:Dictionary) -> bool:
+	return ep.has("diary_cost") and not available(ep) and met() and diary_balance()>=int(ep.diary_cost)
+
 static func unlock_diary(ep:Dictionary) -> bool:
-	if not episodes.has(ep) or not ep.has("diary_cost") or not met() or available(ep):return false
-	if diary_balance()<int(ep.diary_cost):return false
+	if not episodes.has(ep) or not can_unlock_diary(ep):return false
 	var next:=MetaProgress.yuriko_school.duplicate(true)
 	next.daily_diaries=diary_balance()-int(ep.diary_cost)
 	next.get_or_add("diary_unlocked",{})[ep.id]=true
@@ -128,7 +130,6 @@ static func owns_wedding_cg() -> bool:
 static func buy_wedding_cg() -> String:
 	if owns_wedding_cg():return ""
 	if not met():return "请先与百合子相遇。"
-	if not journal_head_unlocked():return WEDDING_HEAD_REQUIREMENT
 	var funds:=MetaProgress.balance("diamonds")
 	if funds<WEDDING_CG_PRICE:return "钻石不足。"
 	var next:=MetaProgress.yuriko_school.duplicate(true)
@@ -141,34 +142,134 @@ static func buy_wedding_cg() -> String:
 	return ""
 
 const WEDDING_OUTFIT:=3
-const WEDDING_HEAD_REQUIREMENT:="请先解锁手记头型：好感达到 20 级，并读完第五章《靠窗第三排》。"
 const OUTFIT_CHAPTERS:=["","desk","letter"]
+const CLASSIC_ECHO_KILLS := 20
+const CLASSIC_ECHO_CHAPTER := "gate"
 
-const JOURNAL_HEAD_AFFINITY := 20
-const JOURNAL_HEAD_CHAPTER := "desk"
+static func classic_head_unlocked() -> bool:
+	return bool(MetaProgress.yuriko_school.get("classic_head_unlocked", false))
+
+static func classic_head_unread() -> bool:
+	return classic_head_unlocked() and bool(MetaProgress.yuriko_school.get("classic_head_unread", false))
+
+static func acknowledge_classic_head() -> bool:
+	if not MetaProgress.yuriko_school.get("classic_head_unread", false): return true
+	var next := MetaProgress.yuriko_school.duplicate(true)
+	next.erase("classic_head_unread")
+	if commit(next):
+		Events.meta_changed.emit()
+		return true
+	return false
+
+static func classic_head_equipped() -> bool:
+	return classic_head_unlocked() and bool(MetaProgress.yuriko_school.get("classic_head", false))
 
 static func journal_head_unlocked() -> bool:
-	return affinity_level() >= JOURNAL_HEAD_AFFINITY and MetaProgress.yuriko_school.get("read",{}).has(JOURNAL_HEAD_CHAPTER)
+	return true
 
 static func journal_head_equipped() -> bool:
-	return MetaProgress.yuriko_school.get("journal_head",false) and journal_head_unlocked()
+	return not classic_head_equipped()
 
 static func wear_journal_head(equip:bool) -> bool:
-	if equip and not journal_head_unlocked():return false
-	var next:=MetaProgress.yuriko_school.duplicate(true)
-	next.journal_head=equip
-	return commit(next)
+	if not equip and not classic_head_unlocked(): return false
+	var next := MetaProgress.yuriko_school.duplicate(true)
+	next.classic_head = not equip
+	next.journal_head = equip
+	if not equip:
+		next.erase("classic_head_unread")
+	if commit(next):
+		Events.meta_changed.emit()
+		return true
+	return false
+
+static func _battle_echo(world) -> Dictionary:
+	return world.allied_state.get_or_add("yuriko_classic_echo", {
+		"kills": 0,
+		"burst_kill": false,
+		"power_cast": false,
+		"structure_kill": false,
+		"died": false,
+	})
+
+static func _wearing_ward_outfit(actor) -> bool:
+	if actor == null or not is_instance_valid(actor): return false
+	if actor.unit_id != "YURIKO" or actor.side != "ally": return false
+	if actor.yuriko_model != null:
+		return int(actor.yuriko_model.outfit) == 0
+	return int(actor.special.get("yuriko_skin", 0)) == 0
+
+static func record_classic_echo_kill(world, source, victim) -> void:
+	if classic_head_unlocked() or not is_instance_valid(world) or world.ended: return
+	if not _wearing_ward_outfit(source) or not world.actor_alive(source): return
+	var echo := _battle_echo(world)
+	echo.kills = int(echo.get("kills", 0)) + 1
+	if victim is Building:
+		var tags: Array = victim.data.get("tags", [])
+		if "civilian" not in tags and "wall" not in tags:
+			echo.structure_kill = true
+
+static func record_classic_echo_burst_kill(world, source, victim) -> void:
+	if classic_head_unlocked() or not is_instance_valid(world) or world.ended: return
+	if not _wearing_ward_outfit(source): return
+	if victim == null or victim.side == "neutral" or BattleRequest.friendly(source.side, victim.side): return
+	var echo := _battle_echo(world)
+	echo.burst_kill = true
+
+static func record_classic_echo_power(world, source) -> void:
+	if classic_head_unlocked() or not is_instance_valid(world) or world.ended: return
+	if not _wearing_ward_outfit(source): return
+	var echo := _battle_echo(world)
+	echo.power_cast = true
+
+static func record_classic_echo_death(world, victim) -> void:
+	if classic_head_unlocked() or not is_instance_valid(world) or world.ended: return
+	if victim is Unit and victim.unit_id == "YURIKO" and victim.side == "ally":
+		var echo := _battle_echo(world)
+		echo.died = true
+
+static func _try_unlock_classic_head(next: Dictionary) -> bool:
+	if bool(next.get("classic_head_unlocked", false)): return false
+	if not next.get("read", {}).has(CLASSIC_ECHO_CHAPTER): return false
+	var saved: Dictionary = next.get("classic_head_echo", {})
+	if not (saved.get("kills", false) and saved.get("burst", false) and saved.get("structure", false)):
+		return false
+	next.classic_head_unlocked = true
+	next.classic_head_unread = true
+	return true
+
+static func settle_classic_head_echo(world) -> bool:
+	if classic_head_unlocked() or not met(): return false
+	var echo: Dictionary = world.allied_state.get("yuriko_classic_echo", {})
+	if echo.is_empty(): return false
+	var next := MetaProgress.yuriko_school.duplicate(true)
+	var saved: Dictionary = next.get_or_add("classic_head_echo", {})
+	var changed := false
+	if int(echo.get("kills", 0)) >= CLASSIC_ECHO_KILLS and not saved.get("kills", false):
+		saved.kills = true
+		changed = true
+	if bool(echo.get("burst_kill", false)) and bool(echo.get("power_cast", false)) and not saved.get("burst", false):
+		saved.burst = true
+		changed = true
+	if bool(echo.get("structure_kill", false)) and not bool(echo.get("died", false)) and not saved.get("structure", false):
+		saved.structure = true
+		changed = true
+	var unlocked_now := _try_unlock_classic_head(next)
+	if unlocked_now: changed = true
+	if not changed: return false
+	if commit(next):
+		Events.meta_changed.emit()
+		return unlocked_now
+	return false
 
 static func outfit_unlocked(index:int) -> bool:
-	if index==WEDDING_OUTFIT:return owns_wedding_cg() and journal_head_unlocked()
+	if index==WEDDING_OUTFIT:return owns_wedding_cg()
 	if index<0 or index>=OUTFIT_CHAPTERS.size():return false
 	return index==0 or MetaProgress.yuriko_school.get("gm_open",false) or MetaProgress.yuriko_school.get("read",{}).has(OUTFIT_CHAPTERS[index])
 
 static func outfit_label(index:int) -> String:
 	if index==WEDDING_OUTFIT:
-		if not journal_head_unlocked():return "需先解锁手记头型"
-		return "已收藏 · 手记头型专用" if owns_wedding_cg() else "收藏 CG《同一站下车》解锁"
-	if outfit_unlocked(index):return "免费"
+		return "已收藏 · 动漫脸专用" if owns_wedding_cg() else "收藏 CG《同一站下车》解锁"
+	if outfit_unlocked(index):return "已解锁"
 	return ["","读完第五章《靠窗第三排》解锁","读完第八章《放学以后也能找到我》解锁"][index]
 
 static func usable_outfit(index:int) -> int:
@@ -236,6 +337,7 @@ static func advance(ep:Dictionary,answer:=-1) -> bool:
 		if not read.has(ep.id):
 			read[ep.id]=int(mark.answer)
 			add_affinity(next,int(ep.get("affinity_award",0)))
+		_try_unlock_classic_head(next)
 		marks.erase(ep.id)
 		next.erase("last")
 	else:

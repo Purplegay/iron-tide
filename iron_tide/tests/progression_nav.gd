@@ -10,7 +10,7 @@ func _ready() -> void:
 		var caption:String={"expedition":"远征养成","pool":"技能抽卡","units":"单位养成"}[pair[1]]
 		var shortcut=menu.find_children("*","Button",true,false).filter(func(button):return button.text==caption)[0]
 		var connections:Array=shortcut.pressed.get_connections()
-		assert(shortcut.icon!=null and connections[0].callable.get_bound_arguments()==["res://scenes/%s.tscn"%pair[0]])
+		assert(shortcut.icon==null and connections[0].callable.get_bound_arguments()==["res://scenes/%s.tscn"%pair[0]])
 		menu.free()
 		var page=load("res://scenes/%s.tscn"%pair[0]).instantiate()
 		add_child(page)

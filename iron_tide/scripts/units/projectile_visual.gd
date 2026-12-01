@@ -1,4 +1,5 @@
 extends RefCounted
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 ## Original artmd flags, independently rendered in Godot. No damage/flight changes.
 const SPEC_PATH := "res://assets/ra2/fx/projectile_visuals.json"
 const SPACING := 4.0
@@ -22,7 +23,7 @@ static func kind(shot) -> String:
 	return ""
 
 static func record(shot) -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(62)
+	var _call_log_scope = _COUNTERS.enter(62) if _COUNTERS.owner != 0 else null
 	var trail_kind:=kind(shot)
 	if trail_kind.is_empty(): return
 	var at := visual_position(shot, trail_kind)
@@ -39,7 +40,7 @@ static func record(shot) -> void:
 		return
 	var direction: Vector2 = previous.direction_to(at)
 	while remaining >= spacing:
-		preload("res://scripts/world/battle_call_counters.gd").iterations(62, 1)
+		if _COUNTERS.owner != 0: _COUNTERS.iterations(62, 1)
 		previous += direction * spacing
 		shot._trail.append(previous)
 		if shot._trail.size() > MAX_POINTS: shot._trail.pop_front()
@@ -56,8 +57,8 @@ static func draw_trail(shot) -> void:
 	paint_path(shot, points, trail_kind, color, decrement, shot.tail_color)
 
 static func paint_path(canvas: Node2D, points: Array[Vector2], trail_kind: String, color: Color, decrement: float, tail_color: Color, fade_ticks: float = 0.0) -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(63)
-	preload("res://scripts/world/battle_call_counters.gd").iterations(63, points.size())
+	var _call_log_scope = _COUNTERS.enter(63) if _COUNTERS.owner != 0 else null
+	if _COUNTERS.owner != 0: _COUNTERS.iterations(63, points.size())
 	if trail_kind == "line":
 		_paint_line_trail(canvas, points, color, decrement, fade_ticks)
 		return

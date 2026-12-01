@@ -5,7 +5,7 @@ const HOME_GUARD := 10
 const ROLE := "ai_campaign_role"
 
 static func eligible(ai, unit) -> bool:
-	if not is_instance_valid(unit) or unit.special.has("yr_skirmish_team") or unit.special.has("field_convoy") or unit.special.has("expedition_objective"): return false
+	if not is_instance_valid(unit) or unit.side != ai.house_id or unit.embarked_in != null or unit.special.has("yr_skirmish_team") or unit.special.has("field_convoy") or unit.special.has("expedition_objective"): return false
 	if ai.Tactics.fighter(ai.battle,unit,ai.house_id): return true
 	return ai.battle.actor_alive(unit) and unit.side==ai.house_id and unit.embarked_in==null and not unit.is_harvester and unit.unit_id not in ["SHAD","LCRF","SAPC"] and (unit.is_naval or unit.logistics.ammo_max>0) and not unit.weapon.is_empty()
 
@@ -17,7 +17,8 @@ static func defensive_contacts(ai, unit, contacts: Array) -> Array:
 
 static func guards(ai) -> int:
 	var count := 0
-	for unit in ai.battle.units:
+	var side_units: Array = ai.battle._units_for_side(ai.house_id) if ai.battle is Battle else ai.battle.units
+	for unit in side_units:
 		if eligible(ai,unit) and unit.special.get(ROLE)=="guard": count+=1
 	return count
 
@@ -34,7 +35,10 @@ static func wave(ai) -> Array:
 	var state: Dictionary = ai.ai_state
 	if not state.get("campaign_started",false):
 		if ai.battle.ai_living_count(ai.house_id)<START_COUNT: return []
-		var fighters: Array = ai.battle.units.filter(func(u):return eligible(ai,u))
+		var fighters: Array = []
+		var side_units: Array = ai.battle._units_for_side(ai.house_id) if ai.battle is Battle else ai.battle.units
+		for u in side_units:
+			if eligible(ai, u): fighters.append(u)
 		if fighters.size()<=HOME_GUARD: return []
 		fighters.sort_custom(func(a,b):
 			var land_a: bool=ai.Tactics.fighter(ai.battle,a,ai.house_id)

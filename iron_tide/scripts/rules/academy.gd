@@ -291,8 +291,9 @@ static func promote(meta,world,id:String,unit,factory:Building=null) -> void:
 	unit.special.hero_skin = meta.academy.get("hero_skin", {}).get(id, false)
 	var training:Dictionary=BattleRequest.combat_context.get("hero_training",meta.academy.get("hero_training",{}))
 	var scale := float(BattleRequest.combat_context.get("hero_training_scale", 1.0))
-	var hp_multiplier:=1.0+0.01*training_percent("health",training_rank(training,id,"health"),scale)
-	var attack_multiplier:=1.0+0.01*training_percent("firepower",training_rank(training,id,"firepower"),scale)
+	var chronicle_self := BattleRequest.chronicle_hero_bonus(id)
+	var hp_multiplier:=(1.0+0.01*training_percent("health",training_rank(training,id,"health"),scale))*float(chronicle_self.get("hp_mult",1.0))
+	var attack_multiplier:=(1.0+0.01*training_percent("firepower",training_rank(training,id,"firepower"),scale))*float(chronicle_self.get("attack_mult",1.0))
 	unit._grant_veteran(int(GameData.ra2_veteran_rules().get("cap", 2)), false)
 	unit._base_max_hp *= hp_multiplier
 	unit.max_hp = unit._base_max_hp

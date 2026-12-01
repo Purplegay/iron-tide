@@ -256,7 +256,7 @@ func get_unit(id: String) -> Dictionary:
 			"move": {"speed_units": 5, "movement_zone": "Infantry", "crushable": true},
 			"weapon": {"name": "DoublePistols", "damage": 25, "range": 275.0, "cooldown": 1.0, "burst": 2, "attack_type": "bullet", "projectile_speed": 0, "ra2_warhead": "HollowPoint", "ra2_projectile": "InvisibleLow", "ra2_aa": false}
 		}
-	if id == "POLARB" and not BattleRequest.skirmish and BattleRequest.mission_id == "yr_allied_finale":
+	if id == "POLARB" and not BattleRequest.skirmish and BattleRequest.mission_id in ["yr_allied_finale", "yr_deja_vu"]:
 		return {
 			"id": "POLARB", "name": "北极熊", "ra2": true, "role": "infantry", "faction": "civilian",
 			"tags": ["infantry", "civilian"], "hp": 200, "armor": "unarmored", "ra2_armor": "none",
@@ -264,6 +264,16 @@ func get_unit(id: String) -> Dictionary:
 			"move": {"speed_units": 4, "movement_zone": "Infantry", "crushable": false},
 			"weapon": {"name": "BearBite", "damage": 30, "range": 82.5, "cooldown": 2.0, "burst": 1, "attack_type": "bullet", "projectile_speed": 0, "ra2_warhead": "HollowPoint", "ra2_projectile": "InvisibleLow", "ra2_aa": false}
 		}
+	if not BattleRequest.skirmish and BattleRequest.mission_id == "yr_deja_vu":
+		if id == "CTECH":
+			var ctech: Dictionary = preload("res://scripts/core/yr_death_rules.gd").data().get("crew_units", {}).get("CTECH", {}).duplicate(true)
+			if not ctech.is_empty():
+				ctech["weapon"] = spawned_weapon("M1Carbine")
+				return ctech
+		if id in ["CONA", "EUROC", "STANG", "SUVB", "SUVW"]:
+			var cast_def: Dictionary = raw_docs.get("hollywood_cast.json", {}).get("units", {}).get(id, {})
+			if not cast_def.is_empty():
+				return cast_def.duplicate(true)
 	if not BattleRequest.skirmish and (BattleRequest.mission_id=="yr_time_shift" or (BattleRequest.mission_id=="yr_allied_first" and id in ALL01_SHARED_UNITS)) and not unit_index.has(id) and not hollywood_yuri.units.has(id):
 		var units01:Dictionary=preload("res://data/time_shift_assets.json").data.units
 		if units01.has(id):
@@ -360,6 +370,18 @@ func get_building(id: String) -> Dictionary:
 	return base
 
 func _building_definition(id: String) -> Dictionary:
+	if id == "CALAB" and not BattleRequest.skirmish and BattleRequest.mission_id == "yr_deja_vu":
+		return {"id":"CALAB", "name":"爱因斯坦实验室", "ra2":true, "role":"structure", "faction":"allied", "armor":"structure", "ra2_armor":"concrete", "hp":1000, "radius":52, "sight":330, "cost":0, "power":0, "foundation":"3x3", "tags":["structure"], "base_normal":false, "capturable":true}
+	if id == "GASAND" and not BattleRequest.skirmish and BattleRequest.mission_id == "yr_deja_vu":
+		var sand: Dictionary = building_index.get("GAWALL", {}).duplicate(true)
+		if not sand.is_empty():
+			sand.id = "GASAND"
+			sand.name = "沙袋工事"
+			sand.hp = 100
+			sand.ra2_armor = "wood"
+			sand.cost = 0
+			sand.crushable = true
+			return sand
 	if id in ["CAFNCP","CAFNCB","CAFNCW"] and not BattleRequest.skirmish and BattleRequest.mission_id in ["yr_hollywood","yr_allied_first"]:
 		var fence:Dictionary=preload("res://data/time_shift_assets.json").data.defs.CAFNCP.duplicate(true)
 		fence.id=id
@@ -608,6 +630,11 @@ func unit_production_block_reason(id: String, battle_state: Dictionary = {}, own
 		return "" if owner_side == "ally" and battle_state.has("head_volunteers") else "需先找到并接管当地志愿军"
 	if not BattleRequest.skirmish and BattleRequest.mission_id == "yr_head_games" and owner_side == "ally" and id in ["ENGINEER", "YENGINEER", "DOG", "ADOG"]:
 		return "本关玩家不可训练此单位"
+	if not BattleRequest.skirmish and BattleRequest.mission_id == "yr_deja_vu":
+		if owner_side == "ally" and id in ["ENGINEER", "YENGINEER", "ADOG"]:
+			return "本关玩家不可训练此单位"
+		if owner_side == "enemy" and id == "YENGINEER":
+			return "本关敌方不可训练此单位"
 	var mission_reason := mission_tech_block_reason(id)
 	if not mission_reason.is_empty(): return mission_reason
 	if id in preload("res://scripts/rules/hollywood_heroes.gd").IDS:
@@ -615,6 +642,8 @@ func unit_production_block_reason(id: String, battle_state: Dictionary = {}, own
 	if hollywood_production_unit(id): return ""
 	# ALL07's retail factory teams use these already-implemented Yuri units.
 	if not BattleRequest.skirmish and BattleRequest.mission_id=="yr_allied_finale" and owner_side=="enemy" and id in ["CAOS","YENGINEER"]: return ""
+	# SOV02SMD hard-mode Allied AI factory teams train Chrono Ivan (CIVAN) from GAPILE and Tank Destroyers (TNKD) from GAWEAP.
+	if not BattleRequest.skirmish and BattleRequest.mission_id=="yr_deja_vu" and owner_side=="enemy" and id in ["CIVAN","TNKD"]: return ""
 	var expedition_reason:=preload("res://scripts/expedition/rules.gd").block_reason(id,owner_side)
 	if not expedition_reason.is_empty():return expedition_reason
 	if preload("res://scripts/expedition/rules.gd").licensed_production(id, owner_side): return ""
@@ -1383,7 +1412,9 @@ func _muzzle_fallback(weapon_id: String) -> Array:
 const _EMPTY_STATIC_RULE: Dictionary = {}
 var _projectile_combat_rules: Dictionary = {}
 var _projectiles_blocking_ground: Dictionary = {}
+var _projectile_blocks_ground_cache: Dictionary = {}
 var _warhead_combat_rules: Dictionary = {}
+var _warhead_special_flags: Dictionary = {}
 var _weapon_combat_rules: Dictionary = {}
 var _unit_land_blocked: Dictionary = {}
 var _unit_naval_targeting: Dictionary = {}
@@ -1393,6 +1424,7 @@ var _unit_sonic_type_immune: Dictionary = {}
 func rebuild_static_combat_rules() -> void:
 	_projectile_combat_rules.clear()
 	_projectiles_blocking_ground.clear()
+	_projectile_blocks_ground_cache.clear()
 	for id in ra2_projectiles:
 		var row: Dictionary = ra2_projectiles[id]
 		var e: Dictionary = row.get("extra", {})
@@ -1404,14 +1436,19 @@ func rebuild_static_combat_rules() -> void:
 			"drop_accel": maxf(1.0, float(e.get("Acceleration", 1))),
 		}
 	_warhead_combat_rules.clear()
+	_warhead_special_flags.clear()
 	for id in ra2_warheads:
 		var row: Dictionary = ra2_warheads[id]
 		if row.is_empty(): continue
 		var e = row.get("extra")
 		if not e is Dictionary: e = _EMPTY_STATIC_RULE
 		var deform := float(str(e.get("Deform", "")).replace("%", "").strip_edges())
+		var mc := _ra2_flag(e.get("MindControl"))
+		var tp := _ra2_flag(e.get("Temporal"))
+		var sf_wh := (1 if mc else 0) | (2 if tp else 0)
+		_warhead_special_flags[id] = sf_wh
 		_warhead_combat_rules[id] = {
-			"mind_control": _ra2_flag(e.get("MindControl")), "temporal": _ra2_flag(e.get("Temporal")),
+			"mind_control": mc, "temporal": tp,
 			"radiation": _ra2_flag(e.get("Radiation")),
 			"blocks_friendly_damage": str(e.get("AffectsAllies", "")).to_lower() in ["no", "false", "0"],
 			"causes_death_weapon": str(e.get("CausesDeathWeapon", "")).to_lower() in ["yes", "true", "1"],
@@ -1456,19 +1493,51 @@ func rebuild_static_combat_rules() -> void:
 		_unit_warp_blocked[id] = str(overrides[id].get("Warpable", "yes")).to_lower() in ["no", "false", "0"]
 
 func projectile_combat_rule(id: String) -> Dictionary:
-	return _projectile_combat_rules.get(id.to_lower(), _EMPTY_STATIC_RULE)
+	if id.is_empty(): return _EMPTY_STATIC_RULE
+	var r = _projectile_combat_rules.get(id)
+	if r != null: return r
+	var lower := id.to_lower()
+	var res: Dictionary = _projectile_combat_rules.get(lower, _EMPTY_STATIC_RULE)
+	if lower != id: _projectile_combat_rules[id] = res
+	return res
 
 func projectile_blocks_ground(id: String) -> bool:
-	return _projectiles_blocking_ground.has(id.to_lower())
+	if id.is_empty(): return false
+	var cached = _projectile_blocks_ground_cache.get(id)
+	if cached != null: return cached
+	var res: bool = _projectiles_blocking_ground.has(id.to_lower())
+	_projectile_blocks_ground_cache[id] = res
+	return res
 
 func warhead_combat_rule(id: String) -> Dictionary:
-	return _warhead_combat_rules.get(id.to_lower(), _EMPTY_STATIC_RULE)
+	if id.is_empty(): return _EMPTY_STATIC_RULE
+	var r = _warhead_combat_rules.get(id)
+	if r != null: return r
+	var lower := id.to_lower()
+	var res: Dictionary = _warhead_combat_rules.get(lower, _EMPTY_STATIC_RULE)
+	if lower != id: _warhead_combat_rules[id] = res
+	return res
+
+func warhead_special_flags(id: String) -> int:
+	if id.is_empty(): return 0
+	var cached = _warhead_special_flags.get(id)
+	if cached != null: return cached
+	var lower := id.to_lower()
+	var res: int = _warhead_special_flags.get(lower, 0)
+	_warhead_special_flags[id] = res
+	return res
 
 func warhead_blocks_friendly_damage(id: String) -> bool:
 	return warhead_combat_rule(id).get("blocks_friendly_damage", false)
 
 func weapon_combat_rule(id: String) -> Dictionary:
-	return _weapon_combat_rules.get(id.to_lower(), _EMPTY_STATIC_RULE)
+	if id.is_empty(): return _EMPTY_STATIC_RULE
+	var r = _weapon_combat_rules.get(id)
+	if r != null: return r
+	var lower := id.to_lower()
+	var res: Dictionary = _weapon_combat_rules.get(lower, _EMPTY_STATIC_RULE)
+	if lower != id: _weapon_combat_rules[id] = res
+	return res
 
 func weapon_is_sonic(id: String) -> bool:
 	return weapon_combat_rule(id).get("sonic", false)

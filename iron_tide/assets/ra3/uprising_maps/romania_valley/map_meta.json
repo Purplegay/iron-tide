@@ -1,0 +1,539 @@
+{
+  "map_id": "romania_valley",
+  "source_map": "camp_ep01_s01_romania_stewart",
+  "source_big": "MapsCampaign.big",
+  "scale_m_per_sage": 0.133333,
+  "center_sage": [
+    1770.0,
+    1890.0
+  ],
+  "base_height_sage": 280.0,
+  "tiles_x": 84,
+  "tiles_z": 108,
+  "cell_size_m": 1.3333,
+  "span_x_m": 112.0,
+  "span_z_m": 144.0,
+  "min_y_m": -7.467,
+  "max_y_m": 7.467,
+  "water_enabled": true,
+  "water_y_m": -10.667,
+  "atlas_slots": [
+    {
+      "slot": 0,
+      "name": "Dirt_Gypsy01",
+      "tga": "art\\terrain\\tdirt_gypsy01.tga"
+    },
+    {
+      "slot": 1,
+      "name": "Gravel_Heidelberg01",
+      "tga": "art\\terrain\\gravel_heidelberg01.tga"
+    },
+    {
+      "slot": 2,
+      "name": "Dirt_Iceland03",
+      "tga": "art\\terrain\\tdirt_iceland03.tga"
+    },
+    {
+      "slot": 3,
+      "name": "Gravel_Yucatan01",
+      "tga": "art\\terrain\\tgravel_yucatan01.tga"
+    },
+    {
+      "slot": 4,
+      "name": "Dirt_Mykonos03",
+      "tga": "art\\terrain\\tdirt_mykonos03.tga"
+    },
+    {
+      "slot": 5,
+      "name": "SteelDeck04",
+      "tga": ""
+    },
+    {
+      "slot": 6,
+      "name": "Pavement_Heidelberg10",
+      "tga": "art\\terrain\\pavement_heidelberg10.tga"
+    },
+    {
+      "slot": 7,
+      "name": "Pavement_Amsterdam03",
+      "tga": "art\\terrain\\tpave_amsterdam03.tga"
+    },
+    {
+      "slot": 8,
+      "name": "Dirt_Gypsy03",
+      "tga": "art\\terrain\\tdirt_gypsy03.tga"
+    },
+    {
+      "slot": 9,
+      "name": "Dirt_Mykonos01",
+      "tga": "art\\terrain\\tdirt_mykonos01.tga"
+    },
+    {
+      "slot": 10,
+      "name": "Dirt_Easter08",
+      "tga": "art\\terrain\\tdirt_easter08.tga"
+    },
+    {
+      "slot": 11,
+      "name": "Dirt_Yucatan01",
+      "tga": "art\\terrain\\tdirt_yucatan01.tga"
+    },
+    {
+      "slot": 12,
+      "name": "Cliff_CapeCod03",
+      "tga": "art\\terrain\\tcliff_capecod03.tga"
+    },
+    {
+      "slot": 13,
+      "name": "Grass_Gypsy04",
+      "tga": "art\\terrain\\tgrass_gypsy04.tga"
+    },
+    {
+      "slot": 14,
+      "name": "Dirt_Iceland04",
+      "tga": "art\\terrain\\tdirt_iceland04.tga"
+    },
+    {
+      "slot": 15,
+      "name": "Pavement_Heidel03",
+      "tga": "art\\terrain\\tpave_heidel03.tga"
+    }
+  ],
+  "lighting": {
+    "ambient": [
+      0.4,
+      0.4,
+      0.4
+    ],
+    "sun_color": [
+      0.86,
+      0.86,
+      0.86
+    ],
+    "sun_dir_sage": [
+      -0.775,
+      0.054,
+      -0.629
+    ]
+  },
+  "prop_catalog": [
+    {
+      "prop_id": "rm_alliedalertlamp",
+      "template": "RM_AlliedAlertLamp",
+      "aabb_min": [
+        -1.095,
+        0.009,
+        -1.095
+      ],
+      "aabb_max": [
+        1.095,
+        6.746,
+        1.095
+      ],
+      "part_count": 2,
+      "collision": "pole"
+    },
+    {
+      "prop_id": "explodingbarrel_delay",
+      "template": "ExplodingBarrel_Delay",
+      "aabb_min": [
+        -0.923,
+        -0.052,
+        -0.879
+      ],
+      "aabb_max": [
+        0.935,
+        2.215,
+        0.879
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "yu_smallrocks02",
+      "template": "YU_SMALLROCKS02",
+      "aabb_min": [
+        -4.168,
+        -0.104,
+        -3.182
+      ],
+      "aabb_max": [
+        4.806,
+        1.158,
+        3.595
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "il_bush05",
+      "template": "IL_BUSH05",
+      "aabb_min": [
+        -2.115,
+        -0.949,
+        -2.408
+      ],
+      "aabb_max": [
+        2.115,
+        2.533,
+        2.408
+      ],
+      "part_count": 1,
+      "collision": "none"
+    },
+    {
+      "prop_id": "rm_tree02",
+      "template": "RM_Tree02",
+      "aabb_min": [
+        -6.734,
+        0.0,
+        -5.399
+      ],
+      "aabb_max": [
+        6.415,
+        10.479,
+        6.302
+      ],
+      "part_count": 1,
+      "collision": "trunk"
+    },
+    {
+      "prop_id": "rm_tree03",
+      "template": "RM_TREE03",
+      "aabb_min": [
+        -5.552,
+        -1.258,
+        -6.436
+      ],
+      "aabb_max": [
+        4.452,
+        12.085,
+        3.704
+      ],
+      "part_count": 1,
+      "collision": "trunk"
+    },
+    {
+      "prop_id": "rm_tree05",
+      "template": "RM_Tree05",
+      "aabb_min": [
+        -7.419,
+        -0.131,
+        -8.689
+      ],
+      "aabb_max": [
+        12.278,
+        13.007,
+        10.438
+      ],
+      "part_count": 1,
+      "collision": "trunk"
+    },
+    {
+      "prop_id": "fi_deckprop03",
+      "template": "FI_DECKPROP03",
+      "aabb_min": [
+        -3.407,
+        -0.422,
+        -3.61
+      ],
+      "aabb_max": [
+        3.6,
+        0.144,
+        3.388
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "rm_alliedblastdoor",
+      "template": "RM_ALLIEDBLASTDOOR",
+      "aabb_min": [
+        -14.296,
+        -0.025,
+        -2.26
+      ],
+      "aabb_max": [
+        14.296,
+        12.545,
+        2.904
+      ],
+      "part_count": 3,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "yu_smallrocks01",
+      "template": "YU_SMALLROCKS01",
+      "aabb_min": [
+        -3.153,
+        -0.145,
+        -3.225
+      ],
+      "aabb_max": [
+        3.626,
+        0.897,
+        4.306
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "ha_gardenrock03",
+      "template": "HA_GARDENROCK03",
+      "aabb_min": [
+        -2.557,
+        -0.72,
+        -1.409
+      ],
+      "aabb_max": [
+        3.632,
+        4.92,
+        1.409
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "il_bush03",
+      "template": "IL_BUSH03",
+      "aabb_min": [
+        -2.469,
+        -0.359,
+        -2.3
+      ],
+      "aabb_max": [
+        2.469,
+        2.542,
+        2.3
+      ],
+      "part_count": 1,
+      "collision": "none"
+    },
+    {
+      "prop_id": "rm_tree04",
+      "template": "RM_TREE04",
+      "aabb_min": [
+        -7.233,
+        -0.119,
+        -6.638
+      ],
+      "aabb_max": [
+        6.807,
+        13.319,
+        6.79
+      ],
+      "part_count": 1,
+      "collision": "trunk"
+    },
+    {
+      "prop_id": "cc_woodfence02",
+      "template": "CC_WOODFENCE02",
+      "aabb_min": [
+        -1.941,
+        -0.039,
+        -0.089
+      ],
+      "aabb_max": [
+        1.941,
+        1.413,
+        0.089
+      ],
+      "part_count": 1,
+      "collision": "fence"
+    },
+    {
+      "prop_id": "rm_graveyard01",
+      "template": "RM_GRAVEYARD01",
+      "aabb_min": [
+        -0.742,
+        -0.108,
+        -0.066
+      ],
+      "aabb_max": [
+        0.805,
+        2.025,
+        0.131
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "my_allycrate02",
+      "template": "MY_ALLYCRATE02",
+      "aabb_min": [
+        -0.939,
+        0.0,
+        -0.768
+      ],
+      "aabb_max": [
+        1.066,
+        1.601,
+        0.49
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "am_bench",
+      "template": "AM_BENCH",
+      "aabb_min": [
+        -0.868,
+        -0.001,
+        -0.467
+      ],
+      "aabb_max": [
+        0.868,
+        1.178,
+        0.47
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "rm_cliffwall06_grid",
+      "template": "RM_CLIFFWALL06_GRID",
+      "aabb_min": [
+        -8.025,
+        -22.238,
+        -0.434
+      ],
+      "aabb_max": [
+        8.037,
+        0.085,
+        14.083
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "rm_castlesquare01",
+      "template": "RM_CASTLESQUARE01",
+      "aabb_min": [
+        -4.095,
+        0.0,
+        -0.743
+      ],
+      "aabb_max": [
+        4.062,
+        13.777,
+        7.379
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "rm_castlewall02",
+      "template": "RM_CASTLEWALL02",
+      "aabb_min": [
+        -4.535,
+        -0.005,
+        -0.932
+      ],
+      "aabb_max": [
+        4.421,
+        10.342,
+        2.328
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "ei_volcrock05",
+      "template": "EI_VOLCROCK05",
+      "aabb_min": [
+        -4.714,
+        0.09,
+        -5.012
+      ],
+      "aabb_max": [
+        2.969,
+        4.21,
+        3.65
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "rm_cliffwall07_grid",
+      "template": "RM_CLIFFWALL07_GRID",
+      "aabb_min": [
+        -4.434,
+        -22.562,
+        -4.434
+      ],
+      "aabb_max": [
+        8.005,
+        0.042,
+        8.761
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "rm_cliffwall08_grid",
+      "template": "RM_CLIFFWALL08_GRID",
+      "aabb_min": [
+        -12.595,
+        -22.72,
+        -4.0
+      ],
+      "aabb_max": [
+        4.005,
+        0.042,
+        14.046
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "rm_stagtower01",
+      "template": "RM_StagTower01",
+      "aabb_min": [
+        -1.796,
+        -0.085,
+        -1.796
+      ],
+      "aabb_max": [
+        1.796,
+        11.402,
+        2.055
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "yp_watchtower",
+      "template": "YP_WatchTower",
+      "aabb_min": [
+        -2.626,
+        0.0,
+        -2.626
+      ],
+      "aabb_max": [
+        2.626,
+        15.852,
+        2.722
+      ],
+      "part_count": 2,
+      "collision": "solid"
+    },
+    {
+      "prop_id": "rm_castletower01",
+      "template": "RM_CASTLETOWER01",
+      "aabb_min": [
+        -2.53,
+        0.0,
+        -2.495
+      ],
+      "aabb_max": [
+        2.525,
+        20.579,
+        2.537
+      ],
+      "part_count": 1,
+      "collision": "solid"
+    }
+  ],
+  "prop_instance_count": 92,
+  "road_segment_count": 53
+}

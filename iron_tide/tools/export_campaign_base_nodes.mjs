@@ -52,6 +52,14 @@ const SPECS = [
     houses: ['YuriCountry', 'Yuri2', 'Yuri3', 'Africans', 'Arabs'],
     nodeHouses: ['YuriCountry', 'Yuri2'],
   },
+  {
+    mission: 'yr_deja_vu',
+    member: 'sov02smd.map',
+    layoutPath: 'data/maps/yr_sov02smd.json',
+    origin: null,
+    houses: ['BadGuy1 House', 'BadGuy2 House', 'BadGuy3 House', 'German1 House', 'German2 House', 'German3 House', 'Einstein House'],
+    nodeHouses: ['BadGuy1 House', 'BadGuy2 House', 'BadGuy3 House', 'Einstein House'],
+  },
 ];
 
 const out = {};

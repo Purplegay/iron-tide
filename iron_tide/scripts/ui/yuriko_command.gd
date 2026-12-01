@@ -94,7 +94,7 @@ func build() -> void:
 	var heading := HBoxContainer.new()
 	content.add_child(heading)
 	portrait = TextureRect.new()
-	portrait.texture = load(Psi.ART+Psi.PORTRAITS[Psi.skin(world)]+".png")
+	portrait.texture = Psi.portrait_texture(Psi.skin(world))
 	portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.custom_minimum_size=Vector2(62,62)
@@ -116,7 +116,7 @@ func build() -> void:
 	content.add_child(outfit)
 	var actions := HBoxContainer.new()
 	content.add_child(actions)
-	var summon := UiKit.make_button("召唤 · 免费")
+	var summon := UiKit.make_button("召唤")
 	summon.name="Summon"
 	summon.icon=load(Psi.ART+"FactionIconYuriko.png")
 	summon.add_theme_constant_override("icon_max_width",22)
@@ -165,7 +165,7 @@ func _dress(index:int) -> void:
 	Psi.dress(world,index)
 	var equipped:=Psi.skin(world)
 	outfit.select(equipped)
-	portrait.texture=load(Psi.ART+Psi.PORTRAITS[equipped]+".png")
+	portrait.texture=Psi.portrait_texture(equipped)
 	if is_instance_valid(strip) and strip.visible:strip.refresh()
 
 func _summon() -> void:

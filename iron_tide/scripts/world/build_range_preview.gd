@@ -12,32 +12,85 @@ var expansion_cells: Dictionary = {}
 var expansion_edges := PackedVector2Array()
 var _expansion_signature: Array = []
 
-static func provides_range(data: Dictionary) -> bool:
+static var _provides_cache: Dictionary = {}
+static var _ally_eligible_cache: Dictionary = {}
+static var _adj_dist_cache: Dictionary = {}
+
+static func _compute_provides_range(data: Dictionary, id: String) -> bool:
 	if data.get("tags", []).has("civilian"):
 		# Ownership is checked by placement_zones; this also covers older saved derricks.
-		return data.get("id", "") == "CAOILD" or (data.get("id","") == "CALA05" and data.get("base_normal", false))
-	var rule: Dictionary = GameData.yr_baseline.get("entities", {}).get(str(data.get("id", "")), {})
+		return id == "CAOILD" or (id == "CALA05" and data.get("base_normal", false))
+	var rule: Dictionary = GameData.yr_baseline.get("entities", {}).get(id, {})
 	return bool(rule.get("base_normal", data.get("base_normal", not WallArt.is_wall(data))))
+
+static func _ally_eligible_id(building_id: String) -> bool:
+	var cached = _ally_eligible_cache.get(building_id)
+	if cached != null: return cached
+	var raw: Dictionary = GameData.ra2_source_buildings.get(building_id, {}).get("extra", {})
+	# Retail rulesmd.ini spells the flag "Eligibile".
+	var res := GameData._ra2_flag(raw.get("EligibileForAllyBuilding", false))
+	_ally_eligible_cache[building_id] = res
+	return res
+
+static func provides_range(data: Dictionary) -> bool:
+	var id: String = str(data.get("id", ""))
+	if not id.is_empty() and is_same(data, GameData.building_index.get(id)):
+		var cached = _provides_cache.get(id)
+		if cached != null: return cached
+		var res := _compute_provides_range(data, id)
+		_provides_cache[id] = res
+		return res
+	return _compute_provides_range(data, id)
 
 static func usable_source(building, side: String) -> bool:
 	if not is_instance_valid(building) or building._dead or building.hp <= 0 or building.under_construction or building.is_queued_for_deletion():
 		return false
-	if not provides_range(building.data): return false
-	if building.side == side: return true
-	if not BattleRequest.friendly(side, building.side): return false
-	var raw: Dictionary = GameData.ra2_source_buildings.get(building.building_id, {}).get("extra", {})
-	# Retail rulesmd.ini spells the flag "Eligibile".
-	return GameData._ra2_flag(raw.get("EligibileForAllyBuilding", false))
+	var b_side: String = building.side
+	if b_side != side:
+		if not BattleRequest.friendly(side, b_side) or not _ally_eligible_id(building.building_id):
+			return false
+	return provides_range(building.data)
+
+static func _collect_source_buildings(world, side: String) -> Array:
+	if world is Battle:
+		var own: Array = world._buildings_for_side(side)
+		var teams: Dictionary = BattleRequest.house_teams
+		if teams.is_empty():
+			return own
+		var my_team = teams.get(side)
+		if my_team == null:
+			return own
+		var extra: Array = []
+		for other_side: String in teams:
+			if other_side == side or teams[other_side] != my_team:
+				continue
+			for cand in world._buildings_for_side(other_side):
+				if is_instance_valid(cand) and _ally_eligible_id(cand.building_id):
+					extra.append(cand)
+		if extra.is_empty():
+			return own
+		var combined := own.duplicate()
+		combined.append_array(extra)
+		return combined
+	return world.buildings
 
 static func adjacency_sources(world, side: String = "ally") -> Array[Rect2]:
 	var result: Array[Rect2] = []
-	for b in world.buildings:
+	for b in _collect_source_buildings(world, side):
 		if not usable_source(b, side): continue
 		result.append(Placement.aabb(world.footprint_of(b), b.global_position))
 	return result
 
 static func adjacency_distance(_world, data: Dictionary) -> float:
-	var rule: Dictionary = GameData.yr_baseline.get("entities", {}).get(str(data.get("id", "")), {})
+	var id: String = str(data.get("id", ""))
+	if not id.is_empty() and is_same(data, GameData.building_index.get(id)):
+		var cached = _adj_dist_cache.get(id)
+		if cached != null: return cached
+		var rule: Dictionary = GameData.yr_baseline.get("entities", {}).get(id, {})
+		var dist := Ra2Damage.PX_PER_CELL * float(rule.get("adjacent", data.get("adjacent", 2.0)))
+		_adj_dist_cache[id] = dist
+		return dist
+	var rule: Dictionary = GameData.yr_baseline.get("entities", {}).get(id, {})
 	return Ra2Damage.PX_PER_CELL * float(rule.get("adjacent", data.get("adjacent", 2.0)))
 
 ## Use the same per-source envelope for placement and the blue/green overlays.
@@ -50,14 +103,23 @@ static func source_distance(world, target_data: Dictionary, source_data: Diction
 static func placement_zones(world, data: Dictionary, side: String = "ally") -> Array:
 	var result: Array = []
 	var base := 0.0
+	var yard_reach := 0.0
 	var distance_read := false
-	for b in world.buildings:
-		if not usable_source(b, side): continue
+	for cand in _collect_source_buildings(world, side):
+		if not is_instance_valid(cand): continue
+		var b: Building = cand
+		if b._dead or b.hp <= 0.0 or b.under_construction or b.is_queued_for_deletion(): continue
+		var b_side: String = b.side
+		if b_side != side:
+			if not BattleRequest.friendly(side, b_side) or not _ally_eligible_id(b.building_id):
+				continue
+		if not provides_range(b.data): continue
 		if not distance_read:
-			base = adjacency_distance(world,data)
+			base = adjacency_distance(world, data)
+			yard_reach = maxf(base, Ra2Damage.PX_PER_CELL * YARD_REACH_CELLS)
 			distance_read = true
-		var reach := maxf(base,Ra2Damage.PX_PER_CELL * YARD_REACH_CELLS) if "hq" in b.data.get("tags",[]) else base
-		result.append({"rect": Placement.aabb(world.footprint_of(b), b.global_position), "distance":reach})
+		var reach := yard_reach if b.is_hq else base
+		result.append({"rect": Placement.aabb(world.footprint_of(b), b.global_position), "distance": reach})
 	if BattleRequest.extensions_enabled():
 		for vehicle in world.get_tree().get_nodes_in_group("mobile_construction_yards"):
 			if vehicle._combat_world != world or vehicle.side != side or not world.actor_alive(vehicle) or vehicle.embarked_in != null:

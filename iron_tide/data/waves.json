@@ -33,6 +33,50 @@
       "objectives_text": "摧毁港口守军，登陆接管时光机。\n夺取科技发电厂供电，保护时光机完成充能。\n穿越时空后，摧毁恶魔岛的心灵控制器。"
     },
     {
+      "id": "yr_deja_vu",
+      "campaign_group": "soviet",
+      "campaign_number": "02",
+      "name": "似曾相识",
+      "subtitle": "德国 · 黑森林",
+      "map_title": "黑森林作战地图",
+      "objectives_text": "摧毁守卫德国边境的三座前哨站。\n接收基地车增援并建立苏军基地。\n摧毁爱因斯坦的实验室与超时空传送仪。",
+      "map_layout": "yr_sov02smd",
+      "map_size": 10395,
+      "fog_of_war": true,
+      "free_radar": true,
+      "victory_condition": "annihilation",
+      "enemy_faction": "allied",
+      "enemy_name": "德军与盟军联军",
+      "starting_funds": 10000,
+      "first_win_reward": {
+        "war_points": 200,
+        "credits": 1200,
+        "diamonds": 30
+      },
+      "production_tech": {
+        "level": 10,
+        "overrides": {
+          "NAIRON": 12,
+          "NAMISL": 12,
+          "YURI": 12,
+          "CLEG": 12,
+          "SCHP": 12,
+          "NAYARD": 12,
+          "GAYARD": 12,
+          "GAWEAT": 12,
+          "NACLON": 12,
+          "NAPSIS": 12,
+          "BORIS": 12,
+          "TANY": 12,
+          "ZEP": 9,
+          "NAINDP": 9,
+          "GHOST": 3
+        }
+      },
+      "brief": "我们在黑森林曾败给爱因斯坦的超时空传送仪，这一次绝不能重蹈覆辙。突破德军边境的三座前哨站，接应增援基地车展开作战，彻底摧毁爱因斯坦实验室与超时空传送仪。",
+      "waves": []
+    },
+    {
       "id": "yr_head_games",
       "victory_condition": "annihilation",
       "fog_of_war": true,

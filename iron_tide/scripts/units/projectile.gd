@@ -1,5 +1,6 @@
 extends Node2D
 class_name Projectile
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 const Visual = preload("res://scripts/units/projectile_visual.gd")
 ## 通用投射物。直线/抛物线飞向目标所在位置，命中后结算伤害；带 aoe 的做范围伤害。
 ##
@@ -227,7 +228,9 @@ func _configure_siege_presentation() -> void:
 		reset_physics_interpolation()
 
 func _ready() -> void:
-	preload("res://scripts/units/expansion_2_tractor.gd").projectile_created(self)
+	var _src = shooter()
+	if _src is Unit and ((_src as Unit)._uid_flags & Unit._UF_SCHP) != 0:
+		preload("res://scripts/units/expansion_2_tractor.gd").projectile_created(self)
 	if attacker_bonus.has("expansion_torpedo"):preload("res://scripts/units/expansion_2_submarine.gd").initialize(self)
 	_configure_siege_presentation()
 	# Snapshot restoration assigns flight fields after add_child / ready.
@@ -242,7 +245,7 @@ func _ready() -> void:
 		_explode()
 
 func _physics_process(delta: float) -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(36)
+	var _call_log_scope = _COUNTERS.enter(36) if _COUNTERS.owner != 0 else null
 	if delta <= 0.0: return
 	if _smooth_siege_shell: _previous_arc_z = _arc_z
 	var steps := maxi(1, ceili(delta / (Engine.time_scale / 60.0) - 0.000001))
@@ -460,7 +463,7 @@ func _step_homing(delta: float) -> void:
 ## · 衰减用武器原始 Damage=，不再是「原目标算好的一份伤害」照抄给所有人
 ## · 命中动画 AnimList= 按【伤害】选档（floor(damage/25)），并落地面灼痕
 func _explode() -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(64)
+	var _call_log_scope = _COUNTERS.enter(64) if _COUNTERS.owner != 0 else null
 	if _detonated or is_queued_for_deletion():
 		return
 	_detonated = true
@@ -516,8 +519,8 @@ func _explode() -> void:
 			var source = _credit_source.get_ref() if _credit_source != null else null
 			if is_instance_valid(source) and source is Unit and source.unit_id == "SHK":
 				preload("res://scripts/units/electric_cards.gd").chain_hit(source, target)
-	preload("res://scripts/units/expansion_2_soviet.gd").finish_projectile(self)
-	preload("res://scripts/units/expansion_2_armor.gd").finish_projectile(self)
+	if splinters.has("expansion_flak_burst"): preload("res://scripts/units/expansion_2_soviet.gd").finish_projectile(self)
+	if attacker_bonus.get("expansion_hunt", false): preload("res://scripts/units/expansion_2_armor.gd").finish_projectile(self)
 	if attacker_bonus.get("leizhu_primary",false):
 		preload("res://scripts/units/leizhu_station.gd").finish(shooter(),attacker_bonus)
 		preload("res://scripts/units/leizhu_cards.gd").finish(shooter())
@@ -644,7 +647,7 @@ func _draw_sonic_wave() -> void:
 		draw_primitive(points, PackedColorArray([Color.WHITE]), uvs)
 
 func _draw() -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(37)
+	var _call_log_scope = _COUNTERS.enter(37) if _COUNTERS.owner != 0 else null
 	if splinters.has("kirov_crash"):
 		preload("res://scripts/units/kirov_crash.gd").draw(self)
 		return

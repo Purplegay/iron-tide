@@ -524,7 +524,7 @@ static func event(run:Dictionary) -> Dictionary:
 			var item:=talent_item(run,id)
 			if not item.is_empty():choices[1]={"label":"实验训练 · 60 补给","cost":60,"item":item}
 		4:choices[1]={"label":INTEL_LABEL,"cost":0,"item":{"kind":"refresh_token","id":"refresh_token"}}
-		5:choices[1]={"label":"接应失联部队 · 免费增援，无训练收益","cost":0,"item":{"kind":"reinforce","id":id}}
+		5:choices[1]={"label":"接应失联部队 · 直接增援，无训练收益","cost":0,"item":{"kind":"reinforce","id":id}}
 		6:
 			var recruit:=special_item(run,id,1)
 			if recruit.kind=="special_unit":choices[1]={"label":"精锐雇佣 · %d 补给，%s"%[recruit.price,title(recruit)],"cost":recruit.price,"item":recruit}

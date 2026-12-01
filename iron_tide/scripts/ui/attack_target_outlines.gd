@@ -2,6 +2,7 @@ extends RefCounted
 const Outline = preload("res://scripts/ui/unit_selection_outline.gd")
 var marked := {}
 var friendly_marked := {}
+var _gen := 0
 var elapsed := 0.0
 var view_scale := Vector2.ZERO
 
@@ -12,67 +13,97 @@ func tick(world, delta: float) -> void:
 	refresh(world)
 
 func refresh(world) -> void:
-	var current := {}
-	var friends := {}
+	_gen += 1
+	var gen := _gen
 	var scale: Vector2 = world.camera.zoom if is_instance_valid(world.camera) else Vector2.ONE
 	var changed_view := scale != view_scale
 	view_scale = scale
+	var friend_meta := Outline.FRIEND_META
+	var attack_meta := Outline.ATTACK_META
+	var f_marked := friendly_marked
+	var a_marked := marked
 	if not world.ended:
 		var teams: Dictionary = BattleRequest.house_teams
 		var ally_team = teams.get("ally")
-		var friendly_sides: Dictionary = {"ally": true}
-		var has_allied_ai := false
+		var friendly_sides := PackedStringArray(["ally"])
 		if ally_team != null:
 			for side_name in teams:
 				if side_name != "ally" and teams[side_name] == ally_team:
-					friendly_sides[side_name] = true
-					has_allied_ai = true
-		for entry in world.units:
-			if not is_instance_valid(entry): continue
-			var u: Unit = entry
-			var uside: String = u.side
-			if uside != "ally" and (not has_allied_ai or not friendly_sides.has(uside)): continue
-			if u.is_queued_for_deletion() or u.hp <= 0.0 or u._dead: continue
-			# A live friendly actor passes visibility unless carried by another actor.
-			if u.embarked_in == null:
-				friends[u] = true
-			if uside != "ally": continue
-			var target = u.attack_target
-			if target == null or not world.actor_alive(target) or not (target is Unit or target is Building) or not world.actor_visible_to("ally", target): continue
-			# Support orders use their own UI. A force-fire order can still mark a friend.
-			if u.weapon.is_empty() or float(u.weapon.get("damage", 0)) <= 0.0: continue
-			var visual = visual_actor(target)
-			if is_instance_valid(visual): current[visual] = true
+					friendly_sides.append(str(side_name))
 		for fside in friendly_sides:
-			for entry in world._buildings_for_side(str(fside)):
+			var is_ally := fside == "ally"
+			for entry in world._units_for_side(fside):
+				if not is_instance_valid(entry): continue
+				var u: Unit = entry
+				if u.side != fside or u._dead or u.hp <= 0.0 or u.is_queued_for_deletion(): continue
+				# A live friendly actor passes visibility unless carried by another actor.
+				if u.embarked_in == null:
+					var prev_g = f_marked.get(u)
+					if prev_g == null:
+						u.set_meta(friend_meta, true)
+						u.queue_redraw()
+					elif changed_view and prev_g != gen:
+						u.queue_redraw()
+					f_marked[u] = gen
+				if not is_ally: continue
+				var target = u.attack_target
+				if target == null or not world.actor_alive(target) or not (target is Unit or target is Building) or not world.actor_visible_to("ally", target): continue
+				# Support orders use their own UI. A force-fire order can still mark a friend.
+				if u.weapon.is_empty() or float(u.weapon.get("damage", 0)) <= 0.0: continue
+				var visual = visual_actor(target)
+				if is_instance_valid(visual):
+					var prev_ag = a_marked.get(visual)
+					if prev_ag == null:
+						visual.set_meta(attack_meta, true)
+						visual.queue_redraw()
+					elif changed_view and prev_ag != gen:
+						visual.queue_redraw()
+					a_marked[visual] = gen
+		for fside in friendly_sides:
+			var is_ally := fside == "ally"
+			for entry in world._buildings_for_side(fside):
 				if not is_instance_valid(entry): continue
 				var b: Building = entry
-				if b.side != fside or b.is_queued_for_deletion() or b.hp <= 0.0 or b._dead: continue
+				if b.side != fside or b._dead or b.hp <= 0.0 or b.is_queued_for_deletion(): continue
 				var friend = b.get_node_or_null("ReaperMount") if b.building_id == "R3REAPERTURRET" else b
-				if is_instance_valid(friend): friends[friend] = true
-				if fside != "ally": continue
-				if not b.is_operational(): continue
+				if is_instance_valid(friend):
+					var prev_fg = f_marked.get(friend)
+					if prev_fg == null:
+						friend.set_meta(friend_meta, true)
+						friend.queue_redraw()
+					elif changed_view and prev_fg != gen:
+						friend.queue_redraw()
+					f_marked[friend] = gen
+				if not is_ally: continue
 				var target = b.attack_target
-				if target == null or not world.actor_alive(target) or not (target is Unit or target is Building) or not world.actor_visible_to("ally", target): continue
+				if target == null: continue
+				if not b.is_operational(): continue
+				if not world.actor_alive(target) or not (target is Unit or target is Building) or not world.actor_visible_to("ally", target): continue
 				if b.weapon.is_empty() or float(b.weapon.get("damage", 0)) <= 0.0: continue
 				var visual = visual_actor(target)
-				if is_instance_valid(visual): current[visual] = true
-	_sync_marks(marked,current,Outline.ATTACK_META,changed_view)
-	_sync_marks(friendly_marked,friends,Outline.FRIEND_META,changed_view)
-	marked = current
-	friendly_marked = friends
+				if is_instance_valid(visual):
+					var prev_ag = a_marked.get(visual)
+					if prev_ag == null:
+						visual.set_meta(attack_meta, true)
+						visual.queue_redraw()
+					elif changed_view and prev_ag != gen:
+						visual.queue_redraw()
+					a_marked[visual] = gen
+	_sweep_stale(a_marked, gen, attack_meta)
+	_sweep_stale(f_marked, gen, friend_meta)
 
 func visual_actor(actor):
 	return actor.get_node_or_null("ReaperMount") if actor is Building and actor.building_id=="R3REAPERTURRET" else actor
 
-func _sync_marks(previous: Dictionary, current: Dictionary, marker: StringName, changed_view: bool) -> void:
-	for actor in previous:
-		if not is_instance_valid(actor) or current.has(actor): continue
-		actor.remove_meta(marker)
-		Outline.clear(actor)
-		actor.queue_redraw()
-	for actor in current:
-		if not previous.has(actor):
-			actor.set_meta(marker,true)
+func _sweep_stale(table: Dictionary, gen: int, marker: StringName) -> void:
+	if table.is_empty(): return
+	var stale: Array = []
+	for actor in table:
+		if int(table[actor]) != gen:
+			stale.append(actor)
+	for actor in stale:
+		table.erase(actor)
+		if is_instance_valid(actor):
+			actor.remove_meta(marker)
+			Outline.clear(actor)
 			actor.queue_redraw()
-		elif changed_view: actor.queue_redraw()

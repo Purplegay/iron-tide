@@ -42,75 +42,208 @@ var fx_host: Node2D
 var fx_button: Button
 var preview_shot := 0
 var workshop: ScrollContainer
+var _root_layout: VBoxContainer
+var _wide_workspace: HBoxContainer
+var _narrow_host: Control
+var _unit_sidebar_list: VBoxContainer
+var _unit_sidebar_scroll: ScrollContainer
+var _unit_sidebar_buttons: Dictionary = {}
+var _unit_search: LineEdit
+var _stage_card: PanelContainer
+var _slots_card: PanelContainer
+var _sidebar_card: PanelContainer
+var _slots_scroll: ScrollContainer
+var _stats_panel: VBoxContainer
+var _is_wide_paint := false
+var _paint_layout_ready := false
+
+func _make_paint_card(border := Color(0.20, 0.40, 0.60, 0.78), bg := Color(0.055, 0.085, 0.128, 0.97), pad := 10) -> PanelContainer:
+	var p := PanelContainer.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(1)
+	s.border_width_top = 2
+	s.set_corner_radius_all(8)
+	s.content_margin_left = pad
+	s.content_margin_right = pad
+	s.content_margin_top = maxi(6, pad - 2)
+	s.content_margin_bottom = maxi(6, pad - 2)
+	p.add_theme_stylebox_override("panel", s)
+	return p
 
 func _ready() -> void:
 	var bg:=ColorRect.new()
-	bg.color=Color("#101720")
+	bg.color=Color("#0a1019")
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var scroll:=ScrollContainer.new()
-	workshop=scroll
-	add_child(scroll)
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center:=CenterContainer.new()
-	center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	scroll.add_child(center)
-	var panel=UiKit.make_panel(UiKit.COL_PANEL,UiKit.COL_LINE)
-	panel.custom_minimum_size.x=580
-	center.add_child(panel)
-	var column:=VBoxContainer.new()
-	column.add_theme_constant_override("separation",9)
-	panel.add_child(column)
-	column.add_child(UiKit.make_label("涂装工房",28,UiKit.COL_ACCENT_2))
-	column.add_child(UiKit.make_label("每个兵种单独装配，阵营色在主菜单或开战菜单选择。",14,UiKit.COL_DIM))
-	wallet=UiKit.make_label("",14,UiKit.COL_GOLD)
-	column.add_child(wallet)
-	var row:=HBoxContainer.new()
-	column.add_child(row)
-	series=UiKit.make_option(["红警 3 · 配件装配","尤里的复仇 · 单位","尤里的复仇 · 建筑"],0,15)
-	row.add_child(series)
-	units=OptionButton.new()
-	units.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	row.add_child(units)
-	exclusive_only=CheckBox.new()
-	exclusive_only.text="仅看有专属外观"
-	exclusive_only.tooltip_text="列出可装配专属皮肤、挂件或武器特效的单位与建筑。"
-	row.add_child(exclusive_only)
-	exclusive_only.toggled.connect(func(_enabled:bool):_list_units())
-	series.item_selected.connect(_change_series)
-	units.item_selected.connect(func(i):_select_unit(str(units.get_item_metadata(i))))
-	preview=Showcase.new()
-	preview.workshop_view=true
-	column.add_child(preview)
-	view_hint=UiKit.make_label("左键点击暂停 · 按住左右拖动看朝向 · 静置 5 秒归位",12,UiKit.COL_DIM)
-	view_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(view_hint)
-	structure=TextureRect.new()
-	structure.custom_minimum_size.y=146
-	structure.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	structure.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	column.add_child(structure)
-	structure.draw.connect(_draw_ramp_preview)
-	slots=VBoxContainer.new()
-	column.add_child(slots)
-	status=UiKit.make_label("",13,UiKit.COL_DIM)
-	column.add_child(status)
-	var stats_button=UiKit.make_button("查看建造统计")
-	column.add_child(stats_button)
-	var report=UiKit.make_label("",14,UiKit.COL_TEXT)
-	column.add_child(report)
-	report.hide()
-	stats_button.pressed.connect(func():
-		report.visible=not report.visible
-		if report.visible:report.text=preload("res://scripts/world/production_counts.gd").summary()
-		stats_button.text="收起建造统计" if report.visible else "查看建造统计")
-	var back=UiKit.make_button("返回单位改造" if return_to_refit else "返回主菜单")
+
+	_root_layout = VBoxContainer.new()
+	_root_layout.name = "PaintRootLayout"
+	_root_layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root_layout.offset_left = 14
+	_root_layout.offset_right = -14
+	_root_layout.offset_top = 10
+	_root_layout.offset_bottom = -10
+	_root_layout.add_theme_constant_override("separation", 8)
+	add_child(_root_layout)
+
+	# 顶部唯一单行极薄条（标题 + 钱包 + 统计 + 返回）
+	var top_bar := _make_paint_card(Color(0.20, 0.42, 0.62, 0.68), Color(0.055, 0.090, 0.140, 0.96), 8)
+	top_bar.name = "PaintTopBar"
+	_root_layout.add_child(top_bar)
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 12)
+	top_bar.add_child(top_row)
+	var back=UiKit.make_button("← 返回单位改造" if return_to_refit else "← 返回主菜单", 13)
+	back.custom_minimum_size = Vector2(126, 32)
 	back_button=back
 	back.pressed.connect(func():
 		if return_to_refit: queue_free()
 		else: get_tree().change_scene_to_file("res://scenes/main.tscn"))
-	column.add_child(back)
+	top_row.add_child(back)
+	top_row.add_child(UiKit.make_label("涂装工房",20,UiKit.COL_ACCENT_2))
+	var sub_hint := UiKit.make_label("逐兵种独立装配，阵营色在主菜单或开战菜单选择",12,UiKit.COL_DIM)
+	sub_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sub_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_child(sub_hint)
+	wallet=UiKit.make_label("",13,UiKit.COL_GOLD)
+	wallet.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	top_row.add_child(wallet)
+	var stats_button=UiKit.make_button("建造统计", 12)
+	stats_button.custom_minimum_size = Vector2(88, 30)
+	top_row.add_child(stats_button)
+
+	# 建造统计折叠抽屉（默认收起）
+	_stats_panel = VBoxContainer.new()
+	_stats_panel.hide()
+	_root_layout.add_child(_stats_panel)
+	var stats_card := _make_paint_card(Color(0.22, 0.42, 0.62, 0.72), Color(0.05, 0.08, 0.12, 0.96), 8)
+	_stats_panel.add_child(stats_card)
+	var report=UiKit.make_label("",13,UiKit.COL_TEXT)
+	report.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stats_card.add_child(report)
+	stats_button.pressed.connect(func():
+		_stats_panel.visible = not _stats_panel.visible
+		if _stats_panel.visible:
+			report.text = preload("res://scripts/world/production_counts.gd").summary()
+		stats_button.text = "收起统计" if _stats_panel.visible else "建造统计")
+
+	# 宽屏三栏主体（左：兵种侧栏 / 中：大号模型舞台 / 右：外观槽位工作区）
+	_wide_workspace = HBoxContainer.new()
+	_wide_workspace.name = "PaintWideWorkspace"
+	_wide_workspace.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wide_workspace.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_wide_workspace.add_theme_constant_override("separation", 10)
+	_root_layout.add_child(_wide_workspace)
+
+	# 窄屏兼容滚动宿（< 1080px 如 900×500 书签回归测试自动切此模式）
+	var narrow_scroll := UiKit.make_scroll(false)
+	narrow_scroll.name = "PaintNarrowScroll"
+	narrow_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	narrow_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	narrow_scroll.visible = false
+	_root_layout.add_child(narrow_scroll)
+	var narrow_col := VBoxContainer.new()
+	narrow_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	narrow_col.add_theme_constant_override("separation", 8)
+	narrow_scroll.add_child(narrow_col)
+	_narrow_host = narrow_scroll
+
+	# 左侧兵种侧边栏
+	_sidebar_card = _make_paint_card(Color(0.20, 0.42, 0.64, 0.80), Color(0.048, 0.076, 0.118, 0.98), 8)
+	_sidebar_card.name = "PaintSidebar"
+	_sidebar_card.custom_minimum_size = Vector2(268, 0)
+	_sidebar_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var sb_col := VBoxContainer.new()
+	sb_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sb_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sb_col.add_theme_constant_override("separation", 6)
+	_sidebar_card.add_child(sb_col)
+	series=UiKit.make_option(["红警 3 · 配件装配","尤里的复仇 · 单位","尤里的复仇 · 建筑"],0,13)
+	series.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sb_col.add_child(series)
+	units=OptionButton.new()
+	units.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	units.hide()
+	sb_col.add_child(units)
+	_unit_search = LineEdit.new()
+	_unit_search.name = "PaintUnitSearch"
+	_unit_search.placeholder_text = "搜兵种 / 建筑…"
+	_unit_search.clear_button_enabled = true
+	_unit_search.custom_minimum_size.y = 28
+	_unit_search.add_theme_font_size_override("font_size", 12)
+	_unit_search.text_changed.connect(func(_t: String): _filter_sidebar_units())
+	sb_col.add_child(_unit_search)
+	exclusive_only=CheckBox.new()
+	exclusive_only.text="仅看有专属外观"
+	exclusive_only.add_theme_font_size_override("font_size", 12)
+	exclusive_only.tooltip_text="列出可装配专属皮肤、挂件或武器特效的单位与建筑。"
+	sb_col.add_child(exclusive_only)
+	exclusive_only.toggled.connect(func(_enabled:bool):_list_units())
+	series.item_selected.connect(_change_series)
+	units.item_selected.connect(func(i):_select_unit(str(units.get_item_metadata(i))))
+	_unit_sidebar_scroll = UiKit.make_scroll(false)
+	_unit_sidebar_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_unit_sidebar_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sb_col.add_child(_unit_sidebar_scroll)
+	_unit_sidebar_list = VBoxContainer.new()
+	_unit_sidebar_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_unit_sidebar_list.add_theme_constant_override("separation", 4)
+	_unit_sidebar_scroll.add_child(_unit_sidebar_list)
+
+	# 中央大号展示舞台
+	_stage_card = _make_paint_card(Color(0.20, 0.42, 0.64, 0.78), Color(0.045, 0.072, 0.112, 0.97), 10)
+	_stage_card.name = "PaintStageCard"
+	_stage_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stage_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_stage_card.size_flags_stretch_ratio = 1.05
+	var stage_col := VBoxContainer.new()
+	stage_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage_col.add_theme_constant_override("separation", 6)
+	_stage_card.add_child(stage_col)
+	preview=Showcase.new()
+	preview.workshop_view=true
+	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage_col.add_child(preview)
+	structure=TextureRect.new()
+	structure.custom_minimum_size.y=220
+	structure.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	structure.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	structure.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	stage_col.add_child(structure)
+	structure.draw.connect(_draw_ramp_preview)
+	view_hint=UiKit.make_label("左键点击暂停 · 按住左右拖动看朝向 · 静置 5 秒归位",12,UiKit.COL_DIM)
+	view_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	stage_col.add_child(view_hint)
+	status=UiKit.make_label("",13,UiKit.COL_ACCENT_2)
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stage_col.add_child(status)
+
+	# 右侧外观槽位区
+	_slots_card = _make_paint_card(Color(0.20, 0.42, 0.64, 0.78), Color(0.050, 0.080, 0.122, 0.97), 10)
+	_slots_card.name = "PaintSlotsCard"
+	_slots_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_slots_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_slots_card.size_flags_stretch_ratio = 0.95
+	_slots_scroll = UiKit.make_scroll(false)
+	_slots_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_slots_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_slots_card.add_child(_slots_scroll)
+	slots=VBoxContainer.new()
+	slots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slots.add_theme_constant_override("separation", 8)
+	_slots_scroll.add_child(slots)
+
+	_wide_workspace.add_child(_sidebar_card)
+	_wide_workspace.add_child(_stage_card)
+	_wide_workspace.add_child(_slots_card)
+	workshop = _slots_scroll
+
+	resized.connect(_sync_paint_responsive)
+	_sync_paint_responsive()
+
 	var saved_series:=SERIES_KEYS.find(bookmarks.get_value("paint_series","ra3"))
 	series.select(maxi(0,saved_series))
 	exclusive_only.set_pressed_no_signal(bookmarks.get_value("paint_exclusive",false)==true)
@@ -123,6 +256,86 @@ func _ready() -> void:
 		_list_units()
 	else:
 		_change_series(series.selected)
+
+func _reparent_paint(node: Control, target: Control) -> void:
+	if node.get_parent() == target:
+		return
+	if node.get_parent() != null:
+		node.get_parent().remove_child(node)
+	target.add_child(node)
+
+func _sync_paint_responsive() -> void:
+	var w := size.x if size.x > 0.0 else get_viewport_rect().size.x
+	var want_wide := w <= 0.0 or w >= 1080.0
+	if _paint_layout_ready and want_wide == _is_wide_paint:
+		return
+	_paint_layout_ready = true
+	_is_wide_paint = want_wide
+	var narrow_scroll := _narrow_host as ScrollContainer
+	var narrow_col := narrow_scroll.get_child(0) as VBoxContainer
+	if want_wide:
+		narrow_scroll.visible = false
+		_wide_workspace.visible = true
+		units.hide()
+		_unit_search.show()
+		_unit_sidebar_scroll.show()
+		_sidebar_card.custom_minimum_size = Vector2(268, 0)
+		_stage_card.custom_minimum_size = Vector2(0, 0)
+		_reparent_paint(_sidebar_card, _wide_workspace)
+		_reparent_paint(_stage_card, _wide_workspace)
+		_reparent_paint(_slots_card, _wide_workspace)
+		_reparent_paint(slots, _slots_scroll)
+		_slots_scroll.visible = true
+		workshop = _slots_scroll
+	else:
+		_wide_workspace.visible = false
+		narrow_scroll.visible = true
+		units.show()
+		_unit_search.hide()
+		_unit_sidebar_scroll.hide()
+		_sidebar_card.custom_minimum_size = Vector2(0, 0)
+		_stage_card.custom_minimum_size = Vector2(0, 320)
+		_reparent_paint(_sidebar_card, narrow_col)
+		_reparent_paint(_stage_card, narrow_col)
+		_reparent_paint(_slots_card, narrow_col)
+		_reparent_paint(slots, _slots_card)
+		_slots_scroll.visible = false
+		workshop = narrow_scroll
+	if not unit_id.is_empty():
+		bookmarks.restore(workshop, "paint/" + SERIES_KEYS[series.selected] + "/" + unit_id)
+
+func _filter_sidebar_units() -> void:
+	if not is_instance_valid(_unit_search):
+		return
+	var q := _unit_search.text.strip_edges().to_lower()
+	for id: String in _unit_sidebar_buttons:
+		var btn: Button = _unit_sidebar_buttons[id]
+		if q.is_empty():
+			btn.visible = true
+		else:
+			btn.visible = btn.text.to_lower().contains(q) or id.to_lower().contains(q)
+
+func _refresh_sidebar_unit_styles() -> void:
+	for id: String in _unit_sidebar_buttons:
+		var btn: Button = _unit_sidebar_buttons[id]
+		var sel := id == unit_id
+		btn.set_pressed_no_signal(sel)
+		var bg := Color(0.10, 0.24, 0.38, 0.98) if sel else Color(0.065, 0.102, 0.152, 0.92)
+		var bd := Color(0.32, 0.80, 1.0, 0.98) if sel else Color(0.16, 0.28, 0.42, 0.68)
+		var s := StyleBoxFlat.new()
+		s.bg_color = bg
+		s.border_color = bd
+		s.set_border_width_all(1)
+		if sel:
+			s.border_width_left = 4
+		s.set_corner_radius_all(5)
+		s.content_margin_left = 8
+		s.content_margin_right = 8
+		s.content_margin_top = 4
+		s.content_margin_bottom = 4
+		btn.add_theme_stylebox_override("normal", s)
+		btn.add_theme_stylebox_override("pressed", s)
+		btn.add_theme_color_override("font_color", Color.WHITE if sel else UiKit.COL_TEXT)
 
 func _change_series(_index:int) -> void:
 	unit_id=str(bookmarks.get_value("paint_unit/"+SERIES_KEYS[series.selected],""))
@@ -141,6 +354,10 @@ func _exit_tree() -> void:
 
 func _list_units() -> void:
 	units.clear()
+	for child in _unit_sidebar_list.get_children():
+		_unit_sidebar_list.remove_child(child)
+		child.queue_free()
+	_unit_sidebar_buttons.clear()
 	if series.selected==2:
 		for id in ["TESLA","NABNKR","NAFLAK","NAREFN"]:
 			_add_candidate(GameData.get_building(id))
@@ -175,13 +392,28 @@ func _has_exclusive(id:String) -> bool:
 func _add_candidate(data:Dictionary) -> void:
 	var id:String=data.id
 	if exclusive_only.button_pressed and not _has_exclusive(id):return
-	units.add_item(str(data.name))
-	units.set_item_metadata(units.item_count-1,id)
+	var idx := units.item_count
+	var label_name := str(data.name)
+	units.add_item(label_name)
+	units.set_item_metadata(idx,id)
+	var btn := UiKit.make_button(label_name + ("  ★" if _has_exclusive(id) else ""), 13)
+	btn.name = "PaintSelect_" + id
+	btn.toggle_mode = true
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.custom_minimum_size.y = 34
+	btn.pressed.connect(func():
+		units.select(idx)
+		units.item_selected.emit(idx))
+	_unit_sidebar_list.add_child(btn)
+	_unit_sidebar_buttons[id] = btn
 
 func _select_unit(id:String) -> void:
 	bookmarks.remember(workshop)
 	unit_id=id
 	_remember_selection()
+	_refresh_sidebar_unit_styles()
+	_filter_sidebar_units()
 	if tread_strip != null: _set_tread_preview(false)
 	tread_strip=null
 	tread_button=null
@@ -354,7 +586,7 @@ func _open_mount_editor(key:String, button:Button) -> void:
 	preview.actor.velocity=Vector2.ZERO
 	preview.edit_mount=key
 	preview.refresh_outfit()
-	workshop.hide()
+	_root_layout.hide()
 	var editor=preload("res://scripts/ui/mount_position_editor.gd").new()
 	editor.name="MountEditor"
 	add_child(editor)
@@ -364,7 +596,7 @@ func _open_mount_editor(key:String, button:Button) -> void:
 		editor.queue_free()
 		preview.edit_mount=""
 		preview.refresh_outfit()
-		workshop.show()
+		_root_layout.show()
 		button.grab_focus()
 		if saved: status.text="挂件位置、旋转与尺寸已保存。")
 
@@ -443,11 +675,11 @@ func _slot(label:String,key:String,options:Dictionary) -> void:
 			if research>0:
 				status.text="累计研究 %d 项科技解锁「%s」，当前已研究 %d 项。"%[research,options[value],MetaProgress.researched_count()]
 			elif wins>0:
-				status.text="累计 %d 胜免费解锁「%s」，还差 %d 胜。"%[wins,options[value],maxi(0,wins-MetaProgress.appearance_wins())]
+				status.text="累计 %d 胜解锁「%s」，还差 %d 胜。"%[wins,options[value],maxi(0,wins-MetaProgress.appearance_wins())]
 			elif wins_only:
 				status.text="这项胜场奖励尚未开放。"
 			elif award:
-				status.text=MetaProgress.Cosmetics.requirement(value)+"后免费解锁。"
+				status.text=MetaProgress.Cosmetics.requirement(value)+"后解锁。"
 			else:
 				var message:="余额不足，需 %d 钻石。" if buy.disabled else "购买并装配需 %d 钻石，同名外观仅付费一次。"
 				status.text="将使用 1 张皮肤券。" if ticket else message%MetaProgress.Cosmetics.price(key)

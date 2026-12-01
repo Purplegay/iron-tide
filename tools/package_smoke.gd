@@ -8,6 +8,14 @@ func check(ok: bool, name: String) -> void:
 	checks.append({"name":name,"passed":ok})
 	if not ok: failed+=1;print("FAIL ",name)
 
+func report_progress(step: String, current: int, total: int, detail: String = "") -> void:
+	print("PACKAGE_SMOKE_PROGRESS " + JSON.stringify({
+		"step": step,
+		"current": current,
+		"total": maxi(1, total),
+		"detail": detail,
+	}))
+
 func _ready() -> void:
 	if DisplayServer.get_name()!="headless" or OS.get_environment("IRON_OUT").is_empty() or not OS.get_user_data_dir().contains("profile"):
 		get_tree().quit(2);return
@@ -54,21 +62,32 @@ func disable_autosave(screen: Node) -> void:
 	check(autosave != null and not autosave.is_processing(), "isolated smoke autosave disabled")
 
 func create_fixture(path: String) -> void:
+	report_progress("load_map", 0, 1, "加载测试地图 yr_blood_feud")
 	BattleRequest.configure_skirmish(MatchRules.EXTENDED, {"map_layout":"yr_blood_feud", "country":"美国", "enemy_country":"苏俄", "fog_of_war":true, "difficulty":5})
 	var screen = load("res://scenes/battle.tscn").instantiate()
 	add_child(screen)
 	disable_autosave(screen)
 	await get_tree().physics_frame
+	report_progress("load_map", 1, 1, "测试地图已就绪")
 	var world = screen.battle
+	report_progress("spawn_units", 0, 310, "批量生成单位")
 	for i in 310:
 		world.spawn_unit("E1", "ally", world.player_start() + Vector2((i % 20) * 24, (i / 20.0) * 24))
+		if (i + 1) % 50 == 0 or i + 1 == 310:
+			report_progress("spawn_units", i + 1, 310, "已生成 %d/310 个测试单位" % (i + 1))
+	report_progress("place_buildings", 0, 215, "批量放置建筑")
 	for i in 215:
 		world._place_building("GAPOWR", "ally", Vector2(200 + (i % 20) * 100, 300 + (i / 20.0) * 100), true)
+		if (i + 1) % 50 == 0 or i + 1 == 215:
+			report_progress("place_buildings", i + 1, 215, "已放置 %d/215 座测试建筑" % (i + 1))
 	check(world.units.size() >= 300 and world.buildings.size() >= 190, "large fixture population")
+	report_progress("save_fixture", 0, 2, "写入隔离存档槽 slot2")
 	var saved := BattleSaves.save_slot(world, "slot2")
 	check(saved.ok, "create fixture with current release: " + saved.message)
 	if saved.ok:
+		report_progress("save_fixture", 1, 2, "导出测试存档夹具")
 		check(DirAccess.copy_absolute(ProjectSettings.globalize_path(BattleSaves.slot_path("slot2")), path) == OK, "copy fixture out of isolated profile")
+	report_progress("save_fixture", 2, 2, "测试存档夹具就绪")
 	get_tree().quit(int(failed != 0))
 
 func run() -> void:
@@ -76,13 +95,20 @@ func run() -> void:
 	if not fixture.is_empty():
 		await create_fixture(fixture)
 		return
+	report_progress("verify_assets", 0, 3, "校验规则文档与贴图")
 	verify_battle_assets()
+	report_progress("verify_assets", 1, 3, "校验发布版特征与版本号")
 	check(not OS.has_feature("editor"),"running actual exported release executable")
 	check(ProjectSettings.get_setting("application/config/version")==OS.get_environment("IRON_PACKAGE_VERSION"),"package version")
+	report_progress("verify_assets", 2, 3, "校验音乐与特效媒体")
 	for path in ["res://assets/music/rock-and-awe.mp3","res://assets/ra2/fx/CRIVEXP.png"]:
 		check(ResourceLoader.exists(path) and load(path)!=null,"packaged media "+path)
+	report_progress("verify_assets", 3, 3, "基础资源校验完成 (%d 项)" % checks.size())
 	var index := 0
+	var map_total := Native.IDS.size()
+	report_progress("native_maps", 0, map_total, "开始遍历 %d 张原生地图" % map_total)
 	for id: String in Native.IDS:
+		report_progress("native_maps", index, map_total, "加载地图 %s" % id)
 		var country := "美国" if index%2==0 else "苏俄"
 		BattleRequest.configure_skirmish(MatchRules.EXTENDED,{"map_layout":id,"country":country,"enemy_country":"苏俄" if country=="美国" else "美国","fog_of_war":true,"difficulty":5})
 		var screen=load("res://scenes/battle.tscn").instantiate()
@@ -92,18 +118,21 @@ func run() -> void:
 		var world=screen.battle
 		check(world!=null and world.fog!=null and world.skirmish_ai!=null,"native map opens "+id)
 		check(world.map_layout()==id and world.map_size==Native.size_for(id),"native map data "+id)
-		# Logic cadence is the fixed contract; the catch-up cap rose 2 -> 64 on 2026-11-18
-		# (battle_frame_pacing.gd), so assert the cadence and that a cap still exists.
-		check(Engine.physics_ticks_per_second==15 and Engine.max_physics_steps_per_frame>=2,"packaged fixed logic cadence")
+		# Logic cadence is 15 Hz with a 1-step-per-frame cap (battle_frame_pacing.gd)
+		# so overload slows simulation rather than batching catch-up steps and stalling FPS.
+		check(Engine.physics_ticks_per_second==15 and Engine.max_physics_steps_per_frame==1,"packaged fixed logic cadence")
 		var path: String=screen.call_log.base_path+".json"
 		screen.queue_free()
 		await get_tree().process_frame
 		await get_tree().process_frame
 		verify_export(path)
 		index+=1
+		report_progress("native_maps", index, map_total, "已通过地图 %s" % id)
 	# Load only a copied fixture into this isolated profile, never a player slot.
+	report_progress("load_checkpoint", 0, 3, "导入测试存档到隔离槽位")
 	DirAccess.make_dir_recursive_absolute(BattleSaves.DIRECTORY)
 	check(DirAccess.copy_absolute(OS.get_environment("IRON_SAVE"),ProjectSettings.globalize_path(BattleSaves.slot_path("slot1")))==OK,"copy checkpoint into isolated profile")
+	report_progress("load_checkpoint", 1, 3, "回读大人口测试存档")
 	var loaded: Dictionary=BattleSaves.load_into_scene("slot1")
 	check(loaded.ok,"packaged build accepts the test checkpoint: " + loaded.message)
 	if loaded.ok:
@@ -111,6 +140,7 @@ func run() -> void:
 		var screen=get_tree().current_scene
 		disable_autosave(screen)
 		check(screen.battle.units.size()>=300 and screen.battle.buildings.size()>=190,"large checkpoint population restored")
+		report_progress("load_checkpoint", 2, 3, "大人口战场推进 30 物理帧")
 		BattleClock.set_speed(1.0)
 		get_tree().paused=false
 		screen.battle.paused=false
@@ -120,6 +150,9 @@ func run() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		verify_export(path)
+	report_progress("load_checkpoint", 3, 3, "存档回读与模拟校验完成")
+	report_progress("write_report", 0, 1, "写入 smoke.json")
 	FileAccess.open(OS.get_environment("IRON_OUT").path_join("smoke.json"),FileAccess.WRITE).store_string(JSON.stringify({"failed":failed,"checks":checks,"exports":exports,"visual_acceptance":"not measured headless"},"  "))
+	report_progress("write_report", 1, 1, "全部冒烟检查完成 (%d 项, 失败 %d)" % [checks.size(), failed])
 	print("PACKAGE_SMOKE_DONE ",failed)
 	get_tree().quit(0 if failed==0 else 1)

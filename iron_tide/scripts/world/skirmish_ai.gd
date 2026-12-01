@@ -1,4 +1,5 @@
 extends Node
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 ## 遭遇战 AI（SkirmishAI）
 ## 盟军 AI 与玩家共用采矿、资金、工厂和建造队列。虫群保留扩展模式孵化规则。
 ## 行为：真实生产与经济、按可见敌军补兵、基地留守与集结进攻。
@@ -7,6 +8,7 @@ const Retail = preload("res://scripts/world/retail_skirmish.gd")
 const Campaign = preload("res://scripts/world/skirmish_campaign.gd")
 const BaseAccess = preload("res://scripts/world/ai_base_access.gd")
 const Brutal = preload("res://scripts/world/brutal_three.gd")
+const WallBuilder = preload("res://scripts/world/ai_wall_builder.gd")
 var brutal_elapsed := 0.0
 const Assembly = preload("res://scripts/world/skirmish_assembly.gd")
 const Operations = preload("res://scripts/world/skirmish_operations.gd")
@@ -82,7 +84,7 @@ func _process(dt: float) -> void:
 	battle.clear_ai_decision_cache()
 
 func run_decisions(dt: float, nbuild: int = 0) -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(19)
+	var _call_log_scope = _COUNTERS.enter(19) if _COUNTERS.owner != 0 else null
 	preload("res://scripts/world/air_relief.gd").tick(self,dt)
 	BaseAccess.tick(self,dt)
 	if difficulty == 6: Brutal.tick(self, dt)
@@ -129,8 +131,9 @@ func _refill_idle_lines(dt: float) -> void:
 	_refill_t -= dt
 	if _refill_t > 0.0: return
 	_refill_t = 0.25
-	for producer in battle.buildings:
-		if not battle.actor_alive(producer) or producer.side != house_id or producer.is_refinery() or producer.buildable.is_empty(): continue
+	for item in battle._buildings_for_side(house_id):
+		var producer: Building = item
+		if not is_instance_valid(producer) or producer.is_queued_for_deletion() or producer.hp <= 0.0 or producer._dead or producer.side != house_id or producer.is_refinery() or producer.buildable.is_empty(): continue
 		if producer.production.is_empty() and not producer.exit_blocked and producer.is_operational():
 			if producer.building_id in ["GAYARD","NAYARD","YAYARD"] and Operations.naval_basin(producer).interval > 1: continue
 			_try_train()
@@ -138,7 +141,7 @@ func _refill_idle_lines(dt: float) -> void:
 
 func _count_buildings() -> int:
 	var n := 0
-	for b in battle.buildings:
+	for b in battle._buildings_for_side(house_id):
 		if is_instance_valid(b) and str(b.side) == house_id:
 			n += 1
 	return n
@@ -164,9 +167,11 @@ func _try_train(construction_reserve := 0.0) -> void:
 		var escort_count := 3 if difficulty == 0 else 1
 		var aa_vehicle := "HTK" if enemy_base == "soviet" else ("YTNK" if enemy_base == "yuri" else "FV")
 		var need_aa_vehicle := kirovs>0 and Operations.count(self, aa_vehicle) < Tactics.mobile_aa_quota(kirovs)
+		var side_bldgs: Array = battle._buildings_for_side(house_id)
 		if not need_aa_vehicle and _unit_pool.has(tech) and Operations.count(self,main) >= escort_count and Operations.count(self,tech) == 0:
-			for producer in battle.buildings:
-				if battle.actor_alive(producer) and producer.side==house_id and producer.building_id==factory_id and producer.is_operational() and producer.production.is_empty() and producer.can_queue(tech):
+			for item in side_bldgs:
+				var producer: Building = item
+				if is_instance_valid(producer) and not producer.is_queued_for_deletion() and producer.hp > 0.0 and not producer._dead and producer.side==house_id and producer.building_id==factory_id and producer.is_operational() and producer.production.is_empty() and producer.can_queue(tech):
 					tech_factory = producer
 					break
 		if tech_factory != null:
@@ -175,7 +180,11 @@ func _try_train(construction_reserve := 0.0) -> void:
 			else: tech_factory = null
 		# Each available production line can place an order, including an airfield with no enemy contact.
 		var yard_id: String = battle.roster_id("GAYARD", house_id)
-		var lines: Array = battle.buildings.filter(func(b):return battle.actor_alive(b) and b.side==house_id and b.is_operational() and not b.buildable.is_empty())
+		var lines: Array = []
+		for item in side_bldgs:
+			var b: Building = item
+			if is_instance_valid(b) and not b.is_queued_for_deletion() and b.hp > 0.0 and not b._dead and b.side==house_id and b.is_operational() and not b.buildable.is_empty():
+				lines.append(b)
 		if kirovs > 0:
 			var aa_lines := [factory_id,battle.roster_id("GAPILE",house_id)]
 			lines.sort_custom(func(a,b): return a.building_id in aa_lines and b.building_id not in aa_lines)
@@ -234,7 +243,7 @@ func unit_produced(u) -> void:
 	a_spawned += 1
 
 func _recruit_idle(max_orders := -1) -> void:
-	for u in battle.units:
+	for u in battle._units_for_side(house_id):
 		if not Tactics.fighter(battle, u, house_id) or u.repairing or u.special.has("action") or preload("res://scripts/units/ai_engagement.gd").busy(u): continue
 		if u.special.has("ai_deploy_mission"): continue
 		# Aircraft with ammunition keep their explicit sortie/rearm contract.
@@ -276,7 +285,7 @@ func _replace_miners() -> void:
 
 ## 基地车优先用于重建，不编入攻击队。仅使用真实工厂和现有生产资格。
 func _recover_base() -> void:
-	for unit in battle.units:
+	for unit in battle._units_for_side(house_id):
 		if not is_instance_valid(unit) or unit.side != house_id or unit.hp <= 0.0 or unit._dead \
 				or unit.is_queued_for_deletion() or unit.deploy_building_id().is_empty():
 			continue
@@ -300,15 +309,17 @@ func _recover_base() -> void:
 				unit.ai_order("move",pos, false)
 				return
 		return
-	for factory in battle.buildings:
+	var side_bldgs: Array = battle._buildings_for_side(house_id)
+	var mcv_id: String = battle.roster_id("AMCV", house_id)
+	for factory in side_bldgs:
 		if not is_instance_valid(factory) or factory.side != house_id or factory.is_dead():
 			continue
-		if factory.production.has(battle.roster_id("AMCV", house_id)):
+		if factory.production.has(mcv_id):
 			return
-	for factory in battle.buildings:
+	for factory in side_bldgs:
 		if is_instance_valid(factory) and factory.side == house_id and factory.is_operational() \
-				and factory.production.is_empty() and factory.can_queue(battle.roster_id("AMCV", house_id)):
-			factory.enqueue(battle.roster_id("AMCV", house_id))
+				and factory.production.is_empty() and factory.can_queue(mcv_id):
+			factory.enqueue(mcv_id)
 			return
 
 func _try_build() -> void:
@@ -325,8 +336,23 @@ func _try_build() -> void:
 			battle.credit_side(house_id, copies * float(GameData.get_building(id).cost), true)
 			continue
 		var point := Vector2.INF
-		if difficulty == 6 and WallArt.is_wall(GameData.get_building(id)):
-			point = Brutal.cover_point(self)
+		var wall_mode := ""
+		if WallArt.is_wall(GameData.get_building(id)):
+			var intent := str(ai_state.get("ai_wall_intent", ""))
+			if intent == "perimeter":
+				point = WallBuilder.next_site(self, str(id))
+				if point.is_finite(): wall_mode = "perimeter"
+				elif difficulty == 6:
+					point = Brutal.cover_point(self)
+					if point.is_finite(): wall_mode = "cover"
+			else:
+				if difficulty == 6:
+					point = Brutal.cover_point(self)
+					if point.is_finite(): wall_mode = "cover"
+				if not point.is_finite():
+					point = WallBuilder.next_site(self, str(id))
+					if point.is_finite(): wall_mode = "perimeter"
+			ai_state.erase("ai_wall_intent")
 			if not point.is_finite():
 				var copies: int = battle.enemy_struct_ready[id]
 				battle.enemy_struct_ready.erase(id)
@@ -340,11 +366,15 @@ func _try_build() -> void:
 				if point.is_finite(): ai_state.erase("ai_ore_outpost")
 			if not point.is_finite() and id == battle.roster_id("GAREFN",house_id):
 				point = Operations.build_spot(self,str(id))
-		if point.is_finite(): battle.deliver_ready_structure(str(id),house_id,point)
+		if point.is_finite():
+			var placed = battle.deliver_ready_structure(str(id),house_id,point)
+			if wall_mode == "perimeter" and placed != null:
+				WallBuilder.bridge_perimeter(self, placed)
 	owned = battle.owned_building_ids(house_id)
 	if not battle.side_power_low(house_id):
 		_try_defense(owned)
-	if difficulty == 6: Brutal.request_cover(self, owned)
+		if difficulty == 6: Brutal.request_cover(self, owned)
+		WallBuilder.request_wall(self, owned)
 	if not battle.structure_jobs("building",house_id).is_empty() or battle.structure_ready_count("building",house_id) > 0: return
 	if Power.needed(self):
 		battle.request_structure(battle.roster_id("GAPOWR",house_id),house_id)
@@ -377,7 +407,9 @@ func _try_build() -> void:
 	if wanted == "":
 		var sequence := ["GAPOWR", "GAREFN", "GAPILE", "GAWEAP", "GAYARD"]
 		sequence.append_array(["NARADR", "GADEPT", "NATECH"] if enemy_base == "soviet" else ["GAAIRC", "GATECH"])
-		if enemy_base == "yuri": sequence.append_array(["YAGRND","NACLON","YAGNTC","YAPPET"])
+		if enemy_base == "yuri":
+			sequence.append_array(["YAGRND","NACLON"])
+			if difficulty >= 2: sequence.append_array(["YAGNTC","YAPPET"])
 		if difficulty >= 2 and enemy_base == "soviet":
 			sequence.append_array(["NANRCT", "NAINDP", "NAIRON", "NAMISL"])
 		for entry in sequence:

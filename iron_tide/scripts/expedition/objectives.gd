@@ -168,7 +168,8 @@ func prepare() -> bool:
 			if int(state.stage)==20:
 				var at:=ground(enemy)
 				if not at.is_finite():error="指挥车缺少可达位置";return false
-				var command=world.spawn_unit("HTNK","enemy",at)
+				var command_id:="LTNK" if world.roster_faction("enemy")=="yuri" else "HTNK"
+				var command=world.spawn_unit(command_id,"enemy",at)
 				command.max_hp*=4.0;command.hp=command.max_hp
 				mark(command,"command","机动指挥车")
 				state.command_post=at
@@ -200,14 +201,16 @@ func prepare() -> bool:
 	return true
 
 func radar_target():
-	var id:String="NARADR" if world.roster_faction("enemy")=="soviet" else "GAAIRC"
-	for building in world.buildings:
-		if world.actor_alive(building) and BattleRequest.is_ai_house(building.side) and not BattleRequest.friendly("ally",building.side) and building.building_id==id:return building
 	var owner:=str(state.get("primary_enemy","enemy"))
+	var owner_faction:String=world.roster_faction(owner)
+	var id:String="NARADR" if owner_faction=="soviet" else ("NAPSIS" if owner_faction=="yuri" else "GAAIRC")
+	for building in world.buildings:
+		if world.actor_alive(building) and BattleRequest.is_ai_house(building.side) and not BattleRequest.friendly("ally",building.side) and building.building_id in ["GAAIRC","NARADR","NAPSIS"]:return building
 	var definition:=GameData.get_building(id)
+	var anchor:Vector2=world.house_controllers[owner].base_center if world.house_controllers.has(owner) else world.enemy_base_center
 	for ring in range(3,16):
 		for index in ring*8:
-			var point:Vector2=world.snap_build_pos(world.enemy_base_center+Vector2.RIGHT.rotated(TAU*index/(ring*8))*ring*100)
+			var point:Vector2=world.snap_build_pos(anchor+Vector2.RIGHT.rotated(TAU*index/(ring*8))*ring*100)
 			if world.build_spot_ok(point,definition,true,owner,world).ok:
 				var building=world._place_building(id,owner,point,true)
 				building._buildup_play=-1
@@ -419,21 +422,253 @@ func relocate_command(command) -> void:
 	command.order_guard()
 	state.command_post=command.position
 
+var _cached_naval_zone := -2
+
+func _wave_enemy_side() -> String:
+	var preferred := str(state.get("primary_enemy", "enemy"))
+	if not preferred.is_empty() and BattleRequest.is_ai_house(preferred) and not BattleRequest.friendly("ally", preferred) and not world.house_defeated(preferred):
+		return preferred
+	if not world.house_defeated("enemy"):
+		return "enemy"
+	var houses: Array = BattleRequest.house_teams.keys() if not BattleRequest.house_teams.is_empty() else ["enemy"]
+	for side: String in houses:
+		if BattleRequest.is_ai_house(side) and not BattleRequest.friendly("ally", side) and not world.house_defeated(side):
+			return side
+	return ""
+
+func _main_naval_zone() -> int:
+	if _cached_naval_zone != -2:
+		return _cached_naval_zone
+	var nav = world.path_service
+	if nav == null or not nav.enabled or nav.cols <= 1:
+		_cached_naval_zone = -1
+		return _cached_naval_zone
+	var grid: PackedFloat32Array = nav._movement_grid(true, false, false)
+	var zones: PackedInt32Array = nav._movement_zones(true, false, false)
+	var counts: Dictionary = {}
+	for i in zones.size():
+		if grid[i] < 0.0: continue
+		var z := zones[i]
+		if z <= 0: continue
+		counts[z] = int(counts.get(z, 0)) + 1
+	var best_zone := -1
+	var best_count := 24
+	for z in counts:
+		var c := int(counts[z])
+		if c > best_count:
+			best_count = c
+			best_zone = int(z)
+	_cached_naval_zone = best_zone
+	return _cached_naval_zone
+
+func _naval_spot_clear(point: Vector2, radius: float, used_spots: Array[Vector2]) -> bool:
+	var margin := maxf(48.0, radius + 16.0)
+	if point.x < margin or point.y < margin or point.x > world.map_size - margin or point.y > world.map_size - margin:
+		return false
+	var nav = world.path_service
+	if not nav.in_naval_water(point) or nav.is_blocked(point, true):
+		return false
+	for i in 8:
+		var edge := point + Vector2.from_angle(TAU * float(i) / 8.0) * radius
+		if not nav.in_naval_water(edge):
+			return false
+	for prev in used_spots:
+		if point.distance_to(prev) < radius * 2.5:
+			return false
+	for other in world.buildings:
+		if world.actor_alive(other) and Placement.circle_hits_poly(other.footprint_poly(), point, radius + 8.0, other.position):
+			return false
+	for other in world.units:
+		if world.actor_alive(other) and not other.is_air and other.embarked_in == null and point.distance_to(other.position) < radius + other.radius + 12.0:
+			return false
+	for obstacle in world.get_tree().get_nodes_in_group("obstacles"):
+		if point.distance_to(obstacle.position) < radius + obstacle.radius + 8.0:
+			return false
+	return true
+
+func _find_naval_warp_spot(home: Vector2, goal: Vector2, radius: float, used_spots: Array[Vector2]) -> Vector2:
+	var main_zone := _main_naval_zone()
+	if main_zone <= 0:
+		return Vector2.INF
+	var nav = world.path_service
+	var zones: PackedInt32Array = nav._movement_zones(true, false, false)
+	var grid: PackedFloat32Array = nav._movement_grid(true, false, false)
+	var anchor := home.lerp(goal, 0.35)
+	var player_home: Vector2 = world.player_start()
+	var safe_best := Vector2.INF
+	var safe_dist := INF
+	var any_best := Vector2.INF
+	var any_dist := INF
+	var cell := float(nav.cell)
+	var rows: int = int(nav.rows)
+	var cols: int = int(nav.cols)
+	for y in range(1, rows - 1):
+		var row_base: int = y * cols
+		for x in range(1, cols - 1):
+			var idx: int = row_base + x
+			if zones[idx] != main_zone or grid[idx] < 0.0: continue
+			var point := Vector2((float(x) + 0.5) * cell, (float(y) + 0.5) * cell)
+			var d := point.distance_squared_to(anchor)
+			if d >= safe_dist and d >= any_dist: continue
+			if not _naval_spot_clear(point, radius, used_spots): continue
+			if d < any_dist:
+				any_dist = d
+				any_best = point
+			if point.distance_to(player_home) >= 550.0 and d < safe_dist:
+				safe_dist = d
+				safe_best = point
+	return safe_best if safe_best.is_finite() else any_best
+
+func _find_paradrop_zone(desired: Vector2, fallback_anchor: Vector2) -> Vector2:
+	var Drop = preload("res://scripts/world/american_paradrop.gd")
+	var clamped := Vector2(clampf(desired.x, 180.0, maxf(180.0, float(world.map_size) - 180.0)), clampf(desired.y, 96.0, maxf(96.0, float(world.map_size) - 96.0)))
+	var snapped: Vector2 = world.path_service.nearest_reachable(clamped, fallback_anchor, false, 60)
+	if Drop.valid_zone(world, snapped):
+		var open: Vector2 = Drop.open_ground(world, snapped, null, 24.0)
+		if open.is_finite(): return open
+		return snapped
+	var direct: Vector2 = Drop.open_ground(world, clamped, null, 24.0)
+	if direct.is_finite(): return direct
+	var fallback: Vector2 = Drop.open_ground(world, fallback_anchor, null, 24.0)
+	if fallback.is_finite(): return fallback
+	return snapped if Drop.valid_zone(world, snapped) else Vector2.INF
+
+func _air_edge_origin(home: Vector2) -> Dictionary:
+	var size := float(world.map_size)
+	var margin := 28.0
+	var pad := minf(96.0, size * 0.25)
+	var distances := [home.x, size - home.x, home.y, size - home.y]
+	var edge := 0
+	for i in range(1, 4):
+		if distances[i] < distances[edge]: edge = i
+	match edge:
+		0: return {"center": Vector2(margin, clampf(home.y, pad, size - pad)), "tangent": Vector2(0.0, 1.0)}
+		1: return {"center": Vector2(size - margin, clampf(home.y, pad, size - pad)), "tangent": Vector2(0.0, 1.0)}
+		2: return {"center": Vector2(clampf(home.x, pad, size - pad), margin), "tangent": Vector2(1.0, 0.0)}
+		_: return {"center": Vector2(clampf(home.x, pad, size - pad), size - margin), "tangent": Vector2(1.0, 0.0)}
+
 func wave() -> void:
 	if int(state.waves)>=12:return
+	var side := _wave_enemy_side()
+	if side.is_empty():return
 	state.waves+=1
-	var tactic:=preload("res://scripts/expedition/elite_tactics.gd").current()
-	var elite:bool=Rules.context().get("elite",false)
-	var roster:=Campaign.defense_wave(state.stage,state.waves,elite,tactic) if state.kind=="defend" else Campaign.wave_units(state.stage,elite,tactic)
-	var home:Vector2=world.enemy_base_center
-	var goal:Vector2=state.get("counter_point",state.points[1] if state.kind!="defend" else world.player_start())
-	for index in roster.size():
-		var at:Vector2=world.path_service.nearest_reachable(home+Vector2(index*65,220),state.points[1],false,60)
-		if not at.is_finite():continue
-		var unit=world.spawn_unit(roster[index],"enemy",at)
-		if unit==null:continue
-		preload("res://scripts/expedition/elite_tactics.gd").apply(unit,tactic)
-		unit.order_move(goal,true)
+	var EliteTactics = preload("res://scripts/expedition/elite_tactics.gd")
+	var Drop = preload("res://scripts/world/american_paradrop.gd")
+	var ChronoFx = preload("res://scripts/world/chrono_miner_fx.gd")
+	var tactic:String = EliteTactics.current()
+	var elite:bool = Rules.context().get("elite",false)
+	var map_has_naval:bool = world.map_layout() in Campaign.NAVAL
+	var roster:Array[String] = Campaign.defense_wave(state.stage,state.waves,elite,tactic,map_has_naval) if state.kind=="defend" else Campaign.wave_units(state.stage,elite,tactic,false,state.waves,map_has_naval)
+	var home:Vector2 = world.enemy_base_center
+	var goal:Vector2 = state.get("counter_point",state.points[1] if state.kind!="defend" else world.player_start())
+	var ground_units:Array[String] = []
+	var air_units:Array[String] = []
+	var naval_units:Array[String] = []
+	for uid:String in roster:
+		var cat := GameData.unit_production_category(GameData.get_unit(uid))
+		if cat == "air":
+			air_units.append(uid)
+		elif cat == "naval":
+			naval_units.append(uid)
+		else:
+			ground_units.append(uid)
+	var channels:PackedStringArray = []
+	# 1) 海军增援：超时空传送入水
+	var naval_spawned := 0
+	if not naval_units.is_empty():
+		var used_water:Array[Vector2] = []
+		for uid:String in naval_units:
+			var radius := float(GameData.get_unit(uid).get("radius", 24.0))
+			var at := _find_naval_warp_spot(home, goal, radius, used_water)
+			if not at.is_finite():
+				ground_units.append(Campaign.naval_fallback_unit(uid))
+				continue
+			var ship = world.spawn_unit(uid, side, at)
+			if ship == null:
+				continue
+			used_water.append(at)
+			naval_spawned += 1
+			ship.special.expedition_wave_arrival = "chrono"
+			ship.special.expedition_reinforcement_paint = true
+			ship.refresh_house_color()
+			EliteTactics.apply(ship, tactic)
+			ChronoFx.spawn(world, at, "WARPOUT")
+			if world.position_visible_to("ally", at):
+				Ra2Fx.play(world.effects_root, at, "CHRONOTG")
+				Ra2Sfx.play("ChronoMinerTeleport", at)
+			var water_goal:Vector2 = world.path_service.nearest_reachable(goal, at, true, 80)
+			if not water_goal.is_finite(): water_goal = at
+			ship.hull_angle = at.angle_to_point(water_goal)
+			ship.turret_angle = ship.hull_angle
+			ship.reset_physics_interpolation()
+			ship.order_move(water_goal, true)
+		if naval_spawned > 0:
+			channels.append("超时空舰队")
+	# 2) 飞行单位：从地图边缘飞入战场
+	var air_spawned := 0
+	if not air_units.is_empty():
+		var edge := _air_edge_origin(home)
+		var edge_center:Vector2 = edge.center
+		var tangent:Vector2 = edge.tangent
+		var lo := Vector2(28.0, 28.0)
+		var hi := Vector2(float(world.map_size) - 28.0, float(world.map_size) - 28.0)
+		for i in air_units.size():
+			var offset := (float(i) - float(air_units.size() - 1) * 0.5) * 72.0
+			var entry := (edge_center + tangent * offset).clamp(lo, hi)
+			var flyer = world.spawn_unit(air_units[i], side, entry)
+			if flyer == null: continue
+			air_spawned += 1
+			flyer.logistics.air_lift = 1.0
+			flyer.hull_angle = entry.angle_to_point(goal)
+			flyer.turret_angle = flyer.hull_angle
+			flyer.reset_physics_interpolation()
+			flyer.special.expedition_wave_arrival = "edge"
+			flyer.special.expedition_reinforcement_paint = true
+			flyer.refresh_house_color()
+			EliteTactics.apply(flyer, tactic)
+			flyer.order_move(goal, true)
+		if air_spawned > 0:
+			channels.append("空中编队")
+	# 3) 地面部队（含步兵与载具）：运输机伞降空投
+	var paradrop_launched := 0
+	if not ground_units.is_empty():
+		var forward := home.direction_to(goal)
+		if forward.is_zero_approx(): forward = Vector2.LEFT
+		var side_vec := forward.orthogonal()
+		var base_target := home + forward * minf(260.0, home.distance_to(goal) * 0.35)
+		var max_per_plane := 5
+		var chunks := ceili(float(ground_units.size()) / float(max_per_plane))
+		for chunk_idx in chunks:
+			var slice_start := chunk_idx * max_per_plane
+			var slice_end := mini(ground_units.size(), slice_start + max_per_plane)
+			var manifest:Array[String] = []
+			for j in range(slice_start, slice_end):
+				manifest.append(ground_units[j])
+			var lateral := (float(chunk_idx) - float(chunks - 1) * 0.5) * 140.0
+			var drop_zone := _find_paradrop_zone(base_target + side_vec * lateral, state.points[1])
+			var launched := false
+			if drop_zone.is_finite():
+				var entry_x := float(world.map_size) if drop_zone.x > float(world.map_size) * 0.5 else 0.0
+				var entry := Vector2(entry_x, drop_zone.y)
+				var span := clampf(float(manifest.size()) * 44.0, 120.0, 260.0)
+				launched = Drop.launch_manifest(world, side, drop_zone, manifest, entry, {"expedition_wave_arrival": "paradrop", "expedition_reinforcement_paint": true}, goal, tactic, span)
+			if launched:
+				paradrop_launched += 1
+			else:
+				for j in manifest.size():
+					var at:Vector2 = world.path_service.nearest_reachable(home + Vector2(j * 65, 220), state.points[1], false, 60)
+					if not at.is_finite(): continue
+					var unit = world.spawn_unit(manifest[j], side, at)
+					if unit == null: continue
+					unit.special.expedition_wave_arrival = "paradrop"
+					unit.special.expedition_reinforcement_paint = true
+					unit.refresh_house_color()
+					EliteTactics.apply(unit, tactic)
+					unit.order_move(goal, true)
+		if paradrop_launched > 0:
+			channels.insert(0, "空降部队")
+	if not channels.is_empty():
+		Events.emit_message("敌军三阵营增援来袭：%s" % " · ".join(channels), Color.ORANGE_RED)
 
 func finish(win:bool) -> void:
 	if world.ended:return

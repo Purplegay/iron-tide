@@ -64,7 +64,8 @@ static func cast_target(unit,ab,target) -> bool:
 static func parked(unit) -> bool:
 	var world=R.world(unit)
 	if world==null or world.side_power_low(unit.side):return false
-	for airport in world.buildings:
+	var candidates: Array = world._buildings_for_side(unit.side) if world is Battle else world.buildings
+	for airport in candidates:
 		if not AlliedAbilities.alive(airport) or airport.side!=unit.side or airport.under_construction or not airport.is_operational() or airport.building_id not in ["GAAIRC","AMRADR"]:continue
 		for plane in UnitLogistics.home_members(airport):
 			if not AlliedAbilities.alive(plane) or plane.side!=unit.side or not plane.is_air or R.temporary(plane) or plane.special.has(KEY) or plane.special.has("hero_wreck") or plane.logistics.carrier_owner!=null:continue

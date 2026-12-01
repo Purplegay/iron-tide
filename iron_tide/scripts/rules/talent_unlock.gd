@@ -1,6 +1,7 @@
 extends RefCounted
 ## Single transaction for a selected talent: reuse paid slots and existing points first.
 static func quote(meta,unit_id:String,talent:String) -> Dictionary:
+	if not meta.entity_refit_unlocked(unit_id):return {}
 	if (not GameData.unit_index.has(unit_id) and unit_id!="NABNKR") or not meta.talent_options(unit_id).has(talent):return {}
 	var selected:Array=meta.selected_talents(unit_id,meta.unit_talents)
 	if selected.has(talent) or selected.size()>=meta.available_talent_slots(unit_id):return {}

@@ -12,7 +12,8 @@ static func park(world, unit, rally: Vector2) -> void:
 	var spacing: float = world._formation_spacing([unit])
 	var yards := production_lanes(world, unit)
 	var occupied: Array[Vector3] = []
-	for other in world.units:
+	var side_units: Array = world._units_for_side(unit.side) if world is Battle else world.units
+	for other in side_units:
 		if other == unit or not world.actor_alive(other) or other.side != unit.side or other.embarked_in != null or other.is_air != unit.is_air: continue
 		var clearance: float = unit.radius + other.radius + 2 * Unit.ARRIVE_EPS + 4.0
 		var nearby := (SEARCH_RINGS * spacing + clearance) ** 2
@@ -69,7 +70,8 @@ static func parking_clear(nav, point: Vector2, unit) -> bool:
 static func production_lanes(world, unit) -> Array[Rect2]:
 	var lanes: Array[Rect2] = []
 	if unit.is_air: return lanes
-	for building in world.buildings:
+	var bldgs: Array = world._buildings_for_side(unit.side) if world is Battle else world.buildings
+	for building in bldgs:
 		if not world.actor_alive(building) or building.side != unit.side: continue
 		if building.buildable.is_empty() and not building.is_refinery(): continue
 		var footprint: Rect2 = building.footprint_rect()

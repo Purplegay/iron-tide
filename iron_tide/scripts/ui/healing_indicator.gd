@@ -4,6 +4,7 @@ extends RefCounted
 const PULSE := &"healing_indicator_visual"
 const DURATION := 1.15 # Bridges the existing 0.96s repair-depot ticks.
 const Cooldown = preload("res://scripts/ui/attack_cooldown_indicator.gd")
+static var _active_ids: Dictionary = {}
 
 static func eligible(unit) -> bool:
 	if not is_instance_valid(unit) or unit.is_queued_for_deletion() or unit._dead or unit.hp <= 0.0:
@@ -13,17 +14,24 @@ static func eligible(unit) -> bool:
 	return world == null or world.actor_visible_to("ally", unit)
 
 static func gained(unit, previous_hp: float) -> void:
-	if unit.hp > previous_hp and eligible(unit): unit.set_meta(PULSE, DURATION)
+	if unit.hp > previous_hp and eligible(unit):
+		unit.set_meta(PULSE, DURATION)
+		_active_ids[unit.get_instance_id()] = true
 
 static func tick(unit, delta: float) -> void:
-	if not unit.has_meta(PULSE): return
+	if not unit.has_meta(PULSE):
+		_active_ids.erase(unit.get_instance_id())
+		return
 	if not eligible(unit):
 		unit.remove_meta(PULSE)
+		_active_ids.erase(unit.get_instance_id())
 		return
 	var world = unit._battle_world()
 	if unit.get_tree().paused or (world != null and (world.paused or world.ended)): return
 	var left := maxf(0.0, float(unit.get_meta(PULSE)) - maxf(0.0, delta))
-	if left <= 0.0: unit.remove_meta(PULSE)
+	if left <= 0.0:
+		unit.remove_meta(PULSE)
+		_active_ids.erase(unit.get_instance_id())
 	else: unit.set_meta(PULSE, left)
 
 static func alpha(unit) -> float:

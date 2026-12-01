@@ -6,6 +6,29 @@ const LEPTONS_PER_CELL := 256.0
 const LEPTON_PER_TICK := Maps.CELL * BattleClock.RULE_TICKS_PER_SECOND / LEPTONS_PER_CELL
 const ALIASES := {"DOG":"ADOG", "SOV_DOG":"DOG", "SENGINEER":"ENGINEER", "YENGINEER":"ENGINEER"}
 const LAND := {0:"clear", 5:"tunnel", 6:"railroad", 7:"rock", 8:"rock", 9:"water", 10:"beach", 11:"road", 12:"road", 13:"clear", 14:"rough", 15:"rock"}
+const _WATER_TYPES := {"hover": true, "amphibious": true, "floatbeach": true}
+static var _type_tables: Dictionary = {}
+
+static func _table_for(move_type: String) -> Dictionary:
+	var cached = _type_tables.get(move_type)
+	if cached != null:
+		return cached
+	var terrain: Dictionary = DB.data.terrain
+	var clear_f := float(terrain.get("clear", {}).get(move_type, 1.0))
+	var by_code: Array[float] = []
+	by_code.resize(16)
+	for code in 16:
+		var land_name: String = LAND.get(code, "clear")
+		by_code[code] = float(terrain.get(land_name, {}).get(move_type, 1.0))
+	var tbl := {
+		"by_code": by_code,
+		"road": float(terrain.get("road", {}).get(move_type, 1.0)),
+		"tiberium": float(terrain.get("tiberium", {}).get(move_type, 1.0)),
+		"water": float(terrain.get("water", {}).get(move_type, 1.0)),
+		"clear": clear_f,
+	}
+	_type_tables[move_type] = tbl
+	return tbl
 
 static func profile(data: Dictionary, layout: String) -> Dictionary:
 	if not data.get("ra2", false): return {}
@@ -41,3 +64,39 @@ static func land_at(unit, world, row: Dictionary) -> String:
 			if not unit.is_naval and path.near_deck(point): return "road"
 			return "water"
 	return "clear"
+
+static func factor_at(unit, world, row: Dictionary) -> float:
+	var tbl: Dictionary = _table_for(row.type)
+	var sp: Dictionary = unit.special
+	if not sp.is_empty() and sp.has("hollywood_on_deck"):
+		return float(tbl.road)
+	var path = world.path_service
+	var point: Vector2 = unit.global_position
+	if not path.native_map_id.is_empty():
+		var map: Dictionary = path.native_terrain_row()
+		var side: int = int(map.side)
+		var cx := floori(point.x / Maps.CELL)
+		var cy := floori(point.y / Maps.CELL)
+		if cx < 0 or cy < 0 or cx >= side or cy >= side:
+			return float(tbl.clear)
+		var check_bridge: bool = (not unit.is_naval or unit.is_amphibious) and (
+			not map.low_bridge_cells.is_empty() or (not map.bridge_section_by_cell.is_empty() and is_instance_valid(world.ground) and world.ground.overpass == null))
+		var check_ore: bool = not world.native_movement_ore.is_empty()
+		if check_bridge or check_ore:
+			var cell := Vector2i(cx, cy)
+			if check_bridge and (map.low_bridge_cells.has(cell) or (is_instance_valid(world.ground) and world.ground.overpass == null and map.bridge_section_by_cell.has(cell))):
+				if (int(path.bridge_flags.get(cell, 1)) & 1) != 0:
+					return float(tbl.road)
+			if check_ore:
+				var ore: Object = world.native_movement_ore.get(cell)
+				if is_instance_valid(ore) and not ore.is_empty():
+					return float(tbl.tiberium)
+		var code: int = map.movement_land[cy * side + cx]
+		var by_code: Array[float] = tbl.by_code
+		return by_code[code] if (code >= 0 and code < 16) else float(tbl.clear)
+	if unit.is_naval or _WATER_TYPES.has(row.type):
+		if path.in_naval_water(point):
+			if not unit.is_naval and path.near_deck(point):
+				return float(tbl.road)
+			return float(tbl.water)
+	return float(tbl.clear)

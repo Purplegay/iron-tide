@@ -182,7 +182,9 @@ func box_case() -> void:
 	check(previews.size()==next.routes.size() and previews[0].text==Campaign.wave_intel(expected_stage,next.routes[0]),"intel reaches each real next-route card")
 	camp.free()
 	var intel:=Campaign.wave_intel(8,{"task":"radar","elite":true,"elite_tactic":"rapid_raiders"})
-	check(intel.contains(GameData.get_unit("HTNK").name) and intel.contains(GameData.get_unit("E2").name),"intel includes elite wave additions")
+	var intel_units:=Campaign.preview_wave_units(8,{"task":"radar","elite":true,"elite_tactic":"rapid_raiders"},0)
+	var intel_base:=Campaign.preview_wave_units(8,{"task":"radar","elite":true,"elite_tactic":""},0)
+	check(intel_units.size()==intel_base.size()+2 and intel.contains(GameData.get_unit(intel_units[-1]).name) and intel.contains(GameData.get_unit("MTNK").name) and intel.contains(GameData.get_unit("HTNK").name) and intel.contains(GameData.get_unit("LTNK").name),"intel includes tri-faction units and elite wave additions")
 
 func pinned_at(point:Vector2) -> bool:
 	var pins:Array=ops.markers().filter(func(m):return m.get("tracked",false))

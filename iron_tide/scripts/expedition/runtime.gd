@@ -11,6 +11,7 @@ var reunion_pending:Array=[]
 const GiftNotice = preload("res://scripts/expedition/keepsake_notice.gd")
 var gift_notice: GiftNotice
 const Catalog=preload("res://scripts/expedition/catalog.gd")
+const Style=preload("res://scripts/expedition/ui_style.gd")
 var world
 var elapsed:=0.0
 var save_elapsed:=0.0
@@ -21,7 +22,7 @@ var hud_detail_status:Label
 var hud_objective_only:=false
 var hud_toggle:Button
 var error := ""
-var retreat_dialog:ConfirmationDialog
+var retreat_dialog:Control
 var convoy_button:Button
 var convoy_controls:Array[Button]=[]
 var convoy_actors:Array=[]
@@ -71,7 +72,28 @@ func setup(battle,restored:bool) -> bool:
 	Events.unit_spawned.connect(apply_elite)
 	Events.building_placed.connect(apply_elite)
 	Events.unit_died.connect(unit_died)
+	_check_yuri_encounter()
 	return true
+
+func _battle_has_yuri_presence() -> bool:
+	if is_instance_valid(world):
+		if world.roster_faction("enemy") == "yuri": return true
+		for side: String in world.house_controllers:
+			if world.roster_faction(side) == "yuri": return true
+	var route: Dictionary = Expedition.state.get("route", {})
+	var enemy := str(route.get("enemy", ""))
+	if enemy == "尤里": return true
+	if "尤里" in CampaignBonus.enemy_roster(enemy, int(route.get("enemy_count", 1))): return true
+	for contact: Dictionary in route.get("support_contacts", []):
+		if str(contact.get("country", "")) == "尤里": return true
+	return false
+
+func _check_yuri_encounter() -> void:
+	if not _battle_has_yuri_presence(): return
+	world.allied_state["expedition_yuri_encountered"] = true
+	if MetaProgress.unlock_yuri_refit("expedition_battle"):
+		world.allied_state["expedition_yuri_just_unlocked"] = true
+		Events.emit_message("在远征中遭遇尤里势力！驻防基地「单位养成」现已解锁尤里阵营。", UiKit.COL_ACCENT_2)
 
 func apply_elite(actor) -> void:
 	if Rules.active():preload("res://scripts/expedition/elite_tactics.gd").apply(actor,preload("res://scripts/expedition/elite_tactics.gd").current())
@@ -178,7 +200,9 @@ func deploy_late_guards(stage:int) -> void:
 	if stage<26:return
 	var count:=8+2*(stage-26)
 	var roster:=["MTNK","E1","FV","GGI"]
-	if world.roster_faction("enemy")=="soviet":roster=["HTNK","E2","HTK","SHK"]
+	var enemy_faction:String=world.roster_faction("enemy")
+	if enemy_faction=="soviet":roster=["HTNK","E2","HTK","SHK"]
+	elif enemy_faction=="yuri":roster=["LTNK","INIT","YTNK","BRUTE"]
 	var center:Vector2=world.enemy_base_center
 	var origin:Vector2=world.path_service.ground_near_base(center)
 	if not origin.is_finite():return
@@ -279,7 +303,9 @@ func unit_died(unit) -> void:
 	if is_instance_valid(unit) and unit.special.get("expedition_radio_copy",false):return
 	if is_instance_valid(field_ops) and is_instance_valid(unit) and unit is Unit and unit.special.has("field_box"):field_ops.carrier_died(unit)
 	if Rules.active() and not world.ended and is_instance_valid(unit):preload("res://scripts/expedition/red_alert.gd").defeated(world,unit)
-	if not Rules.active() or world.ended or not is_instance_valid(unit) or not unit is Unit or unit.side!="ally":return
+	if not Rules.active() or world.ended or not is_instance_valid(unit) or not unit is Unit:return
+	var originally_ally:bool=unit.side=="ally" or str(unit.special.get("original_side",""))=="ally" or str(unit.special.get("dominator_original_side",""))=="ally"
+	if not originally_ally:return
 	if world.allied_state.has("expedition_tally"):
 		var fallen: Dictionary = world.allied_state.expedition_tally.losses
 		fallen[unit.unit_id] = int(fallen.get(unit.unit_id,0))+1
@@ -534,22 +560,24 @@ func install_hud(layer:CanvasLayer) -> void:
 	for owner_id: String in field_ops.data.get("met_contacts", []):
 		queue_gift(owner_id)
 	deliver_gifts()
-	var panel:=UiKit.make_panel(UiKit.COL_PANEL,UiKit.COL_GOLD)
+	var panel:=Style.make_surface(Color("#0f1d29"),Style.GOLD,6,8,5,2)
 	panel.process_mode=Node.PROCESS_MODE_ALWAYS
 	panel.custom_minimum_size.x=300
 	layer.add_child(panel)
 	world.hud.expedition_panel=panel
 	var column:=VBoxContainer.new()
+	column.add_theme_constant_override("separation",4)
 	panel.add_child(column)
 	var header:=HBoxContainer.new()
+	header.add_theme_constant_override("separation",4)
 	column.add_child(header)
-	hud_toggle=UiKit.make_button("",12)
+	hud_toggle=Style.make_button("","normal",12,24)
 	hud_toggle.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	hud_toggle.clip_text=true
 	hud_toggle.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	hud_toggle.tooltip_text="展开或收起任务说明"
 	header.add_child(hud_toggle)
-	var collapse:=UiKit.make_button("完全收起",12)
+	var collapse:=Style.make_button("完全收起","ghost",11,24)
 	header.add_child(collapse)
 	var scroll:=ScrollContainer.new()
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -599,6 +627,13 @@ func install_hud(layer:CanvasLayer) -> void:
 		archive_pin.add_theme_color_override("font_color",field_ops.SchoolField.PINK)
 		archive_pin.pressed.connect(func():world.center_on(field_ops.data.archive_at))
 		body.add_child(archive_pin)
+	if field_ops.data.has("futuretech"):
+		var ft_pin:=side_button("定位 · 白频信号")
+		ft_pin.name="FutureTechSignal"
+		ft_pin.tooltip_text="派己方地面部队靠近银白色中继器，获胜后带回加密残片。"
+		ft_pin.add_theme_color_override("font_color",field_ops.FutureTechStory.CYAN)
+		ft_pin.pressed.connect(func():world.center_on(field_ops.data.futuretech.position))
+		body.add_child(ft_pin)
 	for objective:Dictionary in field_ops.data.objectives:
 		var pin:=side_button("")
 		var id:String=objective.id
@@ -653,12 +688,12 @@ func install_hud(layer:CanvasLayer) -> void:
 				dispatch_button=order
 				order.tooltip_text="本关首次使用紧急维修后，10 秒内选择一批增援，剩余等待减半。超时自动选择最后一批。"
 			order.pressed.connect(choose_batch.bind(mode));row.add_child(order)
-	var locate:=UiKit.make_button("定位目标",12)
+	var locate:=Style.make_button("定位目标","normal",12,24)
 	locate.pressed.connect(tasks.focus_next)
 	row.add_child(locate)
 	var optional:=side_button("定位支线");optional.pressed.connect(field_ops.focus_next);row.add_child(optional)
 	if tasks.state.kind=="escort":
-		convoy_button=UiKit.make_button("暂停车队",12)
+		convoy_button=Style.make_button("暂停车队","normal",12,24)
 		convoy_button.tooltip_text="只控制主线护送车队，战斗和敌军继续进行。继续后车队以原速的 65% 驶向护送终点。"
 		convoy_button.pressed.connect(toggle_convoy)
 		row.add_child(convoy_button)
@@ -672,23 +707,22 @@ func install_hud(layer:CanvasLayer) -> void:
 			convoy_controls.append(switch)
 			convoy_actors.append(truck)
 		update_convoy_controls()
-	var kit:=UiKit.make_button("紧急维修",12)
+	var kit:=Style.make_button("紧急维修","cyan",12,24)
 	kit.pressed.connect(use_kit)
 	row.add_child(kit)
 	for order in keepsake_orders.values():
 		order.mount(world.hud.make_support_button())
-	var save:=UiKit.make_button("保存远征并返回",12)
+	var save:=Style.make_button("保存远征并返回","ghost",12,24)
 	save.pressed.connect(save_and_leave)
 	row.add_child(save)
 	if int(Rules.context().stage)%5!=0 and not Expedition.state.get("retreat_used",false):
-		var retreat_button:=UiKit.make_button("撤离 · 80 补给",12)
+		var retreat_button:=Style.make_button("撤离 · 80 补给","danger",12,24)
 		retreat_button.disabled=int(Expedition.state.supplies)<80
 		retreat_button.pressed.connect(request_retreat)
 		row.add_child(retreat_button)
-		retreat_dialog=ConfirmationDialog.new()
+		retreat_dialog=Style.ConfirmOverlay.new()
 		retreat_dialog.process_mode=Node.PROCESS_MODE_ALWAYS
-		retreat_dialog.title="撤离当前战区"
-		retreat_dialog.dialog_text="消耗 80 远征补给，保留幸存者并前往下一关，放弃本关全部奖励。本轮只能撤离一次；章末决战不能撤离。"
+		retreat_dialog.setup("撤离当前战区","消耗 80 远征补给，保留幸存者并前往下一关，放弃本关全部奖励。本轮只能撤离一次；章末决战不能撤离。","确认撤离 (-80)","继续战斗",true,false)
 		retreat_dialog.confirmed.connect(retreat)
 		layer.add_child(retreat_dialog)
 	for i in 2:
@@ -718,7 +752,7 @@ func deliver_gifts() -> void:
 		if not Keepsakes.eligible(owner_id,Expedition.state,field_ops.data.get("met_contacts",[])):reunion_pending.erase(owner_id)
 
 func side_button(caption:String) -> Button:
-	var button:=UiKit.make_button(caption,12)
+	var button:=Style.make_button(caption,"ghost",12,24)
 	for slot in ["font_color","font_hover_color","font_focus_color","font_pressed_color","font_hover_pressed_color"]:
 		button.add_theme_color_override(slot,UiKit.COL_SIDE_MISSION)
 	return button
@@ -782,6 +816,13 @@ func refresh_status() -> void:
 		if archive_pin!=null:
 			archive_pin.disabled=field_ops.data.get("archive_taken",false)
 			archive_pin.text="已拾取 · 秘密档案" if archive_pin.disabled else "定位 · 秘密档案"
+		var ft_pin:=hud_details.get_parent().get_node_or_null("FutureTechSignal") as Button
+		if ft_pin!=null and field_ops.data.has("futuretech"):
+			var ft_data:Dictionary=field_ops.data.futuretech
+			var ft_frag:Dictionary=field_ops.FutureTechStory.fragment_by_id(str(ft_data.get("fragment_id","")))
+			var ft_label:=str(ft_frag.get("signal_label","白频信号"))
+			ft_pin.disabled=bool(ft_data.get("collected",false))
+			ft_pin.text=("已截获 · " if ft_pin.disabled else "定位 · ")+ft_label
 		hud_detail_status.text="可选支线\n"+field_ops.summary() if field_ops!=null else "暂无支线"
 		for objective:Dictionary in field_ops.data.objectives:
 			if not track_buttons.has(objective.id):continue

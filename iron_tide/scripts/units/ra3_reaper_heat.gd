@@ -3,6 +3,8 @@ extends Node2D
 const SPLIT_MARK := &"reaper_split_fx"
 const MARK := &"reaper_heat_fx"
 const LIFETIME := 0.45
+static var _active_meta_ids: Dictionary = {}
+var _tracked_victim_id := 0
 var card_label := ""
 var stacks:=1
 var mark:=MARK
@@ -30,6 +32,9 @@ static func _show(battle,target,key:StringName,count:int,label:String) -> void:
 		fx.position=target.global_position
 		battle.effects_root.add_child(fx)
 		target.set_meta(key,fx)
+		var vid: int = target.get_instance_id()
+		fx._tracked_victim_id = vid
+		_active_meta_ids[vid] = int(_active_meta_ids.get(vid, 0)) + 1
 	fx.card_label=label
 	fx.stacks=count
 	fx.age=0.0
@@ -54,6 +59,13 @@ func _process(delta:float) -> void:
 	queue_redraw()
 
 func _exit_tree() -> void:
+	if _tracked_victim_id != 0:
+		var remain := int(_active_meta_ids.get(_tracked_victim_id, 0)) - 1
+		if remain <= 0:
+			_active_meta_ids.erase(_tracked_victim_id)
+		else:
+			_active_meta_ids[_tracked_victim_id] = remain
+		_tracked_victim_id = 0
 	if is_instance_valid(victim) and victim.has_meta(mark) and is_same(victim.get_meta(mark),self):
 		victim.remove_meta(mark)
 

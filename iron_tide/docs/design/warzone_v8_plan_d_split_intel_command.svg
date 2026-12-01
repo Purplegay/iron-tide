@@ -1,0 +1,357 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  
+  <defs>
+    <filter id="glowCyan" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowStrong" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="9" result="b1"/>
+      <feGaussianBlur stdDeviation="3" result="b2"/>
+      <feMerge><feMergeNode in="b1"/><feMergeNode in="b2"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowRed" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowGold" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+
+    <linearGradient id="bgSpace" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050b14"/>
+      <stop offset="50%" stop-color="#081322"/>
+      <stop offset="100%" stop-color="#040911"/>
+    </linearGradient>
+    <linearGradient id="bgSteel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#171c22"/>
+      <stop offset="100%" stop-color="#0c1015"/>
+    </linearGradient>
+    <linearGradient id="terrainSnow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5d7c94"/>
+      <stop offset="45%" stop-color="#48637a"/>
+      <stop offset="100%" stop-color="#334a5e"/>
+    </linearGradient>
+    <linearGradient id="terrainGreen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3f6b47"/>
+      <stop offset="50%" stop-color="#2e5438"/>
+      <stop offset="100%" stop-color="#23402c"/>
+    </linearGradient>
+    <linearGradient id="terrainDesert" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8b6f47"/>
+      <stop offset="55%" stop-color="#6e5636"/>
+      <stop offset="100%" stop-color="#523f27"/>
+    </linearGradient>
+    <linearGradient id="terrainUrban" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4b5768"/>
+      <stop offset="50%" stop-color="#374252"/>
+      <stop offset="100%" stop-color="#28313e"/>
+    </linearGradient>
+    <linearGradient id="trailCyan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.25"/>
+      <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#e0f2fe" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="trailGreen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#22c55e" stop-opacity="0.25"/>
+      <stop offset="60%" stop-color="#4ade80" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#fef08a" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="trailRed" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.2"/>
+      <stop offset="65%" stop-color="#f87171" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#fecaca" stop-opacity="1"/>
+    </linearGradient>
+    <radialGradient id="radarRed" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.65"/>
+      <stop offset="60%" stop-color="#ef4444" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="zoomLens" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.02"/>
+      <stop offset="78%" stop-color="#38bdf8" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.32"/>
+    </radialGradient>
+
+    <!-- 精细红警小图标 Symbol 套件（彻底取代"2群"纯文字！） -->
+    <!-- 1. 主战坦克小图标（双履带+装甲车身+旋转炮塔+炮管） -->
+    <g id="icTankAlly">
+      <rect x="-17" y="-13" width="34" height="26" rx="5" fill="#071e36" stroke="#38bdf8" stroke-width="1.8"/>
+      <rect x="-12" y="-7" width="18" height="4" rx="1.5" fill="#1e3a5f"/>
+      <rect x="-12" y="3" width="18" height="4" rx="1.5" fill="#1e3a5f"/>
+      <rect x="-10" y="-5" width="14" height="10" rx="2" fill="#38bdf8"/>
+      <circle cx="-3" cy="0" r="4" fill="#bae6fd"/>
+      <rect x="0" y="-1.4" width="13" height="2.8" rx="1" fill="#e0f2fe"/>
+    </g>
+    <g id="icTankEnemy">
+      <rect x="-17" y="-13" width="34" height="26" rx="5" fill="#3b090c" stroke="#ef4444" stroke-width="1.8"/>
+      <rect x="-6" y="-7" width="18" height="4" rx="1.5" fill="#7f1d1d"/>
+      <rect x="-6" y="3" width="18" height="4" rx="1.5" fill="#7f1d1d"/>
+      <rect x="-4" y="-5" width="14" height="10" rx="2" fill="#ef4444"/>
+      <circle cx="3" cy="0" r="4" fill="#fca5a5"/>
+      <rect x="-13" y="-1.5" width="13" height="3" rx="1" fill="#fee2e2"/>
+    </g>
+    <!-- 2. 重型/天启/光棱坦克图标 -->
+    <g id="icPrismAlly">
+      <rect x="-17" y="-13" width="34" height="26" rx="5" fill="#0b1f3a" stroke="#60a5fa" stroke-width="1.8"/>
+      <rect x="-11" y="-5" width="16" height="10" rx="2" fill="#2563eb"/>
+      <polygon points="0,-6 7,0 0,6 -4,0" fill="#e0f2fe" stroke="#93c5fd" stroke-width="1"/>
+      <line x1="6" y1="0" x2="14" y2="0" stroke="#7dd3fc" stroke-width="2.6"/>
+    </g>
+    <!-- 3. 基地建造厂小图标 -->
+    <g id="icBaseAlly">
+      <rect x="-16" y="-14" width="32" height="28" rx="4" fill="#092138" stroke="#fde047" stroke-width="2"/>
+      <rect x="-10" y="-8" width="20" height="16" rx="2" fill="#0ea5e9" opacity="0.85"/>
+      <polygon points="0,-6 2,-1 7,-1 3,2 4.5,7 0,4 -4.5,7 -3,2 -7,-1 -2,-1" fill="#fef08a"/>
+    </g>
+    <g id="icBaseEnemy">
+      <rect x="-16" y="-14" width="32" height="28" rx="4" fill="#3a0a0d" stroke="#f87171" stroke-width="2"/>
+      <rect x="-10" y="-8" width="20" height="16" rx="2" fill="#dc2626" opacity="0.88"/>
+      <polygon points="0,-6 2,-1 7,-1 3,2 4.5,7 0,4 -4.5,7 -3,2 -7,-1 -2,-1" fill="#fecaca"/>
+    </g>
+    <!-- 4. 矿场/金矿图标 -->
+    <g id="icRefinery">
+      <rect x="-14" y="-13" width="28" height="26" rx="4" fill="#2b1e05" stroke="#fbbf24" stroke-width="1.6"/>
+      <polygon points="0,-8 8,0 0,8 -8,0" fill="#fde047"/>
+      <polygon points="0,-4 4,0 0,4 -4,0" fill="#fffbeb"/>
+    </g>
+    <!-- 5. 光棱塔/防塔小图标 -->
+    <g id="icDefenseAlly">
+      <polygon points="0,-13 13,0 0,13 -13,0" fill="#09243d" stroke="#38bdf8" stroke-width="1.8"/>
+      <circle cx="0" cy="0" r="4.5" fill="#bae6fd"/>
+      <line x1="0" y1="-9" x2="0" y2="-4" stroke="#e0f2fe" stroke-width="2"/>
+    </g>
+    <g id="icDefenseEnemy">
+      <polygon points="0,-13 13,0 0,13 -13,0" fill="#3a090d" stroke="#f87171" stroke-width="1.8"/>
+      <circle cx="0" cy="0" r="4.5" fill="#fca5a5"/>
+    </g>
+    <!-- 6. 步兵小队图标 -->
+    <g id="icInfantryAlly">
+      <circle cx="0" cy="0" r="13" fill="#071e36" stroke="#38bdf8" stroke-width="1.6"/>
+      <circle cx="0" cy="-4.5" r="2.6" fill="#e0f2fe"/>
+      <circle cx="-4.5" cy="3.5" r="2.6" fill="#7dd3fc"/>
+      <circle cx="4.5" cy="3.5" r="2.6" fill="#7dd3fc"/>
+    </g>
+    <!-- 7. 空降 MCV 基地车金色专属小图标 -->
+    <g id="icMcvGold">
+      <rect x="-20" y="-14" width="40" height="28" rx="5" fill="#3b2604" stroke="#fde047" stroke-width="2.2" filter="url(#glowGold)"/>
+      <rect x="-14" y="-6" width="20" height="12" rx="2" fill="#f59e0b"/>
+      <rect x="6" y="-4" width="7" height="8" rx="1.5" fill="#fef08a"/>
+      <circle cx="-9" cy="7" r="2.5" fill="#fef9c3"/>
+      <circle cx="0" cy="7" r="2.5" fill="#fef9c3"/>
+      <circle cx="9" cy="7" r="2.5" fill="#fef9c3"/>
+      <text x="-12" y="2.5" fill="#1c1102" font-size="7.5" font-weight="900" font-family="Microsoft YaHei, sans-serif">MCV</text>
+    </g>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bgSpace)"/>
+  <line x1="201" y1="230" x2="553" y2="230" stroke="#f97316" stroke-width="9" opacity="0.22" filter="url(#glowCyan)"/><line x1="201" y1="230" x2="553" y2="230" stroke="#f97316" stroke-width="3.4"/><line x1="201" y1="230" x2="201" y2="540" stroke="#38bdf8" stroke-width="9" opacity="0.22" filter="url(#glowCyan)"/><line x1="201" y1="230" x2="201" y2="540" stroke="#38bdf8" stroke-width="3.4"/><line x1="201" y1="540" x2="553" y2="540" stroke="#fbbf24" stroke-width="9" opacity="0.22" filter="url(#glowCyan)"/><line x1="201" y1="540" x2="553" y2="540" stroke="#fbbf24" stroke-width="3.4"/><line x1="553" y1="540" x2="905" y2="540" stroke="#f97316" stroke-width="9" opacity="0.22" filter="url(#glowCyan)"/><line x1="553" y1="540" x2="905" y2="540" stroke="#f97316" stroke-width="3.4"/><line x1="201" y1="540" x2="201" y2="850" stroke="#38bdf8" stroke-width="9" opacity="0.22" filter="url(#glowCyan)"/><line x1="201" y1="540" x2="201" y2="850" stroke="#38bdf8" stroke-width="3.4"/>
+  
+    <g>
+      <rect x="34" y="84" width="334" height="292" rx="6" fill="url(#terrainSnow)"/>
+      <!-- 地貌起伏色块 -->
+      <path d="M34,165.76 Q150.89999999999998,136.56 261.12,186.2 T368,157 L368,84 L34,84 Z" fill="#ffffff" opacity="0.06"/>
+      <path d="M74.08,376 Q194.32,253.35999999999999 307.88,119.03999999999999" fill="none" stroke="#254a68" stroke-width="18.37" stroke-linecap="round" opacity="0.72"/>
+      <path d="M54.04,265.03999999999996 Q201,224.16 347.96,194.96" fill="none" stroke="#8a7f6b" stroke-width="3" stroke-dasharray="6,4" opacity="0.55"/>
+      <!-- 金矿点缀 -->
+      <circle cx="120.84" cy="294.24" r="4.5" fill="#fbbf24" opacity="0.75"/>
+      <circle cx="137.54000000000002" cy="305.92" r="3.5" fill="#fde047" opacity="0.7"/>
+      <circle cx="287.84000000000003" cy="159.92000000000002" r="4" fill="#fbbf24" opacity="0.7"/>
+    </g><rect x="34" y="84" width="334" height="292" rx="6" fill="none" stroke="#38bdf8" stroke-width="1.6"/><g><line x1="121.5" y1="110" x2="121.5" y2="348" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="201" y1="110" x2="201" y2="348" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="280.5" y1="110" x2="280.5" y2="348" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="42" y1="189.33333333333331" x2="360" y2="189.33333333333331" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="42" y1="268.66666666666663" x2="360" y2="268.66666666666663" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><g transform="translate(81.75,229) scale(0.84)"><use href="#icBaseAlly"/></g><g transform="translate(240.75,229) scale(0.84)"><use href="#icDefenseAlly"/></g></g><rect x="39" y="349" width="324" height="22" rx="4" fill="#040b15" opacity="0.88"/><text x="46" y="364" fill="#f1f5f9" font-size="12" font-weight="700" font-family="Microsoft YaHei, sans-serif">极光哨站</text>
+    <g>
+      <rect x="386" y="84" width="334" height="292" rx="6" fill="url(#terrainSnow)"/>
+      <!-- 地貌起伏色块 -->
+      <path d="M386,165.76 Q502.9,136.56 613.12,186.2 T720,157 L720,84 L386,84 Z" fill="#ffffff" opacity="0.06"/>
+      <path d="M426.08,376 Q546.3199999999999,253.35999999999999 659.88,119.03999999999999" fill="none" stroke="#254a68" stroke-width="18.37" stroke-linecap="round" opacity="0.72"/>
+      <path d="M406.04,265.03999999999996 Q553,224.16 699.96,194.96" fill="none" stroke="#8a7f6b" stroke-width="3" stroke-dasharray="6,4" opacity="0.55"/>
+      <!-- 金矿点缀 -->
+      <circle cx="472.84000000000003" cy="294.24" r="4.5" fill="#fbbf24" opacity="0.75"/>
+      <circle cx="489.54" cy="305.92" r="3.5" fill="#fde047" opacity="0.7"/>
+      <circle cx="639.84" cy="159.92000000000002" r="4" fill="#fbbf24" opacity="0.7"/>
+    </g><rect x="386" y="84" width="334" height="292" rx="6" fill="none" stroke="#ef4444" stroke-width="1.6"/><g><line x1="473.5" y1="110" x2="473.5" y2="348" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="553" y1="110" x2="553" y2="348" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="632.5" y1="110" x2="632.5" y2="348" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="394" y1="189.33333333333331" x2="712" y2="189.33333333333331" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="394" y1="268.66666666666663" x2="712" y2="268.66666666666663" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><g transform="translate(672.25,149.66666666666666) scale(0.84)"><use href="#icBaseEnemy"/></g><circle cx="433.75" cy="308.3333333333333" r="22" fill="url(#radarRed)"/><circle cx="433.75" cy="308.3333333333333" r="18" fill="none" stroke="#ff4d4d" stroke-width="1.8" stroke-dasharray="5,3"/><g transform="translate(433.75,308.3333333333333) scale(0.84)"><use href="#icTankEnemy"/></g><rect x="439.75" y="311.3333333333333" width="18" height="13" rx="4" fill="#050d17" stroke="#ef4444" stroke-width="1.2"/><text x="448.75" y="320.8333333333333" text-anchor="middle" fill="#f8fafc" font-size="9" font-weight="700" font-family="Microsoft YaHei, sans-serif">8</text></g><rect x="394" y="92" width="144" height="20" rx="4" fill="#450a0a" stroke="#ef4444" stroke-width="1.1"/><text x="400" y="106" fill="#fecaca" font-size="10.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">⚠ 下回合突袭→霜港</text><rect x="391" y="349" width="324" height="22" rx="4" fill="#040b15" opacity="0.88"/><text x="398" y="364" fill="#f1f5f9" font-size="12" font-weight="700" font-family="Microsoft YaHei, sans-serif">冰河防线 · 2v2</text><rect x="738" y="84" width="334" height="292" rx="7" fill="#03070e" stroke="#13243a" stroke-width="1.2"/><text x="905" y="234" text-anchor="middle" fill="#36506e" font-size="13" font-family="Microsoft YaHei, sans-serif">? 黑幕未知战区</text><rect x="1090" y="84" width="334" height="292" rx="7" fill="#03070e" stroke="#13243a" stroke-width="1.2"/><text x="1257" y="234" text-anchor="middle" fill="#36506e" font-size="13" font-family="Microsoft YaHei, sans-serif">? 黑幕未知战区</text>
+    <g>
+      <rect x="34" y="394" width="334" height="292" rx="6" fill="url(#terrainSnow)"/>
+      <!-- 地貌起伏色块 -->
+      <path d="M34,475.76 Q150.89999999999998,446.56 261.12,496.2 T368,467 L368,394 L34,394 Z" fill="#ffffff" opacity="0.06"/>
+      <path d="M74.08,686 Q194.32,563.36 307.88,429.04" fill="none" stroke="#254a68" stroke-width="18.37" stroke-linecap="round" opacity="0.72"/>
+      <path d="M54.04,575.04 Q201,534.16 347.96,504.96000000000004" fill="none" stroke="#8a7f6b" stroke-width="3" stroke-dasharray="6,4" opacity="0.55"/>
+      <!-- 金矿点缀 -->
+      <circle cx="120.84" cy="604.24" r="4.5" fill="#fbbf24" opacity="0.75"/>
+      <circle cx="137.54000000000002" cy="615.9200000000001" r="3.5" fill="#fde047" opacity="0.7"/>
+      <circle cx="287.84000000000003" cy="469.92" r="4" fill="#fbbf24" opacity="0.7"/>
+    </g><rect x="34" y="394" width="334" height="292" rx="6" fill="none" stroke="#fde047" stroke-width="2.8"/><g><line x1="121.5" y1="420" x2="121.5" y2="658" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="201" y1="420" x2="201" y2="658" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="280.5" y1="420" x2="280.5" y2="658" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="42" y1="499.3333333333333" x2="360" y2="499.3333333333333" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="42" y1="578.6666666666666" x2="360" y2="578.6666666666666" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><g transform="translate(81.75,618.3333333333333) scale(0.84)"><use href="#icBaseAlly"/></g><g transform="translate(161.25,618.3333333333333) scale(0.84)"><use href="#icRefinery"/></g><g transform="translate(240.75,618.3333333333333) scale(0.84)"><use href="#icMcvGold"/></g><g transform="translate(320.25,459.6666666666667) scale(0.84)"><use href="#icDefenseAlly"/></g><g transform="translate(161.25,539) scale(0.84)"><use href="#icPrismAlly"/></g><rect x="167.25" y="542" width="18" height="13" rx="4" fill="#050d17" stroke="#38bdf8" stroke-width="1.2"/><text x="176.25" y="551.5" text-anchor="middle" fill="#f8fafc" font-size="9" font-weight="700" font-family="Microsoft YaHei, sans-serif">4</text></g><rect x="39" y="659" width="324" height="22" rx="4" fill="#040b15" opacity="0.88"/><text x="46" y="674" fill="#f1f5f9" font-size="12" font-weight="700" font-family="Microsoft YaHei, sans-serif">霜港总指挥部</text>
+    <g>
+      <rect x="386" y="394" width="334" height="292" rx="6" fill="url(#terrainGreen)"/>
+      <!-- 地貌起伏色块 -->
+      <path d="M386,475.76 Q502.9,446.56 613.12,496.2 T720,467 L720,394 L386,394 Z" fill="#ffffff" opacity="0.06"/>
+      <path d="M426.08,686 Q546.3199999999999,563.36 659.88,429.04" fill="none" stroke="#1d4d6b" stroke-width="18.37" stroke-linecap="round" opacity="0.72"/>
+      <path d="M406.04,575.04 Q553,534.16 699.96,504.96000000000004" fill="none" stroke="#8a7f6b" stroke-width="3" stroke-dasharray="6,4" opacity="0.55"/>
+      <!-- 金矿点缀 -->
+      <circle cx="472.84000000000003" cy="604.24" r="4.5" fill="#fbbf24" opacity="0.75"/>
+      <circle cx="489.54" cy="615.9200000000001" r="3.5" fill="#fde047" opacity="0.7"/>
+      <circle cx="639.84" cy="469.92" r="4" fill="#fbbf24" opacity="0.7"/>
+    </g><rect x="386" y="394" width="334" height="292" rx="6" fill="none" stroke="#fbbf24" stroke-width="1.6"/><g><line x1="473.5" y1="420" x2="473.5" y2="658" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="553" y1="420" x2="553" y2="658" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="632.5" y1="420" x2="632.5" y2="658" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="394" y1="499.3333333333333" x2="712" y2="499.3333333333333" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="394" y1="578.6666666666666" x2="712" y2="578.6666666666666" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><g transform="translate(433.75,539) scale(0.84)"><use href="#icTankAlly"/></g><rect x="439.75" y="542" width="18" height="13" rx="4" fill="#050d17" stroke="#38bdf8" stroke-width="1.2"/><text x="448.75" y="551.5" text-anchor="middle" fill="#f8fafc" font-size="9" font-weight="700" font-family="Microsoft YaHei, sans-serif">6</text><g transform="translate(513.25,618.3333333333333) scale(0.84)"><use href="#icInfantryAlly"/></g><rect x="519.25" y="621.3333333333333" width="18" height="13" rx="4" fill="#050d17" stroke="#38bdf8" stroke-width="1.2"/><text x="528.25" y="630.8333333333333" text-anchor="middle" fill="#f8fafc" font-size="9" font-weight="700" font-family="Microsoft YaHei, sans-serif">4</text><g transform="translate(672.25,459.6666666666667) scale(0.84)"><use href="#icBaseEnemy"/></g><g transform="translate(592.75,539) scale(0.84)"><use href="#icTankEnemy"/></g><rect x="598.75" y="542" width="18" height="13" rx="4" fill="#050d17" stroke="#ef4444" stroke-width="1.2"/><text x="607.75" y="551.5" text-anchor="middle" fill="#f8fafc" font-size="9" font-weight="700" font-family="Microsoft YaHei, sans-serif">5</text></g><rect x="394" y="402" width="144" height="20" rx="4" fill="#450a0a" stroke="#ef4444" stroke-width="1.1"/><text x="400" y="416" fill="#fecaca" font-size="10.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">⚙ 扩建重工</text><rect x="391" y="659" width="324" height="22" rx="4" fill="#040b15" opacity="0.88"/><text x="398" y="674" fill="#f1f5f9" font-size="12" font-weight="700" font-family="Microsoft YaHei, sans-serif">宝石富矿谷</text>
+    <g>
+      <rect x="738" y="394" width="334" height="292" rx="6" fill="url(#terrainUrban)"/>
+      <!-- 地貌起伏色块 -->
+      <path d="M738,475.76 Q854.9,446.56 965.12,496.2 T1072,467 L1072,394 L738,394 Z" fill="#ffffff" opacity="0.06"/>
+      <path d="M778.08,686 Q898.3199999999999,563.36 1011.88,429.04" fill="none" stroke="#1d4d6b" stroke-width="18.37" stroke-linecap="round" opacity="0.72"/>
+      <path d="M758.04,575.04 Q905,534.16 1051.96,504.96000000000004" fill="none" stroke="#64748b" stroke-width="3" stroke-dasharray="6,4" opacity="0.55"/>
+      <!-- 金矿点缀 -->
+      <circle cx="824.84" cy="604.24" r="4.5" fill="#fbbf24" opacity="0.75"/>
+      <circle cx="841.54" cy="615.9200000000001" r="3.5" fill="#fde047" opacity="0.7"/>
+      <circle cx="991.84" cy="469.92" r="4" fill="#fbbf24" opacity="0.7"/>
+    </g><rect x="738" y="394" width="334" height="292" rx="6" fill="none" stroke="#ef4444" stroke-width="1.6"/><g><line x1="825.5" y1="420" x2="825.5" y2="658" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="905" y1="420" x2="905" y2="658" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="984.5" y1="420" x2="984.5" y2="658" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="746" y1="499.3333333333333" x2="1064" y2="499.3333333333333" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="746" y1="578.6666666666666" x2="1064" y2="578.6666666666666" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><g transform="translate(1024.25,459.6666666666667) scale(0.84)"><use href="#icBaseEnemy"/></g><g transform="translate(865.25,539) scale(0.84)"><use href="#icTankEnemy"/></g><rect x="871.25" y="542" width="18" height="13" rx="4" fill="#050d17" stroke="#ef4444" stroke-width="1.2"/><text x="880.25" y="551.5" text-anchor="middle" fill="#f8fafc" font-size="9" font-weight="700" font-family="Microsoft YaHei, sans-serif">7</text></g><rect x="746" y="402" width="144" height="20" rx="4" fill="#450a0a" stroke="#ef4444" stroke-width="1.1"/><text x="752" y="416" fill="#fecaca" font-size="10.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">☄ 轨道重创</text><rect x="743" y="659" width="324" height="22" rx="4" fill="#040b15" opacity="0.88"/><text x="750" y="674" fill="#f1f5f9" font-size="12" font-weight="700" font-family="Microsoft YaHei, sans-serif">丘陵立交 · 2v2</text><rect x="1090" y="394" width="334" height="292" rx="7" fill="#03070e" stroke="#13243a" stroke-width="1.2"/><text x="1257" y="544" text-anchor="middle" fill="#36506e" font-size="13" font-family="Microsoft YaHei, sans-serif">? 黑幕未知战区</text>
+    <g>
+      <rect x="34" y="704" width="334" height="292" rx="6" fill="url(#terrainGreen)"/>
+      <!-- 地貌起伏色块 -->
+      <path d="M34,785.76 Q150.89999999999998,756.56 261.12,806.2 T368,777 L368,704 L34,704 Z" fill="#ffffff" opacity="0.06"/>
+      <path d="M74.08,996 Q194.32,873.36 307.88,739.04" fill="none" stroke="#1d4d6b" stroke-width="18.37" stroke-linecap="round" opacity="0.72"/>
+      <path d="M54.04,885.04 Q201,844.16 347.96,814.96" fill="none" stroke="#8a7f6b" stroke-width="3" stroke-dasharray="6,4" opacity="0.55"/>
+      <!-- 金矿点缀 -->
+      <circle cx="120.84" cy="914.24" r="4.5" fill="#fbbf24" opacity="0.75"/>
+      <circle cx="137.54000000000002" cy="925.9200000000001" r="3.5" fill="#fde047" opacity="0.7"/>
+      <circle cx="287.84000000000003" cy="779.92" r="4" fill="#fbbf24" opacity="0.7"/>
+    </g><rect x="34" y="704" width="334" height="292" rx="6" fill="none" stroke="#38bdf8" stroke-width="1.6"/><g><line x1="121.5" y1="730" x2="121.5" y2="968" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="201" y1="730" x2="201" y2="968" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="280.5" y1="730" x2="280.5" y2="968" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="42" y1="809.3333333333334" x2="360" y2="809.3333333333334" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><line x1="42" y1="888.6666666666666" x2="360" y2="888.6666666666666" stroke="#93c5fd" stroke-opacity="0.14" stroke-width="1"/><g transform="translate(161.25,849) scale(0.84)"><use href="#icBaseAlly"/></g><g transform="translate(240.75,849) scale(0.84)"><use href="#icRefinery"/></g></g><rect x="39" y="969" width="324" height="22" rx="4" fill="#040b15" opacity="0.88"/><text x="46" y="984" fill="#f1f5f9" font-size="12" font-weight="700" font-family="Microsoft YaHei, sans-serif">翠林补给站</text><rect x="386" y="704" width="334" height="292" rx="7" fill="#03070e" stroke="#13243a" stroke-width="1.2"/><text x="553" y="854" text-anchor="middle" fill="#36506e" font-size="13" font-family="Microsoft YaHei, sans-serif">? 黑幕未知战区</text><rect x="738" y="704" width="334" height="292" rx="7" fill="#03070e" stroke="#13243a" stroke-width="1.2"/><text x="905" y="854" text-anchor="middle" fill="#36506e" font-size="13" font-family="Microsoft YaHei, sans-serif">? 黑幕未知战区</text><rect x="1090" y="704" width="334" height="292" rx="7" fill="#03070e" stroke="#13243a" stroke-width="1.2"/><text x="1257" y="854" text-anchor="middle" fill="#36506e" font-size="13" font-family="Microsoft YaHei, sans-serif">? 黑幕未知战区</text>
+  
+    <g>
+      <rect x="28" y="388" width="346" height="304" rx="8" fill="url(#zoomLens)" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="8,6" opacity="0.88"/>
+      <!-- 四角精密光学取景角标 -->
+      <path d="M24,420 L24,384 L60,384" fill="none" stroke="#4ade80" stroke-width="3.5" filter="url(#glowCyan)"/>
+      <path d="M342,384 L378,384 L378,420" fill="none" stroke="#4ade80" stroke-width="3.5" filter="url(#glowCyan)"/>
+      <path d="M24,660 L24,696 L60,696" fill="none" stroke="#4ade80" stroke-width="3.5" filter="url(#glowCyan)"/>
+      <path d="M342,696 L378,696 L378,660" fill="none" stroke="#4ade80" stroke-width="3.5" filter="url(#glowCyan)"/>
+      <!-- 底部简洁无烟雾直推提示胶囊（贴底框不遮上一排卡片！） -->
+      <rect x="83" y="694" width="236" height="22" rx="11" fill="#051824" stroke="#4ade80" stroke-width="1.5"/>
+      <text x="201" y="709" text-anchor="middle" fill="#86efac" font-size="11" font-weight="700" font-family="Microsoft YaHei, sans-serif">🔍 无烟雾光学直推 · 已预载</text>
+    </g>
+  
+    <g>
+      <path d="M191,540 Q362,464.76 533,552" fill="none" stroke="url(#trailCyan)" stroke-width="11" stroke-linecap="round" opacity="0.45" filter="url(#glowStrong)"/>
+      <path d="M191,540 Q362,464.76 533,552" fill="none" stroke="url(#trailCyan)" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M191,540 Q362,464.76 533,552" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.92"/>
+      <!-- 流星能量光头 + 星尘粒 -->
+      <circle cx="457.76000000000005" cy="521.478432" r="9" fill="#38bdf8" filter="url(#glowStrong)"/>
+      <circle cx="457.76000000000005" cy="521.478432" r="4.5" fill="#ffffff"/>
+      <circle cx="324.38" cy="509.5096473599999" r="2.8" fill="#e0f2fe" opacity="0.85"/>
+      <!-- 落点双层扩散冲击波环 -->
+      <circle cx="533" cy="552" r="28" fill="none" stroke="#4ade80" stroke-width="2.5" opacity="0.65"/>
+      <circle cx="533" cy="552" r="15" fill="none" stroke="#ffffff" stroke-width="1.8" opacity="0.9"/>
+      <circle cx="533" cy="552" r="5" fill="#4ade80"/>
+      <g transform="translate(362,450.76)">
+        <rect x="-72" y="-12" width="144" height="22" rx="11" fill="#061626" stroke="#4ade80" stroke-width="1.4" opacity="0.95"/>
+        <text x="0" y="3" text-anchor="middle" fill="#e0f2fe" font-size="11" font-weight="700" font-family="Microsoft YaHei, sans-serif">⚡ 流光能量跃迁</text>
+      </g>
+    </g>
+  
+    <g transform="translate(221,534)">
+      <circle cx="0" cy="0" r="29" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="6,4" opacity="0.9" filter="url(#glowGold)"/>
+      <circle cx="0" cy="0" r="23" fill="#06182c" stroke="#fde047" stroke-width="2.6"/>
+      <g transform="scale(0.95)"><use href="#icPrismAlly"/></g>
+      <rect x="9" y="-20" width="23" height="15" rx="7" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.2"/>
+      <text x="20.5" y="-9.5" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" font-family="Microsoft YaHei, sans-serif">×10</text>
+      <circle cx="-5.5" cy="20" r="3.4" fill="#4ade80" stroke="#06121f" stroke-width="1"/><circle cx="5.5" cy="20" r="3.4" fill="#4ade80" stroke="#06121f" stroke-width="1"/>
+    </g>
+  
+    <g transform="translate(523,558)">
+      
+      <circle cx="0" cy="0" r="23" fill="#06182c" stroke="#38bdf8" stroke-width="1.8"/>
+      <g transform="scale(0.95)"><use href="#icTankAlly"/></g>
+      <rect x="9" y="-20" width="23" height="15" rx="7" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.2"/>
+      <text x="20.5" y="-9.5" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" font-family="Microsoft YaHei, sans-serif">×8</text>
+      <circle cx="-5.5" cy="20" r="3.4" fill="#4ade80" stroke="#06121f" stroke-width="1"/><circle cx="5.5" cy="20" r="3.4" fill="#334155" stroke="#06121f" stroke-width="1"/>
+    </g>
+  
+    <g>
+      <circle cx="377" cy="850" r="42" fill="url(#radarRed)"/>
+      <circle cx="377" cy="850" r="28" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="6,4" opacity="0.9"/>
+      <line x1="397" y1="850" x2="353" y2="850" stroke="#ff4d4d" stroke-width="4" filter="url(#glowRed)"/>
+      <polygon points="343,850 359,841 359,859" fill="#ff4d4d"/>
+      <rect x="313" y="814" width="128" height="22" rx="11" fill="#450a0a" stroke="#f87171" stroke-width="1.5"/>
+      <text x="377" y="829" text-anchor="middle" fill="#fecaca" font-size="11" font-weight="700" font-family="Microsoft YaHei, sans-serif">🚨 黑幕敌袭 · 下回合</text>
+    </g>
+
+  <!-- 左侧顶部清爽状态栏（底部 100% 留给大地图零遮挡！） -->
+  <rect x="20" y="14" width="1434" height="52" rx="9" fill="#06101c" stroke="#285075" stroke-width="1.6"/>
+  <text x="40" y="46" fill="#fde047" font-size="17" font-weight="800" font-family="Microsoft YaHei, sans-serif">方案 D · 阔景大世界 + 右侧经典红警情报/空降侧栏</text>
+  <text x="530" y="45" fill="#e0f2fe" font-size="14" font-weight="700" font-family="Microsoft YaHei, sans-serif">第 4/45 回合   ·   军费 $3,420 (+$620/回)   ·   ⚡ 3/4   ·   解放 3/24</text>
+  <rect x="1086" y="23" width="106" height="34" rx="6" fill="#0c243b" stroke="#38bdf8" stroke-width="1.3"/>
+  <text x="1139" y="45" text-anchor="middle" fill="#7dd3fc" font-size="12.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">军工改造局</text>
+  <rect x="1204" y="23" width="114" height="34" rx="6" fill="#2b2006" stroke="#fde047" stroke-width="1.3"/>
+  <text x="1261" y="45" text-anchor="middle" fill="#fef08a" font-size="12.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">科技树 14/40</text>
+  <rect x="1330" y="23" width="110" height="34" rx="6" fill="#0d1b2a" stroke="#475569" stroke-width="1.2"/>
+  <text x="1385" y="45" text-anchor="middle" fill="#cbd5e1" font-size="12.5" font-family="Microsoft YaHei, sans-serif">全景 / 菜单</text>
+
+  <!-- 右侧 22% 经典红警战区指挥侧栏（零弹窗、零底栏遮挡地图！） -->
+  <rect x="1470" y="14" width="436" height="1052" rx="10" fill="#07111e" stroke="#38bdf8" stroke-width="2"/>
+  <rect x="1470" y="14" width="436" height="52" rx="10" fill="#0b1d33"/>
+  <text x="1492" y="46" fill="#fde047" font-size="17" font-weight="900" font-family="Microsoft YaHei, sans-serif">战区指挥侧栏 · 霜港总指挥部</text>
+  <text x="1492" y="92" fill="#4ade80" font-size="13" font-weight="700" font-family="Microsoft YaHei, sans-serif">★ 已解放 [1v1]  ·  ⚡ 后台预载就绪 (265ms 瞬切)</text>
+  <text x="1492" y="122" fill="#93c5fd" font-size="12" font-weight="700" font-family="Microsoft YaHei, sans-serif">4×3 放大战术方位图（实时同步真实战区）</text>
+
+  <!-- 侧栏放大版 4×3 战术图 -->
+  
+    <g>
+      <rect x="1490" y="136" width="398" height="204" rx="6" fill="url(#terrainSnow)"/>
+      <!-- 地貌起伏色块 -->
+      <path d="M1490,193.12 Q1629.3,172.72 1760.64,207.39999999999998 T1888,187 L1888,136 L1490,136 Z" fill="#ffffff" opacity="0.06"/>
+      <path d="M1537.76,340 Q1681.04,254.32 1816.36,160.48" fill="none" stroke="#254a68" stroke-width="21.89" stroke-linecap="round" opacity="0.72"/>
+      <path d="M1513.88,262.48 Q1689,233.92000000000002 1864.12,213.51999999999998" fill="none" stroke="#8a7f6b" stroke-width="3" stroke-dasharray="6,4" opacity="0.55"/>
+      <!-- 金矿点缀 -->
+      <circle cx="1593.48" cy="282.88" r="4.5" fill="#fbbf24" opacity="0.75"/>
+      <circle cx="1613.38" cy="291.03999999999996" r="3.5" fill="#fde047" opacity="0.7"/>
+      <circle cx="1792.48" cy="189.04" r="4" fill="#fbbf24" opacity="0.7"/>
+    </g>
+  <rect x="1490" y="136" width="398" height="204" rx="6" fill="none" stroke="#38bdf8" stroke-width="1.8"/>
+  <g><line x1="1593.5" y1="162" x2="1593.5" y2="312" stroke="#93c5fd" stroke-opacity="0.25" stroke-width="1"/><line x1="1689" y1="162" x2="1689" y2="312" stroke="#93c5fd" stroke-opacity="0.25" stroke-width="1"/><line x1="1784.5" y1="162" x2="1784.5" y2="312" stroke="#93c5fd" stroke-opacity="0.25" stroke-width="1"/><line x1="1498" y1="212" x2="1880" y2="212" stroke="#93c5fd" stroke-opacity="0.25" stroke-width="1"/><line x1="1498" y1="262" x2="1880" y2="262" stroke="#93c5fd" stroke-opacity="0.25" stroke-width="1"/><g transform="translate(1545.75,287) scale(0.95)"><use href="#icBaseAlly"/></g><g transform="translate(1641.25,287) scale(0.95)"><use href="#icRefinery"/></g><g transform="translate(1736.75,287) scale(0.95)"><use href="#icMcvGold"/></g><g transform="translate(1832.25,187) scale(0.95)"><use href="#icDefenseAlly"/></g><g transform="translate(1641.25,237) scale(0.95)"><use href="#icPrismAlly"/></g><rect x="1647.25" y="240" width="18" height="13" rx="4" fill="#050d17" stroke="#38bdf8" stroke-width="1.2"/><text x="1656.25" y="249.5" text-anchor="middle" fill="#f8fafc" font-size="9" font-weight="700" font-family="Microsoft YaHei, sans-serif">4</text><g transform="translate(1736.75,237) scale(0.95)"><use href="#icTankAlly"/></g><rect x="1742.75" y="240" width="18" height="13" rx="4" fill="#050d17" stroke="#38bdf8" stroke-width="1.2"/><text x="1751.75" y="249.5" text-anchor="middle" fill="#f8fafc" font-size="9" font-weight="700" font-family="Microsoft YaHei, sans-serif">6</text></g>
+
+  <!-- 侧栏：本区兵种与建筑小图标清单 -->
+  <text x="1492" y="372" fill="#e2e8f0" font-size="13" font-weight="800" font-family="Microsoft YaHei, sans-serif">驻防单位与设施（纯图标清单）</text>
+  
+      <rect x="1490" y="384" width="126" height="58" rx="6" fill="#0b1a2c" stroke="#38bdf8" stroke-width="1.3"/>
+      <g transform="translate(1518,413) scale(0.95)"><use href="#icPrismAlly"/></g>
+      <text x="1546" y="418" fill="#f1f5f9" font-size="12.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">光棱×4</text>
+      <rect x="1624" y="384" width="126" height="58" rx="6" fill="#0b1a2c" stroke="#38bdf8" stroke-width="1.3"/>
+      <g transform="translate(1652,413) scale(0.95)"><use href="#icTankAlly"/></g>
+      <text x="1680" y="418" fill="#f1f5f9" font-size="12.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">灰熊×6</text>
+      <rect x="1758" y="384" width="126" height="58" rx="6" fill="#0b1a2c" stroke="#38bdf8" stroke-width="1.3"/>
+      <g transform="translate(1786,413) scale(0.95)"><use href="#icInfantryAlly"/></g>
+      <text x="1814" y="418" fill="#f1f5f9" font-size="12.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">大兵×4</text>
+      <rect x="1490" y="452" width="126" height="58" rx="6" fill="#0b1a2c" stroke="#fde047" stroke-width="1.3"/>
+      <g transform="translate(1518,481) scale(0.95)"><use href="#icMcvGold"/></g>
+      <text x="1546" y="486" fill="#f1f5f9" font-size="12.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">MCV×1</text>
+      <rect x="1624" y="452" width="126" height="58" rx="6" fill="#0b1a2c" stroke="#4ade80" stroke-width="1.3"/>
+      <g transform="translate(1652,481) scale(0.95)"><use href="#icBaseAlly"/></g>
+      <text x="1680" y="486" fill="#f1f5f9" font-size="12.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">基地×1</text>
+      <rect x="1758" y="452" width="126" height="58" rx="6" fill="#0b1a2c" stroke="#fbbf24" stroke-width="1.3"/>
+      <g transform="translate(1786,481) scale(0.95)"><use href="#icRefinery"/></g>
+      <text x="1814" y="486" fill="#f1f5f9" font-size="12.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">矿场×2</text>
+
+  <!-- 侧栏：黑幕预警 & 敌军 AI 情报卡 -->
+  <rect x="1490" y="534" width="398" height="126" rx="8" fill="#2b090d" stroke="#f87171" stroke-width="1.6"/>
+  <text x="1508" y="560" fill="#fecaca" font-size="13.5" font-weight="800" font-family="Microsoft YaHei, sans-serif">🚨 敌军 AI 态势与黑幕雷达预警</text>
+  <text x="1508" y="588" fill="#fca5a5" font-size="12" font-family="Microsoft YaHei, sans-serif">• [黑幕预警] 东侧黑幕敌军下回合突袭「翠林补给站」</text>
+  <text x="1508" y="614" fill="#fde68a" font-size="12" font-family="Microsoft YaHei, sans-serif">• [已探] 冰河防线敌军已将 8 坦推至西南边境格</text>
+  <text x="1508" y="640" fill="#cbd5e1" font-size="12" font-family="Microsoft YaHei, sans-serif">• [已探] 宝石富矿谷正在扩建重工 (+1 战力/回)</text>
+
+  <!-- 侧栏：核心战略与空降指令按钮组 -->
+  <rect x="1490" y="682" width="398" height="56" rx="8" fill="#14532d" stroke="#4ade80" stroke-width="2"/>
+  <text x="1689" y="716" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="900" font-family="Microsoft YaHei, sans-serif">🔍 无损直推放大进入「霜港」</text>
+
+  <rect x="1490" y="750" width="398" height="52" rx="8" fill="#422006" stroke="#fde047" stroke-width="1.8"/>
+  <text x="1689" y="782" text-anchor="middle" fill="#fef08a" font-size="14.5" font-weight="800" font-family="Microsoft YaHei, sans-serif">✈ 场外空降 MCV 基地车 (军费 $1,200)</text>
+
+  <rect x="1490" y="814" width="194" height="48" rx="8" fill="#0c2842" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="1587" y="843" text-anchor="middle" fill="#7dd3fc" font-size="13.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">📡 卫星扫图 (1⚡)</text>
+  <rect x="1694" y="814" width="194" height="48" rx="8" fill="#3f1116" stroke="#f87171" stroke-width="1.5"/>
+  <text x="1791" y="843" text-anchor="middle" fill="#fecaca" font-size="13.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">☄ 轨道轰炸 (2⚡)</text>
+
+  <rect x="1490" y="874" width="398" height="48" rx="8" fill="#0c2842" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="1689" y="903" text-anchor="middle" fill="#bae6fd" font-size="13.5" font-weight="700" font-family="Microsoft YaHei, sans-serif">+ 快速增援 3 辆主力坦克 (军费 $650)</text>
+
+  <!-- 侧栏最底：超大醒目结束回合按钮 -->
+  <rect x="1490" y="968" width="398" height="72" rx="10" fill="#15803d" stroke="#86efac" stroke-width="2.4" filter="url(#glowCyan)"/>
+  <text x="1689" y="1004" text-anchor="middle" fill="#ffffff" font-size="19" font-weight="900" font-family="Microsoft YaHei, sans-serif">▶ 结束第 4 回合</text>
+  <text x="1689" y="1028" text-anchor="middle" fill="#bbf7d0" font-size="12" font-family="Microsoft YaHei, sans-serif">结算全境矿产 +$620 · 恢复移动力与 ⚡ · 推进敌军 AI</text>
+</svg>

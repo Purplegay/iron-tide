@@ -282,7 +282,7 @@ func resolve(world: Vector2, empty_pixels := false, friendly_hint = null, sample
 	if battle.cast_slot >= 0 or battle.command_mode == "superweapon":
 		return "attack"
 	if battle.command_mode == Unit.ReverseAttack.ID:
-		return "reverse_attack" if battle.selected_units.size() == 1 else "blocked"
+		return "reverse_attack" if battle.selected_units.any(func(u): return Unit.ReverseAttack.ready(u)) else "blocked"
 	if battle.command_mode == Unit.YRTalents.REVERSE:
 		return "reverse_cover" if battle.selected_units.size() == 1 else "blocked"
 	if battle.command_mode == ReaperSplit.ID:

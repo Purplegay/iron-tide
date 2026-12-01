@@ -33,9 +33,9 @@ func exercise_mode(mode: String) -> void:
 	battle.funds = 10000.0
 	factory.build_speed = 1.0
 	check(factory.enqueue("R3MIRAGE"), "actual factory enqueue")
-	for frame in 149: factory._process(0.1)
+	for frame in 149: factory._process(0.1 * BattleClock.NORMAL_SCALE)
 	check(not factory.production.is_empty() and not battle.units.any(func(u): return u.unit_id == "R3MIRAGE"), "native factory still building at14.9 seconds")
-	for frame in 2: factory._process(0.1)
+	for frame in 2: factory._process(0.1 * BattleClock.NORMAL_SCALE)
 	check(is_equal_approx(battle.funds,8400.0), "native production charges exactly1600")
 	check(battle.units.any(func(u): return u.unit_id == "R3MIRAGE"), "actual factory spawns new unit")
 	var tank = actor("R3MIRAGE","ally",Vector2(1800,1800))

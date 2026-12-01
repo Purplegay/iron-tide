@@ -25,11 +25,14 @@ static func transfer(source,destination) -> void:
 
 static func release(owner,killer) -> void:
 	var side := "neutral"
+	var killer_actor = null
 	if is_instance_valid(killer):
 		if killer is Projectile:
 			side = killer.owner_side
 		elif killer.get("side") != null:
 			side = killer.side
+			if killer is Unit or killer is Building:
+				killer_actor = killer
 	var has_survivors := false
 	for worker in owner.special.get("slave_crew",[]):
 		if not AlliedAbilities.alive(worker): continue
@@ -39,7 +42,7 @@ static func release(owner,killer) -> void:
 		worker.order_stop(false)
 		worker.special.erase("mine_node")
 		worker.special.erase("shoveling")
-		AlliedAbilities.change_side(worker,side)
+		AlliedAbilities.change_side(worker, side, true, false, killer_actor)
 		worker.set_fire_stance("free" if side!="neutral" else "none")
 		has_survivors=true
 	if has_survivors: Ra2Sfx.play("SlaveWorkerLiberated",owner.position)

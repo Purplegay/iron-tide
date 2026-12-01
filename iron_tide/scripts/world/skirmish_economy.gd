@@ -3,17 +3,33 @@ extends RefCounted
 const Tactics = preload("res://scripts/world/skirmish_tactics.gd")
 
 static func refineries(ai) -> Array:
-	return ai.battle.buildings.filter(func(b): return ai.battle.actor_alive(b) and b.side == ai.house_id and b.is_refinery())
+	var out: Array = []
+	var world = ai.battle
+	var owner: String = ai.house_id
+	var bldgs: Array = world._buildings_for_side(owner) if world is Battle else world.buildings
+	for entry in bldgs:
+		if not is_instance_valid(entry): continue
+		var b: Building = entry
+		if not b._dead and b.hp > 0.0 and not b.is_queued_for_deletion() and b.side == owner and b.is_refinery():
+			out.append(b)
+	return out
 
 static func miners(ai, queued := true) -> int:
 	var n := 0
 	if ai.enemy_base == "yuri": n = refineries(ai).size()
-	for u in ai.battle.units:
-		if is_instance_valid(u) and (u.is_harvester or u.unit_id == "SMIN") and u.side == ai.house_id and ai.battle.actor_alive(u): n += 1
+	var owner: String = ai.house_id
+	var side_units: Array = ai.battle._units_for_side(owner) if ai.battle is Battle else ai.battle.units
+	for entry in side_units:
+		if not is_instance_valid(entry): continue
+		var u: Unit = entry
+		if (u.is_harvester or u.unit_id == "SMIN") and u.side == owner and not u._dead and u.hp > 0.0 and not u.is_queued_for_deletion(): n += 1
 	if queued:
-		var miner_id: String = ai.battle.roster_id("CMIN", ai.house_id)
-		for b in ai.battle.buildings:
-			if is_instance_valid(b) and b.side == ai.house_id and ai.battle.actor_alive(b):
+		var miner_id: String = ai.battle.roster_id("CMIN", owner)
+		var bldgs: Array = ai.battle._buildings_for_side(owner) if ai.battle is Battle else ai.battle.buildings
+		for entry in bldgs:
+			if not is_instance_valid(entry): continue
+			var b: Building = entry
+			if b.side == owner and not b._dead and b.hp > 0.0 and not b.is_queued_for_deletion():
 				n += b.production.count(miner_id)
 				if b.special.get("construction_free_unit", "") == miner_id: n += 1
 	return n
@@ -38,9 +54,12 @@ static func replace_miners(ai) -> void:
 	if count >= wanted: return
 	var uid: String = ai.battle.roster_id("CMIN", ai.house_id)
 	var cost := float(GameData.get_unit(uid).get("cost", INF))
+	var bldgs: Array = ai.battle._buildings_for_side(ai.house_id) if ai.battle is Battle else ai.battle.buildings
 	for refinery_pass in [true, false]:
-		for b in ai.battle.buildings:
-			if not ai.battle.actor_alive(b) or b.side != ai.house_id or b.is_refinery() != refinery_pass or not b.production.is_empty(): continue
+		for entry in bldgs:
+			if not is_instance_valid(entry): continue
+			var b: Building = entry
+			if b._dead or b.hp <= 0.0 or b.is_queued_for_deletion() or b.side != ai.house_id or b.is_refinery() != refinery_pass or not b.production.is_empty(): continue
 			if not b.buildable.has(uid): continue
 			if ai.funds - Tactics.committed(ai.battle, ai.house_id) - preload("res://scripts/world/skirmish_power.gd").reserve(ai) < cost: return
 			if b.enqueue(uid):
@@ -75,15 +94,20 @@ static func placement(ai, step_towards_ore := false) -> Vector2:
 	var deposits := _point_cloud(ore)
 	var enemies := _point_cloud(visible)
 	var frontier := INF
+	var own_bldgs: Array = world._buildings_for_side(ai.house_id) if world is Battle else world.buildings
 	if step_towards_ore:
-		for building in world.buildings:
-			if world.actor_alive(building) and building.side == ai.house_id:
+		for entry in own_bldgs:
+			if not is_instance_valid(entry): continue
+			var building: Building = entry
+			if not building._dead and building.hp > 0.0 and not building.is_queued_for_deletion() and building.side == ai.house_id:
 				frontier = minf(frontier, _nearest_distance(deposits, building.position))
 	# Rank cheap candidates first, then run the normal expensive footprint checks.
 	var candidates: Array = []
 	var visited := {}
-	for anchor in world.buildings:
-		if not world.actor_alive(anchor) or anchor.side != ai.house_id or anchor.under_construction: continue
+	for entry in own_bldgs:
+		if not is_instance_valid(entry): continue
+		var anchor: Building = entry
+		if anchor._dead or anchor.hp <= 0.0 or anchor.is_queued_for_deletion() or anchor.side != ai.house_id or anchor.under_construction: continue
 		for distance in [220.0, 320.0, 440.0, 560.0]:
 			for direction in 16:
 				var point: Vector2 = world.snap_build_pos(anchor.position + Vector2.RIGHT.rotated(TAU * direction / 16.0) * distance)
@@ -119,8 +143,12 @@ static func expand(ai) -> bool:
 	return world.enemy_struct_queue.size() > before
 
 static func manage(ai) -> void:
-	for unit in ai.battle.units:
-		if not ai.battle.actor_alive(unit) or unit.side != ai.house_id or not unit.is_harvester or unit.special.has("yr_skirmish_team") or unit.embarked_in != null or unit.repairing: continue
+	var owner: String = ai.house_id
+	var side_units: Array = ai.battle._units_for_side(owner) if ai.battle is Battle else ai.battle.units
+	for entry in side_units:
+		if not is_instance_valid(entry): continue
+		var unit: Unit = entry
+		if unit._dead or unit.hp <= 0.0 or unit.is_queued_for_deletion() or unit.side != owner or not unit.is_harvester or unit.special.has("yr_skirmish_team") or unit.embarked_in != null or unit.repairing: continue
 		unit.auto_harvest_enabled = true
 		if unit.harvest_state in ["idle", ""] and not unit.has_move_order:
 			unit.cancel_stance()

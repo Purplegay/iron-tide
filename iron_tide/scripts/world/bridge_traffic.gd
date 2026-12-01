@@ -18,7 +18,7 @@ var suppressed_details := 0
 
 static func record(unit: Unit, kind: String, other: Unit = null) -> void:
 	if Counters.owner == 0: return
-	var scope = Counters.enter(55)
+	var scope = Counters.enter(55) if Counters.owner != 0 else null
 	var world := unit._navigation_world()
 	if world != null: world.bridge_traffic.note(world,unit,kind,other)
 
@@ -78,12 +78,12 @@ func note(world: Battle, unit: Unit, kind: String, other: Unit = null) -> void:
 			"has_target":is_instance_valid(other.attack_target),"stun_s":other._stun_timer} if is_instance_valid(other) else {}})
 
 func sample(world: Battle, delta: float) -> void:
-	var scope = Counters.enter(54)
+	var scope = Counters.enter(54) if Counters.owner != 0 else null
 	prepare(world)
 	clock += maxf(0.0,delta)
 	if decks.is_empty() or world.units.is_empty(): return
 	var count := mini(BUDGET,world.units.size())
-	Counters.iterations(54,count)
+	if Counters.owner != 0: Counters.iterations(54,count)
 	visits += count
 	for n in count:
 		cursor %= world.units.size()

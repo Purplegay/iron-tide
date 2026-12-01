@@ -82,6 +82,132 @@ func run() -> void:
 	friendly_disc.order_target(enemy_refinery, false, false)
 	friendly_disc._fire_shot(enemy_refinery, true)
 	check(world.funds_for("ally") == 50 and world.funds_for("enemy") == enemy_funds + 12 and world.hud._logs.back().node.text == "镭射幽浮从敌方采矿场偷到 50 资金。", "玩家幽浮偷款反向转账并显示收入")
+
+	# --- 原版 DISKRAY 特效、飞行悬停与多机/尤里AI防卡死回归 ---
+	const DiskDrain = preload("res://scripts/units/disk_drain.gd")
+	var ray_art: Dictionary = RA2Art.fx("DISKRAY")
+	check(not ray_art.is_empty() and int(ray_art.get("count", 0)) == 4 and str(ray_art.get("sound", "")) == "FloatingDiscStealLoop", "原版 DISKRAY 四帧动画与吸取循环音效已加载")
+	var fx_node = friendly_disc.get_meta(DiskDrain.FX_META, null)
+	check(is_instance_valid(fx_node) and fx_node is DiskDrain.DiskRayFx and fx_node.z_index == DepthLayers.AIR - 1, "吸取建筑时挂载持续 DISKRAY 光环锥特效（位于建筑之上、飞碟之下）")
+	check(DiskDrain.drainer_of(enemy_refinery, world) == friendly_disc, "建筑记录唯一吸取者引用")
+	var second_ally_disc = world.spawn_unit("DISK", "ally", Vector2(1900, 2200))
+	check(not DiskDrain.can_drain(second_ally_disc, enemy_refinery) and second_ally_disc._weapon_for_target(enemy_refinery).name == "DiskLaser", "已有幽浮吸取时第二台不重复走汲取，回退主激光")
+	# 快照存读档恢复 DISKRAY 特效
+	var snap = BattleSaves.Snapshot.new()
+	var saved: Dictionary = snap.capture(world)
+	check(snap.error.is_empty(), "吸取状态下快照序列化零错误: " + snap.error)
+	snap.restore(world, saved)
+	var restored_ally_discs: Array = world.units.filter(func(u): return world.actor_alive(u) and u.side == "ally" and u.unit_id == "DISK" and u.special.has(DiskDrain.TARGET_KEY))
+	check(restored_ally_discs.size() == 1 and is_instance_valid(restored_ally_discs[0].get_meta(DiskDrain.FX_META, null)), "读档后自动重建 DISKRAY 持续吸取特效")
+	restored_ally_discs[0].order_move(Vector2(2100, 2400), false)
+	check(not restored_ally_discs[0].special.has(DiskDrain.TARGET_KEY) and not restored_ally_discs[0].has_meta(DiskDrain.FX_META), "幽浮下令移动后立即停止吸取并释放 DISKRAY 特效")
+
+	# 飞行接近与悬停吸取：距电厂 320px 处下令攻击，不再卡在 385px 外围发呆
+	for u in world.units.duplicate():
+		if is_instance_valid(u):
+			world.units.erase(u)
+			u.free()
+	for b in world.buildings.duplicate():
+		if is_instance_valid(b):
+			world.buildings.erase(b)
+			b.free()
+	world.allied_state.erase("blackout_ally")
+	var test_plant = world._place_building("GAPOWR", "ally", Vector2(1200, 1200), true)
+	var test_ref = world._place_building("GAREFN", "ally", Vector2(1520, 1200), true)
+	var test_def = world._place_building("ATESLA", "ally", Vector2(1200, 1520), true)
+	var test_fac = world._place_building("GAWEAP", "ally", Vector2(1520, 1520), true)
+	for b in [test_plant, test_ref, test_def, test_fac]: b._buildup_play = -1.0
+	var approach_disc = world.spawn_unit("DISK", "enemy", Vector2(1200, 880))
+	approach_disc.process_mode = Node.PROCESS_MODE_ALWAYS
+	approach_disc.set_process(false)
+	approach_disc.set_physics_process(false)
+	approach_disc.disable_mode = CollisionObject2D.DISABLE_MODE_KEEP_ACTIVE
+	approach_disc.logistics.air_lift = 1.0
+	await get_tree().physics_frame
+	approach_disc.order_target(test_plant, false, false)
+	for _tick in 90:
+		approach_disc._physics_process(1.0 / 15.0)
+	check(approach_disc.position.distance_to(test_plant.position) <= 24.0, "幽浮从 320px 外主动飞到电厂正上方悬停")
+	check(DiskDrain.is_draining(approach_disc, world) and world.side_power_blackout("ally"), "幽浮飞抵电厂正上方后自动启动吸电并挂出 DISKRAY")
+	check(is_instance_valid(approach_disc.get_meta(DiskDrain.FX_META, null)), "自然飞抵吸电后存在持续 DISKRAY 特效节点")
+
+	# 尤里 AI 原生 3 台 UFO 编队（Yuri Disc - H1，脚本 [0, 9] 攻击电厂 + [49, 0]）：
+	# 3 台 UFO 自动分散到电厂、采矿场、光棱塔，不同时吸同一建筑且不卡 180s 超时
+	world.allied_state.erase("blackout_ally")
+	DiskDrain.stop(approach_disc)
+	world.units.erase(approach_disc)
+	approach_disc.free()
+	var yuri_ai = world.skirmish_ai
+	yuri_ai.enemy_base = "yuri"
+	var disc1 = world.spawn_unit("DISK", "enemy", Vector2(1180, 1180))
+	var disc2 = world.spawn_unit("DISK", "enemy", Vector2(1210, 1180))
+	var disc3 = world.spawn_unit("DISK", "enemy", Vector2(1240, 1180))
+	for d in [disc1, disc2, disc3]:
+		d.process_mode = Node.PROCESS_MODE_ALWAYS
+		d.set_process(false)
+		d.set_physics_process(false)
+		d.disable_mode = CollisionObject2D.DISABLE_MODE_KEEP_ACTIVE
+		d.logistics.air_lift = 1.0
+		d.special["yr_skirmish_team"] = "yr_disk_test"
+	await get_tree().physics_frame
+	const Retail = preload("res://scripts/world/retail_skirmish.gd")
+	const Orders = preload("res://scripts/world/retail_team_orders.gd")
+	var team_job := {"team": "05FC075C-G", "trigger": "05FC075C-G", "members": [disc1, disc2, disc3], "step": 2, "age": 0.0, "active": true, "success": false}
+	for tick in 150:
+		if tick % 15 == 0:
+			Orders.advance(yuri_ai, "yr_disk_test", team_job, 1.0, Retail)
+			world.ai_dispatch.pump(world)
+		for d in [disc1, disc2, disc3]:
+			d._physics_process(1.0 / 15.0)
+	var drained_sites := {}
+	for d in [disc1, disc2, disc3]:
+		var tgt = d.special.get(DiskDrain.TARGET_KEY)
+		if is_instance_valid(tgt): drained_sites[tgt] = true
+	check(drained_sites.size() == 3, "尤里 AI 三台幽浮自动分散吸取三座不同建筑（实际=%d）" % drained_sites.size())
+	check(team_job.success and float(team_job.get("elapsed", 999.0)) == 0.0, "尤里 AI 幽浮队建立吸取后标记成功且不卡 180s 超时")
+
+	# 仅剩 1 座电厂 + 1 座车厂时，第 2 台 AI 幽浮自动换用主激光打车厂而不卡死
+	for b in [test_ref, test_def]:
+		world.buildings.erase(b)
+		b.free()
+	var fac_hp_before: float = test_fac.hp
+	for tick in 150:
+		if tick % 15 == 0:
+			Orders.advance(yuri_ai, "yr_disk_test", team_job, 1.0, Retail)
+			world.ai_dispatch.pump(world)
+		for d in [disc1, disc2, disc3]:
+			d._physics_process(1.0 / 15.0)
+	var plant_drainers := [disc1, disc2, disc3].filter(func(d): return is_same(d.special.get(DiskDrain.TARGET_KEY), test_plant))
+	check(plant_drainers.size() == 1, "仅剩一座可吸建筑时只有一台幽浮吸取，不扎堆双吸")
+	check(test_fac.hp < fac_hp_before, "其余 AI 幽浮自动切换主激光攻击车厂而非卡住")
+
+	# 非编队自由索敌（遭遇战常规波次）：2 台 AI 幽浮共同进攻双可吸建筑时自动分摊目标
+	for d in [disc1, disc2, disc3]:
+		DiskDrain.stop(d)
+		world.units.erase(d)
+		d.free()
+	var test_ref2 = world._place_building("GAREFN", "ally", Vector2(1460, 1200), true)
+	test_ref2._buildup_play = -1.0
+	var free1 = world.spawn_unit("DISK", "enemy", Vector2(1240, 1020))
+	var free2 = world.spawn_unit("DISK", "enemy", Vector2(1290, 1020))
+	for d in [free1, free2]:
+		d.process_mode = Node.PROCESS_MODE_ALWAYS
+		d.set_process(false)
+		d.set_physics_process(false)
+		d.disable_mode = CollisionObject2D.DISABLE_MODE_KEEP_ACTIVE
+		d.logistics.air_lift = 1.0
+	await get_tree().physics_frame
+	for d in [free1, free2]:
+		d.order_move(Vector2(1320, 1200), true)
+	for _tick in 150:
+		for d in [free1, free2]:
+			d._physics_process(1.0 / 15.0)
+	var free_targets := {}
+	for d in [free1, free2]:
+		var tgt = d.special.get(DiskDrain.TARGET_KEY)
+		if is_instance_valid(tgt): free_targets[tgt] = true
+	check(free_targets.size() == 2, "自由进攻波两台 AI 幽浮自动分散吸取两座不同建筑（实际=%d）" % free_targets.size())
+
 	Ra2Sfx.stop_all()
 	Music.stop()
 	Music.player.stream = null

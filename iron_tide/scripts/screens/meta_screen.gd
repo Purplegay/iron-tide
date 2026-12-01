@@ -2,8 +2,87 @@ extends Control
 class_name MetaScreen
 const NewContent=preload("res://scripts/ui/progression_new.gd")
 const Upgrade=preload("res://scripts/ui/progression_upgrade.gd")
-## 驻防（老家）：挂机收菜、后勤升级、档位解锁，以及「单位改造」（逐单位强化 + 技能装配）。
+## 驻防（老家）：方案 B 单行合一顶栏 + 竖向挂机/档位中控柱 + 3×3 无进度条后勤矩阵 + 去 Bar 化单位改造。
 ## 所有改动永久生效。
+
+## 纯矢量圆形弧形蓄能表盘（替代传统横条 ProgressBar）
+class IdleRingGauge extends Control:
+	var ratio: float = 0.0:
+		set(v):
+			var clamped := clampf(v, 0.0, 1.0)
+			if not is_equal_approx(ratio, clamped):
+				ratio = clamped
+				queue_redraw()
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(96, 96)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var center := size * 0.5
+		var radius := minf(size.x, size.y) * 0.5 - 7.0
+		if radius <= 4.0:
+			return
+		var track_col := Color(0.14, 0.22, 0.32, 0.85)
+		var fill_col := Color(0.28, 0.36, 0.48, 0.75)
+		if ratio >= 0.90:
+			fill_col = Color(0.98, 0.76, 0.22, 1.0)
+		elif ratio > 0.001:
+			fill_col = Color(0.29, 0.87, 0.50, 1.0)
+		draw_arc(center, radius, 0.0, TAU, 64, track_col, 6.5, true)
+		if ratio > 0.001:
+			var start_ang := -PI * 0.5
+			var end_ang := start_ang + TAU * ratio
+			draw_arc(center, radius, start_ang, end_ang, max(12, int(64 * ratio)), fill_col, 6.5, true)
+			var tip := center + Vector2(cos(end_ang), sin(end_ang)) * radius
+			draw_circle(tip, 3.6, fill_col.lightened(0.25))
+		var font := ThemeDB.fallback_font
+		if font == null:
+			return
+		var pct_text := "%d%%" % roundi(ratio * 100.0)
+		var pct_col := fill_col.lightened(0.18) if ratio > 0.001 else Color(0.58, 0.66, 0.76)
+		var pct_size := font.get_string_size(pct_text, HORIZONTAL_ALIGNMENT_CENTER, -1, 18)
+		draw_string(font, Vector2(center.x - pct_size.x * 0.5, center.y + 4.0), pct_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, pct_col)
+		var sub_text := "蓄能度"
+		var sub_size := font.get_string_size(sub_text, HORIZONTAL_ALIGNMENT_CENTER, -1, 10)
+		draw_string(font, Vector2(center.x - sub_size.x * 0.5, center.y + 20.0), sub_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.55, 0.66, 0.78))
+
+
+## 纯矢量自适应宽度分段细刻度（3px 纤细微刻度，随卡片宽度均匀铺展，不缩成一小块）
+class LevelStepDots extends Control:
+	var level: int = 0
+	var max_level: int = 1
+	var segments: int = 5
+
+	func _init(cur_lvl: int = 0, max_lvl: int = 1, segs: int = 5) -> void:
+		level = cur_lvl
+		max_level = maxi(1, max_lvl)
+		segments = maxi(1, segs)
+		custom_minimum_size = Vector2(96, 6)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if size.x <= 4.0:
+			return
+		var ratio := clampf(float(level) / float(max_level), 0.0, 1.0)
+		var lit := roundi(ratio * float(segments))
+		if level > 0 and lit == 0:
+			lit = 1
+		var maxed := level >= max_level
+		var lit_col := Color(0.98, 0.78, 0.28, 0.96) if maxed else Color(0.24, 0.76, 0.98, 0.96)
+		var dim_col := Color(0.12, 0.19, 0.28, 0.92)
+		var gap := 4.0
+		var seg_w := maxf(6.0, (size.x - gap * float(segments - 1)) / float(segments))
+		var bar_h := 3.0
+		var y := (size.y - bar_h) * 0.5
+		for i in segments:
+			var x := float(i) * (seg_w + gap)
+			var w := minf(seg_w, maxf(0.0, size.x - x))
+			if w <= 0.5:
+				break
+			draw_rect(Rect2(Vector2(x, y), Vector2(w, bar_h)), lit_col if i < lit else dim_col, true)
 
 @onready var kit = UiKit
 const TICK := 1.0
@@ -22,9 +101,14 @@ var pending_cores_label: Label
 var rate_label: Label
 var pending_label: Label
 var cap_bar: ProgressBar
+var idle_gauge: IdleRingGauge
+var idle_cap_tag: Label
 var bonus_label: Label
+var bonus_badges: Dictionary = {}
 var tier_list: VBoxContainer
-var upgrade_list: VBoxContainer
+var upgrade_list: GridContainer
+var _upgrade_scroll: ScrollContainer
+var _nav_tab_buttons: Dictionary = {}
 
 # 页签
 var tab_logi_btn: Button
@@ -42,10 +126,11 @@ var technology_tree
 var pool_tab: Button
 var pool_scroll: ScrollContainer
 var pool_body: VBoxContainer
+var pool_view = preload("res://scripts/ui/skill_pool_view.gd").new()
 const CostIcon=preload("res://scripts/ui/resource_cost_icon.gd")
 const ProgressIcon = preload("res://scripts/ui/progression_icon.gd")
 var selected_card := ""
-var training_group := "通用"
+var training_group := "全部"
 var pool_result := ""
 var pool_date := ""
 var refit_roster: Array = []
@@ -58,6 +143,7 @@ var shop_body:VBoxContainer
 var exclusive_cards_by_unit:Dictionary={}
 var exclusive_filter:=CheckBox.new()
 var unit_filter_opt: OptionButton
+var yuri_lock_hint: PanelContainer
 var unit_list: VBoxContainer
 var unit_detail: VBoxContainer
 var auto_skill_selected: Button
@@ -100,80 +186,180 @@ func _ready() -> void:
 		Events.emit_message("已领取 军需券 %d · 核心 %d" % [int(r.credits), int(r.cores)], kit.COL_OK))
 	_refresh()
 
+func _style_nav_tab(btn: Button, active: bool) -> void:
+	btn.add_theme_font_size_override("font_size", 13)
+	btn.add_theme_constant_override("icon_max_width", 14)
+	btn.custom_minimum_size = Vector2(0, 32)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+	normal.set_corner_radius_all(5)
+	normal.content_margin_left = 7
+	normal.content_margin_right = 7
+	normal.content_margin_top = 4
+	normal.content_margin_bottom = 4
+	var hover := normal.duplicate()
+	hover.bg_color = Color(0.12, 0.24, 0.36, 0.55)
+	var pressed := normal.duplicate()
+	pressed.bg_color = Color(0.10, 0.28, 0.44, 0.85)
+	var active_box := normal.duplicate()
+	active_box.bg_color = Color(0.09, 0.24, 0.38, 0.88)
+	active_box.border_width_bottom = 2
+	active_box.border_color = Color(0.28, 0.78, 1.0, 1.0)
+	btn.add_theme_stylebox_override("normal", active_box if active else normal)
+	btn.add_theme_stylebox_override("hover", active_box if active else hover)
+	btn.add_theme_stylebox_override("pressed", active_box if active else pressed)
+	btn.add_theme_stylebox_override("focus", active_box if active else hover)
+	btn.add_theme_stylebox_override("disabled", active_box if active else normal)
+	btn.add_theme_color_override("font_color", Color(0.74, 0.82, 0.90))
+	btn.add_theme_color_override("font_hover_color", Color(0.94, 0.98, 1.0))
+	btn.add_theme_color_override("font_pressed_color", Color(0.94, 0.98, 1.0))
+	btn.add_theme_color_override("font_disabled_color", Color(0.86, 0.96, 1.0) if active else Color(0.45, 0.52, 0.60))
+
+func _make_vsep() -> Control:
+	var sep := ColorRect.new()
+	sep.color = Color(0.24, 0.36, 0.48, 0.55)
+	sep.custom_minimum_size = Vector2(1, 14)
+	sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return sep
+
 func _build() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color(0.04, 0.05, 0.068)
+	bg.color = Color(0.032, 0.048, 0.072)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
 	var vb := VBoxContainer.new()
 	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vb.add_theme_constant_override("separation", 8)
-	vb.offset_left = 20
-	vb.offset_right = -20
-	vb.offset_top = 14
-	vb.offset_bottom = -14
+	vb.add_theme_constant_override("separation", 10)
+	vb.offset_left = 14
+	vb.offset_right = -14
+	vb.offset_top = 10
+	vb.offset_bottom = -12
 	add_child(vb)
 
-	# 顶栏
+	# 唯一的单行合一顶栏（方案 B：返回 + 9 页签 + 合并三货币胶囊）
+	var top_bar := PanelContainer.new()
+	top_bar.name = "TopUnifiedBar"
+	var top_style := StyleBoxFlat.new()
+	top_style.bg_color = Color(0.055, 0.09, 0.14, 0.96)
+	top_style.border_width_left = 1
+	top_style.border_width_top = 1
+	top_style.border_width_right = 1
+	top_style.border_width_bottom = 1
+	top_style.border_color = Color(0.20, 0.42, 0.62, 0.55)
+	top_style.set_corner_radius_all(8)
+	top_style.content_margin_left = 10
+	top_style.content_margin_right = 10
+	top_style.content_margin_top = 6
+	top_style.content_margin_bottom = 6
+	top_bar.add_theme_stylebox_override("panel", top_style)
+	vb.add_child(top_bar)
+
 	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 14)
-	vb.add_child(top)
-	top.add_child(kit.make_label("驻 防 基 地", 26, kit.COL_ACCENT_2))
-	credits_label = CostIcon.balance_label(top,"credits","",16,kit.COL_GOLD)
-	cores_label = CostIcon.balance_label(top,"cores","",16,kit.COL_ACCENT)
-	diamonds_label = CostIcon.balance_label(top,"diamonds","",16,kit.COL_ACCENT)
+	top.add_theme_constant_override("separation", 8)
+	top_bar.add_child(top)
+
+	var back := kit.make_button("← 主菜单", 13)
+	back.name = "BackToMainMenu"
+	back.tooltip_text = "返回主菜单"
+	back.custom_minimum_size = Vector2(78, 32)
+	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/main.tscn"))
+	top.add_child(back)
+	top.add_child(_make_vsep())
+
+	var tabs := HBoxContainer.new()
+	tabs.name = "BaseNavTabs"
+	tabs.add_theme_constant_override("separation", 2)
+	top.add_child(tabs)
+
+	tab_logi_btn = kit.make_button("后勤 / 档位", 13)
+	tab_logi_btn.pressed.connect(func(): _set_page("logistics"))
+	tabs.add_child(tab_logi_btn)
+
+	tab_units_btn = kit.make_button("单位养成", 13)
+	tab_units_btn.icon = ProgressIcon.texture("unit_training")
+	tab_units_btn.pressed.connect(func(): _set_page("units"))
+	tabs.add_child(tab_units_btn)
+
+	hero_tab = kit.make_button("英雄养成", 13)
+	hero_tab.pressed.connect(func(): _set_page("heroes"))
+	tabs.add_child(hero_tab)
+
+	var school := kit.make_button("百合子" if preload("res://scripts/units/yuriko_school.gd").met() else "？？？", 13)
+	school.name = "YurikoBaseTab"
+	preload("res://scripts/units/yuriko_unread.gd").mark_entry(school)
+	school.disabled = not preload("res://scripts/units/yuriko_school.gd").met()
+	school.icon = ProgressIcon.texture("lock" if school.disabled else "heart")
+	school.pressed.connect(func():
+		get_tree().set_meta("yuriko_from_base", true)
+		get_tree().change_scene_to_file("res://scenes/yuriko_school.tscn"))
+	tabs.add_child(school)
+
+	expedition_tab = kit.make_button("远征养成", 13)
+	expedition_tab.icon = ProgressIcon.texture("expedition_map")
+	expedition_tab.pressed.connect(_set_page.bind("expedition"))
+	tabs.add_child(expedition_tab)
+
+	pool_tab = kit.make_button("技能抽卡", 13)
+	pool_tab.icon = ProgressIcon.texture("draw_cards")
+	pool_tab.pressed.connect(func(): _set_page("pool"))
+	tabs.add_child(pool_tab)
+
+	tab_technology_btn = kit.make_button("科技树", 13)
+	tab_technology_btn.pressed.connect(func(): _set_page("technology"))
+	tabs.add_child(tab_technology_btn)
+
+	tasks_tab = kit.make_button("每日任务", 13)
+	tasks_tab.pressed.connect(func(): _set_page("tasks"))
+	tabs.add_child(tasks_tab)
+
+	shop_tab = kit.make_button("商店", 13)
+	shop_tab.pressed.connect(func(): _set_page("shop"))
+	tabs.add_child(shop_tab)
+
+	_nav_tab_buttons = {
+		"logistics": tab_logi_btn,
+		"units": tab_units_btn,
+		"heroes": hero_tab,
+		"expedition": expedition_tab,
+		"pool": pool_tab,
+		"technology": tab_technology_btn,
+		"tasks": tasks_tab,
+		"shop": shop_tab,
+	}
+	for tab_btn in _nav_tab_buttons.values():
+		_style_nav_tab(tab_btn, false)
+	_style_nav_tab(school, false)
 
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(sp)
-	var back := kit.make_button("返回主菜单")
-	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/main.tscn"))
-	top.add_child(back)
 
-	var tabs := HFlowContainer.new()
-	vb.add_child(tabs)
-	tab_logi_btn = kit.make_button("后勤 / 档位")
-	tab_logi_btn.custom_minimum_size = Vector2(130, 34)
-	tab_logi_btn.pressed.connect(func(): _set_page("logistics"))
-	tabs.add_child(tab_logi_btn)
-	tab_units_btn = kit.make_button("单位养成")
-	tab_units_btn.icon = ProgressIcon.texture("unit_training")
-	tab_units_btn.custom_minimum_size = Vector2(130, 34)
-	tab_units_btn.pressed.connect(func(): _set_page("units"))
-	tabs.add_child(tab_units_btn)
-	hero_tab = kit.make_button("英雄养成")
-	hero_tab.pressed.connect(func(): _set_page("heroes"))
-	tabs.add_child(hero_tab)
-	var school:=kit.make_button("百合子" if preload("res://scripts/units/yuriko_school.gd").met() else "？？？")
-	school.name="YurikoBaseTab"
-	preload("res://scripts/units/yuriko_unread.gd").mark_entry(school)
-	school.disabled=not preload("res://scripts/units/yuriko_school.gd").met()
-	school.icon=ProgressIcon.texture("lock" if school.disabled else "heart")
-	school.pressed.connect(func():
-		get_tree().set_meta("yuriko_from_base",true)
-		get_tree().change_scene_to_file("res://scenes/yuriko_school.tscn"))
-	tabs.add_child(school)
-	expedition_tab = kit.make_button("远征养成")
-	expedition_tab.icon = ProgressIcon.texture("expedition_map")
-	expedition_tab.pressed.connect(_set_page.bind("expedition"))
-	tabs.add_child(expedition_tab)
-	pool_tab = kit.make_button("技能抽卡")
-	pool_tab.icon = ProgressIcon.texture("draw_cards")
-	pool_tab.pressed.connect(func(): _set_page("pool"))
-	tabs.add_child(pool_tab)
-	tab_technology_btn = kit.make_button("科技树")
-	tab_technology_btn.custom_minimum_size = Vector2(100, 34)
-	tab_technology_btn.pressed.connect(func(): _set_page("technology"))
-	tabs.add_child(tab_technology_btn)
-	tasks_tab = kit.make_button("每日任务")
-	tasks_tab.pressed.connect(func(): _set_page("tasks"))
-	tabs.add_child(tasks_tab)
-	shop_tab = kit.make_button("商店")
-	shop_tab.pressed.connect(func(): _set_page("shop"))
-	tabs.add_child(shop_tab)
+	var wallet := PanelContainer.new()
+	wallet.name = "WalletCapsule"
+	var wallet_style := StyleBoxFlat.new()
+	wallet_style.bg_color = Color(0.032, 0.056, 0.092, 0.94)
+	wallet_style.border_width_left = 1
+	wallet_style.border_width_top = 1
+	wallet_style.border_width_right = 1
+	wallet_style.border_width_bottom = 1
+	wallet_style.border_color = Color(0.22, 0.48, 0.72, 0.45)
+	wallet_style.set_corner_radius_all(15)
+	wallet_style.content_margin_left = 10
+	wallet_style.content_margin_right = 10
+	wallet_style.content_margin_top = 4
+	wallet_style.content_margin_bottom = 4
+	wallet.add_theme_stylebox_override("panel", wallet_style)
+	top.add_child(wallet)
 
-	vb.add_child(kit.divider())
+	var wallet_hb := HBoxContainer.new()
+	wallet_hb.add_theme_constant_override("separation", 8)
+	wallet.add_child(wallet_hb)
+	credits_label = CostIcon.balance_label(wallet_hb, "credits", "", 13, kit.COL_GOLD)
+	wallet_hb.add_child(_make_vsep())
+	cores_label = CostIcon.balance_label(wallet_hb, "cores", "", 13, kit.COL_ACCENT)
+	wallet_hb.add_child(_make_vsep())
+	diamonds_label = CostIcon.balance_label(wallet_hb, "diamonds", "", 13, Color(0.55, 0.92, 1.0))
 
 	logistics_body = VBoxContainer.new()
 	logistics_body.add_theme_constant_override("separation", 8)
@@ -197,21 +383,29 @@ func _build() -> void:
 	technology_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	technology_body.visible = false
 	vb.add_child(technology_body)
-	expedition_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	expedition_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	expedition_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	expedition_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vb.add_child(expedition_scroll)
+	expedition_tree.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	expedition_tree.add_theme_constant_override("separation", 10)
 	expedition_scroll.add_child(expedition_tree)
 	shop_body=VBoxContainer.new()
+	shop_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shop_body.add_theme_constant_override("separation",12)
 	vb.add_child(shop_body)
-	pool_scroll = kit.make_scroll()
-	pool_scroll.name = "SkillPoolScroll"
-	pool_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	pool_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	vb.add_child(pool_scroll)
-	pool_body = VBoxContainer.new()
-	pool_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pool_body.add_theme_constant_override("separation", 10)
-	pool_scroll.add_child(pool_body)
+	pool_view.name = "SkillPoolView"
+	pool_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pool_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pool_view.demo_requested.connect(_open_card_demo)
+	pool_view.draw_requested.connect(_roll_cards)
+	pool_view.state_changed.connect(func():
+		selected_card = pool_view.selected_card
+		training_group = pool_view.active_group
+		pool_scroll = pool_view.hero_list_scroll if training_group == "英雄" else pool_view.catalog_scroll)
+	vb.add_child(pool_view)
+	pool_body = pool_view
+	pool_scroll = pool_view.catalog_scroll
 	technology_tree = preload("res://scripts/ui/technology_tree.gd").new()
 	technology_body.add_child(technology_tree)
 
@@ -233,8 +427,7 @@ func _set_page(p: String) -> void:
 	hero_tab.disabled = heroes.visible
 	if heroes.visible: heroes.open_page()
 	technology_body.visible = p == "technology"
-	pool_scroll.visible = p == "pool"
-	pool_body.visible = p == "pool"
+	pool_view.visible = p == "pool"
 	pool_tab.disabled = p == "pool"
 	if p == "pool": _refresh_pool()
 	tasks.visible = p == "tasks"
@@ -246,172 +439,262 @@ func _set_page(p: String) -> void:
 	tab_logi_btn.disabled = p == "logistics"
 	tab_units_btn.disabled = p == "units"
 	tab_technology_btn.disabled = p == "technology"
+	for key in _nav_tab_buttons:
+		_style_nav_tab(_nav_tab_buttons[key], key == p)
 	if p == "units":
+		_sync_unit_factions()
 		_rebuild_unit_list()
 		_rebuild_unit_detail()
 
+func _sync_upgrade_columns() -> void:
+	if not is_instance_valid(upgrade_list) or not is_instance_valid(_upgrade_scroll):
+		return
+	var w := _upgrade_scroll.size.x
+	var cols := 3 if w >= 780.0 or w <= 1.0 else (2 if w >= 480.0 else 1)
+	if upgrade_list.columns != cols:
+		upgrade_list.columns = cols
+
 func _build_logistics_page() -> void:
-	# 挂机收益区
-	var idle_panel := kit.make_panel(Color(0.1, 0.13, 0.17), Color(0.35, 0.6, 0.85))
-	logistics_body.add_child(idle_panel)
-	var idle_hb := HBoxContainer.new()
-	idle_hb.add_theme_constant_override("separation", 16)
-	idle_panel.add_child(idle_hb)
-
-	var idle_left := VBoxContainer.new()
-	idle_left.add_theme_constant_override("separation", 3)
-	idle_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	idle_hb.add_child(idle_left)
-	idle_left.add_child(kit.make_label("挂机补给（收菜）", 16, kit.COL_ACCENT_2))
-	rate_label = kit.make_label("", 13, kit.COL_TEXT)
-	idle_left.add_child(rate_label)
-	var pending_row:=HFlowContainer.new()
-	idle_left.add_child(pending_row)
-	pending_row.add_child(kit.make_label("待领取",16,kit.COL_OK))
-	pending_label=CostIcon.balance_label(pending_row,"credits","",16,kit.COL_OK)
-	pending_cores_label=CostIcon.balance_label(pending_row,"cores","",16,kit.COL_OK)
-	cap_bar = ProgressBar.new()
-	cap_bar.custom_minimum_size = Vector2(360, 14)
-	cap_bar.show_percentage = false
-	cap_bar.max_value = 100.0
-	cap_bar.add_theme_stylebox_override("background", kit.panel_style(Color(0.06, 0.08, 0.1), Color(0.25, 0.35, 0.45), 3, 1, 0))
-	cap_bar.add_theme_stylebox_override("fill", kit.panel_style(Color(0.4, 0.85, 0.55), Color(0.5, 1.0, 0.7), 3, 1, 0))
-	idle_left.add_child(cap_bar)
-
-	var idle_right := VBoxContainer.new()
-	idle_right.add_theme_constant_override("separation", 6)
-	idle_right.custom_minimum_size = Vector2(200, 0)
-	idle_hb.add_child(idle_right)
-	var claim := kit.make_button("领 取 补 给", 17)
-	claim.custom_minimum_size = Vector2(200, 48)
-	claim.pressed.connect(func():
-		MetaProgress.claim_idle()
-		_refresh())
-	idle_right.add_child(claim)
-	var refresh_btn := kit.make_button("刷新")
-	refresh_btn.pressed.connect(func():
-		MetaProgress.accrue_idle()
-		MetaProgress.save()
-		_refresh())
-	idle_right.add_child(refresh_btn)
-
-	# 主体两栏
+	# 主体左右两栏（彻底取消顶部挂机通栏与 10 条 ProgressBar）
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 14)
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	logistics_body.add_child(cols)
 
-	# 左：档位 + 加成
+	# 左柱：竖向「挂机仓储弧形表盘 + 基地档位」中控柱
 	var left_col := VBoxContainer.new()
-	left_col.add_theme_constant_override("separation", 6)
-	left_col.custom_minimum_size = Vector2(400, 0)
+	left_col.add_theme_constant_override("separation", 10)
+	left_col.custom_minimum_size = Vector2(342, 0)
 	cols.add_child(left_col)
-	left_col.add_child(kit.make_label("档位（决定挂机收益与全局加成）", 15, kit.COL_ACCENT))
+
+	var idle_panel := PanelContainer.new()
+	idle_panel.name = "IdleControlPanel"
+	idle_panel.add_theme_stylebox_override("panel", kit.panel_style(Color(0.062, 0.105, 0.16, 0.96), Color(0.24, 0.56, 0.84, 0.65), 10, 1, 12))
+	left_col.add_child(idle_panel)
+
+	var idle_vb := VBoxContainer.new()
+	idle_vb.add_theme_constant_override("separation", 6)
+	idle_panel.add_child(idle_vb)
+
+	var idle_head := HBoxContainer.new()
+	idle_vb.add_child(idle_head)
+	var idle_title := kit.make_label("挂机补给仓储", 14, kit.COL_ACCENT_2)
+	idle_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	idle_head.add_child(idle_title)
+	idle_cap_tag = kit.make_label("", 12, kit.COL_DIM)
+	idle_head.add_child(idle_cap_tag)
+
+	var gauge_center := CenterContainer.new()
+	idle_vb.add_child(gauge_center)
+	idle_gauge = IdleRingGauge.new()
+	idle_gauge.name = "IdleRingGauge"
+	gauge_center.add_child(idle_gauge)
+
+	var pending_center := CenterContainer.new()
+	idle_vb.add_child(pending_center)
+	var pending_row := HBoxContainer.new()
+	pending_row.add_theme_constant_override("separation", 12)
+	pending_center.add_child(pending_row)
+	pending_label = CostIcon.balance_label(pending_row, "credits", "", 14, kit.COL_OK)
+	pending_cores_label = CostIcon.balance_label(pending_row, "cores", "", 14, kit.COL_ACCENT_2)
+
+	rate_label = kit.make_label("", 12, kit.COL_DIM)
+	rate_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rate_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	idle_vb.add_child(rate_label)
+
+	# 隐藏数据镜像（视觉零 ProgressBar，保持外部测试 cap_bar.value 兼容）
+	cap_bar = ProgressBar.new()
+	cap_bar.show_percentage = false
+	cap_bar.max_value = 100.0
+	cap_bar.visible = false
+	idle_vb.add_child(cap_bar)
+
+	var claim := kit.make_button("一键领取补给（免费）", 15)
+	claim.name = "ClaimIdleButton"
+	claim.custom_minimum_size = Vector2(0, 38)
+	var claim_style := kit.panel_style(Color(0.09, 0.38, 0.22, 0.96), Color(0.32, 0.86, 0.52, 0.82), 7, 1, 8)
+	var claim_hover := kit.panel_style(Color(0.12, 0.48, 0.28, 0.98), Color(0.45, 0.96, 0.64, 0.95), 7, 1, 8)
+	claim.add_theme_stylebox_override("normal", claim_style)
+	claim.add_theme_stylebox_override("hover", claim_hover)
+	claim.add_theme_stylebox_override("pressed", claim_hover)
+	claim.add_theme_color_override("font_color", Color(0.88, 1.0, 0.92))
+	claim.pressed.connect(func():
+		MetaProgress.claim_idle()
+		_refresh())
+	idle_vb.add_child(claim)
+
+	# 左柱下半：基地档位晋升区
+	var tier_head := HBoxContainer.new()
+	left_col.add_child(tier_head)
+	tier_head.add_child(kit.make_label("基地档位", 14, kit.COL_ACCENT))
+	var tier_sub := kit.make_label(" · 收益与基础加成", 12, kit.COL_DIM)
+	tier_head.add_child(tier_sub)
+
 	var lsc := kit.make_scroll()
 	lsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lsc.custom_minimum_size = Vector2(390, 0)
+	lsc.custom_minimum_size = Vector2(336, 0)
 	left_col.add_child(lsc)
 	tier_list = VBoxContainer.new()
-	tier_list.add_theme_constant_override("separation", 6)
+	tier_list.add_theme_constant_override("separation", 8)
 	tier_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lsc.add_child(tier_list)
 
-	# 右：升级
+	# 右栏：全局加成微胶囊行 + 9 项无进度条后勤升级矩阵
 	var right_col := VBoxContainer.new()
-	right_col.add_theme_constant_override("separation", 6)
+	right_col.add_theme_constant_override("separation", 8)
 	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(right_col)
-	right_col.add_child(kit.make_label("后勤升级（永久生效，作用于所有战斗）", 15, kit.COL_ACCENT))
-	bonus_label = kit.make_label("", 13, kit.COL_OK)
+
+	var right_head := HBoxContainer.new()
+	right_head.add_theme_constant_override("separation", 8)
+	right_col.add_child(right_head)
+	var upg_title := kit.make_label("后勤升级（9 项永久生效）", 14, kit.COL_ACCENT)
+	upg_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_head.add_child(upg_title)
+
+	var badge_row := HBoxContainer.new()
+	badge_row.name = "GlobalBonusBadges"
+	badge_row.add_theme_constant_override("separation", 6)
+	badge_row.size_flags_horizontal = Control.SIZE_SHRINK_END
+	right_head.add_child(badge_row)
+	bonus_badges.clear()
+	for spec in [
+		["attack_bonus", "攻", kit.COL_GOLD],
+		["defense_bonus", "减", kit.COL_ACCENT_2],
+		["hp_bonus", "血", kit.COL_OK],
+		["speed_bonus", "速", Color(0.55, 0.90, 1.0)],
+		["build_bonus", "建", Color(0.72, 0.78, 1.0)],
+		["income_bonus", "收", Color(1.0, 0.88, 0.42)],
+	]:
+		var pill := PanelContainer.new()
+		pill.add_theme_stylebox_override("panel", kit.panel_style(Color(0.06, 0.095, 0.145, 0.92), Color(0.22, 0.34, 0.46, 0.6), 5, 1, 5))
+		var lbl := kit.make_label("%s ×1.00" % spec[1], 12, spec[2])
+		pill.add_child(lbl)
+		badge_row.add_child(pill)
+		bonus_badges[spec[0]] = lbl
+
+	# 保留 bonus_label 数据引用（不额外占整行 Bar）
+	bonus_label = kit.make_label("", 12, kit.COL_OK)
+	bonus_label.visible = false
 	right_col.add_child(bonus_label)
-	var rsc := kit.make_scroll()
-	rsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_col.add_child(rsc)
-	upgrade_list = VBoxContainer.new()
-	upgrade_list.add_theme_constant_override("separation", 6)
+
+	_upgrade_scroll = kit.make_scroll()
+	_upgrade_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_upgrade_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_upgrade_scroll.resized.connect(_sync_upgrade_columns)
+	right_col.add_child(_upgrade_scroll)
+
+	upgrade_list = GridContainer.new()
+	upgrade_list.name = "LogisticsUpgradeGrid"
+	upgrade_list.columns = 3
+	upgrade_list.add_theme_constant_override("h_separation", 10)
+	upgrade_list.add_theme_constant_override("v_separation", 10)
 	upgrade_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rsc.add_child(upgrade_list)
+	_upgrade_scroll.add_child(upgrade_list)
 
 # ------------------------------------------------------------------ 单位改造页
 
 func _build_units_page() -> void:
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 10)
-	units_body.add_child(head)
-	var t := kit.make_label("逐单位改造：定制火力 / 定制装甲 / 专属天赋，永久生效；Q 固有主动、W 装配主动、1 个装配被动、E 特殊操作。", 14, kit.COL_ACCENT_2)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(t)
-
-	var names: Array = ["全部阵营"]
-	refit_roster = AutoSkills.roster()
-	_faction_ids = [""]
-	for f in GameData.factions:
-		if f.id not in ["allied", "soviet"]: continue
-		_faction_ids.append(str(f.get("id", "")))
-		names.append(str(f.get("name", f.get("id", ""))))
-	if not _faction_ids.has(_unit_filter):_unit_filter=""
-	unit_filter_opt = kit.make_option(names, _faction_ids.find(_unit_filter), 14)
-	unit_filter_opt.custom_minimum_size = Vector2(150, 32)
-	unit_filter_opt.item_selected.connect(func(i):
-		_unit_filter = str(_faction_ids[i]) if i < _faction_ids.size() else ""
-		_unit_sel = ""
-		_rebuild_unit_list()
-		_rebuild_unit_detail())
-	head.add_child(unit_filter_opt)
 	for card in MetaProgress.skill_draw_candidates():
-		for uid in card.get("allowed_units",[]):
-			exclusive_cards_by_unit.get_or_add(uid,[]).append(card)
-	exclusive_filter.text="仅看有专属卡／天赋的单位"
-	head.add_child(exclusive_filter)
-	exclusive_filter.toggled.connect(func(_on:bool):
-		_rebuild_unit_list()
-		_rebuild_unit_detail())
-	var auto_row := HBoxContainer.new()
-	auto_row.add_theme_constant_override("separation",10)
-	units_body.add_child(auto_row)
-	auto_skill_selected = kit.make_button("为当前兵种装配技能",14)
-	auto_skill_selected.name = "AutoEquipSelected"
-	auto_skill_selected.pressed.connect(_auto_configure_skills.bind(false))
-	auto_row.add_child(auto_skill_selected)
-	auto_skill_all = kit.make_button("为全部单位装配技能",14)
-	auto_skill_all.name = "AutoEquipAll"
-	auto_skill_all.pressed.connect(_auto_configure_skills.bind(true))
-	auto_skill_all.tooltip_text = "为所有可改造单位装配技能，包括防御建筑和当前筛选隐藏的单位。英雄保留原有装配。"
-	auto_row.add_child(auto_skill_all)
-	auto_skill_result = kit.make_label("",13,kit.COL_OK)
-	auto_skill_result.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	auto_skill_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	auto_row.add_child(auto_skill_result)
-	var auto_hint := kit.make_label("自动装配会从已解锁的技能中挑选 W 技能和被动技能。先选专属，再看品质和等级。条件相同时保留现有技能。装配免费，从下一场扩展对局生效。",12,kit.COL_DIM)
-	auto_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	units_body.add_child(auto_hint)
+		for uid in card.get("allowed_units", []):
+			exclusive_cards_by_unit.get_or_add(uid, []).append(card)
 
+	# 顶部零额外横栏：所有筛选、尤里锁态与一键配技自然收拢进左栏工具舱
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 14)
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	units_body.add_child(cols)
 
-	# 左：单位列表
+	# 左：紧凑筛选与配技头 + 单位列表
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 6)
-	left.custom_minimum_size = Vector2(320, 0)
+	left.custom_minimum_size = Vector2(336, 0)
 	cols.add_child(left)
-	left.add_child(kit.make_label("单位列表", 15, kit.COL_ACCENT))
+
+	var tool_panel := PanelContainer.new()
+	tool_panel.name = "UnitToolsPanel"
+	tool_panel.add_theme_stylebox_override("panel", kit.panel_style(Color(0.06, 0.095, 0.145, 0.95), Color(0.20, 0.36, 0.52, 0.55), 8, 1, 8))
+	left.add_child(tool_panel)
+	var tool_vb := VBoxContainer.new()
+	tool_vb.add_theme_constant_override("separation", 6)
+	tool_panel.add_child(tool_vb)
+
+	var filter_row := HBoxContainer.new()
+	filter_row.add_theme_constant_override("separation", 6)
+	tool_vb.add_child(filter_row)
+	unit_filter_opt = kit.make_option(["全部阵营"], 0, 13)
+	unit_filter_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	unit_filter_opt.custom_minimum_size = Vector2(130, 30)
+	unit_filter_opt.item_selected.connect(func(i):
+		_unit_filter = str(_faction_ids[i]) if i < _faction_ids.size() else ""
+		_unit_sel = ""
+		_rebuild_unit_list()
+		_rebuild_unit_detail())
+	filter_row.add_child(unit_filter_opt)
+
+	exclusive_filter.text = "仅专属"
+	exclusive_filter.add_theme_font_size_override("font_size", 12)
+	exclusive_filter.tooltip_text = "仅看有专属卡／天赋的单位"
+	exclusive_filter.toggled.connect(func(_on: bool):
+		_rebuild_unit_list()
+		_rebuild_unit_detail())
+	filter_row.add_child(exclusive_filter)
+
+	yuri_lock_hint = kit.make_panel(Color(0.11, 0.08, 0.16), Color(0.66, 0.40, 0.80))
+	yuri_lock_hint.name = "YuriRefitLockHint"
+	var yuri_hint_row := HBoxContainer.new()
+	yuri_hint_row.add_theme_constant_override("separation", 6)
+	yuri_lock_hint.add_child(yuri_hint_row)
+	var lock_icon := TextureRect.new()
+	lock_icon.texture = ProgressIcon.texture("lock")
+	lock_icon.custom_minimum_size = Vector2(15, 15)
+	lock_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lock_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	yuri_hint_row.add_child(lock_icon)
+	var lock_text := kit.make_label("尤里未解锁：在「铁潮远征」遭遇尤里或接触联络员后开放", 11, Color(0.84, 0.68, 0.96))
+	lock_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lock_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	yuri_hint_row.add_child(lock_text)
+	tool_vb.add_child(yuri_lock_hint)
+	_sync_unit_factions()
+
+	var auto_row := HBoxContainer.new()
+	auto_row.add_theme_constant_override("separation", 6)
+	tool_vb.add_child(auto_row)
+	auto_skill_selected = kit.make_button("当前一键配技", 12)
+	auto_skill_selected.name = "AutoEquipSelected"
+	auto_skill_selected.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	auto_skill_selected.custom_minimum_size = Vector2(0, 30)
+	auto_skill_selected.pressed.connect(_auto_configure_skills.bind(false))
+	auto_row.add_child(auto_skill_selected)
+	auto_skill_all = kit.make_button("全部一键配技", 12)
+	auto_skill_all.name = "AutoEquipAll"
+	auto_skill_all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	auto_skill_all.custom_minimum_size = Vector2(0, 30)
+	auto_skill_all.pressed.connect(_auto_configure_skills.bind(true))
+	auto_skill_all.tooltip_text = "为所有可改造单位（含防御建筑与当前筛选隐藏单位）从已解锁技能中优先挑选专属、高品质、高等级的 W 主动与被动技能；条件相同时保留现有技能，英雄保留原装配，下一场扩展对局生效。"
+	auto_row.add_child(auto_skill_all)
+
+	auto_skill_result = kit.make_label("", 12, kit.COL_OK)
+	auto_skill_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	auto_skill_result.visible = false
+	tool_vb.add_child(auto_skill_result)
+
 	var lsc := kit.make_scroll()
 	lsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lsc.custom_minimum_size = Vector2(310, 0)
+	lsc.custom_minimum_size = Vector2(330, 0)
 	left.add_child(lsc)
 	unit_list = VBoxContainer.new()
 	unit_list.add_theme_constant_override("separation", 4)
 	unit_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lsc.add_child(unit_list)
 
-	# 右：详情
+	# 右：顶部零遮挡改造详情主区
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 6)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(right)
-	right.add_child(kit.make_label("改造详情", 15, kit.COL_ACCENT))
 	var rsc := kit.make_scroll()
 	rsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(rsc)
@@ -611,6 +894,28 @@ func _add_effect_switch(parent:Control,kind:String,id:String,unit_id:String) -> 
 			Events.emit_message("开关未保存，请重试。",kit.COL_WARN))
 	parent.add_child(toggle)
 
+func _sync_unit_factions() -> void:
+	refit_roster = AutoSkills.roster()
+	var allowed := AutoSkills.refit_factions()
+	var ids: Array = [""]
+	var names: Array = ["全部阵营"]
+	for f in GameData.factions:
+		var fid := str(f.get("id", ""))
+		if fid not in allowed: continue
+		ids.append(fid)
+		names.append(str(f.get("name", fid)))
+	if not ids.has(_unit_filter): _unit_filter = ""
+	var changed := _faction_ids != ids or (is_instance_valid(unit_filter_opt) and unit_filter_opt.item_count != names.size())
+	_faction_ids = ids
+	if is_instance_valid(unit_filter_opt):
+		if changed:
+			unit_filter_opt.clear()
+			for n in names: unit_filter_opt.add_item(str(n))
+		var sel := maxi(0, _faction_ids.find(_unit_filter))
+		if unit_filter_opt.selected != sel: unit_filter_opt.select(sel)
+	if is_instance_valid(yuri_lock_hint):
+		yuri_lock_hint.visible = not MetaProgress.is_yuri_refit_unlocked()
+
 func _faction_name(fid: String) -> String:
 	for f in GameData.factions:
 		if str(f.get("id", "")) == fid:
@@ -784,15 +1089,12 @@ func _build_track_row(track: Dictionary) -> void:
 	var detail_label := kit.make_label(detail, 12, kit.COL_TEXT)
 	detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(detail_label)
-	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(280, 10)
-	bar.show_percentage = false
-	bar.max_value = float(max(1, maxl))
-	bar.value = lvl
-	bar.add_theme_stylebox_override("background", kit.panel_style(Color(0.06, 0.08, 0.1), Color(0.25, 0.35, 0.45), 3, 1, 0))
-	bar.add_theme_stylebox_override("fill", kit.panel_style(Color(0.4, 0.7, 1.0), Color(0.6, 0.9, 1.0), 3, 1, 0))
-	info.add_child(bar)
-	if lvl>0:_add_effect_switch(info,"track",tid,_unit_sel)
+	var step_row := HBoxContainer.new()
+	step_row.add_theme_constant_override("separation", 8)
+	info.add_child(step_row)
+	step_row.add_child(LevelStepDots.new(lvl, maxl, 5))
+	if lvl > 0:
+		_add_effect_switch(step_row, "track", tid, _unit_sel)
 
 	var btn := kit.make_button("满级" if maxed else "升级 %d %s" % [int(cost), cur_name])
 	btn.icon = ProgressIcon.texture("track_"+tid) if maxed else CostIcon.texture(MetaProgress.unit_upgrade_currency(tid))
@@ -828,6 +1130,7 @@ func _card_growth_step(card:Dictionary,r:int) -> String:
 func _open_exclusive_card(id:String) -> void:
 	selected_card=id
 	training_group=CardScope.group(GameData.get_skill(id))
+	pool_view.select_card(id, true, true)
 	_set_page("pool")
 
 func _open_card_demo(id:="",unit_id:="") -> void:
@@ -941,9 +1244,11 @@ func _auto_configure_skills(all_units: bool) -> void:
 	if not result.ok:
 		auto_skill_result.text = "技能装配未能保存，请重试。"
 		auto_skill_result.add_theme_color_override("font_color",kit.COL_WARN)
+		auto_skill_result.visible = true
 		return
 	auto_skill_result.add_theme_color_override("font_color",kit.COL_OK)
 	auto_skill_result.text = "已调整 %d / %d 种单位的技能，从下一场扩展对局生效。" % [result.changed,result.total] if result.changed > 0 else "没有需要替换的技能。"
+	auto_skill_result.visible = true
 
 func _build_skill_editor() -> void:
 	var lo := MetaProgress.unit_effective_loadout(_unit_sel)
@@ -1004,173 +1309,17 @@ func _roll_cards(count: int, daily_free := false) -> void:
 		var card:=GameData.get_skill(row.id)
 		names.append(_colored_card(card,str(card.name) + ("（重复 +%d）" % row.extra if row["duplicate"] else "（新）")))
 	pool_result = "、".join(names) if not names.is_empty() else "抽取未完成"
+	pool_view.show_draw_results(rows, pool_result)
 	_refresh_pool()
 
 func _refresh_pool() -> void:
-	_clear(pool_body)
-	var cards := MetaProgress.skill_draw_candidates()
-	var remaining := cards.filter(func(card): return not MetaProgress.skill_unlocked(card.id)).size()
-	var state := MetaProgress.academy
-	var contract_count:=ContractPool.entries().size()
-	var contract_owned:=ContractPool.owned_count(MetaProgress)
-	var collection:=kit.make_label("技能卡池　已收集 %d / %d（常规卡 %d/%d · 英雄契约 %d/%d）" % [cards.size()-remaining+contract_owned,cards.size()+contract_count,cards.size()-remaining,cards.size(),contract_owned,contract_count],20,kit.COL_ACCENT_2)
-	collection.name="PoolCollection"
-	collection.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	pool_body.add_child(collection)
-	var pool_wallet:=HBoxContainer.new()
-	pool_body.add_child(pool_wallet)
-	CostIcon.balance_label(pool_wallet,"card_shards","兑换碎片 %d"%state.get("card_shards",0),16,kit.COL_ACCENT_2)
-	CostIcon.balance_label(pool_wallet,"tickets","技能券 %d"%state.get("tickets",0),16,kit.COL_ACCENT_2)
-	var rarity_rates:=PackedStringArray()
-	for rarity in MetaProgress.skill_draw_rules().rarity_weight:
-		rarity_rates.append("%s %s%%"%[_rarity_label(rarity),String.num(float(MetaProgress.skill_draw_rules().rarity_weight[rarity]),2)])
-	var regular_rules:=kit.make_label("常规卡稀有度　"+"　".join(rarity_rates)+"　｜　每抽 1 碎片，重复额外 +1/2/5/12。史诗 50 碎片，传说 200 碎片。",14,kit.COL_TEXT)
-	regular_rules.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	pool_body.add_child(regular_rules)
-	var contract_rules:=kit.make_label(ContractPool.summary(MetaProgress)+" 未抽中契约时，按上方常规卡稀有度抽取。",14,kit.COL_GOLD)
-	contract_rules.name="ContractDrawRules"
-	contract_rules.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	pool_body.add_child(contract_rules)
-	var controls := HBoxContainer.new()
-	pool_body.add_child(controls)
 	pool_date = MetaProgress.Academy.day()
-	var available := MetaProgress.Academy.daily_draw_available(MetaProgress, pool_date)
-	var free_draw := kit.make_button("每日免费单抽" if available else "今日已抽 · 明日刷新")
-	free_draw.name = "FreeDailySkill"
-	free_draw.disabled = not available or not MetaProgress.skill_draw_enabled()
-	free_draw.pressed.connect(_roll_cards.bind(1, true))
-	controls.add_child(free_draw)
-	for n in [1,10]:
-		var tickets := mini(n, int(state.get("tickets", 0)))
-		var cost: float = (n - tickets) * MetaProgress.skill_draw_cost()
-		var price := "%d 钻石" % cost if tickets == 0 else "%d 张券" % tickets
-		if tickets > 0 and cost > 0: price += " + %d 钻石" % cost
-		var draw := kit.make_button("抽 %d 次 · %s" % [n, price])
-		draw.icon=CostIcon.texture("tickets","diamonds" if cost>0 else "") if tickets>0 else CostIcon.texture("diamonds")
-		draw.name = "DrawSkill" if n == 1 else "DrawTen"
-		draw.disabled = not MetaProgress.skill_draw_enabled() or MetaProgress.balance("diamonds") < cost
-		draw.pressed.connect(_roll_cards.bind(n))
-		controls.add_child(draw)
-	if not pool_result.is_empty():
-		var result_label := _card_text(pool_result,15)
-		pool_body.add_child(result_label)
-	var demos := kit.make_button("技能卡演示 · %d 张常规卡 · %d 个英雄契约 / %d 张奖励卡" % [cards.size(),contract_count,ContractPool.reward_count()])
-	demos.name = "CardDemos"
-	demos.pressed.connect(_open_card_demo)
-	pool_body.add_child(demos)
-	pool_body.add_child(kit.make_label("技能培养　获得即为 0 级　｜　最高 3 级，选中卡牌可查看各级效果", 15, kit.COL_GOLD))
-	var groups:Dictionary={"通用":[],"多单位":[],"专属":[],"英雄":[]}
-	var legend:=kit.make_label("品质：传说黄／史诗紫／稀有蓝／普通白；专属仅限一个兵种。图标轮廓表示适用场景，右下角表示效果；多兵种卡列为多单位。",12,kit.COL_DIM)
-	legend.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;pool_body.add_child(legend)
-	for card in cards:
-		var category:=CardScope.group(card)
-		groups[category].append(card)
-	for id in MetaProgress.unlocked_skills:
-		var card:=GameData.get_skill(id)
-		if GameData.is_gacha_skill(id) and not card.is_empty() and not cards.has(card):
-			groups.get_or_add("已退池",[]).append(card)
-	var group_picker:=OptionButton.new()
-	group_picker.name="TrainingGroup"
-	pool_body.add_child(group_picker)
-	if not groups.has(training_group): training_group="通用"
-	for category in groups:
-		group_picker.add_item("英雄（%d 个契约 · %d 张奖励卡）"%[contract_count,ContractPool.reward_count()] if category=="英雄" else "%s（%d 张）" % [category,groups[category].size()])
-		if groups[category].any(func(card):return Upgrade.legend_unlock(str(card.id))):
-			group_picker.set_item_text(group_picker.item_count-1,group_picker.get_item_text(group_picker.item_count-1)+" · 传说可解锁")
-			Upgrade.mark(group_picker,true)
-		group_picker.set_item_metadata(group_picker.item_count-1,category)
-		if category==training_group: group_picker.select(group_picker.item_count-1)
-	group_picker.item_selected.connect(func(index):
-		training_group=group_picker.get_item_metadata(index)
-		_refresh_pool())
-	if training_group=="英雄":
-		for contract in ContractPool.entries():
-			if contract.hero_id=="E2":
-				var panel:=preload("res://scripts/ui/furnace_contract_panel.gd").new()
-				panel.demo_requested.connect(_open_card_demo)
-				pool_body.add_child(panel)
-				panel.refresh()
-			else:
-				var hero_panel:=preload("res://scripts/ui/expansion_contract_panel.gd").new()
-				hero_panel.name="HeroContract_"+str(contract.hero_id)
-				hero_panel.demo_requested.connect(_open_card_demo)
-				pool_body.add_child(hero_panel)
-				hero_panel.refresh(str(contract.hero_id))
-	else:
-		_build_pool_training(groups[training_group],state)
-	for kind in ["active", "passive"]:
-		pool_body.add_child(kit.make_label("W 主动" if kind == "active" else "被动", 16, kit.COL_ACCENT))
-		var entries:=HFlowContainer.new()
-		entries.name="PoolEntries_"+kind
-		entries.add_theme_constant_override("h_separation",6)
-		entries.add_theme_constant_override("v_separation",4)
-		pool_body.add_child(entries)
-		for card in cards:
-			if card.type == kind:
-				var entry:=preload("res://scripts/ui/skill_pool_entry.gd").new()
-				entry.setup(card,"%s（%s%s）" % [NewContent.card_name(card.id),_rarity_label(str(card.get("rarity","common")))," · 已有" if MetaProgress.skill_unlocked(card.id) else ""])
-				entries.add_child(entry)
-				entry.pressed.connect(func():
-					training_group=CardScope.group(card)
-					selected_card=card.id
-					_refresh_pool())
-
-func _build_pool_training(entries:Array,state:Dictionary) -> void:
-	var selector := OptionButton.new()
-	selector.name="TrainingCard"
-	pool_body.add_child(selector)
-	var preview_rank:=kit.make_option(["预览 0 级","预览 1 级","预览 2 级","预览 3 级"],0,14)
-	preview_rank.name="TrainingPreviewRank"
-	pool_body.add_child(preview_rank)
-	var growth := kit.make_label("",14,kit.COL_ACCENT_2)
-	growth.name="TrainingDescription"
-	growth.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	pool_body.add_child(growth)
-	var comparison:=kit.make_label("",14,kit.COL_GOLD)
-	comparison.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	pool_body.add_child(comparison)
-	var action := kit.make_button("")
-	action.name="TrainingUpgrade"
-	pool_body.add_child(action)
-	for card:Dictionary in entries:
-		var owned:=MetaProgress.skill_unlocked(str(card.id))
-		var rank:=MetaProgress.Academy.card_rank(MetaProgress,str(card.id))
-		var progress:="已获得 · Lv.%d/%d" % [rank,MetaProgress.Academy.CARD_MAX_RANK] if owned else "未获得"
-		var label := "%s · %s　｜　%s" % [_rarity_label(card.rarity),NewContent.card_name(card.id),progress]
-		if Upgrade.card(str(card.id)):label+=" · 可升级"
-		elif Upgrade.legend_unlock(str(card.id)):label+=" · 可解锁"
-		selector.add_icon_item(ProgressIcon.texture(str(card.id)), label)
-		selector.set_item_metadata(selector.item_count-1,card.id)
-		if card.id == selected_card: selector.select(selector.item_count-1)
-	var update := func(index):
-		var id: String = selector.get_item_metadata(index)
-		selected_card = id
-		var card := GameData.get_skill(id)
-		var level := MetaProgress.Academy.card_rank(MetaProgress,id)
-		for style_key in ["font_color","font_hover_color","font_pressed_color","font_focus_color","font_hover_pressed_color"]:selector.add_theme_color_override(style_key,CardScope.rarity_color(card))
-		comparison.add_theme_color_override("font_color",CardScope.rarity_color(card))
-		preview_rank.select(level)
-		var steps:=PackedStringArray()
-		for r in range(MetaProgress.Academy.CARD_MAX_RANK+1):
-			preview_rank.get_popup().set_item_tooltip(r,MetaProgress.Academy.skill_description(card,r))
-			steps.append(_card_growth_step(card,r))
-		comparison.text="%s　｜　%s" % [card.get("stat","效果成长"),"　→　".join(steps)]
-		growth.text=MetaProgress.Academy.skill_description(card,level)
-		var maxed := level >= MetaProgress.Academy.CARD_MAX_RANK
-		var next_cost := MetaProgress.Academy.card_upgrade_cost(id,level)
-		var owned := MetaProgress.skill_unlocked(id)
-		var cost := int(MetaProgress.Academy.EXCHANGE.get(GameData.get_skill(id).rarity,0))
-		action.text = ("技能 3 级 · 已满级" if maxed else "技能 %d 级 → %d 级 · %d 战略核心" % [level,level+1,next_cost]) if owned else ("兑换需 %d 碎片" % cost if cost>0 else "通过抽取获得")
-		action.disabled = (maxed or MetaProgress.balance("cores")<next_cost) if owned else (cost==0 or int(state.get("card_shards",0))<cost)
-		action.icon = CostIcon.texture("cores") if owned and not maxed else CostIcon.texture("card_shards") if not owned and cost>0 else null
-		Upgrade.mark(action,Upgrade.card(id) or Upgrade.legend_unlock(id))
-	preview_rank.item_selected.connect(func(rank:int):
-		growth.text=MetaProgress.Academy.skill_description(GameData.get_skill(selected_card),rank))
-	selector.item_selected.connect(update)
-	if selector.item_count>0: update.call(selector.selected)
-	action.pressed.connect(func():
-		var id: String = selector.get_item_metadata(selector.selected)
-		MetaProgress.Academy.purchase(MetaProgress,"level" if MetaProgress.skill_unlocked(id) else "redeem",id))
+	pool_view.active_group = training_group
+	pool_view.selected_card = selected_card
+	pool_view.refresh()
+	training_group = pool_view.active_group
+	selected_card = pool_view.selected_card
+	pool_scroll = pool_view.hero_list_scroll if training_group == "英雄" else pool_view.catalog_scroll
 
 func _build_skill_slot(label_text: String, slot_type: String, index: int, current: String, pool: Array) -> void:
 	var p := kit.make_panel(kit.COL_PANEL_2)
@@ -1237,7 +1386,10 @@ func _process(delta: float) -> void:
 	if _tick_timer <= 0.0:
 		_tick_timer = TICK
 		if tasks.visible: tasks.refresh()
-		if _page == "pool" and pool_date != MetaProgress.Academy.day(): _refresh_pool()
+		var today := MetaProgress.Academy.day()
+		if pool_date != today:
+			pool_date = today
+			_refresh()
 		MetaProgress.accrue_idle()
 		_update_idle_labels()
 
@@ -1247,31 +1399,62 @@ func _refresh() -> void:
 	Research.mark_entry(expedition_tab)
 	if expedition_scroll.visible: Research.populate(expedition_tree)
 	Upgrade.mark(hero_tab,Upgrade.any_hero())
+	pool_date = MetaProgress.Academy.day()
+	var free_daily := Upgrade.daily_free_draw()
 	var upgrade_names:=Upgrade.pool_upgrade_names()
-	pool_tab.tooltip_text="红点：有 %d 张已获得技能未满级，且战略核心足够升级。\n%s%s" % [upgrade_names.size(),"、".join(upgrade_names.slice(0,5)),"等；在培养分类中查看。" if upgrade_names.size()>5 else ""] if not upgrade_names.is_empty() else "技能卡池：抽取、查看效果和培养技能。当前没有可支付的技能升级。"
 	var unlock_names:=PackedStringArray()
 	for card:Dictionary in MetaProgress.skill_draw_candidates():
 		if Upgrade.legend_unlock(str(card.id)):unlock_names.append(str(card.name))
-	Upgrade.mark(pool_tab,not upgrade_names.is_empty() or not unlock_names.is_empty())
+	var pool_tips:=PackedStringArray()
+	if free_daily:
+		pool_tips.append("红点：今日有 1 次每日免费单抽可用。")
+	if not upgrade_names.is_empty():
+		pool_tips.append("红点：有 %d 张已获得技能未满级，且战略核心足够升级。\n%s%s" % [upgrade_names.size(),"、".join(upgrade_names.slice(0,5)),"等；在培养分类中查看。" if upgrade_names.size()>5 else ""])
 	if not unlock_names.is_empty():
-		var unlock_tip:="红点：有 %d 张未获得传说技能，兑换碎片足够解锁。\n%s%s"%[unlock_names.size(),"、".join(unlock_names.slice(0,5)),"等；在培养分类中查看。" if unlock_names.size()>5 else ""]
-		pool_tab.tooltip_text=unlock_tip if upgrade_names.is_empty() else pool_tab.tooltip_text+"\n"+unlock_tip
+		pool_tips.append("红点：有 %d 张未获得传说技能，兑换碎片足够解锁。\n%s%s" % [unlock_names.size(),"、".join(unlock_names.slice(0,5)),"等；在培养分类中查看。" if unlock_names.size()>5 else ""])
+	Upgrade.mark(pool_tab,not pool_tips.is_empty())
+	pool_tab.tooltip_text="\n".join(pool_tips) if not pool_tips.is_empty() else "技能卡池：抽取、查看效果和培养技能。当前没有可支付的技能升级或免费单抽。"
 	var missing_skills:=Upgrade.any_unit_skills()
 	Upgrade.mark(tab_units_btn,Upgrade.any_unit_talent() or missing_skills)
 	Upgrade.mark(auto_skill_all,missing_skills)
 	if _page == "heroes": heroes.refresh()
 	if _page == "pool": _refresh_pool()
 	if _page=="shop":_refresh_shop()
-	credits_label.text = "军需券 %s" % _fmt(MetaProgress.balance("credits"))
-	cores_label.text = "战略核心 %s" % _fmt(MetaProgress.balance("cores"))
-	diamonds_label.text = "钻石 %s" % _fmt(MetaProgress.balance("diamonds"))
+	var credits_val := MetaProgress.balance("credits")
+	var cores_val := MetaProgress.balance("cores")
+	var diamonds_val := MetaProgress.balance("diamonds")
+	credits_label.text = _fmt(credits_val)
+	cores_label.text = _fmt(cores_val)
+	diamonds_label.text = _fmt(diamonds_val)
+	if credits_label.get_parent() is Control:
+		(credits_label.get_parent() as Control).tooltip_text = "军需券：%d" % int(credits_val)
+	if cores_label.get_parent() is Control:
+		(cores_label.get_parent() as Control).tooltip_text = "战略核心：%d" % int(cores_val)
+	if diamonds_label.get_parent() is Control:
+		(diamonds_label.get_parent() as Control).tooltip_text = "钻石：%d" % int(diamonds_val)
 	_update_idle_labels()
 	_rebuild_tiers()
 	_rebuild_upgrades()
+	_sync_upgrade_columns()
 	var b := MetaProgress.stat_bonuses()
 	bonus_label.text = "当前全局加成：攻击 ×%.2f · 减伤 ×%.2f · 生命 ×%.2f · 速度 ×%.2f · 建造 ×%.2f · 收益 ×%.2f" % [
 		b.attack_bonus, b.defense_bonus, b.hp_bonus, b.speed_bonus, b.build_bonus, b.income_bonus
 	]
+	var badge_names := {
+		"attack_bonus": "攻",
+		"defense_bonus": "减",
+		"hp_bonus": "血",
+		"speed_bonus": "速",
+		"build_bonus": "建",
+		"income_bonus": "收",
+	}
+	for key in bonus_badges:
+		var lbl: Label = bonus_badges[key]
+		if is_instance_valid(lbl):
+			lbl.text = "%s ×%.2f" % [badge_names.get(key, ""), float(b.get(key, 1.0))]
+			if lbl.get_parent() is Control:
+				(lbl.get_parent() as Control).tooltip_text = bonus_label.text
+	_sync_unit_factions()
 	if _page == "units":
 		_rebuild_unit_list()
 		_rebuild_unit_detail()
@@ -1282,17 +1465,39 @@ func _update_idle_labels() -> void:
 	var cap := MetaProgress.cap_hours()
 	var hours := MetaProgress.pending_hours()
 	var seconds := floori(hours * 3600.0 + 0.000001)
-	rate_label.text = "速率：军需券 %.0f/时 · 核心 %.1f/时\n累积上限：%.1f 小时　当前已攒：%02d:%02d:%02d" % [
-		rate.credits, rate.cores, cap, floori(seconds / 3600.0), floori(seconds / 60.0) % 60, seconds % 60
+	var hh := floori(seconds / 3600.0)
+	var mm := floori(seconds / 60.0) % 60
+	var ss := seconds % 60
+	rate_label.text = "速率 %.0f券/时 · %.1f核/时\n已攒 %02d:%02d:%02d / 上限 %.1f 小时" % [
+		rate.credits, rate.cores, hh, mm, ss, cap
 	]
-	pending_label.text = "军需券 %s" % _fmt(pending.credits)
-	pending_cores_label.text = "战略核心 %s" % _fmt(pending.cores)
-	cap_bar.value = clampf(hours / max(0.1, cap) * 100.0, 0.0, 100.0)
+	if is_instance_valid(idle_cap_tag):
+		idle_cap_tag.text = "%.1f / %.0fh" % [hours, cap]
+	pending_label.text = "+%s" % _fmt(pending.credits)
+	pending_cores_label.text = "+%s" % _fmt(pending.cores)
+	if pending_label.get_parent() is Control:
+		(pending_label.get_parent() as Control).tooltip_text = "待领取军需券：%d" % int(pending.credits)
+	if pending_cores_label.get_parent() is Control:
+		(pending_cores_label.get_parent() as Control).tooltip_text = "待领取战略核心：%d" % int(pending.cores)
+	var ratio := clampf(hours / max(0.1, cap), 0.0, 1.0)
+	cap_bar.value = ratio * 100.0
+	if is_instance_valid(idle_gauge):
+		idle_gauge.ratio = ratio
 
 func _fmt(v: float) -> String:
 	if v >= 100000.0:
 		return "%.1f万" % (v / 10000.0)
 	return str(int(v))
+
+func _upgrade_current_summary(u: Dictionary, lvl: int) -> String:
+	var eff := float(u.get("effect_per_level", 0.0)) * float(lvl)
+	var uid := str(u.get("id", ""))
+	if uid == "cap":
+		return "+%.1fh" % eff
+	var pct := eff * 100.0
+	if is_equal_approx(pct, round(pct)):
+		return "+%d%%" % roundi(pct)
+	return "+%.1f%%" % pct
 
 # ------------------------------------------------------------------ 档位
 
@@ -1302,98 +1507,118 @@ func _rebuild_tiers() -> void:
 	for t in MetaProgress.tiers():
 		var tid := str(t.get("id", ""))
 		var is_current := MetaProgress.current_tier == tid
-		if not is_current and tid != next: continue
-		var p := kit.make_panel(kit.COL_PANEL_2, kit.COL_LINE)
+		if not is_current and tid != next:
+			continue
+		var p := PanelContainer.new()
 		if is_current:
-			p.add_theme_stylebox_override("panel", kit.panel_style(Color(0.12, 0.22, 0.3), Color(0.45, 0.9, 1.0), 6, 2, 8))
-		var hb := HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 10)
-		p.add_child(hb)
-		var info := VBoxContainer.new()
-		info.add_theme_constant_override("separation", 2)
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hb.add_child(info)
+			p.add_theme_stylebox_override("panel", kit.panel_style(Color(0.115, 0.10, 0.065, 0.96), Color(0.92, 0.72, 0.24, 0.72), 8, 1, 10))
+		else:
+			p.add_theme_stylebox_override("panel", kit.panel_style(Color(0.065, 0.10, 0.15, 0.94), Color(0.24, 0.42, 0.62, 0.55), 8, 1, 10))
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 4)
+		p.add_child(vb)
+
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 6)
+		vb.add_child(head)
 		var title := str(t.get("name", ""))
-		if is_current:
-			title += "   ★ 当前"
-		info.add_child(kit.make_label(title, 15, kit.COL_GOLD if is_current else kit.COL_TEXT))
+		var title_lbl := kit.make_label(title + ("  ★ 当前" if is_current else "  · 下一档"), 14, kit.COL_GOLD if is_current else kit.COL_ACCENT_2)
+		title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(title_lbl)
+
 		var inc: Dictionary = t.get("income_per_hour", {})
-		info.add_child(kit.make_label("收益 %d 券/时 · %.0f 核心/时 · 上限 %.0f 时" % [
+		vb.add_child(kit.make_label("收益 %d 券/时 · %.0f 核心/时 · 上限 %.0fh" % [
 			int(inc.get("credits", 0)), float(inc.get("cores", 0)), float(t.get("cap_hours", 0))
 		], 12, kit.COL_TEXT))
 		var sb: Dictionary = t.get("stat_bonus", {})
-		info.add_child(kit.make_label("加成 攻×%.2f 减×%.2f 血×%.2f 速×%.2f" % [
+		vb.add_child(kit.make_label("基础加成 攻×%.2f 减×%.2f 血×%.2f 速×%.2f" % [
 			float(sb.get("attack_bonus", 1)), float(sb.get("defense_bonus", 1)),
 			float(sb.get("hp_bonus", 1)), float(sb.get("speed_bonus", 1))
-		], 12, kit.COL_DIM))
+		], 11, kit.COL_DIM))
 		var desc := kit.make_label(str(t.get("desc", "")), 11, kit.COL_DIM)
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.custom_minimum_size = Vector2(250, 0)
-		info.add_child(desc)
+		vb.add_child(desc)
 
-		var btn := kit.make_button("")
+		var btn := kit.make_button("", 13)
 		btn.icon = ProgressIcon.texture(str(t.id))
-		btn.custom_minimum_size = Vector2(120, 40)
+		btn.custom_minimum_size = Vector2(0, 32)
 		if is_current:
 			btn.text = "已达最高档" if next.is_empty() else "当前档位"
 			btn.disabled = true
 		else:
-			btn.icon=CostIcon.texture("credits")
-			btn.text = "升级 · %d 军需券" % int(MetaProgress.tier_unlock_cost(tid))
+			btn.icon = CostIcon.texture("credits")
+			btn.text = "晋升档位 · %d 军需券" % int(MetaProgress.tier_unlock_cost(tid))
 			btn.disabled = not MetaProgress.can_unlock_tier(tid)
+			if not btn.disabled:
+				btn.add_theme_stylebox_override("normal", kit.panel_style(Color(0.45, 0.28, 0.06, 0.96), Color(0.96, 0.76, 0.24, 0.85), 6, 1, 6))
+				btn.add_theme_stylebox_override("hover", kit.panel_style(Color(0.56, 0.35, 0.08, 0.98), Color(1.0, 0.86, 0.36, 0.98), 6, 1, 6))
 			btn.pressed.connect(func():
 				if MetaProgress.unlock_tier(tid):
 					Events.emit_message("已升至 %s" % t.name, kit.COL_OK)
 				else:
 					Events.emit_message("升级未完成，请检查余额或存档。", kit.COL_WARN))
-		hb.add_child(btn)
+		vb.add_child(btn)
 		tier_list.add_child(p)
 
 # ------------------------------------------------------------------ 升级
 
 func _rebuild_upgrades() -> void:
-	for c in upgrade_list.get_children():
-		c.queue_free()
+	_clear(upgrade_list)
 	for u in MetaProgress.upgrades():
 		var uid := str(u.get("id", ""))
 		var lvl := MetaProgress.upgrade_level(uid)
+		var maxl := int(u.get("max_level", 0))
 		var maxed := MetaProgress.upgrade_is_maxed(uid)
 		var cost := MetaProgress.upgrade_cost(uid)
-		var cur_name := MetaProgress.currency_name(MetaProgress.upgrade_currency(uid))
+		var cur_id := MetaProgress.upgrade_currency(uid)
+		var cur_name := MetaProgress.currency_name(cur_id)
 
-		var p := kit.make_panel(kit.COL_PANEL_2)
-		var hb := HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 10)
-		p.add_child(hb)
+		var p := PanelContainer.new()
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p.custom_minimum_size = Vector2(0, 118)
+		var border_col := Color(0.92, 0.72, 0.24, 0.55) if maxed else Color(0.22, 0.40, 0.58, 0.50)
+		p.add_theme_stylebox_override("panel", kit.panel_style(Color(0.062, 0.10, 0.152, 0.95), border_col, 8, 1, 10))
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 6)
+		p.add_child(vb)
 
-		var info := VBoxContainer.new()
-		info.add_theme_constant_override("separation", 2)
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hb.add_child(info)
-		info.add_child(kit.make_label("%s   Lv.%d / %d" % [u.get("name", ""), lvl, int(u.get("max_level", 0))], 15, kit.COL_ACCENT_2))
-		info.add_child(kit.make_label(str(u.get("desc", "")), 12, kit.COL_TEXT))
-		# 效果条
-		var bar := ProgressBar.new()
-		bar.custom_minimum_size = Vector2(280, 10)
-		bar.show_percentage = false
-		bar.max_value = float(u.get("max_level", 1))
-		bar.value = lvl
-		bar.add_theme_stylebox_override("background", kit.panel_style(Color(0.06, 0.08, 0.1), Color(0.25, 0.35, 0.45), 3, 1, 0))
-		bar.add_theme_stylebox_override("fill", kit.panel_style(Color(0.4, 0.7, 1.0), Color(0.6, 0.9, 1.0), 3, 1, 0))
-		info.add_child(bar)
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 6)
+		vb.add_child(head)
+		var name_lbl := kit.make_label(str(u.get("name", "")), 14, kit.COL_GOLD if maxed else Color(0.90, 0.96, 1.0))
+		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(name_lbl)
+		var lv_lbl := kit.make_label("Lv.%d/%d" % [lvl, maxl], 12, kit.COL_GOLD if maxed else kit.COL_ACCENT_2)
+		head.add_child(lv_lbl)
 
-		var btn := kit.make_button("满级" if maxed else "升级 %d %s" % [int(cost), cur_name])
-		btn.icon = ProgressIcon.texture(uid) if maxed else CostIcon.texture(MetaProgress.upgrade_currency(uid))
-		btn.custom_minimum_size = Vector2(150, 40)
+		var desc_lbl := kit.make_label(str(u.get("desc", "")), 12, kit.COL_DIM)
+		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		vb.add_child(desc_lbl)
+
+		vb.add_child(LevelStepDots.new(lvl, maxl, 5))
+
+		var foot := HBoxContainer.new()
+		foot.add_theme_constant_override("separation", 6)
+		vb.add_child(foot)
+		var cur_lbl := kit.make_label("当前 " + _upgrade_current_summary(u, lvl), 12, kit.COL_GOLD if maxed else kit.COL_OK)
+		cur_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		foot.add_child(cur_lbl)
+
+		var btn := kit.make_button("已满级" if maxed else "%s %s" % [_fmt(cost), cur_name], 12)
+		btn.icon = ProgressIcon.texture(uid) if maxed else CostIcon.texture(cur_id)
+		btn.add_theme_constant_override("icon_max_width", 14)
+		btn.custom_minimum_size = Vector2(0, 30)
 		if maxed:
 			btn.disabled = true
 		else:
 			btn.disabled = not MetaProgress.can_buy_upgrade(uid)
+			btn.tooltip_text = "升级 %s 至 Lv.%d：消耗 %d %s" % [str(u.get("name", "")), lvl + 1, int(cost), cur_name]
 			btn.pressed.connect(func():
 				if MetaProgress.buy_upgrade(uid):
 					Events.emit_message("%s 升至 Lv.%d" % [u.get("name", ""), MetaProgress.upgrade_level(uid)], kit.COL_OK)
 					_refresh())
-		hb.add_child(btn)
+		foot.add_child(btn)
 
 		upgrade_list.add_child(p)
 

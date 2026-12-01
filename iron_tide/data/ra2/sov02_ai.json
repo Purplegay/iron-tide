@@ -1,0 +1,5489 @@
+{
+ "id": "yr_sov02smd",
+ "sha256": "139a7f17a17cefc20d12c21e9221d94ff6e1e8894ac09ab716fc9f6975d5a665",
+ "total": 81,
+ "rules": [
+  {
+   "id": "0a4c9edc",
+   "name": "German1 Infntry Defendrs AITrig",
+   "enabled": true,
+   "owner_raw": "Germany1",
+   "room": "Germany1",
+   "tech_level": 1,
+   "condition": 4,
+   "related": "<none>",
+   "count": 0,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 40,
+   "max_weight": 70,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0a4b243c",
+    "name": "German1 Infantry Defenders",
+    "house": "Germany1",
+    "entry": "B",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      5
+     ]
+    ],
+    "script": [
+     [
+      16,
+      20
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      16,
+      21
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      16,
+      22
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      16,
+      23
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      16,
+      1
+     ],
+     [
+      21,
+      0
+     ],
+     [
+      21,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0a4c9d8c",
+   "name": "German2 Infntry Defendrs AITrig",
+   "enabled": true,
+   "owner_raw": "Germany2",
+   "room": "Germany2",
+   "tech_level": 1,
+   "condition": 4,
+   "related": "<none>",
+   "count": 0,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 40,
+   "max_weight": 70,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0a4b5dec",
+    "name": "German2 Infantry Defenders",
+    "house": "Germany2",
+    "entry": "C",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      5
+     ]
+    ],
+    "script": [
+     [
+      16,
+      24
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      16,
+      25
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      16,
+      26
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      16,
+      27
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      16,
+      3
+     ],
+     [
+      21,
+      0
+     ],
+     [
+      21,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0a4c9c3c",
+   "name": "German3 Infntry Defendrs AITrig",
+   "enabled": true,
+   "owner_raw": "Germany3",
+   "room": "Germany3",
+   "tech_level": 1,
+   "condition": 4,
+   "related": "<none>",
+   "count": 0,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 40,
+   "max_weight": 70,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0a4b5cbc",
+    "name": "German3 Infantry Defenders",
+    "house": "Germany3",
+    "entry": "D",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      5
+     ]
+    ],
+    "script": [
+     [
+      16,
+      28
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      16,
+      29
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      16,
+      30
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      16,
+      31
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      16,
+      3
+     ],
+     [
+      21,
+      0
+     ],
+     [
+      21,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0af9247c",
+   "name": "German1 Infantry Attckrs AITrig",
+   "enabled": true,
+   "owner_raw": "Germany1",
+   "room": "Germany1",
+   "tech_level": 1,
+   "condition": 4,
+   "related": "<none>",
+   "count": 0,
+   "comparator": 3,
+   "weight": 70,
+   "min_weight": 70,
+   "max_weight": 500,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0ae83efc",
+    "name": "German1 Infantry Attackers",
+    "house": "Germany1",
+    "entry": "AG",
+    "max": 3,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      5
+     ]
+    ],
+    "script": [
+     [
+      0,
+      5
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0af95c9c",
+   "name": "German2 Infantry Attckrs AITrig",
+   "enabled": true,
+   "owner_raw": "Germany2",
+   "room": "Germany2",
+   "tech_level": 1,
+   "condition": 4,
+   "related": "<none>",
+   "count": 0,
+   "comparator": 3,
+   "weight": 70,
+   "min_weight": 70,
+   "max_weight": 500,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0ae83a4c",
+    "name": "German2 Infantry Attackers",
+    "house": "Germany2",
+    "entry": "AH",
+    "max": 3,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      5
+     ]
+    ],
+    "script": [
+     [
+      0,
+      5
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0af94edc",
+   "name": "German3 Infantry Attckrs AITrig",
+   "enabled": true,
+   "owner_raw": "Germany3",
+   "room": "Germany3",
+   "tech_level": 1,
+   "condition": 4,
+   "related": "<none>",
+   "count": 0,
+   "comparator": 3,
+   "weight": 70,
+   "min_weight": 70,
+   "max_weight": 500,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0ae8391c",
+    "name": "German3 Infantry Attackers",
+    "house": "Germany3",
+    "entry": "AI",
+    "max": 3,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      5
+     ]
+    ],
+    "script": [
+     [
+      0,
+      5
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "08d2b86c",
+   "name": "BG1 Hill Holders AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 2,
+   "condition": 0,
+   "related": "NAPOWR",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 30,
+   "max_weight": 60,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b41aefc",
+    "name": "BG1 Hill Holders",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      5
+     ],
+     [
+      "GGI",
+      3
+     ]
+    ],
+    "script": [
+     [
+      3,
+      39
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc2999c",
+   "name": "Ptrl_Einstein01 AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 3,
+   "condition": 1,
+   "related": "GAWEAP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 30,
+   "min_weight": 10,
+   "max_weight": 30,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b518b7c",
+    "name": "Ptrl_Einstein01",
+    "house": "BadGuy1",
+    "entry": "BV",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "FV",
+      2
+     ],
+     [
+      "MTNK",
+      2
+     ]
+    ],
+    "script": [
+     [
+      49,
+      0
+     ],
+     [
+      3,
+      42
+     ],
+     [
+      3,
+      44
+     ],
+     [
+      16,
+      51
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      16,
+      44
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      16,
+      52
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      16,
+      53
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      16,
+      54
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      16,
+      53
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      16,
+      52
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      16,
+      44
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      6,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc2984c",
+   "name": "Ptrl_Einstein02 AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 9,
+   "condition": 1,
+   "related": "GATECH",
+   "count": 1,
+   "comparator": 3,
+   "weight": 30,
+   "min_weight": 10,
+   "max_weight": 30,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "09526bfc",
+    "name": "Ptrl_Einstein02",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MGTK",
+      2
+     ]
+    ],
+    "script": [
+     [
+      49,
+      0
+     ],
+     [
+      3,
+      42
+     ],
+     [
+      3,
+      44
+     ],
+     [
+      16,
+      51
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      16,
+      44
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      16,
+      52
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      16,
+      53
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      16,
+      54
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      16,
+      53
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      16,
+      52
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      16,
+      44
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      6,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b54238c",
+   "name": "Ptrl_RFlank01 AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "NACNST",
+   "count": 1,
+   "comparator": 3,
+   "weight": 30,
+   "min_weight": 10,
+   "max_weight": 30,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b51848c",
+    "name": "Ptrl_RFlank01",
+    "house": "BadGuy1",
+    "entry": "AY",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "FV",
+      1
+     ],
+     [
+      "MTNK",
+      2
+     ]
+    ],
+    "script": [
+     [
+      49,
+      0
+     ],
+     [
+      3,
+      35
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      3,
+      38
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      3,
+      48
+     ],
+     [
+      5,
+      20
+     ],
+     [
+      3,
+      49
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      3,
+      50
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      6,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b54223c",
+   "name": "Ptrl_RFlank02 AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 2,
+   "condition": 0,
+   "related": "NAHAND",
+   "count": 1,
+   "comparator": 3,
+   "weight": 30,
+   "min_weight": 10,
+   "max_weight": 30,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "043aab9c",
+    "name": "Ptrl_RFlank02",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      3
+     ],
+     [
+      "GGI",
+      3
+     ]
+    ],
+    "script": [
+     [
+      49,
+      0
+     ],
+     [
+      3,
+      35
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      3,
+      38
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      3,
+      48
+     ],
+     [
+      5,
+      20
+     ],
+     [
+      3,
+      49
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      3,
+      50
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      6,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b5420ec",
+   "name": "Ptrl_LFlank01 AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 1,
+   "related": "GAWEAP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 30,
+   "min_weight": 10,
+   "max_weight": 30,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b51987c",
+    "name": "Ptrl_LFlank01",
+    "house": "BadGuy1",
+    "entry": "AT",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "FV",
+      1
+     ],
+     [
+      "MTNK",
+      2
+     ]
+    ],
+    "script": [
+     [
+      49,
+      0
+     ],
+     [
+      3,
+      36
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      3,
+      37
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      3,
+      46
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      3,
+      47
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      3,
+      45
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      6,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b543edc",
+   "name": "Ptrl_LFlank02 AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 2,
+   "condition": 1,
+   "related": "GAPILE",
+   "count": 1,
+   "comparator": 3,
+   "weight": 30,
+   "min_weight": 10,
+   "max_weight": 30,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0948e36c",
+    "name": "Ptrl_LFlank02",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      3
+     ],
+     [
+      "GGI",
+      3
+     ]
+    ],
+    "script": [
+     [
+      49,
+      0
+     ],
+     [
+      3,
+      36
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      3,
+      37
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      3,
+      46
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      3,
+      47
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      3,
+      45
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      6,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b543d8c",
+   "name": "Ptrl_Rear01 AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "V3",
+   "count": 2,
+   "comparator": 3,
+   "weight": 30,
+   "min_weight": 10,
+   "max_weight": 30,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0944e3cc",
+    "name": "Ptrl_Rear01",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "FV",
+      1
+     ],
+     [
+      "MTNK",
+      2
+     ]
+    ],
+    "script": [
+     [
+      49,
+      0
+     ],
+     [
+      3,
+      42
+     ],
+     [
+      5,
+      17
+     ],
+     [
+      3,
+      43
+     ],
+     [
+      5,
+      17
+     ],
+     [
+      3,
+      44
+     ],
+     [
+      5,
+      17
+     ],
+     [
+      3,
+      45
+     ],
+     [
+      5,
+      17
+     ],
+     [
+      6,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b542aec",
+   "name": "Ptrl_Rear02 AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 2,
+   "condition": 0,
+   "related": "HTNK",
+   "count": 2,
+   "comparator": 3,
+   "weight": 30,
+   "min_weight": 10,
+   "max_weight": 30,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0438e63c",
+    "name": "Ptrl_Rear02",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      3
+     ],
+     [
+      "GGI",
+      3
+     ]
+    ],
+    "script": [
+     [
+      49,
+      0
+     ],
+     [
+      3,
+      42
+     ],
+     [
+      5,
+      17
+     ],
+     [
+      3,
+      43
+     ],
+     [
+      5,
+      17
+     ],
+     [
+      3,
+      44
+     ],
+     [
+      5,
+      17
+     ],
+     [
+      3,
+      45
+     ],
+     [
+      5,
+      17
+     ],
+     [
+      6,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b5439fc",
+   "name": "Ptrl_Rear03 AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "V3",
+   "count": 2,
+   "comparator": 4,
+   "weight": 30,
+   "min_weight": 10,
+   "max_weight": 30,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0947fbdc",
+    "name": "Ptrl_Rear03",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "JUMPJET",
+      4
+     ]
+    ],
+    "script": [
+     [
+      49,
+      0
+     ],
+     [
+      3,
+      42
+     ],
+     [
+      5,
+      17
+     ],
+     [
+      3,
+      43
+     ],
+     [
+      5,
+      17
+     ],
+     [
+      3,
+      44
+     ],
+     [
+      5,
+      17
+     ],
+     [
+      3,
+      45
+     ],
+     [
+      5,
+      17
+     ],
+     [
+      6,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "06ad609c",
+   "name": "Def_ADA01_BG1_K AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "ZEP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 30,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b63fefc",
+    "name": "Def_ADA01_BG1",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "FV",
+      3
+     ]
+    ],
+    "script": [
+     [
+      3,
+      37
+     ],
+     [
+      5,
+      120
+     ],
+     [
+      3,
+      61
+     ],
+     [
+      5,
+      120
+     ],
+     [
+      3,
+      38
+     ],
+     [
+      5,
+      120
+     ],
+     [
+      58,
+      131074
+     ],
+     [
+      5,
+      60
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      6,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0e0423fc",
+   "name": "Def_ADA02_BG1_K AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "ZEP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0e04060c",
+    "name": "Def_ADA02_BG1",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "JUMPJET",
+      5
+     ]
+    ],
+    "script": [
+     [
+      3,
+      37
+     ],
+     [
+      5,
+      120
+     ],
+     [
+      3,
+      61
+     ],
+     [
+      5,
+      120
+     ],
+     [
+      3,
+      38
+     ],
+     [
+      5,
+      120
+     ],
+     [
+      3,
+      42
+     ],
+     [
+      5,
+      60
+     ],
+     [
+      58,
+      131074
+     ],
+     [
+      5,
+      60
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      6,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0e03a4ec",
+   "name": "Def_ADA01_BG2_SC AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "SCHP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0e03adfc",
+    "name": "Def_ADA01_BG2",
+    "house": "BadGuy2",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "FV",
+      3
+     ]
+    ],
+    "script": [
+     [
+      11,
+      11
+     ],
+     [
+      49,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0e03a39c",
+   "name": "Def_ADA01_BG1_SC AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "SCHP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b63fefc",
+    "name": "Def_ADA01_BG1",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "FV",
+      3
+     ]
+    ],
+    "script": [
+     [
+      3,
+      37
+     ],
+     [
+      5,
+      120
+     ],
+     [
+      3,
+      61
+     ],
+     [
+      5,
+      120
+     ],
+     [
+      3,
+      38
+     ],
+     [
+      5,
+      120
+     ],
+     [
+      58,
+      131074
+     ],
+     [
+      5,
+      60
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      6,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0e03a24c",
+   "name": "Def_ADA01_BG2_K AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "ZEP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0e03adfc",
+    "name": "Def_ADA01_BG2",
+    "house": "BadGuy2",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "FV",
+      3
+     ]
+    ],
+    "script": [
+     [
+      11,
+      11
+     ],
+     [
+      49,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0e03a0fc",
+   "name": "Def_ADA02_BG1_SC AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "SCHP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0e04060c",
+    "name": "Def_ADA02_BG1",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "JUMPJET",
+      5
+     ]
+    ],
+    "script": [
+     [
+      3,
+      37
+     ],
+     [
+      5,
+      120
+     ],
+     [
+      3,
+      61
+     ],
+     [
+      5,
+      120
+     ],
+     [
+      3,
+      38
+     ],
+     [
+      5,
+      120
+     ],
+     [
+      3,
+      42
+     ],
+     [
+      5,
+      60
+     ],
+     [
+      58,
+      131074
+     ],
+     [
+      5,
+      60
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      6,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0e03bedc",
+   "name": "Def_ADA02_BG2_K AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "ZEP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0e03a63c",
+    "name": "Def_ADA02_BG2",
+    "house": "BadGuy2",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "JUMPJET",
+      5
+     ]
+    ],
+    "script": [
+     [
+      11,
+      11
+     ],
+     [
+      49,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0e03b6cc",
+   "name": "Def_ADA02_BG2_SC AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "SCHP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0e03a63c",
+    "name": "Def_ADA02_BG2",
+    "house": "BadGuy2",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "JUMPJET",
+      5
+     ]
+    ],
+    "script": [
+     [
+      11,
+      11
+     ],
+     [
+      49,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0e0357fc",
+   "name": "Def_Armor (H) AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 0,
+   "related": "NAWEAP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 40,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    false,
+    false
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0e033b9c",
+    "name": "Def_Armor (H)",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MGTK",
+      3
+     ]
+    ],
+    "script": [
+     [
+      11,
+      11
+     ],
+     [
+      49,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0e03546c",
+   "name": "Def_Armor (E_M) AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 2,
+   "condition": 1,
+   "related": "GAWEAP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 40,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0e0356cc",
+    "name": "Def_Armor (E_M)",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MTNK",
+      4
+     ]
+    ],
+    "script": [
+     [
+      11,
+      11
+     ],
+     [
+      49,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0e034edc",
+   "name": "Def_Armor (Any) AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 2,
+   "condition": 1,
+   "related": "GAPILE",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 30,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0c3026bc",
+    "name": "Def_Armor (Any)",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "GGI",
+      5
+     ]
+    ],
+    "script": [
+     [
+      11,
+      11
+     ],
+     [
+      49,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0e048edc",
+   "name": "Def_Engineer AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 1,
+   "condition": 1,
+   "related": "GAPILE",
+   "count": 1,
+   "comparator": 3,
+   "weight": 30,
+   "min_weight": 20,
+   "max_weight": 40,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0e02e7dc",
+    "name": "Def_Engineer",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "ENGINEER",
+      2
+     ]
+    ],
+    "script": [
+     [
+      11,
+      11
+     ],
+     [
+      49,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0e05154c",
+   "name": "Def_Infantry(E_M) AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 1,
+   "condition": 1,
+   "related": "GAPILE",
+   "count": 1,
+   "comparator": 3,
+   "weight": 40,
+   "min_weight": 40,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0e050efc",
+    "name": "Def_Infantry(E_M)",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      5
+     ]
+    ],
+    "script": [
+     [
+      11,
+      11
+     ],
+     [
+      49,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0e0511bc",
+   "name": "Def_Infantry(H) AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 1,
+   "related": "GATECH",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    false,
+    false
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0e05141c",
+    "name": "Def_Infantry(H)",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "GHOST",
+      3
+     ]
+    ],
+    "script": [
+     [
+      11,
+      11
+     ],
+     [
+      49,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b54448c",
+   "name": "Amb_MirageBQ AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 0,
+   "related": "APOC",
+   "count": 1,
+   "comparator": 4,
+   "weight": 40,
+   "min_weight": 10,
+   "max_weight": 40,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0c2dd4ec",
+    "name": "Amb_MirageBQ",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MGTK",
+      2
+     ]
+    ],
+    "script": [
+     [
+      16,
+      68
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b54433c",
+   "name": "Amb_MirageBR AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 1,
+   "related": "APOC",
+   "count": 1,
+   "comparator": 4,
+   "weight": 40,
+   "min_weight": 10,
+   "max_weight": 40,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0c2e3efc",
+    "name": "Amb_MirageBR",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MGTK",
+      2
+     ]
+    ],
+    "script": [
+     [
+      16,
+      69
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b5441ec",
+   "name": "Amb_MirageBS AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 1,
+   "related": "APOC",
+   "count": 1,
+   "comparator": 4,
+   "weight": 40,
+   "min_weight": 10,
+   "max_weight": 40,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0c2e390c",
+    "name": "Amb_MirageBS",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MGTK",
+      2
+     ]
+    ],
+    "script": [
+     [
+      16,
+      70
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b54409c",
+   "name": "Amb_MirageBT AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 1,
+   "related": "APOC",
+   "count": 1,
+   "comparator": 4,
+   "weight": 40,
+   "min_weight": 10,
+   "max_weight": 40,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0966117c",
+    "name": "Amb_MirageBT",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MGTK",
+      2
+     ]
+    ],
+    "script": [
+     [
+      16,
+      71
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b544d8c",
+   "name": "Amb_MirageBU AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 1,
+   "related": "APOC",
+   "count": 1,
+   "comparator": 4,
+   "weight": 40,
+   "min_weight": 10,
+   "max_weight": 40,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0966b2cc",
+    "name": "Amb_MirageBU",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MGTK",
+      2
+     ]
+    ],
+    "script": [
+     [
+      16,
+      72
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b545c4c",
+   "name": "Amb_MirageBW AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 1,
+   "related": "APOC",
+   "count": 1,
+   "comparator": 4,
+   "weight": 40,
+   "min_weight": 10,
+   "max_weight": 40,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "09657e2c",
+    "name": "Amb_MirageBW",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MGTK",
+      2
+     ]
+    ],
+    "script": [
+     [
+      16,
+      74
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b545afc",
+   "name": "Amb_MirageBV AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 1,
+   "related": "APOC",
+   "count": 1,
+   "comparator": 4,
+   "weight": 40,
+   "min_weight": 10,
+   "max_weight": 40,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0965640c",
+    "name": "Amb_MirageBV",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MGTK",
+      2
+     ]
+    ],
+    "script": [
+     [
+      16,
+      73
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc471bc",
+   "name": "Gen_Engineer IFV AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 1,
+   "related": "GAOREP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 40,
+   "min_weight": 20,
+   "max_weight": 40,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0bbff54c",
+    "name": "Gen_Engineer IFV",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "FV",
+      1
+     ],
+     [
+      "ENGINEER",
+      1
+     ]
+    ],
+    "script": [
+     [
+      14,
+      0
+     ],
+     [
+      58,
+      131073
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc4706c",
+   "name": "Attk_ArmorLF1 AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "HTNK",
+   "count": 2,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 30,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0965abfc",
+    "name": "Attk_ArmorLF1",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MTNK",
+      3
+     ],
+     [
+      "FV",
+      1
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      37
+     ],
+     [
+      3,
+      47
+     ],
+     [
+      3,
+      55
+     ],
+     [
+      3,
+      56
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc46edc",
+   "name": "Attk_ArmorLF2 AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 2,
+   "condition": 0,
+   "related": "NAWEAP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 30,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0965953c",
+    "name": "Attk_ArmorLF2",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "GGI",
+      4
+     ],
+     [
+      "E1",
+      2
+     ],
+     [
+      "MTNK",
+      3
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      37
+     ],
+     [
+      3,
+      46
+     ],
+     [
+      3,
+      58
+     ],
+     [
+      3,
+      59
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc46d8c",
+   "name": "Attk_ArmorRFa AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 0,
+   "related": "NAREFN",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 40,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "09604efc",
+    "name": "Attk_ArmorRFa",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "FV",
+      1
+     ],
+     [
+      "MTNK",
+      3
+     ],
+     [
+      "MGTK",
+      1
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      38
+     ],
+     [
+      3,
+      49
+     ],
+     [
+      3,
+      30
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc46c3c",
+   "name": "Attk_ArmorRFb AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 1,
+   "related": "GAPILE",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "096068cc",
+    "name": "Attk_ArmorRFb",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      4
+     ],
+     [
+      "GGI",
+      4
+     ],
+     [
+      "GHOST",
+      1
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      38
+     ],
+     [
+      3,
+      49
+     ],
+     [
+      3,
+      30
+     ],
+     [
+      3,
+      29
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc46aec",
+   "name": "Attk_ArmorCa_1 AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "NAREFN",
+   "count": 1,
+   "comparator": 4,
+   "weight": 50,
+   "min_weight": 30,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0939c19c",
+    "name": "Attk_ArmorCa",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MTNK",
+      4
+     ],
+     [
+      "FV",
+      2
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      66
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      3
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc4699c",
+   "name": "Attk_ArmorCa_2 AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "NAWEAP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 30,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0939c19c",
+    "name": "Attk_ArmorCa",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MTNK",
+      4
+     ],
+     [
+      "FV",
+      2
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      66
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      3
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc4684c",
+   "name": "Attk_ArmorCb AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 1,
+   "related": "GATECH",
+   "count": 1,
+   "comparator": 3,
+   "weight": 60,
+   "min_weight": 20,
+   "max_weight": 60,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "093a6efc",
+    "name": "Attk_ArmorCb",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MGTK",
+      3
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      66
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      0,
+      3
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b545edc",
+   "name": "Attk_Air01 AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "NAPOWR",
+   "count": 1,
+   "comparator": 3,
+   "weight": 60,
+   "min_weight": 20,
+   "max_weight": 70,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "093a61cc",
+    "name": "Attk_Air01",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "ORCA",
+      2
+     ]
+    ],
+    "script": [
+     [
+      0,
+      5
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      3
+     ],
+     [
+      0,
+      6
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b546c1c",
+   "name": "Attk_Air02 AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "NAREFN",
+   "count": 1,
+   "comparator": 3,
+   "weight": 60,
+   "min_weight": 20,
+   "max_weight": 70,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "093a475c",
+    "name": "Attk_Air02",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 3,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "JUMPJET",
+      5
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      0,
+      3
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0ac8138c",
+   "name": "Spec_SEAL Raid (M) AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 7,
+   "condition": 0,
+   "related": "NARADR",
+   "count": 1,
+   "comparator": 3,
+   "weight": 40,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0ac8783c",
+    "name": "Spec_SEAL Raid (M)",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": true,
+    "units": [
+     [
+      "SHAD",
+      1
+     ],
+     [
+      "GHOST",
+      4
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      14,
+      0
+     ],
+     [
+      47,
+      196617
+     ],
+     [
+      8,
+      2
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0ac84c6c",
+   "name": "Spec_SEAL Raid (H) AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 7,
+   "condition": 0,
+   "related": "NATECH",
+   "count": 1,
+   "comparator": 3,
+   "weight": 40,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    false,
+    false
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0ac8125c",
+    "name": "Spec_SEAL Raid (H)",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": true,
+    "units": [
+     [
+      "SHAD",
+      1
+     ],
+     [
+      "GHOST",
+      4
+     ]
+    ],
+    "script": [
+     [
+      14,
+      0
+     ],
+     [
+      47,
+      131097
+     ],
+     [
+      8,
+      2
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      6
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      0,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b61a54c",
+   "name": "Spec_Engineer Raid (E_M) AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 7,
+   "condition": 0,
+   "related": "NAREFN",
+   "count": 1,
+   "comparator": 4,
+   "weight": 40,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b626ccc",
+    "name": "Spec_Engineer Raid (E_M)",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": true,
+    "units": [
+     [
+      "SHAD",
+      1
+     ],
+     [
+      "ENGINEER",
+      3
+     ],
+     [
+      "GHOST",
+      1
+     ]
+    ],
+    "script": [
+     [
+      14,
+      0
+     ],
+     [
+      47,
+      131081
+     ],
+     [
+      8,
+      2
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b62c1fc",
+   "name": "Spec_Engineer Raid (H) AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 7,
+   "condition": 0,
+   "related": "NANRCT",
+   "count": 1,
+   "comparator": 3,
+   "weight": 40,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    false,
+    false
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b61a41c",
+    "name": "Spec_Engineer Raid (H)",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "SHAD",
+      1
+     ],
+     [
+      "ENGINEER",
+      3
+     ],
+     [
+      "GHOST",
+      1
+     ]
+    ],
+    "script": [
+     [
+      14,
+      0
+     ],
+     [
+      47,
+      131097
+     ],
+     [
+      8,
+      2
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      6
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b617cec",
+   "name": "Spec_Engineer Raid (Any) AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 1,
+   "condition": 0,
+   "related": "NAHAND",
+   "count": 1,
+   "comparator": 3,
+   "weight": 40,
+   "min_weight": 10,
+   "max_weight": 40,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b614efc",
+    "name": "Spec_Engineer Raid (Any)",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "ENGINEER",
+      2
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      47
+     ],
+     [
+      3,
+      55
+     ],
+     [
+      3,
+      21
+     ],
+     [
+      46,
+      196617
+     ],
+     [
+      0,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc45c3c",
+   "name": "Spec_IFV_SEAL AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 1,
+   "related": "GATECH",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b6173ac",
+    "name": "Spec_IFV_SEAL",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "FV",
+      1
+     ],
+     [
+      "GHOST",
+      1
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      14,
+      0
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      8,
+      0
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc45aec",
+   "name": "Spec_Spy01 AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 5,
+   "condition": 0,
+   "related": "NAWEAP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 10,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b611a3c",
+    "name": "Spec_Spy01",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "SPY",
+      1
+     ]
+    ],
+    "script": [
+     [
+      0,
+      4
+     ],
+     [
+      47,
+      131086
+     ],
+     [
+      46,
+      131086
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      47,
+      131086
+     ],
+     [
+      46,
+      131081
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc4599c",
+   "name": "Spec_Spy02 AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 5,
+   "condition": 0,
+   "related": "NATECH",
+   "count": 1,
+   "comparator": 3,
+   "weight": 40,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b61fefc",
+    "name": "Spec_Spy02",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "SPY",
+      1
+     ]
+    ],
+    "script": [
+     [
+      0,
+      4
+     ],
+     [
+      47,
+      131083
+     ],
+     [
+      46,
+      131083
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      47,
+      131082
+     ],
+     [
+      46,
+      131082
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc4584c",
+   "name": "Spec_Spy03 AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 5,
+   "condition": 0,
+   "related": "NAREFN",
+   "count": 1,
+   "comparator": 4,
+   "weight": 40,
+   "min_weight": 20,
+   "max_weight": 40,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b61f51c",
+    "name": "Spec_Spy03",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "SPY",
+      1
+     ]
+    ],
+    "script": [
+     [
+      0,
+      4
+     ],
+     [
+      47,
+      131087
+     ],
+     [
+      46,
+      131087
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      47,
+      131081
+     ],
+     [
+      46,
+      131081
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc456fc",
+   "name": "Spec_Spy04 AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 5,
+   "condition": 0,
+   "related": "NAPOWR",
+   "count": 4,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b61ecac",
+    "name": "Spec_Spy04",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "SPY",
+      1
+     ]
+    ],
+    "script": [
+     [
+      0,
+      4
+     ],
+     [
+      47,
+      131081
+     ],
+     [
+      46,
+      131081
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      47,
+      131085
+     ],
+     [
+      46,
+      131085
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc455ac",
+   "name": "Attk_InfantryLF01 AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 2,
+   "condition": 0,
+   "related": "NAHAND",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b61340c",
+    "name": "Attk_InfantryLF01",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      5
+     ],
+     [
+      "GGI",
+      2
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      37
+     ],
+     [
+      3,
+      47
+     ],
+     [
+      3,
+      55
+     ],
+     [
+      3,
+      20
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc4545c",
+   "name": "Attk_InfantryLF02 AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 1,
+   "related": "GATECH",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b61cd6c",
+    "name": "Attk_InfantryLF02",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      3
+     ],
+     [
+      "GGI",
+      2
+     ],
+     [
+      "GHOST",
+      1
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      37
+     ],
+     [
+      3,
+      46
+     ],
+     [
+      3,
+      58
+     ],
+     [
+      3,
+      69
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      46,
+      131087
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc4530c",
+   "name": "Attk_InfantryRF AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 2,
+   "condition": 0,
+   "related": "NAHAND",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b617bbc",
+    "name": "Attk_InfantryRF",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      5
+     ],
+     [
+      "GGI",
+      2
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      38
+     ],
+     [
+      3,
+      49
+     ],
+     [
+      3,
+      76
+     ],
+     [
+      3,
+      13
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc451bc",
+   "name": "Attk_Infantry (E_M) AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 1,
+   "condition": 1,
+   "related": "GAPILE",
+   "count": 1,
+   "comparator": 3,
+   "weight": 40,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b61dc2c",
+    "name": "Attk_Infantry (E_M)",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      6
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc4506c",
+   "name": "Attk_Infantry (H) AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 3,
+   "condition": 1,
+   "related": "GATECH",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    false,
+    false
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b618dac",
+    "name": "Attk_Infantry (H)",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "GGI",
+      3
+     ],
+     [
+      "GHOST",
+      3
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      3,
+      40
+     ],
+     [
+      3,
+      29
+     ],
+     [
+      3,
+      98
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      6
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc44edc",
+   "name": "Attk_BombardC AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 1,
+   "related": "GATECH",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b67da0c",
+    "name": "Attk_BombardC",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MTNK",
+      2
+     ],
+     [
+      "MGTK",
+      2
+     ],
+     [
+      "SREF",
+      2
+     ]
+    ],
+    "script": [
+     [
+      53,
+      0
+     ],
+     [
+      3,
+      66
+     ],
+     [
+      53,
+      0
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      6
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc44d8c",
+   "name": "Attk_BombardLF01 AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 0,
+   "related": "APOC",
+   "count": 1,
+   "comparator": 4,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b67c8ec",
+    "name": "Attk_BombardLF01",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MGTK",
+      3
+     ],
+     [
+      "SREF",
+      2
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      37
+     ],
+     [
+      3,
+      45
+     ],
+     [
+      3,
+      77
+     ],
+     [
+      3,
+      55
+     ],
+     [
+      3,
+      21
+     ],
+     [
+      3,
+      10
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc44c3c",
+   "name": "Attk_BombardLF02 AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 8,
+   "condition": 0,
+   "related": "NATECH",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 20,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b623cbc",
+    "name": "Attk_BombardLF02",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "SREF",
+      3
+     ],
+     [
+      "MTNK",
+      3
+     ],
+     [
+      "FV",
+      2
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      37
+     ],
+     [
+      3,
+      46
+     ],
+     [
+      3,
+      58
+     ],
+     [
+      3,
+      59
+     ],
+     [
+      3,
+      23
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      6
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc44aec",
+   "name": "Attk_BombardRF AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 0,
+   "related": "APOC",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 30,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b6263cc",
+    "name": "Attk_BombardRF",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "FV",
+      2
+     ],
+     [
+      "MGTK",
+      2
+     ],
+     [
+      "SREF",
+      2
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      38
+     ],
+     [
+      3,
+      49
+     ],
+     [
+      3,
+      76
+     ],
+     [
+      3,
+      13
+     ],
+     [
+      0,
+      6
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0bc4499c",
+   "name": "Attk_Bombard (H) AITrig",
+   "enabled": true,
+   "owner_raw": "<all>",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 0,
+   "related": "NAPOWR",
+   "count": 4,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 30,
+   "max_weight": 60,
+   "difficulty": [
+    false,
+    false,
+    false
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b5c6d2c",
+    "name": "Attk_Bombard (H)",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "FV",
+      2
+     ],
+     [
+      "SREF",
+      4
+     ],
+     [
+      "MGTK",
+      2
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      61
+     ],
+     [
+      3,
+      66
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      46,
+      131097
+     ],
+     [
+      0,
+      6
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b62ce5c",
+   "name": "Attk_Chrono (E_M) AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 3,
+   "condition": 6,
+   "related": "<none>",
+   "count": 0,
+   "comparator": 0,
+   "weight": 500,
+   "min_weight": 500,
+   "max_weight": 500,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b61aa1c",
+    "name": "Attk_Chrono (E_M)",
+    "house": "BadGuy2",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MTNK",
+      4
+     ],
+     [
+      "FV",
+      2
+     ]
+    ],
+    "script": [
+     [
+      3,
+      78
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      56,
+      131087
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      46,
+      131087
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b62a56c",
+   "name": "Attk_Chrono (H) AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 9,
+   "condition": 6,
+   "related": "<none>",
+   "count": 0,
+   "comparator": 0,
+   "weight": 500,
+   "min_weight": 500,
+   "max_weight": 500,
+   "difficulty": [
+    false,
+    false,
+    false
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b62adcc",
+    "name": "Attk_Chrono (H)",
+    "house": "BadGuy2",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "FV",
+      1
+     ],
+     [
+      "MGTK",
+      2
+     ],
+     [
+      "SREF",
+      3
+     ]
+    ],
+    "script": [
+     [
+      3,
+      78
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      56,
+      131086
+     ],
+     [
+      46,
+      131086
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      6
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b548d8c",
+   "name": "Attk_Air03 AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 3,
+   "condition": 0,
+   "related": "NAREFN",
+   "count": 2,
+   "comparator": 3,
+   "weight": 60,
+   "min_weight": 30,
+   "max_weight": 70,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b5cd3dc",
+    "name": "Attk_Air03",
+    "house": "BadGuy2",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "ORCA",
+      4
+     ]
+    ],
+    "script": [
+     [
+      0,
+      3
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      6
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b62381c",
+   "name": "Attk_DefEinstein01 AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 2,
+   "condition": 1,
+   "related": "GAPILE",
+   "count": 1,
+   "comparator": 3,
+   "weight": 40,
+   "min_weight": 20,
+   "max_weight": 40,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b61c5dc",
+    "name": "Attk_DefEinstein01",
+    "house": "BadGuy2",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      2
+     ],
+     [
+      "GGI",
+      3
+     ]
+    ],
+    "script": [
+     [
+      3,
+      80
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b620c6c",
+   "name": "Attk_DefEinstein02 AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 2,
+   "condition": 1,
+   "related": "GAPILE",
+   "count": 1,
+   "comparator": 3,
+   "weight": 40,
+   "min_weight": 20,
+   "max_weight": 40,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b62465c",
+    "name": "Attk_DefEinstein02",
+    "house": "BadGuy2",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      2
+     ],
+     [
+      "GGI",
+      3
+     ]
+    ],
+    "script": [
+     [
+      3,
+      81
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b62293c",
+   "name": "Attk_DefEinstein03 AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 2,
+   "condition": 1,
+   "related": "GAPILE",
+   "count": 1,
+   "comparator": 3,
+   "weight": 50,
+   "min_weight": 30,
+   "max_weight": 50,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b62423c",
+    "name": "Attk_DefEinstein03",
+    "house": "BadGuy2",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      2
+     ],
+     [
+      "GGI",
+      3
+     ]
+    ],
+    "script": [
+     [
+      3,
+      82
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0b6227ec",
+   "name": "Attk_DefEinstein04 AITrig",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 2,
+   "condition": 1,
+   "related": "GAPILE",
+   "count": 1,
+   "comparator": 3,
+   "weight": 40,
+   "min_weight": 20,
+   "max_weight": 40,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0b62314c",
+    "name": "Attk_DefEinstein04",
+    "house": "BadGuy2",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "E1",
+      2
+     ],
+     [
+      "GGI",
+      3
+     ]
+    ],
+    "script": [
+     [
+      3,
+      83
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0914a44c",
+   "name": "Attk_Chrono(E_M)_BG1",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 3,
+   "condition": 6,
+   "related": "<none>",
+   "count": 0,
+   "comparator": 0,
+   "weight": 500,
+   "min_weight": 500,
+   "max_weight": 500,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0911865c",
+    "name": "Attk_Chrono(E_M)_BG1",
+    "house": "BadGuy2",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "MTNK",
+      4
+     ],
+     [
+      "FV",
+      2
+     ]
+    ],
+    "script": [
+     [
+      56,
+      196619
+     ],
+     [
+      39,
+      6
+     ],
+     [
+      46,
+      196619
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      6
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "09818a1c",
+   "name": "Attk_BattleFort02",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 10,
+   "condition": 1,
+   "related": "GAWEAP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 70,
+   "min_weight": 50,
+   "max_weight": 70,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "09819b4c",
+    "name": "Attk_BattleFort02",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 2,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "BFRT",
+      1
+     ],
+     [
+      "E1",
+      2
+     ],
+     [
+      "GGI",
+      2
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      14,
+      0
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "098188cc",
+   "name": "Attk_BattleFort01",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 10,
+   "condition": 1,
+   "related": "GAWEAP",
+   "count": 1,
+   "comparator": 3,
+   "weight": 70,
+   "min_weight": 50,
+   "max_weight": 70,
+   "difficulty": [
+    false,
+    true,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "09817e1c",
+    "name": "Attk_BattleFort01",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 3,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "BFRT",
+      2
+     ]
+    ],
+    "script": [
+     [
+      54,
+      0
+     ],
+     [
+      3,
+      66
+     ],
+     [
+      49,
+      0
+     ],
+     [
+      0,
+      3
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "091537ac",
+   "name": "Attk_BG1_Special01",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 1,
+   "related": "GAPILE",
+   "count": 1,
+   "comparator": 3,
+   "weight": 70,
+   "min_weight": 40,
+   "max_weight": 70,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "091542ac",
+    "name": "Attk_BG1_Special01",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "CIVAN",
+      1
+     ]
+    ],
+    "script": [
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "091505fc",
+   "name": "Attk_BG1_Special02",
+   "enabled": true,
+   "owner_raw": "BadGuy1",
+   "room": "BadGuy1",
+   "tech_level": 9,
+   "condition": 1,
+   "related": "GAPILE",
+   "count": 1,
+   "comparator": 3,
+   "weight": 70,
+   "min_weight": 40,
+   "max_weight": 70,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "091548ec",
+    "name": "Attk_BG1_Special02",
+    "house": "BadGuy1",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "CIVAN",
+      1
+     ]
+    ],
+    "script": [
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0915aedc",
+   "name": "Attk_BG2_Special01",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 9,
+   "condition": 1,
+   "related": "GAPILE",
+   "count": 1,
+   "comparator": 3,
+   "weight": 70,
+   "min_weight": 40,
+   "max_weight": 70,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0915043c",
+    "name": "Attk_BG2_Special01",
+    "house": "BadGuy2",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "CIVAN",
+      1
+     ]
+    ],
+    "script": [
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "0915ad8c",
+   "name": "Attk_BG2_Special02",
+   "enabled": true,
+   "owner_raw": "BadGuy2",
+   "room": "BadGuy2",
+   "tech_level": 9,
+   "condition": 1,
+   "related": "GAPILE",
+   "count": 1,
+   "comparator": 3,
+   "weight": 70,
+   "min_weight": 40,
+   "max_weight": 70,
+   "difficulty": [
+    false,
+    false,
+    true
+   ],
+   "secondary_team": "0",
+   "team": {
+    "id": "0915030c",
+    "name": "Attk_BG2_Special02",
+    "house": "BadGuy2",
+    "entry": "",
+    "max": 1,
+    "full": false,
+    "transports_return": false,
+    "units": [
+     [
+      "CIVAN",
+      1
+     ]
+    ],
+    "script": [
+     [
+      0,
+      9
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  }
+ ]
+}

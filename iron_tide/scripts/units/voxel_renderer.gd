@@ -22,6 +22,8 @@ class Atlas:
 	var ratios: Array[Vector2] = []
 	var grade: Color
 	var split_shadow: bool
+	var shadow_art: Dictionary = {}
+	var _shadow_art_resolved := false
 
 	func _init(data: Dictionary) -> void:
 		art = data
@@ -61,27 +63,35 @@ static func atlas(data: Dictionary) -> Atlas:
 	return prepared
 
 static func draw(unit: Unit, radius: float) -> bool:
-	if not TYPES.has(unit.unit_id) or unit.is_naval or not unit._seq.is_empty() or unit._ra3_model!=null or unit.casemate_thruster!=null or unit._rock_t>0.0 or unit.has_slope_pose(): return false
-	if unit.special.get("hero_skin",false) or unit.special.has(Unit.Furnace.STANCE): return false
-	if unit.unit_id in ["TTNK","SREF"] and unit.yr_finish!=null: return false
-	if unit.unit_id=="HARV" and unit.side=="ally" and unit.cosmetic_outfit().get("skin")=="night_shift": return false
 	var hull: Atlas = unit._voxel_hull
 	var shadow: Atlas = unit._voxel_shadow
+	if hull == null or shadow == null or unit.is_naval or not unit._seq.is_empty() or unit._ra3_model != null or unit.casemate_thruster != null or unit._rock_t > 0.0 or unit.has_slope_pose(): return false
+	var uid := unit.unit_id
+	if not TYPES.has(uid): return false
+	var sp: Dictionary = unit.special
+	var sp_has := not sp.is_empty()
+	if sp_has and (sp.get("hero_skin", false) or sp.has(Unit.Furnace.STANCE)): return false
+	if unit.yr_finish != null and (uid == "TTNK" or uid == "SREF"): return false
+	if uid == "HARV" and unit.side == "ally" and unit.cosmetic_outfit().get("skin") == "night_shift": return false
 	var turret: Atlas = unit._voxel_turret
-	if hull==null or shadow==null or (not unit._ra2_tur.is_empty() and turret==null): return false
+	if turret == null and not unit._ra2_tur.is_empty(): return false
 	var frame := hull.facing(unit.hull_angle)
 	var lift := unit._visual_lift()
 	var scale := Unit.RA2_SPRITE_SCALE
-	var base := Vector2(-hull.anchor.x*scale,radius*0.35-hull.anchor.y*scale-lift)
-	var body_rect := Rect2(base,hull.scaled_size)
-	var shadow_rect := Rect2(base+Vector2(0.0,lift)+Iso.dir(unit.bridge_contact_offset()),shadow.scaled_size)
-	var alpha := Ra3Mirage.CloakVisual.opacity(unit)
+	var base := Vector2(-hull.anchor.x * scale, radius * 0.35 - hull.anchor.y * scale - lift)
+	var body_rect := Rect2(base, hull.scaled_size)
+	var bo := unit.bridge_contact_offset()
+	var shadow_rect := Rect2(base + Vector2(0.0, lift) + (Iso.dir(bo) if bo != Vector2.ZERO else Vector2.ZERO), shadow.scaled_size)
+	var alpha: float = 1.0 if (Ra3Mirage.CloakVisual._active_ids.is_empty() and (not sp_has or (not sp.has("echo_cloaked") and not sp.has("progression_v1")))) else Ra3Mirage.CloakVisual.opacity(unit)
 	var joint: Texture2D
-	var turret_frame := turret.facing(unit.turret_angle) if turret!=null else -1
-	if hull.split_shadow and turret!=null:
-		var turret_shadow := RA2Art.art(str(turret.art.key)+"_shd")
+	var turret_frame := turret.facing(unit.turret_angle) if turret != null else -1
+	if hull.split_shadow and turret != null:
+		if not turret._shadow_art_resolved:
+			turret._shadow_art_resolved = true
+			turret.shadow_art = RA2Art.art(str(turret.art.key) + "_shd")
+		var turret_shadow := turret.shadow_art
 		if not turret_shadow.is_empty():
-			joint = RA2Art.unit_shadow_texture(shadow.art,turret_shadow,frame,unit._sprite_facing(turret_shadow,unit.turret_angle))
+			joint = RA2Art.unit_shadow_texture(shadow.art, turret_shadow, frame, unit._sprite_facing(turret_shadow, unit.turret_angle))
 	if joint!=null: unit.draw_texture_rect(joint,shadow_rect,false,Color(0,0,0,0.5*alpha))
 	else: unit.draw_texture_rect_region(shadow.art.tex,shadow_rect,shadow.sources[posmod(frame,shadow.facings)],Color(0,0,0,0.5*alpha))
 	var grade := hull.grade

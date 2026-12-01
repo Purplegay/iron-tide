@@ -4,7 +4,10 @@ const R=preload("res://scripts/units/expansion_rules.gd")
 
 static func tick(unit,dt:float) -> void:
 	var s:=R.state(unit)
+	var had_dc: bool = s.has("dive_cloak")
 	R.timers(s,["afterheat_cd","capacitor_cd","dive_boost","dive_cloak","move_lock"],dt)
+	if had_dc and not s.has("dive_cloak"):
+		AlliedAbilities.unregister_dive_cloak(unit)
 	if R.talent_rank(unit,"mirage_afterheat")>=0:
 		if AlliedAbilities.mirage_at_rest(unit) and float(unit.special.get("reveal",0))<=0:
 			s.hidden=float(s.get("hidden",0))+dt
@@ -37,6 +40,7 @@ static func tick(unit,dt:float) -> void:
 		s.tracking.left-=dt
 		if s.tracking.left<=0 or not AlliedAbilities.alive(s.tracking.target):s.erase("tracking")
 	if unit.unit_id=="BEAG" and unit.logistics.air_state=="parked":
+		if s.has("dive_cloak"): AlliedAbilities.unregister_dive_cloak(unit)
 		s.erase("dive_cloak");s.erase("dive_boost")
 		if unit.logistics.ammo==unit.logistics.ammo_max:s.erase("dive_used")
 
@@ -52,6 +56,7 @@ static func shot(unit,target,bonus:Dictionary) -> void:
 	if R.talent_rank(unit,"dive_momentum")>=0 and R.enemy(unit,target) and not s.get("dive_used",false):
 		s.dive_used=true;s.dive_boost=P.number("mechanic/talents_legacy","boost_seconds")
 		s.dive_cloak=R.talent(unit,"dive_momentum","cloak")
+		if float(s.dive_cloak) > 0.0: AlliedAbilities.register_dive_cloak(unit)
 		R.label(unit,"俯冲余势 · 隐身 %ss"%String.num(s.dive_cloak,2))
 
 static func hit(actor,target,extra:bool) -> void:

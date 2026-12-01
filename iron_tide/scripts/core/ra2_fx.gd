@@ -1,5 +1,6 @@
 class_name Ra2Fx
 extends Node2D
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 ## RA2 攻击特效播放器：把 art.ini 动画 SHP（武器 Anim= 炮口火光 / 弹头 AnimList= 命中动画 /
 ## 弹道 Image= 可见弹体）按 Rate（本工程换算为 fps）逐帧播放。
 ##
@@ -132,7 +133,7 @@ func start_at_frame(first: int) -> void:
 	queue_redraw()
 
 func _process(delta: float) -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(38)
+	var _call_log_scope = _COUNTERS.enter(38) if _COUNTERS.owner != 0 else null
 	if anim.is_empty():
 		queue_free()
 		return
@@ -147,7 +148,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 func _draw() -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(39)
+	var _call_log_scope = _COUNTERS.enter(39) if _COUNTERS.owner != 0 else null
 	if anim.is_empty():
 		return
 	Iso.begin(self)

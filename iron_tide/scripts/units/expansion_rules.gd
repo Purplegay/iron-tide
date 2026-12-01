@@ -1,6 +1,7 @@
 extends RefCounted
 
 const EMPTY_STATE:Dictionary={}
+const EMPTY_ARRAY:Array=[]
 const ZERO_RANK_VALUES:Array=[0,0,0,0]
 const KEY="progression_v1"
 const CELL=55.0
@@ -24,8 +25,28 @@ static func value(actor,id:String,key:String) -> float:
 static func talent_rank(actor,id:String) -> int:
 	# Same ownership gate as BattleRequest.has_unit_talent, before status queries.
 	if not is_instance_valid(actor) or actor.side != "ally": return -1
-	if not active(actor) or not BattleRequest.has_unit_talent(actor.unit_id,id,actor.side):return -1
-	return MetaProgress.talent_rank(actor.unit_id,id,BattleRequest.combat_context.get("unit_talents",{}))
+	if not BattleRequest.extensions_enabled(): return -1
+	if actor is Unit or actor is Building:
+		if actor._dead or actor.hp <= 0.0 or actor.is_queued_for_deletion() or actor.special.has("expansion_temporary"): return -1
+	elif not AlliedAbilities.alive(actor) or actor.special.has("expansion_temporary"): return -1
+	var uid: String = actor.unit_id
+	var cc: Dictionary = BattleRequest.combat_context
+	if cc.has("unit_talents"):
+		var ut = cc.unit_talents
+		if not ut is Dictionary: return -1
+		var sel = ut.get(uid)
+		if sel == null: return -1
+		var opts: Dictionary = GameData.meta_config.get("unit_talents", EMPTY_STATE).get(uid, EMPTY_STATE)
+		if not opts.has(id): return -1
+		if sel is Dictionary:
+			if not sel.has(id): return -1
+			return clampi(int(sel[id]), 0, opts[id].get("ranks", EMPTY_ARRAY).size())
+		if sel is Array:
+			return 0 if sel.has(id) else -1
+		return 0 if (sel is String and sel == id) else -1
+	if uid == "R3REAPER" and id == "reaper_fire_control" and cc.get("technologies", EMPTY_ARRAY).has(id):
+		return 0 if GameData.meta_config.get("unit_talents", EMPTY_STATE).get(uid, EMPTY_STATE).has(id) else -1
+	return -1
 
 static func talent(actor,id:String,key:String) -> float:
 	var level:=talent_rank(actor,id)

@@ -110,6 +110,8 @@ func set_bridge_damage(flags: Dictionary, broken: Array) -> void:
 	_native_base.clear()
 
 const _NATIVE_MAPS = preload("res://scripts/world/native_maps.gd")
+const _TIME_SHIFT = preload("res://scripts/world/time_shift.gd")
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 const _NATIVE_CELL := 55.0
 var _native_query_side: int = 0
 var _native_query_mask: PackedByteArray = PackedByteArray()
@@ -117,7 +119,7 @@ var _native_query_mask: PackedByteArray = PackedByteArray()
 func native_flags(point: Vector2) -> int:
 	var cx := floori(point.x / _NATIVE_CELL)
 	var cy := floori(point.y / _NATIVE_CELL)
-	if time_shift_area.has_area() and not preload("res://scripts/world/time_shift.gd").region(Vector2i(cx, cy), time_shift_area): return 0
+	if time_shift_area.has_area() and not _TIME_SHIFT.region(Vector2i(cx, cy), time_shift_area): return 0
 	if not bridge_flags.is_empty():
 		var bf = bridge_flags.get(Vector2i(cx, cy))
 		if bf != null: return int(bf)
@@ -316,7 +318,7 @@ func near_deck(p: Vector2, margin := 0.0) -> bool:
 	return bridge_at(p,margin).has_area()
 
 func bridge_at(p: Vector2, margin := 0.0) -> Rect2:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(50)
+	var _call_log_scope = _COUNTERS.enter(50) if _COUNTERS.owner != 0 else null
 	var decks := bridge_decks
 	var candidate := -1
 	if not native_map_id.is_empty():
@@ -333,15 +335,15 @@ func bridge_at(p: Vector2, margin := 0.0) -> Rect2:
 		if gap.has_point(p): return Rect2()
 	if candidate > 0:
 		var deck: Rect2 = decks[candidate - 1]
-		preload("res://scripts/world/battle_call_counters.gd").iterations(50,1)
+		if _COUNTERS.owner != 0: _COUNTERS.iterations(50, 1)
 		return deck if deck.grow(margin).has_point(p) else Rect2()
 	var visited := 0
 	for deck: Rect2 in decks:
 		visited += 1
 		if deck.grow(margin).has_point(p):
-			preload("res://scripts/world/battle_call_counters.gd").iterations(50,visited)
+			if _COUNTERS.owner != 0: _COUNTERS.iterations(50, visited)
 			return deck
-	preload("res://scripts/world/battle_call_counters.gd").iterations(50,visited)
+	if _COUNTERS.owner != 0: _COUNTERS.iterations(50, visited)
 	return Rect2()
 
 func in_water(p: Vector2) -> bool:
@@ -540,7 +542,7 @@ func is_blocked(world: Vector2, water_mode: bool = false, amphibious: bool = fal
 ## ------------------------------------------------------------------
 
 func _build_zones(grid: PackedFloat32Array) -> PackedInt32Array:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(24)
+	var _call_log_scope = _COUNTERS.enter(24) if _COUNTERS.owner != 0 else null
 	var n := cols * rows
 	var zones := PackedInt32Array()
 	zones.resize(n)
@@ -661,15 +663,15 @@ func _row_snap(p: Vector2i, grid: PackedFloat32Array, zones: PackedInt32Array, z
 	return best
 
 func _nearest_walkable(cell_pos: Vector2i, grid: PackedFloat32Array, zones: PackedInt32Array, zone_id: int, max_rad: int) -> Vector2i:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(65)
-	if max_rad >= 0: preload("res://scripts/world/battle_call_counters.gd").iterations(65, 1)
+	var _call_log_scope = _COUNTERS.enter(65) if _COUNTERS.owner != 0 else null
+	if max_rad >= 0: if _COUNTERS.owner != 0: _COUNTERS.iterations(65, 1)
 	if max_rad >= 0 and cell_pos.x >= 0 and cell_pos.y >= 0 and cell_pos.x < cols and cell_pos.y < rows:
 		var origin := cell_pos.y * cols + cell_pos.x
 		if grid[origin] >= 0.0 and (zone_id <= 0 or zones[origin] == zone_id): return cell_pos
 	var best := Vector2i(-1, -1)
 	var best_d := INF
 	for r in range(1, max_rad + 1):
-		preload("res://scripts/world/battle_call_counters.gd").iterations(65, 8 * r)
+		if _COUNTERS.owner != 0: _COUNTERS.iterations(65, 8 * r)
 		for dy in range(-r, r + 1):
 			var stride := 1 if absi(dy) == r else r * 2
 			for dx in range(-r, r + 1, stride):
@@ -763,7 +765,7 @@ func _build_window(area: Rect2i, base: PackedFloat32Array) -> AStarGrid2D:
 ## 单位路径：返回从 from 到最近可达终点的折线（世界坐标，首点为实际位置）。
 ## water_mode=true 使用海军网格。无法到达时返回 [from]（调用方应视为原地不动）。
 func find_path(from: Vector2, to: Vector2, water_mode: bool = false, max_expand: int = 6000, amphibious: bool = false, temporary_blockers: Array = [], wall_crusher: bool = false, army_route := false) -> PackedVector2Array:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(23)
+	var _call_log_scope = _COUNTERS.enter(23) if _COUNTERS.owner != 0 else null
 	var out := PackedVector2Array()
 	out.append(from)
 	if not enabled or cols <= 1:
@@ -901,7 +903,7 @@ func _path_crosses_cliff_seam(points: PackedVector2Array) -> bool:
 	return false
 
 func _bounded_grid_path(from:Vector2,to:Vector2,sc:Vector2i,gc:Vector2i,grid:PackedFloat32Array,max_expand:int,temporary:bool,check_slopes:bool=false) -> PackedVector2Array:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(66)
+	var _call_log_scope = _COUNTERS.enter(66) if _COUNTERS.owner != 0 else null
 	var out:=PackedVector2Array([from])
 	var si:=sc.y*cols+sc.x
 	var gi:=gc.y*cols+gc.x
@@ -976,7 +978,7 @@ func _bounded_grid_path(from:Vector2,to:Vector2,sc:Vector2i,gc:Vector2i,grid:Pac
 				buckets.resize(bucket + 32)
 			if buckets[bucket]==null:buckets[bucket]=[]
 			(buckets[bucket] as Array).append(ni)
-	preload("res://scripts/world/battle_call_counters.gd").iterations(66, expanded)
+	if _COUNTERS.owner != 0: _COUNTERS.iterations(66, expanded)
 	# ---- 回溯 ----
 	var cells: Array[Vector2i] = []
 	var walk := best_idx
@@ -1044,10 +1046,11 @@ func _smooth_path(points: PackedVector2Array, grid: PackedFloat32Array, route_pr
 func line_walkable(a: Vector2, b: Vector2, grid: PackedFloat32Array, check_slopes: bool = false) -> bool:
 	# Keep the DDA crossing order and corner tests, but advance the flat cell
 	# index directly. No cached result: live grid changes are visible per call.
-	var x := clampi(int(floor(a.x / cell)), 0, cols - 1)
-	var y := clampi(int(floor(a.y / cell)), 0, rows - 1)
-	var gx := clampi(int(floor(b.x / cell)), 0, cols - 1)
-	var gy := clampi(int(floor(b.y / cell)), 0, rows - 1)
+	var inv_cell := 1.0 / cell
+	var x := clampi(floori(a.x * inv_cell), 0, cols - 1)
+	var y := clampi(floori(a.y * inv_cell), 0, rows - 1)
+	var gx := clampi(floori(b.x * inv_cell), 0, cols - 1)
+	var gy := clampi(floori(b.y * inv_cell), 0, rows - 1)
 	var index := y * cols + x
 	if grid[index] < 0.0: return false
 	if x == gx and y == gy: return true

@@ -133,6 +133,17 @@ func inspect_sizes(context:String) -> void:
 		preload("res://tests/expedition_trait_card_cases.gd").inspect(self,prefix)
 		var header:Control=camp.body.get_child(0)
 		check(header.find_children("AttentionDot","",true,false).is_empty(),prefix+" no floating reminder in title or return-to-lobby header")
+		var header_btns:Array=header.find_children("*","Button",true,false).filter(func(b):return b.is_visible_in_tree())
+		if header_btns.size()>=2:
+			var first_y:float=header_btns[0].get_global_rect().position.y
+			var prev_end:float=-1e9
+			var all_horizontal:=true
+			for b in header_btns:
+				var br:Rect2=b.get_global_rect()
+				if absf(br.position.y-first_y)>2.0 or br.position.x<prev_end-0.5:
+					all_horizontal=false
+				prev_end=br.end.x
+			check(all_horizontal,prefix+" header action buttons stay in one horizontal row")
 		if Expedition.state.get("phase","")=="ready" and camp.tab==1:
 			var shop_title:Label
 			var refresh:Button

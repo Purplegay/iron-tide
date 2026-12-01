@@ -113,7 +113,7 @@ func refresh() -> void:
 	frame.material.set_shader_parameter("accent",color)
 	health.color=color
 	health.size=Vector2(214*clampf(actor.hp/maxf(1.0,actor.max_hp),0,1),5)
-	face.texture_normal=load(Psi.ART+Psi.PORTRAITS[index]+".png")
+	face.texture_normal=Psi.portrait_texture(index)
 	support_time.visible=actor.special.has("psi_support_left")
 	if support_time.visible:support_time.text=Psi.deployment_clock(actor.special.psi_support_left)
 	face.tooltip_text="百合子 · "+Psi.SKINS[index]+"　点击查看战场指令与衣装"

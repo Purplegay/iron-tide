@@ -33,7 +33,7 @@ func _ready() -> void:
 		add_child(ground)
 		var surface := ground.get_child(ground.get_child_count() - 1) as Polygon2D
 		if Native.has(layout):
-			var bridge_ground := layout in ["yr_all02umd", "yr_hills"]
+			var bridge_ground := layout in Native.OVERPASS_IDS
 			var suffix := "bridge_ground" if bridge_ground else "terrain"
 			var expected := "res://assets/maps/yr/%s_%s.png" % [layout, suffix]
 			ok = ok and surface != null and surface.texture != null and surface.texture.resource_path == expected

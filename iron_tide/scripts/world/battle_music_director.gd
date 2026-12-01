@@ -133,6 +133,7 @@ static func yuriko_departed(world) -> void:
 static func death(world, victim, killer) -> void:
 	if not is_instance_valid(world) or world.ended or victim.side == "neutral": return
 	if victim is Unit and victim.unit_id == "YURIKO" and victim.side == "ally":
+		preload("res://scripts/units/yuriko_school.gd").record_classic_echo_death(world, victim)
 		yuriko_departed(world)
 	if not is_instance_valid(killer): return
 	var attacker_side: String
@@ -146,6 +147,7 @@ static func death(world, victim, killer) -> void:
 	if attacker_side == "ally" and (victim is Building or victim is Unit):
 		var source = killer.shooter() if killer is Projectile else killer
 		if source is Unit and source.unit_id == "YURIKO" and world.actor_alive(source):
+			preload("res://scripts/units/yuriko_school.gd").record_classic_echo_kill(world, source, victim)
 			var total := int(score.get("yuriko_kills", 0)) + 1
 			score.yuriko_kills = total
 			if total == YURIKO_QUIET_KILLS:

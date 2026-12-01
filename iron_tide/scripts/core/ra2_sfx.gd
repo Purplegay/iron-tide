@@ -12,14 +12,19 @@ const POOL_SIZE := 32
 const PX_PER_CELL := 55.0
 const COMMAND_VOICE_KINDS := ["created", "move_attack", "move_special", "select_mirage", "select_battle", "select_under_fire", "retreat", "select", "move", "attack", "attack_special", "attack_beam", "feedback", "harvest", "enter", "capture", "deploy_command", "secondary_attack", "select_deactivated", "select_enslaved"]
 
-const CACHE_ENTRIES := 256
+const CACHE_ENTRIES := 1024
 const CACHE_BYTES := 16 * 1024 * 1024
+const _CACHE_LRU_ENTRY_THRESHOLD := CACHE_ENTRIES - 16
+const _CACHE_LRU_BYTE_THRESHOLD := CACHE_BYTES - 1048576
 var _cached_sizes: Dictionary[String, int] = {}
 var _cached_bytes := 0
 var _cache: Dictionary = {}                 # file -> AudioStreamWAV
+var _spec_cache: Dictionary = {}            # sound id -> pre-resolved playback metadata
 var _pool: Array[AudioStreamPlayer2D] = []
+var _pool_unit_voice: Array[bool] = []
 var _cursor := 0
 var _global_pool: Array[AudioStreamPlayer] = []
+var _global_pool_unit_voice: Array[bool] = []
 var _global_cursor := 0
 # A retail line can contain speech and a simultaneous psychic layer.
 var _yuriko_layers: Array[Node] = []
@@ -61,21 +66,63 @@ func _ready() -> void:
 		p.bus = UNIT_BUS
 		p.attenuation = 1.0
 		p.panning_strength = 0.6
+		p.set_meta("unit_voice", false)
 		add_child(p)
 		_pool.append(p)
+		_pool_unit_voice.append(false)
 		var global_player := AudioStreamPlayer.new()
 		global_player.bus = UNIT_BUS
+		global_player.set_meta("unit_voice", false)
 		add_child(global_player)
 		_global_pool.append(global_player)
+		_global_pool_unit_voice.append(false)
 	_eva_player = AudioStreamPlayer.new()
 	_eva_player.bus = "Master"
 	add_child(_eva_player)
 
+const CAMPAIGN_VOICE_GROUPS := [&"allied_first_voice", &"allied_finale_voice"]
+
+func campaign_voice_active() -> bool:
+	if not is_inside_tree(): return false
+	for grp in CAMPAIGN_VOICE_GROUPS:
+		for voice in get_tree().get_nodes_in_group(grp):
+			if is_instance_valid(voice) and not voice.is_queued_for_deletion() and voice.playing:
+				return true
+	return false
+
+func _eva_suppressed() -> bool:
+	if not is_inside_tree(): return false
+	if get_tree().has_group(&"hollywood_cg_audio"): return true
+	return campaign_voice_active()
+
+func sync_eva_hold() -> void:
+	if not is_instance_valid(_eva_player): return
+	var cg_audio := is_inside_tree() and get_tree().has_group(&"hollywood_cg_audio")
+	if is_inside_tree():
+		for grp in CAMPAIGN_VOICE_GROUPS:
+			for voice in get_tree().get_nodes_in_group(grp):
+				if is_instance_valid(voice) and not voice.is_queued_for_deletion() and voice.stream_paused != cg_audio:
+					voice.stream_paused = cg_audio
+		if not cg_audio:
+			var finale_busy := false
+			var next_queued: AudioStreamPlayer = null
+			for voice in get_tree().get_nodes_in_group(&"allied_finale_voice"):
+				if not is_instance_valid(voice) or voice.is_queued_for_deletion(): continue
+				if voice.playing:
+					finale_busy = true
+					break
+				if next_queued == null and voice.get_meta("allied_finale_queued", false):
+					next_queued = voice
+			if not finale_busy and next_queued != null:
+				next_queued.remove_meta("allied_finale_queued")
+				next_queued.play()
+	var hold_eva := _eva_suppressed()
+	if _eva_player.stream_paused != hold_eva: _eva_player.stream_paused = hold_eva
+
 func _process(_dt: float) -> void:
 	if not is_instance_valid(_eva_player):return
-	var cg_audio := get_tree().has_group(&"hollywood_cg_audio")
-	if _eva_player.stream_paused != cg_audio: _eva_player.stream_paused = cg_audio
-	if not cg_audio and not _eva_player.playing and not _eva_queue.is_empty():
+	sync_eva_hold()
+	if not _eva_suppressed() and not _eva_player.playing and not _eva_queue.is_empty():
 		var nxt: Dictionary = _eva_queue.pop_front()
 		_start_eva(nxt)
 
@@ -199,7 +246,7 @@ func _queue_eva(key: String, file: String, pri: int, min_gap_ms: int, wait_for_c
 	_eva_last[key] = now
 	var item := {"event": key, "file": file, "pri": pri}
 	# Higher-priority alerts interrupt. Ordinary announcements of equal priority queue in order.
-	if get_tree().has_group(&"hollywood_cg_audio") or (_eva_player.playing and (wait_for_current or _eva_cur_pri >= pri)):
+	if _eva_suppressed() or (_eva_player.playing and (wait_for_current or _eva_cur_pri >= pri)):
 		# Keep simultaneous ordinary lines intelligible and coalesce repeats.
 		if key != REINFORCEMENTS_ARRIVED.to_upper():
 			for waiting in _eva_queue:
@@ -289,8 +336,9 @@ func _stream(file_name: String) -> AudioStreamWAV:
 func _cached_stream(key: String, path: String) -> AudioStreamWAV:
 	if _cache.has(key):
 		var hit: AudioStreamWAV = _cache[key]
-		_cache.erase(key)
-		_cache[key] = hit
+		if _cache.size() >= _CACHE_LRU_ENTRY_THRESHOLD or _cached_bytes >= _CACHE_LRU_BYTE_THRESHOLD:
+			_cache.erase(key)
+			_cache[key] = hit
 		return hit
 	var stream := load(path) as AudioStreamWAV if ResourceLoader.exists(path) else null
 	var bytes := stream.data.size() if stream != null else 0
@@ -305,6 +353,22 @@ func _cached_stream(key: String, path: String) -> AudioStreamWAV:
 	_cached_bytes += bytes
 	return stream
 
+func _resolved_spec(id: String) -> Dictionary:
+	var cached = _spec_cache.get(id)
+	if cached != null:
+		return cached
+	var files: Array = GameData.ra2_sound_files(id)
+	var spec: Dictionary = GameData.ra2_sound_spec(id)
+	var entry := {
+		"files": files,
+		"loop": _num(spec.get("loop", 0)) != 0.0,
+		"volume": GameData.ra2_sound_volume(id),
+		"max_distance": maxf(GameData.ra2_sound_range_cells(id), 0.5) * PX_PER_CELL,
+		"layers": spec.get("layers", []),
+	}
+	_spec_cache[id] = entry
+	return entry
+
 ## 播放一个 sound id（sound.ini 里的名字，如 "GrizzlyTankAttack"）。
 ## pos 为世界坐标；pos 传 Vector2.INF 表示全局播放（不受镜头距离影响）。
 func play(id: String, pos := Vector2.INF, unit_voice: bool = false) -> bool:
@@ -314,10 +378,11 @@ func play_interface(id: String) -> bool:
 	return _play_sound(id, Vector2.INF, false, false, &"Master")
 
 func _play_sound(id: String, pos: Vector2, unit_voice: bool, yuriko: bool, bus: StringName = UNIT_BUS) -> bool:
-	if id.strip_edges() == "":
+	if id.is_empty():
 		a_misses += 1
 		return false
-	var files: Array = GameData.ra2_sound_files(id)
+	var meta: Dictionary = _resolved_spec(id)
+	var files: Array = meta.files
 	if files.is_empty():
 		a_misses += 1
 		return false
@@ -326,36 +391,52 @@ func _play_sound(id: String, pos: Vector2, unit_voice: bool, yuriko: bool, bus: 
 	if s == null:
 		a_misses += 1
 		return false
-	var spec: Dictionary = GameData.ra2_sound_spec(id)
 	# 循环
-	if _num(spec.get("loop", 0)) != 0.0:
+	if meta.loop:
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_begin = 0
 		s.loop_end = s.data.size() / (2 * (2 if s.stereo else 1))
-	var volume_db := _linear_to_db(clampf(GameData.ra2_sound_volume(id) * _master_linear, 0.0001, 4.0))
+	var volume_db := _linear_to_db(clampf(float(meta.volume) * _master_linear, 0.0001, 4.0))
 	if pos.is_finite():
-		var p := AudioStreamPlayer2D.new() if yuriko else _take_player()
+		var p: AudioStreamPlayer2D
 		if yuriko:
+			p = AudioStreamPlayer2D.new()
 			p.panning_strength = 0.6
 			p.bus = UNIT_BUS
 			_track_yuriko_layer(p)
+			p.set_meta("unit_voice", unit_voice)
+		else:
+			var idx := _take_player_index()
+			p = _pool[idx]
+			if _pool_unit_voice[idx] != unit_voice:
+				_pool_unit_voice[idx] = unit_voice
+				p.set_meta("unit_voice", unit_voice)
 		p.stream = s
-		p.set_meta("unit_voice", unit_voice)
 		p.volume_db = volume_db
-		p.max_distance = maxf(GameData.ra2_sound_range_cells(id), 0.5) * PX_PER_CELL
+		p.max_distance = float(meta.max_distance)
 		p.global_position = pos
 		p.play()
 	else:
-		var p := AudioStreamPlayer.new() if yuriko else _take_global_player()
-		if yuriko: _track_yuriko_layer(p)
+		var p: AudioStreamPlayer
+		if yuriko:
+			p = AudioStreamPlayer.new()
+			_track_yuriko_layer(p)
+			p.set_meta("unit_voice", unit_voice)
+		else:
+			var idx := _take_global_player_index()
+			p = _global_pool[idx]
+			if _global_pool_unit_voice[idx] != unit_voice:
+				_global_pool_unit_voice[idx] = unit_voice
+				p.set_meta("unit_voice", unit_voice)
 		p.bus = bus
 		p.stream = s
-		p.set_meta("unit_voice", unit_voice)
 		p.volume_db = volume_db
 		p.play()
 	a_plays += 1
 	# Native RA3 Multisound is concurrent layers, not a single random pool.
-	for layer in spec.get("layers", []): _play_sound(str(layer), pos, unit_voice, yuriko, bus)
+	var layers: Array = meta.layers
+	if not layers.is_empty():
+		for layer in layers: _play_sound(str(layer), pos, unit_voice, yuriko, bus)
 	return true
 
 func _track_yuriko_layer(player: Node) -> void:
@@ -467,26 +548,46 @@ func play_variant(ids: Array, pos := Vector2.INF) -> bool:
 			return true
 	return false
 
-func _take_player() -> AudioStreamPlayer2D:
+func _take_player_index() -> int:
 	# 优先找一个没在播的；否则轮转
-	for i in _pool.size():
-		var idx := (_cursor + i) % _pool.size()
+	var n := _pool.size()
+	var idx := _cursor
+	if idx >= n: idx = 0
+	for _i in n:
 		if not _pool[idx].playing:
-			_cursor = (idx + 1) % _pool.size()
-			return _pool[idx]
-	var p := _pool[_cursor % _pool.size()]
-	_cursor = (_cursor + 1) % _pool.size()
-	return p
+			var next_idx := idx + 1
+			_cursor = 0 if next_idx >= n else next_idx
+			return idx
+		idx += 1
+		if idx >= n: idx = 0
+	var chosen := _cursor
+	if chosen >= n: chosen = 0
+	var next_chosen := chosen + 1
+	_cursor = 0 if next_chosen >= n else next_chosen
+	return chosen
+
+func _take_player() -> AudioStreamPlayer2D:
+	return _pool[_take_player_index()]
+
+func _take_global_player_index() -> int:
+	var n := _global_pool.size()
+	var idx := _global_cursor
+	if idx >= n: idx = 0
+	for _i in n:
+		if not _global_pool[idx].playing:
+			var next_idx := idx + 1
+			_global_cursor = 0 if next_idx >= n else next_idx
+			return idx
+		idx += 1
+		if idx >= n: idx = 0
+	var chosen := _global_cursor
+	if chosen >= n: chosen = 0
+	var next_chosen := chosen + 1
+	_global_cursor = 0 if next_chosen >= n else next_chosen
+	return chosen
 
 func _take_global_player() -> AudioStreamPlayer:
-	for i in _global_pool.size():
-		var idx := (_global_cursor + i) % _global_pool.size()
-		if not _global_pool[idx].playing:
-			_global_cursor = (idx + 1) % _global_pool.size()
-			return _global_pool[idx]
-	var p := _global_pool[_global_cursor % _global_pool.size()]
-	_global_cursor = (_global_cursor + 1) % _global_pool.size()
-	return p
+	return _global_pool[_take_global_player_index()]
 
 func _linear_to_db(v: float) -> float:
 	return linear_to_db(v) if v > 0.0 else -80.0
@@ -508,8 +609,10 @@ func stats() -> Dictionary:
 func unit_voice_active() -> bool:
 	if unit_volume == 0.0: return false
 	if not _yuriko_layers.is_empty(): return true
-	for players in [_global_pool, _pool]:
-		for player in players:
-			if player.playing and player.get_meta("unit_voice", false):
-				return true
+	for i in _global_pool.size():
+		if _global_pool_unit_voice[i] and _global_pool[i].playing:
+			return true
+	for i in _pool.size():
+		if _pool_unit_voice[i] and _pool[i].playing:
+			return true
 	return false

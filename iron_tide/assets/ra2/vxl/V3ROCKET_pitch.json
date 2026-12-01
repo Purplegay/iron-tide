@@ -1,0 +1,33 @@
+{
+  "id": "V3ROCKET_pitch",
+  "image": "V3ROCKET",
+  "vxl": "V3ROCKET.VXL",
+  "source": "ra2.mix > local.mix > 0xf31dc88c",
+  "source_sha256": "fd13949b0728d3543df1dd4fd39c9e6bfb65d322abec663819b42f51e141510d",
+  "pitches": [
+    -60,
+    -45,
+    -30,
+    -15,
+    0,
+    7.5,
+    15,
+    18.9,
+    24,
+    30,
+    37.5,
+    45,
+    60,
+    75,
+    90
+  ],
+  "facings": 32,
+  "frameW": 139,
+  "frameH": 139,
+  "facing_offset": 16,
+  "poses": 15,
+  "fps": 0,
+  "surface_render": "surface-vpl-2x",
+  "detail_scale": 2,
+  "palette_lit": true
+}

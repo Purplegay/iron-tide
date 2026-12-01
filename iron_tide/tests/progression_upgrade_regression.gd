@@ -26,6 +26,7 @@ func _ready() -> void:
 	output_dir=OS.get_environment("IRON_TIDE_REPORT_DIR")
 	if output_dir.is_empty() or not OS.get_user_data_dir().contains("CodexIronTideValidation") or DisplayServer.get_name()=="headless":get_tree().quit(2);return
 	MetaProgress.reset_save();MetaProgress.unlocked_skills.clear()
+	MetaProgress.academy.last_free_draw_date=Academy.day()
 	MetaProgress.academy.hero_builds={"ORCA":0}
 	MetaProgress.currency.cores=1000
 	MetaProgress.currency.credits=0
@@ -51,19 +52,19 @@ func _ready() -> void:
 	check(not marked(ui.heroes.escort) and not marked(ui.heroes.survival) and not marked(ui.hero_tab),"fully trained hero never shows talent upgrade dots")
 	const CARD="ap_smoke"
 	ui._set_page("pool");ui.training_group="通用";ui.selected_card=CARD;ui._refresh_pool()
-	check(not marked(ui.pool_body.get_node("TrainingUpgrade")),"unowned card acquisition is not an upgrade alert")
+	check(not marked(ui.pool_body.find_child("TrainingUpgrade",true,false)),"unowned card acquisition is not an upgrade alert")
 	MetaProgress.unlocked_skills.append(CARD)
 	fill_equipment()
 	cost=Academy.card_upgrade_cost(CARD,0);funds(cost-1)
-	check(not marked(ui.pool_body.get_node("TrainingUpgrade")) and not marked(ui.pool_tab),"insufficient card upgrade cost hides action and tab")
+	check(not marked(ui.pool_body.find_child("TrainingUpgrade",true,false)) and not marked(ui.pool_tab),"insufficient card upgrade cost hides action and tab")
 	funds(cost)
-	check(marked(ui.pool_body.get_node("TrainingUpgrade")) and marked(ui.pool_tab),"owned card exact balance lights action and skill tab")
-	var picker:OptionButton=ui.pool_body.get_node("TrainingCard")
-	check(picker.get_item_text(picker.selected).contains("可升级"),"skill selector identifies affordable card")
-	ui.pool_body.get_node("TrainingUpgrade").pressed.emit()
-	check(Academy.card_rank(MetaProgress,CARD)==1 and not marked(ui.pool_tab) and not marked(ui.pool_body.get_node("TrainingUpgrade")),"real card purchase updates all markers immediately")
+	check(marked(ui.pool_body.find_child("TrainingUpgrade",true,false)) and marked(ui.pool_tab),"owned card exact balance lights action and skill tab")
+	var card_tile=ui.pool_body.find_child("PoolCard_"+CARD,true,false)
+	check(card_tile!=null and marked(card_tile) and card_tile.tooltip_text.contains("可升级"),"skill tile identifies affordable card")
+	ui.pool_body.find_child("TrainingUpgrade",true,false).pressed.emit()
+	check(Academy.card_rank(MetaProgress,CARD)==1 and not marked(ui.pool_tab) and not marked(ui.pool_body.find_child("TrainingUpgrade",true,false)),"real card purchase updates all markers immediately")
 	MetaProgress.academy.levels[CARD]=3;funds(100000)
-	check(not marked(ui.pool_tab) and not marked(ui.pool_body.get_node("TrainingUpgrade")),"maxed card has no dot even with abundant currency")
+	check(not marked(ui.pool_tab) and not marked(ui.pool_body.find_child("TrainingUpgrade",true,false)),"maxed card has no dot even with abundant currency")
 	var hero_card:String=preload("res://scripts/rules/hero_contract_pool.gd").for_hero("ORCA").cards[0]
 	MetaProgress.unlocked_skills.append(hero_card)
 	fill_equipment()
@@ -126,27 +127,29 @@ func _ready() -> void:
 		check(not marked(ui.heroes.firepower) and not marked(ui.heroes.health),"maxed hero training hides buttons "+hero_id)
 	check(not marked(ui.hero_tab),"all training maxed with no affordable talents or cards clears hero tab")
 	MetaProgress.reset_save();MetaProgress.currency.cores=0;MetaProgress.unlocked_skills.clear()
+	MetaProgress.academy.last_free_draw_date=Academy.day()
 	var legend_id:=""
 	for card:Dictionary in MetaProgress.skill_draw_candidates():
 		if card.rarity=="legend":
 			if legend_id.is_empty():legend_id=str(card.id)
 			else:MetaProgress.unlocked_skills.append(str(card.id));MetaProgress.academy.get_or_add("levels",{})[card.id]=3
 	check(not legend_id.is_empty(),"legend test uses current exchange candidate")
-	ui.training_group=preload("res://scripts/rules/skill_scope.gd").group(GameData.get_skill(legend_id))
+	var legend_grp:String=preload("res://scripts/rules/skill_scope.gd").group(GameData.get_skill(legend_id))
+	ui.training_group=legend_grp
 	ui.selected_card=legend_id;ui._set_page("pool")
 	MetaProgress.academy.card_shards=Academy.EXCHANGE.legend-1;Events.meta_changed.emit()
-	check(not Upgrade.legend_unlock(legend_id) and not marked(ui.pool_tab) and not marked(ui.pool_body.get_node("TrainingUpgrade")),"one shard short hides legend unlock dots")
+	check(not Upgrade.legend_unlock(legend_id) and not marked(ui.pool_tab) and not marked(ui.pool_body.find_child("TrainingUpgrade",true,false)),"one shard short hides legend unlock dots")
 	MetaProgress.academy.card_shards=Academy.EXCHANGE.legend;Events.meta_changed.emit()
-	check(Upgrade.legend_unlock(legend_id) and marked(ui.pool_tab) and marked(ui.pool_body.get_node("TrainingGroup")) and marked(ui.pool_body.get_node("TrainingUpgrade")),"exact shards mark legend action category switch and skill tab")
-	check(marked(ui.pool_body.find_child("PoolCard_"+legend_id,true,false)) and ui.pool_tab.tooltip_text.contains("兑换碎片足够解锁"),"legend entry and tab explain acquisition alert")
-	var legend_picker:OptionButton=ui.pool_body.get_node("TrainingCard")
-	check(legend_picker.get_item_text(legend_picker.selected).contains("可解锁"),"legend selector identifies unlockable card")
+	check(Upgrade.legend_unlock(legend_id) and marked(ui.pool_tab) and marked(ui.pool_body.find_child("GroupTab_"+legend_grp,true,false)) and marked(ui.pool_body.find_child("TrainingUpgrade",true,false)),"exact shards mark legend action category switch and skill tab")
+	var legend_tile=ui.pool_body.find_child("PoolCard_"+legend_id,true,false)
+	check(marked(legend_tile) and ui.pool_tab.tooltip_text.contains("兑换碎片足够解锁"),"legend entry and tab explain acquisition alert")
+	check(legend_tile.tooltip_text.contains("可解锁"),"legend tile identifies unlockable card")
 	saved=MetaProgress.to_dict().duplicate(true)
 	for i in 3:Upgrade.any_card();Upgrade.legend_unlock(legend_id)
 	check(saved==MetaProgress.to_dict(),"legend queries do not spend shards or grant cards")
-	ui.pool_body.get_node("TrainingUpgrade").pressed.emit()
+	ui.pool_body.find_child("TrainingUpgrade",true,false).pressed.emit()
 	check(MetaProgress.skill_unlocked(legend_id) and MetaProgress.academy.card_shards==0,"real legend exchange grants card and consumes exact shards")
-	check(not marked(ui.pool_tab) and not marked(ui.pool_body.get_node("TrainingGroup")) and not marked(ui.pool_body.get_node("TrainingUpgrade")),"exchange clears acquisition dots with no affordable upgrades")
+	check(not marked(ui.pool_tab) and not marked(ui.pool_body.find_child("GroupTab_"+legend_grp,true,false)) and not marked(ui.pool_body.find_child("TrainingUpgrade",true,false)),"exchange clears acquisition dots with no affordable upgrades")
 	MetaProgress.academy.card_shards=1000;Events.meta_changed.emit()
 	check(not marked(ui.pool_tab) and not Upgrade.legend_unlock(legend_id) and not Upgrade.legend_unlock("invalid"),"owned legends and nonlegend exchange opportunities do not produce legend alerts")
 	ui.free();await get_tree().process_frame

@@ -19,7 +19,22 @@ func run() -> void:
 	reparent(tree.root)
 	tree.change_scene_to_file("res://scenes/main.tscn")
 	await tree.scene_changed
-	find_button(tree.current_scene,"战 役").pressed.emit()
+	var menu_icon = preload("res://scripts/ui/progression_icon.gd")
+	var menu_svg = preload("res://scripts/ui/menu_svg.gd")
+	var campaign_btn: Button = find_button(tree.current_scene,"战 役")
+	var skirmish_btn: Button = find_button(tree.current_scene,"遭遇战")
+	var c_wm: Texture2D = campaign_btn.get_meta("watermark_texture", null) if campaign_btn != null else null
+	var s_wm: Texture2D = skirmish_btn.get_meta("watermark_texture", null) if skirmish_btn != null else null
+	expect(campaign_btn != null and skirmish_btn != null and campaign_btn.icon == null and skirmish_btn.icon == null,"主菜单战役与遭遇战按钮已去除冗余前景小图标")
+	expect(c_wm != null and s_wm != null and c_wm == menu_svg.watermark("campaign", "7bc0ff", 128) and s_wm == menu_svg.watermark("skirmish", "ff8b7e", 128),"战役与遭遇战各自绑定专属线性 SVG 水印")
+	var c_wm_png := c_wm.get_image().save_png_to_buffer()
+	var s_wm_png := s_wm.get_image().save_png_to_buffer()
+	expect(c_wm_png != s_wm_png,"战役与遭遇战线性 SVG 水印像素互不相同")
+	var c_png := menu_icon.texture("campaign").get_image().save_png_to_buffer()
+	var s_png := menu_icon.texture("skirmish").get_image().save_png_to_buffer()
+	var b_png := menu_icon.texture("banner").get_image().save_png_to_buffer()
+	expect(c_png != s_png and c_png != b_png and s_png != b_png,"战役、遭遇战与旧旗帜图标像素互不相同")
+	campaign_btn.pressed.emit()
 	await tree.scene_changed
 	var menu = tree.current_scene
 	var allied = menu.find_child("allied",true,false)

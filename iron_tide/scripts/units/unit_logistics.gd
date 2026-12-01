@@ -1,5 +1,6 @@
 class_name UnitLogistics
 extends RefCounted
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 const AirportDock = preload("res://scripts/buildings/airport_dock.gd")
 ## Transport and aircraft lifecycle. Movement, damage and production remain on real actors.
 
@@ -20,7 +21,17 @@ var unloading := false
 var unload_timer := 0.0
 var ammo_max := 0
 var ammo := 0
-var air_state := "flying"
+enum AirStateId { FLYING = 0, PARKED = 1, REARMING = 2, RETURNING = 3, DECK_LANDING = 4 }
+var _air_state_id: int = AirStateId.FLYING
+var air_state := "flying":
+	set(value):
+		air_state = value
+		if value == "flying": _air_state_id = AirStateId.FLYING
+		elif value == "parked": _air_state_id = AirStateId.PARKED
+		elif value == "rearming": _air_state_id = AirStateId.REARMING
+		elif value == "returning": _air_state_id = AirStateId.RETURNING
+		elif value == "deck_landing": _air_state_id = AirStateId.DECK_LANDING
+		else: _air_state_id = -1
 var air_lift := 1.0
 var airport_repair_elapsed := 0.0
 # Derived airport membership is not serialized; restoring `home` rebuilds it.
@@ -161,7 +172,7 @@ func spend_ammo(count:int,normal:bool,target=null) -> void:
 func tick(delta: float) -> bool:
 	if air_state == "flying": airport_repair_elapsed = 0.0
 	if unit.special.has("peregrine") and preload("res://scripts/units/peregrine_service.gd").busy(unit):return true
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(27)
+	var _call_log_scope = _COUNTERS.enter(27) if _COUNTERS.owner != 0 else null
 	# Ordinary ground actors have no transport/flight work. Read live state so
 	# boarding, unloading and a newly created squadron take effect immediately.
 	if not unit.is_air and unit.unit_id != "SCHP" and ammo_max == 0 and not unloading and not is_instance_valid(boarding) and squadron.is_empty(): return false
@@ -602,6 +613,12 @@ func tick_squadron(delta: float) -> void:
 				continue
 			slot.unit = aircraft
 			aircraft.logistics.carrier_owner = unit
+			var inherited := false
+			for key: String in ["allied_first_room", "allied_finale_room", "deja_vu_room", "head_games_wing", "time_shift_native_house", "expedition_reinforcement_paint"]:
+				if unit.special.has(key):
+					aircraft.special[key] = unit.special[key]
+					inherited = true
+			if inherited: aircraft.refresh_house_color()
 		if unit.unit_id == "CARRIER" and unit.veteran_level > aircraft.veteran_level:
 			aircraft._grant_veteran(unit.veteran_level, false)
 		aircraft.position = launch

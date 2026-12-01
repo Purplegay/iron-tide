@@ -30,7 +30,7 @@ func _ready() -> void:
 	var interface=preload("res://scripts/expedition/screen.gd").new()
 	add_child(interface)
 	preload("res://scripts/expedition/research.gd").open(interface)
-	var dialogs=interface.find_children("*","AcceptDialog",true,false)
+	var dialogs=interface.get_children().filter(func(c):return c is AcceptDialog or c.has_meta("expedition_research_modal"))
 	check(dialogs.size()>0 and dialogs.back().find_children("*","Button",true,false).size()>=40,"research panel")
 	interface.free()
 	await finish()

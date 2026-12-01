@@ -207,7 +207,8 @@ func run() -> void:
 		var noise: TextureRect = locked.get_node("FilmPreview")
 		check(poster.texture.resource_path.ends_with("S01_F00E.png") and poster.material.get_shader_parameter("screen_type") == 1,"收录卡片显示对应原片预览")
 		check(noise.texture.resource_path.ends_with("snow.png") and noise.material.get_shader_parameter("screen_type") == 0,"锁定卡片只显示雪花")
-		check(screen.find_child("YurikoPortrait",true,false).texture.resource_path.ends_with("Portrait_Japan_Yuriko_01.png"),"手记入口使用原版百合子头像")
+		var yuriko_portrait := screen.find_child("YurikoPortrait",true,false) as TextureRect
+		check(yuriko_portrait != null and yuriko_portrait.texture is AtlasTexture and (yuriko_portrait.texture as AtlasTexture).atlas.resource_path.ends_with("story_portraits.png"),"手记入口默认使用动漫脸百合子头像")
 		if "--gallery-shot" in OS.get_cmdline_user_args():
 			screen.get_viewport().gui_release_focus()
 			await RenderingServer.frame_post_draw

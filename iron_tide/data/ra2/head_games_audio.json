@@ -414,12 +414,6 @@
    "volume": 1,
    "range": 10
   },
-  "FloatingDiscDie": {
-   "sounds": [
-    "head_games_vflodiea"
-   ],
-   "volume": 85
-  },
   "KirovAttack": {
    "sounds": [
     "head_games_vkiratta"
@@ -446,6 +440,16 @@
     "head_games_snuksire"
    ],
    "volume": 1,
+   "range": 10
+  },
+  "FloatingDiscStealLoop": {
+   "sounds": [
+    "head_games_vflolo4a",
+    "head_games_vflolo5a",
+    "head_games_vflolo5b",
+    "head_games_vflolo6a"
+   ],
+   "volume": 65,
    "range": 10
   }
  },
@@ -1514,19 +1518,40 @@
    "frames": 27155,
    "durMs": 1232
   },
-  "head_games_vflodiea": {
-   "file": "head_games/vflodiea.wav",
-   "sampleRate": 22050,
-   "channels": 1,
-   "frames": 36901,
-   "durMs": 1674
-  },
   "head_games_snuksire": {
    "file": "head_games/snuksire.wav",
    "sampleRate": 22050,
    "channels": 1,
    "frames": 246018,
    "durMs": 11157
+  },
+  "head_games_vflolo4a": {
+   "file": "head_games/vflolo4a.wav",
+   "sampleRate": 22050,
+   "channels": 1,
+   "frames": 29718,
+   "durMs": 1348
+  },
+  "head_games_vflolo5a": {
+   "file": "head_games/vflolo5a.wav",
+   "sampleRate": 22050,
+   "channels": 1,
+   "frames": 28356,
+   "durMs": 1286
+  },
+  "head_games_vflolo5b": {
+   "file": "head_games/vflolo5b.wav",
+   "sampleRate": 22050,
+   "channels": 1,
+   "frames": 27459,
+   "durMs": 1245
+  },
+  "head_games_vflolo6a": {
+   "file": "head_games/vflolo6a.wav",
+   "sampleRate": 22050,
+   "channels": 1,
+   "frames": 26873,
+   "durMs": 1219
   }
  }
 }

@@ -31,9 +31,9 @@ func exercise_mode(mode:String) -> void:
 	panel.show()
 	check(panel.ids[panel.choices.selected] == "R3REAPER", mode + " reopen restores last explicit choice after empty search")
 	panel._filter("R3FUTURE")
-	panel.get_node("SpawnUnit").pressed.emit()
+	panel.find_child("SpawnUnit",true,false).pressed.emit()
 	check(battle.units.size() == 1 and battle.units[0].unit_id == "R3FUTURE", mode + " single filtered result spawns chosen unit")
-	panel.get_node("ClearSpawns").pressed.emit()
+	panel.find_child("ClearSpawns",true,false).pressed.emit()
 	await get_tree().process_frame
 	panel.free()
 	panel = preload("res://scripts/admin/gm_unit_panel.gd").new()
@@ -41,7 +41,7 @@ func exercise_mode(mode:String) -> void:
 	battle.hud.add_child(panel)
 	check(panel.ids[panel.choices.selected] == "R3FUTURE", mode + " newly created console restores last spawned unit from disk")
 	messages.clear()
-	panel.get_node("SpawnTargets").pressed.emit()
+	panel.find_child("SpawnTargets",true,false).pressed.emit()
 	check(messages.size()==1 and "全部已接入 RA3" in messages[0],"real GM button reports the dynamic roster")
 	for id in Tools.target_ids():
 		var matches=battle.units.filter(func(u):return u.unit_id==id)
@@ -51,7 +51,7 @@ func exercise_mode(mode:String) -> void:
 			check(unit.side=="enemy" and unit.special.get("gm_stationary",false) and unit.fire_stance=="none" and unit.is_physics_processing(),id+" disables combat without disabling lifecycle callbacks")
 	GameData.unit_index.erase(probe.id)
 	check(not Tools.target_ids().has(probe.id),"removed registration does not leave a stale target")
-	panel.get_node("ClearSpawns").pressed.emit()
+	panel.find_child("ClearSpawns",true,false).pressed.emit()
 	await get_tree().process_frame
 	check(battle.units.is_empty(),"GM cleanup removes every generated target")
 	battle.water_rects = [Rect2(220,220,640,512)]
@@ -60,7 +60,7 @@ func exercise_mode(mode:String) -> void:
 	for team in ["ally","enemy"]:
 		panel.side.select(0 if team == "ally" else 1)
 		panel.count.value = 5
-		panel.get_node("SpawnFaction").pressed.emit()
+		panel.find_child("SpawnFaction",true,false).pressed.emit()
 		var faction: String = battle.roster_faction(team)
 		var expected := GameData.faction_unit_catalog(faction)
 		var actual: Array = battle.units.map(func(u): return u.unit_id)
@@ -76,9 +76,9 @@ func exercise_mode(mode:String) -> void:
 				if unit.unit_id in ["MTNK","E1","R3FUTURE"]:
 					battle.selected_units.append(unit)
 					if unit.unit_id != "MTNK": unit._grant_veteran(2,false)
-			panel.get_node("PromoteOnce").pressed.emit()
+			panel.find_child("PromoteOnce",true,false).pressed.emit()
 			for unit in battle.selected_units:
 				check(unit.veteran_level==int({"MTNK":1,"E1":2,"R3FUTURE":3}[unit.unit_id]),unit.unit_id+" promotion is relative to current rank")
-		panel.get_node("ClearSpawns").pressed.emit()
+		panel.find_child("ClearSpawns",true,false).pressed.emit()
 		await get_tree().process_frame
 	screen.free();await get_tree().process_frame

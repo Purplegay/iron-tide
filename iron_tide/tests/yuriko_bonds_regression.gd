@@ -210,6 +210,16 @@ func run() -> void:
 	present.pressed.emit()
 	check(view.message.text.contains("碰一下瓶子") and MetaProgress.yuriko_school.affinity==2 and Bonds.give("cola")=="","personal reply, exact gift deduction and affinity")
 	var offers:=Book.bonus_options()
+	var bubble_overlay:Control=view.stage.find_child("AffinityBubbleOverlay",true,false)
+	var duration_card:Control=view.stage.find_child("AffinityStat_duration",true,false)
+	var health_card:Control=view.stage.find_child("AffinityStat_health",true,false)
+	var summary_badge:Control=view.stage.find_child("AffinitySummaryBadge",true,false)
+	check(bubble_overlay!=null and view.stage.find_child("AffinityGrowthPanel",true,false)==null and view.stage.find_children("*","ProgressBar",true,false).is_empty(),"affinity attributes render as right-side portrait bubbles with zero ProgressBars")
+	check(duration_card!=null and health_card!=null and summary_badge!=null,"affinity summary badge and stat bubbles render")
+	if duration_card!=null and health_card!=null and summary_badge!=null:
+		check((summary_badge.get_child(0) as Label).text=="待分配 +2 级 · 0 / 100","summary badge shows pending levels and total progress")
+		check((duration_card.find_child("Value",true,false) as Label).text=="180秒" and is_zero_approx(duration_card.ratio) and is_equal_approx(duration_card.size.x,duration_card.size.y),"duration orb shows base value, circular shape and zero arc")
+		check((health_card.find_child("Value",true,false) as Label).text=="+0%" and is_zero_approx(health_card.ratio) and is_equal_approx(health_card.size.x,health_card.size.y),"health orb shows rank zero and circular shape")
 	MetaProgress.load_save()
 	check(offers==Book.bonus_options() and offers.size()==3 and offers[0]!=offers[1] and offers[1]!=offers[2] and offers[0]!=offers[2],"two earned levels retain the same three distinct first offers after reload")
 	button(view.stage,Book.BONUSES[offers[0]]).pressed.emit()
@@ -219,7 +229,12 @@ func run() -> void:
 	for key:String in Book.BONUSES:
 		if key not in second:absent=key
 	check(not Book.choose_bonus(2,absent),"cannot claim an unoffered attribute")
-	button(view.stage,Book.BONUSES[second[1]]).pressed.emit()
+	var offered_bubble:Control=view.stage.find_child("AffinityStat_"+second[1],true,false)
+	check(offered_bubble!=null and offered_bubble.find_child("OfferedBadge",true,false)!=null,"second offered bubble highlights for direct click")
+	var click_ev:=InputEventMouseButton.new()
+	click_ev.button_index=MOUSE_BUTTON_LEFT
+	click_ev.pressed=true
+	offered_bubble.gui_input.emit(click_ev)
 	MetaProgress.load_save()
 	check(Book.next_bonus_level()==3 and Book.bonus_options().is_empty() and MetaProgress.yuriko_school.affinity_choices==[offers[0],second[1]],"both gift levels can be chosen separately and persist")
 	var story:Dictionary=Bonds.stories[0]
@@ -414,6 +429,16 @@ func run() -> void:
 	check(remaining.size()==2 and "health" in remaining and "attack" in remaining and not Book.choose_bonus(99,"duration"),"only two non-maxed attributes are offered and capped picks are rejected")
 	view.hub(4)
 	check(button(view.stage,Book.BONUSES.duration)==null and button(view.stage,Book.BONUSES.attack+"（19/20 级）")!=null,"real gift screen omits maxed attributes and shows current ranks")
+	var dur_cap:Control=view.stage.find_child("AffinityStat_duration",true,false)
+	var atk_19:Control=view.stage.find_child("AffinityStat_attack",true,false)
+	var cd_cap:Control=view.stage.find_child("AffinityStat_cooldown",true,false)
+	var sum_98:Control=view.stage.find_child("AffinitySummaryBadge",true,false)
+	check(dur_cap!=null and atk_19!=null and cd_cap!=null and sum_98!=null,"near-cap affinity stat bubbles render")
+	if dur_cap!=null and atk_19!=null and cd_cap!=null and sum_98!=null:
+		check((sum_98.get_child(0) as Label).text=="待分配 +1 级 · 98 / 100","near-cap summary badge shows pending +1 and 98/100")
+		check((dur_cap.find_child("Value",true,false) as Label).text=="220秒" and (dur_cap.find_child("RankLabel",true,false) as Label).text=="MAX" and is_equal_approx(dur_cap.ratio,1.0) and dur_cap.find_child("OfferedBadge",true,false)==null,"maxed duration orb shows MAX, 220s, full ring and no offered badge")
+		check((atk_19.find_child("Value",true,false) as Label).text=="+19%" and is_equal_approx(atk_19.ratio,0.95) and atk_19.find_child("OfferedBadge",true,false)!=null,"offered attack orb shows +19%, 95% ring and offered badge")
+		check((cd_cap.find_child("Value",true,false) as Label).text=="−5%" and (cd_cap.find_child("RankLabel",true,false) as Label).text=="MAX" and is_equal_approx(cd_cap.ratio,1.0),"maxed cooldown orb shows clean -5% and MAX")
 	var health_pick:=button(view.stage,Book.BONUSES.health+"（19/20 级）")
 	if check(health_pick!=null,"health is selectable at 19 ranks"):
 		health_pick.pressed.emit()
@@ -423,6 +448,12 @@ func run() -> void:
 	check(not Bonds.give("cola").is_empty() and Book.affinity_level()==100 and Book.bonus_options()==["attack"],"level 100 offers the only remaining attribute")
 	check(Book.choose_bonus(100,"attack") and not Bonds.give("cola").is_empty() and Book.affinity_level()==100 and Book.bonus_options().is_empty(),"level 100 takes the final choice and no further upgrades")
 	check(Book.bonus_counts().size()==5 and Book.bonus_counts().values().all(func(value): return value==20),"all five attributes reach exactly 20")
+	view.hub(4)
+	var sum_full:Control=view.stage.find_child("AffinitySummaryBadge",true,false)
+	check(sum_full!=null and (sum_full.get_child(0) as Label).text=="全部满级 · 100 / 100" and view.stage.find_child("AffinityChoices",true,false)==null,"full-cap panel displays 全部满级 and hides upgrade choices")
+	for stat_key:String in ["duration","health","attack","speed","cooldown"]:
+		var stat_card:Control=view.stage.find_child("AffinityStat_"+stat_key,true,false)
+		check(stat_card!=null and (stat_card.find_child("RankLabel",true,false) as Label).text=="MAX" and is_equal_approx(stat_card.ratio,1.0),"full-cap stat orb maxed: "+stat_key)
 	var at_cap:Dictionary=Bonds.stories.back()
 	for step in 32:
 		if MetaProgress.yuriko_school.read.has(at_cap.id):break

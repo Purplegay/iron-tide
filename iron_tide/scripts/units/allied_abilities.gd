@@ -14,6 +14,20 @@ const ANTI_INFANTRY_ONLY_UNITS := {"DOG": true, "SOV_DOG": true, "SNIPE": true}
 const HEAD_GAMES_UNITS := {"VIRUS": true, "TELE": true, "CAOS": true}
 const ChronoFx = preload("res://scripts/world/chrono_miner_fx.gd")
 const TemporalVisual = preload("res://scripts/units/temporal_visual.gd")
+static var _frozen_candidates: Dictionary = {}
+static var _dive_cloak_ids: Dictionary = {}
+
+static func register_frozen_candidate(actor) -> void:
+	if is_instance_valid(actor):
+		_frozen_candidates[actor.get_instance_id()] = true
+
+static func register_dive_cloak(actor) -> void:
+	if is_instance_valid(actor):
+		_dive_cloak_ids[actor.get_instance_id()] = true
+
+static func unregister_dive_cloak(actor) -> void:
+	if is_instance_valid(actor):
+		_dive_cloak_ids.erase(actor.get_instance_id())
 
 static func source(actor) -> Dictionary:
 	# Callers legitimately pass buildings too (e.g. battle._capture_enemy_music_roster
@@ -44,7 +58,7 @@ static func alive(actor) -> bool:
 	return not actor.is_queued_for_deletion() and actor.hp > 0.0 and not actor._dead
 
 static func infantry(actor) -> bool:
-	return actor is Unit and actor.data.get("role", "") == "infantry"
+	return actor is Unit and (actor as Unit).is_infantry
 
 static func infantry_teleporter(unit) -> bool:
 	return infantry(unit) and flag(unit, "Teleporter")
@@ -337,10 +351,34 @@ static func consume(unit) -> void:
 	unit.hide()
 	unit.queue_free()
 
-static func change_side(actor, owner: String, refresh_world := true, keep_garrison := false) -> void:
+static func _apply_control_paint(actor, owner: String, source) -> void:
+	actor.special.erase("control_paint")
+	if is_instance_valid(source) and (source is Unit or source is Building):
+		var paint := HouseColor.paint_identity(source, owner, actor)
+		if not paint.is_empty():
+			actor.special["control_paint"] = paint
+
+static func change_side(actor, owner: String, refresh_world := true, keep_garrison := false, source = null) -> void:
 	if actor.side == owner: return
 	var old_side: String = actor.side
 	actor.special.erase("dominator_source")
+	if actor.special.has("controller"):
+		var current_ctrl = actor.special.get("controller")
+		if not is_instance_valid(current_ctrl) or current_ctrl != source or current_ctrl.side != owner:
+			actor.special.erase("controller")
+			actor.special.erase("original_side")
+			actor.special.erase("mind_control_link_left")
+	if actor.special.has("psi_controller") or actor.special.has("psi_original_side"):
+		var psi_ctrl = actor.special.get("psi_controller")
+		if not is_instance_valid(psi_ctrl) or psi_ctrl != source or psi_ctrl.side != owner:
+			var marker = actor.get_node_or_null("YurikoGuardMarker")
+			if marker != null:
+				actor.remove_child(marker)
+				marker.queue_free()
+			actor.special.erase("psi_controller")
+			actor.special.erase("psi_original_side")
+			actor.special.erase("psi_guard_offset")
+	_apply_control_paint(actor, owner, source)
 	var world = actor._battle_world() if actor is Unit else actor.battle
 	if actor is Building:
 		release_control(actor)
@@ -358,6 +396,7 @@ static func change_side(actor, owner: String, refresh_world := true, keep_garris
 		for passenger in actor.logistics.passengers:
 			if alive(passenger):
 				passenger.side = owner
+				_apply_control_paint(passenger, owner, source)
 				preload("res://scripts/expedition/elite_tactics.gd").ownership_changed(passenger)
 				passenger.refresh_house_color()
 	actor.side = owner
@@ -578,8 +617,13 @@ static func tick_action(unit, delta: float) -> bool:
 			if unit.side=="enemy" and target.battle.mission.get("id")=="yr_allied_finale":
 				if unit.special.has("finale_oil_wp") and target.building_id=="CAOILD": target.special.allied_finale_room="Yuri3"
 				elif unit.special.has("finale_engineer_rush"): target.special.allied_finale_room=unit.special.allied_finale_room
+			if unit.side == "enemy" and target.battle.mission.get("id") == "yr_deja_vu":
+				var dv_room := str(unit.special.get("deja_vu_room", "BadGuy1 House"))
+				target.special.deja_vu_room = dv_room
+				if target.special.get("deja_vu_refinery", false) and target.battle.allied_state.has("deja_vu"):
+					target.battle.allied_state.deja_vu["refinery_owner"] = dv_room
 			var previous_side: String = target.side
-			change_side(target, unit.side)
+			change_side(target, unit.side, true, false, unit)
 			var already_announced: bool = target.building_id == "CAOILD" or (target.building_id == "CAMACH" and target.battle.mission.get("id") == "yr_allied_finale")
 			if unit.side == "ally" and not already_announced:
 				Ra2Sfx.play_player_eva(target.battle, "EVA_TechBuildingCaptured" if previous_side == "neutral" else "EVA_BuildingCaptured")
@@ -603,7 +647,7 @@ static func resolve_infiltration(unit, target) -> void:
 	var warning := ""
 	if id in SPY_REFINERIES:
 		var percent := clampf(float(GameData.allied_capabilities.get("general", {}).get("SpyMoneyStealPercent", 0.5)), 0.0, 1.0)
-		if not world.skirmish and world.mission.get("id") in ["yr_time_shift","yr_hollywood","yr_head_games"]: percent=0.05 # Retail map [General] overrides.
+		if not world.skirmish and world.mission.get("id") in ["yr_time_shift","yr_hollywood","yr_head_games","yr_deja_vu"]: percent=0.05 # Retail map [General] overrides.
 		var stolen: float = world.transfer_spy_funds(world.economy_owner(target), world.economy_owner(unit), percent, at)
 		if stolen > 0.0:
 			result = "EVA_BuildingInfCashStolen"
@@ -658,42 +702,69 @@ static func enter_infiltration_target(unit, target, delta: float) -> bool:
 	if not already_excluded: unit.remove_collision_exception_with(target)
 	return Geometry2D.is_point_in_polygon(unit.global_position - target.global_position, footprint)
 
-static func tick_actor(actor, delta: float) -> void:
+static func tick_actor(actor, delta: float, live_checked := false) -> bool:
 	var is_unit := actor is Unit
+	var keys_mutated := false
 	if is_unit:
 		var unit: Unit = actor
-		var uid: String = unit.unit_id
-		if uid == Ra3Mirage.ID or unit.has_meta(Ra3Mirage.CloakVisual.STATE) or unit.get_tree().has_group(Ra3Mirage.SOURCE_GROUP):
-			Ra3Mirage.tick(unit, delta)
-		if uid == Ra3Expansion.FUTURE or uid == Ra3Expansion.HARBINGER: Ra3Expansion.tick(unit, delta)
-	if not is_instance_valid(actor) or actor.is_queued_for_deletion() or actor.hp <= 0.0 or actor._dead: return
+		if unit._is_allied_special_uid or not Ra3Mirage._source_ids.is_empty() or not Ra3Mirage.CloakVisual._active_ids.is_empty():
+			var uid: String = unit.unit_id
+			if uid == Ra3Mirage.ID or Ra3Mirage.CloakVisual.has_visual(unit) or Ra3Mirage.has_sources(unit.get_tree()):
+				Ra3Mirage.tick(unit, delta)
+			if uid == Ra3Expansion.FUTURE or uid == Ra3Expansion.HARBINGER: Ra3Expansion.tick(unit, delta)
+	if not live_checked:
+		if not is_instance_valid(actor) or actor.is_queued_for_deletion() or actor.hp <= 0.0 or actor._dead: return false
+	elif actor._dead or actor.hp <= 0.0:
+		return false
 	var state: Dictionary = actor.special
-	if state.is_empty() or (state.size() == 1 and (state.has("progression_v1") or state.has("progression_v2"))):
-		if is_unit and actor.unit_id == "MGTK": update_mirage_tree(actor)
-		if actor.has_meta(TemporalVisual.STATE) or actor.has_meta("time_fracture"):
+	if state.is_empty() or (state.size() == 1 and (state.has("progression_v1") or state.has("progression_v2") or state.has("brutal_shield"))):
+		if is_unit and (actor as Unit)._is_allied_special_uid and (actor as Unit).unit_id == "MGTK":
+			var before_sz := state.size()
+			update_mirage_tree(actor)
+			if actor.special.size() != before_sz: keys_mutated = true
+		if not TemporalVisual._active_ids.is_empty() and TemporalVisual.has_visual(actor):
 			TemporalVisual.sync(actor)
-		return
+		return keys_mutated
 	var has_c4 := state.has("c4_left")
 	var has_chrono := state.has("chrono_left")
 	var has_temporal := state.has("temporal_by")
 	if has_c4 or ((has_chrono or has_temporal) and frozen(actor)): actor.queue_redraw()
 	if state.has("blackout"):
 		var b_before: float = state.blackout
-		state.blackout = maxf(0.0, b_before - delta)
-		if b_before > 0.0 and state.blackout == 0.0: actor.queue_redraw()
+		var b_next := b_before - delta
+		if b_next <= 0.0:
+			state.erase("blackout")
+			keys_mutated = true
+			if b_before > 0.0: actor.queue_redraw()
+		else:
+			state.blackout = b_next
 	if state.has("reveal"):
 		var r_before: float = state.reveal
-		state.reveal = maxf(0.0, r_before - delta)
-		if r_before > 0.0 and state.reveal == 0.0: actor.queue_redraw()
+		var r_next := r_before - delta
+		if r_next <= 0.0:
+			state.erase("reveal")
+			keys_mutated = true
+			if r_before > 0.0: actor.queue_redraw()
+		else:
+			state.reveal = r_next
 	if has_chrono:
 		var c_before: float = state.chrono_left
-		state.chrono_left = maxf(0.0, c_before - delta)
-		if c_before > 0.0 and state.chrono_left == 0.0: actor.queue_redraw()
-	if is_unit and actor.unit_id == "MGTK" and not state.has("mirage_tree"): update_mirage_tree(actor)
+		var c_next := c_before - delta
+		if c_next <= 0.0:
+			state.erase("chrono_left")
+			keys_mutated = true
+			if not has_temporal: _frozen_candidates.erase(actor.get_instance_id())
+			if c_before > 0.0: actor.queue_redraw()
+		else:
+			state.chrono_left = c_next
+	if is_unit and (actor as Unit)._is_allied_special_uid and (actor as Unit).unit_id == "MGTK" and not state.has("mirage_tree"):
+		var before_sz := state.size()
+		update_mirage_tree(actor)
+		if actor.special.size() != before_sz: keys_mutated = true
 	if has_c4:
 		if state.get("c4_secondary",false) and not preload("res://scripts/units/tanya_operations.gd").chain_valid(actor):
 			for key in ["c4_left","c4_owner","c4_secondary","c4_side"]:state.erase(key)
-			TemporalVisual.sync(actor);return
+			TemporalVisual.sync(actor);return true
 		state.c4_left -= delta
 		if state.c4_left <= 0.0:
 			var owner = state.get("c4_owner")
@@ -703,10 +774,11 @@ static func tick_actor(actor, delta: float) -> void:
 			TemporalVisual.sync(actor)
 			actor.hp = 0.0
 			actor._die(owner)
-			return
+			return true
 	if state.has("controller"):
 		if not alive(state.controller):
 			_clear_mind_control(actor)
+			keys_mutated = true
 			state = actor.special
 			has_temporal = state.has("temporal_by")
 			has_c4 = state.has("c4_left")
@@ -714,16 +786,25 @@ static func tick_actor(actor, delta: float) -> void:
 		var owner = state.temporal_by
 		if not alive(owner) or owner.special.get("temporal_target") != actor:
 			state.erase("temporal_by")
+			keys_mutated = true
 			has_temporal = false
-	if has_temporal or has_c4 or actor.has_meta(TemporalVisual.STATE) or actor.has_meta("time_fracture"):
+	if has_temporal or has_c4 or (not TemporalVisual._active_ids.is_empty() and TemporalVisual.has_visual(actor)):
 		TemporalVisual.sync(actor)
+	return keys_mutated
 
 static func frozen(actor) -> bool:
+	if _frozen_candidates.is_empty(): return false
+	var id: int = actor.get_instance_id()
+	if not _frozen_candidates.has(id): return false
 	# Most actors never carry either state; avoid a null actor validity call on
 	# every movement, range and target check. Active effects still resolve live.
 	var state: Dictionary = actor.special
-	if not state.has("chrono_left") and not state.has("temporal_by"): return false
-	if float(state.get("chrono_left", 0.0)) <= 0.0 and not alive(state.get("temporal_by")): return false
+	if not state.has("chrono_left") and not state.has("temporal_by"):
+		_frozen_candidates.erase(id)
+		return false
+	if float(state.get("chrono_left", 0.0)) <= 0.0 and not alive(state.get("temporal_by")):
+		if not state.has("temporal_by"): _frozen_candidates.erase(id)
+		return false
 	return Unit.TankHero.rank(actor,true) < 4
 
 static func teleport(unit, point: Vector2) -> bool:
@@ -747,36 +828,39 @@ static func teleport(unit, point: Vector2) -> bool:
 	# World cell = 55; original cell = 256 leptons, original rules clock = 15 Hz.
 	unit.special.chrono_left = maxf(float(rules.get("ChronoMinimumDelay", 16)), distance / 55.0 * 256.0 / maxf(1.0, float(rules.get("ChronoDistanceFactor", 48)))) / 15.0
 	if unit.unit_id == "CLEG": unit.special.chrono_left /= Unit.Training.timing_scale(unit)
+	register_frozen_candidate(unit)
 	Ra2Sfx.play_voice(unit.data, "move", point, 250)
 	return true
 
 static func valid_weapon_target(unit: Unit, target, w: Dictionary, ordinary_visibility := false, live_checked := false) -> bool:
-	var uid: String = unit.unit_id
-	if uid == Ra3Mirage.ID and Ra3Mirage.field_active(unit): return false
+	var awf: int = unit._allied_weapon_flags
+	if (awf & 1) != 0 and Ra3Mirage.field_active(unit): return false
 	if (not live_checked and not alive(target)) or float(w.get("damage", 0)) < 0.0 or frozen(unit): return false
-	if NON_COMBAT_UNITS.has(uid): return false
+	if (awf & 2) != 0: return false
+	var target_is_unit := target is Unit
 	var ts: Dictionary = target.special
 	if not ts.is_empty():
-		var tb = ts.get("temporal_by")
-		if tb != null and alive(tb) and tb != unit and Unit.TankHero.rank(target, true) < 4: return false
-	if ANTI_INFANTRY_ONLY_UNITS.has(uid) and not infantry(target): return false
-	var flags: Dictionary = GameData.warhead_combat_rule(str(w.get("ra2_warhead", "")))
-	var mind_control := false
-	var temporal := false
-	if not flags.is_empty():
-		mind_control = flags.get("mind_control", false)
-		temporal = flags.get("temporal", false)
-		if (mind_control or temporal) and ts.get("expedition_protected", false): return false
-		if target is ForceFirePoint and (mind_control or temporal): return false
-	if HEAD_GAMES_UNITS.has(uid) and not preload("res://scripts/units/head_games_weapons.gd").eligible(unit, target): return false
-	if mind_control:
+		var skip_tb := target_is_unit and (target as Unit)._special_keys_snap.size() == ts.size() and ((target as Unit)._special_flags & Unit._SF_ALLIED_TICK) == 0
+		if not skip_tb:
+			var tb = ts.get("temporal_by")
+			if tb != null and alive(tb) and tb != unit and Unit.TankHero.rank(target, true) < 4: return false
+	if (awf & 4) != 0 and not (target_is_unit and (target as Unit).is_infantry): return false
+	var wh_raw = w.get("ra2_warhead")
+	var wh_sf: int = GameData.warhead_special_flags(str(wh_raw)) if wh_raw != null else 0
+	if wh_sf != 0:
+		if ts.get("expedition_protected", false): return false
+		if target is ForceFirePoint: return false
+	if (awf & 8) != 0 and not preload("res://scripts/units/head_games_weapons.gd").eligible(unit, target): return false
+	if (wh_sf & 1) != 0:
+		var uid: String = unit.unit_id
 		if BattleRequest.friendly(target.side, unit.side): return false
-		if not (target is Unit or uid == "YURIPR" and target is Building): return false
-		if target is Unit and target.is_air or flag(target, "ImmuneToPsionics") or ts.has("controller"): return false
+		if not (target_is_unit or uid == "YURIPR" and target is Building): return false
+		if ts.get("expedition_mission_unit", false) or str(ts.get("expedition_objective", "")) == "defense": return false
+		if target_is_unit and (target as Unit).is_air or flag(target, "ImmuneToPsionics") or ts.has("controller"): return false
 		if uid != "MIND" and alive(unit.special.get("controlled")): return false
-	if temporal:
-		if target is Unit and (target.is_air or GameData.unit_blocks_warp(target.unit_id)): return false
-	if not ordinary_visibility and target is Unit and concealed(target, unit.side) and not (unit.attack_ordered and unit.attack_target == target): return false
+	if (wh_sf & 2) != 0:
+		if target_is_unit and ((target as Unit).is_air or GameData.unit_blocks_warp((target as Unit).unit_id)): return false
+	if not ordinary_visibility and target_is_unit and concealed(target, unit.side) and not (unit.attack_ordered and unit.attack_target == target): return false
 	return true
 
 static func special_shot(unit, target, w: Dictionary) -> bool:
@@ -802,6 +886,7 @@ static func special_shot(unit, target, w: Dictionary) -> bool:
 		unit.special.erase(Unit.YRTalents.BOOK)
 		if Effects.Looks.current(unit)=="time_fracture":unit.special.temporal_skin="time_fracture"
 		target.special.temporal_by = unit
+		register_frozen_candidate(target)
 		TemporalVisual.sync(target)
 		return true
 	return false
@@ -810,7 +895,7 @@ static func special_shot(unit, target, w: Dictionary) -> bool:
 static func apply_mind_control(controller, target) -> void:
 	target.special.original_side = target.side
 	target.special.controller = controller
-	change_side(target, controller.side)
+	change_side(target, controller.side, true, false, controller)
 	Ra2Sfx.play("YuriMindControl")
 
 static func _clear_mind_control(target) -> void:
@@ -873,14 +958,40 @@ static func channel(unit, delta: float) -> bool:
 	return true
 
 static func concealed(unit: Unit, observer: String) -> bool:
-	if unit.special.has("contact_reporters") and Unit.FactionCards.contact_exposes(unit,observer):return false
-	if preload("res://scripts/units/expansion_2_infiltration.gd").hidden(unit):return preload("res://scripts/units/tanya_operations.gd").concealed(unit,observer)
-	if preload("res://scripts/units/tanya_talents.gd").hidden(unit):return preload("res://scripts/units/tanya_operations.gd").concealed(unit,observer)
-	if unit.side != observer and unit.special.has("echo_cloaked"): return not preload("res://scripts/units/tanya_operations.gd").detects(unit._battle_world(),observer,unit)
-	if not BattleRequest.friendly(unit.side,observer) and float(unit.special.get("progression_v1",{}).get("dive_cloak",0))>0:return not preload("res://scripts/units/tanya_operations.gd").detects(unit._battle_world(),observer,unit)
-	if Ra3Mirage.field_conceals(unit, observer): return not preload("res://scripts/units/tanya_operations.gd").detects(unit._battle_world(),observer,unit)
-	if unit.side == observer or float(unit.special.get("reveal", 0.0)) > 0.0: return false
-	var hidden: bool = Ra3Mirage.disguised(unit) or unit.special.has("disguise") or unit.unit_id == "MGTK" and mirage_at_rest(unit)
+	var s: Dictionary = unit.special
+	var s_has := not s.is_empty()
+	if s_has:
+		if s.size() == 1:
+			var v1 = s.get("progression_v1")
+			if v1 != null:
+				if float(v1.get("dive_cloak", 0)) > 0 and not BattleRequest.friendly(unit.side, observer):
+					return not preload("res://scripts/units/tanya_operations.gd").detects(unit._battle_world(), observer, unit)
+				if not Ra3Mirage._source_ids.is_empty() and Ra3Mirage.field_conceals(unit, observer):
+					return not preload("res://scripts/units/tanya_operations.gd").detects(unit._battle_world(), observer, unit)
+				if unit.side == observer: return false
+				var uid_fast := unit.unit_id
+				if uid_fast != "MGTK" and uid_fast != Ra3Mirage.ID: return false
+			else:
+				if s.has("contact_reporters") and Unit.FactionCards.contact_exposes(unit, observer): return false
+				if unit.unit_id == "GHOST" and s.has("progression_v2") and preload("res://scripts/units/expansion_2_infiltration.gd").hidden(unit): return preload("res://scripts/units/tanya_operations.gd").concealed(unit, observer)
+				if s.has("commando_hero_v2") and preload("res://scripts/units/tanya_talents.gd").hidden(unit): return preload("res://scripts/units/tanya_operations.gd").concealed(unit, observer)
+				if unit.side != observer and s.has("echo_cloaked"): return not preload("res://scripts/units/tanya_operations.gd").detects(unit._battle_world(), observer, unit)
+				if not Ra3Mirage._source_ids.is_empty() and Ra3Mirage.field_conceals(unit, observer): return not preload("res://scripts/units/tanya_operations.gd").detects(unit._battle_world(), observer, unit)
+				if unit.side == observer or float(s.get("reveal", 0.0)) > 0.0: return false
+		else:
+			if s.has("contact_reporters") and Unit.FactionCards.contact_exposes(unit, observer): return false
+			if unit.unit_id == "GHOST" and s.has("progression_v2") and preload("res://scripts/units/expansion_2_infiltration.gd").hidden(unit): return preload("res://scripts/units/tanya_operations.gd").concealed(unit, observer)
+			if s.has("commando_hero_v2") and preload("res://scripts/units/tanya_talents.gd").hidden(unit): return preload("res://scripts/units/tanya_operations.gd").concealed(unit, observer)
+			if unit.side != observer and s.has("echo_cloaked"): return not preload("res://scripts/units/tanya_operations.gd").detects(unit._battle_world(), observer, unit)
+			var v1 = s.get("progression_v1")
+			if v1 != null and float(v1.get("dive_cloak", 0)) > 0 and not BattleRequest.friendly(unit.side, observer): return not preload("res://scripts/units/tanya_operations.gd").detects(unit._battle_world(), observer, unit)
+			if not Ra3Mirage._source_ids.is_empty() and Ra3Mirage.field_conceals(unit, observer): return not preload("res://scripts/units/tanya_operations.gd").detects(unit._battle_world(), observer, unit)
+			if unit.side == observer or float(s.get("reveal", 0.0)) > 0.0: return false
+	else:
+		if not Ra3Mirage._source_ids.is_empty() and Ra3Mirage.field_conceals(unit, observer): return not preload("res://scripts/units/tanya_operations.gd").detects(unit._battle_world(), observer, unit)
+		if unit.side == observer: return false
+		if unit.unit_id != "MGTK" and unit.unit_id != Ra3Mirage.ID: return false
+	var hidden: bool = (unit.unit_id == Ra3Mirage.ID and Ra3Mirage.disguised(unit)) or (s_has and s.has("disguise")) or (unit.unit_id == "MGTK" and mirage_at_rest(unit))
 	if not hidden: return false
 	var world = unit._battle_world()
 	if world == null: return false
@@ -910,8 +1021,12 @@ static func update_mirage_tree(unit) -> void:
 	if not mirage_at_rest(unit) or float(unit.special.get("reveal", 0)) > 0:
 		return
 	if not unit.special.has("mirage_tree"):
-		var rules: Dictionary = preload("res://scripts/world/special_rules.gd").data().general
-		var trees := str(rules.defaultmiragedisguises).split(",", false)
+		var trees: PackedStringArray
+		if not BattleRequest.skirmish and BattleRequest.mission_id == "yr_deja_vu":
+			trees = PackedStringArray(["TREE26", "TREE27", "TREE28", "TREE25"])
+		else:
+			var rules: Dictionary = preload("res://scripts/world/special_rules.gd").data().general
+			trees = str(rules.defaultmiragedisguises).split(",", false)
 		unit.special.mirage_tree = trees[randi_range(0, trees.size() - 1)].strip_edges()
 		unit.queue_redraw()
 
@@ -923,12 +1038,18 @@ static func draw_disguise(unit) -> bool:
 	return true
 
 static func disguise_visual(unit) -> Dictionary:
-	if unit._dead or float(unit.special.get("reveal", 0.0)) > 0.0: return {}
+	if unit._dead or float(unit.special.get("reveal", 0.0)) > 0.0 or unit.special.has("para_height"): return {}
 	var id: String = unit.special.get("disguise", "")
 	if unit.unit_id == "MGTK" and mirage_at_rest(unit): id = unit.special.get("mirage_tree", "")
 	if Ra3Mirage.disguised(unit): id = "TREE01"
 	if id.is_empty(): return {}
 	var art := RA2Art.art(id)
+	if art.is_empty() and not BattleRequest.skirmish and BattleRequest.mission_id == "yr_deja_vu" and id.begins_with("TREE"):
+		var snow_path := "res://assets/maps/yr/sov02/%s.png" % id
+		if ResourceLoader.exists(snow_path):
+			var stex := load(snow_path) as Texture2D
+			if stex != null:
+				art = {"kind": "shp", "key": id, "tex": stex, "rects": [{"x": 0, "y": 0, "w": stex.get_width(), "h": stex.get_height()}], "count": 1, "dmg": 1, "cell": [stex.get_width(), stex.get_height()]}
 	if art.is_empty(): return {}
 	if unit.unit_id == "MGTK" or id == "TREE01": return {"art": art, "anchors": [0], "frame": 0}
 	var sequence := RA2Art.seq(id)
@@ -939,13 +1060,18 @@ static func disguise_visual(unit) -> Dictionary:
 	return {"art": art, "anchors": range(8), "frame": frame}
 
 static func draw_status(unit) -> void:
-	preload("res://scripts/units/soviet_specials.gd").draw_status(unit)
+	var s: Dictionary = unit.special
+	var soviet := preload("res://scripts/units/soviet_specials.gd")
+	if s.is_empty() or (s.size() == 1 and (s.has("progression_v1") or s.has("brutal_shield"))):
+		if soviet._squid_grip_ids.is_empty() or not soviet._squid_grip_ids.has(unit.get_instance_id()):
+			return
+	soviet.draw_status(unit)
 	var label := ""
 	var color := Color(0.55, 0.85, 1)
-	if float(unit.special.get("chrono_left", 0.0)) > 0.0: label = "恢复 %.1fs" % unit.special.chrono_left
-	if alive(unit.special.get("temporal_by")): label = "超时空抹除"; color = Color(0.7, 0.9, 1)
-	var controller = unit.special.get("controller")
-	if alive(controller):
+	if float(s.get("chrono_left", 0.0)) > 0.0: label = "恢复 %.1fs" % s.chrono_left
+	if s.has("temporal_by") and alive(s.temporal_by): label = "超时空抹除"; color = Color(0.7, 0.9, 1)
+	var controller = s.get("controller")
+	if controller != null and alive(controller):
 		label = "心灵控制"
 		color = Color(0.9, 0.5, 1)
 		var art := RA2Art.fx("MINDANIM")

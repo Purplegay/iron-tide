@@ -1,6 +1,7 @@
 extends RefCounted
 
 const MagnetPull := preload("res://scripts/units/yr_magnetron_pull.gd")
+const DiskDrain := preload("res://scripts/units/disk_drain.gd")
 
 static func eligible(unit, target) -> bool:
 	if target is ForceFirePoint: return false
@@ -32,34 +33,13 @@ static func shot(unit, target, gun: Dictionary) -> bool:
 						break
 			return true
 		"DiskDrain":
-			unit._disc_trace("drain.begin", target)
-			if target.power > 0:
-				var key: String = "blackout_" + target.side
-				var was_blackout: bool = world.side_power_blackout(target.side)
-				world.allied_state[key] = maxf(4.0, float(world.allied_state.get(key, 0.0)))
-				if not was_blackout and target.side == "ally":
-					Events.emit_message("镭射幽浮正在吸取电力，基地断电！", Color(1.0, 0.67, 0.35))
-			elif target.is_refinery():
-				var amount: float = world.transfer_drain_funds(world.economy_owner(target), world.economy_owner(unit), 50.0)
-				if amount > 0.0 and (target.side == "ally" or unit.side == "ally"):
-					var loss: bool = target.side == "ally"
-					var color := Color(1.0, 0.55, 0.4) if loss else Color(0.5, 1.0, 0.75)
-					var shown := ("%.2f" % amount).trim_suffix("00").trim_suffix(".") if amount >= 0.01 else "不到 0.01"
-					var message := "敌方镭射幽浮从我方采矿场偷走 %s 资金。" if loss else "镭射幽浮从敌方采矿场偷到 %s 资金。"
-					Events.emit_message(message % shown, color)
-					Effects.spawn_text(target.art_center(), ("−" if loss else "+") + shown, color, Vector2(0, -20))
-			elif not target.weapon.is_empty() or target.building_id in ["YAGGUN", "YAPSYT"]:
-				var was_drained := float(target.special.get("disk_drain_left", 0.0)) > 0.0
-				target.special.disk_drain_left = maxf(4.0, float(target.special.get("disk_drain_left", 0.0)))
-				target.queue_redraw()
-				if not was_drained and target.side == "ally":
-					Events.emit_message("敌方镭射幽浮瘫痪了我方防御设施！", Color(1.0, 0.67, 0.35))
-			Effects.spawn_beam(unit._disc_center(), target.art_center(), Color.VIOLET, "laser", 3.0, 0.8, "", null, false, false, false, unit.global_position, target.global_position)
-			unit._disc_trace("drain.created", target)
+			DiskDrain.apply_shot(unit, target)
 			return true
 	return false
 
 static func tick(unit, delta: float) -> void:
+	if unit.special.has(DiskDrain.TARGET_KEY):
+		DiskDrain.tick(unit, delta)
 	if unit.special.has("chaos_seconds"):
 		unit.special.chaos_seconds -= delta
 		if unit.special.chaos_seconds<=0:

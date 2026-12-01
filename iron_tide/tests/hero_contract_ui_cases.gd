@@ -21,6 +21,7 @@ static func run(t) -> void:
 				var digest:=texture.get_image().get_data().hex_encode().sha256_text()
 				t.check(not hashes.has(digest),"hero and skill emblems are distinct "+id)
 				hashes.append(digest)
+		ui.pool_view.select_hero(str(row.hero_id))
 		for id in row.cards:
 			var button:Button=ui.pool_body.find_child("QuickEquip_"+id,true,false)
 			t.check(button!=null and button.disabled,"unearned hero card cannot quick equip "+id)
@@ -28,6 +29,7 @@ static func run(t) -> void:
 	var funds:Dictionary=MetaProgress.currency.duplicate(true)
 	var ranks:Dictionary=MetaProgress.academy.get("levels",{}).duplicate(true)
 	for row in Pool.entries():
+		ui.pool_view.select_hero(str(row.hero_id))
 		for id in row.cards:
 			var button:Button=ui.pool_body.find_child("QuickEquip_"+id,true,false)
 			t.check(button!=null and not button.disabled,"earned hero card exposes quick equip "+id)

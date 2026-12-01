@@ -41,10 +41,10 @@ func exercise_mode(mode: String) -> void:
 	check(panel.ids==["R3HARBINGER"],"ID search is case insensitive")
 	panel._filter("不存在的名字")
 	check(panel.ids.is_empty(),"unknown search safely produces no selection")
-	panel.get_node("SpawnUnit").pressed.emit()
+	panel.find_child("SpawnUnit",true,false).pressed.emit()
 	check(battle.units.is_empty(),"empty selection cannot spawn unrelated units")
 	panel._filter("R3FUTURE");panel.count.value=2;panel.rank.select(2);panel.health.value=25
-	panel.get_node("SpawnUnit").pressed.emit()
+	panel.find_child("SpawnUnit",true,false).pressed.emit()
 	check(battle.units.size()==2 and messages.size()==1,"real GM button routes through singleton and battle hook")
 	for unit in battle.units:
 		activate(unit)
@@ -53,17 +53,17 @@ func exercise_mode(mode: String) -> void:
 	check(battle.units[0].position.distance_to(battle.units[1].position)>battle.units[0].radius+battle.units[1].radius,"spawn placement avoids unit overlaps")
 	var unit=battle.units[0];battle.selected_units=[unit]
 	unit._cd_timer=5;unit.special.ra3_riot_cd=12
-	panel.get_node("ResetCooldown").pressed.emit()
+	panel.find_child("ResetCooldown",true,false).pressed.emit()
 	check(unit._cd_timer==0 and unit.special.ra3_riot_cd==0,"reset clears ordinary and native Q cooldown")
 	unit.special.ra3_riot_point=unit.position;unit.special.ra3_riot_cd=12
-	panel.get_node("ResetCooldown").pressed.emit()
+	panel.find_child("ResetCooldown",true,false).pressed.emit()
 	check(unit.special.ra3_riot_cd==12 and unit.special.has("ra3_riot_point"),"reset does not cancel or refund active Q")
-	unit.special.erase("ra3_riot_point");panel.rank.select(3);panel.get_node("SetRank").pressed.emit()
+	unit.special.erase("ra3_riot_point");panel.rank.select(3);panel.find_child("SetRank",true,false).pressed.emit()
 	check(unit.veteran_level==3,"selected RA3 unit can test heroic state")
-	panel.health.value=100;panel.get_node("SetHealth").pressed.emit()
+	panel.health.value=100;panel.find_child("SetHealth",true,false).pressed.emit()
 	check(is_equal_approx(unit.hp,unit.max_hp),"selected health update restores current ranked maximum")
 	panel.side.select(1);panel.stationary.button_pressed=true;panel.count.value=1
-	panel.get_node("SpawnUnit").pressed.emit()
+	panel.find_child("SpawnUnit",true,false).pressed.emit()
 	var enemy=battle.units[-1]
 	check(enemy.side=="enemy" and enemy.special.gm_stationary and enemy.is_physics_processing() and enemy.fire_stance=="none","enemy target suppresses combat while retaining lifecycle callbacks")
 	var codec=preload("res://scripts/save/battle_snapshot.gd").new()
@@ -72,10 +72,10 @@ func exercise_mode(mode: String) -> void:
 	var old_position: Vector2=enemy.position;enemy._physics_process(1)
 	check(enemy.special.gm_stationary and enemy.position==old_position,"stationary test target survives save/restore")
 	var existing=actor("MTNK","ally",Vector2(2200,2200))
-	panel.get_node("ClearSpawns").pressed.emit()
+	panel.find_child("ClearSpawns",true,false).pressed.emit()
 	await get_tree().process_frame
 	check(battle.units==[existing] and battle.selected_units.is_empty(),"cleanup removes only GM spawned actors, preserving existing units")
-	panel.get_node("SpawnExpansion").pressed.emit()
+	panel.find_child("SpawnExpansion",true,false).pressed.emit()
 	var air_units: Array=battle.units.filter(func(u):return u.unit_id=="R3HARBINGER")
 	check(air_units.size()==1,"quick pair creates Harbinger")
 	if not air_units.is_empty():
@@ -124,7 +124,7 @@ func exercise_mode(mode: String) -> void:
 	check(rect.size.y>400 and rect.end.y<=stage.size.y,"floating console spans right side without clipping vertically",str(rect))
 	GM.unlock_production_tech=false;console._process(0)
 	check(not console._flag_checks.unlock_production_tech.button_pressed,"sixth flag synchronizes by name rather than checkbox index")
-	check(not console._body.get_child(0).stationary.button_pressed,"GM flag sync cannot toggle stationary-target checkbox")
+	check(not console._unit_panel.stationary.button_pressed,"GM flag sync cannot toggle stationary-target checkbox")
 	await capture_scene("gm-unit-panel")
 	battle.gm_unit_lab=true;battle._update_waves(10000);battle._check_end();battle.end_battle(true)
 	check(not battle.ended,"unit lab cannot trigger end or meta reward settlement")

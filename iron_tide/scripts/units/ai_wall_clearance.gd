@@ -10,7 +10,9 @@ static func wall(target) -> bool:
 
 static func allowed(unit, target) -> bool:
 	if not BattleRequest.is_ai_house(unit.side) or not wall(target): return true
-	return is_same(unit.special.get(STATE,{}).get("wall"),target)
+	var sp: Dictionary = unit.special
+	if not sp.has(STATE): return false
+	return is_same(sp[STATE].get("wall"), target)
 
 static func cancel(unit) -> void:
 	unit.special.erase(STATE)
@@ -43,32 +45,63 @@ static func update(unit) -> bool:
 	if not BattleRequest.is_ai_house(unit.side): return false
 	return update_ai(unit)
 
-static func update_ai(unit) -> bool:
-	if wall(unit.attack_target) and not unit.special.has(STATE):
-		# Discard old AI orders from saves made before walls were excluded.
-		unit.order_stop(false)
+static func update_ai(unit, sp_target := true) -> bool:
+	var sp: Dictionary = unit.special
+	var has_state := sp_target and sp.has(STATE)
+	if not has_state:
+		var at = unit.attack_target
+		if at != null and is_instance_valid(at) and at is Building and (at as Building).is_wall_type:
+			# Discard old AI orders from saves made before walls were excluded.
+			unit.order_stop(false)
+		if not unit.has_move_order or unit.is_air or unit.is_naval or unit.is_harvester or unit.unit_id == "R3APOC" or unit._deployed or unit.repairing or unit.embarked_in != null or unit.fire_stance == "none" or unit.weapon.is_empty() or (sp_target and sp.has("action")):
+			return false
+		var world = unit._battle_world()
+		if world == null or world.path_service == null or world.wall_cells.is_empty():
+			return false
+		var epoch: int = world.path_service.epoch
+		if not unit.attack_ordered:
+			var goal_fast: Vector2 = sp.get(GOAL, unit.move_target)
+			var probe_fast = sp.get(PROBE)
+			if probe_fast is Dictionary and probe_fast.get("epoch", -1) == epoch and probe_fast.get("goal", Vector2.INF) == goal_fast and unit._anim < float(probe_fast.get("next", 0)):
+				return false
+			var target = unit.attack_target
+			if target != null and AlliedAbilities.alive(target) and unit._weapon_target_valid(target):
+				return false
+			if not unit.ai_path_allowed():
+				return false
+			sp[PROBE] = {"epoch": epoch, "goal": goal_fast, "next": unit._anim + 1.0}
+			var blocker = find_blocker(unit, world, goal_fast)
+			if blocker == null:
+				return false
+			sp[STATE] = {"goal": goal_fast, "target": unit.attack_target, "ordered": false, "attack_move": unit.attack_move, "moving": true, "wall": blocker}
+			unit._special_flags |= Unit._SF_TARGET
+			unit.attack_target = blocker
+			unit.attack_ordered = false
+			unit.attack_move = true
+			unit.move_target = goal_fast
+			return true
 	var world=unit._battle_world()
-	if world==null or world.path_service==null or world.wall_cells.is_empty() or unit.is_air or unit.is_naval or unit.is_harvester or unit.unit_id=="R3APOC" or unit._deployed or unit.repairing or unit.embarked_in!=null or unit.fire_stance=="none" or unit.weapon.is_empty() or unit.special.has("action"):
+	if world==null or world.path_service==null or world.wall_cells.is_empty() or unit.is_air or unit.is_naval or unit.is_harvester or unit.unit_id=="R3APOC" or unit._deployed or unit.repairing or unit.embarked_in!=null or unit.fire_stance=="none" or unit.weapon.is_empty() or (sp_target and sp.has("action")):
 		restore(unit)
 		return false
-	var previous:Dictionary=unit.special.get(STATE,{})
+	var previous:Dictionary=sp.get(STATE,{})
 	if not previous.is_empty() and not world.actor_alive(previous.wall):
 		restore(unit)
 		previous={}
-		unit.special.erase(PROBE)
-	var goal:Vector2=previous.get("goal",unit.special.get(GOAL,unit.move_target))
+		sp.erase(PROBE)
+	var goal:Vector2=previous.get("goal",sp.get(GOAL,unit.move_target))
 	if previous.is_empty():
 		if not unit.has_move_order: return false
 		var target = unit.attack_target
 		var alive := AlliedAbilities.alive(target)
 		if alive and unit._weapon_target_valid(target): return false
 		if unit.attack_ordered and alive: goal=unit._attack_approach(target)
-	var probe:Dictionary=unit.special.get(PROBE,{})
+	var probe:Dictionary=sp.get(PROBE,{})
 	var epoch:int=world.path_service.epoch
 	if probe.get("epoch",-1)==epoch and probe.get("goal",Vector2.INF)==goal and unit._anim<float(probe.get("next",0)):
 		return not previous.is_empty()
 	if not unit.ai_path_allowed(): return not previous.is_empty()
-	unit.special[PROBE]={"epoch":epoch,"goal":goal,"next":unit._anim+1.0}
+	sp[PROBE]={"epoch":epoch,"goal":goal,"next":unit._anim+1.0}
 	var blocker=find_blocker(unit,world,goal)
 	if blocker==null:
 		restore(unit)
@@ -76,7 +109,8 @@ static func update_ai(unit) -> bool:
 	if previous.is_empty():
 		previous={"goal":goal,"target":unit.attack_target,"ordered":unit.attack_ordered,"attack_move":unit.attack_move,"moving":unit.has_move_order}
 	previous.wall=blocker
-	unit.special[STATE]=previous
+	sp[STATE]=previous
+	unit._special_flags |= Unit._SF_TARGET
 	unit.attack_target=blocker
 	unit.attack_ordered=false
 	unit.attack_move=true
@@ -106,7 +140,7 @@ static func wall_in_reach(unit: Unit, world: Battle) -> bool:
 		if BattleRequest.friendly(unit.side, wall.side): continue
 		var reach := unit.attack_range if fixed_range else OpenTopped.command_range(unit, wall)
 		var extent := reach + wall.footprint_radius() + 0.01
-		if unit.global_position.distance_squared_to(wall.global_position) <= extent * extent and world.actor_alive(wall): return true
+		if unit.global_position.distance_squared_to(wall.global_position) <= extent * extent and not wall._dead and wall.hp > 0.0 and not wall.is_queued_for_deletion(): return true
 	return false
 
 static func find_blocker(unit,world,goal:Vector2):
@@ -121,7 +155,9 @@ static func find_blocker(unit,world,goal:Vector2):
 	for i in range(1,route.size()):
 		var nearest:=INF
 		for candidate in world.wall_cells.values():
-			if not world.actor_alive(candidate): continue
+			if not is_instance_valid(candidate): continue
+			var cb: Building = candidate
+			if cb._dead or cb.hp <= 0.0 or cb.is_queued_for_deletion(): continue
 			var rect:=Placement.aabb(world.footprint_of(candidate),candidate.global_position).grow(unit.radius)
 			var entry:=segment_entry(route[i-1],route[i],rect)
 			if entry<nearest:

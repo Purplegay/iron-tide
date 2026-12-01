@@ -40,7 +40,9 @@ static func cast(unit, ability) -> bool:
 		var card := GameData.get_skill(ACTIVE)
 		var rank := rank_of(ACTIVE)
 		var shield_ready: bool = ability.ready()
-		unit.special[STANCE] = {"hp":unit.max_hp * float(card.shield_by_rank[rank]) if shield_ready else 0.0, "left":P.number("mechanic/ap_furnace_bastion","shield_seconds") if shield_ready else 0.0, "rank":rank}
+		var chr_b := BattleRequest.chronicle_hero_bonus("E2")
+		var shield_mult := float(chr_b.get("shield_mult", 1.0))
+		unit.special[STANCE] = {"hp":unit.max_hp * float(card.shield_by_rank[rank]) * shield_mult if shield_ready else 0.0, "left":P.number("mechanic/ap_furnace_bastion","shield_seconds") if shield_ready else 0.0, "rank":rank}
 		if shield_ready: ability.trigger_cooldown()
 	unit._recompute_bonuses()
 	unit.queue_redraw()
@@ -53,7 +55,8 @@ static func burst(unit) -> void:
 	var world = unit._battle_world()
 	if world == null: return
 	var weapon: Dictionary = unit._active_weapon().duplicate()
-	weapon.damage *= float(GameData.get_skill(ACTIVE).burst_by_rank[state.rank])
+	var chr_b := BattleRequest.chronicle_hero_bonus("E2")
+	weapon.damage *= float(GameData.get_skill(ACTIVE).burst_by_rank[state.rank]) * float(chr_b.get("burst_mult", 1.0))
 	preload("res://scripts/core/shield_break_wave.gd").spawn(world,unit.position,RADIUS)
 	for enemy in world.units + world.buildings:
 		if not world.actor_alive(enemy) or BattleRequest.friendly(enemy.side, unit.side) or enemy.side == "neutral": continue
@@ -113,6 +116,7 @@ static func tick(unit, delta:float) -> void:
 		if car==null:continue
 		car.max_hp*=float(card.hp_by_rank[rank])
 		car.hp=car.max_hp
-		car.special[GUARD]={"life":float(card.life_by_rank[rank]),"age":0.0,"rate":float(card.rof_by_rank[rank])}
+		var chr_b := BattleRequest.chronicle_hero_bonus("E2")
+		car.special[GUARD]={"life":float(card.life_by_rank[rank]) + float(chr_b.get("flak_extra_life", 0.0)),"age":0.0,"rate":float(card.rof_by_rank[rank])}
 		car.order_target(nearest,false,false)
 		unit.special.furnace_flak_cd=SUMMON_COOLDOWN

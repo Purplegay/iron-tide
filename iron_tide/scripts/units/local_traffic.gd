@@ -1,5 +1,7 @@
 extends RefCounted
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 const BridgeTraffic = preload("res://scripts/world/bridge_traffic.gd")
+const BaseEscape = preload("res://scripts/units/base_escape.gd")
 ## Physical broad-phase keeps work local instead of scanning the first N allies.
 ## Idle mobile friends can make a short, collision-checked sidestep. Guarded,
 ## deployed, fighting, harvesting and explicitly moving units are never displaced.
@@ -18,22 +20,28 @@ var _query_max_radius := 0.0
 var _query_region: Dictionary = {}
 # Keep rejected broad-phase members so same-cell arrivals and layer changes
 # cannot hide behind a valid bucket revision. These are not steering candidates.
-var _query_watch: Array = []
+var _query_watch: Array[Unit] = []
 
 const CONGESTION := "friendly_congestion_escape"
 const CONGESTION_SECONDS := 2.0
 const EMPTY_CONGESTION: Dictionary = {}
 
 static func passing(unit: Unit) -> bool:
-	return unit.special.has(CONGESTION) and unit.special[CONGESTION].get("passing", false)
+	var s: Dictionary = unit.special
+	return not s.is_empty() and s.has(CONGESTION) and s[CONGESTION].get("passing", false)
 
 func tick_congestion(unit: Unit, delta: float) -> void:
 	if unit.is_air or unit.embarked_in != null or unit._dead: return
-	var state: Dictionary = unit.special.get(CONGESTION, EMPTY_CONGESTION)
-	var is_infantry := not unit.is_naval and AlliedAbilities.infantry(unit)
-	if is_infantry and state.is_empty(): return
+	var is_infantry := not unit.is_naval and unit.is_infantry
+	var sp: Dictionary = unit.special
+	var has_state := not sp.is_empty() and sp.has(CONGESTION)
+	if is_infantry and not has_state: return
 	if not is_infantry and not unit.is_naval and not unit.has_move_order and (Engine.get_physics_frames() + unit.get_instance_id()) % 30 == 0:
 		settle_overlapping_vehicle(unit)
+	if not has_state:
+		if is_infantry or not unit.has_move_order or unit.hold_position or unit._deployed or unit.repairing or unit._stun_timer > 0.0 or AlliedAbilities.frozen(unit):
+			return
+	var state: Dictionary = unit.special[CONGESTION] if has_state else EMPTY_CONGESTION
 	if state.get("passing", false):
 		# Never restore a solid body while another friendly hull still overlaps it.
 		var world = unit._navigation_world()
@@ -50,7 +58,7 @@ func tick_congestion(unit: Unit, delta: float) -> void:
 			unit.special.erase(CONGESTION)
 		return
 	if is_infantry or not unit.has_move_order or unit.hold_position or unit._deployed or unit.repairing or unit._stun_timer > 0.0 or AlliedAbilities.frozen(unit):
-		if not state.is_empty(): unit.special.erase(CONGESTION)
+		unit.special.erase(CONGESTION)
 		return
 	var blocked := false
 	for i in unit.get_slide_collision_count():
@@ -64,7 +72,7 @@ func tick_congestion(unit: Unit, delta: float) -> void:
 	if not blocked and not unit.is_naval:
 		blocked = _congestion_blocker_ahead(unit)
 	if not blocked:
-		if not state.is_empty(): unit.special.erase(CONGESTION)
+		if has_state: unit.special.erase(CONGESTION)
 		return
 	if state.is_empty() or unit.position.distance_to(state.origin) >= 8.0:
 		unit.special[CONGESTION] = {"origin":unit.position,"seconds":0.0,"passing":false}
@@ -84,7 +92,7 @@ func _congestion_blocker_ahead(unit: Unit) -> bool:
 	var world := unit._navigation_world()
 	var origin := unit.position
 	var contacts: Array
-	if world != null and world.units.size() >= 96 and origin == unit.global_position and not AlliedAbilities.infantry(unit):
+	if world != null and world.units.size() >= 96 and origin == unit.global_position and not unit.is_infantry:
 		contacts = world.neighborhood.nearby(origin, unit.radius + world.neighborhood.max_unit_radius + 8.0, true)
 	else:
 		ensure_candidates(unit)
@@ -93,18 +101,20 @@ func _congestion_blocker_ahead(unit: Unit) -> bool:
 	var waypoint: Vector2 = unit.move_target
 	if unit._path_pts.size() >= 2: waypoint=unit._path_pts[clampi(unit._path_i,1,unit._path_pts.size()-1)]
 	var direction := origin.direction_to(waypoint)
+	var u_rad := unit.radius
 	for other in contacts:
 		if not is_instance_valid(other) or not other is Unit or other == unit: continue
-		if (other.collision_layer & 1) == 0: continue
-		var offset: Vector2 = other.position-origin
-		var lim: float = unit.radius + other.radius + 8.0
-		if offset.dot(direction)<=0.0 or offset.length_squared()>=lim*lim: continue
-		if _ground_friend(unit,other) and not _friendly_pair_policy(unit,other): return true
+		var o: Unit = other
+		if (o.collision_layer & 1) == 0: continue
+		var offset: Vector2 = o.position - origin
+		var lim: float = u_rad + o.radius + 8.0
+		if offset.dot(direction) <= 0.0 or offset.length_squared() >= lim * lim: continue
+		if _ground_friend(unit, o) and not _friendly_pair_policy(unit, o): return true
 	return false
 
 # Resolve a parked hull intersection locally, preserving the unit's current orders.
 func settle_overlapping_vehicle(unit: Unit) -> void:
-	if unit._deployed or unit.is_harvester or unit.repairing or unit.special.get("expedition_convoy_paused", false) or AlliedAbilities.infantry(unit): return
+	if unit._deployed or unit.is_harvester or unit.repairing or unit.is_infantry or (not unit.special.is_empty() and unit.special.get("expedition_convoy_paused", false)): return
 	var world := unit._navigation_world()
 	if world == null or world.path_service == null: return
 	var reach: float = unit.radius + world.neighborhood.max_unit_radius
@@ -112,9 +122,10 @@ func settle_overlapping_vehicle(unit: Unit) -> void:
 	var blocking: Array[Unit] = []
 	var distance := 0.0
 	for other in world.neighborhood.nearby(start, reach, true):
-		if not _ground_friend(unit, other) or other.has_move_order: continue
+		if not _ground_friend(unit, other) or other.has_move_order or other.is_infantry: continue
 		var clearance: float = unit.radius + other.radius
-		if start.distance_squared_to(other.global_position) >= pow(clearance - 1.0, 2) or AlliedAbilities.infantry(other): continue
+		var lim := clearance - 1.0
+		if start.distance_squared_to(other.global_position) >= lim * lim: continue
 		blocking.append(other)
 		distance = maxf(distance, clearance + 4.0)
 	if blocking.is_empty(): return
@@ -168,13 +179,17 @@ static func _congestion_friend(unit: Unit, other) -> bool:
 		and other.embarked_in == null and BattleRequest.friendly(unit.side, other.side) and _congestion_domain(unit, other)
 
 static func _friendly_pair_policy(unit: Unit, other: Unit) -> bool:
+	if unit.is_air and other.is_air: return true
 	if (passing(unit) or passing(other)) and _congestion_domain(unit, other): return true
-	if not unit.is_air and not other.is_air and not unit.is_naval and not other.is_naval and (preload("res://scripts/units/base_escape.gd").active(unit) or preload("res://scripts/units/base_escape.gd").active(other)):return true
+	var both_ground := not unit.is_air and not other.is_air and not unit.is_naval and not other.is_naval
+	if both_ground:
+		if (unit.side == "ally" and not unit.special.is_empty() and BaseEscape.active(unit)) \
+			or (other.side == "ally" and not other.special.is_empty() and BaseEscape.active(other)):
+			return true
 	if (unit.side == "ally" and BattleRequest.is_ai_house(other.side)) \
 		or (other.side == "ally" and BattleRequest.is_ai_house(unit.side)):
 		return true
-	return not unit.is_air and not other.is_air and not unit.is_naval and not other.is_naval \
-		and (AlliedAbilities.infantry(unit) or AlliedAbilities.infantry(other))
+	return both_ground and (unit.is_infantry or other.is_infantry)
 
 func bridge_direction(unit: Unit, direction: Vector2) -> Vector2:
 	if unit.is_air or unit.is_naval or direction.is_zero_approx(): return direction
@@ -227,7 +242,7 @@ func tick_idle(unit: Unit, delta: float) -> bool:
 # Candidate membership lives for the battle until its dependencies change.
 # Every consumer validates coverage and live membership before reuse.
 func ensure_candidates(unit: Unit, force := false) -> void:
-	if not unit.is_air and not unit.is_naval and AlliedAbilities.infantry(unit):
+	if not unit.is_air and not unit.is_naval and unit.is_infantry:
 		invalidate_query()
 		return
 	var world := unit._navigation_world() as Battle
@@ -245,19 +260,25 @@ func _can_reuse_candidates(unit: Unit, world: Battle, radius: float, mask: int) 
 	if mask != _query_mask or radius > _query_radius:
 		return false
 	var position := unit.global_position
-	if query_origin.distance_squared_to(position) > 24.0 * 24.0:
+	var px := position.x; var py := position.y
+	var qdx := query_origin.x - px; var qdy := query_origin.y - py
+	if qdx * qdx + qdy * qdy > 576.0:
 		return false
 	var index = world.neighborhood
-	if index.max_unit_radius > _query_max_radius:
+	var max_r: float = index.max_unit_radius
+	if max_r > _query_max_radius:
 		return false
-	if not index.unit_region_unchanged(_query_region, position, radius + index.max_unit_radius):
+	if not index.unit_region_unchanged(_query_region, position, radius + max_r):
 		return false
-	for candidate in _query_watch:
-		if not is_instance_valid(candidate) or not candidate is Unit:
+	for actor: Unit in _query_watch:
+		if not is_instance_valid(actor):
 			continue
-		var actor: Unit = candidate
-		if (actor.collision_layer & mask) != 0 and position.distance_squared_to(actor.global_position) <= pow(radius + actor.radius, 2.0):
-			return false
+		if (actor.collision_layer & mask) != 0:
+			var ap := actor.global_position
+			var dx := px - ap.x; var dy := py - ap.y
+			var lim: float = radius + actor.radius
+			if dx * dx + dy * dy <= lim * lim:
+				return false
 	return true
 
 func _rebuild_candidates(unit: Unit, world: Battle, radius: float, mask: int) -> void:
@@ -268,18 +289,25 @@ func _rebuild_candidates(unit: Unit, world: Battle, radius: float, mask: int) ->
 	var query_position := unit.global_position
 	if world != null and world.units.size() >= 96:
 		var index = world.neighborhood
-		var reach: float = radius + index.max_unit_radius
+		var max_r: float = index.max_unit_radius
+		var reach: float = radius + max_r
+		var px := query_position.x; var py := query_position.y
+		var n_near := 0
 		for candidate in index.traffic_region(query_position, reach, _query_region):
 			if not is_instance_valid(candidate) or not candidate is Unit or candidate == unit:
 				continue
 			var actor: Unit = candidate
-			var distance: float = radius + actor.radius
-			if (actor.collision_layer & mask) != 0 and query_position.distance_squared_to(actor.global_position) <= distance * distance:
-				_query_ranks[actor] = nearby.size()
-				nearby.append(actor)
-			else:
-				_query_watch.append(actor)
-		_query_max_radius = index.max_unit_radius
+			if (actor.collision_layer & mask) != 0:
+				var ap := actor.global_position
+				var dx := px - ap.x; var dy := py - ap.y
+				var distance: float = radius + actor.radius
+				if dx * dx + dy * dy <= distance * distance:
+					_query_ranks[actor] = n_near
+					n_near += 1
+					nearby.append(actor)
+					continue
+			_query_watch.append(actor)
+		_query_max_radius = max_r
 	else:
 		shape.radius = radius
 		query.shape = shape
@@ -294,8 +322,8 @@ func _rebuild_candidates(unit: Unit, world: Battle, radius: float, mask: int) ->
 	query_origin = query_position
 
 func apply(unit:Unit, _delta: float) -> void:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(26)
-	if not unit.is_air and not unit.is_naval and AlliedAbilities.infantry(unit):
+	var _call_log_scope = _COUNTERS.enter(26) if _COUNTERS.owner != 0 else null
+	if not unit.is_air and not unit.is_naval and unit.is_infantry:
 		if _query_world != null or not nearby.is_empty(): invalidate_query()
 		return
 	ensure_candidates(unit)
@@ -316,7 +344,7 @@ func apply(unit:Unit, _delta: float) -> void:
 	var head_on := 0.0
 	var wait_factor := 1.0
 	var contacts := _exact_avoidance_contacts(unit, position, forward, look, check_lane, owner, air, naval)
-	preload("res://scripts/world/battle_call_counters.gd").iterations(26,contacts.size())
+	if _COUNTERS.owner != 0: _COUNTERS.iterations(26,contacts.size())
 	for entry in contacts:
 		var other: Unit = entry[0]
 		var offset: Vector2 = entry[1]
@@ -354,7 +382,7 @@ func apply(unit:Unit, _delta: float) -> void:
 # Exact geometry is evaluated once, before sorting and before any yield policy.
 # The legacy cache remains authoritative for order and for other consumers.
 func _exact_avoidance_contacts(unit: Unit, point: Vector2, direction: Vector2, look: float, check_lane: bool, owner: String, air: bool, naval: bool) -> Array:
-	var buckets: Array = [nearby]
+	var buckets: Array
 	var rank_candidates := false
 	if _query_world != null and _query_world.units.size() >= 96 and nearby.size() > 2:
 		var tree_parent := unit.get_parent() as Node2D
@@ -365,11 +393,18 @@ func _exact_avoidance_contacts(unit: Unit, point: Vector2, direction: Vector2, l
 			if point.is_finite() and direction.is_finite() and is_finite(lane_look) and is_finite(reach) and reach >= 0.0 and reach + lane_look <= 512.0:
 				buckets = index.traffic_contact_buckets(point, direction, lane_look, reach)
 				rank_candidates = true
+	if not rank_candidates:
+		buckets = [nearby]
 	var selected: Array = []
 	var ranked = null
 	var by_rank = null
 	var first_rank := -1
 	var actor_radius := unit.radius
+	var qmask := _query_mask
+	var px := point.x; var py := point.y
+	var dir_x := direction.x; var dir_y := direction.y
+	var teams: Dictionary = BattleRequest.house_teams
+	var owner_team = teams.get(owner)
 	for bucket: Array in buckets:
 		for candidate in bucket:
 			var rank := -1
@@ -378,20 +413,29 @@ func _exact_avoidance_contacts(unit: Unit, point: Vector2, direction: Vector2, l
 				if rank < 0: continue
 			if not is_instance_valid(candidate) or not candidate is Unit: continue
 			var other: Unit = candidate
-			if (other.collision_layer & _query_mask) == 0: continue
-			var offset := other.global_position - point
-			var clearance := actor_radius + other.radius + 4.0
-			var distance_squared := offset.length_squared()
-			var along := offset.dot(direction)
-			var ahead := check_lane and along > 0.0 and along < look
-			var lateral := absf(offset.cross(direction)) if ahead else 0.0
-			var in_lane := ahead and lateral < clearance
-			if distance_squared >= clearance * clearance and not in_lane: continue
-			# These live predicates do not depend on a previous contact's yield
-			# decision. Reject here so they never need a row, rank or sort entry.
+			if (other.collision_layer & qmask) == 0: continue
 			if other.hp <= 0.0 or other.embarked_in != null or other.is_air != air or other.is_naval != naval: continue
-			if not BattleRequest.friendly(other.side,owner): continue
-			var entry := [other,offset,clearance,distance_squared,along,lateral,in_lane]
+			var o_side: String = other.side
+			if o_side != owner and (owner_team == null or teams.get(o_side) != owner_team): continue
+			var op := other.global_position
+			var off_x := op.x - px
+			var off_y := op.y - py
+			var clearance := actor_radius + other.radius + 4.0
+			var distance_squared := off_x * off_x + off_y * off_y
+			var clear_hit := distance_squared < clearance * clearance
+			var along := 0.0
+			var lateral := 0.0
+			var in_lane := false
+			if check_lane:
+				along = off_x * dir_x + off_y * dir_y
+				if along > 0.0 and along < look:
+					lateral = absf(off_x * dir_y - off_y * dir_x)
+					in_lane = lateral < clearance
+				if not clear_hit and not in_lane: continue
+			else:
+				if not clear_hit: continue
+				along = off_x * dir_x + off_y * dir_y
+			var entry := [other, Vector2(off_x, off_y), clearance, distance_squared, along, lateral, in_lane]
 			if not rank_candidates:
 				selected.append(entry)
 			elif first_rank < 0:
@@ -470,7 +514,7 @@ func request_yield(requester: Unit, other: Unit, forward: Vector2) -> bool:
 	return _request_yield_after_pair_check(requester, other, forward)
 
 func _request_yield_after_pair_check(requester: Unit, other: Unit, forward: Vector2) -> bool:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(72)
+	var _call_log_scope = _COUNTERS.enter(72) if _COUNTERS.owner != 0 else null
 	BridgeTraffic.record(requester,"yield_requested",other)
 	if other.has_move_order or (other.hold_position and not mobile_ai_guard(other)) or other._deployed or other.is_harvester or other.repairing \
 			or other.is_air or other.is_naval or other.attack_target != null or other._stun_timer > 0.0:
@@ -504,7 +548,7 @@ func _request_yield_after_pair_check(requester: Unit, other: Unit, forward: Vect
 		# retain the same body, shore, path and maximum-displacement checks.
 		directions.append(forward)
 	for lateral: Vector2 in directions:
-		preload("res://scripts/world/battle_call_counters.gd").iterations(72,1)
+		if _COUNTERS.owner != 0: _COUNTERS.iterations(72,1)
 		var step_length: float = requester.radius + other.radius + 24.0
 		if absf(lateral.dot(forward)) < 0.6 and world != null and world.uses_ground_passages(requester) and world.uses_ground_passages(other):
 			# Clear the moving hull plus separation (4) and stopping tolerance (6).

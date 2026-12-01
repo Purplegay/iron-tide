@@ -14,22 +14,45 @@ const PROCUREMENT := {
 	"APOC":1.95, "HTK":1.5, "TTNK":1.5, "ZEP":1.5,
 	"LTNK":1.3, "YTNK":1.4, "TELE":1.3, "MIND":1.2, "DISK":1.5, "YURI":1.1, "YURIPR":1.4
 }
+const _SKIRMISH_RULES = preload("res://data/ra2/retail_skirmish.json")
+const _EMERGENCY_AA_PRODUCT := {"GAWEAP":"FV", "NAWEAP":"HTK", "NAHAND":"FLAKT", "GAPILE":"JUMPJET", "YAWEAP":"YTNK"}
+const _AIR_DEF_BUILDING := {"soviet":"NAFLAK", "allied":"NASAM", "yuri":"YAGGUN"}
 
 static func fighter(world, unit, owner := "enemy") -> bool:
-	if not is_instance_valid(unit) or unit.side != owner or unit.embarked_in != null: return false
-	if not world.actor_alive(unit): return false
-	if unit.special.has("expedition_objective") or unit.special.has("yr_skirmish_team"): return false
-	if unit.unit_id == "BFRT" and unit._anim < float(unit.special.get("ai_crew_wait", -1.0)):
-		if unit.logistics.used_capacity() < unit.logistics.capacity: return false
-	return not unit.special.has("ai_oil_post") and not unit.special.has("field_convoy") \
-		and unit.logistics.ammo_max == 0 and not unit.is_naval and unit.unit_id != "SHAD" \
-		and unit.special.get("action", "") not in ["tesla_charge", "allied_garrison"] \
-		and not unit.special.get("ai_transport_reserved", false) \
-		and not unit.is_harvester and unit.deploy_building_id().is_empty() \
-		and float(unit._active_weapon().get("damage", 0)) > 0.0
+	if not is_instance_valid(unit) or not unit is Unit: return false
+	var u: Unit = unit
+	if u.side != owner or u._dead or u.hp <= 0.0 or u.embarked_in != null or u.is_harvester or u.is_naval or u.unit_id == "SHAD" or u.logistics.ammo_max != 0 or u.is_queued_for_deletion(): return false
+	var s: Dictionary = u.special
+	var s_non_v1 := false
+	if not s.is_empty():
+		if not (s.size() == 1 and s.has("progression_v1")):
+			s_non_v1 = true
+			if s.has("expedition_objective") or s.has("yr_skirmish_team") or s.has("ai_oil_post") or s.has("field_convoy"): return false
+			if s.get("ai_transport_reserved", false): return false
+			var act = s.get("action")
+			if act == "tesla_charge" or act == "allied_garrison": return false
+			if u.unit_id == "BFRT" and u._anim < float(s.get("ai_crew_wait", -1.0)):
+				if u.logistics.used_capacity() < u.logistics.capacity: return false
+	if not u.deploy_building_id().is_empty(): return false
+	if not s_non_v1 and not u._deployed and u.veteran_level < 2 and not u._has_anti_air_weapon and u.logistics.passengers.is_empty() \
+		and not Unit.VARIABLE_PLATFORM_IDS.has(u.unit_id) and not Unit.NATIVE_WEAPON_RESOLVERS.has(u.unit_id):
+		return not u.weapon.is_empty() and float(u.weapon.get("damage", 0)) > 0.0
+	return float(u._active_weapon().get("damage", 0)) > 0.0
 
 static func visible_opponents(world, owner := "enemy") -> Array:
-	return world.units.filter(func(u): return world.actor_alive(u) and BattleRequest.is_house(u.side) and not BattleRequest.friendly(owner,u.side) and world.actor_visible_to(owner,u))
+	var result: Array = []
+	var teams: Dictionary = BattleRequest.house_teams
+	if world is Battle and not teams.is_empty():
+		for side_name: String in teams:
+			if BattleRequest.friendly(owner, side_name): continue
+			for u in world._units_for_side(side_name):
+				if is_instance_valid(u) and not u._dead and u.hp > 0.0 and not u.is_queued_for_deletion() and u.side == side_name and world.actor_visible_to(owner, u):
+					result.append(u)
+	else:
+		for u in world.units:
+			if is_instance_valid(u) and not u._dead and u.hp > 0.0 and not u.is_queued_for_deletion() and BattleRequest.is_house(u.side) and not BattleRequest.friendly(owner, u.side) and world.actor_visible_to(owner, u):
+				result.append(u)
+	return result
 
 # Land and naval orders share visibility for one synchronous house decision.
 static func production_contacts(world, owner: String, contacts: Dictionary) -> Array:
@@ -40,9 +63,17 @@ static func production_contacts(world, owner: String, contacts: Dictionary) -> A
 # Count spotted hostile airships separately from ordinary air contacts.
 static func visible_kirovs(world, owner: String) -> int:
 	var count := 0
-	for unit in world.units:
-		if is_instance_valid(unit) and unit.unit_id == "ZEP" and world.actor_alive(unit) and not BattleRequest.friendly(owner, unit.side) and BattleRequest.is_house(unit.side) and unit.is_air_target() and world.actor_visible_to(owner, unit):
-			count += 1
+	var teams: Dictionary = BattleRequest.house_teams
+	if world is Battle and not teams.is_empty():
+		for side_name: String in teams:
+			if BattleRequest.friendly(owner, side_name): continue
+			for unit in world._units_for_side(side_name):
+				if is_instance_valid(unit) and unit.unit_id == "ZEP" and not unit._dead and unit.hp > 0.0 and not unit.is_queued_for_deletion() and unit.side == side_name and unit.is_air_target() and world.actor_visible_to(owner, unit):
+					count += 1
+	else:
+		for unit in world.units:
+			if is_instance_valid(unit) and unit.unit_id == "ZEP" and world.actor_alive(unit) and not BattleRequest.friendly(owner, unit.side) and BattleRequest.is_house(unit.side) and unit.is_air_target() and world.actor_visible_to(owner, unit):
+				count += 1
 	return count
 
 static func mobile_aa_quota(kirovs: int) -> int:
@@ -50,39 +81,60 @@ static func mobile_aa_quota(kirovs: int) -> int:
 
 static func emergency_aa_product(world, owner: String, line, kirovs: int, counts: Dictionary, budget: float) -> String:
 	if kirovs == 0: return ""
-	var product: String = {"GAWEAP":"FV", "NAWEAP":"HTK", "NAHAND":"FLAKT", "GAPILE":"JUMPJET", "YAWEAP":"YTNK"}.get(line.building_id,"")
+	var product: String = _EMERGENCY_AA_PRODUCT.get(line.building_id, "")
 	if product.is_empty() or int(counts.get(product,0)) >= mobile_aa_quota(kirovs): return ""
 	if not line.can_queue(product) or world.production_price(GameData.get_unit(product),owner) > budget: return ""
 	return product
 
 static func air_defense_order(world, owner:String, difficulty:int, owned:Array) -> String:
-	var id: String = {"soviet":"NAFLAK","allied":"NASAM","yuri":"YAGGUN"}.get(world.roster_faction(owner),"")
+	var id: String = _AIR_DEF_BUILDING.get(world.roster_faction(owner), "")
 	if id.is_empty(): return ""
 	var count := owned.count(id)
 	if not GameData.ra2_prereq_ok(id, owned, world.allied_state, owner): return ""
+	var rules: Dictionary = _SKIRMISH_RULES.data
 	var kirovs := visible_kirovs(world,owner)
-	if kirovs > 0: return id if count < mini(int(preload("res://data/ra2/retail_skirmish.json").data.aa_limit), 2+2*kirovs) else ""
-	var rules: Dictionary = preload("res://data/ra2/retail_skirmish.json").data
-	var quota := clampi(ceili(owned.size()*float(rules.aa_ratio)),1,int(rules.aa_limit))
+	if kirovs > 0: return id if count < mini(int(rules.aa_limit), 2+2*kirovs) else ""
+	var base_count := 0
+	for oid in owned:
+		if not WallArt.is_wall(GameData.get_building(str(oid))): base_count += 1
+	var quota := clampi(ceili(base_count*float(rules.aa_ratio)),1,int(rules.aa_limit))
 	if count >= quota or (difficulty==0 and count>=1): return ""
-	if quota > 2 and owned.has(world.roster_id("GAWEAP",owner)): return id
-	if count==0 and owned.has(world.roster_id("GAWEAP",owner)) and owned.has(world.roster_id("GAREFN",owner)): return id
-	for u in world.units:
-		if world.actor_alive(u) and BattleRequest.is_house(u.side) and not BattleRequest.friendly(owner,u.side) and u.is_air_target() and world.actor_visible_to(owner,u): return id
+	var factory_id: String = world.roster_id("GAWEAP", owner)
+	if quota > 2 and owned.has(factory_id): return id
+	if count==0 and owned.has(factory_id) and owned.has(world.roster_id("GAREFN",owner)): return id
+	var teams: Dictionary = BattleRequest.house_teams
+	if world is Battle and not teams.is_empty():
+		for side_name: String in teams:
+			if BattleRequest.friendly(owner, side_name): continue
+			for u in world._units_for_side(side_name):
+				if is_instance_valid(u) and not u._dead and u.hp > 0.0 and not u.is_queued_for_deletion() and u.side == side_name and u.is_air_target() and world.actor_visible_to(owner, u):
+					return id
+	else:
+		for u in world.units:
+			if is_instance_valid(u) and u.is_air_target() and world.actor_alive(u) and BattleRequest.is_house(u.side) and not BattleRequest.friendly(owner,u.side) and world.actor_visible_to(owner,u): return id
 	return ""
 
 static func committed(world, owner := "enemy") -> float:
 	var total := 0.0
-	for job in world.allied_state.get("house_ai",{}).get(owner,{}).get("construction_jobs",[]):
-		total += maxf(0.0,float(job.cost)-float(job.paid))
-	for b in world.buildings:
-		if not world.actor_alive(b) or b.side != owner: continue
+	var house_ai_map = world.allied_state.get("house_ai")
+	if house_ai_map is Dictionary:
+		var owner_state = (house_ai_map as Dictionary).get(owner)
+		if owner_state is Dictionary:
+			var jobs = (owner_state as Dictionary).get("construction_jobs")
+			if jobs is Array:
+				for job in jobs:
+					total += maxf(0.0, float(job.cost) - float(job.paid))
+	var bldgs: Array = world._buildings_for_side(owner) if world is Battle else world.buildings
+	for b in bldgs:
+		if not is_instance_valid(b) or b._dead or b.hp <= 0.0 or b.side != owner or b.is_queued_for_deletion(): continue
 		if b.under_construction:
 			total += b.build_cost * (1.0 - b.build_elapsed / maxf(b.build_total,0.01))
-		for i in b.production.size():
-			var price: float = world.production_price(GameData.get_unit(b.production[i]), owner)
-			if i == 0: price = float(b.special.get("unit_price",price)) - b.production_paid
-			total += maxf(0.0, price)
+		var prod: Array = b.production
+		if not prod.is_empty():
+			for i in prod.size():
+				var price: float = world.production_price(GameData.get_unit(prod[i]), owner)
+				if i == 0: price = float(b.special.get("unit_price",price)) - b.production_paid
+				total += maxf(0.0, price)
 	if owner == "enemy":
 		for job in world.enemy_struct_queue:
 			total += maxf(0.0, float(job.cost) - float(job.get("paid", 0.0)))
@@ -91,10 +143,17 @@ static func committed(world, owner := "enemy") -> float:
 # Expand only after the normal tech chain. Price both the building and its first
 # batch against the owner's treasury, net of orders and replacement miner cash.
 static func additional_factory(world, owner: String, difficulty: int, owned: Array, reserve := 0.0) -> String:
-	var soviet: bool = world.roster_faction(owner) == "soviet"
+	var faction: String = world.roster_faction(owner)
+	var soviet: bool = faction == "soviet"
 	if not owned.has("NATECH" if soviet else world.roster_id("GATECH",owner)) or world.side_power_low(owner): return ""
 	if not owned.has(world.roster_id("GAREFN",owner)): return ""
-	var has_mining: bool = world.roster_faction(owner) == "yuri" or world.units.any(func(u): return world.actor_alive(u) and u.side==owner and (u.is_harvester or u.unit_id == "SMIN"))
+	var has_mining := faction == "yuri"
+	if not has_mining:
+		var pool: Array = world._units_for_side(owner) if world is Battle else world.units
+		for u in pool:
+			if is_instance_valid(u) and not u._dead and u.hp > 0.0 and u.side == owner and (u.is_harvester or u.unit_id == "SMIN") and not u.is_queued_for_deletion():
+				has_mining = true
+				break
 	if not has_mining: return ""
 	var available: float = world.funds_for(owner) - committed(world,owner) - reserve
 	var cap := 3 if difficulty>=3 else 2
@@ -104,9 +163,12 @@ static func additional_factory(world, owner: String, difficulty: int, owned: Arr
 	var preferred := ""
 	var smallest := cap
 	var power: Dictionary = world._side_power(owner)
-	for id: String in [factory,barracks]:
+	var quotas: Dictionary = _SKIRMISH_RULES.data.quotas
+	for idx in 2:
+		var is_fac := idx == 0
+		var id: String = factory if is_fac else barracks
 		var count := owned.count(id)
-		var q:Dictionary=preload("res://data/ra2/retail_skirmish.json").data.quotas["factory" if id==factory else "barracks"]
+		var q: Dictionary = quotas["factory" if is_fac else "barracks"]
 		var wanted:=clampi(ceili(owned.size()*float(q.ratio)),1,int(q.limit)) if difficulty<3 else cap
 		if count>=wanted or count==0 or count>=smallest or not GameData.ra2_prereq_ok(id, owned, world.allied_state, owner): continue
 		var data := GameData.get_building(id)
@@ -246,11 +308,18 @@ static func production(ai, factory_id := "", reserve := 0.0, line = null, kirovs
 		batch.opponents = visible_opponents(world,ai.house_id)
 		batch.scores = {}
 		var initial := {}
-		for u in world.units:
-			if world.actor_alive(u) and u.side == ai.house_id:
+		var owner_h: String = ai.house_id
+		var own_units: Array = world._units_for_side(owner_h) if world is Battle else world.units
+		for entry in own_units:
+			if not is_instance_valid(entry): continue
+			var u: Unit = entry
+			if not u._dead and u.hp > 0.0 and not u.is_queued_for_deletion() and u.side == owner_h:
 				initial[u.unit_id] = int(initial.get(u.unit_id, 0)) + 1
-		for b in world.buildings:
-			if not world.actor_alive(b) or b.side != ai.house_id: continue
+		var own_bldgs: Array = world._buildings_for_side(owner_h) if world is Battle else world.buildings
+		for entry in own_bldgs:
+			if not is_instance_valid(entry): continue
+			var b: Building = entry
+			if b._dead or b.hp <= 0.0 or b.is_queued_for_deletion() or b.side != owner_h: continue
 			for uid in b.production: initial[uid] = int(initial.get(uid, 0)) + 1
 		batch.counts = initial
 	var counts: Dictionary = batch.counts
@@ -271,8 +340,11 @@ static func production(ai, factory_id := "", reserve := 0.0, line = null, kirovs
 		if not combat_product(data): continue
 		if world.production_price(data, ai.house_id) > available: continue
 		var producer = null
-		for b in ([line] if line != null else world.buildings):
-			if not world.actor_alive(b) or b.side != ai.house_id: continue
+		var cand_bldgs: Array = [line] if line != null else (world._buildings_for_side(ai.house_id) if world is Battle else world.buildings)
+		for entry in cand_bldgs:
+			if not is_instance_valid(entry): continue
+			var b: Building = entry
+			if b._dead or b.hp <= 0.0 or b.is_queued_for_deletion() or b.side != ai.house_id: continue
 			if not factory_id.is_empty() and b.building_id != factory_id: continue
 			if not b.is_operational() or not b.can_queue(uid): continue
 			if b.production.size() < 2 and (producer == null or b.production.size() < producer.production.size()): producer = b
@@ -301,8 +373,9 @@ static func base_threat(ai):
 	var opponents := visible_opponents(ai.battle,ai.house_id)
 	if opponents.is_empty(): return null
 	var positions := PackedVector2Array()
-	for building in ai.battle.buildings:
-		if ai.battle.actor_alive(building) and building.side == ai.house_id:
+	var side_bldgs: Array = ai.battle._buildings_for_side(ai.house_id) if ai.battle is Battle else ai.battle.buildings
+	for building in side_bldgs:
+		if is_instance_valid(building) and not building._dead and building.hp > 0.0 and not building.is_queued_for_deletion() and building.side == ai.house_id:
 			positions.append(building.global_position)
 	var nearest := BASE_DEFENSE_RADIUS * BASE_DEFENSE_RADIUS
 	for opponent in opponents:
@@ -326,25 +399,52 @@ static func attack_position(ai, army: Array) -> Vector2:
 		center=Vector2.ZERO
 		for unit in army: center+=unit.global_position
 		center/=army.size()
-	var fighters: Array = army.filter(func(u): return fighter(ai.battle,u,ai.house_id))
-	for target in ai.battle.units + ai.battle.buildings:
-		if is_instance_valid(target) and target is Building and (target as Building).is_wall_type: continue
-		if not ai.battle.actor_alive(target) or not BattleRequest.is_house(target.side) or BattleRequest.friendly(ai.house_id,target.side) or not ai.battle.actor_visible_to(ai.house_id, target): continue
-		var priority := 30.0
-		if target is Building:
-			priority = 90.0
-			if target.is_refinery(): priority = 120.0
-			elif target.building_id in ["GAWEAP", "NAWEAP", "YAWEAP"]: priority = 130.0
-			elif target.building_id in ["GAWEAT", "GACSPH", "NAMISL", "NAIRON", "YAGNTC", "YAPPET"]: priority = 180.0
-		elif target.is_harvester: priority = 110.0
-		priority += 15.0 * (1.0 - target.hp / maxf(1.0, target.max_hp))
-		var distance: float = center.distance_to(target.global_position)
-		priority -= distance / 30.0
-		if target is Building and distance<=12.0*Ra2Damage.PX_PER_CELL: priority+=100.0
-		if priority > best:
-			# Scores cannot improve after this point. Resolve expensive weapon,
-			# disguise and visibility eligibility only for a potential new winner.
-			if not fighters.any(func(u): return u.attack_domain_valid(target)): continue
-			best = priority
-			result = target.global_position
+	var fighters: Array = []
+	for u in army:
+		if fighter(ai.battle, u, ai.house_id): fighters.append(u)
+	var world = ai.battle
+	var owner: String = ai.house_id
+	var teams: Dictionary = BattleRequest.house_teams
+	var groups: Array[Array] = []
+	if world is Battle and not teams.is_empty():
+		var hostile_sides: Array[String] = []
+		for side_name: String in teams:
+			if not BattleRequest.friendly(owner, side_name):
+				hostile_sides.append(side_name)
+		for side_name: String in hostile_sides:
+			groups.append(world._units_for_side(side_name))
+		for side_name: String in hostile_sides:
+			groups.append(world._buildings_for_side(side_name))
+	else:
+		groups.append(world.units)
+		groups.append(world.buildings)
+	for actors in groups:
+		for target in actors:
+			if not is_instance_valid(target): continue
+			var is_bldg := target is Building
+			if is_bldg and (target as Building).is_wall_type: continue
+			if target._dead or target.hp <= 0.0 or target.is_queued_for_deletion(): continue
+			if not BattleRequest.is_house(target.side) or BattleRequest.friendly(owner, target.side) or not world.actor_visible_to(owner, target): continue
+			var priority := 30.0
+			if is_bldg:
+				priority = 90.0
+				if target.is_refinery(): priority = 120.0
+				elif target.building_id in ["GAWEAP", "NAWEAP", "YAWEAP"]: priority = 130.0
+				elif target.building_id in ["GAWEAT", "GACSPH", "NAMISL", "NAIRON", "YAGNTC", "YAPPET"]: priority = 180.0
+			elif target.is_harvester: priority = 110.0
+			priority += 15.0 * (1.0 - target.hp / maxf(1.0, target.max_hp))
+			var distance: float = center.distance_to(target.global_position)
+			priority -= distance / 30.0
+			if is_bldg and distance <= 12.0 * Ra2Damage.PX_PER_CELL: priority += 100.0
+			if priority > best:
+				# Scores cannot improve after this point. Resolve expensive weapon,
+				# disguise and visibility eligibility only for a potential new winner.
+				var can_hit := false
+				for u in fighters:
+					if u.attack_domain_valid(target):
+						can_hit = true
+						break
+				if not can_hit: continue
+				best = priority
+				result = target.global_position
 	return result

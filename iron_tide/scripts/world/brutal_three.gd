@@ -41,7 +41,7 @@ static func alert(victim, source) -> void:
 	state.brutal_alarm = {"point":point, "base":victim is Building, "air":spotted and attacker is Unit and attacker.is_air_target(), "life":12.0}
 
 static func wall_id(ai) -> String:
-	return "NAWALL" if ai.enemy_base == "soviet" else "GAWALL"
+	return "NAWALL" if ai.enemy_base == "soviet" else ("GAFWLL" if ai.enemy_base == "yuri" else "GAWALL")
 
 static func wall_site(ai, point: Vector2) -> bool:
 	return house_wall_site(ai.battle,ai.house_id,wall_id(ai),point)
@@ -100,7 +100,10 @@ static func request_cover(ai, owned: Array) -> void:
 	if ai.enemy_base == "swarm" or not world.structure_jobs("defense",ai.house_id).is_empty() or world.structure_ready_count("defense",ai.house_id) > 0: return
 	var id := wall_id(ai)
 	if not GameData.ra2_prereq_ok(id, owned, world.allied_state, ai.house_id) or not ai._can_fund_structure(id, false): return
-	if cover_point(ai).is_finite(): world.request_structure(id, ai.house_id)
+	if cover_point(ai).is_finite():
+		var before: int = world.enemy_struct_queue.size()
+		world.request_structure(id, ai.house_id)
+		if world.enemy_struct_queue.size() > before: ai.ai_state.ai_wall_intent = "cover"
 
 static func advance(ai, troops: Array, point: Vector2) -> void:
 	if troops.is_empty(): return

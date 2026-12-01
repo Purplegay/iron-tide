@@ -4,8 +4,9 @@ extends Control
 const Catalog = preload("res://scripts/ui/campaign_cg_catalog.gd")
 const Film = preload("res://scripts/ui/hollywood_film.gd")
 const Book = preload("res://scripts/units/yuriko_school.gd")
+const Psi = preload("res://scripts/units/yuriko.gd")
+const Unread = preload("res://scripts/units/yuriko_unread.gd")
 const SCREEN_SHADER = preload("res://assets/ui/cg_gallery/screen.gdshader")
-const PORTRAIT = preload("res://assets/ra3/yuriko/Portrait_Japan_Yuriko_01.png")
 const SNOW = preload("res://assets/ui/cg_gallery/snow.png")
 const LOCK = preload("res://assets/ui/cg_gallery/lock.svg")
 const PLAY = preload("res://assets/ui/cg_gallery/play.svg")
@@ -105,9 +106,10 @@ func _ready() -> void:
 	var yuriko := _button(page,Rect2(1213,157,179,46),"百合子手记",_open_yuriko)
 	yuriko.name = "YurikoJournal"
 	yuriko.tooltip_text = "打开百合子 CG 集 · 婚纱 CG %d / 2" % (2 if Book.owns_wedding_cg() else 0)
-	var avatar := _screen(yuriko,Rect2(44,8,30,30),PORTRAIT,2)
+	var avatar := _screen(yuriko,Rect2(44,8,30,30),Psi.portrait_texture(Book.snapshot().skin),2)
 	avatar.name = "YurikoPortrait"
 	_text(yuriko,Rect2(81,0,98,46),"百合子手记  ↗",14,BODY,false,HORIZONTAL_ALIGNMENT_RIGHT)
+	Unread.mark_entry(yuriko)
 	for faction in FACTIONS:
 		_make_faction(faction)
 	_solid(page,Rect2(48,857,1344,1),Color("#323e4b"))

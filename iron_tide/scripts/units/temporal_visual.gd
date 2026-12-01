@@ -4,6 +4,10 @@ const P=preload("res://scripts/rules/progression_parameters.gd")
 ## Original rulesmd.ini General.ChronoBeamColor = 128,200,255.
 const BEAM_COLOR := Color(128.0 / 255.0, 200.0 / 255.0, 1.0)
 const STATE := &"temporal_visual"
+static var _active_ids: Dictionary = {}
+
+static func has_visual(actor) -> bool:
+	return not _active_ids.is_empty() and _active_ids.has(actor.get_instance_id()) and (actor.has_meta(STATE) or actor.has_meta("time_fracture"))
 
 static func sync(actor) -> void:
 	var owner = actor.special.get("temporal_by")
@@ -26,6 +30,7 @@ static func sync(actor) -> void:
 				actor.material = state.original
 			actor.remove_meta(STATE)
 			actor.queue_redraw()
+		_active_ids.erase(actor.get_instance_id())
 		return
 	# House materials are shared. Never change their uniforms in place.
 	# Recreate only on entry or if a house-color update replaced the material.
@@ -39,6 +44,7 @@ static func sync(actor) -> void:
 			effect.shader = HouseColor.shader_res()
 		state = {"original": original, "effect": effect}
 		actor.set_meta(STATE, state)
+		_active_ids[actor.get_instance_id()] = true
 		actor.material = effect
 		actor.queue_redraw()
 	var work: float = float(owner.special.get("temporal_work", 0.0)) if active else 0.0
@@ -58,6 +64,7 @@ static func sync(actor) -> void:
 		clock.global_position=actor.art_center()+RA2Art.art_dir(Vector2(0,-22))
 		clock.queue_redraw()
 		actor.set_meta("time_fracture",progress)
+		_active_ids[actor.get_instance_id()] = true
 		actor.queue_redraw()
 	state.effect.set_shader_parameter("airstrike_high_red", airstrike)
 	state.effect.set_shader_parameter("fracture_ink",split)

@@ -11,6 +11,9 @@ var queued:Dictionary={}
 var held:Dictionary={}
 var loading := ""
 var scan_left:=0.0
+var _last_roster_serial := -1
+var _last_u_count := -1
+var _last_b_count := -1
 
 static func install(battle) -> Node:
  var node=load("res://scripts/world/combat_media_warmup.gd").new()
@@ -60,10 +63,20 @@ func actor(actor_) -> void:
  sound(str(actor_.data.get("voice",{}).get("die","")))
 
 func scan() -> void:
- for actor_ in world.units:
-  if is_instance_valid(actor_):actor(actor_)
- for actor_ in world.buildings:
-  if is_instance_valid(actor_):actor(actor_)
+ var serial: int = world._roster_serial if world is Battle else -1
+ var u_arr: Array = world.units
+ var b_arr: Array = world.buildings
+ var uc := u_arr.size()
+ var bc := b_arr.size()
+ if serial >= 0 and serial == _last_roster_serial and uc == _last_u_count and bc == _last_b_count:
+  return
+ _last_roster_serial = serial
+ _last_u_count = uc
+ _last_b_count = bc
+ for actor_ in u_arr:
+  if is_instance_valid(actor_) and not types.has((actor_ as Unit).unit_id):actor(actor_)
+ for actor_ in b_arr:
+  if is_instance_valid(actor_) and not types.has((actor_ as Building).building_id):actor(actor_)
 
 func resolve(path:String,resource:Resource) -> void:
  if resource==null:return

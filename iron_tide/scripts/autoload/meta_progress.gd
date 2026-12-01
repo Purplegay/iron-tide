@@ -6,6 +6,9 @@ extends Node
 signal model_smoothing_changed(enabled: bool)
 
 const SAVE_PATH := "user://iron_tide_meta.json"
+const SAVE_BACKUP_PATH := "user://iron_tide_meta.json.bak"
+const PRE_RESET_BACKUP_PATH := "user://iron_tide_meta.json.pre_reset.bak"
+const PRODUCTION_PROJECT_NAME := "Iron Tide RTS"
 const DEFAULT_OFFLINE_HOURS := 12.0   ## offline_cap_hours 缺失时的回退值
 
 var currency: Dictionary = { "credits": 0.0, "cores": 0.0 }
@@ -23,6 +26,8 @@ signal hero_portrait_changed
 var driver_portraits: Dictionary = {}
 var hero_story_archive: Dictionary = {}
 var yuriko_school: Dictionary = {}
+var futuretech_archive: Dictionary = {} # 未来科技 10 周目暗线碎片与真相解锁记录。
+var yuri_refit_unlocked: bool = false # 是否已在肉鸽远征中遇到尤里并解锁「单位养成 · 尤里阵营」。
 var campaign_cg: Dictionary = {} # 已触发的战役影片 ID。
 var commander_alias: String = ""
 var unit_levels: Dictionary = {}             # unit_id -> { track_id: level }
@@ -36,7 +41,15 @@ var unit_loadouts: Dictionary = {}           # unit_id -> { active: [W skill_id]
 var unlocked_skills: Array[String] = []      # 已抽取获得的技能 id（通用 base 技能不落盘，恒为可用）
 var disabled_effects: Dictionary = {} # Sparse opt-outs. Older profiles enable their purchased effects.
 var unlocked_technologies: Array[String] = [] # 永久科技；开局复制到扩展模式，旧对局不追溯。
+var warzone_techs: Array[String] = [] # 「战区指挥」SLG 40 节点永久战略科技树（数值消耗军需券，性质消耗战略点/核心）。
+var warzone_doctrine: String = "swarm" # 「战区指挥」局外战略学说（swarm/blitz/fortress）
+var warzone_building_mods_unlocked: Array[String] = [] # 「战区指挥」已解锁建筑专属改造
+var warzone_building_mods_equipped: Dictionary = {} # 「战区指挥」已装配建筑改造 {fac_id: mod_id}
+var warzone_unit_mods_unlocked: Array[String] = [] # 「战区指挥」已解锁单位专属改造 unit_id
+var warzone_unit_mods_disabled: Array[String] = [] # 「战区指挥」临时关闭的单位改造 unit_id
 const ProductionTechnology = preload("res://scripts/rules/production_technology.gd")
+const WarzoneTechTree = preload("res://scripts/warzone/tech_tree.gd")
+const WarzoneArmory = preload("res://scripts/warzone/armory.gd")
 const Cosmetics = preload("res://scripts/rules/cosmetic_catalog.gd")
 var owned_cosmetics: Dictionary = {}
 var unit_cosmetics: Dictionary = {}
@@ -296,6 +309,180 @@ func research_technology(id: String) -> bool:
 	Events.meta_changed.emit()
 	return true
 
+# ------------------------------------------------------------------ 「战区指挥」SLG 40 节点科技树
+
+func has_warzone_tech(id: String) -> bool:
+	return WarzoneTechTree.has_node(id) and warzone_techs.has(id)
+
+func warzone_tech_block_reason(id: String) -> String:
+	var def := WarzoneTechTree.get_node(id)
+	if def.is_empty():
+		return "战区科技配置不存在"
+	if has_warzone_tech(id):
+		return "已永久解锁"
+	for req_raw in def.get("requires", []):
+		var req := str(req_raw)
+		if not has_warzone_tech(req):
+			var rdef := WarzoneTechTree.get_node(req)
+			return "需先研究前置科技「%s」" % str(rdef.get("name", req))
+	var cur := str(def.get("currency", "credits"))
+	var cost := float(def.get("cost", 0))
+	if balance(cur) < cost:
+		var cname := WarzoneTechTree.currency_label(cur)
+		return "%s不足（需 %d，当前 %d）" % [cname, int(cost), int(floor(balance(cur)))]
+	return ""
+
+func can_buy_warzone_tech(id: String) -> bool:
+	return warzone_tech_block_reason(id).is_empty()
+
+func buy_warzone_tech(id: String) -> bool:
+	if not can_buy_warzone_tech(id):
+		return false
+	var def := WarzoneTechTree.get_node(id)
+	var cur := str(def.get("currency", "credits"))
+	var cost := float(def.get("cost", 0))
+	var previous := balance(cur)
+	currency[cur] = previous - cost
+	warzone_techs.append(id)
+	if not save():
+		currency[cur] = previous
+		warzone_techs.erase(id)
+		Events.emit_message("战区科技保存失败，未扣除资源，请重试。", Color(1.0, 0.6, 0.4))
+		return false
+	Events.meta_changed.emit()
+	return true
+
+func warzone_tech_modifiers() -> Dictionary:
+	return WarzoneTechTree.compute_modifiers(warzone_techs)
+
+# ------------------------------------------------------------------ 「战区指挥」局外军工改造局（学说 / 建筑改造 / 单位改造）
+
+func set_warzone_doctrine(doc_id: String) -> bool:
+	if not WarzoneArmory.DOCTRINES.has(doc_id):
+		return false
+	if warzone_doctrine == doc_id:
+		return true
+	warzone_doctrine = doc_id
+	save()
+	Events.meta_changed.emit()
+	return true
+
+func has_warzone_building_mod(mod_id: String) -> bool:
+	return WarzoneArmory.has_building_mod(mod_id) and warzone_building_mods_unlocked.has(mod_id)
+
+func equipped_warzone_building_mod(fac_id: String) -> String:
+	var mid := str(warzone_building_mods_equipped.get(fac_id, ""))
+	if not mid.is_empty() and has_warzone_building_mod(mid):
+		return mid
+	return ""
+
+func warzone_building_mod_block_reason(mod_id: String) -> String:
+	var def := WarzoneArmory.get_building_mod(mod_id)
+	if def.is_empty():
+		return "建筑改造配置不存在"
+	if has_warzone_building_mod(mod_id):
+		return "已解锁"
+	var cur := str(def.get("currency", "credits"))
+	var cost := float(def.get("cost", 0))
+	if balance(cur) < cost:
+		var cname := WarzoneTechTree.currency_label(cur)
+		return "%s不足（需 %d，当前 %d）" % [cname, int(cost), int(floor(balance(cur)))]
+	return ""
+
+func buy_warzone_building_mod(mod_id: String) -> bool:
+	if not warzone_building_mod_block_reason(mod_id).is_empty():
+		return false
+	var def := WarzoneArmory.get_building_mod(mod_id)
+	var cur := str(def.get("currency", "credits"))
+	var cost := float(def.get("cost", 0))
+	var fac_id := str(def.get("facility", ""))
+	var previous := balance(cur)
+	currency[cur] = previous - cost
+	warzone_building_mods_unlocked.append(mod_id)
+	var prev_eq := str(warzone_building_mods_equipped.get(fac_id, ""))
+	warzone_building_mods_equipped[fac_id] = mod_id
+	if not save():
+		currency[cur] = previous
+		warzone_building_mods_unlocked.erase(mod_id)
+		if prev_eq.is_empty():
+			warzone_building_mods_equipped.erase(fac_id)
+		else:
+			warzone_building_mods_equipped[fac_id] = prev_eq
+		return false
+	Events.meta_changed.emit()
+	return true
+
+func equip_warzone_building_mod(fac_id: String, mod_id: String) -> bool:
+	if mod_id.is_empty():
+		warzone_building_mods_equipped.erase(fac_id)
+		save()
+		Events.meta_changed.emit()
+		return true
+	var def := WarzoneArmory.get_building_mod(mod_id)
+	if def.is_empty() or str(def.get("facility", "")) != fac_id or not has_warzone_building_mod(mod_id):
+		return false
+	warzone_building_mods_equipped[fac_id] = mod_id
+	save()
+	Events.meta_changed.emit()
+	return true
+
+func has_warzone_unit_mod(unit_id: String) -> bool:
+	return WarzoneArmory.has_unit_mod(unit_id) and warzone_unit_mods_unlocked.has(unit_id)
+
+func is_warzone_unit_mod_active(unit_id: String) -> bool:
+	return has_warzone_unit_mod(unit_id) and not warzone_unit_mods_disabled.has(unit_id)
+
+func warzone_unit_mod_block_reason(unit_id: String) -> String:
+	var def := WarzoneArmory.unit_profile(unit_id)
+	if def.is_empty():
+		return "单位改造配置不存在"
+	if has_warzone_unit_mod(unit_id):
+		return "已解锁"
+	var cur := str(def.get("currency", "credits"))
+	var cost := float(def.get("cost", 0))
+	if balance(cur) < cost:
+		var cname := WarzoneTechTree.currency_label(cur)
+		return "%s不足（需 %d，当前 %d）" % [cname, int(cost), int(floor(balance(cur)))]
+	return ""
+
+func buy_warzone_unit_mod(unit_id: String) -> bool:
+	if not warzone_unit_mod_block_reason(unit_id).is_empty():
+		return false
+	var def := WarzoneArmory.unit_profile(unit_id)
+	var cur := str(def.get("currency", "credits"))
+	var cost := float(def.get("cost", 0))
+	var previous := balance(cur)
+	currency[cur] = previous - cost
+	warzone_unit_mods_unlocked.append(unit_id)
+	warzone_unit_mods_disabled.erase(unit_id)
+	if not save():
+		currency[cur] = previous
+		warzone_unit_mods_unlocked.erase(unit_id)
+		return false
+	Events.meta_changed.emit()
+	return true
+
+func toggle_warzone_unit_mod(unit_id: String, enabled: bool) -> bool:
+	if not has_warzone_unit_mod(unit_id):
+		return false
+	if enabled:
+		warzone_unit_mods_disabled.erase(unit_id)
+	elif not warzone_unit_mods_disabled.has(unit_id):
+		warzone_unit_mods_disabled.append(unit_id)
+	save()
+	Events.meta_changed.emit()
+	return true
+
+func warzone_active_unit_mods() -> Array[String]:
+	var out: Array[String] = []
+	for uid in warzone_unit_mods_unlocked:
+		if not warzone_unit_mods_disabled.has(uid):
+			out.append(uid)
+	return out
+
+func warzone_armory_effects() -> Dictionary:
+	return WarzoneArmory.compute_armory_effects(warzone_doctrine, warzone_building_mods_equipped, warzone_active_unit_mods())
+
 # ------------------------------------------------------------------ 属性加成
 
 ## 档位和后勤升级共用对局的基础倍率。
@@ -322,6 +509,35 @@ func stat_bonuses() -> Dictionary:
 	return out
 
 # ------------------------------------------------------------------ 单位改造（逐单位）
+
+func is_yuri_refit_unlocked() -> bool:
+	return yuri_refit_unlocked
+
+func entity_refit_unlocked(entity_id: String) -> bool:
+	if entity_id.is_empty(): return false
+	var entity := GameData.get_entity(entity_id)
+	if str(entity.get("faction", "")) == "yuri":
+		return is_yuri_refit_unlocked()
+	return true
+
+func unlock_yuri_refit(_source: String = "") -> bool:
+	if yuri_refit_unlocked: return false
+	yuri_refit_unlocked = true
+	if not save():
+		yuri_refit_unlocked = false
+		return false
+	Events.meta_changed.emit()
+	return true
+
+func _has_legacy_yuri_contact_record() -> bool:
+	const Contacts = preload("res://scripts/expedition/contact_catalog.gd")
+	for cid: String in Contacts.PEOPLE:
+		if str(Contacts.PEOPLE[cid].get("country", "")) != "尤里": continue
+		var arch: Variant = contact_archive.get(cid)
+		if arch is Dictionary and not arch.is_empty(): return true
+		var rec: Variant = contact_transcripts.get(cid)
+		if rec is Dictionary and rec.get("rescued", false) == true: return true
+	return false
 
 func talent_shop_price() -> int:
 	return int(GameData.meta_config.get("talent_shop",{}).get("cost",0))
@@ -374,6 +590,7 @@ func talent_slot_price(slot:int) -> int:
 	return int(prices[slot-1])
 
 func buy_talent_slot(unit_id:String,slot:int) -> bool:
+	if not entity_refit_unlocked(unit_id):return false
 	if slot<1 or slot>available_talent_slots(unit_id):return false
 	if (not GameData.unit_index.has(unit_id) and unit_id!="NABNKR") or slot!=talent_capacity(unit_id)+1:return false
 	var price:=talent_slot_price(slot)
@@ -419,6 +636,7 @@ func talent_points(unit_id:String) -> int:
 	return mini(unassigned_talent_points(),talent_capacity(unit_id)-selected_talents(unit_id,unit_talents).size())
 
 func set_unit_talent(unit_id:String, talent:String, allocate:=true) -> bool:
+	if not entity_refit_unlocked(unit_id):return false
 	if not allocate or (not GameData.unit_index.has(unit_id) and unit_id!="NABNKR") or not talent_options(unit_id).has(talent):return false
 	if talent in selected_talents(unit_id,unit_talents):return true
 	if talent_points(unit_id)<1:return false
@@ -480,6 +698,7 @@ func skill_training_benefits(unit_id: String) -> Array:
 	return preload("res://scripts/rules/skill_training.gd").benefits(self, unit_id)
 
 func can_buy_unit_upgrade(unit_id: String, track_id: String) -> bool:
+	if not entity_refit_unlocked(unit_id): return false
 	if track_id == "skill" and skill_training_benefits(unit_id).is_empty(): return false
 	if not GameData.unit_index.has(unit_id) or get_unit_track(track_id).is_empty(): return false
 	if unit_upgrade_maxed(unit_id, track_id):
@@ -538,6 +757,7 @@ func unit_loadout(unit_id: String) -> Dictionary:
 	return unit_default_loadout(unit_id)
 
 func set_unit_skill(unit_id: String, slot_type: String, index: int, skill_id: String) -> bool:
+	if not entity_refit_unlocked(unit_id): return false
 	if index != 0 or slot_type not in ["active", "passive"] or (not GameData.unit_index.has(unit_id) and not preload("res://scripts/rules/skill_scope.gd").defense(unit_id)) or not UnitSkillLayout.compatible(unit_id, skill_id) or not can_set_unit_skill(skill_id):
 		return false
 	if slot_type == "active" and not UnitSkillLayout.equippable(unit_id, skill_id): return false
@@ -697,15 +917,16 @@ func currency_name(cur: String) -> String:
 
 # ------------------------------------------------------------------ 挂机收益
 
-## 当前档位的每小时收益（含后勤网络加成）
+## 当前档位的每小时收益（含后勤网络加成与英雄列传后花园入驻加成）
 func hourly_rate() -> Dictionary:
 	var tier := current_tier_data()
 	var inc: Dictionary = tier.get("income_per_hour", {})
 	var b := stat_bonuses()
 	var mult := float(b.get("income_bonus", 1.0))
+	var garden := ChroniclesProgress.garden_hourly_bonus()
 	return {
-		"credits": float(inc.get("credits", 0)) * mult,
-		"cores": float(inc.get("cores", 0)) * mult
+		"credits": float(inc.get("credits", 0)) * mult + float(garden.get("credits", 0.0)),
+		"cores": float(inc.get("cores", 0)) * mult + float(garden.get("cores", 0.0))
 	}
 
 ## 离线结算硬上限（小时）：数据单源 = meta.json 的 idle.offline_cap_hours
@@ -717,7 +938,7 @@ func offline_hard_cap() -> float:
 func cap_hours() -> float:
 	var tier := current_tier_data()
 	var b := stat_bonuses()
-	return float(tier.get("cap_hours", 6)) + float(b.get("cap_bonus", 1.0)) - 1.0
+	return float(tier.get("cap_hours", 6)) + float(b.get("cap_bonus", 1.0)) - 1.0 + ChroniclesProgress.cleared_cap_hours_bonus()
 
 ## 距离上次结算经过的秒数（已按上限截断）
 func elapsed_seconds() -> float:
@@ -862,6 +1083,12 @@ func to_dict() -> Dictionary:
 		"disabled_effects": disabled_effects,
 		"unlocked_skills": unlocked_skills,
 		"unlocked_technologies": unlocked_technologies,
+		"warzone_techs": warzone_techs,
+		"warzone_doctrine": warzone_doctrine,
+		"warzone_building_mods_unlocked": warzone_building_mods_unlocked,
+		"warzone_building_mods_equipped": warzone_building_mods_equipped,
+		"warzone_unit_mods_unlocked": warzone_unit_mods_unlocked,
+		"warzone_unit_mods_disabled": warzone_unit_mods_disabled,
 		"idle": idle,
 		"stats": stats,
 		"settled_matches": settled_matches,
@@ -870,6 +1097,8 @@ func to_dict() -> Dictionary:
 		"driver_portraits": driver_portraits,
 		"hero_story_archive": hero_story_archive,
 		"yuriko_school": yuriko_school,
+		"futuretech_archive": futuretech_archive,
+		"yuri_refit_unlocked": yuri_refit_unlocked,
 		"campaign_cg": campaign_cg,
 		"commander_alias": commander_alias,
 		"house_color": house_color,
@@ -1089,7 +1318,98 @@ func set_house_color(id: String) -> void:
 	save()
 
 
+static func _norm_fs_path(path: String) -> String:
+	var p := path.replace("\\", "/").strip_edges()
+	while p.ends_with("/") and p.length() > 1:
+		p = p.substr(0, p.length() - 1)
+	return p.to_lower() if OS.get_name() == "Windows" else p
+
+static func _is_production_userdata_dir(user_dir: String) -> bool:
+	var current := _norm_fs_path(user_dir)
+	if current.is_empty():
+		return false
+	if current.contains("/.validation/") or current.contains("/appdata/local/temp/"):
+		return false
+	var candidates: Array[String] = []
+	match OS.get_name():
+		"Windows":
+			var hd := OS.get_environment("HOMEDRIVE")
+			var hp := OS.get_environment("HOMEPATH")
+			if not hd.is_empty() and not hp.is_empty():
+				candidates.append(_norm_fs_path((hd + hp).path_join("AppData/Roaming/Godot/app_userdata").path_join(PRODUCTION_PROJECT_NAME)))
+			var profile := OS.get_environment("USERPROFILE")
+			if not profile.is_empty():
+				var p := _norm_fs_path(profile.path_join("AppData/Roaming/Godot/app_userdata").path_join(PRODUCTION_PROJECT_NAME))
+				if not candidates.has(p):
+					candidates.append(p)
+		"macOS":
+			var home := OS.get_environment("HOME")
+			if not home.is_empty():
+				candidates.append(_norm_fs_path(home.path_join("Library/Application Support/Godot/app_userdata").path_join(PRODUCTION_PROJECT_NAME)))
+		_:
+			var home := OS.get_environment("HOME")
+			if not home.is_empty():
+				candidates.append(_norm_fs_path(home.path_join(".local/share/godot/app_userdata").path_join(PRODUCTION_PROJECT_NAME)))
+	return candidates.has(current)
+
+func _is_headless_or_test_process() -> bool:
+	if DisplayServer.get_name() == "headless" or OS.has_feature("headless"):
+		return true
+	for arg in OS.get_cmdline_args():
+		var lower := str(arg).replace("\\", "/").to_lower()
+		if lower.contains("tests/") or lower.begins_with("res://tests/"):
+			return true
+	return false
+
+func _should_block_real_save_write() -> bool:
+	if OS.get_environment("IRON_TIDE_ALLOW_HEADLESS_REAL_SAVE") == "1":
+		return false
+	return _is_headless_or_test_process() and _is_production_userdata_dir(OS.get_user_data_dir())
+
+func _read_save_dict(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var text := f.get_as_text()
+	f.close()
+	if text.strip_edges().is_empty():
+		return {}
+	var parser := JSON.new()
+	if parser.parse(text) != OK:
+		return {}
+	return parser.data if typeof(parser.data) == TYPE_DICTIONARY else {}
+
+func _copy_valid_save_backup(src_path: String, dst_path: String) -> bool:
+	if not FileAccess.file_exists(src_path):
+		return false
+	var src := FileAccess.open(src_path, FileAccess.READ)
+	if src == null:
+		return false
+	var text := src.get_as_text()
+	src.close()
+	if text.strip_edges().is_empty():
+		return false
+	var parser := JSON.new()
+	if parser.parse(text) != OK or typeof(parser.data) != TYPE_DICTIONARY:
+		return false
+	var tmp := dst_path + ".tmp"
+	var dst := FileAccess.open(tmp, FileAccess.WRITE)
+	if dst == null:
+		return false
+	dst.store_string(text)
+	dst.flush()
+	var err := dst.get_error()
+	dst.close()
+	if err != OK:
+		return false
+	return DirAccess.rename_absolute(tmp, dst_path) == OK
+
 func save() -> bool:
+	if _should_block_real_save_write():
+		push_error("MetaProgress: 已拦截无头/测试进程写入正式玩家存档目录 (%s)，请使用隔离 APPDATA 或 override.cfg 运行测试。" % OS.get_user_data_dir())
+		return false
 	# Write then replace: a failed technology purchase must leave the previous
 	# progression file intact. Other existing save callers may ignore the result.
 	var temporary := SAVE_PATH + ".tmp"
@@ -1102,19 +1422,17 @@ func save() -> bool:
 	var error := f.get_error()
 	f.close()
 	if error != OK: return false
+	if FileAccess.file_exists(SAVE_PATH):
+		_copy_valid_save_backup(SAVE_PATH, SAVE_BACKUP_PATH)
 	return DirAccess.rename_absolute(temporary, SAVE_PATH) == OK
 
 func load_save() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
-		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if f == null:
-		return
-	var text := f.get_as_text()
-	f.close()
-	var parsed = JSON.parse_string(text)
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
+	var parsed := _read_save_dict(SAVE_PATH)
+	if parsed.is_empty():
+		parsed = _read_save_dict(SAVE_BACKUP_PATH)
+		if parsed.is_empty():
+			return
+		push_warning("MetaProgress: 主存档缺失或损坏，已自动从滚动备份恢复: " + SAVE_BACKUP_PATH)
 	currency = parsed.get("currency", currency)
 	academy = parsed.get("academy", {})
 	current_tier = str(parsed.get("current_tier", "t0"))
@@ -1156,6 +1474,39 @@ func load_save() -> void:
 		for id in technologies:
 			if id is String and not id.is_empty() and not unlocked_technologies.has(id):
 				unlocked_technologies.append(id)
+	warzone_techs.clear()
+	var wz_techs = parsed.get("warzone_techs", [])
+	if wz_techs is Array:
+		for id in wz_techs:
+			if id is String and WarzoneTechTree.has_node(id) and not warzone_techs.has(id):
+				warzone_techs.append(id)
+	var wz_doc := str(parsed.get("warzone_doctrine", "swarm"))
+	warzone_doctrine = wz_doc if WarzoneArmory.DOCTRINES.has(wz_doc) else "swarm"
+	warzone_building_mods_unlocked.clear()
+	var wz_bmu = parsed.get("warzone_building_mods_unlocked", [])
+	if wz_bmu is Array:
+		for mid in wz_bmu:
+			if mid is String and WarzoneArmory.has_building_mod(mid) and not warzone_building_mods_unlocked.has(mid):
+				warzone_building_mods_unlocked.append(mid)
+	warzone_building_mods_equipped.clear()
+	var wz_bme = parsed.get("warzone_building_mods_equipped", {})
+	if wz_bme is Dictionary:
+		for fid in wz_bme:
+			var mid := str(wz_bme[fid])
+			if warzone_building_mods_unlocked.has(mid):
+				warzone_building_mods_equipped[str(fid)] = mid
+	warzone_unit_mods_unlocked.clear()
+	var wz_umu = parsed.get("warzone_unit_mods_unlocked", [])
+	if wz_umu is Array:
+		for uid in wz_umu:
+			if uid is String and WarzoneArmory.has_unit_mod(uid) and not warzone_unit_mods_unlocked.has(uid):
+				warzone_unit_mods_unlocked.append(uid)
+	warzone_unit_mods_disabled.clear()
+	var wz_umd = parsed.get("warzone_unit_mods_disabled", [])
+	if wz_umd is Array:
+		for uid in wz_umd:
+			if uid is String and warzone_unit_mods_unlocked.has(uid) and not warzone_unit_mods_disabled.has(uid):
+				warzone_unit_mods_disabled.append(uid)
 	idle = parsed.get("idle", {})
 	stats = parsed.get("stats", {})
 	contact_archive = parsed.get("contact_archive", {})
@@ -1163,6 +1514,12 @@ func load_save() -> void:
 	driver_portraits = parsed.get("driver_portraits", {})
 	hero_story_archive = parsed.get("hero_story_archive", {})
 	yuriko_school = parsed.get("yuriko_school", {})
+	futuretech_archive = parsed.get("futuretech_archive") if parsed.get("futuretech_archive") is Dictionary else {}
+	yuri_refit_unlocked = (parsed.get("yuri_refit_unlocked", false) == true)
+	var migrated_yuri_refit := false
+	if not yuri_refit_unlocked and _has_legacy_yuri_contact_record():
+		yuri_refit_unlocked = true
+		migrated_yuri_refit = true
 	campaign_cg = parsed.get("campaign_cg") if parsed.get("campaign_cg") is Dictionary else {}
 	var alias_value:Variant=parsed.get("commander_alias","")
 	commander_alias=alias_value.strip_edges() if alias_value is String else ""
@@ -1258,7 +1615,7 @@ func load_save() -> void:
 	var migrated_heroes:=preload("res://scripts/rules/hero_loadouts.gd").migrate(self)
 	var migrated_q:=UnitSkillLayout.migrate_card_primaries(self)
 	var migrated_gifts := preload("res://scripts/expedition/commander_keepsakes.gd").migrate_cycles(self)
-	if migrated_gifts or folded_points or migrated_tier or migrated_research or migrate_affinity or merged_radiation_rank or retired_sample or migrated_native or migrated_bunker or migrated_commissions or migrated_heroes or migrated_q: save()
+	if migrated_yuri_refit or migrated_gifts or folded_points or migrated_tier or migrated_research or migrate_affinity or merged_radiation_rank or retired_sample or migrated_native or migrated_bunker or migrated_commissions or migrated_heroes or migrated_q: save()
 
 func _retire_radiation_sample() -> bool:
 	const ID := "deso_sample"
@@ -1276,11 +1633,18 @@ func _retire_radiation_sample() -> bool:
 	return true
 
 func reset_save() -> void:
+	if _should_block_real_save_write():
+		push_error("MetaProgress: 已拦截无头/测试进程对正式玩家存档执行 reset_save() (%s)，请使用隔离 APPDATA 或 override.cfg 运行测试。" % OS.get_user_data_dir())
+		return
+	if FileAccess.file_exists(SAVE_PATH):
+		_copy_valid_save_backup(SAVE_PATH, PRE_RESET_BACKUP_PATH)
 	contact_archive.clear()
 	contact_transcripts.clear()
 	driver_portraits.clear()
 	hero_story_archive.clear()
 	yuriko_school.clear()
+	futuretech_archive.clear()
+	yuri_refit_unlocked = false
 	campaign_cg.clear()
 	commander_alias=""
 	academy = {"bunker_optics_four_ranks":true,"native_q_cards_removed":true}
@@ -1300,6 +1664,12 @@ func reset_save() -> void:
 	owned_talent_points = 0
 	unlocked_skills = []
 	unlocked_technologies = []
+	warzone_techs = []
+	warzone_doctrine = "swarm"
+	warzone_building_mods_unlocked = []
+	warzone_building_mods_equipped = {}
+	warzone_unit_mods_unlocked = []
+	warzone_unit_mods_disabled = []
 	idle = { "last_tick_unix": _now(), "pending": { "credits": 0.0, "cores": 0.0 } }
 	stats = {"appearance_wins":0}
 	unit_cosmetics.clear()

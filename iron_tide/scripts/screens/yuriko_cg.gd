@@ -43,8 +43,7 @@ static func gallery(view,box:VBoxContainer) -> void:
 		var buy:Button=view.button(list,"收藏整组　·　%d 钻石"%Book.WEDDING_CG_PRICE,buy_set.bind(view),true)
 		buy.icon=CostIcon.texture("diamonds")
 		var shortfall:=Book.WEDDING_CG_PRICE-MetaProgress.balance("diamonds")
-		buy.disabled=not Book.journal_head_unlocked() or shortfall>0
-		if not Book.journal_head_unlocked():view.label(list,Book.WEDDING_HEAD_REQUIREMENT,16)
+		buy.disabled=shortfall>0
 		if shortfall>0:view.label(list,"还差 %d 钻石"%ceili(Book.WEDDING_CG_PRICE-MetaProgress.balance("diamonds")),16)
 	view.button(list,"返回手记",view.hub.bind(0))
 

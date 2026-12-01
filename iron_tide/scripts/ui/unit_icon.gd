@@ -39,15 +39,19 @@ func setup(p_data: Dictionary, p_color: Color, p_count: int = 1, p_hp_frac: floa
 	_apply_style(str(p_data.get("faction", "")), str(p_data.get("role", "")))
 	data = p_data
 	cameo_texture = null
-	var cameo_path := GameData.ra2_cameo_path(str(data.get("id", "")))
-	var art: Dictionary = GameData.ra2_art.get(str(data.get("id", "")), {})
-	# IronTide: production uses Portrait; selection uses the native Button/cameo.
-	if production: cameo_path = str(art.get("portrait", cameo_path))
-	if not cameo_path.is_empty():
-		cameo_texture = ResourceLoader.get_cached_ref(cameo_path) as Texture2D
-		if cameo_texture == null and ResourceLoader.exists(cameo_path):
-			cameo_texture = load(cameo_path) as Texture2D
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if art.has("portrait") else CanvasItem.TEXTURE_FILTER_NEAREST
+	if str(data.get("id", "")) == "YURIKO":
+		cameo_texture = preload("res://scripts/units/yuriko.gd").portrait_texture(preload("res://scripts/units/yuriko_school.gd").snapshot().skin)
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	else:
+		var cameo_path := GameData.ra2_cameo_path(str(data.get("id", "")))
+		var art: Dictionary = GameData.ra2_art.get(str(data.get("id", "")), {})
+		# IronTide: production uses Portrait; selection uses the native Button/cameo.
+		if production: cameo_path = str(art.get("portrait", cameo_path))
+		if not cameo_path.is_empty():
+			cameo_texture = ResourceLoader.get_cached_ref(cameo_path) as Texture2D
+			if cameo_texture == null and ResourceLoader.exists(cameo_path):
+				cameo_texture = load(cameo_path) as Texture2D
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if art.has("portrait") else CanvasItem.TEXTURE_FILTER_NEAREST
 	col = p_color
 	count = maxi(1, p_count)
 	hp_frac = clampf(p_hp_frac, 0.0, 1.0)

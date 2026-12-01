@@ -21,6 +21,7 @@ static func mount(building):
 	gun._vet_kills=float(building.special.get("walker_xp",0.0))
 	gun._base_max_hp=900
 	gun.max_hp=building.max_hp;gun.hp=building.hp
+	gun.refresh_house_color()
 	if gun._ra3_model!=null:
 		gun._ra3_model._sample(0)
 		gun._ra3_model.sync_pose()

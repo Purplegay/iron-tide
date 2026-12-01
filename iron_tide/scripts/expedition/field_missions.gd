@@ -100,7 +100,8 @@ func prepare(field,o:Dictionary,kind:String,seed_value:int) -> bool:
 		"divert":
 			o.relay=points[0];o.rally=points[1];o.truck_at=o.position
 			var convoy:Array=[]
-			for id in ["HTK","E2","HTNK"]:
+			var convoy_ids:Array=["YTNK","INIT","LTNK"] if world.roster_faction("enemy")=="yuri" else ["HTK","E2","HTNK"]
+			for id in convoy_ids:
 				var u=spawn(id,"enemy",o.position+flank*65.0*convoy.size())
 				if u==null:
 					for created in convoy:created.queue_free()
@@ -195,7 +196,8 @@ func radio(o:Dictionary) -> void:
 		var arrived:=0
 		for n in 3:
 			var at:Vector2=o.stations[i]+Vector2.RIGHT.rotated(TAU*n/3.0)*(60 if rescued else 185)
-			var id:="E1" if rescued and Expedition.state.get("country","美国")=="美国" else "E2"
+			var ambush_id:="INIT" if world.roster_faction("enemy")=="yuri" else "E2"
+			var id:=("E1" if Expedition.state.get("country","美国")=="美国" else "E2") if rescued else ambush_id
 			var u=spawn(id,"ally" if rescued else "enemy",at)
 			if u==null:continue
 			arrived+=1

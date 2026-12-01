@@ -92,16 +92,19 @@ func exercise(mode: String) -> void:
 	close(Rules.terrain_factor({"type":"wheel"}, "railroad"), 0.5, mode + " wheel railroad factor")
 	close(tanya.terrain_move_factor(), 0.8, mode + " Tanya clear factor")
 	check(tanya.is_amphibious and hover.is_amphibious and not ship.is_amphibious, mode + " terrain scaling does not change unit movement permissions")
+	close(Rules.terrain_factor({"type":"hover"}, "clear"), 0.5, mode + " retail hover table preserved")
 	for terrain in [13, 11, 9]:
 		if not positions.has(terrain): continue
 		hover.global_position = positions[terrain]
-		var factor: float = {13:0.5,11:0.75,9:1.0}[terrain]
-		close(hover.terrain_move_factor(), factor, mode + " hover terrain " + str(terrain))
+		close(hover.terrain_move_factor(), 1.0, mode + " hover locomotor ignores land speed penalty " + str(terrain))
 		var top := 0.0
 		for i in 180:
 			hover._move_toward(hover.position + Vector2(240,0), 1.0/15, false)
 			top = maxf(top, hover.velocity.length())
-		close(top, hover.move_speed * factor, mode + " real hover steering velocity " + str(terrain))
+		close(top, hover.move_speed, mode + " real hover steering velocity " + str(terrain))
+	var robo: Unit = world.spawn_unit("ROBO", "ally", positions[13])
+	close(robo.terrain_move_factor(), 1.0, mode + " robot tank hover ignores clear penalty")
+	robo.free()
 	var straight_from := Vector2.INF
 	for tile: Array in map.cells:
 		if int(tile[2]) != 13: continue
@@ -127,7 +130,7 @@ func exercise(mode: String) -> void:
 			tank._move_water_safe()
 			await get_tree().process_frame
 		print("YR movement straight tank: ", mode, " ", tank.position.x - straight_from.x, " world units in 15 physics steps")
-		close(tank.position.x - straight_from.x, 1100.0 * 7.0 / 65.0, mode + " 20 rule ticks in 15 physics steps")
+		close(tank.position.x - straight_from.x, 1650.0 * 7.0 / 65.0, mode + " 30 rule ticks in 15 physics steps")
 		tank.global_position = straight_from
 		tank.velocity = Vector2.ZERO
 		BattleClock.set_speed(2.0)
@@ -136,7 +139,7 @@ func exercise(mode: String) -> void:
 			tank._move_toward(straight_from + Vector2(420,0), tank.get_physics_process_delta_time(), false)
 			tank._move_water_safe()
 			await get_tree().process_frame
-		close(tank.position.x - straight_from.x, 2200.0 * 7.0 / 65.0, mode + " 2x moves twice the 1x distance")
+		close(tank.position.x - straight_from.x, 3300.0 * 7.0 / 65.0, mode + " 2x moves twice the 1x distance")
 		BattleClock.set_speed(1.0)
 		tank.process_mode = Node.PROCESS_MODE_DISABLED
 	var ore = preload("res://scripts/world/native_ore.gd").spawn(world, Vector2i((p/55.0).floor()), "ore", 4)

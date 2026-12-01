@@ -1,4 +1,5 @@
 extends RefCounted
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 ## Only equipped W cards. Native Q/E and player orders remain authoritative.
 const TECH := "auto_w"
 const PREFS := "user://auto_w_preferences.cfg"
@@ -205,16 +206,16 @@ static func record_hit(actor, damage: float, source) -> void:
 	var attacker = source.shooter() if is_instance_valid(source) and source is Projectile else source
 	if is_instance_valid(attacker) and (attacker is Unit or attacker is Building) and AlliedAbilities.alive(attacker) and not BattleRequest.friendly(attacker.side,actor.side): actor.special.auto_w_attacker = attacker
 
-static func tick(actor, delta: float) -> void:
-	if _benchmark_suppressed: return
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(29)
+static func tick(actor, delta: float) -> bool:
+	if _benchmark_suppressed: return false
+	var _call_log_scope = _COUNTERS.enter(29) if _COUNTERS.owner != 0 else null
 	if actor.special.has("auto_w_hit_left"):
 		actor.special.auto_w_hit_left = maxf(0, float(actor.special.auto_w_hit_left) - delta)
 	# evaluate() checks the live card, owner, tech and preference on the think tick.
-	if actor.side != "ally" or not BattleRequest.extensions_enabled(): return
+	if actor.side != "ally" or not BattleRequest.extensions_enabled(): return false
 	var left := float(actor.get_meta("auto_w_think", float(actor.get_instance_id() % 15) / 60.0)) - delta / maxf(1.0, Engine.time_scale)
 	actor.set_meta("auto_w_think", left if left > 0 else INTERVAL)
-	if left <= 0: evaluate(actor)
+	return evaluate(actor) if left <= 0 else false
 
 static func contact_cells(world) -> Dictionary:
 	var epoch := Engine.get_physics_frames() / maxi(1, roundi(INTERVAL * Engine.physics_ticks_per_second))
@@ -292,13 +293,13 @@ static func firing_soon(unit) -> bool:
 
 static func evaluate(actor) -> bool:
 	if _benchmark_suppressed: return false
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(30)
+	var _call_log_scope = _COUNTERS.enter(30) if _COUNTERS.owner != 0 else null
 	if not is_instance_valid(actor): return false
 	var is_building := actor is Building
 	# Cargo cannot cast W. Keep the think/hit clocks in tick(), but reject this
 	# state before resolving equipped cards, technology and preferences.
 	if not is_building and actor is Unit and actor.embarked_in != null:
-		preload("res://scripts/world/battle_call_counters.gd").iterations(79,1)
+		if _COUNTERS.owner != 0: _COUNTERS.iterations(79,1)
 		return false
 	if actor.side != "ally" or not BattleRequest.extensions_enabled(): return false
 	if actor.is_queued_for_deletion() or actor.hp <= 0.0 or actor._dead: return false

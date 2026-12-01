@@ -7,7 +7,8 @@ static func margin(ai) -> float:
 	var result:float=grid.produced-grid.drain
 	for job in world.allied_state.get("house_ai",{}).get(ai.house_id,{}).get("construction_jobs",[]):
 		result+=float(GameData.get_building(job.id).get("power",0))
-	for b in world.buildings:
+	var bldgs: Array = world._buildings_for_side(ai.house_id) if world is Battle else world.buildings
+	for b in bldgs:
 		if world.actor_alive(b) and b.side==ai.house_id and b.under_construction:
 			result+=b.power
 	if ai.house_id=="enemy":
@@ -20,7 +21,8 @@ static func pending(ai) -> bool:
 	var world=ai.battle
 	for job in world.allied_state.get("house_ai",{}).get(ai.house_id,{}).get("construction_jobs",[]):
 		if float(GameData.get_building(job.id).get("power",0))>0: return true
-	for b in world.buildings:
+	var bldgs: Array = world._buildings_for_side(ai.house_id) if world is Battle else world.buildings
+	for b in bldgs:
 		if world.actor_alive(b) and b.side==ai.house_id and b.under_construction and b.power>0: return true
 	if ai.house_id=="enemy":
 		for job in world.enemy_struct_queue:

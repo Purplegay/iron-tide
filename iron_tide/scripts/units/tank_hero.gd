@@ -207,57 +207,135 @@ static func tick_scout_marks(world, delta: float) -> void:
 		if marks[point] <= 0.0: marks.erase(point)
 	if marks.is_empty(): world.allied_state.erase("hero_scout_marks")
 
+const _HERO_WATCH_MASK := Unit._SF_BONUS | Unit._SF_WEAPON_MOD
+
 static func tick_world(world,delta:float) -> void:
 	if world.paused or world.ended or world.get_tree().paused:return
-	if world.allied_state.has("hero_scout_marks"): tick_scout_marks(world, delta)
-	world.allied_state.hero_tank_scan=float(world.allied_state.get("hero_tank_scan",0))-delta
-	if world.allied_state.hero_tank_scan>0:return
-	world.allied_state.hero_tank_scan=0.25
+	var state: Dictionary = world.allied_state
+	if state.has("hero_scout_marks"): tick_scout_marks(world, delta)
+	var scan := float(state.get("hero_tank_scan", 0.0)) - delta
+	state["hero_tank_scan"] = scan
+	if scan > 0.0: return
+	state["hero_tank_scan"] = 0.25
 	if MetaProgress.Academy.eligible(world) and BattleRequest.extensions_enabled() and BattleRequest.combat_context.get("expedition",{}).is_empty():
-		for factory in world.buildings:
+		var ally_bldgs: Array = world._buildings_for_side("ally") if world is Battle else world.buildings
+		for factory in ally_bldgs:
 			if not world.actor_alive(factory) or factory.side!="ally" or factory.under_construction or not FACTORIES.has(factory.building_id):continue
 			var id:String=FACTORIES[factory.building_id]
-			if world.allied_state.get("named_heroes",{}).has(id) or MetaProgress.Academy.hero_build_count(MetaProgress,id)<20:continue
+			if state.get("named_heroes",{}).has(id) or MetaProgress.Academy.hero_build_count(MetaProgress,id)<20:continue
 			var point:Vector2=factory._spawn_point(id)
 			if point==Vector2.INF:continue
 			var hero=world.spawn_unit(id,"ally",point,factory)
 			MetaProgress.Academy.promote(MetaProgress,world,id,hero)
 			scout(hero,world)
-	var deployed:Dictionary=world.allied_state.get("named_heroes",{})
+	var deployed:Dictionary=state.get("named_heroes",{})
 	if not deployed.has("MTNK") and not deployed.has("HTNK"):return
-	var heroes:Array=[]
-	for unit in world.units:
-		if world.actor_alive(unit) and active(unit) and not unit.is_in_group(NavalContact.sensor_group(unit.side)):unit.add_to_group(NavalContact.sensor_group(unit.side))
-		if world.actor_alive(unit) and rank(unit)>=2 and unit.embarked_in==null:heroes.append(unit)
-	for unit in world.units:
-		if not world.actor_alive(unit):continue
-		var floor_speed:=0.0
-		var extra:=0.0
-		for hero in heroes:
-			if hero==unit or not BattleRequest.friendly(hero.side,unit.side) or unit.embarked_in!=null:continue
-			if hero.position.distance_squared_to(unit.position)>hero.attack_range*hero.attack_range:continue
-			# Never read another aura's raised speed: two heroes cannot amplify one another.
-			var native:float=hero._base_speed*hero.buff_mult_scalar("speed")*(P.number("hero/tank/survival","frozen_speed") if cold(hero) else 1.0)
-			native*=1.0+float(hero.special.get("slope_speed",0))
-			floor_speed=maxf(floor_speed,native)
-			if rank(hero)>=3 and unit._deployed:extra=P.number("hero/tank/command","range_aura")*CELL
-		if not is_equal_approx(float(unit.special.get("hero_speed_floor",0)),floor_speed):
-			if floor_speed>0:unit.special.hero_speed_floor=floor_speed
-			else:unit.special.erase("hero_speed_floor")
+	var hero_entries: Array = []
+	var hero_friendly_sides: Dictionary = {}
+	var has_range_hero := false
+	var use_spatial: bool = (world is Battle) and world.neighborhood != null and world.units.size() >= 64
+	var candidate_units: Array = []
+	var seen_units: Dictionary = {}
+	for candidate in world.units:
+		if not is_instance_valid(candidate): continue
+		var unit: Unit = candidate
+		if unit._dead or unit.hp <= 0.0 or unit.is_queued_for_deletion(): continue
+		if not use_spatial:
+			candidate_units.append(unit)
+		var us: Dictionary = unit.special
+		if us.is_empty(): continue
+		if (unit._special_flags & _HERO_WATCH_MASK) == 0 and us.size() == unit._special_keys_snap.size(): continue
+		if use_spatial and (us.has("hero_speed_floor") or us.has("hero_range_aura")):
+			var uid := unit.get_instance_id()
+			if not seen_units.has(uid):
+				seen_units[uid] = true
+				candidate_units.append(unit)
+		if us.has("academy_hero") and active(unit):
+			var sensor_grp := NavalContact.sensor_group(unit.side)
+			if not unit.is_in_group(sensor_grp): unit.add_to_group(sensor_grp)
+			if unit.embarked_in == null:
+				var hrank := rank(unit)
+				if hrank >= 2:
+					# Never read another aura's raised speed: two heroes cannot amplify one another.
+					var native: float = unit._base_speed * unit.buff_mult_scalar("speed") * (P.number("hero/tank/survival","frozen_speed") if cold(unit) else 1.0)
+					native *= 1.0 + float(us.get("slope_speed", 0))
+					var r3 := hrank >= 3
+					if r3: has_range_hero = true
+					var reach := unit.attack_range
+					hero_entries.append([unit, unit.side, unit.position, reach * reach, native, r3, reach])
+					hero_friendly_sides[unit.side] = true
+	var has_heroes := not hero_entries.is_empty()
+	if has_heroes and not BattleRequest.house_teams.is_empty():
+		for side_key: String in BattleRequest.house_teams:
+			if hero_friendly_sides.has(side_key): continue
+			for entry in hero_entries:
+				if BattleRequest.friendly(entry[1], side_key):
+					hero_friendly_sides[side_key] = true
+					break
+	if use_spatial and has_heroes:
+		var nb = world.neighborhood
+		for entry in hero_entries:
+			for near in nb.nearby(entry[2], float(entry[6]), true):
+				if not is_instance_valid(near): continue
+				var u: Unit = near
+				if u._dead or u.hp <= 0.0 or u.is_queued_for_deletion(): continue
+				if not hero_friendly_sides.has(u.side): continue
+				var uid := u.get_instance_id()
+				if not seen_units.has(uid):
+					seen_units[uid] = true
+					candidate_units.append(u)
+	var range_aura_val := P.number("hero/tank/command","range_aura") * CELL if has_range_hero else 0.0
+	for unit: Unit in candidate_units:
+		var s: Dictionary = unit.special
+		var has_prev_floor := s.has("hero_speed_floor")
+		var has_prev_extra := s.has("hero_range_aura")
+		if not has_heroes or not hero_friendly_sides.has(unit.side) or unit.embarked_in != null:
+			if has_prev_floor:
+				s.erase("hero_speed_floor")
+				unit._recompute_bonuses()
+			if has_prev_extra:
+				s.erase("hero_range_aura")
+				unit._refresh_weapon_derived()
+			continue
+		var floor_speed := 0.0
+		var extra := 0.0
+		var upos: Vector2 = unit.position
+		var uside: String = unit.side
+		var udep: bool = unit._deployed
+		for entry in hero_entries:
+			var hero = entry[0]
+			if hero == unit: continue
+			var hside: String = entry[1]
+			if hside != uside and not BattleRequest.friendly(hside, uside): continue
+			if (entry[2] as Vector2).distance_squared_to(upos) > float(entry[3]): continue
+			floor_speed = maxf(floor_speed, float(entry[4]))
+			if entry[5] and udep: extra = range_aura_val
+		var prev_floor := float(s["hero_speed_floor"]) if has_prev_floor else 0.0
+		if not is_equal_approx(prev_floor, floor_speed):
+			if floor_speed > 0: s.hero_speed_floor = floor_speed
+			else: s.erase("hero_speed_floor")
 			unit._recompute_bonuses()
-		if not is_equal_approx(float(unit.special.get("hero_range_aura",0)),extra):
-			if extra>0:unit.special.hero_range_aura=extra
-			else:unit.special.erase("hero_range_aura")
+		var prev_extra := float(s["hero_range_aura"]) if has_prev_extra else 0.0
+		if not is_equal_approx(prev_extra, extra):
+			if extra > 0: s.hero_range_aura = extra
+			else: s.erase("hero_range_aura")
 			unit._refresh_weapon_derived()
 	# Reaper's deployed form is a Building with a private Unit weapon mount.
-	for building in world.buildings:
-		if building.building_id!="R3REAPERTURRET" or not world.actor_alive(building):continue
-		var extra:=0.0
-		for hero in heroes:
-			if rank(hero)>=3 and hero.side==building.side and hero.position.distance_squared_to(building.position)<=hero.attack_range*hero.attack_range:extra=P.number("hero/tank/command","range_aura")*CELL
-		if is_equal_approx(float(building.special.get("hero_range_aura",0)),extra):continue
-		if extra>0:building.special.hero_range_aura=extra
-		else:building.special.erase("hero_range_aura")
-		building.attack_range=float(building.weapon.get("range",0))+extra
-		var mount=building.get_node_or_null("ReaperMount")
-		if mount!=null:mount._refresh_weapon_derived()
+	var turret_list: Array = world._reaper_turrets_list() if world is Battle else world.buildings
+	for candidate in turret_list:
+		if not is_instance_valid(candidate): continue
+		var building: Building = candidate
+		if building.building_id != "R3REAPERTURRET" or building.is_queued_for_deletion() or building.hp <= 0.0 or building._dead: continue
+		var extra := 0.0
+		if has_range_hero:
+			var bpos: Vector2 = building.position
+			var bside: String = building.side
+			for entry in hero_entries:
+				if entry[5] and entry[1] == bside and (entry[2] as Vector2).distance_squared_to(bpos) <= float(entry[3]):
+					extra = range_aura_val
+		if is_equal_approx(float(building.special.get("hero_range_aura", 0)), extra): continue
+		if extra > 0: building.special.hero_range_aura = extra
+		else: building.special.erase("hero_range_aura")
+		building.attack_range = float(building.weapon.get("range", 0)) + extra
+		var mount = building.get_node_or_null("ReaperMount")
+		if mount != null: mount._refresh_weapon_derived()

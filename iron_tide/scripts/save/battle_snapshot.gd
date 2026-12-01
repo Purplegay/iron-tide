@@ -232,8 +232,8 @@ func restore(world, snapshot: Dictionary) -> void:
 			object.collision_mask = record.collision[1]
 		if object is Unit or object is Building:
 			GameData.apply_hollywood_fx(object.data)
-			# Campaign paint can depend on native house fields decoded after actor setup.
-			if world.mission.get("id") in ["yr_head_games","yr_allied_finale","yr_allied_first","yr_time_shift"]: object.refresh_house_color()
+			# Paint depends on house faction, campaign rooms and control state decoded after actor setup.
+			object.refresh_house_color()
 		if object is Unit:
 			if world.mission.get("id") == "yr_hollywood" and object.side == "enemy" and object.special.has("hollywood_house") and object.unit_id in preload("res://scripts/world/hollywood_bases.gd").RESIDENTS:
 				object.side = "neutral"
@@ -242,7 +242,7 @@ func restore(world, snapshot: Dictionary) -> void:
 			if object.side == "neutral":
 				BattleRequest.sync_unit_target_groups(object, false)
 			# setup() used the base unit outfit before the saved hero identity was restored.
-			if object.special.has("academy_hero") or object.special.get("convoy_projected_skin",false): object.refresh_house_color()
+			if object.special.has("academy_hero") or object.special.get("convoy_projected_skin",false) or object.special.has("expedition_wave_arrival") or object.special.get("expedition_escort_raider",false) or object.special.get("expedition_reinforcement_paint",false): object.refresh_house_color()
 			if object.unit_id=="YURIKO":
 				object.yuriko_model.sync_actor(object,0.0)
 				if world.actor_alive(object) and world.allied_state.get("yuriko_summoned",false) and (object.special.has("psi_support_left") or object.side=="ally"):
@@ -254,6 +254,7 @@ func restore(world, snapshot: Dictionary) -> void:
 			# Older saves predate the scene group used for cloak-source lookup.
 			if object.unit_id == Ra3Mirage.ID and not object.is_in_group(Ra3Mirage.SOURCE_GROUP):
 				object.add_to_group(Ra3Mirage.SOURCE_GROUP)
+				Ra3Mirage.register_source(object)
 			# Older saves may contain colliding passengers after a promotion.
 			# Transport membership wins over that stale physical-state snapshot;
 			# avoid set_stowed(), which would reset restored targets and reloads.
@@ -316,6 +317,21 @@ func restore(world, snapshot: Dictionary) -> void:
 				object.data.capturable = true
 				object.data.unsellable = true
 				object.display_name = "科技医院"
+			if world.mission.get("id") == "yr_deja_vu":
+				if object.special.get("deja_vu_refinery", false) or (object.building_id == "CAOUTP" and str(object.special.get("deja_vu_room", "")) == "Temp House"):
+					object.data = object.data.duplicate(true)
+					object.data["capturable"] = true
+				if object.building_id in ["GAWALL", "GASAND"] and object.side == "neutral":
+					object.special.native_wall_pitch = 55.0
+					object.special.allied_first_overlay = true
+					object.queue_redraw()
+				var dv_room := str(object.special.get("deja_vu_room", ""))
+				if object.side == "enemy" and (dv_room in ["German1 House", "German2 House", "German3 House"] or object.building_id in ["CALAB", "GACSPH"]):
+					object.special.reed_watch = true
+				if object.building_id == "GACSPH" and dv_room == "Einstein House":
+					object.special.deja_vu_chrono_dormant = true
+				if object.special.has("deja_vu_room"):
+					object.refresh_house_color()
 			if object.building_id == "GAYARD" and not object._is_repair:
 				# Older saves carry both the previous tags and the derived capability.
 				object._is_repair = GameData.get_building("GAYARD").tags.has("repair")
@@ -427,11 +443,18 @@ func restore(world, snapshot: Dictionary) -> void:
 	preload("res://scripts/world/building_craters.gd").restore(world)
 	# Restore world tokens before returning to the paused battle; no talent time advances.
 	for unit in world.units:
+		if unit.special.has("chrono_left") or unit.special.has("temporal_by"):
+			AlliedAbilities.register_frozen_candidate(unit)
 		if unit.special.get("academy_hero")=="FV":
 			if unit.special.hero_command_rank>=4:unit.add_to_group("convoy_observers")
 			if unit.special.convoy.has("lamp"):unit.add_to_group("convoy_lamps")
 		if unit.special.get("progression_v1",{}).has("capacitor"):
 			preload("res://scripts/units/ground_capacitor_token.gd").sync(unit)
+		if unit.unit_id == "DISK" and unit.special.has("disk_drain_target"):
+			preload("res://scripts/units/disk_drain.gd").tick(unit, 0.0)
+	for building in world.buildings:
+		if is_instance_valid(building) and (building.special.has("chrono_left") or building.special.has("temporal_by")):
+			AlliedAbilities.register_frozen_candidate(building)
 	Iso.K = context.iso[0]
 	Iso.MIRROR = context.iso[1]
 	Iso.USE_YAW = context.iso[2]

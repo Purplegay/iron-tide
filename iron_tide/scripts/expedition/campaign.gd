@@ -170,47 +170,154 @@ static func map_description(id:String) -> String:
 	if preload("res://scripts/world/native_maps.gd").has(id):return "%s · %s"%[TERRAIN.get(id,"原版地形"),"可尝试部署舰队" if id in NAVAL else "内陆战区"]
 	return str(preload("res://scripts/world/skirmish_maps.gd").MAPS.get(id,{}).get("desc",""))
 
-const DEFENSE_GROUPS := [
-	["DRON", "TTNK", "HTK"],
-	["V3", "HTNK", "FLAKT"],
-	["DESO", "TTNK", "DRON"],
-	["APOC", "HTK", "SHK"],
-	["ZEP", "HTK", "HTNK"],
-]
+const ENEMIES := ["美国", "苏俄", "尤里"]
 
-static func defense_wave(stage:int, wave:int, elite:bool, tactic:String) -> Array[String]:
+static func route_enemy(stage:int, index:int) -> String:
+	return ENEMIES[posmod(stage - 1 + index, ENEMIES.size())]
+
+static func enemy_roster(primary:String, count:int) -> Array[String]:
 	var roster:Array[String]=[]
-	var group:Array=DEFENSE_GROUPS[(wave-1+chapter(stage)) % DEFENSE_GROUPS.size()]
-	var escorts:=["HTK","FLAKT","HTNK"]
-	for i in 2+chapter(stage)+(2 if elite else 0):
-		roster.append(group[i] if i<group.size() else escorts[(i-group.size())%escorts.size()])
-	if tactic=="rapid_raiders":roster.append_array(["E2","E2"])
-	if tactic=="armor_column":roster.append("HTNK")
+	var start:int=ENEMIES.find(primary)
+	if start<0:start=0
+	for index in maxi(1,count):
+		roster.append(ENEMIES[(start+index)%ENEMIES.size()])
 	return roster
 
-static func wave_units(stage:int,elite:bool,tactic:String,convoy_raid:=false) -> Array[String]:
+const GROUND_MIX := [
+	[["E1", "E2", "INIT"], ["GGI", "FLAKT", "BRUTE"], ["FV", "HTK", "YTNK"]],
+	[["MTNK", "HTNK", "LTNK"], ["FV", "HTK", "YTNK"], ["GGI", "SHK", "BRUTE"]],
+	[["TNKD", "TTNK", "TELE"], ["MGTK", "V3", "CAOS"], ["GHOST", "DESO", "VIRUS"]],
+	[["SREF", "APOC", "TELE"], ["MGTK", "TTNK", "MIND"], ["CLEG", "DESO", "YURI"]],
+	[["SREF", "APOC", "MIND"], ["MGTK", "V3", "TELE"], ["TNKD", "DRON", "YTNK"]],
+	[["SREF", "APOC", "MIND"], ["MGTK", "TTNK", "TELE"], ["CLEG", "DESO", "YURI"]],
+]
+const STAGE_GROUND_MIX := {
+	10: [["FV", "HTK", "YTNK"], ["GGI", "FLAKT", "BRUTE"], ["MTNK", "HTNK", "LTNK"]],
+	15: [["GGI", "SHK", "TELE"], ["SREF", "TTNK", "CAOS"], ["GHOST", "DESO", "YURI"]],
+}
+const AIR_MIX := [
+	["JUMPJET"],
+	["JUMPJET", "SCHP", "DISK"],
+	["JUMPJET", "SCHP", "DISK"],
+	["JUMPJET", "ZEP", "DISK", "SCHP"],
+	["JUMPJET", "ZEP", "DISK", "SCHP"],
+	["JUMPJET", "ZEP", "DISK", "SCHP"],
+]
+const NAVAL_MIX := [
+	["DEST", "HYD"],
+	["DEST", "HYD"],
+	["DEST", "HYD", "BSUB"],
+	["CARRIER", "DRED", "BSUB"],
+	["CARRIER", "DRED", "BSUB"],
+	["CARRIER", "DRED", "BSUB"],
+]
+const DEFENSE_GROUPS := [
+	["MTNK", "TTNK", "YTNK", "JUMPJET"],
+	["SREF", "V3", "TELE", "SCHP"],
+	["MGTK", "DESO", "MIND", "DISK"],
+	["CLEG", "APOC", "BRUTE", "ZEP"],
+	["GGI", "DRON", "YURI", "DISK"],
+]
+const DEFENSE_ESCORTS := ["FV", "HTK", "LTNK", "TNKD", "SHK", "VIRUS"]
+const RAPID_RAIDERS_EARLY := ["E1", "E2", "INIT", "GGI", "FLAKT", "BRUTE"]
+const RAPID_RAIDERS_LATE := ["GGI", "SHK", "BRUTE", "GHOST", "DESO", "VIRUS"]
+const ARMOR_COLUMN_TIERS := [
+	["MTNK", "HTNK", "LTNK"],
+	["MTNK", "HTNK", "LTNK"],
+	["TNKD", "TTNK", "TELE"],
+	["SREF", "APOC", "TELE"],
+	["SREF", "APOC", "TELE"],
+	["SREF", "APOC", "TELE"],
+]
+
+static func _append_elite_tactic(roster:Array[String], stage:int, wave:int, tactic:String) -> void:
+	var ch := chapter(stage)
+	var idx := posmod(stage + wave - 1, 3)
+	if tactic == "rapid_raiders":
+		var pool:Array = RAPID_RAIDERS_EARLY if ch < 2 else RAPID_RAIDERS_LATE
+		roster.append(str(pool[idx]))
+		roster.append(str(pool[(idx + 1) % 3 + 3]))
+	elif tactic == "armor_column":
+		var tanks:Array = ARMOR_COLUMN_TIERS[ch]
+		roster.append(str(tanks[idx]))
+
+static func _append_naval(roster:Array[String], ch:int, wave:int, stage:int, count:int) -> void:
+	var pool:Array = NAVAL_MIX[ch]
+	if pool.is_empty() or count <= 0: return
+	var start := posmod(wave - 1 + stage, pool.size())
+	for i in count:
+		roster.append(str(pool[(start + i) % pool.size()]))
+
+static func naval_fallback_unit(id:String) -> String:
+	match id:
+		"DEST": return "MTNK"
+		"CARRIER": return "SREF"
+		"HYD": return "HTK"
+		"DRED": return "APOC"
+		"BSUB": return "TELE"
+	return "MTNK"
+
+static func defense_wave(stage:int, wave:int, elite:bool, tactic:String, naval:bool=false) -> Array[String]:
 	var roster:Array[String]=[]
-	var count:=chapter(stage)+(2 if elite else 0)
+	var ch := chapter(stage)
+	var group:Array=DEFENSE_GROUPS[posmod(wave-1+ch, DEFENSE_GROUPS.size())]
+	var core_count := maxi(4, 3 + ch + (2 if elite else 0))
+	for i in core_count:
+		roster.append(str(group[i] if i<group.size() else DEFENSE_ESCORTS[(i-group.size()+wave-1)%DEFENSE_ESCORTS.size()]))
+	if ch >= 3:
+		var air_pool:Array = AIR_MIX[ch]
+		roster.append(str(air_pool[posmod(wave + ch, air_pool.size())]))
+	if naval:
+		_append_naval(roster, ch, wave, stage, 2 if ch >= 4 else 1)
+	_append_elite_tactic(roster, stage, wave, tactic)
+	return roster
+
+static func wave_units(stage:int,elite:bool,tactic:String,convoy_raid:=false,wave:int=1,naval:bool=false) -> Array[String]:
+	var roster:Array[String]=[]
+	var ch := chapter(stage)
+	var extra := ch + (2 if elite else 0)
+	var triads:Array = STAGE_GROUND_MIX.get(stage, GROUND_MIX[ch])
 	if convoy_raid:
-		for i in 3+count:
-			roster.append("E2" if stage<6 else ("HTNK" if i%3==0 else "SHK"))
+		var raid_triads:Array = GROUND_MIX[0].slice(0, 2) if ch == 0 else triads
+		var start_triad := posmod(wave - 1, raid_triads.size())
+		for i in 3 + extra:
+			var triad:Array = raid_triads[(start_triad + int(i / 3)) % raid_triads.size()]
+			roster.append(str(triad[i % 3]))
 		return roster
-	var base:="HTNK" if stage>=6 else "E2"
-	if stage==10:base="HTK"
-	if stage==15:base="SHK"
-	for i in 2+count:roster.append(base)
-	if tactic=="rapid_raiders":roster.append_array(["E2","E2"])
-	if tactic=="armor_column":roster.append("HTNK")
+	var total := maxi(3, 2 + extra)
+	var air_count := 0
+	if ch == 0:
+		air_count = 1 if (stage >= 4 or wave >= 2) else 0
+	elif ch <= 3:
+		air_count = 2 if (elite and ch >= 2) else 1
+	else:
+		air_count = 2
+	var ground_count := maxi(3, total - air_count)
+	var usable_triads:Array = triads.slice(0, 2) if (ch == 0 and stage < 4 and wave == 1) else triads
+	var triad_offset := posmod(wave - 1 + (2 if ch == 0 and stage >= 4 else 0), usable_triads.size())
+	for i in ground_count:
+		var triad:Array = usable_triads[(triad_offset + int(i / 3)) % usable_triads.size()]
+		roster.append(str(triad[i % 3]))
+	if air_count > 0:
+		var air_pool:Array = AIR_MIX[ch]
+		var air_start := posmod(wave - 1 + stage, air_pool.size())
+		for i in air_count:
+			roster.append(str(air_pool[(air_start + i) % air_pool.size()]))
+	if naval:
+		_append_naval(roster, ch, wave, stage, 2 if ch >= 4 else 1)
+	_append_elite_tactic(roster, stage, wave, tactic)
 	return roster
 
 static func preview_wave_units(stage:int,route:Dictionary,wave_index:int=0) -> Array[String]:
 	var elite:bool=route.get("elite",false)
 	var tactic:String=str(route.get("elite_tactic",""))
 	var task_kind:String=str(route.get("task",""))
+	var naval:bool=str(route.get("map","")) in NAVAL
 	if task_kind=="defend":
-		return defense_wave(stage,wave_index+1,elite,tactic)
+		return defense_wave(stage,wave_index+1,elite,tactic,naval)
 	var convoy_wave:bool=task_kind=="escort" and wave_index==0
-	return wave_units(stage,elite,"" if convoy_wave else tactic,convoy_wave)
+	var wave_number:int=1 if task_kind=="escort" else wave_index+1
+	return wave_units(stage,elite,"" if convoy_wave else tactic,convoy_wave,wave_number,naval and not convoy_wave)
 
 static func wave_intel(stage:int,route:Dictionary) -> String:
 	var counts:Dictionary={}
@@ -269,7 +376,7 @@ static func routes(run:Dictionary) -> Array:
 			candidates.erase(id)
 		var elite:bool=stage%5==4 and index==1
 		var condition:Dictionary=load("res://scripts/expedition/catalog.gd").CONDITIONS[(stage+index)%3].duplicate()
-		result.append({"map":id,"title":map_name(id),"condition":condition,"enemy":"美国" if (stage+index)%2==0 else "苏俄", "size":4800 if stage>=16 else 3200,"task":task(stage),"elite":elite,"chapter":chapter(stage),"objective":task_description(task(stage),stage)})
+		result.append({"map":id,"title":map_name(id),"condition":condition,"enemy":route_enemy(stage,index), "size":4800 if stage>=16 else 3200,"task":task(stage),"elite":elite,"chapter":chapter(stage),"objective":task_description(task(stage),stage)})
 	for index in result.size():
 		var route:Dictionary=result[index]
 		if int(run.get("engineer_stage",0))==stage and route.map==run.get("engineer_map",""):

@@ -1,0 +1,407 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img">
+  <title>铁潮 Iron Tide · 驻防基地科技树 UI 方案 3（全屏沉浸式科技星图）</title>
+  
+  <defs>
+    <linearGradient id="bgDeep" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#050a12"/>
+      <stop offset="55%" stop-color="#091320"/>
+      <stop offset="100%" stop-color="#050b14"/>
+    </linearGradient>
+    <radialGradient id="glowCyan" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22"/>
+      <stop offset="60%" stop-color="#0284c7" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowGold" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.20"/>
+      <stop offset="65%" stop-color="#d97706" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#d97706" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowGreen" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#4ade80" stop-opacity="0.18"/>
+      <stop offset="65%" stop-color="#16a34a" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#16a34a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="panelSteel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#122132" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#0a131f" stop-opacity="0.98"/>
+    </linearGradient>
+    <linearGradient id="panelSteelHi" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#162b42" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#0b1726" stop-opacity="0.98"/>
+    </linearGradient>
+    <linearGradient id="btnGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="50%" stop-color="#b45309"/>
+      <stop offset="100%" stop-color="#78350f"/>
+    </linearGradient>
+    <linearGradient id="btnCyan" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="btnGreen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#15803d"/>
+      <stop offset="100%" stop-color="#14532d"/>
+    </linearGradient>
+    <linearGradient id="goldBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fef08a"/>
+    </linearGradient>
+    <linearGradient id="cyanBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#67e8f9"/>
+    </linearGradient>
+    <pattern id="bpGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e3a5f" stroke-width="0.6" stroke-opacity="0.32"/>
+      <path d="M 200 0 L 0 0 0 200" fill="none" stroke="#38bdf8" stroke-width="0.8" stroke-opacity="0.16"/>
+    </pattern>
+    <pattern id="diagHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.12"/>
+    </pattern>
+    <filter id="softGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="lineGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g id="bg-layer">
+    <rect width="1920" height="1080" fill="#040911"/>
+    <rect width="1920" height="1080" fill="url(#bpGrid)" opacity="0.4"/>
+    <circle cx="960" cy="478" r="520" fill="url(#glowCyan)"/>
+    <circle cx="1600" cy="676" r="240" fill="url(#glowGold)"/>
+    <!-- 同心战术星盘轨道 -->
+    <circle cx="960" cy="478" r="185" fill="none" stroke="#1d4466" stroke-width="1" stroke-dasharray="6 6"/>
+    <circle cx="960" cy="478" r="360" fill="none" stroke="#14324d" stroke-width="1" stroke-dasharray="3 9"/>
+    <circle cx="960" cy="478" r="580" fill="none" stroke="#0f253a" stroke-width="1"/>
+    <line x1="60" y1="478" x2="1860" y2="478" stroke="#142d46" stroke-width="1"/>
+    <line x1="960" y1="110" x2="960" y2="900" stroke="#142d46" stroke-width="1"/>
+  </g>
+
+  <!-- 悬浮精简顶栏（弱化弹窗感，突出全屏沉浸） -->
+  <g id="floating-hud-top">
+    <rect x="0" y="0" width="1920" height="68" fill="#060d17" fill-opacity="0.88"/>
+    <line x1="0" y1="68" x2="1920" y2="68" stroke="#1d3c5c" stroke-width="1.2"/>
+    <path d="M 34 14 L 174 14 L 180 20 L 180 48 L 174 54 L 34 54 L 28 48 L 28 20 Z" fill="#0e1e30" stroke="#3b6b94" stroke-width="1.2"/>
+    <text x="104" y="39" text-anchor="middle" fill="#dbeafe" font-size="14" font-weight="600" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">← 驻防基地</text>
+    <text x="206" y="35" fill="#e0f2fe" font-size="22" font-weight="800" letter-spacing="3" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">后勤指挥网络 · 全景科技星图</text>
+    <text x="206" y="55" fill="#6b8dad" font-size="11.5" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">FULLSCREEN TECH ATLAS // 方案 C · 全屏沉浸式总览</text>
+
+    <!-- 顶栏双里程碑 + 战略核心 -->
+    <g transform="translate(1060, 15)">
+      <path d="M 6 0 L 314 0 L 320 6 L 320 32 L 314 38 L 6 38 L 0 32 L 0 6 Z" fill="#16160d" stroke="#a16207" stroke-width="1.2"/>
+      <text x="16" y="24" fill="#fde047" font-size="12.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">★ 双脊箭纹（5项）· 已解锁 (16/36)</text>
+
+      <path d="M 342 0 L 528 0 L 534 6 L 534 32 L 528 38 L 342 38 L 336 32 L 336 6 Z" fill="#1b180e" stroke="#f59e0b" stroke-width="1.5"/>
+      <g transform="translate(348,9) scale(1)">
+    <polygon points="10,1 18.5,6 18.5,14 10,19 1.5,14 1.5,6" fill="#2c220c" stroke="#fbbf24" stroke-width="1.6"/>
+    <polygon points="10,4 15.5,7.2 15.5,12.8 10,16 4.5,12.8 4.5,7.2" fill="#f59e0b" fill-opacity="0.35" stroke="#fde68a" stroke-width="1"/>
+    <polygon points="10,6.5 13,10 10,13.5 7,10" fill="#fef08a"/>
+  </g>
+      <text x="374" y="24" fill="#fde68a" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">战略核心</text>
+      <text x="520" y="25" text-anchor="end" fill="#fde047" font-size="18" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">640</text>
+
+      <path d="M 556 0 L 826 0 L 832 6 L 832 32 L 826 38 L 556 38 L 550 32 L 550 6 Z" fill="#0c1b2a" stroke="#264b6e" stroke-width="1.2"/>
+      <text x="691" y="24" text-anchor="middle" fill="#9bc2df" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">仅新扩展对局生效 · RA2 模式不加载</text>
+    </g>
+  </g>
+
+  <!-- 能量主脉络连线 -->
+  <g id="star-edges">
+    <!-- 左上：建筑预约 1->2->3 -->
+    <path d="M 858 434 C 760 400, 740 220, 680 220 L 210 220" fill="none" stroke="#38bdf8" stroke-width="3" filter="url(#lineGlow)"/>
+    <!-- 左中：单位预约 1->2->3->4->5 -->
+    <path d="M 845 472 L 700 416 L 106 416" fill="none" stroke="#38bdf8" stroke-width="3" filter="url(#lineGlow)"/>
+    <!-- 左下 1：矿场矿车 1->2 -->
+    <path d="M 858 524 C 770 540, 760 630, 660 630 L 260 630" fill="none" stroke="#38bdf8" stroke-width="2.6"/>
+    <!-- 左下 2：空地并行 -->
+    <path d="M 888 566 C 820 710, 770 786, 660 786 L 470 786" fill="none" stroke="#38bdf8" stroke-width="2.4"/>
+
+    <!-- 右上 1：一键维修 -> 自动抢修 -->
+    <path d="M 1062 432 C 1150 400, 1170 220, 1240 220 L 1660 220" fill="none" stroke="#4ade80" stroke-width="3" filter="url(#lineGlow)"/>
+    <!-- 右上 2：生产配方 -> 开局自动出兵 -->
+    <path d="M 1075 472 C 1160 468, 1180 398, 1250 398 L 1660 398" fill="none" stroke="#4ade80" stroke-width="3" filter="url(#lineGlow)"/>
+    <!-- 右下 1：Auto W -->
+    <path d="M 1056 536 C 1150 560, 1170 612, 1240 612 L 1300 612" fill="none" stroke="#fbbf24" stroke-width="2.6" stroke-dasharray="7 5"/>
+    <!-- 右下 2：超级武器能量核心 -->
+    <path d="M 1028 572 C 1120 710, 1260 764, 1480 690" fill="none" stroke="#f87171" stroke-width="3" filter="url(#lineGlow)"/>
+  </g>
+
+  <!-- 中央指挥中枢 -->
+  <g id="central-core">
+    <circle cx="960" cy="478" r="118" fill="#071525" stroke="#38bdf8" stroke-width="2.8" filter="url(#softGlow)"/>
+    <circle cx="960" cy="478" r="102" fill="none" stroke="#38bdf8" stroke-opacity="0.4" stroke-width="1.2" stroke-dasharray="14 6"/>
+    <!-- 环形总进度弧 44% -->
+    <path d="M 960 370 A 108 108 0 0 1 1002 577" fill="none" stroke="#4ade80" stroke-width="6" stroke-linecap="round"/>
+    <text x="960" y="450" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">IRON TIDE CORE</text>
+    <text x="960" y="480" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">后勤指挥网络</text>
+    <text x="960" y="508" text-anchor="middle" fill="#4ade80" font-size="20" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">16 / 36</text>
+    <text x="960" y="530" text-anchor="middle" fill="#8bb0cf" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">7 / 8 科技组激活中</text>
+  </g>
+
+  <!-- 左侧：生产与产能扇区 -->
+  <g id="sector-production">
+    <text x="68" y="138" fill="#38bdf8" font-size="15" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">◀ 生产与产能扩编扇区</text>
+    <text x="68" y="158" fill="#5b84a8" font-size="11.5" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">SECTOR WEST // QUEUE CAPACITY &amp; REFINERY</text>
+
+    <!-- 建筑预约 I -> II -> III -->
+    
+    <g>
+      
+      <path d="M 528 188 L 706 188 L 714 196 L 714 242 L 706 250 L 528 250 L 520 242 L 520 196 Z" fill="#0d221c" stroke="#4ade80" stroke-width="1.5"/>
+      <g transform="translate(530,205) scale(0.7)">
+        <rect x="5" y="19" width="14" height="15" rx="1.5" fill="#38bdf8" fill-opacity="0.22" stroke="#38bdf8" stroke-width="2"/>
+        <path d="M5 19 L12 13 L19 19" fill="none" stroke="#38bdf8" stroke-width="2"/>
+        <rect x="21" y="11" width="14" height="23" rx="1.5" fill="#38bdf8" fill-opacity="0.14" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="3 2"/>
+        <path d="M25 22 H31 M28 19 V25" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round"/>
+        <path d="M9 26 H15 M9 30 H13" stroke="#bae6fd" stroke-width="1.6"/>
+      </g>
+      <text x="566" y="212" fill="#f1f5f9" font-size="14" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">建筑预约</text>
+      <text x="566" y="232" fill="#86efac" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">当前 18 项 · Lv.2/3</text>
+    </g>
+    
+    <g>
+      <path d="M 398 193 L 490 193 L 496 199 L 496 241 L 490 247 L 398 247 L 392 241 L 392 199 Z" fill="#0d261d" stroke="#4ade80" stroke-width="1.3"/>
+      <text x="444" y="215" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">Lv.1 · 9项</text>
+      <text x="444" y="234" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+    </g>
+    
+    <g>
+      <path d="M 272 193 L 364 193 L 370 199 L 370 241 L 364 247 L 272 247 L 266 241 L 266 199 Z" fill="#0d261d" stroke="#4ade80" stroke-width="1.3"/>
+      <text x="318" y="215" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">Lv.2 · 18项</text>
+      <text x="318" y="234" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+    </g>
+    
+    <g>
+      <path d="M 146 193 L 238 193 L 244 199 L 244 241 L 238 247 L 146 247 L 140 241 L 140 199 Z" fill="#231c0e" stroke="#fbbf24" stroke-width="1.8"/>
+      <text x="192" y="215" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">Lv.3 · 27项</text>
+      <text x="192" y="234" text-anchor="middle" fill="#fde047" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">160 核心</text>
+    </g>
+
+    <!-- 单位预约 I -> V -->
+    
+    <g>
+      
+      <path d="M 636 384 L 794 384 L 802 392 L 802 438 L 794 446 L 636 446 L 628 438 L 628 392 Z" fill="#0d221c" stroke="#4ade80" stroke-width="1.5"/>
+      <g transform="translate(638,401) scale(0.7)">
+        <rect x="4" y="21" width="22" height="10" rx="4" fill="#38bdf8" fill-opacity="0.25" stroke="#38bdf8" stroke-width="2"/>
+        <rect x="10" y="14" width="11" height="7" rx="1.5" fill="#38bdf8" fill-opacity="0.4" stroke="#38bdf8" stroke-width="1.8"/>
+        <line x1="21" y1="17" x2="34" y2="17" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="9" cy="26" r="2" fill="#e0f2fe"/><circle cx="15" cy="26" r="2" fill="#e0f2fe"/><circle cx="21" cy="26" r="2" fill="#e0f2fe"/>
+        <path d="M27 8 H35 M31 4 V12" stroke="#fde047" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+      <text x="674" y="408" fill="#f1f5f9" font-size="14" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">单位预约</text>
+      <text x="674" y="428" fill="#86efac" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">49 项 · Lv.3/5</text>
+    </g>
+    
+    <g>
+      <path d="M 510 389 L 602 389 L 608 395 L 608 437 L 602 443 L 510 443 L 504 437 L 504 395 Z" fill="#0d261d" stroke="#4ade80" stroke-width="1.3"/>
+      <text x="556" y="411" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">I · 27项</text>
+      <text x="556" y="430" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+    </g>
+    
+    <g>
+      <path d="M 394 389 L 486 389 L 492 395 L 492 437 L 486 443 L 394 443 L 388 437 L 388 395 Z" fill="#0d261d" stroke="#4ade80" stroke-width="1.3"/>
+      <text x="440" y="411" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">II · 36项</text>
+      <text x="440" y="430" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+    </g>
+    
+    <g>
+      <path d="M 278 389 L 370 389 L 376 395 L 376 437 L 370 443 L 278 443 L 272 437 L 272 395 Z" fill="#0d261d" stroke="#4ade80" stroke-width="1.3"/>
+      <text x="324" y="411" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">III · 49项</text>
+      <text x="324" y="430" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+    </g>
+    
+    <g>
+      <path d="M 162 389 L 254 389 L 260 395 L 260 437 L 254 443 L 162 443 L 156 437 L 156 395 Z" fill="#231c0e" stroke="#fbbf24" stroke-width="1.8"/>
+      <text x="208" y="411" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">IV · 64项</text>
+      <text x="208" y="430" text-anchor="middle" fill="#fde047" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">320 核心</text>
+    </g>
+    
+    <g>
+      <path d="M 46 389 L 138 389 L 144 395 L 144 437 L 138 443 L 46 443 L 40 437 L 40 395 Z" fill="#09121d" stroke="#2a3d52" stroke-width="1.3"/>
+      <text x="92" y="411" text-anchor="middle" fill="#64748b" font-size="13" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">V · 81项</text>
+      <text x="92" y="430" text-anchor="middle" fill="#475569" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">640 核心</text>
+    </g>
+
+    <!-- 矿场矿车制造 I -> II -->
+    
+    <g>
+      
+      <path d="M 528 598 L 722 598 L 730 606 L 730 652 L 722 660 L 528 660 L 520 652 L 520 606 Z" fill="#0d221c" stroke="#4ade80" stroke-width="1.5"/>
+      <g transform="translate(530,615) scale(0.7)">
+        <polygon points="7,12 24,12 29,22 7,22" fill="#38bdf8" fill-opacity="0.24" stroke="#38bdf8" stroke-width="2"/>
+        <polygon points="10,12 16,6 22,12" fill="#fbbf24" fill-opacity="0.7" stroke="#fde68a" stroke-width="1.4"/>
+        <rect x="25" y="16" width="10" height="11" rx="2" fill="#38bdf8" fill-opacity="0.3" stroke="#38bdf8" stroke-width="1.8"/>
+        <rect x="5" y="22" width="22" height="6" rx="2" fill="#38bdf8" fill-opacity="0.35" stroke="#38bdf8" stroke-width="1.8"/>
+        <circle cx="11" cy="31" r="3.2" fill="#0b1520" stroke="#7dd3fc" stroke-width="2"/>
+        <circle cx="21" cy="31" r="3.2" fill="#0b1520" stroke="#7dd3fc" stroke-width="2"/>
+        <circle cx="31" cy="31" r="3.2" fill="#0b1520" stroke="#7dd3fc" stroke-width="2"/>
+      </g>
+      <text x="566" y="622" fill="#f1f5f9" font-size="14" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">矿场矿车制造</text>
+      <text x="566" y="642" fill="#86efac" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">已满级 · 复数9辆</text>
+    </g>
+    
+    <g>
+      <path d="M 394 603 L 486 603 L 492 609 L 492 651 L 486 657 L 394 657 L 388 651 L 388 609 Z" fill="#0d261d" stroke="#4ade80" stroke-width="1.3"/>
+      <text x="440" y="625" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">Lv.1 造车</text>
+      <text x="440" y="644" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+    </g>
+    
+    <g>
+      <path d="M 266 603 L 358 603 L 364 609 L 364 651 L 358 657 L 266 657 L 260 651 L 260 609 Z" fill="#0d261d" stroke="#4ade80" stroke-width="1.3"/>
+      <text x="312" y="625" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">Lv.2 预约9</text>
+      <text x="312" y="644" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+    </g>
+
+    <!-- 空地并行生产 -->
+    
+    <g>
+      
+      <path d="M 454 754 L 722 754 L 730 762 L 730 810 L 722 818 L 454 818 L 446 810 L 446 762 Z" fill="#0d221c" stroke="#4ade80" stroke-width="1.5"/>
+      <g transform="translate(456,772) scale(0.7)">
+        <path d="M20 5 L23 14 L34 17 L23 19 L22 25 L18 25 L17 19 L6 17 L17 14 Z" fill="#38bdf8" fill-opacity="0.35" stroke="#bae6fd" stroke-width="1.6"/>
+        <line x1="6" y1="27" x2="34" y2="27" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 2"/>
+        <rect x="9" y="29" width="22" height="6" rx="3" fill="#38bdf8" fill-opacity="0.3" stroke="#38bdf8" stroke-width="1.8"/>
+        <line x1="20" y1="31" x2="33" y2="31" stroke="#fde047" stroke-width="2"/>
+      </g>
+      <text x="492" y="778" fill="#f1f5f9" font-size="14" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">空地并行生产</text>
+      <text x="492" y="798" fill="#86efac" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">✓ 已永久解锁 · 战车工厂空地双轨</text>
+    </g>
+  </g>
+
+  <!-- 右侧：防御自动化 + 战术超武扇区 -->
+  <g id="sector-defense-tactical">
+    <text x="1852" y="138" text-anchor="end" fill="#4ade80" font-size="15" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">后勤自动化与战术打击扇区 ▶</text>
+    <text x="1852" y="158" text-anchor="end" fill="#4d9470" font-size="11.5" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">SECTOR EAST // AUTOMATION &amp; SUPERWEAPON</text>
+
+    <!-- 一键维修 -> 自动抢修 -->
+    
+    <g>
+      
+      <path d="M 1212 188 L 1410 188 L 1418 196 L 1418 242 L 1410 250 L 1212 250 L 1204 242 L 1204 196 Z" fill="#0d221c" stroke="#4ade80" stroke-width="1.5"/>
+      <g transform="translate(1214,205) scale(0.7)">
+        <path d="M27 7 A8 8 0 0 0 16 17 L8 25 A3.2 3.2 0 1 0 12.5 29.5 L20.5 21.5 A8 8 0 0 0 30.5 10.5 L26 15 L22.5 11.5 Z" fill="#4ade80" fill-opacity="0.28" stroke="#4ade80" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M28 24 H36 M32 20 V28" stroke="#bbf7d0" stroke-width="2.4" stroke-linecap="round"/>
+      </g>
+      <text x="1250" y="212" fill="#f1f5f9" font-size="14" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">一键维修</text>
+      <text x="1250" y="232" fill="#86efac" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">当前 Lv.1/2</text>
+    </g>
+    
+    <g>
+      <path d="M 1452 193 L 1544 193 L 1550 199 L 1550 241 L 1544 247 L 1452 247 L 1446 241 L 1446 199 Z" fill="#0d261d" stroke="#4ade80" stroke-width="1.3"/>
+      <text x="1498" y="215" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">Lv.1 维修</text>
+      <text x="1498" y="234" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+    </g>
+    
+    <g>
+      <path d="M 1586 193 L 1678 193 L 1684 199 L 1684 241 L 1678 247 L 1586 247 L 1580 241 L 1580 199 Z" fill="#231c0e" stroke="#fbbf24" stroke-width="1.8"/>
+      <text x="1632" y="215" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">Lv.2 自动修</text>
+      <text x="1632" y="234" text-anchor="middle" fill="#fde047" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">80 核心</text>
+    </g>
+
+    <!-- 生产配方 -> 开局自动出兵 -->
+    
+    <g>
+      
+      <path d="M 1212 366 L 1410 366 L 1418 374 L 1418 420 L 1410 428 L 1212 428 L 1204 420 L 1204 374 Z" fill="#0d221c" stroke="#4ade80" stroke-width="1.5"/>
+      <g transform="translate(1214,383) scale(0.7)">
+        <rect x="6" y="5" width="22" height="30" rx="2.5" fill="#4ade80" fill-opacity="0.18" stroke="#4ade80" stroke-width="2"/>
+        <rect x="12" y="3" width="10" height="5" rx="1.5" fill="#0f202c" stroke="#4ade80" stroke-width="1.6"/>
+        <path d="M11 14 L13.5 16.5 L17.5 12" fill="none" stroke="#86efac" stroke-width="1.8" stroke-linecap="round"/>
+        <line x1="20" y1="14" x2="24" y2="14" stroke="#d1fae5" stroke-width="1.8"/>
+        <path d="M11 21 L13.5 23.5 L17.5 19" fill="none" stroke="#86efac" stroke-width="1.8" stroke-linecap="round"/>
+        <line x1="20" y1="21" x2="24" y2="21" stroke="#d1fae5" stroke-width="1.8"/>
+        <polygon points="27,23 36,28.5 27,34" fill="#fbbf24" stroke="#fef08a" stroke-width="1.2"/>
+      </g>
+      <text x="1250" y="390" fill="#f1f5f9" font-size="14" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">生产配方</text>
+      <text x="1250" y="410" fill="#86efac" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">已满级 · 立即生效</text>
+    </g>
+    
+    <g>
+      <path d="M 1452 371 L 1544 371 L 1550 377 L 1550 419 L 1544 425 L 1452 425 L 1446 419 L 1446 377 Z" fill="#0d261d" stroke="#4ade80" stroke-width="1.3"/>
+      <text x="1498" y="393" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">Lv.1 配方</text>
+      <text x="1498" y="412" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+    </g>
+    
+    <g>
+      <path d="M 1586 371 L 1678 371 L 1684 377 L 1684 419 L 1678 425 L 1586 425 L 1580 419 L 1580 377 Z" fill="#0d261d" stroke="#4ade80" stroke-width="1.3"/>
+      <text x="1632" y="393" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">Lv.2 出兵</text>
+      <text x="1632" y="412" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">✓ 已激活</text>
+    </g>
+    <line x1="1684" y1="398" x2="1706" y2="398" stroke="#38bdf8" stroke-width="2" stroke-dasharray="3 2"/>
+    <path d="M 1712 376 L 1846 376 L 1852 382 L 1852 414 L 1846 420 L 1712 420 L 1706 414 L 1706 382 Z" fill="url(#btnCyan)" stroke="#7dd3fc" stroke-width="1.3"/>
+    <text x="1779" y="403" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">预设出兵…</text>
+
+    <!-- Auto W（当前聚焦选中） -->
+    
+    <g>
+      <path d="M 1180 574 L 1454 574 L 1464 584 L 1464 640 L 1454 650 L 1180 650 L 1170 640 L 1170 584 Z" fill="none" stroke="#fde047" stroke-width="2" filter="url(#softGlow)"/>
+      <path d="M 1182 578 L 1452 578 L 1460 586 L 1460 638 L 1452 646 L 1182 646 L 1174 638 L 1174 586 Z" fill="#162d46" stroke="#fef08a" stroke-width="2.2"/>
+      <g transform="translate(1184,598) scale(0.7)">
+        <circle cx="20" cy="20" r="14" fill="#fbbf24" fill-opacity="0.15" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6 3"/>
+        <polygon points="20,4 23,10 17,10" fill="#fbbf24"/>
+        <text x="20" y="25.5" text-anchor="middle" fill="#fef08a" font-size="16" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">W</text>
+        <circle cx="31" cy="11" r="3.5" fill="#4ade80" stroke="#08121c" stroke-width="1.5"/>
+      </g>
+      <text x="1220" y="602" fill="#f1f5f9" font-size="14" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">自动战术施放 · Auto W</text>
+      <text x="1220" y="622" fill="#fde047" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">◆ 可研究 · 40 战略核心</text>
+    </g>
+
+    <!-- 超级武器 20 级独立环形反应堆 -->
+    <g id="superweapon-reactor">
+      <circle cx="1600" cy="676" r="128" fill="#140c11" fill-opacity="0.88" stroke="#7f1d1d" stroke-width="1.5"/>
+      <path d="M 1525.0 601.0 A 106 106 0 0 1 1540.0 588.6" fill="none" stroke="#ef4444" stroke-width="9" stroke-linecap="butt"/><path d="M 1544.6 585.6 A 106 106 0 0 1 1562.1 577.0" fill="none" stroke="#ef4444" stroke-width="9" stroke-linecap="butt"/><path d="M 1567.2 575.2 A 106 106 0 0 1 1586.2 570.9" fill="none" stroke="#ef4444" stroke-width="9" stroke-linecap="butt"/><path d="M 1591.7 570.3 A 106 106 0 0 1 1611.1 570.6" fill="none" stroke="#ef4444" stroke-width="9" stroke-linecap="butt"/><path d="M 1616.6 571.3 A 106 106 0 0 1 1635.4 576.1" fill="none" stroke="#ef4444" stroke-width="9" stroke-linecap="butt"/><path d="M 1640.6 578.1 A 106 106 0 0 1 1657.8 587.1" fill="none" stroke="#fde047" stroke-width="11" stroke-linecap="butt"/><path d="M 1662.3 590.2 A 106 106 0 0 1 1676.9 603.1" fill="none" stroke="#263649" stroke-width="9" stroke-linecap="butt"/><path d="M 1680.6 607.2 A 106 106 0 0 1 1691.8 623.0" fill="none" stroke="#263649" stroke-width="9" stroke-linecap="butt"/><path d="M 1694.4 627.9 A 106 106 0 0 1 1701.7 645.9" fill="none" stroke="#263649" stroke-width="9" stroke-linecap="butt"/><path d="M 1703.1 651.3 A 106 106 0 0 1 1705.9 670.5" fill="none" stroke="#263649" stroke-width="9" stroke-linecap="butt"/><path d="M 1706.0 676.0 A 106 106 0 0 1 1704.2 695.4" fill="none" stroke="#263649" stroke-width="9" stroke-linecap="butt"/><path d="M 1703.1 700.7 A 106 106 0 0 1 1696.8 719.2" fill="none" stroke="#263649" stroke-width="9" stroke-linecap="butt"/><path d="M 1694.4 724.1 A 106 106 0 0 1 1684.1 740.6" fill="none" stroke="#263649" stroke-width="9" stroke-linecap="butt"/><path d="M 1680.6 744.8 A 106 106 0 0 1 1666.7 758.4" fill="none" stroke="#263649" stroke-width="9" stroke-linecap="butt"/><path d="M 1662.3 761.8 A 106 106 0 0 1 1645.6 771.7" fill="none" stroke="#263649" stroke-width="9" stroke-linecap="butt"/><path d="M 1640.6 773.9 A 106 106 0 0 1 1622.0 779.7" fill="none" stroke="#263649" stroke-width="9" stroke-linecap="butt"/><path d="M 1616.6 780.7 A 106 106 0 0 1 1597.2 782.0" fill="none" stroke="#263649" stroke-width="9" stroke-linecap="butt"/><path d="M 1591.7 781.7 A 106 106 0 0 1 1572.5 778.4" fill="none" stroke="#263649" stroke-width="9" stroke-linecap="butt"/><path d="M 1567.2 776.8 A 106 106 0 0 1 1549.4 769.1" fill="none" stroke="#263649" stroke-width="9" stroke-linecap="butt"/><path d="M 1544.6 766.4 A 106 106 0 0 1 1529.0 754.7" fill="none" stroke="#263649" stroke-width="9" stroke-linecap="butt"/>
+      <circle cx="1600" cy="676" r="88" fill="#0d090d" stroke="#f87171" stroke-opacity="0.55" stroke-width="1.2"/>
+      <g transform="translate(1581,618) scale(0.95)">
+        <circle cx="20" cy="20" r="14.5" fill="#f87171" fill-opacity="0.16" stroke="#f87171" stroke-width="2"/>
+        <path d="M20 20 L12 8 A14 14 0 0 1 28 8 Z" fill="#f87171" fill-opacity="0.72"/>
+        <path d="M20 20 L33 21 A14 14 0 0 1 25 32 Z" fill="#f87171" fill-opacity="0.72"/>
+        <path d="M20 20 L15 32 A14 14 0 0 1 7 21 Z" fill="#f87171" fill-opacity="0.72"/>
+        <circle cx="20" cy="20" r="4" fill="#0b131d" stroke="#fef08a" stroke-width="1.8"/>
+        <circle cx="20" cy="20" r="1.8" fill="#fef08a"/>
+      </g>
+      <text x="1600" y="678" text-anchor="middle" fill="#fecaca" font-size="14.5" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">超武伤害强化</text>
+      <text x="1600" y="702" text-anchor="middle" fill="#f87171" font-size="22" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">200%</text>
+      <text x="1600" y="722" text-anchor="middle" fill="#fda4af" font-size="10.5" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">Lv.5/20 · 下级 240</text>
+      <text x="1600" y="824" text-anchor="middle" fill="#94a3b8" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">强化核弹爆炸/辐射与闪电风暴（最高 500%）</text>
+    </g>
+  </g>
+
+  <!-- 底部悬浮全息操作浮坞（聚焦选中节点：Auto W） -->
+  <g id="floating-command-dock" transform="translate(180, 922)">
+    <path d="M 14 0 L 1546 0 L 1560 14 L 1560 110 L 1546 124 L 14 124 L 0 110 L 0 14 Z" fill="#0a1624" fill-opacity="0.96" stroke="#fde047" stroke-width="2"/>
+    <rect x="24" y="0" width="220" height="3" fill="#fde047"/>
+
+    <!-- 左侧节点信息 -->
+    <path d="M 32 24 L 90 24 L 98 32 L 98 90 L 90 98 L 32 98 L 24 90 L 24 32 Z" fill="#1c180f" stroke="#fbbf24" stroke-width="1.6"/>
+    <g transform="translate(35,35) scale(1.3)">
+        <circle cx="20" cy="20" r="14" fill="#fbbf24" fill-opacity="0.15" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6 3"/>
+        <polygon points="20,4 23,10 17,10" fill="#fbbf24"/>
+        <text x="20" y="25.5" text-anchor="middle" fill="#fef08a" font-size="16" font-weight="900" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">W</text>
+        <circle cx="31" cy="11" r="3.5" fill="#4ade80" stroke="#08121c" stroke-width="1.5"/>
+      </g>
+
+    <text x="118" y="44" fill="#ffffff" font-size="22" font-weight="800" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">自动战术施放 · Auto W</text>
+    <rect x="356" y="25" width="104" height="24" rx="4" fill="#2b200d" stroke="#f59e0b" stroke-width="1"/>
+    <text x="408" y="41" text-anchor="middle" fill="#fde047" font-size="11.5" font-weight="700" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">战术机制 · 单级</text>
+    <text x="118" y="72" fill="#cbd5e1" font-size="13.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">解锁局内 Auto W 开关：技能栏可单独调整，右侧指令甲板可全开／全关，包含后续生产单位并记住选择。</text>
+    <text x="118" y="96" fill="#89a7c2" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">前置科技：无  ·  生效范围：新扩展对局  ·  浮标针对已发现潜艇，跃扑随明确攻击命令，金鳞战垒保持手动。</text>
+
+    <!-- 右侧操作按钮 -->
+    <line x1="1156" y1="20" x2="1156" y2="104" stroke="#223e5c" stroke-width="1.2"/>
+    <text x="1180" y="44" fill="#94a3b8" font-size="12" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">研究消耗</text>
+    <g transform="translate(1180,56) scale(1.1)">
+    <polygon points="10,1 18.5,6 18.5,14 10,19 1.5,14 1.5,6" fill="#2c220c" stroke="#fbbf24" stroke-width="1.6"/>
+    <polygon points="10,4 15.5,7.2 15.5,12.8 10,16 4.5,12.8 4.5,7.2" fill="#f59e0b" fill-opacity="0.35" stroke="#fde68a" stroke-width="1"/>
+    <polygon points="10,6.5 13,10 10,13.5 7,10" fill="#fef08a"/>
+  </g>
+    <text x="1210" y="74" fill="#fde047" font-size="22" font-weight="800" font-family="'Consolas','Bahnschrift','Segoe UI','Microsoft YaHei',monospace">40 <tspan fill="#cbd5e1" font-size="13" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">战略核心</tspan></text>
+    <text x="1180" y="98" fill="#4ade80" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">余额 640 · 资源充足</text>
+
+    <path d="M 1346 30 L 1528 30 L 1536 38 L 1536 86 L 1528 94 L 1346 94 L 1338 86 L 1338 38 Z" fill="url(#btnGold)" stroke="#fef08a" stroke-width="2" filter="url(#softGlow)"/>
+    <text x="1437" y="68" text-anchor="middle" fill="#fffbeb" font-size="18" font-weight="900" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif">立即研究解锁</text>
+  </g>
+</svg>

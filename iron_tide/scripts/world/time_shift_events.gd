@@ -454,6 +454,7 @@ static func raid(world,row:Dictionary) -> void:
 	if boat==null:return
 	boat.order_stop()
 	boat.special.time_shift_native_house="Arabs"
+	boat.refresh_house_color()
 	boat.special.shift_raid=shore
 	var plant=null
 	var distance:=INF
@@ -467,6 +468,7 @@ static func raid(world,row:Dictionary) -> void:
 			if unit==null:continue
 			unit.order_stop();unit.set_stowed(boat);boat.logistics.passengers.append(unit)
 			unit.special.time_shift_native_house="Arabs"
+			unit.refresh_house_color()
 			unit.special.shift_plant=plant
 	var goal:Vector2=world.path_service.nearest_reachable(shore,boat.position,false,12,true)
 	boat.special.shift_raid=goal

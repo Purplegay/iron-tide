@@ -390,6 +390,7 @@ func fire_at(point:Vector2,_target=null) -> bool:
 				if actor is Unit and actor.embarked_in != null: continue
 				if point.distance_squared_to(actor.position) > area.radius * area.radius: continue
 				actor.special.reed_watch = true
+				if actor is Unit: actor._special_keys_snap.clear()
 				marked = true
 			if not marked:
 				show_instruction("请把侦察圈移到敌军所在的位置。右键取消。")

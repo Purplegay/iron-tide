@@ -9,6 +9,16 @@ const SKILL := "allied_ra3_field"
 const WORLD_SCALE := 1.5 # Matches the model's 96-pixel frame / 64-unit camera.
 const FIELD_RADIUS := 175.0 * WORLD_SCALE
 const CloakVisual = preload("res://scripts/units/ra3_cloak_visual.gd")
+static var _source_ids: Dictionary = {}
+
+static func register_source(unit) -> void:
+	_source_ids[unit.get_instance_id()] = true
+
+static func unregister_source(unit) -> void:
+	_source_ids.erase(unit.get_instance_id())
+
+static func has_sources(tree: SceneTree) -> bool:
+	return not _source_ids.is_empty() and tree != null and tree.has_group(SOURCE_GROUP)
 
 static func handles(unit) -> bool:
 	return unit is Unit and unit.unit_id == ID
@@ -78,7 +88,7 @@ static func tick_heroic_heal(unit, delta: float) -> void:
 static func field_conceals(unit, observer: String) -> bool:
 	if not is_instance_valid(unit) or not unit is Unit or not unit.is_inside_tree(): return false
 	var tree: SceneTree = unit.get_tree()
-	if not tree.has_group(SOURCE_GROUP): return false
+	if not has_sources(tree): return false
 	if not AlliedAbilities.alive(unit) or unit.side == observer or unit.embarked_in != null \
 		or unit.is_air_target() or float(unit.special.get("reveal", 0.0)) > 0.0 or field_active(unit): return false
 	var world = unit._battle_world()
@@ -208,7 +218,7 @@ static func restore_native_rules(unit) -> void:
 	var health_multiplier: float = unit._base_max_hp/maxf(1.0,unit.base_hp)
 	for key in ["cost","build_time","production_seconds_native","hp","speed","sight","move","weapon","elite_weapon","veteran"]:
 		unit.data[key]=current[key].duplicate(true) if current[key] is Dictionary else current[key]
-	unit.base_speed=float(current.speed); unit._base_speed=unit.base_speed*speed_multiplier
+	unit.base_speed=BattleClock.authored_speed(unit.data,float(current.speed)); unit._base_speed=unit.base_speed*speed_multiplier
 	unit.base_hp=float(current.hp); unit._base_max_hp=unit.base_hp*health_multiplier
 	unit.weapon=unit.data.weapon; unit._vet_cfg=unit.data.veteran; unit._vet_elite_weapon=unit.data.elite_weapon
 	unit._mv_cache.clear()

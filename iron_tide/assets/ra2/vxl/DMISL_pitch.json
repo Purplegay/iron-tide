@@ -1,0 +1,33 @@
+{
+  "id": "DMISL_pitch",
+  "image": "DMISL",
+  "vxl": "DMISL.VXL",
+  "source": "ra2.mix > local.mix > 0xbcbe3552",
+  "source_sha256": "0cc017768c70fb08bbf29ee35396d770bbb270c9572f08411cb2aad6cb22569a",
+  "pitches": [
+    -60,
+    -45,
+    -30,
+    -15,
+    0,
+    7.5,
+    15,
+    18.9,
+    24,
+    30,
+    37.5,
+    45,
+    60,
+    75,
+    90
+  ],
+  "facings": 32,
+  "frameW": 75,
+  "frameH": 75,
+  "facing_offset": 16,
+  "poses": 15,
+  "fps": 0,
+  "surface_render": "surface-vpl-2x",
+  "detail_scale": 2,
+  "palette_lit": true
+}

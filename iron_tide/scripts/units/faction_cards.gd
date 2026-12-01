@@ -107,6 +107,7 @@ static func tick(unit,dt:float) -> void:
 			s.erase("decoy_bonus")
 		s.echo_cloaked=true
 		s.echo_bonus_left=float(GameData.get_skill("ap_decoy").echo_seconds)
+		if unit is Unit: unit._special_keys_snap.clear()
 		unit.queue_redraw()
 	if unit.passive.get("id")=="ps_limiter":
 		var last:Vector2=s.get("limiter_position",unit.position)
@@ -193,6 +194,7 @@ static func record_contact(owner,target) -> void:
 		owner.special.contact_cd=contact_cooldown(rank)
 	owner.special.contact_target=target
 	var reporters:Array=target.special.get_or_add("contact_reporters",[])
+	if target is Unit: target._special_keys_snap.clear()
 	if not reporters.has(owner):
 		reporters.append(owner)
 		target.queue_redraw()

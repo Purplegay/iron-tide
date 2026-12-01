@@ -1,7 +1,7 @@
 extends CanvasLayer
 
 const Catalog = preload("res://scripts/ui/campaign_cg_catalog.gd")
-const OPENING_CLIPS := ["A01_F00E","A01_P01E","A02_F00E","A02_P01E","A02_P02E","A07_F00E","A07_P01E","S01_F00E","S07_F00E","S07_P01E"]
+const OPENING_CLIPS := ["A01_F00E","A01_P01E","A02_F00E","A02_P01E","A02_P02E","A07_F00E","A07_P01E","S01_F00E","S02_F00E","S07_F00E","S07_P01E"]
 
 var player := VideoStreamPlayer.new()
 var mission_audio: AudioStreamPlayer
@@ -61,8 +61,9 @@ func start() -> void:
 	var opening := not replay and clip_id in OPENING_CLIPS
 	layer = 50
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if clip_id.begins_with("A02_"):
+	if not replay:
 		add_to_group(HOLLYWOOD_CG_AUDIO_GROUP)
+		Ra2Sfx.sync_eva_hold()
 	if full:
 		var background := ColorRect.new()
 		background.color = Color.BLACK
@@ -126,7 +127,7 @@ func start() -> void:
 		player.volume = 0.0
 		player.speed_scale = 1.0 / Engine.time_scale
 		mission_audio.play()
-	if opening or presentation_tick.is_valid() or clip_id.begins_with("A02_"): player.speed_scale = 1.0 / Engine.time_scale
+	if not replay or presentation_tick.is_valid(): player.speed_scale = 1.0 / Engine.time_scale
 	player.play()
 	if replay:
 		_add_replay_timeline()
@@ -250,7 +251,7 @@ func _process(_delta: float) -> void:
 	if opening_radio_deadline_ms > 0 and Time.get_ticks_msec() >= opening_radio_deadline_ms:
 		finish()
 		return
-	if mission_audio != null or presentation_tick.is_valid() or (not replay and clip_id in OPENING_CLIPS) or clip_id.begins_with("A02_"): player.speed_scale = 1.0 / Engine.time_scale
+	if not replay or mission_audio != null or presentation_tick.is_valid(): player.speed_scale = 1.0 / Engine.time_scale
 	if (clip_id.begins_with("S01_") or clip_id in ["A01_P01E","A07_P01E"]) and is_instance_valid(radar) and not is_instance_valid(radio_dock):
 		radio_dock=get_parent().hud._radio_dock
 		if is_instance_valid(radio_dock):previous_radio_visibility=radio_dock.visible;radio_dock.hide()
@@ -300,8 +301,8 @@ func _update_subtitle(seconds := -1.0) -> void:
 
 func _align_radar() -> void:
 	var rect := radar.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, radar.size)
-	if (clip_id in OPENING_CLIPS or clip_id=="A02_P03E") and (not radar.is_visible_in_tree() or rect.size.x < 48.0 or rect.size.y < 48.0):
-		# A collapsed radar must not hide a briefing that has locked the field.
+	if not replay and not clip_id.contains("_F") and (not radar.is_visible_in_tree() or rect.size.x < 48.0 or rect.size.y < 48.0):
+		# A collapsed radar must not hide a campaign transmission clip.
 		var bounds := get_viewport().get_visible_rect()
 		var extent := Vector2(210,165).min(bounds.size * 0.35)
 		rect = Rect2(bounds.end - extent - Vector2(20,82),extent)
@@ -318,8 +319,11 @@ func finish() -> void:
 	if paused_world:
 		get_tree().paused = false
 		paused_world = false
+	Ra2Sfx.sync_eva_hold()
 	if completed.is_valid(): completed.call()
 
 func _exit_tree() -> void:
+	if is_in_group(HOLLYWOOD_CG_AUDIO_GROUP): remove_from_group(HOLLYWOOD_CG_AUDIO_GROUP)
 	if is_instance_valid(radio_dock):radio_dock.visible=previous_radio_visibility
 	if paused_world: get_tree().paused = false
+	Ra2Sfx.sync_eva_hold()

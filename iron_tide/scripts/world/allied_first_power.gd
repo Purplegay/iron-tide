@@ -201,6 +201,8 @@ func execute(world,s: Dictionary,machine,cmd: Dictionary) -> bool:
 			var radar = mission.site(world,"GASPYSAT")
 			if radar!=null:
 				if radar.side!="ally": mission.Orders.change_side(radar,"ally")
+				radar.special.allied_first_room = "Americans"
+				radar.refresh_house_color()
 				radar.special.allied_first_radar_online = true
 		16:
 			if world.fog!=null:

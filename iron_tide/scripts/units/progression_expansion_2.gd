@@ -75,19 +75,20 @@ static func tick(unit,dt:float, live_checked := false) -> void:
 		unit.special.erase(KEY)
 		if was_boosted or s.has("pounce_left") or s.has("relocate_left") or s.has("advance_left") or s.has("ballast_left") or s.has("shore_speed") or s.has("escort_buffs"):unit._recompute_bonuses()
 		return
+	var uid: String = unit.unit_id
 	Ground.tick(unit,dt)
-	Soviet.tick(unit,dt)
-	Drone.tick(unit,dt)
+	if uid == "SHK" or uid == "HTK": Soviet.tick(unit,dt)
+	if uid == "DRON" or s.has("hunt_tears"): Drone.tick(unit,dt)
 	Infantry.tick(unit,dt)
 	Armor.tick(unit,dt)
 	Naval.tick(unit,dt)
-	NavalFire.tick(unit,dt)
-	Submarine.tick(unit,dt)
-	Calibration.tick(unit,dt)
-	Convoy.tick(unit,dt)
+	if uid == "AEGIS" or s.has("cross_cd"): NavalFire.tick(unit,dt)
+	if s.has("pressure_cd") or s.has("pressure_shield"): Submarine.tick(unit,dt)
+	if s.has("calibration_cd"): Calibration.tick(unit,dt)
+	if uid == "MTNK" or uid == "HTNK" or uid == "FV" or uid == "HTK": Convoy.tick(unit,dt)
 	Infiltration.tick(unit,dt)
-	Air.tick(unit,dt)
-	Tractor.tick(unit,dt)
+	if Air.AIR_UNITS.has(uid): Air.tick(unit,dt)
+	if s.has(Tractor.ARM): Tractor.tick(unit,dt)
 	_tick_core_timers(s,dt)
 	if was_boosted and not s.has("breather_left"):unit._recompute_bonuses()
 	if unit._moving() or unit.embarked_in!=null:s.erase("observer_left")
@@ -252,52 +253,71 @@ static func sight(unit) -> float:
 const CORE_ENTRY_SPECS := [["observer_left","观察哨线"],["breather_left","战线换气 · 停火加速"],["module_cd","模块封装冷却"],["rotation_cd","阵地轮值冷却"]]
 
 static func entries(unit) -> Array:
-	if not unit.special.has(KEY):return []
-	var s:Dictionary=unit.special[KEY]
+	var sp: Dictionary = unit.special
+	if sp.is_empty() or not sp.has(KEY): return []
+	var s: Dictionary = sp[KEY]
 	var uid: String = unit.unit_id
-	var out:Array=[]
-	if s.has(Tractor.ARM): out.append_array(Tractor.entries(unit))
-	out.append_array(Ground.entries(unit))
-	if uid == "SHK" or uid == "HTK": out.append_array(Soviet.entries(unit))
-	out.append_array(Drone.entries(unit))
-	out.append_array(Infantry.entries(unit))
-	out.append_array(Armor.entries(unit))
-	out.append_array(Naval.entries(unit))
-	out.append_array(NavalFire.entries(unit))
-	out.append_array(Submarine.entries(unit))
-	if s.has("calibration_cd"): out.append_array(Calibration.entries(unit))
-	out.append_array(Convoy.entries(unit))
-	out.append_array(Infiltration.entries(unit))
+	var s_has_extra := not (s.size() == 1 and s.has("side"))
+	var out: Array = []
+	if s_has_extra:
+		if s.has(Tractor.ARM): out.append_array(Tractor.entries(unit))
+		if s.has("ranging_left") or s.has("mirage_guard") or s.has("mirage_gap_cd") or s.has("prism_guard_cd") or s.has("prism_cross") or s.has("prism_shield"):
+			out.append_array(Ground.entries(unit))
+		if uid == "SHK" or uid == "HTK": out.append_array(Soviet.entries(unit))
+		if uid == "DRON" or s.has("hunt_tears") or s.has("pounce_left") or s.has("pounce_guard") or s.has("pounce_burrow") or s.has("hunt_cd"):
+			out.append_array(Drone.entries(unit))
+		if s.has("relocate_left") or s.has("relocate_cd") or s.has("advance_cd") or s.has("shard_cd") or s.has("transfer_damage") or s.has("advance_left") or s.has("advance_moving") or s.has("following_mark"):
+			out.append_array(Infantry.entries(unit))
+		if s.has("archive_left") or s.has("bulkhead_cd") or s.has("bulkhead_shield") or s.has("armor_credit") or s.has("armor_ready") or s.has("armor_still"):
+			out.append_array(Armor.entries(unit))
+		if s.has("water_guards") or s.has(Naval.Relay.SHIELD) or s.has("ballast_left"):
+			out.append_array(Naval.entries(unit))
+		if s.has("cross_cd") or (uid == "AEGIS" and s.has("gauge_target")):
+			out.append_array(NavalFire.entries(unit))
+		if uid == "SUB" or s.has("pressure_shield") or s.has("pressure_cd"):
+			out.append_array(Submarine.entries(unit))
+		if s.has("calibration_cd"): out.append_array(Calibration.entries(unit))
+		if s.has("convoy_left") or s.has("convoy_age") or s.has("convoy_cd"):
+			out.append_array(Convoy.entries(unit))
+		if s.has("shore_speed") or s.has("shore_cloak") or s.has("escort_cd") or s.has("shore_ready") or s.has("shore_age") or s.has("escort_buffs"):
+			out.append_array(Infiltration.entries(unit))
+	else:
+		if uid == "SHK" or uid == "HTK": out.append_array(Soviet.entries(unit))
+		if uid == "DRON": out.append_array(Drone.entries(unit))
+		if uid == "SUB": out.append_array(Submarine.entries(unit))
 	if uid == "ORCA" or uid == "BEAG": out.append_array(Aircraft.entries(unit))
-	out.append_array(Dread.entries(unit))
+	if uid == "DRED" or uid == "DMISL": out.append_array(Dread.entries(unit))
 	if Air.AIR_UNITS.has(uid): out.append_array(Air.entries(unit))
-	const V=preload("res://scripts/units/expansion_visual.gd")
-	for spec in CORE_ENTRY_SPECS:
-		if float(s.get(spec[0],0))>0:out.append(V.row(spec[1],s[spec[0]],false,spec[0]))
-	if int(s.get("rotation_charges",0))>0:
-		var item:=V.row("阵地轮值",0,false,"reload");item.stacks=s.rotation_charges;item.limit=P.count("mechanic/core_v2","rotation_count");out.append(item)
-	if s.has("module_shield"):
-		var item:=V.row("模块封装护盾",s.module_shield.left,false,"guard");item.text="剩余护盾 %.0f"%s.module_shield.hp;out.append(item)
-	if unit.unit_id=="FV" and R.talent_rank(unit,"steady_seat")>=0 and AlliedAbilities.alive(s.get("crew")):
-		out.append(V.row("稳座支架 · 维修模式不加速" if AlliedAbilities.is_repair_ifv(unit) else ("稳座支架 · 装填加速" if s.crew_age>=P.number("mechanic/core_v2","crew_prepare") else "稳座支架 · 乘坐计时"),maxf(0,P.number("mechanic/core_v2","crew_prepare")-float(s.crew_age)),false,"reload"))
+	if s_has_extra:
+		const V=preload("res://scripts/units/expansion_visual.gd")
+		for spec in CORE_ENTRY_SPECS:
+			if float(s.get(spec[0],0))>0:out.append(V.row(spec[1],s[spec[0]],false,spec[0]))
+		if int(s.get("rotation_charges",0))>0:
+			var item:=V.row("阵地轮值",0,false,"reload");item.stacks=s.rotation_charges;item.limit=P.count("mechanic/core_v2","rotation_count");out.append(item)
+		if s.has("module_shield"):
+			var item:=V.row("模块封装护盾",s.module_shield.left,false,"guard");item.text="剩余护盾 %.0f"%s.module_shield.hp;out.append(item)
+		if uid=="FV" and R.talent_rank(unit,"steady_seat")>=0 and AlliedAbilities.alive(s.get("crew")):
+			out.append(V.row("稳座支架 · 维修模式不加速" if AlliedAbilities.is_repair_ifv(unit) else ("稳座支架 · 装填加速" if s.crew_age>=P.number("mechanic/core_v2","crew_prepare") else "稳座支架 · 乘坐计时"),maxf(0,P.number("mechanic/core_v2","crew_prepare")-float(s.crew_age)),false,"reload"))
 	return out
 
 static func draw(unit) -> void:
-	Ground.draw(unit)
-	Soviet.draw(unit)
-	Drone.draw(unit)
-	Infantry.draw(unit)
-	Armor.draw(unit)
-	Naval.draw(unit)
-	NavalFire.draw(unit)
-	Convoy.draw(unit)
-	Infiltration.draw(unit)
-	Air.draw(unit)
-	Dread.draw(unit)
-	var s:Dictionary=unit.special.get(KEY,EMPTY)
-	if int(s.get("rotation_charges",0))>0:
-		for i in P.count("mechanic/core_v2","rotation_count"):
-			unit.draw_circle(Vector2(-7+i*7,-unit.radius-8-unit._visual_lift()),2.0,Color.GOLD if i<int(s.rotation_charges) else Color.DIM_GRAY)
+	var s: Dictionary = unit.special.get(KEY, EMPTY)
+	var uid: String = unit.unit_id
+	if not s.is_empty():
+		if s.has("mirage_guard") or s.has("prism_cross"): Ground.draw(unit)
+		if (uid == "SHK" or uid == "HTK") and (s.has("flak_arm") or s.has("polar_link")): Soviet.draw(unit)
+		if uid == "DRON" and float(s.get("pounce_guard", 0)) > 0: Drone.draw(unit)
+		if s.has("advance_left") or s.has("following_mark"): Infantry.draw(unit)
+		if int(s.get("armor_credit", 0)) > 0 or s.get("armor_ready", false): Armor.draw(unit)
+		if s.has("water_guards") or s.has("ballast_left"): Naval.draw(unit)
+		if int(s.get("gauge_charges", 0)) > 0: NavalFire.draw(unit)
+		if s.has("convoy_left"): Convoy.draw(unit)
+		if s.has("shore_speed") or s.has("escort_buffs"): Infiltration.draw(unit)
+		if uid == "DMISL" and s.has("escort_shield"): Dread.draw(unit)
+		if int(s.get("rotation_charges",0))>0:
+			for i in P.count("mechanic/core_v2","rotation_count"):
+				unit.draw_circle(Vector2(-7+i*7,-unit.radius-8-unit._visual_lift()),2.0,Color.GOLD if i<int(s.rotation_charges) else Color.DIM_GRAY)
+	if Air.AIR_UNITS.has(uid): Air.draw(unit)
 
 const CORE_TIMERS := ["observer_left", "breather_left", "module_cd", "rotation_cd"]
 

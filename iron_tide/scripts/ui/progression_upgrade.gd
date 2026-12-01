@@ -84,6 +84,9 @@ static func pool_upgrade_names() -> PackedStringArray:
 			names.append(str(GameData.get_skill(id).get("name", id)))
 	return names
 
+static func daily_free_draw() -> bool:
+	return MetaProgress.skill_draw_enabled() and Academy.daily_draw_available(MetaProgress,Academy.day())
+
 static func any_card() -> bool:
 	if not pool_upgrade_names().is_empty():return true
 	for entry:Dictionary in MetaProgress.skill_draw_candidates():

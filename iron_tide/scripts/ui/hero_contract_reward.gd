@@ -44,6 +44,7 @@ func refresh(id:String,hero:String) -> void:
 	if owned and rank<3:
 		var cost:int=MetaProgress.Academy.card_upgrade_cost(id,rank)
 		var upgrade:=UiKit.make_button("升级 · %d 战略核心"%cost)
+		upgrade.icon=preload("res://scripts/ui/resource_cost_icon.gd").texture("cores")
 		upgrade.name="Upgrade_"+id
 		upgrade.disabled=MetaProgress.balance("cores")<cost
 		upgrade.pressed.connect(_upgrade)

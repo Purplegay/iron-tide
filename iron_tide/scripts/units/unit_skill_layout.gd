@@ -1,7 +1,7 @@
 class_name UnitSkillLayout
 extends RefCounted
 ## Display slots are stable; saved Ability arrays retain their objects and cooldowns.
-const PRIMARY := {"R3MIRAGE": "allied_ra3_field", "GGI": "ggi_guard", "ENGINEER": "allied_engineer", "SENGINEER": "allied_engineer", "SPY": "allied_infiltrate",
+const PRIMARY := {"R3MIRAGE": "allied_ra3_field", "GGI": "ggi_guard", "ENGINEER": "allied_engineer", "SENGINEER": "allied_engineer", "YENGINEER": "allied_engineer", "SPY": "allied_infiltrate",
 	"GHOST": "", "TANY": "", "CCOMAND": "", "PTROOP": "", "CLEG": "allied_chrono", "DRON":"drone_auto_hunt"}
 const SPECIAL := {"E1": "allied_deploy", "GGI": "ggi_deploy", "SPY": "allied_disguise",
 	"CCOMAND": "allied_chrono", "PTROOP": "allied_release", "MGTK": "allied_mirage", "FV": "allied_unload"}

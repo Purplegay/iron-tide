@@ -11,7 +11,7 @@ const FAST_BUILD_SECONDS := 0.05
 var no_build_time: bool = false
 var reveal_map: bool = false        # 局内全图透视（临时取消战争迷雾，关闭后恢复原探索状态）
 var unlock_production_tech: bool = true # 当前调试阶段：解锁矿场制造科技，不跳过正常生产前置/费用。
-var unlock_warzone_slg: bool = false  # 单机 SLG「战区指挥」默认锁定，仅允许通过后台 GM 开启。
+var unlock_warzone_slg: bool = true   # 单机 SLG「战区指挥」已永久解锁开放。
 var fast_forward: float = 1.0       # 相对正常逻辑帧的对局倍速；通过 BattleClock 应用
 var auto_win: bool = false
 
@@ -202,6 +202,11 @@ func cmd_max_expedition_research() -> String:
 	Events.meta_changed.emit()
 	return "已拉满全部 %d 条远征永久研究（补升 %d 级）" % [Research.NODES.size(), upgraded]
 
+func cmd_unlock_yuri_refit() -> String:
+	if MetaProgress.is_yuri_refit_unlocked():
+		return "单位养成尤里阵营已处于解锁状态"
+	return "已解锁驻防基地「单位养成 · 尤里阵营」" if MetaProgress.unlock_yuri_refit("gm") else "解锁未保存，请检查存档。"
+
 func cmd_unlock_all_cg() -> String:
 	const Catalog = preload("res://scripts/ui/campaign_cg_catalog.gd")
 	var previous: Dictionary = MetaProgress.campaign_cg.duplicate(true)
@@ -297,11 +302,11 @@ func cmd_expedition_add_supplies(amount: int) -> String:
 	return "当前远征补给 +%d，现有 %d" % [amount, int(Expedition.state.supplies)]
 
 func is_warzone_slg_unlocked() -> bool:
-	return unlock_warzone_slg == true
+	return true
 
-func cmd_set_warzone_slg_unlocked(unlocked: bool) -> String:
-	set_flag("unlock_warzone_slg", unlocked)
-	return "已开启「战区指挥」SLG 模式" if unlocked else "已锁定「战区指挥」SLG 模式"
+func cmd_set_warzone_slg_unlocked(_unlocked: bool) -> String:
+	set_flag("unlock_warzone_slg", true)
+	return "「战区指挥」SLG 模式已永久解锁开放"
 
 func cmd_warzone_add_resources(funds_delta: int, supply_delta: int) -> String:
 	if not Warzone.has_active_save():

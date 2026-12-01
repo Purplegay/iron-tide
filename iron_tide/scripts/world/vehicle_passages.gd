@@ -1,6 +1,7 @@
 extends RefCounted
 ## Geometric routes through gaps that disappear when foundations are rasterized.
 ## Store geometry at the same time the shared service stamps its navigation grid.
+const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 var geometry_revision := 0
 var shapes: Array[Dictionary] = []
 var gates: Array[Dictionary] = []
@@ -10,6 +11,8 @@ var _gates_sorted := true
 var shape_bins: Dictionary = {}
 const BIN := 240.0
 var terrain := PackedFloat32Array()
+var _visit_marks := PackedInt32Array()
+var _visit_gen := 0
 
 func reset(ground: PackedFloat32Array) -> void:
 	geometry_revision += 1
@@ -20,30 +23,43 @@ func reset(ground: PackedFloat32Array) -> void:
 	_vertical_gates.clear()
 	_gates_sorted = true
 	shape_bins.clear()
+	_visit_marks.clear()
+	_visit_gen = 0
 
 func add_shape(pos: Vector2, poly: PackedVector2Array, radius: float, grid_size: float) -> void:
 	var bounds := Placement.aabb(poly,pos) if not poly.is_empty() else Rect2(pos-Vector2.ONE*radius,Vector2.ONE*radius*2)
 	# Only neighbouring footprints can form a gate. Long rows of walls should
 	# not make each terrain rebuild compare every pair on the map.
-	var reach := bounds.grow(2.5*grid_size)
-	var first := Vector2i((reach.position / BIN).floor())
-	var last := Vector2i((reach.end / BIN).floor())
+	var pad := 2.5 * grid_size
+	var reach := bounds.grow(pad)
+	var fx := floori(reach.position.x / BIN)
+	var fy := floori(reach.position.y / BIN)
+	var lx := floori(reach.end.x / BIN)
+	var ly := floori(reach.end.y / BIN)
 	var neighbors := {}
-	for y in range(first.y,last.y+1):
-		for x in range(first.x,last.x+1):
-			for index in shape_bins.get(Vector2i(x,y),[]): neighbors[index] = true
+	for y in range(fy, ly + 1):
+		for x in range(fx, lx + 1):
+			var bin = shape_bins.get(Vector2i(x, y))
+			if bin == null: continue
+			for index in bin: neighbors[index] = true
 	for index in neighbors:
 		var box: Rect2 = shapes[index].bounds
-		if not box.grow(2.5*grid_size).intersects(bounds): continue
+		if not box.grow(pad).intersects(bounds): continue
 		record_gap(bounds,box,false)
 		record_gap(bounds,box,true)
-	first = Vector2i((bounds.position/BIN).floor())
-	last = Vector2i((bounds.end/BIN).floor())
-	for y in range(first.y,last.y+1):
-		for x in range(first.x,last.x+1):
-			var key := Vector2i(x,y)
-			if not shape_bins.has(key): shape_bins[key] = []
-			shape_bins[key].append(shapes.size())
+	fx = floori(bounds.position.x / BIN)
+	fy = floori(bounds.position.y / BIN)
+	lx = floori(bounds.end.x / BIN)
+	ly = floori(bounds.end.y / BIN)
+	var new_idx := shapes.size()
+	for y in range(fy, ly + 1):
+		for x in range(fx, lx + 1):
+			var key := Vector2i(x, y)
+			var bin = shape_bins.get(key)
+			if bin == null:
+				shape_bins[key] = [new_idx]
+			else:
+				bin.append(new_idx)
 	geometry_revision += 1
 	shapes.append({"bounds":bounds,"position":pos,"poly":poly,"radius":radius})
 
@@ -62,40 +78,75 @@ func record_gap(a: Rect2, b: Rect2, vertical: bool) -> void:
 	gates.append({"a":mid+axis*minf(a.position.dot(axis),b.position.dot(axis)),
 		"b":mid+axis*maxf(a.end.dot(axis),b.end.dot(axis)), "axis":axis, "width":high-low})
 
+func _shape_blocks_segment(item: Dictionary, a: Vector2, b: Vector2, radius: float, r_sq: float, sw_min_x: float, sw_min_y: float, sw_max_x: float, sw_max_y: float) -> bool:
+	var ib: Rect2 = item.bounds
+	var ib_pos := ib.position
+	var ib_end := ib.end
+	if ib_end.x < sw_min_x or ib_pos.x > sw_max_x or ib_end.y < sw_min_y or ib_pos.y > sw_max_y:
+		return false
+	var off: Vector2 = item.position
+	var poly: PackedVector2Array = item.poly
+	if poly.is_empty():
+		var closest := Geometry2D.get_closest_point_to_segment(off, a, b)
+		var rr: float = radius + float(item.radius)
+		return off.distance_squared_to(closest) <= rr * rr
+	if Placement.point_in_poly(poly, a - off) or Placement.point_in_poly(poly, b - off):
+		return true
+	var n := poly.size()
+	var prev := off + poly[n - 1]
+	for i in n:
+		var curr := off + poly[i]
+		if maxf(prev.x, curr.x) >= sw_min_x and minf(prev.x, curr.x) <= sw_max_x and maxf(prev.y, curr.y) >= sw_min_y and minf(prev.y, curr.y) <= sw_max_y:
+			var pair := Geometry2D.get_closest_points_between_segments(a, b, prev, curr)
+			if pair[0].distance_squared_to(pair[1]) <= r_sq: return true
+		prev = curr
+	return false
+
 func clear(service, a: Vector2, b: Vector2, radius: float, stationary: Array) -> bool:
-	var bounds := Rect2(Vector2.ZERO,Vector2.ONE*service.map_size).grow(-radius)
-	if not bounds.has_point(a) or not bounds.has_point(b): return false
-	if not service.line_walkable(a,b,terrain) or not service._segment_clear_of_units(a,b,stationary): return false
-	var sweep := Rect2(a,b-a).abs().grow(radius)
-	# Short traffic probes usually touch only a handful of the map's foundations.
-	var first:=Vector2i((sweep.position/BIN).floor())
-	var last:=Vector2i((sweep.end/BIN).floor())
-	var candidates:Array=shapes
-	if (last.x-first.x+1)*(last.y-first.y+1)*4 < shapes.size():
-		candidates=[]
-		var visited:Dictionary={}
-		for y in range(first.y,last.y+1):
-			for x in range(first.x,last.x+1):
-				for idx:int in shape_bins.get(Vector2i(x,y),[]):
-					if not visited.has(idx):
-						visited[idx]=true
-						candidates.append(shapes[idx])
-	for item in candidates:
-		if not sweep.intersects(item.bounds,true): continue
-		var off: Vector2 = item.position
-		var poly: PackedVector2Array = item.poly
-		if poly.is_empty():
-			var closest := Geometry2D.get_closest_point_to_segment(off,a,b)
-			if off.distance_squared_to(closest) <= (radius+item.radius)**2: return false
-		else:
-			if Placement.point_in_poly(poly,a-off) or Placement.point_in_poly(poly,b-off): return false
-			for i in poly.size():
-				var pair := Geometry2D.get_closest_points_between_segments(a,b,off+poly[i],off+poly[(i+1)%poly.size()])
-				if pair[0].distance_squared_to(pair[1]) <= radius*radius: return false
+	var limit: float = service.map_size - radius
+	if a.x < radius or a.y < radius or a.x >= limit or a.y >= limit or b.x < radius or b.y < radius or b.x >= limit or b.y >= limit:
+		return false
+	if not service.line_walkable(a, b, terrain) or not service._segment_clear_of_units(a, b, stationary):
+		return false
+	var sw_min_x := minf(a.x, b.x) - radius
+	var sw_min_y := minf(a.y, b.y) - radius
+	var sw_max_x := maxf(a.x, b.x) + radius
+	var sw_max_y := maxf(a.y, b.y) + radius
+	var r_sq := radius * radius
+	var fx := floori(sw_min_x / BIN)
+	var fy := floori(sw_min_y / BIN)
+	var lx := floori(sw_max_x / BIN)
+	var ly := floori(sw_max_y / BIN)
+	if fx == lx and fy == ly:
+		var single_bin = shape_bins.get(Vector2i(fx, fy))
+		if single_bin == null: return true
+		for idx: int in single_bin:
+			if _shape_blocks_segment(shapes[idx], a, b, radius, r_sq, sw_min_x, sw_min_y, sw_max_x, sw_max_y):
+				return false
+		return true
+	var n_shapes := shapes.size()
+	if (lx - fx + 1) * (ly - fy + 1) * 4 < n_shapes:
+		if _visit_marks.size() < n_shapes:
+			_visit_marks.resize(n_shapes)
+		_visit_gen += 1
+		var gen := _visit_gen
+		for y in range(fy, ly + 1):
+			for x in range(fx, lx + 1):
+				var bin = shape_bins.get(Vector2i(x, y))
+				if bin == null: continue
+				for idx: int in bin:
+					if _visit_marks[idx] == gen: continue
+					_visit_marks[idx] = gen
+					if _shape_blocks_segment(shapes[idx], a, b, radius, r_sq, sw_min_x, sw_min_y, sw_max_x, sw_max_y):
+						return false
+		return true
+	for item in shapes:
+		if _shape_blocks_segment(item, a, b, radius, r_sq, sw_min_x, sw_min_y, sw_max_x, sw_max_y):
+			return false
 	return true
 
 func route(service, start: Vector2, goal: Vector2, radius: float, stationary: Array) -> PackedVector2Array:
-	var _call_log_scope = preload("res://scripts/world/battle_call_counters.gd").enter(25)
+	var _call_log_scope = _COUNTERS.enter(25) if _COUNTERS.owner != 0 else null
 	var best := PackedVector2Array()
 	if shapes.is_empty() or start.is_equal_approx(goal): return best
 	var map := Rect2(Vector2.ZERO,Vector2.ONE*service.map_size)
@@ -153,14 +204,29 @@ func _collect_gate_range(order: Array[int], axis: int, low: float, high: float, 
 	high += margin
 	var first := 0
 	var end := order.size()
-	while first < end:
-		var middle := (first + end) / 2
-		if gates[order[middle]].a[axis] < low:
-			first = middle + 1
-		else:
-			end = middle
-	while first < order.size():
-		var index := order[first]
-		if gates[index].a[axis] > high: break
-		result.append(index)
-		first += 1
+	if axis == 0:
+		while first < end:
+			var middle := (first + end) >> 1
+			if gates[order[middle]].a.x < low:
+				first = middle + 1
+			else:
+				end = middle
+		var total := order.size()
+		while first < total:
+			var index := order[first]
+			if gates[index].a.x > high: break
+			result.append(index)
+			first += 1
+	else:
+		while first < end:
+			var middle := (first + end) >> 1
+			if gates[order[middle]].a.y < low:
+				first = middle + 1
+			else:
+				end = middle
+		var total := order.size()
+		while first < total:
+			var index := order[first]
+			if gates[index].a.y > high: break
+			result.append(index)
+			first += 1
