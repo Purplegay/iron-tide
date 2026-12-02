@@ -185,3 +185,20 @@
   - Godot 4.7.2 无头 `--headless --import` **`IMPORT_ERRS=0, EXIT=0`**；
   - 隔离 `APPDATA` 无头运行 [cnc4_gdi_skirmish_regression.tscn](../../tests/cnc4_gdi_skirmish_regression.tscn) **428 / 428 全绿（`FAIL=0`, `ENGINE_ERRS=0`, `EXIT=0`）**；
   - RTX 5060 Ti 私有隔离桌面真机 GPU 截屏 [godot.log](../../../refs/cnc4-gdi/visual-check-3dfx/godot.log) **0 ERROR / 0 WARNING**，目检 [gdi_mcv_deploy_preview.png](../../../refs/cnc4-gdi/visual-check-3dfx/gdi_mcv_deploy_preview.png) 与 [gdi_combat_fx_anim.png](../../../refs/cnc4-gdi/visual-check-3dfx/gdi_combat_fx_anim.png) 确认 `4x3` 占地网格、3D 展开模型幽灵、建造/维修光环圈、奥卡 5 格弹药条与 `MISS` 飘字全部实机生效；随后完成全部 44 张 `fx/` 与 `fx3d/` PNG Alpha 通道及全部 12 个 3D 模型子网格全量普查：为 `Cnc4Projectile3D` 3D 发光着色器补齐 `smoothstep + discard` 物理丢弃黑底像素并改用 2D `cnc4_fx_additive.gdshader` 双重保险，为 `cnc4_fx_additive.gdshader` 与 `cnc4_laser.gdshader` 增加低亮度黑底噪点裁切，修复 `C4GDI_ORCA`/`C4GDI_MCV_DEF` 上 3 个 `FXSTROBE` 频闪贴片误走非裁切材质及 `cnc4_gdi_fx.gd` 中 1 处不存在的 `FXFire02` 引用，复跑无头 `428/428` 全绿与 RTX 5060 Ti GPU 实拍目检确认全特效 0 黑边；真机声卡实听与长局平衡待玩家试玩确认。
+
+## 15. 第十四轮修复：基地轨道空降、双阶段展开/收起、防御塔建造与造兵工坊全流程建造动画（2026-12-02）
+- **查实 5 项“基地建造动画都没有”根因（对照 EA `GlobalDefines.xml`、`GDICrawlerA/B/CStructure.xml`、`GDIStructureC/D.xml` 与 `GDIDropPodBase.xml`）**：
+  1. 开局选三系爬行者时，`battle.gd:choose_cnc4_crawler_class()` 原地刷出基地且叠加 150px 浓烟火焰贴图盖住机身 `0.85s`，加上被压短的 `1.00~1.33s` `UT1`（EA 原版为 `2.00s` 进攻/防御、`1.50s` 支援），烟散后基地已静止；且防御系开局附赠守护者火炮传 `instant=true, placement_sound=false` 导致 0 帧建造动画。
+  2. 拍地施工（`under_construction = true`）时 `building.gd` 误叠加 `trigger_buildup()` 强设 `_buildup_left = 1.5s`，导致前 1.5s 播完 100% 后又跳回 18% 重播；侧栏就绪拍下防御塔时无 `Con_Small` 施工扬尘、无防御爬行者联动动画（`play_production_animation()` 仅遍历 `_ra2_anim`），且炮塔在地下未升起时即可提前偷跑开火。
+  3. 爬行者造兵（0%~72%）与建造防御塔全过程中基地完全静止无光效；原固定 `72%` 预开门对 12s 泰坦/22s MCV 过早关门。
+  4. MCV 阶段 1 `DPLY` 支援悬浮母舰被 `speed_mul = 2.0` 强压成 `0.5s` 闪没，且缺少 EA `DrillDust`/`UnpackDust` 四脚钻地尘土。
+  5. `C4GDI_CRAWLER` 接地脚掌低至 `Y = -10.2` 而未解锁 T2/T3 组件埋在 `Y = -32..-50`，`ground_clip_y` 需区分展开态（`-0.5`）与爬行者常态（`-13.0`）。
+- **实际修改入口**：
+  - [cnc4_gdi_fx.gd](../../scripts/units/cnc4_gdi_fx.gd)：`spawn_crawler_drop_pod()` 改为不糊机身的高空窄束轨道光柱，新增 `spawn_crawler_land_fx()`（脚底外扩尘土环）、`tick_unpack_dust()`（`DrillDust`/`UnpackDust`/`Con_Small`）、`tick_crawler_build_fx()`（机库工坊焊花脉冲）与 `spawn_build_beam()`（防御爬行者远程部署防御塔构建光束）。
+  - [cnc4_building_model.gd](../../scripts/buildings/cnc4_building_model.gd)：对齐 EA `UnpackTime`（`2.00s`/`1.50s`/`1.50s`/`1.00s`）；新增 `trigger_orbital_drop()`（`0.55s` 垂直俯冲降落 + 反推 3D 点光 + 阴影渐变 → 触地冲击波 → `UT1` 展开）、3D 蓝白呼吸工坊光 `build_light`、分级 `_sync_ground_clip()` 与 `under_construction` 互斥驱动。
+  - [building.gd](../../scripts/buildings/building.gd)：新增纯逻辑 `_cnc4_unpack_left` 计时（含脚底展开进度条）、`is_cnc4_unpacking()` 拦截地下提前开火、`is_cnc4_producing()` 覆盖造兵与防御塔队列、`play_production_animation()` 联动 `_cnc4_model.trigger_door_open(false)`，并将预开门改为按剩余时间 `≤ 1.60s` 精准触发。
+  - [battle.gd](../../scripts/world/battle.gd)、[construction_repack.gd](../../scripts/world/construction_repack.gd)、[ra3_expansion_model.gd](../../scripts/units/ra3_expansion_model.gd)：接通开局轨道空降与附赠守护者 `BLDA`、侧栏拍塔构建光束、展开期防提前收起，以及 MCV `DPLY` 按 `1.0 - dleft / dtotal` 精准映射（支援舰 `1.00s` 平稳垂降）与四脚钻地扬尘。
+- **验证方法与结果**：
+  - Godot 4.7.2 无头 `--headless --import` **`IMPORT_EXIT=0`** 零报错；
+  - 隔离 `APPDATA` 无头运行 [cnc4_gdi_skirmish_regression.tscn](../../tests/cnc4_gdi_skirmish_regression.tscn) **435 / 435 全绿（`FAIL=0`, `ENGINE_ERRS=0`, `EXIT=0`）**（新增第 7.5 节 7 项建造/展开/防偷跑开火/生产态断言）；
+  - RTX 5060 Ti 私有隔离桌面真机 GPU 截屏 [godot.log](../../../refs/cnc4-gdi/visual-check-3dfx/godot.log) **0 ERROR / 0 WARNING**，目检新增 [gdi_base_build_anim.png](../../../refs/cnc4-gdi/visual-check-3dfx/gdi_base_build_anim.png) 确认进攻爬行者高空轨道空降中段、防御爬行者 `UT1` 展开与双构建光束、守护者/导弹塔 `BLDA` 破土半截地下裁切及支援爬行者造兵蓝光/开门全部实机生效；有头完整对局手感待玩家试玩确认。

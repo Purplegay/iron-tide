@@ -952,21 +952,21 @@ func choose_cnc4_crawler_class(crawler_class: String, deploy_now := true) -> Nod
 	var use_mcv := _cnc4_drop_as_mcv or not deploy_now
 	var b_id := "C4GDI_CRAWLER" if cls == "offense" else ("C4GDI_CRAWLER_DEF" if cls == "defense" else "C4GDI_CRAWLER_SUP")
 	var u_id := "C4GDI_MCV" if cls == "offense" else ("C4GDI_MCV_DEF" if cls == "defense" else "C4GDI_MCV_SUP")
-	Cnc4GdiFx.spawn_crawler_drop_pod(drop_pos, cls)
 	var created: Node = null
 	if use_mcv:
+		Cnc4GdiFx.spawn_crawler_drop_pod(drop_pos, cls, false)
 		var mcv = spawn_unit(u_id, "ally", drop_pos)
 		created = mcv
 		if mcv != null:
 			Ra2Sfx.play_voice(mcv.data, "created", drop_pos, 150)
 			select_unit(mcv, false)
 	else:
+		# 先拉起高空轨道空降光束（不糊住机身），基地执行 0.55s 垂直降落触地 -> 触地冲击波 -> EA 原版 1.5~2.0s UT1 展墙升塔动画
+		Cnc4GdiFx.spawn_crawler_drop_pod(drop_pos, cls, true)
 		var b = _place_building(b_id, "ally", drop_pos, true)
 		created = b
 		if b != null:
-			if b._cnc4_model != null:
-				b._cnc4_model.trigger_buildup()
-			Ra2Sfx.play_voice(b.data, "deploy", drop_pos, 150)
+			b.start_cnc4_orbital_drop(cls)
 			select_building(b)
 			if cls == "offense":
 				spawn_unit("C4GDI_TROOPER", "ally", drop_pos + Vector2(-95, 110))
@@ -975,7 +975,10 @@ func choose_cnc4_crawler_class(crawler_class: String, deploy_now := true) -> Nod
 				var g_anchor := drop_pos + Vector2(150, 90)
 				var g_site := NativeMaps.find_base_site(self, g_anchor, "C4GDI_GUARDIAN") if NativeMaps.has(map_layout()) else g_anchor
 				if g_site.is_finite():
-					_place_building("C4GDI_GUARDIAN", "ally", g_site, true)
+					var g_b = _place_building("C4GDI_GUARDIAN", "ally", g_site, true)
+					if g_b != null:
+						g_b.start_cnc4_unpack(false)
+						Cnc4GdiFx.spawn_build_beam(drop_pos, g_site)
 				spawn_unit("C4GDI_TROOPER", "ally", drop_pos + Vector2(-85, 115))
 			elif cls == "support":
 				spawn_unit("C4GDI_ORCA", "ally", drop_pos + Vector2(110, -70))
@@ -3692,7 +3695,7 @@ func deploy_construction_vehicle(unit, immediate := false) -> bool:
 	if not immediate and DisplayServer.get_name() != "headless" and unit.data.has("cnc4_model"):
 		if float(unit.special.get("cnc4_deploying_left", 0.0)) > 0.0:
 			return true
-		var dply_dur := 0.50 if unit.unit_id == "C4GDI_MCV_SUP" else 0.70
+		var dply_dur := 1.00 if unit.unit_id == "C4GDI_MCV_SUP" else 0.75
 		unit.special["cnc4_deploying_left"] = dply_dur
 		unit.special["cnc4_deploying_total"] = dply_dur
 		unit.order_stop()
@@ -3708,10 +3711,8 @@ func deploy_construction_vehicle(unit, immediate := false) -> bool:
 	var building = _place_building(status.building, unit.side, status.position, true, true)
 	if building == null:
 		return false
-	if building._cnc4_model != null:
-		building._cnc4_model.trigger_buildup()
-	if building.data.has("cnc4_model") and not immediate:
-		Ra2Sfx.play_voice(building.data, "deploy", building.global_position, 150)
+	if building.data.has("cnc4_model") and not building.is_cnc4_unpacking():
+		building.start_cnc4_unpack(false)
 	building.hp = building.max_hp * fraction
 	if unit.side == "ally":
 		var growth_defense: float = preload("res://scripts/expedition/growth.gd").actor_factor(unit, "def")
@@ -5001,6 +5002,8 @@ func deliver_ready_structure(id: String, side: String, point: Vector2):
 	for yard in buildings:
 		if actor_alive(yard) and yard.side == side and yard.is_hq and yard.is_operational():
 			yard.play_production_animation()
+			if placed != null and placed.data.has("cnc4_model") and yard.data.has("cnc4_model"):
+				Cnc4GdiFx.spawn_build_beam(yard.global_position, placed.global_position)
 			break
 	return placed
 

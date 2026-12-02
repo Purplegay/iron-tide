@@ -652,24 +652,30 @@ func _sample(step: float=0.0) -> void:
 		if not selection_transition.is_empty():frame=minf(clip_time*fps,total_frames-1.0)
 		if _is_cnc4:
 			var speed_mul := 1.0
-			if name == "DPLY" and actor.unit_id == "C4GDI_MCV_SUP":
-				speed_mul = 0.6 if _cnc4_transition_reverse else 2.0
-			elif name in ["RUNA", "RUNB", "RUNC", "RUND", "MOVA", "MOVD"] and _cnc4_move_dist > 0.01 and step > 0.001:
-				var ea_dist := 75.0
-				match actor.unit_id:
-					"C4GDI_TITAN": ea_dist = 76.0 if name == "RUND" else 72.0
-					"C4GDI_MCV": ea_dist = 150.0 if name == "MOVD" else 300.0
-					"C4GDI_MCV_DEF": ea_dist = 80.0
-					_: ea_dist = 0.0
-				if ea_dist > 0.0:
-					var cycle_sec := total_frames / maxf(1.0, fps)
-					var cur_spd := _cnc4_move_dist / step
-					speed_mul = clampf((cur_spd * cycle_sec) / (ea_dist * 0.85), 0.55, 1.85)
-					frame = fposmod(clip_time * fps * speed_mul, total_frames)
-			if name == _cnc4_transition_clip and _cnc4_transition_reverse:
-				frame = maxf(0.0, (total_frames - 1.0) - minf(clip_time * fps * speed_mul, total_frames - 1.0))
-			elif name in ["ATKA", "BLDA", "TKFA", "LNDA", "BATA", "BATB", "DSEL", "DSELB", "ABTA", "ACLA", "DCLA", "DPLY", "AIDB", "AIFA", "AIFB", "AIFC", "BIFA", "BIFB"]:
-				frame = minf(clip_time * fps * speed_mul, total_frames - 1.0)
+			if name == "DPLY" and actor.special.has("cnc4_deploying_left"):
+				var dtot := maxf(0.1, float(actor.special.get("cnc4_deploying_total", 0.75)))
+				var dprog := clampf(1.0 - float(actor.special.get("cnc4_deploying_left", 0.0)) / dtot, 0.0, 1.0)
+				frame = (total_frames - 1.0) * dprog
+				Cnc4GdiFx.tick_unpack_dust(actor, actor.global_position, actor.radius, step, true)
+			else:
+				if name == "DPLY" and actor.unit_id == "C4GDI_MCV_SUP":
+					speed_mul = 0.72 if _cnc4_transition_reverse else 1.0
+				elif name in ["RUNA", "RUNB", "RUNC", "RUND", "MOVA", "MOVD"] and _cnc4_move_dist > 0.01 and step > 0.001:
+					var ea_dist := 75.0
+					match actor.unit_id:
+						"C4GDI_TITAN": ea_dist = 76.0 if name == "RUND" else 72.0
+						"C4GDI_MCV": ea_dist = 150.0 if name == "MOVD" else 300.0
+						"C4GDI_MCV_DEF": ea_dist = 80.0
+						_: ea_dist = 0.0
+					if ea_dist > 0.0:
+						var cycle_sec := total_frames / maxf(1.0, fps)
+						var cur_spd := _cnc4_move_dist / step
+						speed_mul = clampf((cur_spd * cycle_sec) / (ea_dist * 0.85), 0.55, 1.85)
+						frame = fposmod(clip_time * fps * speed_mul, total_frames)
+				if name == _cnc4_transition_clip and _cnc4_transition_reverse:
+					frame = maxf(0.0, (total_frames - 1.0) - minf(clip_time * fps * speed_mul, total_frames - 1.0))
+				elif name in ["ATKA", "BLDA", "TKFA", "LNDA", "BATA", "BATB", "DSEL", "DSELB", "ABTA", "ACLA", "DCLA", "DPLY", "AIDB", "AIFA", "AIFB", "AIFC", "BIFA", "BIFB"]:
+					frame = minf(clip_time * fps * speed_mul, total_frames - 1.0)
 		if actor.unit_id=="R3FUTURE":
 			if selection_transition=="BATB" and future_reverse:frame=total_frames-1.0-frame
 			elif selection_transition.is_empty() and requested_clip.begins_with("LASER"):frame=total_frames-1.0

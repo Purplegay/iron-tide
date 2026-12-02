@@ -72,3 +72,4 @@ COLOR = vec4(rgb, clamp(key * alpha_fade, 0.0, 1.0));
 | 死亡动画刚播就报错卡死 | 离体模型 `_sample_channels()` 访问已释放 `actor.unit_id` | `ra3_expansion_model.gd` |
 | `ra3_lighting.install()` 报类型错 | 传了 `SubViewport` 而非 `Node3D` | `cnc4_projectile_3d.gd` |
 | `Projectile._heading` 转角度崩溃 | `_heading` 是 `Vector2` 不是 `float`，需 `(_heading as Vector2).angle()` | `cnc4_projectile_3d.gd` |
+| 基地/防御塔建造动画“看不见”或跳帧 | 拍地施工 `under_construction=true` 时严禁叠加 `_buildup_left`（否则前 1.5s 播完跳回重播）；爬行者 `UT1` 对齐 EA `2.0s/1.5s`、`ground_clip_y` 展开 `-0.5`/常态 `-13.0`；开局空降勿用 150px 爆炸糊脸；防御塔 `BLDA` 升起期拦截开火；造兵预开门按剩余 `≤ 1.6s` 而非固定百分比 | `cnc4_building_model.gd`、`building.gd`、`battle.gd` |

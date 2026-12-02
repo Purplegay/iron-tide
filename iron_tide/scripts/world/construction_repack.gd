@@ -13,7 +13,7 @@ static func check(world, building) -> Dictionary:
 	var uid := vehicle_type(building)
 	if uid.is_empty() or GameData.get_unit(uid).is_empty():
 		return {"ok": false, "reason": "该建筑不能收起为基地车"}
-	if building.under_construction or building._buildup_play >= 0.0:
+	if building.under_construction or building._buildup_play >= 0.0 or (building._cnc4_model != null and building._cnc4_model.is_transitioning()):
 		return {"ok": false, "reason": "等待建造场展开完成"}
 	if world.paused:
 		return {"ok": false, "reason": "游戏暂停中"}

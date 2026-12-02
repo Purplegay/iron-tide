@@ -115,9 +115,9 @@ static func tick_projectile_trail(proj, delta: float) -> void:
 	var lift: float = -proj.presentation_lift(1.0)
 	layer.spawn_sprite("FXSmoke4x", pos, 11.0, 26.0, 0.48, Color(0.68, 0.68, 0.68, 0.28), false, 1.0, 2, 2, randf() * TAU, Vector2.ZERO, lift)
 
-# ------------------------------------------------------------------ 爬行者轨道空降 & 战地维修光环
+# ------------------------------------------------------------------ 爬行者轨道空降、展开施工尘土 & 战地维修光环
 
-static func spawn_crawler_drop_pod(pos: Vector2, crawler_class: String = "offense") -> void:
+static func spawn_crawler_drop_pod(pos: Vector2, crawler_class: String = "offense", beam_only := false) -> void:
 	var layer := _layer()
 	if layer == null:
 		return
@@ -126,14 +126,86 @@ static func spawn_crawler_drop_pod(pos: Vector2, crawler_class: String = "offens
 		tint = Color(1.0, 0.82, 0.45, 1.0)
 	elif crawler_class == "support":
 		tint = Color(0.55, 0.98, 0.80, 1.0)
-	var sky_offset := RA2Art.art_dir(Vector2(0.0, -420.0))
-	layer.spawn_laser("FXGDILaser", "FXEnergyBeam", pos + sky_offset, pos, 38.0, 0.65, tint, 0.8, 0.22, 0.0, -1.8, 1.5, pos, pos)
-	layer.spawn_laser("FXGDILaser_Secondary", "FXRailDistort02", pos + sky_offset, pos, 18.0, 0.55, tint, 2.5, 1.0, 0.75, 0.0, 1.35, pos, pos)
-	layer.spawn_sprite("FXArtilleryBlast02_6x6", pos, 68.0, 150.0, 0.85, Color(0.86, 0.84, 0.78, 0.72), false, 1.0, 6, 6, 0.0, Vector2.ZERO, -10.0)
-	layer.spawn_sprite("FXFlamesOrange_6x6", pos, 54.0, 108.0, 0.52, Color(1.0, 0.90, 0.68, 0.95), true, 1.45, 6, 6, 0.0, Vector2.ZERO, -12.0)
-	layer.spawn_sprite("FXLenzFlare01", pos, 110.0, 28.0, 0.45, tint, true, 1.75, 1, 1, 0.0, Vector2.ZERO, -14.0)
-	layer.spawn_sprite("FXLenzFlare03", pos, 46.0, 136.0, 0.50, tint, true, 1.5, 1, 1, 0.0, Vector2.ZERO, -8.0)
-	_spawn_blue_sparks(layer, pos, Vector2.RIGHT, 8)
+	var sky_offset := RA2Art.art_dir(Vector2(0.0, -460.0))
+	layer.spawn_laser("FXGDILaser", "FXEnergyBeam", pos + sky_offset, pos, 26.0, 0.58, tint, 0.8, 0.22, 0.0, -2.4, 1.45, pos, pos)
+	layer.spawn_laser("FXGDILaser_Secondary", "FXRailDistort02", pos + sky_offset, pos, 12.0, 0.52, tint, 2.5, 1.0, 0.75, 0.0, 1.30, pos, pos)
+	layer.spawn_sprite("FXLenzFlare03", pos, 32.0, 96.0, 0.46, tint, true, 1.35, 1, 1, 0.0, Vector2.ZERO, 6.0)
+	if not beam_only:
+		spawn_crawler_land_fx(pos, crawler_class)
+
+## EA GDIDropPod_Landing_* / GDICrawlerC_DeployDust: 爬行者触地瞬间脚底外扩烟尘冲击波（不糊住机身，完整展现后续 UT1 展墙升塔）
+static func spawn_crawler_land_fx(pos: Vector2, crawler_class: String = "offense") -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	var tint := Color(0.68, 0.90, 1.0, 1.0)
+	if crawler_class == "defense":
+		tint = Color(1.0, 0.84, 0.48, 1.0)
+	elif crawler_class == "support":
+		tint = Color(0.55, 0.98, 0.80, 1.0)
+	# 脚底四向外扩尘土团，留出中心清晰呈现爬行者本体变形
+	for i in 6:
+		var ang := TAU * float(i) / 6.0 + randf_range(-0.18, 0.18)
+		var dir := Vector2.from_angle(ang)
+		var p := pos + dir * randf_range(34.0, 54.0)
+		layer.spawn_sprite("FXArtilleryBlast_4x4", p, 24.0, 56.0, 0.65, Color(0.76, 0.70, 0.58, 0.52), false, 1.0, 4, 4, randf() * TAU, dir * 58.0, 6.0)
+	layer.spawn_sprite("FXFlamesOrange_6x6", pos, 34.0, 62.0, 0.34, Color(1.0, 0.88, 0.62, 0.72), true, 1.35, 6, 6, 0.0, Vector2.ZERO, 8.0)
+	layer.spawn_sprite("FXLenzFlare01", pos, 76.0, 22.0, 0.36, tint, true, 1.55, 1, 1, 0.0, Vector2.ZERO, 4.0)
+	spawn_repair_pulse(pos, 115.0, Color(tint.r, tint.g, tint.b, 0.72))
+	_spawn_blue_sparks(layer, pos, Vector2.UP, 6)
+
+## EA GDICrawlerB_DrillDust / GDICrawlerB_UnpackDust / GDIStructure Con_Small: 展开、收起或施工拔地期间的脚底持续尘土与焊花
+static func tick_unpack_dust(actor, pos: Vector2, radius: float, delta: float, is_crawler := false) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	var interval := 0.14 if is_crawler else 0.16
+	var acc := float(actor.special.get("_cnc4_unpack_dust_acc", 0.0)) + delta
+	if acc < interval:
+		actor.special["_cnc4_unpack_dust_acc"] = acc
+		return
+	actor.special["_cnc4_unpack_dust_acc"] = 0.0
+	var count := 2 if is_crawler else 1
+	for i in count:
+		var ang := randf() * TAU
+		var dir := Vector2.from_angle(ang)
+		var edge := pos + dir * (radius * randf_range(0.55, 0.92))
+		var s0 := 18.0 if is_crawler else 14.0
+		var s1 := 46.0 if is_crawler else 34.0
+		layer.spawn_sprite("FXArtilleryBlast_4x4", edge, s0, s1, 0.52, Color(0.75, 0.69, 0.56, 0.46), false, 1.0, 4, 4, randf() * TAU, dir * randf_range(22.0, 44.0), 4.0)
+	if randf() < 0.48:
+		var spark_ang := randf() * TAU
+		var sp := pos + Vector2.from_angle(spark_ang) * (radius * randf_range(0.25, 0.65))
+		layer.spawn_sprite("FXEmbersLight_Blue", sp, 10.0, 4.0, 0.28, Color(0.62, 0.92, 1.0, 0.95), true, 1.55, 1, 1, spark_ang, Vector2.from_angle(spark_ang) * 42.0 + Vector2(0, -18.0), -8.0)
+
+## 爬行者基地正在生产单位或建造防御塔时的机库构建脉冲与蓝白焊接火花
+static func tick_crawler_build_fx(actor, pos: Vector2, radius: float, delta: float) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	var acc := float(actor.special.get("_cnc4_build_fx_acc", 0.0)) + delta
+	if acc < 0.34:
+		actor.special["_cnc4_build_fx_acc"] = acc
+		return
+	actor.special["_cnc4_build_fx_acc"] = 0.0
+	var bay_off := Vector2(randf_range(-radius * 0.28, radius * 0.28), randf_range(-radius * 0.16, radius * 0.22))
+	var sp := pos + bay_off
+	layer.spawn_sprite("FXLenzFlare01", sp, 26.0, 8.0, 0.28, Color(0.45, 0.88, 1.0, 0.85), true, 1.45, 1, 1, 0.0, Vector2.ZERO, -16.0)
+	for i in 2:
+		var ang := randf() * TAU
+		var vel := Vector2.from_angle(ang) * randf_range(24.0, 52.0) + Vector2(0, -24.0)
+		layer.spawn_sprite("FXEmbersLight_Blue", sp, 9.0, 3.0, 0.26, Color(0.58, 0.92, 1.0, 0.95), true, 1.55, 1, 1, _iso_angle(vel), vel, -14.0)
+
+## 防御爬行者远程部署防御塔时的 GDI 构建能量光束
+static func spawn_build_beam(from_pos: Vector2, to_pos: Vector2) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	var start := from_pos + RA2Art.art_dir(Vector2(0.0, -34.0))
+	var tint := Color(0.45, 0.88, 1.0, 0.95)
+	layer.spawn_laser("FXGDILaser", "FXEnergyBeam", start, to_pos, 16.0, 0.62, tint, 0.9, 0.25, 0.0, -2.2, 1.45, from_pos, to_pos)
+	layer.spawn_sprite("FXLenzFlare01", to_pos, 48.0, 14.0, 0.42, tint, true, 1.55, 1, 1, 0.0, Vector2.ZERO, -6.0)
+	_spawn_blue_sparks(layer, to_pos, Vector2.UP, 5)
 
 static func spawn_heal_pulse(pos: Vector2, radius: float, is_support := false) -> void:
 	var col := Color(0.32, 0.96, 0.65, 0.72) if is_support else Color(0.45, 0.86, 1.0, 0.65)

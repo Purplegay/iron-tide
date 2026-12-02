@@ -192,5 +192,35 @@ func _ready() -> void:
 	img_prev.save_png(out_dir + "/gdi_mcv_deploy_preview.png")
 	print("CNC4_MCV_PREVIEW_SAVED ok=", w.mcv_site(preview_site).ok)
 
+	# 截屏 6：专项验证基地轨道空降降落、爬行者 UT1 展开中段、基地造兵工坊蓝光/焊花/开门、防御塔 BLDA 拔地而起 + 远程构建光束
+	w.arm_command("")
+	w.preview_override = Vector2.INF
+	var stage_center := origin + Vector2(-560, -180)
+	var b_drop = w._place_building("C4GDI_CRAWLER", "ally", stage_center + Vector2(-190, -40), true)
+	var b_unpack = w._place_building("C4GDI_CRAWLER_DEF", "ally", stage_center + Vector2(0, 20), true)
+	var b_prod = w._place_building("C4GDI_CRAWLER_SUP", "ally", stage_center + Vector2(210, -30), true)
+	var t_guard = w._place_building("C4GDI_GUARDIAN", "ally", stage_center + Vector2(-95, 130), true)
+	var t_msl = w._place_building("C4GDI_MISSILE", "ally", stage_center + Vector2(105, 135), true)
+	b_drop.start_cnc4_orbital_drop("offense")
+	Cnc4GdiFx.spawn_crawler_drop_pod(b_drop.global_position, "offense", true)
+	b_unpack.start_cnc4_unpack(false)
+	b_prod.enqueue("C4GDI_ORCA")
+	if b_prod._cnc4_model != null:
+		b_prod._cnc4_model.trigger_door_open(false)
+	t_guard.start_cnc4_unpack(false)
+	t_msl.start_cnc4_unpack(false)
+	Cnc4GdiFx.spawn_build_beam(b_unpack.global_position, t_guard.global_position)
+	Cnc4GdiFx.spawn_build_beam(b_unpack.global_position, t_msl.global_position)
+	w.center_on(stage_center + Vector2(0, 25))
+	for b0 in range(14):
+		await get_tree().process_frame
+	print("CNC4_BUILD_ANIM_STATE drop_left=", snappedf(b_drop._cnc4_model._drop_left, 0.01) if b_drop._cnc4_model != null else -1.0,
+		" unpack_clip=", b_unpack._cnc4_model._clip_name if b_unpack._cnc4_model != null else "",
+		" prod_on=", b_prod.is_cnc4_producing(),
+		" guard_clip=", t_guard._cnc4_model._clip_name if t_guard._cnc4_model != null else "",
+		" msl_clip=", t_msl._cnc4_model._clip_name if t_msl._cnc4_model != null else "")
+	var img_build: Image = get_viewport().get_texture().get_image()
+	img_build.save_png(out_dir + "/gdi_base_build_anim.png")
+
 	print("CNC4_GDI_COMBAT_SAVED ", out_dir)
 	get_tree().quit(0)

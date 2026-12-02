@@ -413,6 +413,8 @@ var _ra2_anim: Array = []:
 		_anim_kind_cache.make_read_only()
 var _buildup_art: Dictionary = {}  # (A6) art.ini Buildup 建造序列 SHP（第 0 帧=空基座，末帧=落成）
 var _buildup_play: float = -1.0     # >=0 表示正在播放 RA2 BuildupTime（侧栏生产完成后放下建筑的那一下）
+var _cnc4_unpack_left: float = 0.0  # >0 表示 C&C4 建筑正在展开（EA StructureUnpackUpdate，含无头逻辑计时）
+var _cnc4_unpack_total: float = 0.0
 # ---- (A4) 维修厂（Service Depot，extra.UnitRepair=yes）----
 const REPAIR_STEP := 8.0        # rules.ini RepairStep：每步回血量(HP)
 const REPAIR_INTERVAL := 0.96   # rules.ini URepairRate=0.016min ≈ 0.96s/步
@@ -767,6 +769,51 @@ func unloading_miner():
 	_unload_miner_ref = null
 	return null
 
+func is_cnc4_unpacking() -> bool:
+	return _cnc4_unpack_left > 0.0 or (_cnc4_model != null and _cnc4_model.is_transitioning())
+
+func cnc4_ea_unpack_seconds() -> float:
+	match building_id:
+		"C4GDI_GUARDIAN": return 1.50
+		"C4GDI_MISSILE": return 1.00
+		"C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF": return 2.00
+		"C4GDI_CRAWLER_SUP": return 1.50
+	return 1.20
+
+func start_cnc4_unpack(play_voice := false) -> void:
+	if not data.has("cnc4_model") or under_construction:
+		return
+	var dur := cnc4_ea_unpack_seconds()
+	_cnc4_unpack_total = dur
+	_cnc4_unpack_left = dur
+	if _cnc4_model != null:
+		_cnc4_model.trigger_buildup()
+	if play_voice:
+		Ra2Sfx.play_voice(data, "deploy", global_position, 150)
+
+func start_cnc4_orbital_drop(crawler_class := "offense") -> void:
+	if not data.has("cnc4_model"):
+		return
+	var dur := 0.55 + cnc4_ea_unpack_seconds()
+	_cnc4_unpack_total = dur
+	_cnc4_unpack_left = dur
+	if _cnc4_model != null:
+		_cnc4_model.trigger_orbital_drop(crawler_class)
+
+func is_cnc4_producing() -> bool:
+	if _dead or under_construction:
+		return false
+	if not production.is_empty():
+		var head_uid := str(production[0])
+		if not production_paused(head_uid):
+			return true
+	if building_id == "C4GDI_CRAWLER_DEF" and battle != null and battle is Battle:
+		var jobs: Array = battle.struct_queue if side == "ally" else battle.enemy_struct_queue
+		for job in jobs:
+			if not bool(job.get("paused", false)):
+				return true
+	return false
+
 func play_production_animation() -> void:
 	_production_anim_duration = 0.0
 	for lay in _ra2_anim:
@@ -776,6 +823,8 @@ func play_production_animation() -> void:
 			_production_anim_duration = maxf(_production_anim_duration, float(frames) * 60.0 / maxf(1.0, float(st.rate)))
 	_production_anim_t = 0.0 if _production_anim_duration > 0.0 else -1.0
 	_anim_key = -1
+	if _cnc4_model != null:
+		_cnc4_model.trigger_door_open(false)
 	queue_redraw()
 
 ## 常驻状态判定：有生产队列且带门动画 → production(门)；否则 active/idle。
@@ -1038,7 +1087,10 @@ func setup(p_data: Dictionary, p_side: String, p_pos: Vector2, p_battle, instant
 	_crawler_heal_timer = 0.0
 	refresh_house_color()
 	add_to_group("house_colored")
-	_cnc4_model = Cnc4BuildingModel.attach(self, not instant)
+	# C&C4 模型在 setup 时先不强制播 buildup：
+	# - 若 under_construction=true，由 build_elapsed/build_total 直接驱动 BLDA 从 0% 平滑升至 100%；
+	# - 若侧栏就绪放置或 MCV 展开，由 notify_construction_placed() / start_cnc4_unpack() 精确触发一次完整 UnpackTime。
+	_cnc4_model = Cnc4BuildingModel.attach(self, false)
 	if not instant and p_data.has("cnc4_model"):
 		Ra2Sfx.play_voice(p_data, "deploy", global_position, 150)
 
@@ -1912,12 +1964,14 @@ func notify_construction_placed() -> void:
 	if not wz_block_free_miner and CONSTRUCTION_FREE_UNITS.has(building_id) and not special.has("construction_free_unit"):
 		special["construction_free_unit"] = CONSTRUCTION_FREE_UNITS[building_id]
 	_completion_flash_pending = true
-	if not under_construction and _buildup_play < 0.0:
+	if not under_construction and _buildup_play < 0.0 and not data.has("cnc4_model"):
 		_start_completion_flash()
-	if _cnc4_model != null:
-		_cnc4_model.trigger_buildup()
 	if data.has("cnc4_model"):
-		Ra2Sfx.play_voice(data, "deploy", global_position, 150)
+		if under_construction:
+			if _cnc4_model != null:
+				_cnc4_model.trigger_buildup()
+		else:
+			start_cnc4_unpack(true)
 
 func _start_completion_flash() -> void:
 	_completion_flash_pending = false
@@ -1988,6 +2042,10 @@ func _process(delta: float) -> void:
 		elif (_bid_flags & _BF_CATHOSP) != 0:
 			var mid = battle.mission.get("id")
 			if mid == "yr_hollywood" or mid == "yr_allied_first" or mid == "yr_time_shift": battle.Hollywood.hospital_heal(self, delta)
+	if _cnc4_unpack_left > 0.0 and not battle.paused and not battle.ended and not get_tree().paused:
+		_cnc4_unpack_left = maxf(0.0, _cnc4_unpack_left - delta)
+		if _cnc4_unpack_left <= 0.0 and _completion_flash_pending:
+			_start_completion_flash()
 	if special.has("cnc4_repacking_left") and not battle.paused and not battle.ended and not get_tree().paused:
 		var rleft: float = float(special.get("cnc4_repacking_left", 0.0)) - delta
 		if rleft <= 0.0:
@@ -2243,8 +2301,10 @@ func _tick_unit_queue(delta: float, uid: String) -> void:
 	state.paid += pay
 	if need > 0.0: step *= pay / need
 	state.progress += step
-	if _cnc4_model != null and bt > 0.1 and float(state.progress) >= bt * 0.72:
-		_cnc4_model.trigger_door_open(true)
+	if _cnc4_model != null and bt > 0.1:
+		var rem_sec := maxf(0.0, bt - float(state.progress)) / maxf(0.05, production_work_rate(uid))
+		if rem_sec <= 1.60:
+			_cnc4_model.trigger_door_open(true)
 	var completed := false
 	if float(state.progress) >= bt - 0.000001 and float(state.paid) >= ucost - 0.0001:
 		var pf_now := Engine.get_physics_frames()
@@ -2782,7 +2842,7 @@ func _gatling_weapon(air: bool) -> Dictionary:
 
 func _fire() -> bool:
 	# RA2：Powered 防御建筑（磁暴线圈/光棱塔）低电时离线、不再开火
-	if not is_operational() or not _valid_weapon_target(attack_target):
+	if not is_operational() or is_cnc4_unpacking() or not _valid_weapon_target(attack_target):
 		return false
 	if _turret_turn_speed > 0.0 and not _turret_art.aligned(attack_target.global_position - global_position):
 		return false
@@ -3283,12 +3343,17 @@ func _draw() -> void:
 			draw_rect(bbox, Color(1.0, 0.35, 0.3, 0.55 + 0.35 * bpulse), false, 1.5)
 			draw_string(bfont, Vector2(-btw * 0.5, bby - 1.0), btxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.85, 0.8, 0.75 + 0.25 * bpulse))
 
-	# 建造中
+	# 建造中 / C&C4 展开部署中
 	if under_construction:
 		var k := clampf(build_elapsed / max(0.01, build_total), 0.0, 1.0)
 		var by := -r * 2.4
 		draw_rect(Rect2(-r, by, r * 2, 7), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(-r + 1, by + 1, (r * 2 - 2) * k, 5), Color(0.95, 0.75, 0.3))
+	elif _cnc4_unpack_left > 0.0 and _cnc4_unpack_total > 0.05:
+		var uk := clampf(1.0 - _cnc4_unpack_left / _cnc4_unpack_total, 0.0, 1.0)
+		var uy := r * 0.35 + 5.0
+		draw_rect(Rect2(-r * 0.85, uy, r * 1.7, 6), Color(0, 0, 0, 0.65))
+		draw_rect(Rect2(-r * 0.85 + 1, uy + 1, (r * 1.7 - 2) * uk, 4), Color(0.45, 0.90, 1.0))
 	# 生产进度
 	if not production.is_empty():
 		var k2 := queue_progress()

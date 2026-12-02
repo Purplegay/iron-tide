@@ -213,6 +213,7 @@ func _ready() -> void:
 	if not enemy_sup_targets.is_empty():
 		var et = enemy_sup_targets[0]
 		et.global_position = c_sup.global_position + Vector2(180, 0)
+		c_sup._process(2.2) # 等待支援爬行者完成轨道空降与 1.5s UT1 展开
 		var proj_s0: int = ws.projectiles_root.get_child_count()
 		c_sup.attack_target = et
 		var fired_sup: bool = c_sup._fire()
@@ -351,6 +352,40 @@ func _ready() -> void:
 		verify(not wf.position_visible_to("ally", fog_probe) and not hidden_node.visible, "战争迷雾深处的敌方激光自动隐藏不泄密")
 	Cnc4GdiFx._allow_headless_layer = false
 	scr_fog.queue_free()
+	await get_tree().process_frame
+
+	# 7.5 基地轨道空降、防御塔建造展开与基地生产状态回归
+	BattleRequest.configure_skirmish("iron_tide", {
+		"country": "GDI (C&C4)",
+		"enemy_country": "GDI (C&C4)",
+		"map_layout": "coast",
+		"map_size": 3200,
+		"starting_funds": 25000,
+		"opening": "prebuilt",
+		"fog_of_war": false,
+		"cnc4_crawler_class": "defense",
+	})
+	var scr_bld = load("res://scenes/battle.tscn").instantiate()
+	add_child(scr_bld)
+	await get_tree().process_frame
+	var wb = scr_bld.battle
+	var b_crawler = wb.buildings.filter(func(b): return b.side == "ally" and b.building_id == "C4GDI_CRAWLER_DEF")[0]
+	var b_guard = wb.buildings.filter(func(b): return b.side == "ally" and b.building_id == "C4GDI_GUARDIAN")[0]
+	verify(b_crawler.is_cnc4_unpacking() and b_crawler._cnc4_unpack_total >= 2.4, "开局爬行者触发轨道空降+EA 2.0s UT1 展开计时 (total=%.2f)" % b_crawler._cnc4_unpack_total)
+	verify(b_guard.is_cnc4_unpacking() and is_equal_approx(b_guard._cnc4_unpack_total, 1.5), "开局附赠守护者火炮触发 EA 1.5s BLDA 建造展开 (total=%.2f)" % b_guard._cnc4_unpack_total)
+	var b_dummy = wb.spawn_unit("C4GDI_HUNTER", "enemy", b_guard.global_position + Vector2(180, 0))
+	b_guard.attack_target = b_dummy
+	verify(not b_guard._fire(), "防御塔在 BLDA 地下升起期间不会提前偷跑开火")
+	b_guard._process(1.6)
+	b_crawler._process(2.6)
+	verify(not b_guard.is_cnc4_unpacking() and not b_crawler.is_cnc4_unpacking(), "推进 UnpackTime 后爬行者与防御塔均自动结束展开态")
+	wb.struct_ready["C4GDI_MISSILE"] = 1
+	var placed_msl = wb.deliver_ready_structure("C4GDI_MISSILE", "ally", b_crawler.global_position + Vector2(-130, 120))
+	verify(placed_msl != null and placed_msl.is_cnc4_unpacking() and is_equal_approx(placed_msl._cnc4_unpack_total, 1.0), "侧栏拍下导弹防御塔触发 EA 1.0s BLDA 拔地建造动画")
+	verify(not b_crawler.is_cnc4_producing(), "防御爬行者空闲时 is_cnc4_producing == false")
+	wb.request_structure("C4GDI_GUARDIAN", "ally")
+	verify(b_crawler.is_cnc4_producing(), "防御爬行者建造防御塔期间 is_cnc4_producing == true（驱动工坊蓝光与建造焊花）")
+	scr_bld.queue_free()
 	await get_tree().process_frame
 
 	# 8. 非 GDI 阵营无污染验证

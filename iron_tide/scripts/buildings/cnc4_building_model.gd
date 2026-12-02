@@ -179,6 +179,7 @@ var exhaust_bones: Array[int] = []
 var bone_indices: Dictionary = {}
 var fire_light: OmniLight3D
 var dmg_light: OmniLight3D
+var build_light: OmniLight3D
 var surface_lighting: Node3D
 var frame_size := Vector2(164, 164)
 var model_scale := 1.15
@@ -192,6 +193,9 @@ var _has_aimed := false
 var _last_color := Color.TRANSPARENT
 var _material_map_angle := INF
 var _world_angle := -PI * 0.25
+var _drop_duration := 0.55
+var _drop_left := 0.0
+var _drop_class := "offense"
 var _buildup_duration := 1.0
 var _buildup_left := 0.0
 var _repack_left := 0.0
@@ -201,7 +205,7 @@ var _attack_duration := 0.55
 var _door_left := 0.0
 var _door_stage := 0
 var _door_speed := 1.0
-var _ground_clip_active := false
+var _ground_clip_val := -9999.0
 var _muzzle_cursor := 0
 var _blend_pos: Dictionary = {}
 var _blend_rot: Dictionary = {}
@@ -337,6 +341,13 @@ func _build(play_deploy := false) -> void:
 	dmg_light.visible = false
 	dmg_light.position = Vector3(0.0, 22.0, 0.0)
 	hull.add_child(dmg_light)
+	build_light = OmniLight3D.new()
+	build_light.omni_range = 150.0
+	build_light.light_color = Color(0.35, 0.84, 1.0)
+	build_light.light_energy = 0.0
+	build_light.visible = false
+	build_light.position = Vector3(0.0, 26.0, 0.0)
+	hull.add_child(build_light)
 
 	surface_lighting = preload("res://scripts/units/ra3_lighting.gd").install(world)
 	if surface_lighting != null and not surface_lighting.lights.is_empty():
@@ -356,47 +367,94 @@ func _build(play_deploy := false) -> void:
 	var dmg_name := str(source.get("damage_texture", ""))
 	if not dmg_name.is_empty():
 		_dmg_tex = load_mip_texture(folder + dmg_name)
+	_sync_ground_clip()
 	if play_deploy and (clips.has("UT1") or clips.has("BLDA")):
 		trigger_buildup()
 	_sample(0.0)
 	sync_pose(true)
 
+func _is_crawler() -> bool:
+	return actor != null and actor.building_id in ["C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF", "C4GDI_CRAWLER_SUP"]
+
+func is_transitioning() -> bool:
+	return _drop_left > 0.0 or _buildup_left > 0.0 or _repack_left > 0.0
+
 func _deploy_clip_name() -> String:
 	# EA XML: Crawlers play GSX_Crawler*_UT1 on vehicle->structure deploy; turrets play BLDA.
-	if actor != null and actor.building_id in ["C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF", "C4GDI_CRAWLER_SUP"] and clips.has("UT1"):
+	if _is_crawler() and clips.has("UT1"):
 		return "UT1"
 	return "BLDA" if clips.has("BLDA") else ""
 
 func _ea_unpack_duration(dc: String) -> float:
+	# EA GlobalDefines.xml & GDIStructureC/D.xml exact UnpackTime values
 	if actor != null:
 		match actor.building_id:
 			"C4GDI_GUARDIAN": return 1.50
 			"C4GDI_MISSILE": return 1.00
-			"C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF": return 1.33
-			"C4GDI_CRAWLER_SUP": return 1.00
+			"C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF": return 2.00
+			"C4GDI_CRAWLER_SUP": return 1.50
 	if clips.has(dc):
 		var cd: Dictionary = clips[dc]
 		return maxf(0.45, float(cd.get("frames", 30)) / maxf(1.0, float(cd.get("fps", 30.0))))
 	return 1.0
 
-func _set_ground_clip(active: bool) -> void:
-	if _ground_clip_active == active:
+func _set_ground_clip_value(clip_y: float) -> void:
+	if is_equal_approx(_ground_clip_val, clip_y):
 		return
-	_ground_clip_active = active
-	var clip_y := -0.5 if active else -9999.0
+	_ground_clip_val = clip_y
 	for mat in materials:
 		mat.set_shader_parameter("ground_clip_y", clip_y)
+
+func _sync_ground_clip() -> void:
+	var clip_y := -9999.0
+	if _is_crawler():
+		# Unpacking/repacking clips walls rising from Z=-40.6 cleanly at ground plane;
+		# Idle keeps feet down to Y=-10.2 intact while hiding un-upgraded T2/T3 parts buried at Y=-32..-50.
+		if _drop_left <= 0.0 and (_buildup_left > 0.0 or _repack_left > 0.0 or (actor != null and actor.under_construction)):
+			clip_y = -0.5
+		else:
+			clip_y = -13.0
+	else:
+		if _buildup_left > 0.0 or _repack_left > 0.0 or (actor != null and actor.under_construction):
+			clip_y = -0.5
+	_set_ground_clip_value(clip_y)
+
+func trigger_orbital_drop(crawler_class := "offense") -> float:
+	var dc := _deploy_clip_name()
+	_drop_class = crawler_class
+	_drop_duration = 0.55
+	_drop_left = _drop_duration
+	_buildup_duration = _ea_unpack_duration(dc) if not dc.is_empty() else 1.5
+	_buildup_left = _buildup_duration
+	_repack_left = 0.0
+	_door_left = 0.0
+	_door_stage = 0
+	_clip_name = ""
+	_sync_ground_clip()
+	if not dc.is_empty():
+		_switch_clip(dc, 0.0)
+	_sample(0.0)
+	sync_pose()
+	if viewport != null:
+		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	return _drop_duration + _buildup_duration
 
 func trigger_buildup() -> void:
 	var dc := _deploy_clip_name()
 	if not dc.is_empty():
-		_buildup_duration = _ea_unpack_duration(dc)
-		_buildup_left = _buildup_duration
+		_drop_left = 0.0
 		_repack_left = 0.0
 		_door_left = 0.0
 		_door_stage = 0
+		# When placed as an active construction site (under_construction == true),
+		# drive BLDA/UT1 strictly from actor.build_elapsed / build_total to prevent double-playing.
+		if actor != null and actor.under_construction:
+			_buildup_left = 0.0
+		else:
+			_buildup_duration = _ea_unpack_duration(dc)
+			_buildup_left = _buildup_duration
 		_clip_name = ""
-		_set_ground_clip(true)
+		_sync_ground_clip()
 		_switch_clip(dc, 0.0)
 		_sample(0.0)
 		sync_pose()
@@ -408,13 +466,14 @@ func trigger_repack() -> float:
 	var dc := _deploy_clip_name()
 	if dc.is_empty():
 		return 0.0
-	_repack_duration = _ea_unpack_duration(dc)
+	_drop_left = 0.0
+	_repack_duration = 1.15 if actor != null and actor.building_id == "C4GDI_CRAWLER_SUP" else 1.45
 	_repack_left = _repack_duration
 	_buildup_left = 0.0
 	_door_left = 0.0
 	_door_stage = 0
 	_clip_name = ""
-	_set_ground_clip(true)
+	_sync_ground_clip()
 	_switch_clip(dc, 0.0)
 	_sample(0.0)
 	sync_pose()
@@ -445,7 +504,7 @@ func trigger_door_open(pre_open := false) -> void:
 	#   stage 1: DOOR_1_OPENING       (T1_BLDA forward, accelerated to ~1.35s for crisp readability)
 	#   stage 2: DOOR_1_WAITING_OPEN  (UT1_DOPN hold open while unit exits)
 	#   stage 3: DOOR_1_CLOSING       (T1_BLDA reverse back to closed -> IDLA)
-	if _repack_left > 0.0 or _buildup_left > 0.0:
+	if _drop_left > 0.0 or _repack_left > 0.0 or _buildup_left > 0.0:
 		return
 	if pre_open and _door_stage in [1, 2]:
 		return
@@ -572,12 +631,23 @@ func _process(delta: float) -> void:
 	_update_resolution(true)
 	if not get_tree().paused:
 		var step := _anim_accum
+		var producing := actor.is_cnc4_producing() if actor.has_method("is_cnc4_producing") else false
 		_clip_time += step
-		_flow_time += step
-		if _buildup_left > 0.0:
+		_flow_time += step * (2.2 if (producing or _buildup_left > 0.0 or actor.under_construction) else 1.0)
+		if _drop_left > 0.0:
+			_drop_left = maxf(0.0, _drop_left - step)
+			if _drop_left <= 0.0:
+				Cnc4GdiFx.spawn_crawler_land_fx(actor.global_position, _drop_class)
+				Ra2Sfx.play_voice(actor.data, "deploy", actor.global_position, 150)
+				_sync_ground_clip()
+		elif _buildup_left > 0.0:
 			_buildup_left = maxf(0.0, _buildup_left - step)
+			Cnc4GdiFx.tick_unpack_dust(actor, actor.global_position, actor.radius, step, _is_crawler())
 		if _repack_left > 0.0:
 			_repack_left = maxf(0.0, _repack_left - step)
+			Cnc4GdiFx.tick_unpack_dust(actor, actor.global_position, actor.radius, step, _is_crawler())
+		elif actor.under_construction:
+			Cnc4GdiFx.tick_unpack_dust(actor, actor.global_position, actor.radius, step, _is_crawler())
 		if _attack_left > 0.0:
 			_attack_left = maxf(0.0, _attack_left - step)
 		if _door_left > 0.0:
@@ -586,14 +656,30 @@ func _process(delta: float) -> void:
 				if _door_stage == 1:
 					# EA XML DOOR_1_OPENING (T1_BLDA) -> DOOR_1_WAITING_OPEN (UT1_DOPN hold open)
 					_door_stage = 2
-					_door_left = 1.05
+					_door_left = 1.15
 					_switch_clip("UT1_DOPN" if clips.has("UT1_DOPN") else "BLDA", 0.16)
 				else:
 					# EA XML DOOR_1_CLOSING: smoothly blend from UT1_DOPN (doors open) back into IDLA (doors closed)
 					# Avoids reversing T1_BLDA whose leaf bone already closed in the 2nd half of the clip.
 					_door_stage = 0
 					_door_speed = 1.0
-		_set_ground_clip(_buildup_left > 0.0 or _repack_left > 0.0 or actor.under_construction)
+		_sync_ground_clip()
+		if build_light != null:
+			var show_build_glow := _drop_left > 0.0 or _buildup_left > 0.0 or actor.under_construction or producing
+			build_light.visible = show_build_glow
+			if show_build_glow:
+				if _drop_left > 0.0:
+					build_light.light_color = Color(1.0, 0.72, 0.32)
+					build_light.light_energy = 5.2
+					build_light.position = Vector3(0.0, 4.0, 0.0)
+				else:
+					build_light.light_color = Color(0.35, 0.84, 1.0)
+					build_light.light_energy = 2.6 + 1.4 * sin(_flow_time * 7.5)
+					build_light.position = Vector3(0.0, 26.0, 0.0)
+			else:
+				build_light.light_energy = 0.0
+		if producing and _drop_left <= 0.0 and _buildup_left <= 0.0 and _repack_left <= 0.0 and _is_crawler():
+			Cnc4GdiFx.tick_crawler_build_fx(actor, actor.global_position, actor.radius, step)
 		if is_instance_valid(actor.attack_target):
 			var target_pos: Vector2 = actor.attack_target.global_position
 			var desired: float = (target_pos - actor.global_position).angle()
@@ -621,7 +707,7 @@ func _process(delta: float) -> void:
 
 func _pick_clip() -> String:
 	var dc := _deploy_clip_name()
-	if (_repack_left > 0.0 or actor.under_construction or _buildup_left > 0.0) and not dc.is_empty():
+	if (_drop_left > 0.0 or _repack_left > 0.0 or actor.under_construction or _buildup_left > 0.0) and not dc.is_empty():
 		return dc
 	if _attack_left > 0.0 and clips.has("ATKA"):
 		return "ATKA"
@@ -652,12 +738,15 @@ func _sample(step := 0.0) -> void:
 		var max_f := maxf(0.0, total_frames - 1.0)
 		var frame := fposmod(_clip_time * fps, maxf(1.0, total_frames))
 		var dc := _deploy_clip_name()
-		if _repack_left > 0.0 and _clip_name == dc:
+		if _drop_left > 0.0 and _clip_name == dc:
+			# Hold folded frame 0 while descending from orbit before touching down into UT1 unpack
+			frame = 0.0
+		elif _repack_left > 0.0 and _clip_name == dc:
 			# Reverse fold-up (UT1 ONCE_BACKWARDS: expanded -> folded)
 			var progress := clampf(1.0 - _repack_left / maxf(0.05, _repack_duration), 0.0, 1.0)
 			frame = maxf(0.0, max_f * (1.0 - progress))
 		elif _buildup_left > 0.0 and _clip_name == dc:
-			# EA XML UnpackTime-stretched buildup (Guardian 1.5s, Missile 1.0s, Crawlers UT1 1.0-1.33s)
+			# EA XML UnpackTime-stretched buildup (Guardian 1.5s, Missile 1.0s, Crawlers UT1 1.5-2.0s)
 			var bprog := clampf(1.0 - _buildup_left / maxf(0.05, _buildup_duration), 0.0, 1.0)
 			frame = max_f * bprog
 		elif actor.under_construction and _clip_name == dc:
@@ -751,9 +840,14 @@ func draw_on() -> void:
 	if viewport == null:
 		return
 	sync_pose()
-	var sr := actor.radius * 1.15
-	actor.draw_colored_polygon(Iso.ell(Vector2(0, actor.radius * 0.32), sr, sr), Color(0.0, 0.0, 0.0, 0.34))
-	var tint := Color(1, 1, 1, 0.78) if actor.under_construction else Color.WHITE
+	var drop_frac := clampf(_drop_left / maxf(0.05, _drop_duration), 0.0, 1.0)
+	var drop_ease := drop_frac * drop_frac
+	var drop_lift := drop_ease * 240.0
+	var sr := actor.radius * lerpf(1.15, 0.52, drop_ease)
+	var shadow_a := lerpf(0.34, 0.14, drop_ease)
+	actor.draw_colored_polygon(Iso.ell(Vector2(0, actor.radius * 0.32), sr, sr), Color(0.0, 0.0, 0.0, shadow_a))
+	var tint := Color(1, 1, 1, 0.86) if actor.under_construction else Color.WHITE
 	var tex := viewport.get_texture()
-	preload("res://scripts/ui/unit_selection_outline.gd").capture(actor, tex, draw_rect, Rect2(Vector2.ZERO, viewport.size), tint.a)
-	actor.draw_texture_rect(tex, draw_rect, false, tint)
+	var rect := Rect2(draw_rect.position + Vector2(0.0, -drop_lift), draw_rect.size)
+	preload("res://scripts/ui/unit_selection_outline.gd").capture(actor, tex, rect, Rect2(Vector2.ZERO, viewport.size), tint.a)
+	actor.draw_texture_rect(tex, rect, false, tint)
