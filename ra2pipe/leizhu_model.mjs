@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encodePng } from './art_lib.mjs';
 import {
-  PbrMesh, renderPbr, projectIso, writePreviewPack,
+  PbrMesh, renderPbr, projectIso, writePreviewPack, loadAiTexture,
   add, sub, mul, unit, mix3, clamp, hash, MATERIAL_SHA256,
 } from './pbr_mesh_core.mjs';
 
@@ -16,6 +16,66 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const folder = root + '/iron_tide/assets/cosmetics/heroes';
 const selfPath = fileURLToPath(import.meta.url);
 const corePath = path.join(path.dirname(selfPath), 'pbr_mesh_core.mjs');
+const HEAVY_TEX = loadAiTexture(path.join(path.dirname(selfPath), 'textures/heavy_industrial_armor_tex.png'));
+
+export const LEIZHU_MATS = {
+  armor: {
+    base: [38, 44, 52], edge: [132, 142, 156],
+    metalness: 0.64, roughness: 0.34, clearcoat: 0.56, aiTex: 0.72, bump: 0.28, texScale: 24.0, keepNeutral: true,
+  },
+  dark: {
+    base: [18, 22, 28], edge: [64, 72, 82],
+    metalness: 0.54, roughness: 0.48, clearcoat: 0.28, aiTex: 0.44, bump: 0.16, texScale: 22.0, keepNeutral: true,
+  },
+  gunmetal: {
+    base: [72, 80, 90], edge: [168, 178, 190],
+    metalness: 0.84, roughness: 0.26, clearcoat: 0.66, aiTex: 0.56, bump: 0.22, texScale: 22.0, keepNeutral: true,
+  },
+  steel: {
+    base: [128, 138, 150], edge: [226, 236, 246],
+    metalness: 0.92, roughness: 0.18, clearcoat: 0.76, aiTex: 0.42, bump: 0.16, texScale: 20.0, keepNeutral: true,
+  },
+  copper: {
+    base: [164, 72, 26], edge: [226, 128, 62],
+    metalness: 0.90, roughness: 0.22, clearcoat: 0.78, aiTex: 0.36, bump: 0.16, texScale: 18.0, warmMetal: true, maxR: 200,
+  },
+  copper_dark: {
+    base: [108, 44, 16], edge: [172, 86, 38],
+    metalness: 0.86, roughness: 0.30, clearcoat: 0.56, aiTex: 0.42, bump: 0.18, texScale: 18.0, warmMetal: true, maxR: 184,
+  },
+  brass: {
+    base: [168, 122, 46], edge: [222, 182, 92],
+    metalness: 0.88, roughness: 0.22, clearcoat: 0.74, aiTex: 0.38, bump: 0.16, texScale: 20.0, warmMetal: true, maxR: 200,
+  },
+  ceramic: {
+    base: [220, 218, 206], edge: [250, 248, 240],
+    metalness: 0.16, roughness: 0.18, clearcoat: 0.88, aiTex: 0.22, bump: 0.08, texScale: 22.0,
+  },
+  team: {
+    base: [174, 28, 28], edge: [200, 40, 40],
+    metalness: 0.40, roughness: 0.28, clearcoat: 0.68, aiTex: 0.62, bump: 0.26, texScale: 24.0, isTeam: true,
+  },
+  team_dark: {
+    base: [112, 18, 18], edge: [168, 30, 30],
+    metalness: 0.42, roughness: 0.36, clearcoat: 0.48, aiTex: 0.52, bump: 0.20, texScale: 24.0, isTeam: true,
+  },
+};
+
+const LEIZHU_RENDER_OPTS = {
+  ss: 2,
+  smScale: 5.4,
+  materials: LEIZHU_MATS,
+  aiTex: HEAVY_TEX,
+  aces: true,
+  teamMaxR: 200,
+  teamMaxGB: 43,
+  bounceLights: [
+    // Warm amber glow spilling from central furnace core onto surrounding copper crown & armor
+    { pos: [1.5, 0, 20.5], color: [1.0, 0.58, 0.14], radius: 13.5, strength: 0.46 },
+    // Crisp electric cyan bounce from the 6 crown discharge electrodes
+    { pos: [1.5, 0, 31.5], color: [0.16, 0.78, 1.0], radius: 11.0, strength: 0.32 },
+  ],
+};
 
 export function buildLeizhuMesh() {
   const m = new PbrMesh();
@@ -292,9 +352,10 @@ export function buildLeizhuMesh() {
   return m;
 }
 
-// --- Bake 32-facing 256px atlas matching leizhu_copper_model32 contract ---
+// --- Bake 32-facing 384px RA3-grade HD atlas (2x SSAA = 768px internal) ---
 export function bakeLeizhuAtlas() {
-  const tile = 256;
+  const tile = 384;
+  const pxScale = tile / 128;
   const origin = [64, 94];
   const modelScale = 1.44;
   const width = tile * 8;
@@ -307,8 +368,8 @@ export function bakeLeizhuAtlas() {
     texture_tile: tile,
     tile,
     poses: ['body'],
-    method: 'single articulated mesh; offline depth-buffered 32-facing bake',
-    revision: 'model-20261118',
+    method: 'single articulated mesh; offline depth-buffered 32-facing HD bake',
+    revision: 'model-20261202-hd384',
     material_sha256: MATERIAL_SHA256,
     source_sha256: [hash(fs.readFileSync(selfPath)), hash(fs.readFileSync(corePath))],
     triangles: mesh.faces.length,
@@ -318,21 +379,21 @@ export function bakeLeizhuAtlas() {
     frame_hashes: [],
     coils: [],
     reactors: [],
-    coil_radius: 11.8 * modelScale * 2,
+    coil_radius: 11.8 * modelScale * pxScale,
   };
 
   for (let frame = 0; frame < 32; frame++) {
-    const image = renderPbr(mesh, frame, tile, origin, modelScale, { ss: 2, smScale: 5.4 });
-    // Leizhu JSON stores bounds & anchors in 256px tile pixel coordinates!
+    const image = renderPbr(mesh, frame, tile, origin, modelScale, LEIZHU_RENDER_OPTS);
+    // Leizhu JSON stores bounds & anchors in tile pixel coordinates (384px HD)!
     data.bounds.push(image.bounds);
-    data.anchors.push([origin[0] * 2, origin[1] * 2]);
-    data.pose_anchors.push([origin[0] * 2, origin[1] * 2]);
+    data.anchors.push([origin[0] * pxScale, origin[1] * pxScale]);
+    data.pose_anchors.push([origin[0] * pxScale, origin[1] * pxScale]);
     data.frame_hashes.push(image.hash);
 
     const coilP = projectIso([1.5, 0, 24.8], frame, origin, modelScale);
     const reactorP = projectIso([1.5, 0, 19.6], frame, origin, modelScale);
-    data.coils.push([coilP.x * 2, coilP.y * 2]);
-    data.reactors.push([reactorP.x * 2, reactorP.y * 2]);
+    data.coils.push([coilP.x * pxScale, coilP.y * pxScale]);
+    data.reactors.push([reactorP.x * pxScale, reactorP.y * pxScale]);
 
     for (let y = 0; y < tile; y++) {
       rgba.set(
@@ -349,15 +410,18 @@ export function bakeLeizhuAtlas() {
   fs.writeFileSync(pngPath, encodePng(width, height, rgba));
   fs.writeFileSync(jsonPath, JSON.stringify(data, null, 2) + '\n');
   const bytes = fs.statSync(pngPath).size;
-  console.log(JSON.stringify({ stem: 'leizhu_copper_model32', tile, triangles: data.triangles, bytes, under1_5MB: bytes < 1500000 }));
+  console.log(JSON.stringify({ stem: 'leizhu_copper_model32', tile, atlas: `${width}x${height}`, triangles: data.triangles, bytes, under4_5MB: bytes < 4500000 }));
   return data;
 }
 
-if (process.argv.includes('--preview')) {
-  const outDir = process.argv[process.argv.indexOf('--preview') + 1] || '.';
-  writePreviewPack(() => buildLeizhuMesh(), outDir, 'leizhu_pbr', {
-    modelScale: 1.44, origin: [64, 94], heroFrame: 4, heroOrigin: [64, 92], heroScale: 1.50,
-  });
-} else {
-  bakeLeizhuAtlas();
+if (process.argv[1] && process.argv[1].endsWith('leizhu_model.mjs')) {
+  if (process.argv.includes('--preview')) {
+    const outDir = process.argv[process.argv.indexOf('--preview') + 1] || '.';
+    writePreviewPack(() => buildLeizhuMesh(), outDir, 'leizhu_pbr', {
+      modelScale: 1.44, origin: [64, 94], heroFrame: 4, heroOrigin: [64, 92], heroScale: 1.50,
+      renderOpts: LEIZHU_RENDER_OPTS,
+    });
+  } else {
+    bakeLeizhuAtlas();
+  }
 }

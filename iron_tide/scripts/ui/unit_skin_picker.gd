@@ -5,8 +5,8 @@ const Styles = preload("res://scripts/units/unit_cosmetics.gd")
 var unit_id := ""
 var slot := "skin"
 var preview
-var picker := OptionButton.new()
-var status := Label.new()
+var picker: OptionButton
+var status: Label
 
 static func choices(id:String) -> Dictionary:
 	var key := "paint" if Styles.is_ra3(GameData.get_unit(id)) else "skin"
@@ -34,6 +34,8 @@ func setup(id:String, model) -> void:
 	var options:=choices(id)
 	visible=options.size()>1
 	if not visible:return
+	picker=OptionButton.new()
+	status=Label.new()
 	var row:=HBoxContainer.new()
 	add_child(row)
 	row.add_child(UiKit.make_label("单位涂装" if slot=="paint" else "单位皮肤",15,UiKit.COL_ACCENT_2))
@@ -56,12 +58,14 @@ func setup(id:String, model) -> void:
 	picker.item_selected.connect(_select)
 
 func _sync() -> void:
+	if picker==null or status==null:return
 	var saved:String=MetaProgress.cosmetic_style(unit_id).get(slot,"stock")
 	for i in picker.item_count:
 		if picker.get_item_metadata(i)==saved:picker.select(i);break
 	status.text="已装备 · %s。切换自动保存，原版可随时恢复。\n%s"%[picker.get_item_text(picker.selected),Catalog.effect_text(unit_id,slot,saved)]
 
 func _select(index:int) -> void:
+	if picker==null or status==null:return
 	if index<0 or index>=picker.item_count:return
 	var value:String=picker.get_item_metadata(index)
 	if not MetaProgress.cosmetic_owned(value) or not Catalog.available(unit_id,slot,value):

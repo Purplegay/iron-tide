@@ -265,12 +265,8 @@ func aircraft_movement() -> void:
 			plane.process_mode=Node.PROCESS_MODE_ALWAYS;plane.set_process(false);plane.set_physics_process(false)
 			plane.fire_stance="none";plane._think_timer=10000;plane.hull_angle=0;plane.logistics.air_lift=1
 			await get_tree().physics_frame
-			var destination:=Vector2.INF
-			for offset in 12:
-				var candidate:=Vector2(1450,1950)-Vector2(0,offset*55)
-				if plane.flight.can_land_at(candidate):destination=candidate;break
-			check(destination.is_finite(),"real terrain provides a legal reverse-flight landing point "+mode+id,destination)
-			if not destination.is_finite():await finish();continue
+			var destination:=Vector2(1450,1950)
+			check(not plane.flight.can_land_at(destination),"airport-bound aircraft cannot land on open ground "+mode+id)
 			plane.order_move(destination)
 			var dt:=1.0/Engine.physics_ticks_per_second
 			for i in int(40/dt):
@@ -279,5 +275,5 @@ func aircraft_movement() -> void:
 			check(not plane.has_move_order and plane.position.distance_to(destination)<=8,"real physics step reverses and reaches destination "+mode+id,plane.position)
 			check(is_equal_approx(Cmd.speed_bonus(plane),.15 if mode==MatchRules.EXTENDED else 0.0),"flight receives only extended same-owner leadership "+mode+id)
 			for i in int(7/dt):plane._physics_process(dt)
-			check(plane.logistics.air_lift<.01,"ordinary landable aircraft still lands at destination "+mode+id,{"lift":plane.logistics.air_lift,"can_land":plane.flight.can_land(),"blocked":battle.path_service.is_blocked(plane.position),"water":battle.in_water_world(plane.position),"state":plane.logistics.air_state,"pos":plane.position,"map":battle.map_size,"order":plane.has_move_order,"target":str(plane.attack_target)})
+			check(plane.logistics.air_lift>.95,"airport-bound aircraft stays airborne at open-ground destination "+mode+id,{"lift":plane.logistics.air_lift,"can_land":plane.flight.can_land(),"state":plane.logistics.air_state,"pos":plane.position,"order":plane.has_move_order,"target":str(plane.attack_target)})
 			await finish()

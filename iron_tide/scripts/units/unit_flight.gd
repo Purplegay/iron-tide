@@ -56,8 +56,12 @@ func setup(actor) -> void:
 	for key in row.get("extra", {}): raw[str(key).to_lower()] = row.extra[key]
 	var movement: Dictionary = unit.yr_movement
 	jumpjet = movement.get("locomotor", "") == "jumpjet" or str(row.get("locomotor", "")).contains("92612C46") or GameData._ra2_flag(raw.get("jumpjet", false))
-	balloon = GameData._ra2_flag(raw.get("balloonhover", false))
-	landable = GameData._ra2_flag(raw.get("landable", not balloon))
+	balloon = GameData._ra2_flag(raw.get("balloonhover", false)) or unit.unit_id == "DISK"
+	# AirportBound (ORCA/BEAG) and carrier-spawned aircraft (HORNET/ASW) land only
+	# on their reserved airfield pad or ship deck via tick_return, never on open ground.
+	var airport_bound := GameData._ra2_flag(raw.get("airportbound", false))
+	var carrier_spawned := GameData._ra2_flag(raw.get("spawned", false))
+	landable = GameData._ra2_flag(raw.get("landable", not balloon)) and not balloon and not airport_bound and not carrier_spawned
 	# Extension helicopters / winged creatures have no YR source profile.
 	# Preserve their authored speed and airborne idle behavior, using hover motion.
 	if row.is_empty() and movement.is_empty() and unit.is_air:
@@ -92,7 +96,8 @@ func setup(actor) -> void:
 	climb = maxf(1.0, climb)
 	turn_rate = maxf(0.01, turn_rate)
 	acceleration = maxf(1.0, acceleration)
-	_wobble_freq = wobble * TICKS * TAU
+	# YR JumpjetWobbles is wobbles per second (not per logic tick).
+	_wobble_freq = wobble * TAU
 	_height_px = height * HEIGHT_PIXEL
 
 ## Death is already credited. Only the SHP and its separation from the ground advance here.

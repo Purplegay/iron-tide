@@ -265,14 +265,54 @@ static func _recover_after_load(world) -> void:
 	_mount_scenery(world)
 	if not world.allied_state.has("deja_vu"): return
 	var s: Dictionary = world.allied_state.deja_vu
+	_sanitize_loaded_german_sell_triggers(world, s)
 	if bool(s.get("briefing_done", false)):
 		_mark_briefing_intel(world)
 		AI.release_player_teams(world)
-		if world.fog != null: world.fog.rebuild()
+		if world.fog != null:
+			_forget_dead_outpost_silhouettes(world)
+			world.fog.rebuild()
 	if int(s.get("media_stage", 0)) != 0:
 		resume_media(world)
 	elif bool(s.get("briefing_locked", false)) and not bool(s.get("briefing_done", false)):
 		_show_briefing_skip_ui(world)
+
+static func _sanitize_loaded_german_sell_triggers(world, s: Dictionary) -> void:
+	var sc = s.get("script")
+	if not sc is Dictionary: return
+	var enabled: Dictionary = sc.get("enabled", {})
+	var fired: Dictionary = sc.get("fired", {})
+	var now_t := float(sc.get("time", 0.0))
+	for row in [
+		["German1 House", "043b06cc", "043a9bbc"],
+		["German2 House", "0950d82c", "043a98ac"],
+		["German3 House", "09517c1c", "0951711c"],
+	]:
+		if not _house_no_factories(world, row[0]):
+			if fired.has(row[1]) or enabled.has(row[2]) or fired.has(row[2]):
+				fired.erase(row[1])
+				fired.erase(row[2])
+				enabled.erase(row[2])
+				enabled[row[1]] = now_t
+
+static func _forget_dead_outpost_silhouettes(world) -> void:
+	if world.fog == null or world.fog.building_memory == null: return
+	var live_pts := {}
+	for b in world.buildings:
+		if world.actor_alive(b):
+			live_pts[b.global_position] = true
+	for row in Field.data.structures:
+		var house := str(row[1])
+		if house not in ["German1 House", "German2 House", "German3 House"]: continue
+		var id := str(row[2])
+		var at := position(float(row[4]), float(row[5]))
+		var def := GameData.get_building(id)
+		if not def.is_empty():
+			var dims := str(def.get("foundation", "1x1")).to_lower().split("x")
+			if dims.size() == 2:
+				at += Vector2(1 - int(dims[1]), int(dims[0]) - 1) * Places.CELL * 0.5
+		if not live_pts.has(at) and world.fog.building_memory.records.has(at):
+			world.fog.building_memory.forget(at)
 
 static func _populate_field(world) -> void:
 	var map_data: Dictionary = Places.data(MAP)
@@ -313,6 +353,8 @@ static func _populate_field(world) -> void:
 				"tags": ["civilian"],
 				"base_normal": false,
 			}
+			if id == "CALAB":
+				cdef["capturable"] = false
 			if id != "CALAB" and str(src.get("canbeoccupied", "no")).to_lower() == "yes":
 				cdef.garrison_slots = int(src.get("maxnumberoccupants", 6))
 				cdef.fire_ports = preload("res://scripts/world/civilian_sites.gd").HOUSE_PORTS
@@ -347,6 +389,8 @@ static func _populate_field(world) -> void:
 				b.special.deja_vu_chrono_dormant = true
 		if id == "CALAB":
 			b.special.deja_vu_lab = true
+			b.data = b.data.duplicate(true)
+			b.data["capturable"] = false
 		b.refresh_house_color()
 	# Retail wall & sandbag overlays (100 GAWALL + 142 GASAND)
 	for ov in Field.data.wall_overlays:
@@ -646,6 +690,21 @@ static func _house_has_building(world, room: String, bid: String) -> bool:
 			return true
 	return false
 
+const FACTORY_BUILDING_IDS := [
+	"GACNST", "GAPILE", "GAWEAP", "GAAIRC", "AMRADR", "GAYARD",
+	"NACNST", "NAHAND", "NAWEAP", "NAYARD",
+	"YACNST", "YABRCK", "YAWEAP", "YAYARD",
+]
+
+static func _house_no_factories(world, room: String) -> bool:
+	for b in world.buildings:
+		if not world.actor_alive(b) or b.under_construction: continue
+		var match_room: bool = (b.side == "ally") if room == "Player House" else (b.side == "enemy" and str(b.special.get("deja_vu_room", "")) == room)
+		if not match_room: continue
+		if b.is_hq or not b.buildable.is_empty() or b.building_id in FACTORY_BUILDING_IDS:
+			return false
+	return true
+
 static func _house_low_power(world, room: String) -> bool:
 	var prod := 0.0
 	var drain := 0.0
@@ -686,8 +745,8 @@ static func _query(row: Dictionary, event: Array, world, s: Dictionary) -> bool:
 		11: # All buildings and units destroyed for house index
 			var h: String = HOUSE_BY_INDEX.get(param, room)
 			return _house_combat_alive(world, h) == 0
-		17: # Low power of trigger owner house
-			return _house_low_power(world, room)
+		17: # No factories left for trigger owner house (YR TriggerEvent::NoFactoriesLeft = 0x11)
+			return _house_no_factories(world, room)
 		19, 32: # Building exists / Built it
 			var bid: String = BUILDING_BY_INDEX.get(param, "")
 			if bid.is_empty(): return false
@@ -738,11 +797,20 @@ static func _execute_command(world, s: Dictionary, d: Driver, cmd: Dictionary, f
 				AI._order_hunt_player(world, u)
 		7: # Reinforce Team
 			AI.spawn_team(world, str(fields[2]))
-		9: # All to Sell for house index
+		9: # All to Sell (FireSale) for house index
 			var h: String = HOUSE_BY_INDEX.get(int(fields[2]), "")
+			var sold_any := false
 			for b in AI.room_buildings(world, h):
-				b.hp = 0.0
-				b.receive_hit(9999.0, "explosion", {}, null, "HE")
+				if world.fog != null and world.fog.building_memory != null:
+					world.fog.building_memory.forget(b.global_position)
+				b.retire_sold()
+				world.buildings.erase(b)
+				sold_any = true
+			if sold_any:
+				world._roster_serial += 1
+				world.invalidate_building_membership()
+				world._refresh_pathing()
+				if world.fog != null: world.fog.rebuild()
 		11: # Display Text
 			var txt: String = TEXT_TABLE.get(str(fields[2]), str(fields[2]))
 			Events.emit_message(txt, Color(1.0, 0.88, 0.48))
@@ -766,6 +834,8 @@ static func _execute_command(world, s: Dictionary, d: Driver, cmd: Dictionary, f
 				var pt := AI.waypoint(world, wp_num)
 				world.fog._reveal("ally", pt, 420.0, 5.0)
 				_mark_briefing_intel(world, pt, 460.0)
+				if not fast_skip:
+					world.fog.rebuild()
 		19: # Play Sound
 			pass
 		21: # Play Speech

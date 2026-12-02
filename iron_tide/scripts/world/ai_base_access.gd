@@ -45,7 +45,12 @@ static func lanes(world, owner: String) -> Array:
 	return result
 
 static func placement_ok(world, owner: String, data: Dictionary, point: Vector2) -> bool:
-	var footprint := Placement.aabb(Building.placement_poly(data),point).grow(2.0)
+	var footprint: Rect2
+	if world is Battle:
+		var local: Rect2 = (world as Battle).cached_placement_aabb(data)
+		footprint = Rect2(local.position + point, local.size).grow(2.0)
+	else:
+		footprint = Placement.aabb(Building.placement_poly(data),point).grow(2.0)
 	for lane in lanes(world,owner):
 		if footprint.intersects(lane.rect,true): return false
 	return Routes.placement_ok(world.path_service,footprint)
@@ -137,7 +142,7 @@ static func sell_building(ai, candidate, now: float) -> void:
 	ai.ai_state.access_sale_after=now+SALE_COOLDOWN
 	ai.ai_state.access_sales=int(ai.ai_state.get("access_sales",0))+1
 
-static func sellable(ai, building) -> bool:
+static func sellable(ai, building, type_counts: Variant = null) -> bool:
 	if not is_instance_valid(building): return false
 	var owner: String = ai.house_id
 	if building._dead or building.hp <= 0.0 or building.side != owner or building.under_construction or building.is_queued_for_deletion(): return false
@@ -149,6 +154,8 @@ static func sellable(ai, building) -> bool:
 	if building.is_wall_type: return true
 	# Preserve the last production/tech building and every power generator.
 	if building.power > 0: return false
+	if type_counts != null:
+		return int((type_counts as Dictionary).get(bid, 0)) > 1
 	var copies := 0
 	var world = ai.battle
 	var side_bldgs: Array = world._buildings_for_side(owner) if world is Battle else world.buildings

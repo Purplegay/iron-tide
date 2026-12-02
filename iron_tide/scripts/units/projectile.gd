@@ -40,6 +40,8 @@ var ra2_shadow: bool = false
 var ra2_homing: bool = false        # ROT > 0 的追踪弹
 var ra2_rot_deg: float = 0.0        # 追踪转向速率 °/s
 var ra2_aa: bool = false
+var cnc4_fx: String = ""
+var cnc4_impact_sound: String = ""
 var is_sonic := false
 var _sonic_origin := Vector2.ZERO
 var _sonic_range := 0.0
@@ -108,11 +110,22 @@ func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_b
 		if world != null and Rect2(Vector2.ZERO, Vector2.ONE * world.map_size).has_point(scattered):
 			target_point = scattered
 	var projectile_id := str(p_weapon.get("ra2_projectile", ""))
+	var init_dir := p_from.direction_to(target_point)
+	if not init_dir.is_zero_approx():
+		_heading = init_dir
+	elif src_unit != null:
+		_heading = Vector2.from_angle(float(src_unit.turret_angle))
+	else:
+		_heading = Vector2.RIGHT
 	_apply_ra2_projectile(projectile_id)
 	if ra2_homing and src_unit != null and src_unit.unit_id == "SUB":
 		_heading = Vector2.from_angle(src_unit.hull_angle)
 	var projectile_rules: Dictionary = GameData.projectile_combat_rule(projectile_id)
-	splinters = {"weapon": projectile_rules.get("shrapnel_weapon", ""), "count": projectile_rules.get("shrapnel_count", 0), "visited": []}
+	var shrap_count: int = int(projectile_rules.get("shrapnel_count", 0))
+	if shrap_count > 0:
+		splinters = {"weapon": projectile_rules.get("shrapnel_weapon", ""), "count": shrap_count, "visited": []}
+	else:
+		splinters = {}
 	if src_unit != null:
 		var suid := src_unit.unit_id
 		if suid=="HTNK" and target is Building and weapon_id.trim_prefix("YR_SOV_") in ["120mm","120mmE"] and Unit.YRTalents.enabled(src_unit,Unit.YRTalents.SPLIT):
@@ -137,6 +150,34 @@ func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_b
 		splinters.hero_air_shell = true
 		ra2_aa = true
 	splinters.visual_target_lift = Visual.target_lift(self)
+	cnc4_fx = str(p_weapon.get("cnc4_fx", ""))
+	cnc4_impact_sound = str(p_weapon.get("impact_sound", ""))
+	if not cnc4_fx.is_empty():
+		material = Cnc4GdiFx.projectile_material(cnc4_fx)
+		splinters["cnc4_origin"] = p_from
+		var hit_roll := Cnc4GdiAbilities.roll_hit(p_source, p_target, p_weapon)
+		if not bool(hit_roll.hit) and (hit_roll.miss_point as Vector2).is_finite():
+			splinters["cnc4_miss"] = true
+			if is_instance_valid(p_target):
+				splinters["cnc4_miss_pos"] = p_target.global_position
+			target = null
+			target_point = hit_roll.miss_point
+			_heading = p_from.direction_to(target_point)
+			if _heading.is_zero_approx():
+				_heading = Vector2.RIGHT
+		var is_vet := src_unit != null and (int(src_unit.veteran_level) >= 2 or Cnc4GdiAbilities.is_active(src_unit, "allied_cnc4_overcharge"))
+		if is_vet:
+			splinters["cnc4_elite"] = true
+		if cnc4_fx in ["orca_rocket", "missile_turret", "crawler_rocket"]:
+			var p3d := Cnc4Projectile3D.attach(self, "rocket", is_vet)
+			if p3d != null:
+				p3d.z_index = 1
+				splinters["cnc4_has_3d"] = true
+		elif cnc4_fx in ["trooper_cannon", "rail_rifle", "heavy_cannon", "guardian_cannon", "artillery_cannon"]:
+			var c3d := Cnc4Projectile3D.attach(self, "cannon", is_vet)
+			if c3d != null:
+				c3d.z_index = 1
+				splinters["cnc4_has_3d"] = true
 	if projectile_id == "BlimpBombP" and src_unit != null:
 		splinters.bomb_drop = true
 		var mount: Array = src_unit.data.get("bomb_flh",[-50,0,-140])
@@ -243,7 +284,7 @@ func _ready() -> void:
 	# Snapshot restoration assigns flight fields after add_child / ready.
 	if attacker_bonus.is_empty(): _configure_siege_presentation.call_deferred()
 	if splinters.get("weapon_look","")==Effects.Looks.Sonar.ID and is_instance_valid(shooter()):
-		Effects.Looks.Sonar.spawn(Effects._host(),global_position,true,global_position.direction_to(target_point))
+		Effects.Looks.Sonar.spawn(_effects_host(),global_position,true,global_position.direction_to(target_point))
 	# Original Inviso projectiles snap to their target; hiding a travelling
 	# projectile is not equivalent. Keep the same warhead/splash/kill-credit path.
 	# Sonic waves own their separate advancing, repeated-damage simulation.
@@ -297,6 +338,8 @@ func _advance_projectile(delta: float, live_checked := false) -> void:
 		if travel >= height: _explode()
 		queue_redraw()
 		return
+	if not cnc4_fx.is_empty():
+		Cnc4GdiFx.tick_projectile_trail(self, delta)
 	life -= delta
 	if life <= 0.0:
 		Visual.detach(self)
@@ -480,6 +523,12 @@ func _explode() -> void:
 	splinters.visual_target_lift = impact_lift
 	var impact_position := target_point + RA2Art.art_dir(Vector2(0, -impact_lift))
 	Visual.detach(self)
+	if splinters.get("cnc4_miss", false):
+		Cnc4GdiFx.impact_miss_at(target_point, cnc4_fx)
+		var mpos: Vector2 = splinters.get("cnc4_miss_pos", target_point)
+		Cnc4GdiFx.spawn_miss_popup(mpos)
+		queue_free()
+		return
 	var cs: float = Ra2Damage.cells(ra2_warhead) if ra2_warhead != "" else 0.0
 	var off := attacker_bonus if attacker_bonus is Dictionary else {}
 	preload("res://scripts/world/bridge_damage.gd").projectile_hit(self,CombatMath.with_offense(base_damage,off))
@@ -537,12 +586,19 @@ func _explode() -> void:
 	if splinters.has("expansion_tractor"):preload("res://scripts/units/expansion_2_tractor.gd").projectile_landed(self)
 	if splinters.has("peregrine_split_pending"):preload("res://scripts/units/peregrine_command.gd").finish(self)
 	# 命中特效：AnimList= 按伤害选档；没有素材才回退程序化爆炸
-	var hit: bool = _spawn_ra2_impact(base_damage, impact_position)
+	var hit := false
+	if not cnc4_fx.is_empty():
+		hit = Cnc4GdiFx.impact_at(cnc4_fx, impact_position, aoe, cnc4_impact_sound)
+		if cnc4_fx == "guardian_cannon":
+			Cnc4GdiAbilities.on_guardian_hit(impact_position, owner_side)
+	if not hit:
+		hit = _spawn_ra2_impact(base_damage, impact_position)
 	if not hit:
 		Effects.spawn_impact(impact_position, front_color, max(aoe, 10.0))
 	if impact_lift <= 0.01:
-		Ra2Fx.spawn_scorch(Effects._host(), ra2_warhead, base_damage, target_point)
-	_spawn_splinters()
+		Ra2Fx.spawn_scorch(_effects_host(), ra2_warhead, base_damage, target_point)
+	if int(splinters.get("count", 0)) > 0:
+		_spawn_splinters()
 	queue_free()
 
 func _spawn_splinters() -> void:
@@ -555,9 +611,15 @@ func _spawn_splinters() -> void:
 	var candidates: Array = []
 	var source = _credit_source.get_ref() if _credit_source != null else null
 	var world = source._battle_world() if is_instance_valid(source) and source is Unit else null
-	for actor in get_tree().get_nodes_in_group(BattleRequest.foes_group(owner_side) if not BattleRequest.house_teams.is_empty() else ("ally_targets" if owner_side == "ally" else "enemy_targets")):
+	var w_range := float(w.range)
+	var pool: Array
+	if world is Battle and world.neighborhood.membership.size() > 0:
+		pool = world.neighborhood.nearby_opponents(target_point, w_range, owner_side)
+	else:
+		pool = get_tree().get_nodes_in_group(BattleRequest.foes_group(owner_side) if not BattleRequest.house_teams.is_empty() else ("ally_targets" if owner_side == "ally" else "enemy_targets"))
+	for actor in pool:
 		if not AlliedAbilities.alive(actor) or visited.has(actor) or actor.get("is_air") == true or actor.get("embarked_in") != null: continue
-		if not actor.global_position.distance_to(target_point) <= float(w.range): continue
+		if not actor.global_position.distance_to(target_point) <= w_range: continue
 		if world != null and not world.actor_visible_to(owner_side, actor): continue
 		if Ra2Damage.target_damage(float(w.damage), str(w.ra2_warhead), actor, 0.0) > 0.0: candidates.append(actor)
 	candidates.sort_custom(func(a, b): return a.global_position.distance_squared_to(target_point) < b.global_position.distance_squared_to(target_point))
@@ -596,11 +658,19 @@ func _spawn_splinters() -> void:
 			Effects.spawn_beam(target_point, actor.global_position, color, str(beam.kind), float(beam.thickness), float(beam.duration), splinters.get("weapon_look",""),null,true,splinters.get("corona_glass",false))
 		get_parent().add_child(child)
 
+func _effects_host() -> Node:
+	var parent := get_parent()
+	if parent != null:
+		var world := parent.get_parent()
+		if world is Battle and is_instance_valid(world.effects_root):
+			return world.effects_root
+	return Effects._host()
+
 ## 弹着表现（第 8 批）：AnimList= 按伤害选档 + Sparky 火花 + Bright 闪光
 func _spawn_ra2_impact(dmg: float, at: Vector2) -> bool:
 	if ra2_warhead == "":
 		return false
-	var host:=Effects._host()
+	var host := _effects_host()
 	return Effects.Looks.impact(host,at,splinters.get("weapon_look","")) or Ra2Fx.play_impact(host, ra2_warhead, dmg, at)
 
 func _radius_of(n: Node) -> float:
@@ -672,6 +742,9 @@ func _draw() -> void:
 	var lift := -presentation_lift(blend)
 	if ra2_shadow and _arc_z > 1.0:
 		draw_circle(Vector2.ZERO, 4.0, Color(0, 0, 0, 0.28))
+	if not cnc4_fx.is_empty():
+		if Cnc4GdiFx.draw_projectile(self, cnc4_fx, _heading, lift, bool(splinters.get("cnc4_elite", false))):
+			return
 	# 可见弹体：真实 SHP 优先，其次程序化光点
 	# Trails must render before the SHP branch returns, including homing missiles.
 	Visual.draw_trail(self)

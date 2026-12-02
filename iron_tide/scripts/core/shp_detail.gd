@@ -105,8 +105,11 @@ static func draw(canvas: CanvasItem, art: Dictionary, target: Rect2, source: Rec
 		page_idx = fi.page
 		if page_idx < 0: return true
 		page_file = fi.page_file
-		var ratio := target.size / source.size
-		destination = Rect2(target.position + fi.crop_pos * ratio, fi.crop_size * ratio)
+		if target.size == source.size:
+			destination = Rect2(target.position + fi.crop_pos, fi.crop_size)
+		else:
+			var ratio := target.size / source.size
+			destination = Rect2(target.position + fi.crop_pos * ratio, fi.crop_size * ratio)
 		uv_rect = fi.uv_rect
 	else:
 		var rmap = detail.get("lookup_rect")

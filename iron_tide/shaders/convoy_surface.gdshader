@@ -8,7 +8,7 @@ void fragment(){
 	if(distance(TEXTURE_PIXEL_SIZE,atlas_texel)<.000001){
 		float peak=max(.001,max(c.r,max(c.g,c.b)));
 		vec3 hue=c.rgb/peak;
-		float paint=smoothstep(.48,.72,hue.r-hue.g)*(1.-smoothstep(.035,.13,abs(hue.g-hue.b)));
+		float paint=smoothstep(.26,.58,hue.r-hue.g)*(1.-smoothstep(.035,.13,abs(hue.g-hue.b)));
 		float cyan=smoothstep(.28,.44,hue.g-hue.r)*smoothstep(.75,.91,hue.b)*smoothstep(.56,.87,peak);
 		float amber=smoothstep(.22,.35,hue.r-hue.b)*smoothstep(.51,.65,hue.g)*smoothstep(.68,.91,peak);
 		c.rgb=mix(c.rgb,house_color.rgb*(.13+.88*peak),paint);

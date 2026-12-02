@@ -121,6 +121,9 @@ static func install(unit) -> void:
 	var definitions: Array = []
 	if unit.data.has("soviet_ra3"):
 		definitions.append(["soviet_"+unit.unit_id.to_lower(),preload("res://scripts/units/ra3_soviet.gd").LABELS[unit.unit_id],unit.data.desc,unit.unit_id=="R3REAPER"])
+	if unit.data.has("cnc4_model"):
+		for crow in Cnc4GdiAbilities.definitions_for(unit):
+			definitions.append(crow)
 	if Ra3Mirage.handles(unit): definitions.append(["ra3_field", "幻影场", "开启后停火，隐藏附近友方地面部队。", false])
 	if unit.unit_id == Ra3Expansion.FUTURE: definitions.append(["ra3_riot", "暴乱光束", "指定位置，准备后双束交叉扫射。", true])
 	if unit.unit_id == Ra3Expansion.HARBINGER: definitions.append(["ra3_gunship", "切换武器", "切换对撞炮与前部机炮。", false])
@@ -146,6 +149,7 @@ static func install(unit) -> void:
 		ability.setup({"id": id, "name": row[1], "desc": row[2], "effect": id, "radius": 1.0 if row[3] else 0.0, "target": "enemies"})
 		if id==Ra3Expansion.BEAM: ability.radius=preload("res://scripts/units/ra3_riot.gd").range_limit()
 		if id=="allied_soviet_r3reaper":ability.radius=300.0
+		if Cnc4GdiAbilities.handles_id(id): Cnc4GdiAbilities.setup_ability(ability)
 		native.append(ability)
 	unit.skills = native + unit.skills
 	unit._has_active_skills = not unit.skills.is_empty()
@@ -159,6 +163,7 @@ static func info(unit, ability) -> Dictionary:
 	if ability.id == "allied_special" and not unit.deploy_building_id().is_empty():
 		return {"id":ability.id,"name":"选址展开","desc":"左键选择可达的地基，基地车驶至指定位置后展开。点击已选基地车可原地展开。","ready":unit.ability_ready(UnitSkillLayout.index(unit,2)), "icon":GameData.ra2_cameo_path(unit.unit_id)}
 
+	if Cnc4GdiAbilities.handles_id(ability.id): return Cnc4GdiAbilities.info(unit, ability)
 	if ability.id.begins_with("allied_soviet_"):return preload("res://scripts/units/ra3_soviet.gd").ability(unit)
 	if ability.id in [Ra3Expansion.BEAM, Ra3Expansion.TOGGLE]: return Ra3Expansion.info(unit)
 	if ability.id == Ra3Mirage.SKILL: return Ra3Mirage.info(unit)
@@ -170,6 +175,7 @@ static func info(unit, ability) -> Dictionary:
 
 static func use(unit, id: String, target = null, point := Vector2.INF) -> bool:
 	if preload("res://scripts/units/tanya_talents.gd").locked(unit):return false
+	if Cnc4GdiAbilities.handles_id(id): return Cnc4GdiAbilities.use(unit, id, point)
 	if unit.data.has("soviet_ra3") and id=="allied_soviet_"+unit.unit_id.to_lower():return preload("res://scripts/units/ra3_soviet.gd").use(unit,point)
 	if id in [Ra3Expansion.BEAM, Ra3Expansion.TOGGLE]: return Ra3Expansion.use(unit, point)
 	if id == Ra3Mirage.SKILL: return Ra3Mirage.toggle(unit)
@@ -950,12 +956,29 @@ static func channel(unit, delta: float) -> bool:
 		var aim:Vector2=target.art_center() if look=="time_fracture" else target.global_position
 		Effects.spawn_beam(unit._weapon_muzzle(),aim,TemporalVisual.BEAM_COLOR,"laser",2.0,0.2,look)
 	if unit.special.temporal_work >= target.max_hp:
-		if unit.special.get("temporal_skin")=="time_fracture":
-			Effects.Looks.Signature.spawn(Effects._host(),target.art_center(),"chrono_seam")
+		var world = target.battle if target is Building else target._battle_world()
+		var target_pos: Vector2 = target.global_position
+		var target_center: Vector2 = target.art_center()
+		var target_lift: float = target._visual_lift() if target is Unit else 0.0
+		var erase_scale := _temporal_erase_scale(target)
+		var is_fracture: bool = unit.special.get("temporal_skin") == "time_fracture"
 		release_temporal(unit)
 		target.hp = 0.0
 		target._die(unit, true)
+		if target._dead:
+			if is_fracture:
+				Effects.Looks.Signature.spawn(Effects._host(), target_center, "chrono_seam")
+			ChronoFx.spawn_warp_away(world, target_pos, erase_scale, target_lift)
 	return true
+
+static func _temporal_erase_scale(target) -> float:
+	if target is Building:
+		var bounds: Rect2 = target.footprint_rect()
+		var span := maxf(bounds.size.x, bounds.size.y)
+		return clampf(span / 110.0, 1.0, 1.6)
+	if target is Unit and not infantry(target):
+		return clampf(float(target.radius) / 22.0, 1.0, 1.35)
+	return 1.0
 
 static func concealed(unit: Unit, observer: String) -> bool:
 	var s: Dictionary = unit.special

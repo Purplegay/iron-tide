@@ -52,6 +52,7 @@ static func promote(u,w,meta) -> bool:
 	var training:Dictionary=profile.get("hero_training",{})
 	var scale:float=profile.get("hero_training_scale",MetaProgress.Academy.HERO_TRAINING_SCALE)
 	var fraction:float=u.hp/maxf(1,u.max_hp)
+	u._grant_veteran(int(GameData.ra2_veteran_rules().get("cap",2)),false)
 	u._base_max_hp*=1+.01*MetaProgress.Academy.training_percent("health",MetaProgress.Academy.training_rank(training,id,"health"),scale)
 	u.max_hp=u._base_max_hp;u.hp=u.max_hp*fraction
 	u._base_atk*=CombatMath.additional_growth_ratio(u.bonuses,1+.01*MetaProgress.Academy.training_percent("firepower",MetaProgress.Academy.training_rank(training,id,"firepower"),scale))

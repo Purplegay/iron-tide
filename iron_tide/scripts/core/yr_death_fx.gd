@@ -16,6 +16,8 @@ var expiry := ""
 var fps := 15.0
 var playback: Array[int] = []
 static var visual_rng := RandomNumberGenerator.new()
+static var _tex_cache: Dictionary = {}
+static var _playback_cache: Dictionary = {}
 const IDLE_LIMIT := 64
 var retiring := false
 var sprite_scale := 1.0
@@ -41,14 +43,19 @@ func park() -> void:
 	reparent(idle,false)
 	texture = null
 	art = {}
-	playback.clear()
+	playback = []
 
 static func play(world, point: Vector2, id: String, flying := false, report := true):
-	var entry: Dictionary = Rules.data().animations.get(id.to_upper(), {})
+	var up_id := id.to_upper()
+	var entry: Dictionary = Rules.data().animations.get(up_id, {})
 	if entry.is_empty() or not is_instance_valid(world) or not is_instance_valid(world.effects_root): return null
-	var path := "res://assets/ra2/death/" + id.to_upper() + ".png"
-	if not ResourceLoader.exists(path, "Texture2D"): return null
-	var sprite := load(path) as Texture2D
+	var sprite: Texture2D
+	if _tex_cache.has(up_id):
+		sprite = _tex_cache[up_id]
+	else:
+		var path := "res://assets/ra2/death/" + up_id + ".png"
+		sprite = load(path) as Texture2D if ResourceLoader.exists(path, "Texture2D") else null
+		_tex_cache[up_id] = sprite
 	if sprite == null: return null
 	var idle = world.get_node_or_null("__IdleDeathEffects")
 	var fx
@@ -75,14 +82,22 @@ static func play(world, point: Vector2, id: String, flying := false, report := t
 		# 8 directional running strips, then shared collapse/burn-out, no shadow half.
 		var run := int(raw.get("runningframes", 6))
 		var facing := visual_rng.randi_range(0, 7)
-		fx.playback.assign(range(facing * run, (facing + 1) * run))
-		fx.playback.append_array(range(run * 8, count))
+		var pb: Array[int] = []
+		pb.assign(range(facing * run, (facing + 1) * run))
+		pb.append_array(range(run * 8, count))
+		fx.playback = pb
 	else:
-		var begin := clampi(int(raw.get("loopstart", 0)), 0, count - 1)
-		var end := clampi(int(raw.get("loopend", count - 1)), begin, count - 1)
-		fx.playback.assign(range(0, begin))
-		for i in clampi(int(raw.get("loopcount", 1)), 1, 32): fx.playback.append_array(range(begin, end + 1))
-		fx.playback.append_array(range(end + 1, count))
+		var cached_pb = _playback_cache.get(up_id)
+		if cached_pb == null:
+			var pb: Array[int] = []
+			var begin := clampi(int(raw.get("loopstart", 0)), 0, count - 1)
+			var end := clampi(int(raw.get("loopend", count - 1)), begin, count - 1)
+			pb.assign(range(0, begin))
+			for i in clampi(int(raw.get("loopcount", 1)), 1, 32): pb.append_array(range(begin, end + 1))
+			pb.append_array(range(end + 1, count))
+			_playback_cache[up_id] = pb
+			cached_pb = pb
+		fx.playback = cached_pb
 	fx.frame = fx.playback[0]
 	fx.z_as_relative = false; fx.z_index = DepthLayers.FX
 	if flying:

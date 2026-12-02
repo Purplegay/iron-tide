@@ -22,12 +22,23 @@ func refresh(id:String,hero:String) -> void:
 	var card:=GameData.get_skill(id)
 	var owned:=MetaProgress.skill_unlocked(id)
 	var rank:=MetaProgress.Academy.card_rank(MetaProgress,id)
-	var row:=HFlowContainer.new()
-	add_child(row)
+	var header:=HBoxContainer.new()
+	header.add_theme_constant_override("separation", 8)
+	add_child(header)
 	var icon:=badge(id,36)
 	icon.name="RewardIcon_"+id
-	row.add_child(icon)
-	row.add_child(UiKit.make_label(("W · " if card.type=="active" else "被动 · ")+str(card.name)+("　Lv.%d / 3"%rank if owned else "　完成契约解锁"),16,GOLD))
+	icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	header.add_child(icon)
+	var title_lbl:=UiKit.make_label(("W · " if card.type=="active" else "被动 · ")+str(card.name)+("　Lv.%d / 3"%rank if owned else "　完成契约解锁"),16,GOLD)
+	title_lbl.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	title_lbl.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	title_lbl.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	header.add_child(title_lbl)
+	var row:=HFlowContainer.new()
+	row.name="RewardActions_"+id
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 4)
+	add_child(row)
 	var play:=UiKit.make_button("技能演示")
 	play.name="Demo_"+id
 	play.pressed.connect(demo_requested.emit.bind(id,hero))

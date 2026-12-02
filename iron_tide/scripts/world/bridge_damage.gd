@@ -2,6 +2,7 @@ extends RefCounted
 const Native = preload("res://scripts/world/native_maps.gd")
 const Sites = preload("res://scripts/world/civilian_sites.gd")
 const Geometry = preload("res://scripts/world/bridge_sections.gd")
+const _YR_DEATH = preload("res://scripts/core/yr_death_rules.gd")
 const KEY := "bridge_section_health"
 const LEGACY_KEY := "bridge_health"
 const VERSION_KEY := "bridge_section_version"
@@ -9,7 +10,7 @@ const INITIAL_BREAKS_KEY := "native_prebroken_initialized"
 const VERSION := 2
 
 static func strength() -> float:
-	return float(preload("res://scripts/core/yr_death_rules.gd").data().combat.bridgestrength)
+	return float(_YR_DEATH.data().combat.bridgestrength)
 
 static func spans(world) -> Array:
 	if Native.has(world.map_layout()): return Native.data(world.map_layout()).bridge_decks
@@ -135,29 +136,40 @@ static func restore(world) -> void:
 	ensure_initial_breaks(world)
 	var overrides := {}
 	var broken: Array = []
-	var native := Native.has(world.map_layout())
+	var layout: String = world.map_layout()
+	var native := Native.has(layout)
+	var row: Dictionary = Native.data(layout) if native else {}
 	if native: Native.bind_bridge_huts(world)
-	var decks: Array = Native.data(world.map_layout()).bridge_decks if native else world.allied_state.get("repaired_bridges",[])
-	for span: Rect2 in decks:
-		for section: Rect2 in sections(world,span):
-			if health(world,section) <= 0.0: broken.append(section)
+	var decks: Array = row.bridge_decks if native else world.allied_state.get("repaired_bridges",[])
+	var health_map: Dictionary = world.allied_state.get(KEY, {})
+	var has_health := not health_map.is_empty()
+	var full_hp := strength()
+	var bridge_sections_map: Dictionary = row.bridge_sections if native else {}
+	if has_health:
+		for span: Rect2 in decks:
+			var parts: Array = bridge_sections_map.get(span, []) if native else Geometry.split(span)
+			for section: Rect2 in parts:
+				if float(health_map.get(section, full_hp)) <= 0.0: broken.append(section)
 	# Both bank huts reflect the same span; the second engineer must not be spent
 	# after the first has already restored the crossing.
 	for hut in world.buildings:
 		if not world.actor_alive(hut) or not hut.special.has("bridge_span"): continue
 		var span: Rect2 = hut.special.bridge_span
 		var intact: bool = decks.has(span)
-		for section: Rect2 in sections(world,span):
-			if health(world,section) <= 0.0: intact = false; break
+		if intact and has_health:
+			var parts: Array = bridge_sections_map.get(span, []) if native else Geometry.split(span)
+			for section: Rect2 in parts:
+				if float(health_map.get(section, full_hp)) <= 0.0: intact = false; break
 		hut.special.bridge_repaired = intact
-	if native:
-		var row: Dictionary = Native.data(world.map_layout())
-		for cell in row.bridge_section_by_cell:
-			if health(world,row.bridge_section_by_cell[cell]) <= 0.0:
-				overrides[cell] = int(row.bridge_base[cell])
+	if native and has_health:
+		var sec_by_cell: Dictionary = row.bridge_section_by_cell
+		var base_by_cell: Dictionary = row.bridge_base
+		for cell in sec_by_cell:
+			if float(health_map.get(sec_by_cell[cell], full_hp)) <= 0.0:
+				overrides[cell] = int(base_by_cell[cell])
 	var service: PathService = world.path_service
 	var bounds := Rect2()
-	if native and service.native_map_id == world.map_layout() and not service.time_shift_area.has_area():
+	if native and service.native_map_id == layout and not service.time_shift_area.has_area():
 		bounds = _route_change_bounds(service, overrides, broken)
 	var before := service.route_snapshot_outside(bounds) if bounds.has_area() else {}
 	var epoch: int = world.path_epoch()
@@ -167,25 +179,49 @@ static func restore(world) -> void:
 	if bounds.has_area() and world.path_epoch() == epoch + 1 and service.route_matches_outside(bounds,before):
 		world.record_route_change(bounds)
 	Sites.ensure_visual(world)
-	for child in world.get_children():
-		if child is Ground:
-			child.set_broken_bridges(broken)
+	if world.ground != null:
+		world.ground.set_broken_bridges(broken)
+	else:
+		for child in world.get_children():
+			if child is Ground:
+				child.set_broken_bridges(broken)
+
+static func _hit_box(layout: String, row: Dictionary, rect: Rect2) -> Rect2:
+	if not row.has("deck_anchors"): return rect
+	if layout == "yr_all02umd":
+		return Rect2(rect.position - Vector2(Native.CELL * 2.0, 0.0), rect.size + Vector2(Native.CELL * 2.0, 0.0))
+	var first := Vector2i((rect.position / Native.CELL).round())
+	if row.deck_horizontal.has(first):
+		return Rect2(rect.position - Vector2(0.0, Native.CELL), rect.size + Vector2(0.0, Native.CELL * 2.0))
+	return Rect2(rect.position - Vector2(Native.CELL, 0.0), rect.size + Vector2(Native.CELL * 2.0, 0.0))
 
 static func blast(world, point: Vector2, damage: float, warhead := "", radius := 0.0, source = null) -> void:
 	if world == null or world.path_service == null or damage <= 0.0 or world.allied_state.get("expedition_bridge_guard",false): return
-	migrate(world)
+	if int(world.allied_state.get(VERSION_KEY, 0)) < VERSION or world.allied_state.has(LEGACY_KEY):
+		migrate(world)
 	var native_radius := Ra2Damage.cells(warhead)*Ra2Damage.PX_PER_CELL
 	var reach := native_radius if native_radius > 0.0 else maxf(0.0,radius)
 	if reach <= 0.0:
 		hit(world,point,damage,source)
 		return
-	var native := Native.has(world.map_layout())
-	var decks: Array = Native.data(world.map_layout()).bridge_decks if native else world.path_service.bridge_decks.duplicate()
+	var layout: String = world.map_layout()
+	var native := Native.has(layout)
+	var row: Dictionary = Native.data(layout) if native else {}
+	var decks: Array = row.bridge_decks if native else world.path_service.bridge_decks.duplicate()
+	if decks.is_empty(): return
+	var has_overpass := native and row.has("deck_anchors")
+	var px := point.x
+	var py := point.y
 	for span: Rect2 in decks:
-		if point.distance_to(point.clamp(span.position,span.end)) > reach: continue
+		var span_box := _hit_box(layout, row, span) if has_overpass else span
+		var sp := span_box.position
+		var se := span_box.end
+		if px < sp.x - reach or px > se.x + reach or py < sp.y - reach or py > se.y + reach: continue
+		if point.distance_to(point.clamp(sp,se)) > reach: continue
 		for section: Rect2 in sections(world,span):
 			if health(world,section) <= 0.0: continue
-			var distance := point.distance_to(point.clamp(section.position,section.end))
+			var sec_box := _hit_box(layout, row, section) if has_overpass else section
+			var distance := point.distance_to(point.clamp(sec_box.position,sec_box.end))
 			if distance > reach: continue
 			# One impact per covered section, regardless of its width or actor count.
 			var falloff := Ra2Damage.distance_factor(distance,warhead) if native_radius > 0.0 else clampf(1.0-distance/(reach+1.0)*0.5,0.5,1.0)

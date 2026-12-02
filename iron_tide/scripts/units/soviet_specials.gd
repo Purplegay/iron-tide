@@ -25,7 +25,7 @@ const RadField=preload("res://scripts/world/radiation_field.gd")
 const Growth=preload("res://scripts/units/radiation_growth.gd")
 const TargetVisual=preload("res://scripts/units/temporal_visual.gd")
 const CELL := Ra2Damage.PX_PER_CELL
-const IRON_RADIUS := 1.4 * CELL
+const IRON_RADIUS := 3.0 * CELL
 const TPS := 15.0
 
 static func radiation_rules() -> Dictionary:
@@ -222,6 +222,7 @@ static func superweapon(source, point: Vector2) -> bool:
 		if not world.actor_alive(target) or (target is Unit and (target.embarked_in != null or target.is_air_target())): continue
 		var dist: float = target.position.distance_to(point)
 		if target is Building: dist -= target.footprint_clearance(target.position.direction_to(point))
+		elif target is Unit: dist -= float(target.radius)
 		if dist > IRON_RADIUS: continue
 		hit = true
 		if organic(target):
@@ -232,7 +233,9 @@ static func superweapon(source, point: Vector2) -> bool:
 			sync_tint(target)
 			target.queue_redraw()
 	if hit and world.position_visible_to("ally",point):
-		Ra2Fx.play(world.effects_root,point,str(Rules.data().general.ironcurtaininvokeanim))
+		var blast = Ra2Fx.play(world.effects_root,point,str(Rules.data().general.ironcurtaininvokeanim),1.6,true)
+		if blast != null:
+			blast.tint = Color(1.0, 0.72, 0.68, 0.95)
 	return hit
 
 ## One native deflection animation per struck target; simultaneous hits still all lose their damage.
@@ -240,12 +243,29 @@ static func deflect_hit(actor, damage: float) -> void:
 	if damage <= 0.0 or actor._dead: return
 	var world = actor.battle if actor is Building else actor._battle_world()
 	if world == null or not world.actor_visible_to("ally",actor): return
+	var center: Vector2 = actor.art_center()
+	var actor_r: float = maxf(14.0, float(actor.radius)) if actor.get("radius") != null else 18.0
+	var ring_r: float = clampf(actor_r * 1.45, 22.0, 68.0)
+	var now_ms: int = Time.get_ticks_msec()
 	var previous = actor.get_meta("iron_deflection") if actor.has_meta("iron_deflection") else null
-	if is_instance_valid(previous) and not previous.is_queued_for_deletion(): return
-	var effect = Ra2Fx.play(world.effects_root, actor.art_center(), str(Rules.data().general.weaponnullifyanim))
+	if is_instance_valid(previous) and not previous.is_queued_for_deletion():
+		# 持续集火期间每 180ms 补一次赤红偏折波纹与火星，不替换当前活跃的 IRONFX 节点
+		var last_ms: int = int(actor.get_meta("iron_deflect_pulse_ms", 0))
+		if now_ms - last_ms >= 180:
+			actor.set_meta("iron_deflect_pulse_ms", now_ms)
+			Effects.spawn_iron_deflect(center, ring_r * 0.9, actor, world.effects_root)
+			Effects.spawn_sparks(center, clampi(int(damage / 24.0) + 4, 4, 8), Color(1.0, 0.34, 0.22))
+		return
+	var px_scale: float = clampf(actor_r / 20.0, 1.35, 2.85)
+	var effect = Ra2Fx.play(world.effects_root, center, str(Rules.data().general.weaponnullifyanim), px_scale, true)
 	if effect != null:
-		effect.tint.a = 0.5
-		actor.set_meta("iron_deflection",effect)
+		effect.tint = Color(1.0, 0.46, 0.38, 0.95)
+		effect.follow_actor = actor
+		actor.set_meta("iron_deflection", effect)
+	actor.set_meta("iron_deflect_pulse_ms", now_ms)
+	Effects.spawn_iron_deflect(center, ring_r, actor, world.effects_root)
+	Effects.spawn_flash(center, ring_r * 0.72, Color(1.0, 0.28, 0.20))
+	Effects.spawn_sparks(center, clampi(int(damage / 18.0) + 5, 5, 12), Color(1.0, 0.38, 0.24))
 
 static func fly_scout(plane, delta: float) -> void:
 	var world = plane._battle_world()

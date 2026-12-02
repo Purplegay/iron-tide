@@ -383,6 +383,8 @@ static func create_team(world, team_id: String, override_wp_code := "") -> Array
 			if u != null:
 				u.special.deja_vu_room = room
 				u.refresh_house_color()
+				if fac != null and u.logistics != null and GameData._ra2_flag(u.logistics.source.get("AirportBound", false)):
+					u.logistics.choose_home(fac)
 				recruited.append(u)
 	for u in recruited:
 		assign_script(world, u, team_id.to_lower(), room, serial, steps)
@@ -653,6 +655,8 @@ static func _order_target_player_building(world, unit, btype_idx: int, attack_mo
 		unit.order_move(target.position, attack_mode)
 		if attack_mode:
 			unit.attack_target = target
+			if unit.logistics != null and GameData._ra2_flag(unit.logistics.source.get("AirportBound", false)):
+				unit.attack_ordered = true
 	else:
 		_order_hunt_player(world, unit)
 
@@ -680,5 +684,7 @@ static func _order_hunt_player(world, unit, category := 0) -> void:
 	if target != null:
 		unit.order_move(target.position, true)
 		unit.attack_target = target
+		if unit.logistics != null and GameData._ra2_flag(unit.logistics.source.get("AirportBound", false)):
+			unit.attack_ordered = true
 	else:
 		unit.order_move(waypoint(world, 98), true)

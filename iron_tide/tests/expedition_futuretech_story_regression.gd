@@ -220,7 +220,7 @@ func check_field_guide_tab() -> void:
 	add_child(book0)
 	await get_tree().process_frame
 	var tabs0: TabContainer = book0.find_children("*", "TabContainer", true, false)[0]
-	check(tabs0.get_tab_count() == 4 and tabs0.get_tab_control(3).name == "加密频段", "0/10 guide tab named 加密频段")
+	check(tabs0.get_tab_count() >= 4 and tabs0.get_tab_control(3).name == "加密频段", "0/10 guide tab named 加密频段")
 	tabs0.current_tab = 3
 	var ft_tab0 := tabs0.get_tab_control(3)
 	var list0: ItemList = ft_tab0.find_children("*", "ItemList", true, false)[0]
@@ -251,7 +251,7 @@ func check_field_guide_tab() -> void:
 	add_child(book10)
 	await get_tree().process_frame
 	var tabs10: TabContainer = book10.find_children("*", "TabContainer", true, false)[0]
-	check(tabs10.get_tab_count() == 4 and tabs10.get_tab_control(3).name == "未来科技 · 真相", "10/10 guide tab named 未来科技 · 真相")
+	check(tabs10.get_tab_count() >= 4 and tabs10.get_tab_control(3).name == "未来科技 · 真相", "10/10 guide tab named 未来科技 · 真相")
 	tabs10.current_tab = 3
 	var ft_tab := tabs10.get_tab_control(3)
 	var list: ItemList = ft_tab.find_children("*", "ItemList", true, false)[0]

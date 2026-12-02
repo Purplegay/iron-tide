@@ -121,9 +121,17 @@ static func detected(world, observer: String, target) -> bool:
 	return false
 
 static func weapon_allows(unit: Unit, target, known_underwater_type = null) -> bool:
-	# Hero sonar changes only submerged-type eligibility. Ordinary ground/air
+	# Hero sonar changes only submerged eligibility. Ordinary ground/air
 	# targets need neither a hero-rank lookup nor a second type test.
 	var underwater: bool = underwater_type(target) if known_underwater_type == null else known_underwater_type
 	if not underwater: return unit.unit_id != "ASW"
-	if unit.special.has("academy_hero") and Unit.TankHero.rank(unit)>=0:return unit.position.distance_squared_to(target.position)<=unit.attack_range*unit.attack_range
-	return NAVAL_TARGETING_SUB.has(GameData.unit_naval_targeting(unit.unit_id))
+	var targeting: int = GameData.unit_naval_targeting(unit.unit_id)
+	if targeting == 6: return false
+	if NAVAL_TARGETING_SUB.has(targeting): return true
+	# NavalTargeting=0 (UnderwaterNever): surfaced submarines/dolphins/squids
+	# can be engaged by ordinary ground/surface/air weapons; submerged targets
+	# remain restricted to anti-sub weapons or in-range tank heroes.
+	if target is Unit and (target as Unit).special.has("dive_remaining"): return true
+	if unit.special.has("academy_hero") and Unit.TankHero.rank(unit) >= 0:
+		return unit.position.distance_squared_to(target.position) <= unit.attack_range * unit.attack_range
+	return false

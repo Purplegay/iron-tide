@@ -30,17 +30,33 @@ static func check(world, building) -> Dictionary:
 		return {"ok": false, "reason": "建造场中心被占用，请移开单位或障碍"}
 	return {"ok": true, "reason": "", "unit": uid, "position": pos}
 
-static func execute(world, building) -> bool:
+static func execute(world, building, immediate := false) -> bool:
 	var status := check(world, building)
 	if not status.ok:
 		Events.emit_message("无法收起：" + str(status.reason), Color(1.0, 0.75, 0.4))
 		return false
+	# EA XML CRAWLER_TRANSITION_1: Play structure UT1 fold-up reverse before swapping to vehicle DPLY stand-up
+	if not immediate and DisplayServer.get_name() != "headless" and building.data.has("cnc4_model") and building._cnc4_model != null:
+		if float(building.special.get("cnc4_repacking_left", 0.0)) > 0.0:
+			return true
+		var dur: float = building._cnc4_model.trigger_repack()
+		if dur > 0.05:
+			building.special["cnc4_repacking_left"] = dur
+			Ra2Sfx.play_voice(building.data, "undeploy", status.position, 150)
+			if building.side == "ally":
+				Events.emit_message("爬行者正在收起装甲变形……", Color(0.75, 0.92, 1.0))
+			return true
+	building.special.erase("cnc4_repacking_left")
 	var fraction: float = clampf(building.hp / building.max_hp, 0.0, 1.0)
 	var selected: bool = world.selected_building == building
 	# Add surviving MCV first. Conversion never enters death, bounty or refund paths.
 	var mcv = world.spawn_unit(status.unit, building.side, status.position)
 	if mcv == null:
 		return false
+	if building.data.has("cnc4_model"):
+		if not immediate:
+			Ra2Sfx.play_voice(building.data, "undeploy", status.position, 150)
+		mcv.special["cnc4_repack_anim"] = true
 	mcv.hp = mcv.max_hp * fraction
 	if building.special.has(Ra3Clearance.KEY):
 		mcv.special[Ra3Clearance.KEY] = building.special[Ra3Clearance.KEY].duplicate(true)

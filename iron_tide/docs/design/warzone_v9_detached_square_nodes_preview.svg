@@ -1,0 +1,78 @@
+<svg viewBox="0 0 1200 560" width="1200" height="560" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="seaGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#051324" />
+      <stop offset="55%" stop-color="#0a243e" />
+      <stop offset="100%" stop-color="#06182c" />
+    </linearGradient>
+    <linearGradient id="landGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1c3547" />
+      <stop offset="50%" stop-color="#223c4e" />
+      <stop offset="100%" stop-color="#283546" />
+    </linearGradient>
+    <linearGradient id="riverGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e6ba8" />
+      <stop offset="50%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#1b74b8" />
+    </linearGradient>
+    <pattern id="mapSnow" width="64" height="64" patternUnits="userSpaceOnUse">
+      <rect width="64" height="64" fill="#6f8799" />
+      <path d="M0 18 L64 26 L64 38 L0 30 Z" fill="#465564" />
+      <path d="M22 0 L34 0 L28 64 L16 64 Z" fill="#516170" />
+      <rect x="42" y="42" width="14" height="10" fill="#c79e3b" opacity="0.85" />
+      <rect x="10" y="44" width="7" height="7" fill="#38bdf8" />
+    </pattern>
+    <pattern id="mapTemp" width="64" height="64" patternUnits="userSpaceOnUse">
+      <rect width="64" height="64" fill="#4f6c3f" />
+      <path d="M0 40 Q32 22 64 36 L64 48 Q32 34 0 50 Z" fill="#25638f" />
+      <path d="M18 0 L30 64 L38 64 L26 0 Z" fill="#7c745c" />
+      <rect x="40" y="10" width="14" height="10" fill="#c99b38" opacity="0.9" />
+    </pattern>
+    <pattern id="mapUrban" width="64" height="64" patternUnits="userSpaceOnUse">
+      <rect width="64" height="64" fill="#4a5159" />
+      <path d="M0 28 L64 28 M32 0 L32 64" stroke="#2c3138" stroke-width="8" />
+      <rect x="6" y="6" width="18" height="14" fill="#6d7682" />
+      <rect x="42" y="40" width="12" height="12" fill="#ef4444" />
+    </pattern>
+    <pattern id="mapDesert" width="64" height="64" patternUnits="userSpaceOnUse">
+      <rect width="64" height="64" fill="#8b734e" />
+      <path d="M0 12 L64 52 L64 60 L0 20 Z" fill="#63513a" />
+      <circle cx="48" cy="18" r="9" fill="#d4a73d" opacity="0.85" />
+      <rect x="12" y="38" width="11" height="9" fill="#dc2626" />
+    </pattern>
+  </defs>
+  <rect width="1200" height="560" fill="url(#seaGrad)" />
+  <polygon points="150,55 1050,55 1175,495 25,495" fill="#132231" stroke="#2a5a84" stroke-width="2" />
+  <polygon points="164,62 1036,62 1152,478 48,478" fill="url(#landGrad)" />
+  <polygon points="180,95 455,82 478,225 142,248" fill="#253e4f" opacity="0.85" />
+  <polygon points="492,90 835,105 868,265 485,252" fill="#294354" opacity="0.80" />
+  <polygon points="118,268 510,258 538,442 74,452" fill="#213847" opacity="0.86" />
+  <polygon points="545,274 982,258 1068,448 565,455" fill="#2b3341" opacity="0.84" />
+  <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 358,62 L 420,210 L 340,368 L 435,478" stroke="url(#riverGrad)" stroke-width="11" />
+    <path d="M 730,62 L 668,220 L 765,372 L 690,478" stroke="url(#riverGrad)" stroke-width="11" />
+    <path d="M 102,248 L 420,210 L 668,220 L 1072,186" stroke="url(#riverGrad)" stroke-width="8.5" />
+    <path d="M 75,388 L 340,368 L 765,372 L 1126,356" stroke="url(#riverGrad)" stroke-width="7.5" />
+  </g>
+  <!-- 不规则斜交公路 -->
+  <g stroke-linecap="round">
+    <line x1="245" y1="295" x2="348" y2="158" stroke="#4ade80" stroke-width="3" />
+    <line x1="245" y1="295" x2="422" y2="242" stroke="#4ade80" stroke-width="3" />
+    <line x1="245" y1="295" x2="452" y2="404" stroke="#4ade80" stroke-width="3" />
+    <line x1="348" y1="158" x2="422" y2="242" stroke="#4ade80" stroke-width="3" />
+    <line x1="422" y1="242" x2="598" y2="224" stroke="#4ade80" stroke-width="3" />
+    <line x1="598" y1="224" x2="752" y2="158" stroke="#f87171" stroke-width="3" />
+    <line x1="598" y1="224" x2="794" y2="274" stroke="#f87171" stroke-width="3" />
+    <line x1="452" y1="404" x2="668" y2="416" stroke="#f87171" stroke-width="3" />
+  </g>
+  <!-- 独立不相连的 1:1 方形原版地图预览块（替代原地下圆盘） -->
+  <polygon points="216,271 274,271 278,319 212,319" fill="url(#mapSnow)" stroke="#4ade80" stroke-width="2" />
+  <polygon points="322,137 374,137 377,179 319,179" fill="url(#mapSnow)" stroke="#4ade80" stroke-width="2" />
+  <polygon points="394,219 450,219 454,265 390,265" fill="url(#mapTemp)" stroke="#4ade80" stroke-width="2" />
+  <polygon points="565,196 631,196 636,252 560,252" fill="none" stroke="#fde047" stroke-width="2.6" />
+  <polygon points="570,201 626,201 630,247 566,247" fill="url(#mapTemp)" stroke="#fbbf24" stroke-width="2" />
+  <polygon points="726,137 778,137 781,179 723,179" fill="url(#mapUrban)" stroke="#ef4444" stroke-width="2" />
+  <polygon points="765,250 823,250 827,298 761,298" fill="url(#mapUrban)" stroke="#ef4444" stroke-width="2" />
+  <polygon points="420,378 484,378 489,430 415,430" fill="url(#mapTemp)" stroke="#4ade80" stroke-width="2" />
+  <polygon points="635,389 701,389 706,443 630,443" fill="url(#mapDesert)" stroke="#ef4444" stroke-width="2" />
+</svg>

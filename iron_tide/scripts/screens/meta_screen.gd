@@ -718,6 +718,11 @@ func _refresh_shop() -> void:
 	CostIcon.balance_label(inventory,"victory_shards","胜利券碎片 %d"%pieces,15,kit.COL_GOLD)
 	CostIcon.balance_label(inventory,"skin_ticket","皮肤券 %d"%MetaProgress.academy.get("skin_ticket",0),15,kit.COL_GOLD)
 	CostIcon.balance_label(inventory,"tickets","技能券 %d"%MetaProgress.academy.get("tickets",0),15,kit.COL_GOLD)
+	var exchange_row:=HFlowContainer.new()
+	exchange_row.name="ShopExchangeRow"
+	exchange_row.add_theme_constant_override("h_separation",12)
+	exchange_row.add_theme_constant_override("v_separation",8)
+	shop_body.add_child(exchange_row)
 	for key in ["skin_ticket","tickets"]:
 		var btn := kit.make_button("10 个胜利券碎片 → 1 张" + ("皮肤券" if key=="skin_ticket" else "技能券"))
 		btn.text=""
@@ -735,7 +740,7 @@ func _refresh_shop() -> void:
 		if pieces<10:line.modulate=Color(.7,.7,.7)
 		btn.disabled = pieces < 10
 		btn.pressed.connect(func(): MetaProgress.Academy.purchase(MetaProgress,key))
-		shop_body.add_child(btn)
+		exchange_row.add_child(btn)
 
 func _build_unit_talents(unit_id:String) -> void:
 	unit_detail.add_child(kit.make_label("专属天赋　·　未分配点数 %d" % MetaProgress.unassigned_talent_points(),16,kit.COL_ACCENT))

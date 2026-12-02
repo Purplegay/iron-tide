@@ -144,6 +144,8 @@ static func review_text(report:Dictionary) -> String:
 		lines.append("%s 加入本轮远征。%s" % [preload("res://scripts/expedition/hero_field_stories.gd").name_of(id), preload("res://scripts/expedition/hero_field_stories.gd").BOOK[id].reply])
 	for id: String in report.get("driver_portrait_rewards", []):
 		lines.append("%s的驾驶员头像已解锁，可在「英雄养成」或「支线百科 → 英雄故事」切换。" % MetaProgress.Academy.HEROES[id])
+	for id: String in report.get("classic_pixel_skin_rewards", []):
+		lines.append("%s的经典像素风英雄皮肤已获赠，可在「英雄养成」或「支线百科 → 英雄故事」切换。" % MetaProgress.Academy.HEROES[id])
 	if report.has("hero_reunion"):lines.append(report.hero_reunion)
 	for mark: Dictionary in report.get("hero_chronicles", []):
 		var stories = preload("res://scripts/expedition/hero_field_stories.gd")

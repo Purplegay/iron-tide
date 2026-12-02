@@ -143,6 +143,7 @@ func _ready() -> void:
 	heroes.select(0)
 	show_hero_story(0, ids, stories.detail)
 	build_futuretech_tab(tabs)
+	build_chronicles_boss_tab(tabs)
 	list.grab_focus()
 
 const Portraits = preload("res://scripts/ui/hero_portraits.gd")
@@ -198,6 +199,15 @@ func show_hero_story(index: int, ids: Array, passage: VBoxContainer) -> void:
 			switcher.pressed.connect(switch_portrait.bind(id, switcher, portrait))
 		else:
 			add_text(passage, Portraits.DRIVER_UNLOCK_HINT, 16, UiKit.COL_DIM)
+	elif id in MetaProgress.Academy.CLASSIC_PIXEL_SKIN_IDS:
+		if MetaProgress.Academy.classic_pixel_skin_unlocked(MetaProgress, id):
+			var pixel_switcher := UiKit.make_button(MetaProgress.Academy.classic_pixel_switch_action(MetaProgress, id), 16)
+			pixel_switcher.name = "SwitchHeroPixelSkin"
+			pixel_switcher.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			passage.add_child(pixel_switcher)
+			pixel_switcher.pressed.connect(switch_pixel_skin.bind(id, pixel_switcher))
+		else:
+			add_text(passage, MetaProgress.Academy.CLASSIC_PIXEL_UNLOCK_HINT, 16, UiKit.COL_DIM)
 	add_text(passage, story.title, 26, Color("f3f0de"))
 	add_text(passage, story.story, 18, UiKit.COL_TEXT)
 	add_text(passage, HeroStories.chronicles[id].intro, 18, UiKit.COL_TEXT)
@@ -223,6 +233,13 @@ func switch_portrait(id: String, button: Button, portrait: TextureRect) -> void:
 	if Portraits.choose_driver(id, not Portraits.showing_driver(id)):
 		portrait.texture = Portraits.texture(id)
 		button.text = Portraits.switch_action(id)
+	else:
+		button.text = "保存失败，点击重试"
+
+func switch_pixel_skin(id: String, button: Button) -> void:
+	var next := not MetaProgress.Academy.using_classic_pixel_skin(MetaProgress, id)
+	if MetaProgress.Academy.set_classic_pixel_skin(MetaProgress, id, next):
+		button.text = MetaProgress.Academy.classic_pixel_switch_action(MetaProgress, id)
 	else:
 		button.text = "保存失败，点击重试"
 
@@ -575,3 +592,73 @@ func show_futuretech_entry(index: int, detail: VBoxContainer) -> void:
 	reading_section(detail, str(frag.get("dossier_header", "破译档案正文")), str(frag.get("dossier_body", "")))
 	if not str(frag.get("footnote", "")).is_empty():
 		reading_section(detail, "残片附注", str(frag.get("footnote", "")))
+
+func build_chronicles_boss_tab(tabs: TabContainer) -> void:
+	var pilot_ids := ChroniclesBossPilots.all_ids()
+	var unlocked_cnt := 0
+	for pid in pilot_ids:
+		if ChroniclesProgress.is_boss_codex_unlocked(pid):
+			unlocked_cnt += 1
+	var tab_title := "列传宿敌 · %d/%d" % [unlocked_cnt, pilot_ids.size()] if unlocked_cnt > 0 else "列传宿敌"
+	var pane := reader(tabs, tab_title, "列传 Boss 驾驶员 · %d/%d" % [unlocked_cnt, pilot_ids.size()])
+	var list: ItemList = pane.list
+	var detail: VBoxContainer = pane.detail
+	for pid in pilot_ids:
+		var p := ChroniclesBossPilots.pilot(pid)
+		if ChroniclesProgress.is_boss_codex_unlocked(pid):
+			var rec := ChroniclesProgress.get_boss_codex(pid)
+			var tag := " · 已击溃" if bool(rec.get("defeated", false)) else " · 单挑交锋"
+			list.add_item("%s%s" % [str(p.get("name", pid)), tag])
+		else:
+			list.add_item("??? · [未遭遇 · 第四幕单挑]")
+	list.item_selected.connect(show_chronicles_boss_entry.bind(pilot_ids, detail))
+	if not pilot_ids.is_empty():
+		list.select(0)
+		list.ensure_current_is_visible()
+		show_chronicles_boss_entry(0, pilot_ids, detail)
+
+func show_chronicles_boss_entry(index: int, pilot_ids: Array[String], detail: VBoxContainer) -> void:
+	for child in detail.get_children():
+		detail.remove_child(child)
+		child.queue_free()
+	(detail.get_parent() as ScrollContainer).scroll_vertical = 0
+	if index < 0 or index >= pilot_ids.size():
+		return
+	var pid := pilot_ids[index]
+	var p := ChroniclesBossPilots.pilot(pid)
+	var rec := ChroniclesProgress.get_boss_codex(pid)
+	if not ChroniclesProgress.is_boss_codex_unlocked(pid):
+		add_text(detail, "加密人物档案 · [尚未遭遇]", 30, Color("f3f0de"))
+		reading_section(detail, "解锁条件", str(p.get("act_hint", "在《英雄列传》第四幕推进至 Boss 第二阶段 1v1 单挑触发无线电通讯后自动收录。")))
+		reading_section(detail, "截获提示", "海参崴冰港监测到来自 FutureTech 超重型光棱泰坦「极昼审裁者」的独立单挑频段。摧毁外围充能塔并将 Boss 血量压至 68% 以下，即可与座舱内的王牌驾驶员建立公开通讯。")
+		return
+
+	var beat_order: Array = p.get("beat_order", [])
+	var beat_titles: Dictionary = p.get("beat_titles", {})
+	var unlocked_beats: Array = rec.get("unlocked_beats", [])
+	var defeated := bool(rec.get("defeated", false))
+	var status := "%s · %s · 通讯实录 %d/%d%s" % [
+		str(p.get("rank_title", "")),
+		str(p.get("mech_name", "")),
+		unlocked_beats.size(),
+		beat_order.size(),
+		" · 密卷已解封" if defeated else "",
+	]
+	profile_header(detail, ChroniclesBossPilots.portrait_texture(pid), "%s（%s）" % [str(p.get("name", pid)), str(p.get("callsign", ""))], status)
+	reading_section(detail, "人物履历与背景", str(p.get("bio", "")))
+
+	var pages: Array[ArchivePage] = []
+	for beat_raw in beat_order:
+		var bid := str(beat_raw)
+		if unlocked_beats.has(bid):
+			var title_b := str(beat_titles.get(bid, bid))
+			var body_b := ChroniclesBossPilots.format_beat_transcript(pid, bid)
+			if not body_b.is_empty():
+				pages.append(ArchivePage.new("boss_beat_" + bid, title_b, body_b))
+	if not pages.is_empty():
+		archive_sections(detail, "chronicles_boss_" + pid, pages)
+
+	if defeated:
+		reading_section(detail, str(p.get("dossier_title", "绝密档案")), str(p.get("dossier_body", "")))
+	else:
+		reading_section(detail, "绝密档案 · [尚未解封]", "在《英雄列传》第四幕海参崴冰港彻底击溃「极昼审裁者」后，可回收座舱黑匣子并解封完整 FutureTech 极昼计划评估卷宗。")

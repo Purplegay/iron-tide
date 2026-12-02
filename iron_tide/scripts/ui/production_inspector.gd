@@ -26,45 +26,46 @@ func _ready() -> void:
 	style.border_color = Color(0.22, 0.52, 0.64)
 	style.border_width_top = 2
 	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		style.set_content_margin(side, 7)
+		style.set_content_margin(side, 5)
 	add_theme_stylebox_override("panel", style)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 4)
+	body.add_theme_constant_override("separation", 3)
 	add_child(body)
+	var header_wrap := VBoxContainer.new()
+	header_wrap.add_theme_constant_override("separation", 2)
+	body.add_child(header_wrap)
 	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 7)
-	body.add_child(header)
+	header.add_theme_constant_override("separation", 4)
+	header_wrap.add_child(header)
 	icon = UnitIcon.new()
-	icon.custom_minimum_size = Vector2(40, 32)
+	icon.custom_minimum_size = Vector2(36, 28)
 	icon.show_status = false
 	icon.animate = false
 	header.add_child(icon)
-	var labels := VBoxContainer.new()
-	labels.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	labels.add_theme_constant_override("separation", 0)
-	header.add_child(labels)
 	title = UiKit.make_label("", 13, UiKit.RA_CYAN)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.clip_text = true
-	labels.add_child(title)
-	status = UiKit.make_label("", 11, UiKit.COL_GOLD)
-	status.clip_text = true
-	labels.add_child(status)
-	fold_button = UiKit.ra_button(11, 27)
+	header.add_child(title)
+	fold_button = UiKit.ra_button(11, 24)
 	fold_button.text = "收起"
 	fold_button.tooltip_text = "收起单位简介，释放生产列表空间"
 	fold_button.focus_mode = Control.FOCUS_NONE
-	fold_button.custom_minimum_size = Vector2(52, 27)
+	fold_button.custom_minimum_size = Vector2(40, 24)
 	fold_button.pressed.connect(func():
 		_set_folded(not _folded)
 		folded_changed.emit(_folded))
 	header.add_child(fold_button)
-	var close_button := UiKit.ra_button(11, 27)
+	var close_button := UiKit.ra_button(11, 24)
 	close_button.name = "CloseProductionDetails"
 	close_button.text = "关闭"
 	close_button.tooltip_text = "隐藏生产详情栏，可在设置中重新打开"
 	close_button.focus_mode = Control.FOCUS_NONE
+	close_button.custom_minimum_size = Vector2(40, 24)
 	close_button.pressed.connect(DisplayPreferences.set_show_production_details.bind(false))
 	header.add_child(close_button)
+	status = UiKit.make_label("", 11, UiKit.COL_GOLD)
+	status.clip_text = true
+	header_wrap.add_child(status)
 	_description_host = body
 	description = _make_description()
 	_idle_description = description
@@ -121,7 +122,10 @@ func bind(button: Button, caption: String, data: Dictionary = {}) -> void:
 	button.docked_details = true
 	if not data.is_empty():
 		button.dock_shows_introduction = _shows_introduction
-		button.introduction_tooltip = "%s\n%s" % [caption, EntityDescription.text(data)]
+		var status_meta = button.get_meta("inspector_status", "")
+		var status_str := str(status_meta) if status_meta is String else (str(status_meta.text) if is_instance_valid(status_meta) else "")
+		var head := "%s · %s" % [caption, status_str.replace("\n", " · ")] if not status_str.is_empty() else caption
+		button.introduction_tooltip = "%s\n%s" % [head, EntityDescription.text(data)]
 	button.set_meta("docked_details_bound", true)
 	button.set_meta("inspector_title", caption)
 	button.set_meta("inspector_data", data)
@@ -180,7 +184,12 @@ func refresh() -> void:
 		description.text = text
 		description.get_v_scroll_bar().value = scroll
 	var state = button.get_meta("inspector_status") if button.has_meta("inspector_status") else null
-	status.text = str(state.text).replace("\n", " · ") if is_instance_valid(state) else "操作说明"
+	if state is String:
+		status.text = state.replace("\n", " · ") if not state.is_empty() else "操作说明"
+	elif is_instance_valid(state):
+		status.text = str(state.text).replace("\n", " · ")
+	else:
+		status.text = "操作说明"
 	status.modulate = Color(1.0, 0.65, 0.35) if button is Button and button.disabled else Color.WHITE
 
 func clear() -> void:

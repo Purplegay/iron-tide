@@ -12,26 +12,59 @@ static func targets(ai) -> Array:
 	if world is Battle and not teams.is_empty():
 		var w: Battle = world
 		var obs_slot := BattleRequest.slot_for_side(owner)
-		var vis_cells: PackedByteArray = w.fog.visible_cells.get(owner, w._empty_bytes) if w.fog != null else w._empty_bytes
+		var f = w.fog
+		var vis_cells: PackedByteArray = f.visible_cells.get(owner, w._empty_bytes) if f != null else w._empty_bytes
+		var has_fog := f != null
+		var fw: int = int(f.width) if has_fog else 0
+		var vc_len := vis_cells.size()
+		var inv_cell := Battle._INV_FOG_CELL
+		var ms := w.map_size
+		var no_mirage := Ra3Mirage._source_ids.is_empty()
 		var hostile_sides: Array[String] = []
 		for side_name: String in teams:
 			if not BattleRequest.friendly(side_name, owner):
 				hostile_sides.append(side_name)
 		for side_name: String in hostile_sides:
 			for u in w._units_for_side(side_name):
-				if not is_instance_valid(u) or u._dead or u.hp <= 0.0 or u.is_queued_for_deletion() or u.side != side_name: continue
-				if w.actor_visible_to_slot(obs_slot, owner, u, null, false, null, vis_cells):
-					result.append(u)
+				if not is_instance_valid(u): continue
+				var uu: Unit = u
+				if uu._dead or uu.hp <= 0.0 or uu.is_queued_for_deletion() or uu.side != side_name or uu.embarked_in != null: continue
+				var us: Dictionary = uu.special
+				if not uu._is_underwater_type and (us.is_empty() or (uu._sk_len == us.size() and (uu._special_flags & (Unit._SF_VISIBLE | Unit._SF_PROG_V1)) == 0)):
+					if has_fog:
+						var up: Vector2 = uu.global_position
+						if up.x < 0.0 or up.y < 0.0 or up.x >= ms or up.y >= ms or vc_len == 0: continue
+						if vis_cells[int(up.y * inv_cell) * fw + int(up.x * inv_cell)] == 0: continue
+					if no_mirage:
+						result.append(uu)
+						continue
+				if w.actor_visible_to_slot(obs_slot, owner, uu, null, false, null, vis_cells):
+					result.append(uu)
+		if w.ai_prerequisite_scan:
+			w.ai_scan_opponents[owner] = result.duplicate()
 		for side_name: String in hostile_sides:
 			for b in w._buildings_for_side(side_name):
-				if not is_instance_valid(b) or b.is_wall_type or b._dead or b.hp <= 0.0 or b.is_queued_for_deletion() or b.side != side_name: continue
-				if w.actor_visible_to_slot(obs_slot, owner, b, null, false, null, vis_cells):
-					result.append(b)
+				if not is_instance_valid(b): continue
+				var bb: Building = b
+				if bb.is_wall_type or bb._dead or bb.hp <= 0.0 or bb.is_queued_for_deletion() or bb.side != side_name: continue
+				var bs: Dictionary = bb.special
+				if bs.is_empty() or (bs.size() == 1 and bs.has("brutal_shield")):
+					if has_fog:
+						var bp: Vector2 = bb.global_position
+						if bp.x < 0.0 or bp.y < 0.0 or bp.x >= ms or bp.y >= ms or vc_len == 0: continue
+						if vis_cells[int(bp.y * inv_cell) * fw + int(bp.x * inv_cell)] == 0: continue
+					if no_mirage:
+						result.append(bb)
+						continue
+				if w.actor_visible_to_slot(obs_slot, owner, bb, null, false, null, vis_cells):
+					result.append(bb)
 	else:
 		for u in world.units:
 			if not is_instance_valid(u) or u._dead or u.hp <= 0.0 or u.is_queued_for_deletion() or not BattleRequest.is_house(u.side) or BattleRequest.friendly(u.side, owner): continue
 			if world.actor_visible_to(owner, u):
 				result.append(u)
+		if world is Battle and world.ai_prerequisite_scan:
+			world.ai_scan_opponents[owner] = result.duplicate()
 		for b in world.buildings:
 			if not is_instance_valid(b) or b.is_wall_type or b._dead or b.hp <= 0.0 or b.is_queued_for_deletion() or not BattleRequest.is_house(b.side) or BattleRequest.friendly(b.side, owner): continue
 			if world.actor_visible_to(owner, b):
@@ -338,6 +371,7 @@ static func naval_counterfire(ai, ship) -> bool:
 		# Keep a newly assigned response through its next firing opportunity.
 		if not ship.attack_ordered or not is_same(ship.attack_target, attacker):
 			ship._return_timer = maxf(ship._return_timer, ship._cd_timer + 0.75)
+			if not ship._is_ally and ship._combat_world != null: ship._combat_world.ai_dispatch._combat_watch[ship] = true
 		order_attack(ship, attacker)
 		return true
 	if ship.hold_position or distance > reach + 2.0 * Ra2Damage.PX_PER_CELL: return false

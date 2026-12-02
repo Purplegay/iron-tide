@@ -1,229 +1,349 @@
 // Hero Peregrine — Polar Cruise Stealth Interceptor (游隼 · 极昼巡航)
-// High-detail procedural hard-surface 3D model + GGX PBR 32-facing baker
-// sculpted to match: docs/concepts/progression-expansion-2/falcon-polar-v1.png
+// High-precision procedural hard-surface 3D model + GGX PBR 32-facing 6x HD baker (576x384, 2x SSAA)
+// Faithfully sculpted to match: docs/concepts/progression-expansion-2/falcon-polar-v1.png
 // Coordinates: X forward (+29 nose), Y left, Z up. Baked in native FALC coordinates.
 
 import fs from 'node:fs';
-import { createHash } from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { encodePng } from './art_lib.mjs';
 import {
-  PbrMesh, renderPbr, writePreviewPack,
-  add, sub, mul, unit, mix3, clamp, hash, MATERIAL_SHA256,
+  PbrMesh, renderPbr, writePreviewPack, loadAiTexture,
+  clamp, hash, MATERIAL_SHA256,
 } from './pbr_mesh_core.mjs';
 
 const output = new URL('../iron_tide/assets/cosmetics/heroes/', import.meta.url);
-const S = 4, W = 96, H = 64, OX = 48, OY = 42, FW = W * S, FH = H * S, AW = FW * 8, AH = FH * 4;
+const TACTICAL_TEX = loadAiTexture(path.join(path.dirname(fileURLToPath(import.meta.url)), 'textures/tactical_composite_armor_tex.png'));
+// 6x RA3-grade HD detail: 576x384 per frame (2x SSAA = 1152x768 internal), 4608x1536 atlas
+const S = 6, W = 96, H = 64, OX = 48, OY = 42, FW = W * S, FH = H * S, AW = FW * 8, AH = FH * 4;
 
-// Custom Peregrine PBR palette (clean polar ceramic ivory + stealth navy + muted gold + cyan optics)
-const PEREGRINE_MATS = {
+// Refined Polar-Cruise PBR palette: crisp snow-ceramic ivory, deep aerospace slate-navy,
+// luminous true champagne gold (no greenish ACES cast!), dark gunmetal turbines, electric ice-cyan plasma.
+export const PEREGRINE_MATS = {
   ivory: {
-    base: [224, 228, 224], edge: [248, 250, 246],
-    metalness: 0.16, roughness: 0.34, texStrength: 0.10,
+    base: [232, 234, 232], edge: [255, 255, 255],
+    metalness: 0.28, roughness: 0.22, clearcoat: 0.88, aiTex: 0.78, bump: 0.30, texScale: 24.0, keepNeutral: true,
   },
   ivory_warm: {
-    base: [212, 212, 200], edge: [242, 240, 228],
-    metalness: 0.20, roughness: 0.38, texStrength: 0.12,
+    base: [212, 210, 204], edge: [248, 246, 240],
+    metalness: 0.32, roughness: 0.26, clearcoat: 0.72, aiTex: 0.72, bump: 0.26, texScale: 24.0,
   },
   navy: {
-    base: [38, 49, 66], edge: [110, 128, 152],
-    metalness: 0.50, roughness: 0.38, texStrength: 0.14, keepNeutral: true,
+    base: [32, 42, 60], edge: [118, 138, 170],
+    metalness: 0.68, roughness: 0.26, clearcoat: 0.68, aiTex: 0.62, bump: 0.24, texScale: 22.0, keepNeutral: true,
   },
   navy_dark: {
-    base: [22, 30, 44], edge: [72, 86, 108],
-    metalness: 0.48, roughness: 0.46, texStrength: 0.12, keepNeutral: true,
+    base: [18, 24, 36], edge: [76, 92, 120],
+    metalness: 0.64, roughness: 0.34, clearcoat: 0.46, aiTex: 0.50, bump: 0.18, texScale: 22.0, keepNeutral: true,
+  },
+  gunmetal: {
+    base: [46, 52, 62], edge: [148, 158, 172],
+    metalness: 0.88, roughness: 0.24, clearcoat: 0.64, aiTex: 0.46, bump: 0.18, texScale: 20.0, keepNeutral: true,
+  },
+  gold: {
+    // Warm luminous champagne gold with unclipped warm red so ACES renders radiant gold, never olive!
+    base: [238, 184, 82], edge: [255, 234, 152],
+    metalness: 0.92, roughness: 0.16, clearcoat: 0.90, aiTex: 0.28, bump: 0.12, texScale: 20.0, warmMetal: true, maxR: 255,
+  },
+  gold_dark: {
+    base: [186, 138, 54], edge: [242, 200, 108],
+    metalness: 0.88, roughness: 0.22, clearcoat: 0.72, aiTex: 0.32, bump: 0.14, texScale: 20.0, warmMetal: true, maxR: 245,
+  },
+  steel: {
+    base: [138, 146, 158], edge: [238, 246, 255],
+    metalness: 0.94, roughness: 0.16, clearcoat: 0.80, aiTex: 0.36, bump: 0.14, texScale: 20.0, keepNeutral: true,
+  },
+  glass: {
+    base: [20, 86, 142], edge: [176, 238, 255],
+    metalness: 0.32, roughness: 0.05, clearcoat: 1.0, lens: true,
   },
   team: {
-    // Neutral bright ceramic-white base; peregrine_polar.gdshader recolors via paint_mask.r!
-    base: [218, 224, 232], edge: [244, 248, 252],
-    metalness: 0.28, roughness: 0.34, texStrength: 0.10, keepNeutral: true,
+    // Clean neutral aerospace ceramic base; peregrine_polar.gdshader tints via paint_mask.r!
+    base: [220, 226, 234], edge: [252, 254, 255],
+    metalness: 0.36, roughness: 0.24, clearcoat: 0.80, aiTex: 0.64, bump: 0.24, texScale: 24.0, keepNeutral: true,
   },
+};
+
+const PEREGRINE_RENDER_OPTS = {
+  ss: 2,
+  smScale: 6.2,
+  materials: PEREGRINE_MATS,
+  aiTex: TACTICAL_TEX,
+  aces: true,
+  allowClip: true,
+  bounceLights: [
+    // Crisp ice-cyan plasma bounce from twin dorsal intake grilles onto fuselage & nacelles
+    { pos: [2.0, 6.2, 10.6], color: [0.16, 0.82, 1.0], radius: 9.0, strength: 0.36 },
+    { pos: [2.0, -6.2, 10.6], color: [0.16, 0.82, 1.0], radius: 9.0, strength: 0.36 },
+    // Rear turbine cyan afterburner reflection onto twin fins
+    { pos: [-20.0, 0, 8.6], color: [0.18, 0.80, 1.0], radius: 10.5, strength: 0.34 },
+  ],
 };
 
 export function buildPeregrineMesh() {
   const m = new PbrMesh();
 
   // =========================================================================
-  // 1. CHISELED STEALTH INTERCEPTOR FUSELAGE (Ivory Composite + Navy Subframe)
+  // 1. SLEEK ARROWHEAD STEALTH FUSELAGE (Elongated, Razor-Sharp Diamond Profile)
   // =========================================================================
-  // Lower dark stealth navy underbelly keel
+  // Lower sculpted deep-navy stealth keel (sleek, tucked belly with sharp chines)
   const keelSections = [
-    { x: -24.5, w: 3.4, zBot: 5.0, zTop: 7.4 },
-    { x: -16.0, w: 6.8, zBot: 4.4, zTop: 7.8 },
-    { x: -4.0,  w: 7.4, zBot: 4.0, zTop: 8.2 },
-    { x: 10.0,  w: 5.4, zBot: 4.0, zTop: 7.4 },
-    { x: 21.5,  w: 2.8, zBot: 4.0, zTop: 6.0 },
-    { x: 29.0,  w: 0.3, zBot: 4.0, zTop: 4.5 },
+    { x: -24.0, w: 3.0, zBot: 5.2, zTop: 7.4 },
+    { x: -16.5, w: 5.8, zBot: 4.5, zTop: 8.0 },
+    { x: -6.0,  w: 6.4, zBot: 4.1, zTop: 8.2 },
+    { x: 5.0,   w: 5.6, zBot: 4.1, zTop: 7.8 },
+    { x: 14.5,  w: 3.9, zBot: 4.1, zTop: 6.8 },
+    { x: 22.0,  w: 2.1, zBot: 4.0, zTop: 5.7 },
+    { x: 27.2,  w: 0.85, zBot: 4.0, zTop: 4.7 },
+    { x: 29.0,  w: 0.18, zBot: 4.0, zTop: 4.28 },
   ];
-  const makeStealthRing = ({ x, w, zBot, zTop }) => {
-    const zMid = zBot + (zTop - zBot) * 0.56;
+  const makeStealthChine = ({ x, w, zBot, zTop }) => {
+    const zMid = zBot + (zTop - zBot) * 0.54;
+    const zUp = zMid + (zTop - zMid) * 0.52;
     return [
       [x, 0, zTop],
-      [x, w * 0.65, zTop - (zTop - zMid) * 0.35],
+      [x, w * 0.48, zUp],
+      [x, w * 0.86, zMid + 0.35],
       [x, w, zMid],
-      [x, w * 0.72, zBot],
-      [x, -w * 0.72, zBot],
+      [x, w * 0.78, zBot + 0.55],
+      [x, w * 0.42, zBot],
+      [x, -w * 0.42, zBot],
+      [x, -w * 0.78, zBot + 0.55],
       [x, -w, zMid],
-      [x, -w * 0.65, zTop - (zTop - zMid) * 0.35],
+      [x, -w * 0.86, zMid + 0.35],
+      [x, -w * 0.48, zUp],
     ];
   };
-  m.loftRings(keelSections.map(makeStealthRing), 'navy', {
-    hardness: 0.35,
-    wearFn: (r, c) => (c === 2 || c === 5 ? 0.65 : 0.18),
+  m.loftRings(keelSections.map(makeStealthChine), 'navy', {
+    hardness: 0.34,
+    wearFn: (r, c) => (c === 3 || c === 8 ? 0.65 : 0.14),
   });
 
-  // Upper sculpted ivory-ceramic faceted dorsal spine & stealth nose cone!
+  // Upper chiseled Polar-Ivory dorsal fuselage fairing & razor nose cone!
   const spineSections = [
-    { x: -22.5, w: 3.2, zBot: 7.0, zTop: 10.2 },
-    { x: -14.0, w: 5.2, zBot: 7.4, zTop: 11.4 },
-    { x: -2.0,  w: 5.0, zBot: 7.8, zTop: 11.6 },
-    { x: 11.0,  w: 3.6, zBot: 7.0, zTop: 9.8 },
-    { x: 22.0,  w: 2.0, zBot: 5.2, zTop: 7.2 },
-    { x: 29.0,  w: 0.15, zBot: 4.1, zTop: 4.4 },
+    { x: -23.0, w: 2.6, zBot: 7.2, zTop: 9.8 },
+    { x: -14.0, w: 4.6, zBot: 7.5, zTop: 10.9 },
+    { x: -3.5,  w: 4.8, zBot: 7.6, zTop: 11.2 },
+    { x: 5.5,   w: 4.2, zBot: 7.4, zTop: 10.4 },
+    { x: 14.0,  w: 3.1, zBot: 6.4, zTop: 8.8 },
+    { x: 21.5,  w: 1.85, zBot: 5.2, zTop: 6.9 },
+    { x: 26.8,  w: 0.72, zBot: 4.35, zTop: 5.05 },
+    { x: 29.0,  w: 0.14, zBot: 4.05, zTop: 4.30 },
   ];
-  m.loftRings(spineSections.map(makeStealthRing), 'ivory', {
-    hardness: 0.28,
-    wearFn: (r, c) => (c === 0 || c === 1 || c === 6 ? 0.55 : 0.15),
+  m.loftRings(spineSections.map(makeStealthChine), 'ivory', {
+    hardness: 0.24,
+    wearFn: (r, c) => (c === 0 || c === 1 || c === 10 ? 0.52 : 0.12),
   });
 
-  // Crisp gold & navy armored collar stripes wrapping around the forward stealth nose!
-  for (const [nx, nw, nz] of [[19.5, 2.3, 6.8], [23.8, 1.5, 5.7]]) {
-    m.chamferBeam([nx, -nw, nz], [nx, nw, nz], 0.34, 0.25, 0.34, 0.25, 'gold', 'brass', [0, 0, 1], 0.8);
+  // Sculpted armor step panels along dorsal spine (breaks up flat surfaces into crisp aerospace plates!)
+  m.bevelPanel([[-13.5, -2.5], [-4.5, -2.8], [-3.2, -1.6], [-3.2, 1.6], [-4.5, 2.8], [-13.5, 2.5]], 10.95, 0.42, 'ivory', 'gold', { bevel: 0.90, wear: 0.65 });
+  // Refined dorsal team-color stripe integrated cleanly along spine centerline
+  m.bevelPanel([[-12.6, -1.25], [-4.8, -1.35], [-4.8, 1.35], [-12.6, 1.25]], 11.35, 0.20, 'team', 'gold', { bevel: 0.92, wear: 0.45 });
+  // Forward nose gold precision bands + dark sensor slits + metallic pitot probe
+  for (const [nx, nw, nz] of [[18.8, 2.15, 7.2], [23.6, 1.32, 5.85]]) {
+    m.chamferBeam([nx, -nw, nz], [nx, nw, nz], 0.30, 0.22, 0.30, 0.22, 'gold', 'gold_dark', [0, 0, 1], 0.85);
   }
-  // Dorsal team-color spine identification bar (painted by paint_mask.r!)
-  m.bevelPanel([[-16.5, -1.6], [-4.0, -1.6], [-2.8, 1.6], [-16.5, 1.6]], 11.55, 0.32, 'team', 'gold', { bevel: 0.90, wear: 0.55 });
-  // Rear dorsal cooling louvers
-  for (let i = 0; i < 4; i++) {
-    m.chamferBeam([-21.2 + i * 1.15, -1.3, 10.8], [-21.2 + i * 1.15, 1.3, 10.8], 0.26, 0.22, 0.26, 0.22, 'navy_dark', 'steel', [0, 0, 1], 0.6);
+  m.chamferBeam([20.2, 0, 7.15], [27.4, 0, 4.95], 0.22, 0.18, 0.14, 0.14, 'navy_dark', 'steel', [0, 0, 1], 0.6);
+  // Chin electro-optical cyan sensor bar & recessed belly seam
+  m.chamferBeam([17.5, -1.1, 4.15], [21.5, -0.7, 4.05], 0.28, 0.20, 0.24, 0.18, 'optic', 'navy', [0, 0, 1], 0.0);
+  m.chamferBeam([17.5,  1.1, 4.15], [21.5,  0.7, 4.05], 0.28, 0.20, 0.24, 0.18, 'optic', 'navy', [0, 0, 1], 0.0);
+  m.cylinder([28.4, 0, 4.18], [29.4, 0, 4.18], 0.18, 0.06, 'steel', 10, false, true);
+
+  // Rear dorsal cooling louvers (between twin nacelles) + sleek center exhaust tailcone
+  for (let i = 0; i < 8; i++) {
+    m.chamferBeam([-21.6 + i * 0.95, -1.65, 10.35], [-21.6 + i * 0.95, 1.65, 10.35], 0.22, 0.18, 0.22, 0.18, 'navy_dark', 'steel', [0, 0, 1], 0.65);
   }
+  m.bevelPanel([[-24.5, -1.8], [-21.2, -2.2], [-21.2, 2.2], [-24.5, 1.8]], 8.4, 1.35, 'navy', 'gold', { bevel: 0.90, wear: 0.70 });
 
   // =========================================================================
-  // 2. SLEEK ANGULAR GLASS COCKPIT CANOPY WITH GOLD FRAME
+  // 2. SLEEK ELONGATED DOUBLE-BUBBLE BLUE GLASS CANOPY WITH CHAMPAGNE GOLD BOWS
   // =========================================================================
   const canopySections = [
-    { x: 0.5,  w: 1.8, zBot: 11.2, zTop: 12.6 },
-    { x: 4.2,  w: 3.0, zBot: 10.2, zTop: 13.0 },
-    { x: 10.5, w: 2.5, zBot: 9.0,  zTop: 11.7 },
-    { x: 16.5, w: 1.5, zBot: 7.4,  zTop: 9.2 },
-    { x: 19.8, w: 0.4, zBot: 6.8,  zTop: 7.4 },
+    { x: 1.5,  w: 1.65, zBot: 10.5, zTop: 11.7 },
+    { x: 4.8,  w: 2.65, zBot: 9.8,  zTop: 12.65 },
+    { x: 9.2,  w: 2.55, zBot: 9.0,  zTop: 12.35 },
+    { x: 13.8, w: 2.10, zBot: 8.1,  zTop: 11.05 },
+    { x: 18.2, w: 1.42, zBot: 7.1,  zTop: 9.25 },
+    { x: 21.4, w: 0.55, zBot: 6.45, zTop: 7.35 },
   ];
-  const makeCanopyRing = ({ x, w, zBot, zTop }) => [
-    [x, 0, zTop],
-    [x, w * 0.68, zTop - (zTop - zBot) * 0.22],
-    [x, w, zBot],
-    [x, -w, zBot],
-    [x, -w * 0.68, zTop - (zTop - zBot) * 0.22],
-  ];
+  const makeCanopyRing = ({ x, w, zBot, zTop }) => {
+    const h = zTop - zBot;
+    return [
+      [x, 0, zTop],
+      [x, w * 0.46, zBot + h * 0.88],
+      [x, w * 0.82, zBot + h * 0.52],
+      [x, w, zBot],
+      [x, -w, zBot],
+      [x, -w * 0.82, zBot + h * 0.52],
+      [x, -w * 0.46, zBot + h * 0.88],
+    ];
+  };
   m.loftRings(canopySections.map(makeCanopyRing), 'glass', {
-    hardness: 0.18,
-    wearFn: (r, c) => (c === 0 || c === 1 || c === 4 ? 0.55 : 0.12),
+    hardness: 0.12,
+    wearFn: (r, c) => (c === 0 || c === 1 || c === 6 ? 0.50 : 0.10),
   });
-  // Canopy structural gold bows & center spine
-  for (const [cx, cw, zb, zt] of [[4.5, 3.05, 10.2, 13.05], [10.5, 2.55, 9.0, 11.75], [15.5, 1.75, 7.7, 9.65]]) {
+  // Crisp tapered champagne-gold canopy frame ribs & heavy armored rear canopy turtledeck
+  for (const [cx, cw, zb, zt] of [
+    [4.8, 2.70, 9.8, 12.70],
+    [9.4, 2.60, 9.0, 12.40],
+    [14.0, 2.15, 8.1, 11.10],
+    [18.0, 1.48, 7.15, 9.30],
+  ]) {
+    const h = zt - zb;
     for (const s of [-1, 1]) {
-      m.chamferBeam([cx, 0, zt], [cx, s * cw * 0.70, zt - (zt - zb) * 0.22], 0.24, 0.20, 0.24, 0.20, 'gold', 'brass', [1, 0, 0], 0.85);
-      m.chamferBeam([cx, s * cw * 0.70, zt - (zt - zb) * 0.22], [cx, s * cw, zb], 0.24, 0.20, 0.24, 0.20, 'gold', 'brass', [1, 0, 0], 0.85);
+      m.chamferBeam([cx, 0, zt], [cx, s * cw * 0.50, zb + h * 0.88], 0.20, 0.18, 0.20, 0.18, 'gold', 'gold_dark', [1, 0, 0], 0.90);
+      m.chamferBeam([cx, s * cw * 0.50, zb + h * 0.88], [cx, s * cw * 0.85, zb + h * 0.50], 0.20, 0.18, 0.20, 0.18, 'gold', 'gold_dark', [1, 0, 0], 0.90);
+      m.chamferBeam([cx, s * cw * 0.85, zb + h * 0.50], [cx, s * cw, zb], 0.20, 0.18, 0.20, 0.18, 'gold', 'gold_dark', [1, 0, 0], 0.90);
     }
   }
-  m.chamferBeam([0.8, 0, 12.6], [4.5, 0, 13.05], 0.26, 0.22, 0.26, 0.22, 'ivory', 'gold', [0, 0, 1], 0.8);
-  m.chamferBeam([4.5, 0, 13.05], [16.5, 0, 9.25], 0.24, 0.20, 0.20, 0.18, 'gold', 'brass', [0, 0, 1], 0.85);
+  // Canopy sill rails & dorsal spine frame
+  m.chamferBeam([1.5, 0, 11.75], [4.8, 0, 12.70], 0.28, 0.22, 0.26, 0.20, 'ivory', 'gold', [0, 0, 1], 0.85);
+  m.chamferBeam([4.8, 0, 12.70], [18.2, 0, 9.30], 0.22, 0.18, 0.18, 0.16, 'gold', 'gold_dark', [0, 0, 1], 0.90);
+  for (const s of [-1, 1]) {
+    m.chamferBeam([4.5, s * 2.75, 9.75], [18.2, s * 1.50, 7.10], 0.24, 0.22, 0.20, 0.18, 'gold', 'gold_dark', [0, 0, 1], 0.88);
+  }
 
   // =========================================================================
-  // 3. SWEPT STEALTH WINGS, DORSAL ANGULAR TURBINE NACELLES & TWIN CANTED FINS
+  // 3. SYMMETRIC LERX CHEEKS, RAZOR SWEPT WINGS, TUCKED NACELLES & TALL FINS
   // =========================================================================
   for (const side of [-1, 1]) {
     const mirror = pts => pts.map(([x, y]) => [x, y * side]);
 
-    // Swept main wing base (dark navy composite understructure) + layered ivory ceramic upper armor!
-    m.bevelPanel(mirror([[9.5, 3.6], [-5.5, 25.8], [-17.5, 27.2], [-15.8, 14.2], [-22.5, 6.8], [-11.5, 3.6]]), 5.8, 1.45, 'navy', 'navy_dark', { bevel: 0.94, wear: 0.65 });
-    m.bevelPanel(mirror([[7.8, 4.6], [-5.2, 23.8], [-15.2, 25.2], [-13.6, 13.8], [-18.5, 7.6], [-9.2, 4.6]]), 7.25, 0.62, 'ivory', 'gold', { bevel: 0.93, wear: 0.72 });
-    // Secondary stepped ivory wing panel with crisp seam separation
-    m.bevelPanel(mirror([[2.5, 6.5], [-4.8, 18.8], [-12.0, 20.0], [-10.5, 11.2], [-4.2, 6.5]]), 7.85, 0.28, 'ivory_warm', 'navy', { bevel: 0.94, wear: 0.52 });
+    // --- A. STEPPED AEROSPACE LERX SHOULDER CHEEKS (Signature Concept Art Detail!) ---
+    m.bevelPanel(mirror([[15.5, 2.4], [6.5, 6.2], [-2.5, 6.6], [1.5, 3.6], [11.5, 2.0]]), 6.8, 1.55, 'navy', 'navy_dark', { bevel: 0.92, wear: 0.65 });
+    m.bevelPanel(mirror([[14.2, 2.7], [6.8, 5.4], [0.5, 5.6], [3.5, 3.5], [11.2, 2.2]]), 8.32, 0.42, 'ivory', 'gold', { bevel: 0.91, wear: 0.78 });
+    // Glowing cyan forward cheek intake slit & gold shoulder trim bar
+    m.chamferBeam([12.2, side * 4.4, 7.6], [7.2, side * 5.8, 7.8], 0.28, 0.20, 0.28, 0.20, 'gold', 'gold_dark', [0, 0, 1], 0.88);
+    m.chamferBeam([10.5, side * 4.8, 7.1], [6.6, side * 5.9, 7.2], 0.24, 0.18, 0.24, 0.18, 'optic_core', 'optic', [0, 0, 1], 0.0);
+    // Lower side maneuvering thruster glow pod
+    m.chamferBeam([4.2, side * 6.4, 5.6], [0.8, side * 6.6, 5.6], 0.42, 0.34, 0.38, 0.30, 'navy_dark', 'gold', [0, 0, 1], 0.7);
+    m.chamferBeam([4.4, side * 6.5, 5.6], [2.4, side * 6.7, 5.6], 0.22, 0.18, 0.20, 0.16, 'optic', 'optic_core', [0, 0, 1], 0.0);
 
-    // Owner team-color wing chevron stripe (remapped cleanly via paint_mask.r!)
-    m.bevelPanel(mirror([[-5.8, 24.4], [-14.8, 25.4], [-13.8, 20.8], [-4.4, 19.6]]), 7.90, 0.22, 'team', 'gold', { bevel: 0.94, wear: 0.50 });
+    // --- B. RAZOR-THIN SWEPT TRAPEZOIDAL STEALTH WINGS (Crisp Ivory + Gold Tips + Falcon Insignia) ---
+    // Structural dark-navy stealth wing core (thinner, wider, sleeker sweep!)
+    m.bevelPanel(mirror([[9.2, 4.4], [-3.2, 24.8], [-11.8, 26.8], [-15.8, 24.4], [-13.6, 12.2], [-17.5, 5.2], [-8.5, 4.4]]), 6.0, 1.15, 'navy', 'navy_dark', { bevel: 0.94, wear: 0.62 });
+    // Primary Polar-Ivory ceramic upper wing skin (cleanly recessed seam margins!)
+    m.bevelPanel(mirror([[7.6, 5.4], [-3.4, 23.2], [-10.8, 24.9], [-14.2, 22.8], [-12.2, 12.0], [-14.5, 6.2], [-7.6, 5.4]]), 7.12, 0.56, 'ivory', 'ivory_warm', { bevel: 0.94, wear: 0.60 });
+    // Stepped inner wing armor fairing plate
+    m.bevelPanel(mirror([[4.2, 6.2], [-2.8, 17.6], [-9.2, 18.8], [-10.5, 11.4], [-5.2, 6.2]]), 7.66, 0.22, 'ivory_warm', 'navy', { bevel: 0.95, wear: 0.45 });
+    // Trailing-edge flaperon & outboard aileron panels (crisp aerospace panel break!)
+    m.bevelPanel(mirror([[-11.6, 12.4], [-13.6, 22.2], [-15.4, 22.8], [-13.4, 12.4]]), 6.85, 0.36, 'ivory_warm', 'navy_dark', { bevel: 0.94, wear: 0.58 });
+    // Signature Champagne-Gold Wingtip Cap & Leading-Edge Accent Bar!
+    m.bevelPanel(mirror([[-3.2, 23.0], [-11.2, 25.2], [-15.4, 24.2], [-13.8, 21.8], [-4.8, 20.8]]), 7.45, 0.36, 'gold', 'gold_dark', { bevel: 0.92, wear: 0.85 });
+    // Integrated owner team-color tactical band nestled neatly beside the gold wingtip (no floating blue tape!)
+    m.bevelPanel(mirror([[-4.8, 21.0], [-13.4, 22.0], [-12.6, 18.8], [-3.8, 17.8]]), 7.70, 0.20, 'team', 'gold', { bevel: 0.94, wear: 0.48 });
 
-    // Iconic dark stealth falcon wing-emblem chevron (matches falcon-polar-v1.png!)
-    m.bevelPanel(mirror([[-2.2, 12.6], [-6.8, 18.5], [-10.4, 18.8], [-7.2, 14.8], [-11.4, 14.5], [-8.8, 11.5]]), 8.15, 0.14, 'navy_dark', 'navy', { bevel: 0.95, wear: 0.35 });
-    // Crisp glowing cyan wing leading-edge tactical strip & wingtip nav beacon!
-    m.chamferBeam([2.2, side * 12.2, 7.5], [-3.8, side * 20.8, 7.5], 0.36, 0.22, 0.32, 0.20, 'optic', 'optic', [0, 0, 1], 0.0);
-    m.chamferBeam([-13.5, side * 25.6, 7.6], [-16.6, side * 26.2, 7.6], 0.45, 0.28, 0.40, 0.25, 'optic_core', 'optic', [0, 0, 1], 0.0);
-    // Forward shoulder cyan optical sensor
-    m.chamferBeam([2.5, side * 4.9, 8.6], [7.2, side * 3.8, 8.0], 0.28, 0.20, 0.24, 0.18, 'optic', 'navy', [0, 0, 1], 0.0);
+    // Sculpted Multi-Feather Deep-Navy Falcon Wing Emblem (matches falcon-polar-v1.png!)
+    m.bevelPanel(mirror([[-1.6, 10.6], [-4.2, 15.8], [-6.6, 16.2], [-5.0, 12.8], [-7.8, 13.8], [-9.2, 13.6], [-6.8, 10.8], [-9.6, 11.2], [-7.4, 9.2]]), 7.88, 0.14, 'navy_dark', 'navy', { bevel: 0.95, wear: 0.30 });
 
-    // Swept rear horizontal tailplanes (gold-edged ivory over navy)
-    m.bevelPanel(mirror([[-14.5, 10.5], [-22.5, 19.8], [-27.2, 18.6], [-23.8, 8.2]]), 5.0, 1.15, 'ivory', 'gold', { bevel: 0.92, wear: 0.72 });
+    // Glowing ice-cyan wing leading-edge optical bar + wingtip nav crystal
+    m.chamferBeam([2.6, side * 12.0, 7.2], [-2.2, side * 19.6, 7.2], 0.32, 0.20, 0.28, 0.18, 'optic_core', 'optic', [0, 0, 1], 0.0);
+    m.chamferBeam([-9.4, side * 25.0, 7.35], [-13.2, side * 25.5, 7.35], 0.36, 0.24, 0.32, 0.22, 'optic_core', 'optic', [0, 0, 1], 0.0);
+    // 6 crisp flush titanium wing fasteners
+    for (const [bx, by] of [[3.0, 9.0], [0.2, 13.2], [-2.5, 17.2], [-6.8, 10.8], [-9.2, 15.2], [-11.2, 19.2]]) {
+      m.cylinder([bx, side * by, 7.72], [bx, side * by, 7.98], 0.20, 0.16, 'steel', 8, false, true);
+    }
 
-    // --- TWIN ANGULAR STEALTH DORSAL TURBINE NACELLES (replaces old round tubes!) ---
-    // Rectangular/hexagonal stealth cowling with gold intake lip & horizontal glowing cyan plasma slats!
-    const ny = side * 8.2;
+    // --- C. SLEEK TUCKED TWIN STEALTH TURBINE NACELLES (No More Boxy White Pipes!) ---
+    // Tucked tight against rear spine (ny = 6.6) with dramatic tapered profile & exposed gunmetal turbine rear!
+    const ny = side * 6.6;
     const nacSections = [
-      { x: -23.0, w: 3.1, zBot: 7.4, zTop: 12.2 },
-      { x: -17.5, w: 4.1, zBot: 7.6, zTop: 14.2 },
-      { x: -4.0,  w: 4.1, zBot: 7.8, zTop: 14.4 },
-      { x: 1.5,   w: 3.6, zBot: 8.0, zTop: 13.6 },
+      { x: -17.0, w: 2.8, zBot: 7.4, zTop: 11.4 },
+      { x: -12.5, w: 3.3, zBot: 7.6, zTop: 12.8 },
+      { x: -5.5,  w: 3.4, zBot: 7.8, zTop: 13.2 },
+      { x: -0.5,  w: 3.1, zBot: 8.0, zTop: 12.6 },
     ];
     const nacRings = nacSections.map(({ x, w, zBot, zTop }) => {
-      const zm = (zBot + zTop) * 0.52;
+      const zm = (zBot + zTop) * 0.54;
       return [
-        [x, ny - w * 0.65, zTop], [x, ny + w * 0.65, zTop],
-        [x, ny + w, zm], [x, ny + w * 0.78, zBot],
-        [x, ny - w * 0.78, zBot], [x, ny - w, zm],
+        [x, ny - w * 0.56, zTop], [x, ny + w * 0.56, zTop],
+        [x, ny + w, zm], [x, ny + w * 0.80, zBot],
+        [x, ny - w * 0.80, zBot], [x, ny - w, zm],
       ];
     });
     m.loftRings(nacRings, 'ivory', {
-      hardness: 0.32,
-      wearFn: (r, c) => (c === 0 || c === 1 ? 0.62 : 0.18),
+      hardness: 0.26,
+      wearFn: (r, c) => (c === 0 || c === 1 ? 0.58 : 0.14),
     });
-    // Heavy navy armored side cheek along outer nacelle flank
-    m.bevelPanel([[ -19.5, ny + side * 2.2 ], [ -2.5, ny + side * 2.2 ], [ -2.5, ny + side * 4.3 ], [ -19.5, ny + side * 4.3 ]], 8.6, 3.8, 'navy', 'navy_dark', { bevel: 0.92, wear: 0.6 });
-    // Iconic gold hexagonal intake collar frame + recessed dark cavity + 3 glowing cyan plasma intake slats!
-    m.chamferBeam([1.2, ny - 3.4, 13.5], [1.2, ny + 3.4, 13.5], 0.55, 0.45, 0.55, 0.45, 'gold', 'brass', [0, 0, 1], 0.88);
-    m.chamferBeam([1.2, ny - 3.4, 8.2],  [1.2, ny + 3.4, 8.2],  0.55, 0.45, 0.55, 0.45, 'gold', 'brass', [0, 0, 1], 0.88);
-    m.chamferBeam([1.2, ny - 3.4, 8.2],  [1.2, ny - 3.4, 13.5], 0.55, 0.45, 0.55, 0.45, 'gold', 'brass', [1, 0, 0], 0.88);
-    m.chamferBeam([1.2, ny + 3.4, 8.2],  [1.2, ny + 3.4, 13.5], 0.55, 0.45, 0.55, 0.45, 'gold', 'brass', [1, 0, 0], 0.88);
-    // Dark recessed intake core + 3 bright glowing cyan horizontal plasma slats (signature concept look!)
-    m.cylinder([0.8, ny, 10.9], [1.3, ny, 10.9], 2.75, 2.70, 'navy_dark', 12, false, true);
-    for (const sz of [9.6, 10.9, 12.2]) {
-      m.chamferBeam([1.4, ny - 2.2, sz], [1.4, ny + 2.2, sz], 0.34, 0.26, 0.34, 0.26, 'optic_core', 'optic', [0, 0, 1], 0.0);
+    // Dark navy contoured armor flank along outer nacelle + 5 angled bypass gills
+    m.bevelPanel([[-16.5, ny + side * 1.4], [-1.8, ny + side * 1.4], [-1.8, ny + side * 3.45], [-16.5, ny + side * 3.45]], 8.2, 3.2, 'navy', 'navy_dark', { bevel: 0.90, wear: 0.58 });
+    for (let g = 0; g < 5; g++) {
+      const gx = -14.8 + g * 2.4;
+      m.chamferBeam([gx, ny + side * 3.42, 9.1], [gx + 1.1, ny + side * 3.42, 11.0], 0.20, 0.20, 0.20, 0.20, 'gold', 'steel', [1, 0, 0], 0.82);
     }
-    // Top dorsal gold-trimmed turbine access hatch & cooling vents
-    m.bevelPanel([[-15.5, ny - 2.0], [-5.0, ny - 2.0], [-5.0, ny + 2.0], [-15.5, ny + 2.0]], 14.3, 0.38, 'navy', 'gold', { bevel: 0.90, wear: 0.72 });
-    for (let j = 0; j < 5; j++) {
-      m.chamferBeam([-14.2 + j * 1.9, ny - 1.3, 14.78], [-14.2 + j * 1.9, ny + 1.3, 14.78], 0.24, 0.16, 0.24, 0.16, 'navy_dark', 'steel', [0, 0, 1], 0.5);
+    // Signature Hexagonal Champagne-Gold Intake Collar Frame + Recessed Cavity + 3 Glowing Cyan Plasma Slats!
+    m.chamferBeam([-0.3, ny - 2.6, 12.5], [-0.3, ny + 2.6, 12.5], 0.48, 0.40, 0.48, 0.40, 'gold', 'gold_dark', [0, 0, 1], 0.92);
+    m.chamferBeam([-0.3, ny - 2.6, 8.2],  [-0.3, ny + 2.6, 8.2],  0.48, 0.40, 0.48, 0.40, 'gold', 'gold_dark', [0, 0, 1], 0.92);
+    m.chamferBeam([-0.3, ny - 2.6, 8.2],  [-0.3, ny - 2.6, 12.5], 0.48, 0.40, 0.48, 0.40, 'gold', 'gold_dark', [1, 0, 0], 0.92);
+    m.chamferBeam([-0.3, ny + 2.6, 8.2],  [-0.3, ny + 2.6, 12.5], 0.48, 0.40, 0.48, 0.40, 'gold', 'gold_dark', [1, 0, 0], 0.92);
+    m.cylinder([-0.8, ny, 10.35], [-0.2, ny, 10.35], 2.35, 2.30, 'navy_dark', 16, false, true);
+    for (const sz of [9.35, 10.35, 11.35]) {
+      m.chamferBeam([-0.1, ny - 1.85, sz], [-0.1, ny + 1.85, sz], 0.28, 0.22, 0.28, 0.22, 'optic_core', 'optic', [0, 0, 1], 0.0);
     }
-    // Rear vectoring exhaust thruster nozzle with glowing cyan afterburner ring!
-    m.cylinder([-22.6, ny, 9.8], [-24.4, ny, 9.8], 2.95, 2.35, 'gunmetal', 16, false, true, 0.22);
-    m.cylinder([-24.2, ny, 9.8], [-24.6, ny, 9.8], 1.85, 1.75, 'optic', 14, false, true);
-    m.cylinder([-24.5, ny, 9.8], [-24.75, ny, 9.8], 1.05, 0.95, 'optic_core', 12, false, true);
+    // Dorsal nacelle gold trim strips & louvered hatch
+    m.bevelPanel([[-13.5, ny - 1.5], [-3.2, ny - 1.5], [-3.2, ny + 1.5], [-13.5, ny + 1.5]], 13.05, 0.32, 'navy', 'gold', { bevel: 0.90, wear: 0.72 });
+    for (let j = 0; j < 7; j++) {
+      m.chamferBeam([-12.6 + j * 1.4, ny - 1.0, 13.45], [-12.6 + j * 1.4, ny + 1.0, 13.45], 0.18, 0.14, 0.18, 0.14, 'navy_dark', 'steel', [0, 0, 1], 0.62);
+    }
 
-    // --- TWIN BROAD CANTED STEALTH VERTICAL TAIL FINS (ivory both sides + gold edge & cyan spine slit!) ---
-    m.curvedArmorPlate(4, 3, (u, v) => {
-      const x = -22.8 + u * 10.5 - v * 5.2;
-      const z = 11.2 + v * 10.6;
-      const y = side * (9.6 + v * 4.4);
-      return [x, y, z];
-    }, 1.15, 'ivory', 'gold', 'ivory_warm', {
-      bevelInset: 0.12, edgeWear: 0.78, hardness: 0.24, outwardHint: [0, side, 0.3],
-    });
-    // Team-color insignia strip on vertical tail fin
-    m.curvedArmorPlate(2, 2, (u, v) => {
-      const x = -22.2 + u * 5.2 - v * 2.4;
-      const z = 14.8 + v * 5.2;
-      const y = side * (11.2 + v * 2.15 + 0.18);
-      return [x, y, z];
-    }, 0.22, 'team', 'gold', 'navy', {
-      bevelInset: 0.08, edgeWear: 0.5, hardness: 0.2, outwardHint: [0, side, 0.3],
-    });
-    // Glowing cyan leading-edge sensor slit on tail fin
-    m.chamferBeam([-13.2, side * 10.2, 12.6], [-17.4, side * 13.6, 20.6], 0.34, 0.24, 0.28, 0.20, 'optic', 'navy', [1, 0, 0], 0.0);
+    // Exposed mechanical gunmetal rear turbine barrel + 14 sawtooth vectoring petals + glowing cyan afterburner!
+    m.cylinder([-16.2, ny, 9.4], [-22.4, ny, 9.4], 2.75, 2.45, 'gunmetal', 24, false, true, 0.25);
+    for (const rx of [-17.4, -19.2, -21.0]) {
+      m.torus([rx, ny, 9.4], 2.66, 0.24, 'steel', 20, 8, { axis: [1, 0, 0], wear: 0.65 });
+    }
+    m.cylinder([-22.2, ny, 9.4], [-24.4, ny, 9.4], 2.50, 1.98, 'navy_dark', 24, false, true, 0.24);
+    for (let p = 0; p < 14; p++) {
+      const pa = (p * Math.PI * 2) / 14;
+      const py0 = ny + Math.cos(pa) * 2.46, pz0 = 9.4 + Math.sin(pa) * 2.46;
+      const py1 = ny + Math.cos(pa) * 1.92, pz1 = 9.4 + Math.sin(pa) * 1.92;
+      m.chamferBeam([-22.3, py0, pz0], [-24.55, py1, pz1], 0.24, 0.16, 0.15, 0.12, p % 2 === 0 ? 'gunmetal' : 'steel', 'gold', [0, Math.cos(pa), Math.sin(pa)], 0.80);
+    }
+    m.cylinder([-24.1, ny, 9.4], [-24.58, ny, 9.4], 1.62, 1.54, 'optic', 20, false, true);
+    m.cylinder([-24.45, ny, 9.4], [-24.75, ny, 9.4], 0.96, 0.86, 'optic_core', 14, false, true);
 
-    // --- DUAL UNDERWING MISSILE CLUSTERS (Gold-collared stealth missiles!) ---
-    for (const my of [12.8, 17.6]) {
-      m.chamferBeam([-10.5, side * my, 5.8], [0.5, side * my, 5.8], 0.65, 1.35, 0.65, 1.35, 'navy', 'gold', [0, 0, 1], 0.7);
-      m.cylinder([-12.5, side * my, 3.6], [2.2, side * my, 3.6], 1.05, 1.02, 'ivory_warm', 10, true, true, 0.16);
-      m.cylinder([2.0, side * my, 3.6], [6.6, side * my, 3.6], 0.98, 0.18, 'navy', 10, false, true);
-      m.cylinder([-5.5, side * my, 3.6], [-3.8, side * my, 3.6], 1.15, 1.15, 'gold', 10, true, true, 0.2);
-      m.cylinder([-10.2, side * my, 3.6], [-8.8, side * my, 3.6], 1.12, 1.12, 'team', 10, true, true);
+    // Swept rear horizontal tail stabilizer (crisp ivory + champagne gold tip trim)
+    m.bevelPanel(mirror([[-15.5, 8.2], [-23.0, 17.6], [-26.6, 16.4], [-23.4, 7.2]]), 5.6, 0.85, 'ivory', 'gold', { bevel: 0.92, wear: 0.78 });
+    m.bevelPanel(mirror([[-21.8, 10.6], [-24.6, 16.6], [-26.2, 15.8], [-23.4, 9.8]]), 6.40, 0.18, 'navy', 'gold', { bevel: 0.93, wear: 0.68 });
+
+    // --- D. TALL, RAZOR-SLEEK CANTED TWIN VERTICAL TAIL FINS (Gold-Capped Tip + Clean Falcon Insignia!) ---
+    // No floating blue tape! Crisp ceramic fin with gold apex cap, gold base collar & slim cyan leading sensor slit!
+    m.curvedArmorPlate(6, 5, (u, v) => {
+      const x = -23.6 + u * 10.4 - v * 5.8 - u * v * 2.2;
+      const z = 10.4 + v * 11.4;
+      const y = side * (8.4 + v * 4.6);
+      return [x, y, z];
+    }, 0.86, 'ivory', 'gold', 'ivory_warm', {
+      bevelInset: 0.12, edgeWear: 0.82, hardness: 0.20, outwardHint: [0, side, 0.3],
+    });
+    // Signature Champagne-Gold Fin Apex Cap (straight off concept art!)
+    m.curvedArmorPlate(3, 2, (u, v) => {
+      const vv = 0.82 + v * 0.19;
+      const x = -23.6 + u * 10.4 - vv * 5.8 - u * vv * 2.2;
+      const z = 10.4 + vv * 11.4;
+      const y = side * (8.4 + vv * 4.6 + 0.04);
+      return [x, y, z];
+    }, 0.94, 'gold', 'gold_dark', 'gold', {
+      bevelInset: 0.10, edgeWear: 0.88, hardness: 0.18, outwardHint: [0, side, 0.3],
+    });
+    // Dark navy fin root fairing & rudder hinge line + razor cyan leading-edge optical slit
+    m.chamferBeam([-21.2, side * 9.0, 11.4], [-25.6, side * 12.6, 20.6], 0.16, 0.15, 0.14, 0.13, 'navy_dark', 'steel', [1, 0, 0], 0.65);
+    m.chamferBeam([-13.4, side * 8.8, 11.2], [-19.4, side * 12.6, 20.2], 0.26, 0.20, 0.20, 0.16, 'optic_core', 'optic', [1, 0, 0], 0.0);
+
+    // --- E. DUAL UNDERWING STEALTH MISSILE RACKS (4 Gold-Collared Precision Missiles!) ---
+    for (const my of [12.4, 16.8]) {
+      // Aerodynamic pylon rail
+      m.chamferBeam([-9.8, side * my, 5.8], [0.8, side * my, 5.8], 0.58, 1.25, 0.58, 1.25, 'navy', 'gold', [0, 0, 1], 0.78);
+      // Missile body, dark nosecone, glass seeker, dual champagne-gold rings & team stripe
+      m.cylinder([-11.8, side * my, 3.8], [2.4, side * my, 3.8], 0.98, 0.96, 'ivory_warm', 14, true, true, 0.14);
+      m.cylinder([2.2, side * my, 3.8], [6.2, side * my, 3.8], 0.94, 0.22, 'navy', 14, false, true);
+      m.cylinder([6.0, side * my, 3.8], [6.6, side * my, 3.8], 0.22, 0.08, 'glass', 10, false, true);
+      m.cylinder([-4.8, side * my, 3.8], [-3.4, side * my, 3.8], 1.08, 1.08, 'gold', 14, true, true, 0.20);
+      m.cylinder([-9.6, side * my, 3.8], [-8.4, side * my, 3.8], 1.06, 1.06, 'gold', 14, true, true, 0.20);
+      for (let f = 0; f < 4; f++) {
+        const fa = (f * Math.PI) / 2 + Math.PI / 4;
+        const dy = Math.cos(fa) * 1.75, dz = Math.sin(fa) * 1.75;
+        m.chamferBeam([-11.6, side * my, 3.8], [-10.2, side * my + dy, 3.8 + dz], 0.12, 0.36, 0.10, 0.20, 'navy', 'gold', [1, 0, 0], 0.78);
+      }
     }
   }
 
@@ -314,7 +434,7 @@ export function bakePeregrineAtlas() {
     scale: S,
     origin: [OX * S, OY * S],
     source: 'authored mesh in FALC model coordinates, RA2 orthographic camera',
-    revision: 'detail-20261118',
+    revision: 'detail-20261202-sleek6x',
     supersampling: 2,
     material_sha256: MATERIAL_SHA256,
     inputs: {
@@ -333,10 +453,7 @@ export function bakePeregrineAtlas() {
     const c = Math.cos(az), s = Math.sin(az), ce = Math.sqrt(0.75);
     const project = p => [(OX - p[0] * s + p[1] * c) * S, (OY + (p[0] * c + p[1] * s) * 0.5 - p[2] * ce) * S];
 
-    // Generic camera frame (12 - facing + 32) % 32 matches native RA2 FALC projection!
-    const square = renderPbr(mesh, (12 - facing + 32) % 32, 128 * S, [OX, OY], 1.0, {
-      ss: 2, smScale: 5.8, materials: PEREGRINE_MATS, allowClip: true,
-    });
+    const square = renderPbr(mesh, (12 - facing + 32) % 32, 128 * S, [OX, OY], 1.0, PEREGRINE_RENDER_OPTS);
     const tileRgba = new Uint8Array(FW * FH * 4);
     for (let y = 0; y < FH; y++) {
       tileRgba.set(square.rgba.subarray(y * 128 * S * 4, (y * 128 * S + FW) * 4), y * FW * 4);
@@ -361,7 +478,7 @@ export function bakePeregrineAtlas() {
     }
     manifest.bounds.push([minX, minY, maxX - minX + 1, maxY - minY + 1]);
     manifest.muzzles.push(project([29, 0, 4]));
-    manifest.engines.push([-1, 1].map(side => project([-9, side * 8, 6])));
+    manifest.engines.push([-1, 1].map(side => project([-9, side * 6.6, 6])));
     manifest.frame_hashes.push(hash(tileRgba));
   }
 
@@ -374,20 +491,24 @@ export function bakePeregrineAtlas() {
   fs.writeFileSync(new URL('peregrine_polar_32.json', output), JSON.stringify(manifest, null, 2) + '\n');
   console.log(JSON.stringify({
     stem: 'peregrine_polar_32',
+    tile: [FW, FH],
+    atlas: `${AW}x${AH}`,
     triangles: mesh.faces.length,
     bodyBytes: bodyPng.length,
     maskBytes: maskPng.length,
     totalBytes: bodyPng.length + maskPng.length,
-    under1_5MB: bodyPng.length + maskPng.length < 1500000,
+    under4_5MB: bodyPng.length + maskPng.length < 4500000,
   }));
 }
 
-if (process.argv.includes('--preview')) {
-  const outDir = process.argv[process.argv.indexOf('--preview') + 1] || '.';
-  writePreviewPack(() => buildPeregrineMesh(), outDir, 'peregrine_pbr', {
-    modelScale: 1.55, origin: [64, 86], heroFrame: 4, heroOrigin: [64, 84], heroScale: 1.65,
-    materials: PEREGRINE_MATS,
-  });
-} else {
-  bakePeregrineAtlas();
+if (process.argv[1] && process.argv[1].endsWith('peregrine_model.mjs')) {
+  if (process.argv.includes('--preview')) {
+    const outDir = process.argv[process.argv.indexOf('--preview') + 1] || '.';
+    writePreviewPack(() => buildPeregrineMesh(), outDir, 'peregrine_pbr', {
+      modelScale: 1.55, origin: [64, 86], heroFrame: 4, heroOrigin: [64, 84], heroScale: 1.65,
+      renderOpts: PEREGRINE_RENDER_OPTS,
+    });
+  } else {
+    bakePeregrineAtlas();
+  }
 }

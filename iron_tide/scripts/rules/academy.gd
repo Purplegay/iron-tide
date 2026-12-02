@@ -2,6 +2,8 @@ extends RefCounted
 const P=preload("res://scripts/rules/progression_parameters.gd")
 ## Permanent progression is written through MetaProgress's atomic profile replacement.
 const LEGACY_HEROES := {"E1":"守望者", "E2":"炉火", "MTNK":"北辰", "HTNK":"铁脊"}
+const CLASSIC_PIXEL_SKIN_IDS := ["E1", "E2"]
+const CLASSIC_PIXEL_UNLOCK_HINT := "经典像素风皮肤 · 随这位英雄完成任意一章远征同行委托并获胜后获赠。"
 const HEROES := {"E1":"守望者", "E2":"炉火", "MTNK":"北辰", "HTNK":"铁脊", "TANY":"谭雅", "BORIS":"鲍里斯", "ORCA":"游隼", "TTNK":"雷铸", "FV":"引片", "HARV":"老秤", "TNKD":"钨锋", "TERROR":"燃芯", "CLNT":"克林特", "ARND":"阿诺", "STLN":"史泰龙"}
 const Stars = preload("res://scripts/rules/hollywood_heroes.gd")
 const Commandos = preload("res://scripts/units/expansion_2_commandos.gd")
@@ -29,6 +31,28 @@ static func hero_requirement(id:String) -> int:
 
 static func legacy_bonuses(unit) -> bool:
 	return unit.special.get("academy_hero","") in LEGACY_HEROES
+
+static func classic_pixel_skin_unlocked(meta, id: String) -> bool:
+	return id in CLASSIC_PIXEL_SKIN_IDS and not meta.hero_story_archive.get(id, {}).is_empty()
+
+static func using_classic_pixel_skin(meta, id: String) -> bool:
+	return classic_pixel_skin_unlocked(meta, id) and bool(meta.academy.get("hero_skin_pixel", {}).get(id, false))
+
+static func classic_pixel_switch_action(meta, id: String) -> String:
+	return "换回高清 3D 皮肤" if using_classic_pixel_skin(meta, id) else "换用经典像素风皮肤"
+
+static func set_classic_pixel_skin(meta, id: String, enabled: bool) -> bool:
+	if not classic_pixel_skin_unlocked(meta, id):
+		return false
+	var old: Dictionary = meta.academy.duplicate(true)
+	var wallet: Dictionary = meta.currency.duplicate(true)
+	var owned: Array = meta.unlocked_skills.duplicate()
+	var pixel_map: Dictionary = meta.academy.get_or_add("hero_skin_pixel", {})
+	if enabled:
+		pixel_map[id] = true
+	else:
+		pixel_map.erase(id)
+	return commit(meta, old, wallet, owned)
 
 static func pair6_alt_count(meta, id: String) -> int:
 	if id == "TNKD":
@@ -218,7 +242,7 @@ static func today(meta) -> Dictionary:
 	return daily if daily.get("date") == date else {"date":date, "units":0, "t3":0, "start":0, "win":0}
 
 static func eligible(world) -> bool:
-	return world.skirmish and not world.gm_unit_lab and not world.match_id.is_empty()
+	return world.skirmish and not world.gm_unit_lab and not bool(world.grand_sector_mode) and not world.match_id.is_empty()
 
 static func started(meta, world) -> void:
 	if not eligible(world): return
@@ -282,7 +306,7 @@ static func built(meta, world, id: String, unit, factory:Building=null) -> void:
 	if not HEROES.has(id) or not BattleRequest.extensions_enabled() or id in ["MTNK","HTNK","ORCA","TTNK","TNKD","TERROR"]: return
 	promote(meta,world,id,unit,factory)
 
-static func promote(meta,world,id:String,unit,factory:Building=null) -> void:
+static func promote(meta,world,id:String,unit,factory:Building=null,force_grand_hero:bool=false) -> void:
 	if id in Commandos.IDS and (not BattleRequest.extensions_enabled() or not is_instance_valid(unit) or unit.unit_id!=id or unit.side!="ally" or Commandos.R.temporary(unit)):return
 	var expedition:Dictionary=BattleRequest.combat_context.get("expedition",{})
 	if not expedition.is_empty():
@@ -290,10 +314,10 @@ static func promote(meta,world,id:String,unit,factory:Building=null) -> void:
 		if id not in roster.owned(expedition) or id in roster.wounded(expedition):return
 		meta=BattleRequest.combat_context.expedition_hero_profile
 	if id in Stars.IDS:
-		if not expedition.is_empty():Stars.promote(unit)
+		if not expedition.is_empty() or force_grand_hero:Stars.promote(unit)
 		return
 	if id in ["FV","HARV"]:
-		if not expedition.is_empty():preload("res://scripts/units/convoy_heroes.gd").promote(unit,world,meta)
+		if not expedition.is_empty() or force_grand_hero:preload("res://scripts/units/convoy_heroes.gd").promote(unit,world,meta)
 		return
 	if id=="ORCA":
 		preload("res://scripts/units/peregrine.gd").promote(meta,world,unit)
@@ -308,8 +332,8 @@ static func promote(meta,world,id:String,unit,factory:Building=null) -> void:
 		preload("res://scripts/units/sparkcore_hero.gd").promote(meta,world,unit)
 		return
 	var deployed: Dictionary = world.allied_state.get_or_add("named_heroes", {})
-	if id in Commandos.IDS and expedition.is_empty() and not BattleRequest.combat_context.get("commando_hero_unlocked",{}).get(id,false):return
-	if deployed.has(id) or (id not in Commandos.IDS and expedition.is_empty() and int(meta.academy.get("hero_builds", {}).get(id, 0)) < hero_requirement(id)): return
+	if not force_grand_hero and id in Commandos.IDS and expedition.is_empty() and not BattleRequest.combat_context.get("commando_hero_unlocked",{}).get(id,false):return
+	if deployed.has(id) or (not force_grand_hero and id not in Commandos.IDS and expedition.is_empty() and int(meta.academy.get("hero_builds", {}).get(id, 0)) < hero_requirement(id)): return
 	deployed[id] = 10
 	unit.special.academy_hero = id
 	unit.equip_hero_cards()
@@ -318,6 +342,10 @@ static func promote(meta,world,id:String,unit,factory:Building=null) -> void:
 	unit.display_name = "%s · %s" % [unit.display_name, HEROES[id]]
 	if id in Commandos.IDS:unit.display_name=hero_label(id)
 	unit.special.hero_skin = meta.academy.get("hero_skin", {}).get(id, false)
+	if id in ["MTNK","HTNK"]:
+		unit.special.hero_skin_pixel = preload("res://scripts/ui/hero_portraits.gd").showing_driver(id)
+	elif id in CLASSIC_PIXEL_SKIN_IDS:
+		unit.special.hero_skin_pixel = using_classic_pixel_skin(MetaProgress, id)
 	var training:Dictionary=BattleRequest.combat_context.get("hero_training",meta.academy.get("hero_training",{}))
 	var scale := float(BattleRequest.combat_context.get("hero_training_scale", 1.0))
 	var chronicle_self := BattleRequest.chronicle_hero_bonus(id)

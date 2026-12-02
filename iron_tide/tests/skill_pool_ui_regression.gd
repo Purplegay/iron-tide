@@ -273,8 +273,15 @@ func _ready() -> void:
 		for _f in 6:
 			await get_tree().process_frame
 		var top_banner: Control = pv.find_child("PoolTopBanner", true, false)
+		var draw_controls: Control = pv.find_child("DrawControls", true, false)
 		var active_grid: GridContainer = pv.find_child("PoolEntries_active", true, false)
 		cols_by_res[int(res.x)] = active_grid.columns
+		check(draw_controls is HBoxContainer, "DrawControls uses HBoxContainer to keep draw buttons horizontal at " + str(res))
+		var r_free := free_btn.get_global_rect()
+		var r_one := draw1.get_global_rect()
+		var r_ten := draw10.get_global_rect()
+		check(absf(r_free.position.y - r_one.position.y) <= 2.0 and absf(r_one.position.y - r_ten.position.y) <= 2.0, "draw buttons stay on one horizontal row at %s (%s, %s, %s)" % [str(res), str(r_free), str(r_one), str(r_ten)])
+		check(r_free.end.x <= r_one.position.x + 1.0 and r_one.end.x <= r_ten.position.x + 1.0 and r_ten.end.x <= ui.get_global_rect().end.x + 1.0, "draw buttons sit left-to-right inside viewport at " + str(res))
 		check(pv.catalog_scroll.get_global_rect().end.y <= ui.get_global_rect().end.y + 1.0, "catalog scroll fits viewport at " + str(res))
 		check(not insp_scroll.get_v_scroll_bar().visible, "right inspector hides vertical scrollbar at %s (content_h=%.1f <= view_h=%.1f)" % [str(res), pv._inspector_content.size.y, insp_scroll.size.y])
 		var banner_y := top_banner.global_position.y

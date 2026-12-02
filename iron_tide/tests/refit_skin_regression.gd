@@ -54,6 +54,20 @@ func run() -> void:
 			var key:="paint" if Skins.Styles.is_ra3(GameData.get_unit(id)) else "skin"
 			check(Skins.Catalog.available(id,key,value),"compatible skin catalog "+id+" "+value)
 	check(Skins.choices("TESLA").is_empty(),"unsupported building has no false skin selector")
+	var no_skin_id := ""
+	for uid:String in ui.refit_roster:
+		if not GameData.is_building(uid) and Skins.choices(uid).size() <= 1:
+			no_skin_id = uid
+			break
+	if no_skin_id.is_empty():
+		for uid:String in GameData.unit_index.keys():
+			if Skins.choices(uid).size() <= 1:
+				no_skin_id = uid
+				break
+	check(not no_skin_id.is_empty(), "found unit without extra skins for leak regression")
+	panel = panel_for(ui, no_skin_id); await settle()
+	check(panel != null and not panel.visible and panel.picker == null and panel.status == null, "unit without extra skins does not allocate orphan OptionButton or Label (" + no_skin_id + ")")
+	panel = panel_for(ui, "R3MIRAGE"); await settle()
 	check(MetaProgress.currency==wallet,"switching skins never spends currency")
 	ui.free();await settle();ui=screen();ui._set_page("units");await settle()
 	check(ui._unit_sel=="R3MIRAGE","reopening refit retains last selected unit")

@@ -2230,9 +2230,21 @@
       "adjacent": 0,
       "size": 6,
       "extra": {
+        "BalloonHover": "yes",
         "SpeedType": "Hover",
         "Size": "6",
-        "OpportunityFire": "yes"
+        "OpportunityFire": "yes",
+        "JumpjetSpeed": "16",
+        "JumpjetClimb": "8",
+        "JumpjetCrash": "15",
+        "JumpJetAccel": "10",
+        "JumpJetTurnRate": "100",
+        "JumpjetHeight": "750",
+        "JumpjetWobbles": ".1",
+        "JumpjetDeviation": "15",
+        "JumpjetNoWobbles": "yes",
+        "Crashable": "yes",
+        "TiltCrashJumpjet": "yes"
       }
     },
     "YHVR": {

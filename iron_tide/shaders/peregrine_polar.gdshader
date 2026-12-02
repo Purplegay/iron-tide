@@ -26,7 +26,7 @@ void fragment() {
 		color.rgb*=mix(1.0,online ? pulse : .16,mask.b);
 		if (online && !broken) {
 			// Four local mask taps: no lights, particles or extra draw submissions.
-			vec2 step_uv=atlas_texel*4.0;
+			vec2 step_uv=atlas_texel*6.0;
 			float light=lamp_at(UV+vec2(step_uv.x,0.0))+lamp_at(UV-vec2(step_uv.x,0.0));
 			light+=lamp_at(UV+vec2(0.0,step_uv.y))+lamp_at(UV-vec2(0.0,step_uv.y));
 			float halo=min(.38,light*.16*pulse)*vertex_tint.a;

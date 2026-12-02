@@ -7,8 +7,26 @@ extends Node3D
 
 const ASSET_ROOT := "res://assets/ra3/chronicles_animated/"
 const FX_TEX_ROOT := "res://assets/ra3/chronicles_animated/_fx/"
+const SCAFFOLD_ROOT := "res://assets/ra3/chronicles_animated/_scaffolds/"
 const STRUCT_SHADER := preload("res://shaders/tps_ra3_structure.gdshader")
+const SCAFFOLD_SHADER := preload("res://shaders/tps_ra3_scaffold.gdshader")
 const BEAM_FX_SHADER := preload("res://shaders/tps_ra3_beam_fx.gdshader")
+
+## 原版《红警3：起义时刻》建筑工地脚手架分级映射（small=SSBaseDefenseAdvanced_Scaffold / medium=SBPowerPlant_Scaffold / large=SBPowerPlantAdvanced_Scaffold）
+const SCAFFOLD_TIERS := {
+	"sb_sentry": "small",
+	"sb_flak": "small",
+	"sb_tesla": "small",
+	"ab_pillbox": "small",
+	"ab_prism": "small",
+	"sb_power": "medium",
+	"ab_power": "medium",
+	"ab_barracks": "large",
+	"ab_warfactory": "large",
+	"ab_refinery": "large",
+	"ab_airfield": "large",
+	"ab_conyard": "large",
+}
 
 const KIND_SPECS := {
 	"ENEMY_PILLBOX": {"folder": "ab_pillbox", "target_span": 4.4, "yaw_offset_deg": 0.0, "rotates_whole": false},
@@ -71,9 +89,12 @@ const ALPHA_SCISSOR_TEXTURES := {
 	"ABBarracks.png": 0.45,
 	"ABBuilding_Metal.png": 0.45,
 	"SBPowerPlant.png": 0.45,
+	"SB_ConstructionFence.png": 0.45,
+	"SB_ScaffholdingSet.png": 0.45,
 }
 
 static var _cache: Dictionary = {} # folder -> packed resource dictionary
+static var _scaffold_cache: Dictionary = {} # tier_id -> packed native RA3 scaffold dictionary
 static var _fx_tex_cache: Dictionary = {}
 
 var kind: String = "ENEMY_PILLBOX"
@@ -131,13 +152,20 @@ var _attack_anim_timer: float = 0.0
 var _attack_anim_duration: float = 0.0
 var _extra_modules: Dictionary = {} # slot -> {root, skeleton, rests, clip, time, playing, loop, fx_additive, mats}
 
-# 建筑真 3D 建造动画状态（原版 RA3 建造骨骼动画 *_BLD / *_BLD_SKN / AUMCV_TRANS + 施工脚手架与焊接扫光）
+# 建筑真 3D 建造动画状态（原版 RA3 起义建筑工地脚手架 *_Scaffold + 原版骨骼建造动画 *_BLD / *_BLD_SKN / AUMCV_TRANS）
 var _build_active: bool = false
+var _build_manual_mode: bool = false
 var _build_elapsed: float = 0.0
-var _build_duration: float = 1.25
+var _build_duration: float = 2.65
 var _build_progress: float = 1.0
 var _build_glow_color: Color = Color(1.0, 0.68, 0.24)
 var _build_scaffold: Node3D = null
+var _scaffold_skel: Skeleton3D = null
+var _scaffold_rests: Array[Transform3D] = []
+var _scaffold_clip: Dictionary = {}
+var _scaffold_mats: Array[ShaderMaterial] = []
+var _scaffold_tier: String = ""
+var _scaffold_source: String = ""
 var _build_scan_ring: MeshInstance3D = null
 var _build_scan_mat: StandardMaterial3D = null
 var _build_pillars: Array[MeshInstance3D] = []
@@ -147,6 +175,7 @@ var _ext_build_skel: Skeleton3D = null
 var _ext_build_rests: Array[Transform3D] = []
 var _ext_build_clip: Dictionary = {}
 var _ext_build_mats: Array = []
+var _ext_build_is_soviet: bool = false
 
 static func _load_fx_tex(filename: String) -> Texture2D:
 	if _fx_tex_cache.has(filename):
@@ -362,10 +391,38 @@ static func _build_rig_meshes(raw_meshes: Array, bones_list: Array, dir_path: St
 				"dmg_tex": dmg_tex,
 				"diff_name": diff_name,
 				"alpha_test": alpha_test,
+				"alpha_house_mask": bool(part.get("alpha_house_mask", false)),
+				"skinned_operator": bool(part.get("skinned_operator", false)),
 				"attack_glow": is_attack_glow,
 			})
 	var aabb := AABB(min_v, max_v - min_v) if has_bounds else AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2))
 	return {"meshes_res": meshes_res, "aabb": aabb}
+
+static func _load_scaffold_pack(tier_id: String) -> Dictionary:
+	if _scaffold_cache.has(tier_id):
+		return _scaffold_cache[tier_id]
+	var spath := SCAFFOLD_ROOT + tier_id + ".json"
+	if not FileAccess.file_exists(spath):
+		_scaffold_cache[tier_id] = {}
+		return {}
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(spath))
+	if not (parsed is Dictionary):
+		_scaffold_cache[tier_id] = {}
+		return {}
+	var src: Dictionary = parsed
+	var sbones: Array = src.get("bones", [])
+	var sbuilt := _build_rig_meshes(src.get("meshes", []), sbones, SCAFFOLD_ROOT, "sb_scaffold", true)
+	var pack := {}
+	if not (sbuilt.meshes_res as Array).is_empty():
+		pack = {
+			"source": str(src.get("source", "")),
+			"bones": sbones,
+			"meshes_res": sbuilt.meshes_res,
+			"aabb": sbuilt.aabb,
+			"clip": src.get("clip", {}),
+		}
+	_scaffold_cache[tier_id] = pack
+	return pack
 
 static func _load_pack(folder_id: String) -> Dictionary:
 	if _cache.has(folder_id):
@@ -663,6 +720,22 @@ static func _load_pack(folder_id: String) -> Dictionary:
 					"clip": bparsed.get("clip", {}),
 				}
 
+	# 为拆件炮塔式苏联建筑（sb_sentry / sb_flak）额外构建完整蒙皮建造版网格，使建造期间也能 100% 播放原版 *_BLD 骨骼拔地而起动画
+	var soviet_build_pack: Dictionary = {}
+	if ext_build_pack.is_empty() and not use_skinned_main and anim_slots.has("build"):
+		var bclip_name := str(anim_slots["build"])
+		var bclip_dict: Dictionary = anim_clips.get(bclip_name, {})
+		if not bclip_dict.is_empty():
+			var sbuilt_main := _build_rig_meshes(src.get("meshes", []), bones_list, dir_path, folder_id, true)
+			if not (sbuilt_main.meshes_res as Array).is_empty():
+				var sb_clip := bclip_dict.duplicate()
+				sb_clip["name"] = bclip_name
+				soviet_build_pack = {
+					"bones": bones_list,
+					"meshes_res": sbuilt_main.meshes_res,
+					"clip": sb_clip,
+				}
+
 	# 读取独立动态子件（extras.json：door / gag / arm / charge）
 	var extras_pack: Dictionary = {}
 	var epath := dir_path + "extras.json"
@@ -703,6 +776,7 @@ static func _load_pack(folder_id: String) -> Dictionary:
 		"anim_slots": anim_slots,
 		"anim_clips": anim_clips,
 		"ext_build": ext_build_pack,
+		"soviet_build": soviet_build_pack,
 		"extras": extras_pack,
 	}
 	_cache[folder_id] = pack
@@ -1260,14 +1334,39 @@ func get_anim_state_snapshot() -> Dictionary:
 		"has_attack_glow": not _attack_glow_nodes.is_empty(),
 		"has_tesla_charge": _tesla_charge_node != null,
 		"ext_build_active": _ext_build_root != null,
+		"soviet_skinned_build": _ext_build_root != null and _ext_build_is_soviet,
+		"native_scaffold_active": _scaffold_skel != null and is_instance_valid(_build_scaffold),
+		"scaffold_tier": _scaffold_tier,
+		"scaffold_source": _scaffold_source,
 	}
 
-func start_build_animation(duration: float = 1.25, glow_color: Color = Color(1.0, 0.68, 0.24)) -> void:
+## 返回建造工地内施工扬尘/电焊闪光的世界锚点（用于 RA3 Con_Tiny / Con_Med / Con_Flash / Con_Lights 特效）
+func get_construction_fx_points() -> Dictionary:
+	var base_pos := global_position if is_inside_tree() else position
+	var r := maxf(1.2, _model_span * 0.48)
+	var cur_h := maxf(0.45, model_height * clampf(_build_progress * 1.05, 0.16, 0.96))
+	var ang := randf() * TAU
+	var ring_r := r * randf_range(0.68, 1.08)
+	var dust_pos := base_pos + Vector3(cos(ang) * ring_r, randf_range(0.14, 0.55), sin(ang) * ring_r)
+	var ang2 := randf() * TAU
+	var weld_r := r * randf_range(0.22, 0.72)
+	var weld_pos := base_pos + Vector3(cos(ang2) * weld_r, randf_range(0.35, cur_h), sin(ang2) * weld_r)
+	return {
+		"center": base_pos,
+		"dust_pos": dust_pos,
+		"weld_pos": weld_pos,
+		"span": _model_span,
+		"height": model_height,
+		"progress": _build_progress,
+	}
+
+func start_build_animation(duration: float = 2.65, glow_color: Color = Color(1.0, 0.68, 0.24), manual_progress: bool = false) -> void:
 	if _is_holo:
 		return
 	_clear_build_scaffold()
 	_clear_ext_build_rig()
 	_build_active = true
+	_build_manual_mode = manual_progress
 	_build_elapsed = 0.0
 	_build_duration = maxf(0.15, duration)
 	_build_progress = 0.02
@@ -1276,28 +1375,45 @@ func start_build_animation(duration: float = 1.25, glow_color: Color = Color(1.0
 
 	var pack := _load_pack(_folder_id)
 	var ext_b: Dictionary = pack.get("ext_build", {})
+	var sov_b: Dictionary = pack.get("soviet_build", {})
 	if not ext_b.is_empty() and rig_holder != null:
-		# 盟军建筑：挂载原版 *_BLD_SKN / AUMCV_TRANS 骨骼建造展开模型
+		# 盟军建筑：挂载原版 *_BLD_SKN / AUMCV_TRANS 骨骼建造展开模型 + 原版起义建筑工地脚手架
+		_ext_build_is_soviet = false
 		_spawn_ext_build_rig(ext_b)
 		if main_visual_root != null:
 			main_visual_root.visible = false
 		rig_holder.position = _rig_base_pos
+	elif not sov_b.is_empty() and rig_holder != null:
+		# 苏联拆分炮塔防御建筑（哨戒炮 / 防空炮）：建造期挂接完整蒙皮态，100% 播放原版 *_BLD 从地基拔地而起骨骼动画
+		_ext_build_is_soviet = true
+		_spawn_ext_build_rig(sov_b)
+		if main_visual_root != null:
+			main_visual_root.visible = false
+		rig_holder.position = _rig_base_pos
 	else:
-		# 苏联建筑：播放主骨架原版 *_BLD 建造动画 + 自底向上焊接光效
+		# 苏联主蒙皮建筑（磁暴线圈 / 磁能反应炉）：直接播放主骨架原版 *_BLD 骨骼建造动画 + 地基零穿模裁切
+		_ext_build_is_soviet = false
 		if main_visual_root != null:
 			main_visual_root.visible = true
-		_apply_build_shader_state(0.02)
-		if rig_holder != null:
-			rig_holder.position = _rig_base_pos + Vector3(0.0, -minf(0.42, model_height * 0.14), 0.0)
+		rig_holder.position = _rig_base_pos
 		if _anim_slots.has("build"):
 			var bname := str(_anim_slots["build"])
 			var bclip: Dictionary = _anim_clips.get(bname, {})
 			if not bclip.is_empty() and skeleton != null:
 				_apply_clip_to_skeleton(skeleton, _bone_rests, bclip, 0.0, false)
+	_apply_build_pose(_build_progress)
 	if charge_orb != null:
 		charge_orb.visible = false
 	if _charge_ring != null:
 		_charge_ring.visible = false
+
+## 外部手动同步施工工地进度（0.0 -> 1.0），供第三/四幕盟军建造厂长周期 AI 施工实时驱动原版 500 帧脚手架与建筑组装动画
+func set_manual_build_progress(pct: float, dt: float = 0.0) -> void:
+	if not _build_active:
+		return
+	_anim_clock += maxf(0.0, dt)
+	_build_progress = clampf(pct, 0.0, 1.0)
+	_apply_build_pose(_build_progress)
 
 func _spawn_ext_build_rig(ext_b: Dictionary) -> void:
 	_ext_build_root = Node3D.new()
@@ -1312,12 +1428,17 @@ func _spawn_ext_build_rig(ext_b: Dictionary) -> void:
 
 	for m_raw in (ext_b.get("meshes_res", []) as Array):
 		var m_entry: Dictionary = m_raw
+		if bool(m_entry.get("attack_glow", false)):
+			continue
 		var mi := MeshInstance3D.new()
 		mi.name = str(m_entry.name)
 		mi.mesh = m_entry.mesh
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if bool(m_entry.get("skinned_operator", false)):
+			mi.extra_cull_margin = 16.0
 		var smat := _create_structure_material(m_entry)
 		smat.set_shader_parameter("build_progress", 1.0)
+		smat.set_shader_parameter("clip_below_base", true)
 		mi.material_override = smat
 		_ext_build_mats.append(smat)
 		_ext_build_root.add_child(mi)
@@ -1338,84 +1459,143 @@ func _clear_ext_build_rig() -> void:
 	_ext_build_rests.clear()
 	_ext_build_clip = {}
 	_ext_build_mats.clear()
+	_ext_build_is_soviet = false
 
 func complete_build_animation_immediately() -> void:
 	if not _build_active:
 		return
 	_finish_build_animation()
 
+func _create_scaffold_material(m_entry: Dictionary) -> ShaderMaterial:
+	var smat := ShaderMaterial.new()
+	smat.shader = SCAFFOLD_SHADER
+	if m_entry.get("diff_tex") != null:
+		smat.set_shader_parameter("diffuse_map", m_entry.diff_tex)
+	if m_entry.get("norm_tex") != null:
+		smat.set_shader_parameter("normal_map", m_entry.norm_tex)
+		smat.set_shader_parameter("has_normal", true)
+	if m_entry.get("spec_tex") != null:
+		smat.set_shader_parameter("surface_map", m_entry.spec_tex)
+		smat.set_shader_parameter("has_surface", true)
+	smat.set_shader_parameter("use_alpha_scissor", true)
+	smat.set_shader_parameter("alpha_scissor_threshold", 0.45)
+	smat.set_shader_parameter("house_color", house_color)
+	var base_y := global_position.y if is_inside_tree() else position.y
+	smat.set_shader_parameter("ground_clip_y", base_y - 0.04)
+	smat.set_shader_parameter("weld_pulse", 0.0)
+	smat.set_shader_parameter("weld_color", Vector3(_build_glow_color.r, _build_glow_color.g, _build_glow_color.b))
+	return smat
+
 func _spawn_build_scaffold() -> void:
 	_build_scaffold = Node3D.new()
 	_build_scaffold.name = "BuildScaffoldRig"
 	add_child(_build_scaffold)
 
-	var half_r := maxf(1.25, _model_span * 0.54)
-	var pillar_h := maxf(2.2, model_height * 1.05)
-
-	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.24, 0.26, 0.28)
-	pmat.metallic = 0.62
-	pmat.roughness = 0.45
-	pmat.emission_enabled = true
-	pmat.emission = _build_glow_color * 0.22
-	pmat.emission_energy_multiplier = 0.8
-
-	var cap_mat := StandardMaterial3D.new()
-	cap_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	cap_mat.albedo_color = _build_glow_color
-	cap_mat.emission_enabled = true
-	cap_mat.emission = _build_glow_color
-	cap_mat.emission_energy_multiplier = 2.2
-
-	var pillar_mesh := BoxMesh.new()
-	pillar_mesh.size = Vector3(0.14, pillar_h, 0.14)
-	var cap_mesh := BoxMesh.new()
-	cap_mesh.size = Vector3(0.26, 0.14, 0.26)
-
+	_scaffold_skel = null
+	_scaffold_rests.clear()
+	_scaffold_clip = {}
+	_scaffold_mats.clear()
 	_build_pillars.clear()
 	_build_pillar_dirs.clear()
-	var corners := [
-		Vector3(1.0, 0.0, 1.0).normalized(),
-		Vector3(-1.0, 0.0, 1.0).normalized(),
-		Vector3(-1.0, 0.0, -1.0).normalized(),
-		Vector3(1.0, 0.0, -1.0).normalized(),
-	]
-	for idx in corners.size():
-		var dir: Vector3 = corners[idx]
-		var post := MeshInstance3D.new()
-		post.name = "ScaffoldPost_%d" % idx
-		post.mesh = pillar_mesh
-		post.material_override = pmat
-		post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		post.position = Vector3(dir.x * half_r, pillar_h * 0.5, dir.z * half_r)
-		var cap := MeshInstance3D.new()
-		cap.mesh = cap_mesh
-		cap.material_override = cap_mat
-		cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		cap.position = Vector3(0.0, pillar_h * 0.5 + 0.06, 0.0)
-		post.add_child(cap)
-		_build_scaffold.add_child(post)
-		_build_pillars.append(post)
-		_build_pillar_dirs.append(dir)
 
+	_scaffold_tier = str(SCAFFOLD_TIERS.get(_folder_id, "small"))
+	var spack := _load_scaffold_pack(_scaffold_tier)
+	var half_r := maxf(1.25, _model_span * 0.56)
+
+	if not spack.is_empty():
+		# 挂载正版《红警3：起义时刻》真实 3D 建筑工地（SB_ConstructionFence 警示围挡 + SB_ScaffholdingSet 钢管脚手架 + 500 帧搭设/拆架动画）
+		_scaffold_source = str(spack.get("source", ""))
+		var native_root := Node3D.new()
+		native_root.name = "NativeScaffoldRig"
+		var saabb: AABB = spack.get("aabb", AABB(Vector3(-20, 0, -20), Vector3(40, 40, 40)))
+		var scaf_horiz := maxf(1.0, maxf(saabb.size.x, saabb.size.z))
+		var is_soviet_native := _folder_id.begins_with("sb_")
+		var sc_xz: float
+		var sc_y: float
+		if is_soviet_native:
+			# 苏联建筑原配脚手架天生与主建筑同 W3X 比例，微微外扩 1.04x 确保围栏完整包裹塔基不穿模
+			sc_xz = _model_scale * 1.04
+			sc_y = _model_scale * 1.04
+		else:
+			sc_xz = (_model_span * 1.32) / scaf_horiz
+			var target_h := maxf(2.4, model_height * 1.08)
+			sc_y = clampf(target_h / maxf(1.0, saabb.size.y), sc_xz * 0.72, sc_xz * 1.38)
+		native_root.scale = Vector3(sc_xz, sc_y, sc_xz)
+		native_root.position = Vector3(
+			-(saabb.position.x + saabb.size.x * 0.5) * sc_xz,
+			-0.02,
+			-(saabb.position.z + saabb.size.z * 0.5) * sc_xz
+		)
+		_build_scaffold.add_child(native_root)
+
+		var bs := _build_skeleton_and_skin(native_root, spack.get("bones", []) as Array, "NativeScaffoldSkeleton")
+		_scaffold_skel = bs.skeleton as Skeleton3D
+		var sskin := bs.skin as Skin
+		_scaffold_rests = bs.rests
+		_scaffold_clip = spack.get("clip", {}) as Dictionary
+
+		for m_raw in (spack.get("meshes_res", []) as Array):
+			var m_entry: Dictionary = m_raw
+			var mi := MeshInstance3D.new()
+			mi.name = "ScaffoldMesh_" + str(m_entry.name)
+			mi.mesh = m_entry.mesh
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			mi.extra_cull_margin = 14.0
+			var smat := _create_scaffold_material(m_entry)
+			mi.material_override = smat
+			_scaffold_mats.append(smat)
+			native_root.add_child(mi)
+			if bool(m_entry.get("skinned", false)) and _scaffold_skel != null and sskin != null:
+				mi.skeleton = mi.get_path_to(_scaffold_skel)
+				mi.skin = sskin
+		half_r = maxf(half_r, scaf_horiz * 0.5 * sc_xz)
+	else:
+		# 资源缺失时降级为四柱钢架
+		_scaffold_source = "procedural_fallback"
+		var pillar_h := maxf(2.2, model_height * 1.05)
+		var pmat := StandardMaterial3D.new()
+		pmat.albedo_color = Color(0.24, 0.26, 0.28)
+		pmat.metallic = 0.62
+		pmat.roughness = 0.45
+		var pillar_mesh := BoxMesh.new()
+		pillar_mesh.size = Vector3(0.14, pillar_h, 0.14)
+		var corners := [
+			Vector3(1.0, 0.0, 1.0).normalized(),
+			Vector3(-1.0, 0.0, 1.0).normalized(),
+			Vector3(-1.0, 0.0, -1.0).normalized(),
+			Vector3(1.0, 0.0, -1.0).normalized(),
+		]
+		for idx in corners.size():
+			var dir: Vector3 = corners[idx]
+			var post := MeshInstance3D.new()
+			post.name = "ScaffoldPost_%d" % idx
+			post.mesh = pillar_mesh
+			post.material_override = pmat
+			post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			post.position = Vector3(dir.x * half_r, pillar_h * 0.5, dir.z * half_r)
+			_build_scaffold.add_child(post)
+			_build_pillars.append(post)
+			_build_pillar_dirs.append(dir)
+
+	# 地面工地边界指示环（柔和贴地环，既标注施工范围又与原版脚手架融为一体，同时兼容既有回归校验）
 	_build_scan_ring = MeshInstance3D.new()
 	_build_scan_ring.name = "BuildScanRing"
 	var tm := TorusMesh.new()
-	tm.inner_radius = maxf(1.05, half_r * 0.88)
-	tm.outer_radius = maxf(1.22, half_r * 1.02)
-	tm.rings = 24
-	tm.ring_segments = 10
+	tm.inner_radius = maxf(1.15, half_r * 0.94)
+	tm.outer_radius = maxf(1.28, half_r * 1.02)
+	tm.rings = 32
+	tm.ring_segments = 8
 	_build_scan_ring.mesh = tm
 	_build_scan_mat = StandardMaterial3D.new()
 	_build_scan_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_build_scan_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_build_scan_mat.albedo_color = Color(_build_glow_color.r, _build_glow_color.g, _build_glow_color.b, 0.88)
+	_build_scan_mat.albedo_color = Color(_build_glow_color.r, _build_glow_color.g, _build_glow_color.b, 0.52)
 	_build_scan_mat.emission_enabled = true
 	_build_scan_mat.emission = _build_glow_color
-	_build_scan_mat.emission_energy_multiplier = 2.4
+	_build_scan_mat.emission_energy_multiplier = 1.65
 	_build_scan_ring.material_override = _build_scan_mat
 	_build_scan_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_build_scan_ring.position = Vector3(0.0, 0.08, 0.0)
+	_build_scan_ring.position = Vector3(0.0, 0.05, 0.0)
 	_build_scaffold.add_child(_build_scan_ring)
 
 func _clear_build_scaffold() -> void:
@@ -1424,12 +1604,18 @@ func _clear_build_scaffold() -> void:
 			_build_scaffold.get_parent().remove_child(_build_scaffold)
 		_build_scaffold.queue_free()
 	_build_scaffold = null
+	_scaffold_skel = null
+	_scaffold_rests.clear()
+	_scaffold_clip = {}
+	_scaffold_mats.clear()
+	_scaffold_tier = ""
+	_scaffold_source = ""
 	_build_scan_ring = null
 	_build_scan_mat = null
 	_build_pillars.clear()
 	_build_pillar_dirs.clear()
 
-func _apply_build_shader_state(shader_prog: float) -> void:
+func _apply_build_shader_state(shader_prog: float, clip_below: bool = false) -> void:
 	var base_y := global_position.y if is_inside_tree() else position.y
 	var glow_v := Vector3(_build_glow_color.r, _build_glow_color.g, _build_glow_color.b)
 	for m_raw in _shader_mats:
@@ -1438,10 +1624,20 @@ func _apply_build_shader_state(shader_prog: float) -> void:
 			sm.set_shader_parameter("build_progress", shader_prog)
 			sm.set_shader_parameter("build_base_y", base_y)
 			sm.set_shader_parameter("build_height", model_height)
+			sm.set_shader_parameter("clip_below_base", clip_below)
+			sm.set_shader_parameter("build_glow_color", glow_v)
+	for m_raw in _ext_build_mats:
+		var sm := m_raw as ShaderMaterial
+		if sm != null:
+			sm.set_shader_parameter("build_progress", shader_prog if _ext_build_is_soviet else 1.0)
+			sm.set_shader_parameter("build_base_y", base_y)
+			sm.set_shader_parameter("build_height", model_height)
+			sm.set_shader_parameter("clip_below_base", clip_below)
 			sm.set_shader_parameter("build_glow_color", glow_v)
 
 func _finish_build_animation() -> void:
 	_build_active = false
+	_build_manual_mode = false
 	_build_elapsed = _build_duration
 	_build_progress = 1.0
 	_clear_ext_build_rig()
@@ -1452,61 +1648,83 @@ func _finish_build_animation() -> void:
 	if skeleton != null:
 		skeleton.reset_bone_poses()
 		skeleton.force_update_all_bone_transforms()
-	_apply_build_shader_state(1.0)
+	_apply_build_shader_state(1.0, false)
 	_clear_build_scaffold()
 	if charge_orb != null:
 		charge_orb.visible = _powered
 		charge_orb.scale = Vector3.ONE
 
-func _step_build_animation(dt: float) -> void:
-	_build_elapsed += dt
-	var raw_t := clampf(_build_elapsed / maxf(0.01, _build_duration), 0.0, 1.0)
-	_build_progress = raw_t
-	var weld_t := clampf(raw_t / 0.80, 0.0, 1.0)
-	var ease_rise := 1.0 - pow(1.0 - weld_t, 3.0)
+func _apply_build_pose(raw_t: float) -> void:
+	var base_y := global_position.y if is_inside_tree() else position.y
+	# 主建筑在 0.04..0.88 阶段内完成拔地而起/展开，留出最后 12% 清晰呈现工地脚手架与围栏拆撤落地
+	var bld_t := clampf((raw_t - 0.04) / 0.84, 0.0, 1.0)
+	var weld_t := clampf(raw_t / 0.84, 0.0, 1.0)
 
 	if _ext_build_root != null and _ext_build_skel != null and not _ext_build_clip.is_empty():
 		var clip_dur := float(maxi(1, int(_ext_build_clip.get("frames", 45)) - 1)) / maxf(1.0, float(_ext_build_clip.get("fps", 30.0)))
-		_apply_clip_to_skeleton(_ext_build_skel, _ext_build_rests, _ext_build_clip, raw_t * clip_dur, false)
+		_apply_clip_to_skeleton(_ext_build_skel, _ext_build_rests, _ext_build_clip, bld_t * clip_dur, false)
+		var ext_shader_prog := lerpf(0.08, 1.0, weld_t) if (_ext_build_is_soviet and raw_t < 0.84) else 1.0
+		_apply_build_shader_state(ext_shader_prog, true)
 	else:
-		var sink_depth := minf(0.42, model_height * 0.14)
 		if rig_holder != null:
-			rig_holder.position = _rig_base_pos + Vector3(0.0, -sink_depth * (1.0 - ease_rise), 0.0)
-		var shader_prog := lerpf(0.04, 1.0, weld_t) if raw_t < 0.80 else 1.0
-		_apply_build_shader_state(shader_prog)
+			rig_holder.position = _rig_base_pos
+		var shader_prog := lerpf(0.08, 1.0, weld_t) if raw_t < 0.84 else 1.0
+		_apply_build_shader_state(shader_prog, true)
 		if _anim_slots.has("build") and skeleton != null:
 			var bclip: Dictionary = _anim_clips.get(str(_anim_slots["build"]), {})
 			if not bclip.is_empty():
 				var bdur := float(maxi(1, int(bclip.get("frames", 100)) - 1)) / maxf(1.0, float(bclip.get("fps", 30.0)))
-				_apply_clip_to_skeleton(skeleton, _bone_rests, bclip, raw_t * bdur, false)
+				_apply_clip_to_skeleton(skeleton, _bone_rests, bclip, bld_t * bdur, false)
 
-	var half_r := maxf(1.25, _model_span * 0.54)
-	var pillar_h := maxf(2.2, model_height * 1.05)
-	var retract_t := clampf((raw_t - 0.76) / 0.24, 0.0, 1.0)
+	# 驱动正版 RA3 起义 500 帧建筑工地脚手架动画（开工首帧即露头竖围挡 -> 中段满架施工 -> 尾段拆架缩回地基）
+	if _scaffold_skel != null and not _scaffold_clip.is_empty():
+		var scaf_dur := float(maxi(1, int(_scaffold_clip.get("frames", 500)) - 1)) / maxf(1.0, float(_scaffold_clip.get("fps", 30.0)))
+		var scaf_t := lerpf(0.06, 0.995, raw_t)
+		_apply_clip_to_skeleton(_scaffold_skel, _scaffold_rests, _scaffold_clip, scaf_t * scaf_dur, false)
+		var weld_active := 1.0 if (raw_t > 0.08 and raw_t < 0.88) else 0.0
+		var wpulse := weld_active * (0.45 + 0.55 * absf(sin(_anim_clock * 19.0)))
+		for smat in _scaffold_mats:
+			if smat != null:
+				smat.set_shader_parameter("ground_clip_y", base_y - 0.04)
+				smat.set_shader_parameter("weld_pulse", wpulse)
+
+	var retract_t := clampf((raw_t - 0.84) / 0.16, 0.0, 1.0)
 	if is_instance_valid(_build_scan_ring):
-		_build_scan_ring.position.y = lerpf(0.06, model_height * 0.98, weld_t)
-		var ring_scale := lerpf(1.0, 1.24, retract_t) * (1.0 + 0.03 * sin(_anim_clock * 24.0))
+		_build_scan_ring.position.y = 0.05
+		var ring_scale := lerpf(1.0, 1.08, retract_t) * (1.0 + 0.015 * sin(_anim_clock * 10.0))
 		_build_scan_ring.scale = Vector3(ring_scale, 1.0, ring_scale)
 		if _build_scan_mat != null:
-			_build_scan_mat.albedo_color.a = lerpf(0.90, 0.0, retract_t)
-	for i in _build_pillars.size():
-		var post := _build_pillars[i]
-		if not is_instance_valid(post):
-			continue
-		var dir := _build_pillar_dirs[i]
-		var r_cur := half_r + retract_t * 0.55
-		var y_scale := maxf(0.04, 1.0 - retract_t * 0.96)
-		post.scale = Vector3(1.0, y_scale, 1.0)
-		post.position = Vector3(dir.x * r_cur, pillar_h * 0.5 * y_scale, dir.z * r_cur)
+			_build_scan_mat.albedo_color.a = lerpf(0.52, 0.0, retract_t)
+
+	if not _build_pillars.is_empty():
+		var half_r := maxf(1.25, _model_span * 0.56)
+		var pillar_h := maxf(2.2, model_height * 1.05)
+		for i in _build_pillars.size():
+			var post := _build_pillars[i]
+			if not is_instance_valid(post):
+				continue
+			var dir := _build_pillar_dirs[i]
+			var r_cur := half_r + retract_t * 0.55
+			var y_scale := maxf(0.04, 1.0 - retract_t * 0.96)
+			post.scale = Vector3(1.0, y_scale, 1.0)
+			post.position = Vector3(dir.x * r_cur, pillar_h * 0.5 * y_scale, dir.z * r_cur)
 
 	if charge_orb != null:
-		if raw_t >= 0.70 and _powered:
-			var orb_t := clampf((raw_t - 0.70) / 0.30, 0.0, 1.0)
+		if raw_t >= 0.78 and _powered:
+			var orb_t := clampf((raw_t - 0.78) / 0.22, 0.0, 1.0)
 			charge_orb.visible = true
 			charge_orb.scale = Vector3.ONE * lerpf(0.20, 1.0, orb_t)
 		else:
 			charge_orb.visible = false
 
+func _step_build_animation(dt: float) -> void:
+	if _build_manual_mode:
+		_apply_build_pose(_build_progress)
+		return
+	_build_elapsed += dt
+	var raw_t := clampf(_build_elapsed / maxf(0.01, _build_duration), 0.0, 1.0)
+	_build_progress = raw_t
+	_apply_build_pose(raw_t)
 	if _build_elapsed >= _build_duration:
 		_finish_build_animation()
 
@@ -1532,6 +1750,9 @@ func set_house_color(col: Color) -> void:
 		var sm := m_raw as ShaderMaterial
 		if sm != null:
 			sm.set_shader_parameter("house_color", house_color)
+	for smat in _scaffold_mats:
+		if smat != null:
+			smat.set_shader_parameter("house_color", house_color)
 
 func get_house_color() -> Color:
 	return house_color

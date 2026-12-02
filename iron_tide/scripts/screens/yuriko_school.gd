@@ -625,13 +625,17 @@ class AffinityBubbleOverlay extends Control:
 		var dock_top := bottom_safe
 		if is_instance_valid(dock):
 			var max_dw := right_safe - left_safe
-			var dw := minf(max_dw, maxf(460.0, side * 1.18))
+			dock.custom_minimum_size = Vector2.ZERO
+			dock.size = Vector2.ZERO
+			dock.reset_size()
+			var min_sz := dock.get_combined_minimum_size()
+			var dw := minf(max_dw, maxf(min_sz.x, maxf(540.0, side * 1.18)))
 			dock.custom_minimum_size = Vector2(dw, 0.0)
 			dock.size = Vector2(dw, 0.0)
 			dock.reset_size()
 			var dh := maxf(dock.size.y, dock.get_combined_minimum_size().y)
 			var dx := clampf(center.x - dw * 0.5, left_safe, right_safe - dw)
-			var dy := bottom_safe - dh
+			var dy := maxf(top_safe, bottom_safe - dh)
 			dock.position = Vector2(dx, dy)
 			dock.size = Vector2(dw, dh)
 			dock_top = dy
@@ -843,29 +847,28 @@ func _add_affinity_bubbles(portrait: Control, counts: Dictionary) -> void:
 	if pending > 0:
 		var dock := PanelContainer.new()
 		dock.name = "AffinityChoicesDock"
-		dock.add_theme_stylebox_override("panel", _card_style(Color("#fbf7ebf0"), Color("#bdd4cc"), 1, 12, 8, 16, true))
+		dock.add_theme_stylebox_override("panel", _card_style(Color("#fbf7ebf0"), Color("#bdd4cc"), 1, 10, 7, 14, true))
 		overlay.add_child(dock)
 		var dock_body := VBoxContainer.new()
 		dock_body.add_theme_constant_override("separation", 5)
 		dock.add_child(dock_body)
 		var prompt := _nowrap_label(dock_body, "第 %d 级好感升级 · 点发光泡泡球或下方按钮（待选 %d 级）" % [level, pending], 13, TEAL)
 		prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var choices_row := HFlowContainer.new()
+		var choices_row := HBoxContainer.new()
 		choices_row.name = "AffinityChoices"
-		choices_row.alignment = FlowContainer.ALIGNMENT_CENTER
-		choices_row.add_theme_constant_override("h_separation", 6)
-		choices_row.add_theme_constant_override("v_separation", 6)
+		choices_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		choices_row.add_theme_constant_override("separation", 5)
 		dock_body.add_child(choices_row)
 		for key: String in offered:
 			var spec := _affinity_stat_spec(key)
 			var cur := int(counts.get(key, 0))
 			var opt_btn := button(choices_row, "%s（%d/%d 级）" % [Book.BONUSES[key], cur, Book.BONUS_CAP], choose_affinity.bind(level, key), true)
-			opt_btn.add_theme_font_size_override("font_size", 14)
-			opt_btn.add_theme_stylebox_override("normal", paper(TEAL, 6, 10))
-			opt_btn.add_theme_stylebox_override("hover", paper(Color("#317b6e"), 6, 10))
-			opt_btn.add_theme_stylebox_override("pressed", paper(INK, 6, 10))
+			opt_btn.add_theme_font_size_override("font_size", 13)
+			opt_btn.add_theme_stylebox_override("normal", _card_style(TEAL, Color.TRANSPARENT, 0, 7, 5, 9))
+			opt_btn.add_theme_stylebox_override("hover", _card_style(Color("#317b6e"), Color.TRANSPARENT, 0, 7, 5, 9))
+			opt_btn.add_theme_stylebox_override("pressed", _card_style(INK, Color.TRANSPARENT, 0, 7, 5, 9))
 			opt_btn.icon = Icons.texture(spec.icon)
-			opt_btn.add_theme_constant_override("icon_max_width", 18)
+			opt_btn.add_theme_constant_override("icon_max_width", 16)
 			opt_btn.tooltip_text = "将「%s」从 Lv.%d 提升至 Lv.%d（%s）" % [spec.name, cur, cur + 1, spec.step]
 		overlay.dock = dock
 
@@ -884,13 +887,27 @@ func correspondence(box:VBoxContainer) -> void:
 	for id:String in Bonds.GIFTS:
 		var gift:Dictionary=Bonds.GIFTS[id]
 		var row:=HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", 8)
+		row.add_theme_constant_override("v_separation", 6)
 		list.add_child(row)
 		var give_button:=button(row,"",present.bind(id))
+		give_button.add_theme_font_size_override("font_size", 15)
+		give_button.add_theme_stylebox_override("normal", _card_style(Color("#edf0e7"), Color.TRANSPARENT, 0, 7, 6, 6))
+		give_button.add_theme_stylebox_override("hover", _card_style(Color("#317b6e"), Color.TRANSPARENT, 0, 7, 6, 6))
+		give_button.add_theme_stylebox_override("pressed", _card_style(INK, Color.TRANSPARENT, 0, 7, 6, 6))
+		give_button.add_theme_stylebox_override("disabled", _card_style(Color("#e9e7df"), Color.TRANSPARENT, 0, 7, 6, 6))
 		give_button.icon=preload("res://scripts/ui/progression_icon.gd").texture(gift.icon)
+		give_button.add_theme_constant_override("icon_max_width", 22)
 		give_buttons[id]=give_button
 		var buy_button:=button(row,"",buy_present.bind(id))
+		buy_button.add_theme_font_size_override("font_size", 15)
+		buy_button.add_theme_stylebox_override("normal", _card_style(Color("#edf0e7"), Color.TRANSPARENT, 0, 7, 6, 6))
+		buy_button.add_theme_stylebox_override("hover", _card_style(Color("#317b6e"), Color.TRANSPARENT, 0, 7, 6, 6))
+		buy_button.add_theme_stylebox_override("pressed", _card_style(INK, Color.TRANSPARENT, 0, 7, 6, 6))
+		buy_button.add_theme_stylebox_override("disabled", _card_style(Color("#e9e7df"), Color.TRANSPARENT, 0, 7, 6, 6))
 		buy_button.tooltip_text="购买 "+str(gift.name)+" ×1"
 		buy_button.icon=preload("res://scripts/ui/resource_cost_icon.gd").texture("cores")
+		buy_button.add_theme_constant_override("icon_max_width", 20)
 		buy_buttons[id]=buy_button
 	label(list,"每件礼物每日零点独立换价，原价 500 战略核心。95% 概率加价，最高 750。5% 概率降价，最低七折。远征委托也能带回礼物。",16)
 	refresh_gift_shop()

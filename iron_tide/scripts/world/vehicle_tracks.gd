@@ -1,8 +1,8 @@
 class_name VehicleTracks
 extends Node2D
 ## Cosmetic ground marks only. Never changes movement, collision or saved orders.
-const TRACKED := ["R3MIRAGE", "R3FUTURE", "R3TESLA", "R3APOC", "MTNK", "TNKD", "SREF", "MGTK", "BFRT"]
-const TRACKED_SET := {"R3MIRAGE": true, "R3FUTURE": true, "R3TESLA": true, "R3APOC": true, "MTNK": true, "TNKD": true, "SREF": true, "MGTK": true, "BFRT": true}
+const TRACKED := ["R3MIRAGE", "R3FUTURE", "R3TESLA", "R3APOC", "MTNK", "TNKD", "SREF", "MGTK", "BFRT", "C4GDI_HUNTER", "C4GDI_TITAN", "C4GDI_MCV", "C4GDI_MCV_DEF"]
+const TRACKED_SET := {"R3MIRAGE": true, "R3FUTURE": true, "R3TESLA": true, "R3APOC": true, "MTNK": true, "TNKD": true, "SREF": true, "MGTK": true, "BFRT": true, "C4GDI_HUNTER": true, "C4GDI_TITAN": true, "C4GDI_MCV": true, "C4GDI_MCV_DEF": true}
 const _META_POS := &"track_position"
 const _META_HEAD := &"track_heading"
 const _META_REM := &"track_remainder"
@@ -54,7 +54,7 @@ var tire_texture: Texture2D = load(ROOT+"EXTireTrack2.png")
 var tank_texture: Texture2D = load(ROOT+"EXTnkTrack.png")
 
 static func supports_tire_skin(id: String) -> bool:
-	return id.begins_with("R3") and id in TRACKED
+	return (id.begins_with("R3") or id == "C4GDI_HUNTER") and id in TRACKED
 
 static func _layer_for(battle):
 	var bid: int = battle.get_instance_id()
@@ -78,8 +78,8 @@ static func sample(unit, delta: float) -> void:
 			unit.set_meta(_META_HEAD, hull_ang)
 		if float(unit.get_meta(_META_REM, 0.0)) == 0.0 and not unit.has_meta(_META_CHEV):
 			return
-	var is_r3: bool = uid.begins_with("R3")
-	var chevron: bool = unit.side == "ally" and is_r3 and MetaProgress.cosmetic_style(uid).get("track") == "chevron_track"
+	var is_r3: bool = uid.begins_with("R3") or uid == "C4GDI_HUNTER"
+	var chevron: bool = unit.side == "ally" and uid.begins_with("R3") and MetaProgress.cosmetic_style(uid).get("track") == "chevron_track"
 	var previous: Vector2 = prev_raw if prev_raw is Vector2 else current
 	var old_heading: float = float(unit.get_meta(_META_HEAD, hull_ang))
 	if not (prev_raw is Vector2) or prev_raw != current:

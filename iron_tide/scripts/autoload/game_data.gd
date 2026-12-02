@@ -136,6 +136,7 @@ func reload() -> void:
 	_load_yr_pack("ra3_reaper_sounds.json")
 	_load_yr_pack("ra3_tank_sounds.json")
 	_load_yr_pack("ra3_yuriko_sounds.json")
+	_load_yr_pack("cnc4_gdi.json")
 	# Deployment-only object: registered for placement and saves, outside the construction list.
 	building_index["R3REAPERTURRET"]=raw_docs["ra3_soviet.json"].emplacement
 	ra2_art["R3REAPERTURRET"]=ra2_art.R3REAPER
@@ -555,7 +556,8 @@ func units_from_building(faction: String, building_id: String) -> Array[Dictiona
 			continue
 		var refinery_action: bool = building_id in ["GAREFN", "NAREFN"] and str(current.id) == ra2_source_buildings.get(building_id, {}).get("extra", {}).get("FreeUnit")
 		var shared_barracks: bool = building_id in ["GAPILE", "NAHAND"] and current.id in STOLEN_INFANTRY
-		if shared_barracks or (str(current.get("faction", "")) == faction and (str(current.get("built_at", "")) == building_id or refinery_action)):
+		var any_builder: Array = current.get("built_at_any", [])
+		if shared_barracks or (str(current.get("faction", "")) == faction and (str(current.get("built_at", "")) == building_id or any_builder.has(building_id) or refinery_action)):
 			out.append(current)
 	return out
 
@@ -808,6 +810,7 @@ const RA2_TOKEN_IDS := {
 	"PROC": ["GAREFN"],
 	"RADAR": ["GAAIRC", "GASPYSAT"],
 	"GACNST": ["GACNST"],
+	"C4GDI_ANY_CRAWLER": ["C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF", "C4GDI_CRAWLER_SUP"],
 }
 
 ## 科技树前置判定：owned 为当前已拥有的建筑 id 列表
@@ -856,7 +859,7 @@ func prereq_name(id: String) -> String:
 
 func ra2_missing_prereq_names(id: String, owned: Array, battle_state: Dictionary = {}, owner_side: String = "ally") -> String:
 	var names := {"STUDIO_POWER":"供电建筑","EXPEDITION_FACTORY": "战车工厂", "BARRACKS": "兵营", "TECH": "作战实验室", "POWER": "发电厂",
-		"PROC": "矿石精炼厂", "RADAR": "空指部", "GACNST": "建造厂"}
+		"PROC": "矿石精炼厂", "RADAR": "空指部", "GACNST": "建造厂", "C4GDI_ANY_CRAWLER": "任意 GDI 爬行者"}
 	if get_entity(id).get("faction") == "soviet":
 		names.RADAR = "雷达设施"
 		names.POWER = "供电建筑"
@@ -868,7 +871,7 @@ func ra2_missing_prereq_names(id: String, owned: Array, battle_state: Dictionary
 
 func ra2_country_id(value: String) -> String:
 	for country in ra2_countries:
-		if country.get("side") in ["allied","soviet","yuri"] and (str(country.id).to_lower() == value.strip_edges().to_lower()
+		if country.get("side") in ["allied","soviet","yuri","gdi"] and (str(country.id).to_lower() == value.strip_edges().to_lower()
 				or str(country.get("display", "")) == value.strip_edges()):
 			return str(country.id)
 	# Fall back to the default Allied opening for unknown legacy labels.
@@ -979,6 +982,7 @@ func _load_ra2_rules() -> void:
 	ra2_source_buildings = _load_json("ra2/buildings.json").get("buildings", {})
 	ra2_countries = _load_json("ra2/factions.json").get("countries", []).duplicate()
 	ra2_countries.append({"id":"YuriCountry","display":"尤里","side":"yuri"})
+	ra2_countries.append({"id":"GDI","display":"GDI (C&C4)","side":"gdi"})
 	_load_ra2_fx()
 	# Spawned aircraft is addressable by the carrier but absent from production catalogs.
 	var hornet: Dictionary = ra2_source_units.get("HORNET", {})
@@ -1118,6 +1122,11 @@ func _load_ra2_sfx() -> void:
 			ra2_sound_specs[str(k).to_lower()] = pack.specs[k]
 		for k in pack.get("entries", {}):
 			ra2_sfx_files[str(k).to_lower()] = pack.entries[k]
+	var strategic_sounds: Dictionary = _load_json("yr_strategic_fx.json").get("sounds", {})
+	for k in strategic_sounds.get("specs", {}):
+		ra2_sound_specs[str(k).to_lower()] = strategic_sounds.specs[k]
+	for k in strategic_sounds.get("entries", {}):
+		ra2_sfx_files[str(k).to_lower()] = strategic_sounds.entries[k]
 
 # ------------------------------------------------------------------ RA2 EVA 语音
 # 事实源：LANGUAGE.MIX > audio.mix 内 459 条 RIFF/IMA-ADPCM；名字取自 eva.ini 的
@@ -1172,7 +1181,7 @@ func make_skirmish_mission(cfg: Dictionary = {}) -> Dictionary:
 	var diff := clampi(int(c.get("difficulty", 1)), 0, DIFFICULTY_NAMES.size() - 1)
 	var diff_name: String = DIFFICULTY_NAMES[diff]
 	var eb := str(c.get("enemy_base", "allied"))
-	var eb_name := str({"allied":"盟军", "soviet":"苏联", "yuri":"尤里"}.get(eb, "虫群巢穴"))
+	var eb_name := str({"allied":"盟军", "soviet":"苏联", "yuri":"尤里", "gdi":"GDI (C&C4)"}.get(eb, "虫群巢穴"))
 	var layouts := {"coast":"经典海岸", "crossings":"双桥争夺", "strait":"隔海登陆"}
 	layouts.merge({"exp_plain":"钢铁平原","exp_fortress":"中央要塞"})
 	for i in preload("res://scripts/world/skirmish_maps.gd").IDS.size():
@@ -1261,7 +1270,7 @@ func ra2_sound_files(id: String) -> Array:
 	return out
 
 func ra2_sfx_path(file_name: String) -> String:
-	if file_name.begins_with("res://assets/ra3/"): return file_name
+	if file_name.begins_with("res://"): return file_name
 	return "res://assets/ra2/sfx/" + file_name
 
 ## Volume= 口径：0..1；若为 0..100 则归一

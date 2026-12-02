@@ -80,16 +80,28 @@ static func assign(id:String,key:int) -> String:
 	var candidate:=bindings.duplicate();candidate[id]=key
 	return "" if save(candidate) else "保存失败，原快捷键保持不变。"
 
+static func event_keycode(event:InputEventKey) -> int:
+	return event.keycode if event.keycode != KEY_NONE else event.physical_keycode
+
 static func translate(event:InputEventKey) -> InputEventKey:
 	ensure()
+	var code:=event_keycode(event)
 	if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
-		return event if event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed and event.keycode in [KEY_G,KEY_F] else null
+		if event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed and code in [KEY_G,KEY_F]:
+			var ctrl_result:InputEventKey=event.duplicate()
+			ctrl_result.keycode=code
+			return ctrl_result
+		return null
 	for id in bindings:
-		if event.keycode==bindings[id]:
+		if code==bindings[id]:
 			var result:InputEventKey=event.duplicate()
 			result.keycode=ACTIONS[id][1]
 			return result
-	return event if event.keycode==KEY_ESCAPE or (event.keycode>=KEY_0 and event.keycode<=KEY_9) else null
+	if code==KEY_ESCAPE or (code>=KEY_0 and code<=KEY_9):
+		var passthrough:InputEventKey=event.duplicate()
+		passthrough.keycode=code
+		return passthrough
+	return null
 
 static func add_button(parent:Control,on_close:Callable=Callable(),before_open:Callable=Callable()) -> void:
 	var button:=UiKit.make_button("战斗快捷键",14)

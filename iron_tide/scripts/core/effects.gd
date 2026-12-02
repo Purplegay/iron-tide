@@ -78,11 +78,61 @@ static func spawn_flash(pos: Vector2, radius: float = 26.0, color: Color = Color
 	host.add_child(f)
 
 
+static func spawn_iron_deflect(pos: Vector2, radius: float = 26.0, follow: Node = null, host: Node = null) -> void:
+	if host == null:
+		host = _host()
+	if host == null:
+		return
+	var r := IronDeflectRing.new()
+	r.position = pos
+	r.max_radius = clampf(radius, 16.0, 76.0)
+	r.follow_actor = follow
+	r.z_as_relative = false
+	r.z_index = DepthLayers.FX + 2
+	r.material = Ra2Fx.additive_material()
+	host.add_child(r)
+
+
+static func _is_active_host(node: Node) -> bool:
+	if not is_instance_valid(node) or node.is_queued_for_deletion():
+		return false
+	var cur: Node = node
+	while cur != null:
+		if cur.process_mode == Node.PROCESS_MODE_DISABLED:
+			return false
+		cur = cur.get_parent()
+	return true
+
+
+static func active_group_node(tree: SceneTree, group: StringName) -> Node:
+	if tree == null:
+		return null
+	var nodes := tree.get_nodes_in_group(group)
+	if nodes.is_empty():
+		return null
+	if nodes.size() == 1:
+		var only := nodes[0]
+		return only if is_instance_valid(only) and not only.is_queued_for_deletion() else null
+	var active_hidden: Node = null
+	var first_valid: Node = null
+	for n in nodes:
+		if not is_instance_valid(n) or n.is_queued_for_deletion():
+			continue
+		if first_valid == null:
+			first_valid = n
+		if _is_active_host(n):
+			if not (n is CanvasItem) or (n as CanvasItem).is_visible_in_tree():
+				return n
+			if active_hidden == null:
+				active_hidden = n
+	return active_hidden if active_hidden != null else first_valid
+
+
 static func _host() -> Node:
 	var loop := Engine.get_main_loop()
 	if loop is SceneTree:
 		var tree := loop as SceneTree
-		var fx := tree.get_first_node_in_group("effects_root")
+		var fx := active_group_node(tree, &"effects_root")
 		if fx != null:
 			return fx
 		# 兜底：挂到当前场景根节点，避免特效丢失
@@ -155,6 +205,47 @@ class Flash extends Node2D:
 		var r := max_radius * (0.5 + k * 0.5)
 		draw_circle(Vector2.ZERO, r, Color(color.r, color.g, color.b, 0.42 * (1.0 - k)))
 		draw_circle(Vector2.ZERO, r * 0.45, Color(1.0, 1.0, 1.0, 0.5 * (1.0 - k)))
+
+
+class IronDeflectRing extends Node2D:
+	var max_radius: float = 28.0
+	var follow_actor: Node = null
+	var t: float = 0.0
+	var duration: float = 0.30
+	var _angle_seed: float = 0.0
+	func _ready() -> void:
+		_angle_seed = randf() * TAU
+	func _process(delta: float) -> void:
+		t += delta
+		if t >= duration:
+			queue_free()
+			return
+		if follow_actor != null:
+			if is_instance_valid(follow_actor) and not bool(follow_actor.get("_dead")) and follow_actor.has_method("art_center"):
+				position = follow_actor.art_center()
+			else:
+				follow_actor = null
+		queue_redraw()
+	func _draw() -> void:
+		Iso.begin(self)
+		var k := clampf(t / duration, 0.0, 1.0)
+		var fade := 1.0 - k
+		var ease_out := 1.0 - pow(1.0 - k, 2.2)
+		var outer_r := max_radius * (0.42 + ease_out * 0.72)
+		var inner_r := max_radius * (0.24 + ease_out * 0.52)
+		# 外层赤红能量偏折环 + 内层灼红高光环
+		draw_circle(Vector2.ZERO, outer_r * 0.78, Color(0.86, 0.08, 0.06, 0.24 * fade))
+		draw_arc(Vector2.ZERO, outer_r, 0.0, TAU, 28, Color(1.0, 0.16, 0.12, 0.88 * fade), 2.8 * fade + 1.0, true)
+		draw_arc(Vector2.ZERO, inner_r, 0.0, TAU, 24, Color(1.0, 0.58, 0.44, 0.75 * fade), 1.8 * fade + 0.6, true)
+		# 中心瞬间偏折亮核
+		if k < 0.45:
+			var core_fade := 1.0 - k / 0.45
+			draw_circle(Vector2.ZERO, max_radius * 0.28 * core_fade, Color(1.0, 0.78, 0.70, 0.65 * core_fade))
+		# 6 道辐射偏折电弧棘刺
+		for i in 6:
+			var ang := _angle_seed + float(i) * (TAU / 6.0) + k * 0.35
+			var dir := Vector2(cos(ang), sin(ang))
+			draw_line(dir * (inner_r * 0.72), dir * (outer_r * 1.12), Color(1.0, 0.36, 0.24, 0.72 * fade), 1.5 * fade + 0.5, true)
 
 
 class Beam extends Node2D:

@@ -189,12 +189,12 @@ func _frame_model() -> void:
 	if workshop_view:
 		viewport.size=POLAR_SIZE if enlarged else SIZE
 		custom_minimum_size.y=288 if enlarged else 158
-	var convoy_gallery:=hero_gallery and unit_id in ["FV","HARV"]
+	var hd_gallery:=hero_gallery and unit_id in ["FV","HARV","TTNK","ORCA","TNKD","MTNK","HTNK","TERROR","E1","E2","TANY","BORIS"]
 	if hero_gallery:
-		viewport.size=Vector2i(960,432) if convoy_gallery else SIZE
-		custom_minimum_size.y=220 if convoy_gallery else 158
-		texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR if convoy_gallery else CanvasItem.TEXTURE_FILTER_PARENT_NODE
-	if enlarged or convoy_gallery:center=Vector2(viewport.size)*0.5
+		viewport.size=Vector2i(960,432) if hd_gallery else SIZE
+		custom_minimum_size.y=220 if unit_id in ["FV","HARV","TTNK","ORCA","TNKD","MTNK","HTNK"] else 158
+		texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR if hd_gallery else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+	if enlarged or hd_gallery:center=Vector2(viewport.size)*0.5
 	var origin:=center+Vector2.DOWN*22
 	if actor.hero_art!=null and actor.hero_art.has_method("view_bounds"):
 		var box:Rect2=actor.hero_art.view_bounds()
@@ -242,6 +242,15 @@ func _frame_model() -> void:
 				var visible_body:=RA2Art.visible_sprite_rect(art,canvas,RA2Art.src_rect(art,frame))
 				box=box.merge(visible_body) if box.has_area() else visible_body
 			box=box.grow_individual(5,26,5,2)
+		elif hero_gallery and unit_id in ["E1","E2"]:
+			var guard_frames:=range(8)
+			var canvas:=RA2Art.draw_rect(art,actor.radius,guard_frames)
+			box=Rect2()
+			for frame in guard_frames:
+				var visible_body:=RA2Art.visible_sprite_rect(art,canvas,RA2Art.src_rect(art,frame))
+				box=box.merge(visible_body) if box.has_area() else visible_body
+			if box.has_area():
+				box=box.grow_individual(10,12,10,6)
 		if roof_lamps:box=box.grow_individual(0,13,0,0)
 		if pika:box=box.grow_individual(16,22,16,4)
 		elif actor.yr_finish!=null and unit_id in ["SREF","TTNK"]:
@@ -254,7 +263,7 @@ func _frame_model() -> void:
 		if coastal:
 			# The world-space range fan extends ahead of the deployed infantry in any facing.
 			box=Rect2(-31,-43,62,65)
-		if enlarged or convoy_gallery:zoom=minf((viewport.size.x-64)/box.size.x,(viewport.size.y-36)/box.size.y)
+		if enlarged or hd_gallery:zoom=minf((viewport.size.x-64)/box.size.x,(viewport.size.y-36)/box.size.y)
 		else:
 			zoom=minf(zoom,147.0/maxf(1.0,box.size.y))
 		origin=center-box.get_center()*zoom
@@ -293,6 +302,9 @@ func _display_heading() -> void:
 	if model!=null:
 		model.sync_pose()
 		model.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+	if actor.hero_art!=null and actor.hero_art.has_method("tick"):
+		actor.hero_art.tick(actor,0.0)
+	preload("res://scripts/units/tank_hero_skin.gd").tick(actor,0.0)
 	actor.queue_redraw()
 
 func _align_preview_arrow() -> void:
@@ -308,6 +320,7 @@ func _process(delta: float) -> void:
 	if actor.hero_art!=null:
 		if actor.hero_art.has_method("preview_cycle"):actor.hero_art.preview_cycle(actor,age)
 		actor.hero_art.tick(actor,delta if playing else 0.0)
+	preload("res://scripts/units/tank_hero_skin.gd").tick(actor,delta if playing else 0.0)
 	if actor.peregrine_fx!=null:actor.peregrine_fx.tick(actor,delta*playback_speed if playing else 0.0)
 	if not demo.is_empty():
 		if not playing:return
@@ -461,6 +474,9 @@ func _animate() -> void:
 	if demo=="dive_momentum":preload("res://scripts/ui/dive_momentum_demo.gd").animate(self)
 	if demo=="lost_missile":preload("res://scripts/ui/lost_missile_demo.gd").animate(self)
 	if demo in preload("res://scripts/ui/expansion_2_demo.gd").TALENTS:preload("res://scripts/ui/expansion_2_demo.gd").animate(self)
+	if actor.hero_art!=null and actor.hero_art.has_method("tick"):
+		actor.hero_art.tick(actor,0.0)
+	preload("res://scripts/units/tank_hero_skin.gd").tick(actor,0.0)
 	actor.queue_redraw()
 	queue_redraw()
 

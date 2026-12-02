@@ -1,0 +1,2514 @@
+{
+  "units": [
+    {
+      "id": "C4GDI_TROOPER",
+      "name": "区域装甲兵",
+      "ra2": true,
+      "faction": "gdi",
+      "role": "infantry",
+      "role_name": "重装步兵",
+      "cnc4_model": "res://assets/cnc4/gdi/C4GDI_TROOPER/",
+      "cnc4_frame_size": 88,
+      "cnc4_scale": 0.78,
+      "cost": 300,
+      "build_time": 5,
+      "production_seconds_native": true,
+      "hp": 225,
+      "armor": "light",
+      "ra2_armor": "flak",
+      "speed": 80,
+      "radius": 11,
+      "sight": 500,
+      "tech_level": 1,
+      "built_at": "C4GDI_CRAWLER",
+      "built_at_any": [
+        "C4GDI_CRAWLER",
+        "C4GDI_CRAWLER_DEF",
+        "C4GDI_CRAWLER_SUP"
+      ],
+      "ra2_prereq": [
+        "C4GDI_ANY_CRAWLER"
+      ],
+      "tags": [
+        "infantry"
+      ],
+      "move": {
+        "speed": 80,
+        "speed_units": 5.2,
+        "movement_zone": "Infantry",
+        "crushable": false
+      },
+      "voice": {
+        "select": "CNC4_C4GDI_TROOPER_select",
+        "move": "CNC4_C4GDI_TROOPER_move",
+        "attack": "CNC4_C4GDI_TROOPER_attack",
+        "created": "CNC4_C4GDI_TROOPER_created",
+        "die": "CNC4_C4GDI_TROOPER_die",
+        "fire": "CNC4_C4GDI_TROOPER_fire"
+      },
+      "weapon": {
+        "name": "GDIZoneTrooperCannon",
+        "damage": 42,
+        "range": 270,
+        "cooldown": 1.15,
+        "attack_type": "cannon",
+        "projectile_speed": 950,
+        "ra2_aa": false,
+        "ra2_ag": true,
+        "ra2_warhead": "AP",
+        "report": "CNC4_C4GDI_TROOPER_fire",
+        "cnc4_fx": "trooper_cannon"
+      },
+      "desc": "C&C4 GDI T1 重装突击步兵，装备 3D 磁轨加农步枪，自带脱战急救包自愈；按 Q 开启「战术冲刺」（+50% 移速与减伤），按 E 开启「喷气跃迁」飞跃障碍与悬崖。"
+    },
+    {
+      "id": "C4GDI_HUNTER",
+      "name": "猎手坦克",
+      "ra2": true,
+      "faction": "gdi",
+      "role": "vehicle",
+      "role_name": "主战坦克",
+      "cnc4_model": "res://assets/cnc4/gdi/C4GDI_HUNTER/",
+      "cnc4_frame_size": 148,
+      "cnc4_scale": 0.92,
+      "cost": 900,
+      "build_time": 9,
+      "production_seconds_native": true,
+      "hp": 900,
+      "armor": "heavy",
+      "ra2_armor": "heavy",
+      "speed": 110,
+      "radius": 22,
+      "sight": 540,
+      "tech_level": 1,
+      "built_at": "C4GDI_CRAWLER",
+      "built_at_any": [
+        "C4GDI_CRAWLER",
+        "C4GDI_CRAWLER_DEF",
+        "C4GDI_CRAWLER_SUP"
+      ],
+      "ra2_prereq": [
+        "C4GDI_ANY_CRAWLER"
+      ],
+      "tags": [
+        "vehicle"
+      ],
+      "move": {
+        "speed": 110,
+        "rot": 115,
+        "accel_time": 0.24,
+        "accelerates": true,
+        "turret": true,
+        "crusher": true,
+        "movement_zone": "Normal"
+      },
+      "voice": {
+        "select": "CNC4_C4GDI_HUNTER_select",
+        "move": "CNC4_C4GDI_HUNTER_move",
+        "attack": "CNC4_C4GDI_HUNTER_attack",
+        "created": "CNC4_C4GDI_HUNTER_created",
+        "die": "CNC4_C4GDI_HUNTER_die",
+        "move_start": "CNC4_C4GDI_HUNTER_move_start",
+        "fire": "CNC4_C4GDI_HUNTER_fire",
+        "impact": "CNC4_C4GDI_HUNTER_impact"
+      },
+      "weapon": {
+        "name": "GDIHunterCannon",
+        "damage": 110,
+        "range": 340,
+        "cooldown": 1.85,
+        "attack_type": "cannon",
+        "projectile_speed": 1050,
+        "ra2_aa": false,
+        "ra2_ag": true,
+        "ra2_warhead": "AP",
+        "report": "CNC4_C4GDI_HUNTER_fire",
+        "impact_sound": "CNC4_C4GDI_HUNTER_impact",
+        "cnc4_fx": "heavy_cannon"
+      },
+      "desc": "C&C4 GDI T1 进攻型主力坦克，发射 3D 磁轨穿甲炮弹并可高速机动追击；按 Q 开启「超载穿甲」（+30% 伤害与射速，切换紫蓝强化穿甲弹）。"
+    },
+    {
+      "id": "C4GDI_TITAN",
+      "name": "泰坦 Mk.II",
+      "ra2": true,
+      "faction": "gdi",
+      "role": "vehicle",
+      "role_name": "双足机甲",
+      "cnc4_model": "res://assets/cnc4/gdi/C4GDI_TITAN/",
+      "cnc4_frame_size": 168,
+      "cnc4_scale": 0.96,
+      "cost": 1350,
+      "build_time": 12,
+      "production_seconds_native": true,
+      "hp": 900,
+      "armor": "heavy",
+      "ra2_armor": "heavy",
+      "speed": 90,
+      "radius": 24,
+      "sight": 580,
+      "tech_level": 1,
+      "built_at": "C4GDI_CRAWLER",
+      "ra2_prereq": [
+        "C4GDI_CRAWLER"
+      ],
+      "tags": [
+        "vehicle"
+      ],
+      "move": {
+        "speed": 90,
+        "rot": 95,
+        "accel_time": 0.3,
+        "accelerates": true,
+        "turret": true,
+        "crusher": true,
+        "movement_zone": "Normal"
+      },
+      "voice": {
+        "select": "CNC4_C4GDI_TITAN_select",
+        "move": "CNC4_C4GDI_TITAN_move",
+        "attack": "CNC4_C4GDI_TITAN_attack",
+        "created": "CNC4_C4GDI_TITAN_created",
+        "die": "CNC4_C4GDI_TITAN_die",
+        "move_start": "CNC4_C4GDI_TITAN_move_start",
+        "fire": "CNC4_C4GDI_TITAN_fire"
+      },
+      "weapon": {
+        "name": "GDITitanLaserCannon",
+        "damage": 145,
+        "range": 370,
+        "cooldown": 2,
+        "attack_type": "laser",
+        "projectile_speed": 0,
+        "ra2_aa": false,
+        "ra2_ag": true,
+        "ra2_warhead": "AP",
+        "report": "CNC4_C4GDI_TITAN_fire",
+        "cnc4_fx": "titan_laser"
+      },
+      "desc": "C&C4 GDI 标志性 T1 双足重型机甲，激光主炮可贯穿直线敌人并致残减速 25%；按 Q 开启「双联过载激光」激活副炮双束齐射。"
+    },
+    {
+      "id": "C4GDI_ORCA",
+      "name": "奥卡战机",
+      "ra2": true,
+      "faction": "gdi",
+      "role": "air",
+      "role_name": "突击战机",
+      "cnc4_model": "res://assets/cnc4/gdi/C4GDI_ORCA/",
+      "cnc4_frame_size": 152,
+      "cnc4_scale": 0.92,
+      "cost": 1200,
+      "build_time": 11,
+      "production_seconds_native": true,
+      "hp": 600,
+      "armor": "light",
+      "ra2_armor": "light",
+      "speed": 130,
+      "radius": 20,
+      "sight": 620,
+      "tech_level": 1,
+      "built_at": "C4GDI_CRAWLER_SUP",
+      "ra2_prereq": [
+        "C4GDI_CRAWLER_SUP"
+      ],
+      "tags": [
+        "air"
+      ],
+      "movement_zone": "fly",
+      "move": {
+        "speed": 130,
+        "rot": 135,
+        "turret": false,
+        "movement_zone": "Fly"
+      },
+      "voice": {
+        "select": "CNC4_C4GDI_ORCA_select",
+        "move": "CNC4_C4GDI_ORCA_move",
+        "attack": "CNC4_C4GDI_ORCA_attack",
+        "created": "CNC4_C4GDI_ORCA_created",
+        "die": "CNC4_C4GDI_ORCA_die",
+        "move_start": "CNC4_C4GDI_ORCA_move_start",
+        "fire": "CNC4_C4GDI_ORCA_fire",
+        "impact": "CNC4_C4GDI_ORCA_impact",
+        "ammo_reloaded": "CNC4_C4GDI_ORCA_ammo_reloaded"
+      },
+      "weapon": {
+        "name": "GDIOrcaRockets",
+        "damage": 34,
+        "burst": 5,
+        "burst_delay": 0.2,
+        "range": 360,
+        "cooldown": 2.8,
+        "attack_type": "missile",
+        "projectile_speed": 720,
+        "ra2_aa": true,
+        "ra2_ag": true,
+        "ra2_warhead": "AP",
+        "report": "CNC4_C4GDI_ORCA_fire",
+        "impact_sound": "CNC4_C4GDI_ORCA_impact",
+        "cnc4_fx": "orca_rocket"
+      },
+      "desc": "C&C4 GDI 经典垂直起降攻击机，5 发速射 3D 导弹弹匣可瞬间倾泻火力猎杀装甲与空军；按 Q 开启「紧急装填」重置弹匣并高速游走。"
+    },
+    {
+      "id": "C4GDI_MCV",
+      "name": "移动爬行者",
+      "ra2": true,
+      "faction": "gdi",
+      "role": "vehicle",
+      "role_name": "移动基地",
+      "cnc4_model": "res://assets/cnc4/gdi/C4GDI_MCV/",
+      "cnc4_frame_size": 264,
+      "cnc4_scale": 0.92,
+      "cost": 3000,
+      "build_time": 22,
+      "production_seconds_native": true,
+      "hp": 3000,
+      "armor": "heavy",
+      "ra2_armor": "heavy",
+      "speed": 64,
+      "radius": 30,
+      "sight": 620,
+      "tech_level": 1,
+      "built_at": "C4GDI_CRAWLER",
+      "ra2_prereq": [
+        "C4GDI_CRAWLER"
+      ],
+      "deploys_into": "C4GDI_CRAWLER",
+      "tags": [
+        "vehicle",
+        "mcv"
+      ],
+      "move": {
+        "speed": 64,
+        "rot": 72,
+        "accel_time": 0.35,
+        "accelerates": true,
+        "turret": false,
+        "crusher": true,
+        "movement_zone": "Normal"
+      },
+      "voice": {
+        "select": "CNC4_C4GDI_MCV_select",
+        "move": "CNC4_C4GDI_MCV_move",
+        "attack": "CNC4_C4GDI_MCV_attack",
+        "created": "CNC4_C4GDI_MCV_created",
+        "die": "CNC4_C4GDI_MCV_die",
+        "deploy": "CNC4_C4GDI_MCV_deploy",
+        "undeploy": "CNC4_C4GDI_MCV_undeploy",
+        "move_start": "CNC4_C4GDI_MCV_move_start"
+      },
+      "desc": "C&C4 GDI 进攻型移动爬行者。选中后按 J 就地展开为进攻爬行者基地，主产泰坦 Mk.II 与主力装甲突击群。"
+    },
+    {
+      "id": "C4GDI_MCV_DEF",
+      "name": "防御移动爬行者",
+      "ra2": true,
+      "faction": "gdi",
+      "role": "vehicle",
+      "role_name": "防御爬行者",
+      "cnc4_model": "res://assets/cnc4/gdi/C4GDI_MCV_DEF/",
+      "cnc4_frame_size": 244,
+      "cnc4_scale": 0.94,
+      "cost": 3000,
+      "build_time": 22,
+      "production_seconds_native": true,
+      "hp": 3600,
+      "armor": "heavy",
+      "ra2_armor": "heavy",
+      "radius": 36,
+      "sight": 560,
+      "tech_level": 1,
+      "built_at": "C4GDI_CRAWLER_DEF",
+      "ra2_prereq": [
+        "C4GDI_CRAWLER_DEF"
+      ],
+      "deploys_into": "C4GDI_CRAWLER_DEF",
+      "tags": [
+        "vehicle",
+        "mcv"
+      ],
+      "move": {
+        "speed": 56,
+        "rot": 66,
+        "accel_time": 0.4,
+        "accelerates": true,
+        "turret": false,
+        "crusher": true,
+        "movement_zone": "Normal"
+      },
+      "voice": {
+        "select": "CNC4_C4GDI_MCV_DEF_select",
+        "move": "CNC4_C4GDI_MCV_DEF_move",
+        "attack": "CNC4_C4GDI_MCV_DEF_attack",
+        "created": "CNC4_C4GDI_MCV_DEF_created",
+        "die": "CNC4_C4GDI_MCV_DEF_die",
+        "deploy": "CNC4_C4GDI_MCV_DEF_deploy",
+        "undeploy": "CNC4_C4GDI_MCV_DEF_undeploy",
+        "move_start": "CNC4_C4GDI_MCV_DEF_move_start"
+      },
+      "desc": "C&C4 GDI 防御型重甲移动爬行者。选中后按 J 展开为防御堡垒基地，解锁守护者火炮与导弹防御塔并自带友军维修光环。"
+    },
+    {
+      "id": "C4GDI_MCV_SUP",
+      "name": "支援悬浮爬行者",
+      "ra2": true,
+      "faction": "gdi",
+      "role": "air",
+      "role_name": "支援飞行母舰",
+      "cnc4_model": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/",
+      "cnc4_frame_size": 248,
+      "cnc4_scale": 0.92,
+      "cost": 3000,
+      "build_time": 22,
+      "production_seconds_native": true,
+      "hp": 2500,
+      "armor": "heavy",
+      "ra2_armor": "heavy",
+      "radius": 34,
+      "sight": 660,
+      "is_air": true,
+      "crawler_heal_radius": 260,
+      "crawler_heal_rate": 22,
+      "tech_level": 1,
+      "built_at": "C4GDI_CRAWLER_SUP",
+      "ra2_prereq": [
+        "C4GDI_CRAWLER_SUP"
+      ],
+      "deploys_into": "C4GDI_CRAWLER_SUP",
+      "tags": [
+        "air",
+        "mcv"
+      ],
+      "move": {
+        "speed": 88,
+        "rot": 88,
+        "accel_time": 0.35,
+        "accelerates": true,
+        "turret": false,
+        "crusher": false,
+        "movement_zone": "Fly"
+      },
+      "voice": {
+        "select": "CNC4_C4GDI_MCV_SUP_select",
+        "move": "CNC4_C4GDI_MCV_SUP_move",
+        "attack": "CNC4_C4GDI_MCV_SUP_attack",
+        "created": "CNC4_C4GDI_MCV_SUP_created",
+        "die": "CNC4_C4GDI_MCV_SUP_die",
+        "deploy": "CNC4_C4GDI_MCV_SUP_deploy",
+        "undeploy": "CNC4_C4GDI_MCV_SUP_undeploy",
+        "move_start": "CNC4_C4GDI_MCV_SUP_move_start"
+      },
+      "desc": "C&C4 GDI 支援型悬浮飞行爬行者，可跨海越障高速机动，按 J 就地降落展开为支援母舰基地，解锁奥卡战机与强力范围维修光环。"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "C4GDI_CRAWLER",
+      "name": "GDI 进攻爬行者基地",
+      "ra2": true,
+      "faction": "gdi",
+      "role": "hq",
+      "crawler_class": "offense",
+      "cnc4_model": "res://assets/cnc4/gdi/C4GDI_CRAWLER/",
+      "cnc4_frame_size": 272,
+      "cnc4_scale": 1.02,
+      "cost": 3000,
+      "build_time": 22,
+      "hp": 3000,
+      "armor": "structure",
+      "ra2_armor": "steel",
+      "foundation": "4x3",
+      "radius": 68,
+      "sight": 680,
+      "power": 250,
+      "adjacent": 6,
+      "crawler_income": 120,
+      "crawler_income_interval": 2,
+      "undeploys_into": "C4GDI_MCV",
+      "tags": [
+        "hq",
+        "building",
+        "production"
+      ],
+      "builds": [
+        "C4GDI_TROOPER",
+        "C4GDI_HUNTER",
+        "C4GDI_TITAN",
+        "C4GDI_MCV"
+      ],
+      "ra2_prereq": [],
+      "voice": {
+        "select": "CNC4_C4GDI_CRAWLER_select",
+        "attack": "CNC4_C4GDI_CRAWLER_attack",
+        "die": "CNC4_C4GDI_CRAWLER_die",
+        "deploy": "CNC4_C4GDI_CRAWLER_deploy",
+        "undeploy": "CNC4_C4GDI_CRAWLER_undeploy",
+        "door_open": "CNC4_C4GDI_CRAWLER_door_open",
+        "fire": "CNC4_C4GDI_CRAWLER_fire",
+        "impact": "CNC4_C4GDI_CRAWLER_impact"
+      },
+      "weapon": {
+        "name": "GDICrawlerOffenseCannon",
+        "damage": 72,
+        "range": 380,
+        "cooldown": 1.35,
+        "attack_type": "cannon",
+        "projectile_speed": 980,
+        "ra2_aa": false,
+        "ra2_ag": true,
+        "ra2_warhead": "AP",
+        "report": "CNC4_C4GDI_CRAWLER_fire",
+        "impact_sound": "CNC4_C4GDI_CRAWLER_impact",
+        "cnc4_fx": "artillery_cannon"
+      },
+      "desc": "C&C4 GDI 进攻系爬行者（Offense）：独享泰坦 Mk.II 重型机甲产线与高火力自卫重炮，集供电（+250）与轨道补给于一体，按 J 可随时收起机动。"
+    },
+    {
+      "id": "C4GDI_CRAWLER_DEF",
+      "name": "GDI 防御爬行者基地",
+      "ra2": true,
+      "faction": "gdi",
+      "role": "hq",
+      "crawler_class": "defense",
+      "cnc4_model": "res://assets/cnc4/gdi/C4GDI_CRAWLER_DEF/",
+      "cnc4_frame_size": 272,
+      "cnc4_scale": 1.02,
+      "cost": 3000,
+      "build_time": 22,
+      "hp": 3600,
+      "armor": "structure",
+      "ra2_armor": "steel",
+      "foundation": "4x3",
+      "radius": 68,
+      "sight": 680,
+      "power": 320,
+      "adjacent": 7,
+      "crawler_income": 120,
+      "crawler_income_interval": 2,
+      "crawler_heal_radius": 250,
+      "crawler_heal_rate": 20,
+      "undeploys_into": "C4GDI_MCV_DEF",
+      "tags": [
+        "hq",
+        "building",
+        "production"
+      ],
+      "builds": [
+        "C4GDI_TROOPER",
+        "C4GDI_HUNTER",
+        "C4GDI_MCV_DEF"
+      ],
+      "ra2_prereq": [],
+      "voice": {
+        "select": "CNC4_C4GDI_CRAWLER_DEF_select",
+        "attack": "CNC4_C4GDI_CRAWLER_DEF_attack",
+        "die": "CNC4_C4GDI_CRAWLER_DEF_die",
+        "deploy": "CNC4_C4GDI_CRAWLER_DEF_deploy",
+        "undeploy": "CNC4_C4GDI_CRAWLER_DEF_undeploy",
+        "door_open": "CNC4_C4GDI_CRAWLER_DEF_door_open",
+        "fire": "CNC4_C4GDI_CRAWLER_DEF_fire",
+        "impact": "CNC4_C4GDI_CRAWLER_DEF_impact"
+      },
+      "weapon": {
+        "name": "GDICrawlerDefenseCannon",
+        "damage": 48,
+        "burst": 2,
+        "burst_delay": 0.25,
+        "aoe": 85,
+        "range": 410,
+        "cooldown": 2.2,
+        "attack_type": "cannon",
+        "projectile_speed": 980,
+        "ra2_aa": true,
+        "ra2_ag": true,
+        "ra2_warhead": "AP",
+        "report": "CNC4_C4GDI_CRAWLER_DEF_fire",
+        "impact_sound": "CNC4_C4GDI_CRAWLER_DEF_impact",
+        "cnc4_fx": "artillery_cannon"
+      },
+      "desc": "C&C4 GDI 防御系爬行者（Defense）：3600 HP 重甲堡垒，独享守护者火炮与导弹防御塔建造权限，自带范围友军维修光环与防空/反甲自卫重炮。"
+    },
+    {
+      "id": "C4GDI_CRAWLER_SUP",
+      "name": "GDI 支援爬行者基地",
+      "ra2": true,
+      "faction": "gdi",
+      "role": "hq",
+      "crawler_class": "support",
+      "cnc4_model": "res://assets/cnc4/gdi/C4GDI_CRAWLER_SUP/",
+      "cnc4_frame_size": 276,
+      "cnc4_scale": 1,
+      "cost": 3000,
+      "build_time": 22,
+      "hp": 2600,
+      "armor": "structure",
+      "ra2_armor": "steel",
+      "foundation": "4x3",
+      "radius": 68,
+      "sight": 740,
+      "power": 250,
+      "adjacent": 6,
+      "crawler_income": 120,
+      "crawler_income_interval": 2,
+      "crawler_heal_radius": 320,
+      "crawler_heal_rate": 34,
+      "undeploys_into": "C4GDI_MCV_SUP",
+      "tags": [
+        "hq",
+        "building",
+        "production",
+        "airfield"
+      ],
+      "builds": [
+        "C4GDI_ORCA",
+        "C4GDI_TROOPER",
+        "C4GDI_HUNTER",
+        "C4GDI_MCV_SUP"
+      ],
+      "ra2_prereq": [],
+      "voice": {
+        "select": "CNC4_C4GDI_CRAWLER_SUP_select",
+        "attack": "CNC4_C4GDI_CRAWLER_SUP_attack",
+        "die": "CNC4_C4GDI_CRAWLER_SUP_die",
+        "deploy": "CNC4_C4GDI_CRAWLER_SUP_deploy",
+        "undeploy": "CNC4_C4GDI_CRAWLER_SUP_undeploy",
+        "door_open": "CNC4_C4GDI_CRAWLER_SUP_door_open",
+        "fire": "CNC4_C4GDI_CRAWLER_SUP_fire",
+        "impact": "CNC4_C4GDI_CRAWLER_SUP_impact"
+      },
+      "weapon": {
+        "name": "GDICrawlerSupportRockets",
+        "damage": 38,
+        "burst": 2,
+        "burst_delay": 0.2,
+        "range": 400,
+        "cooldown": 1.85,
+        "attack_type": "missile",
+        "projectile_speed": 780,
+        "ra2_aa": true,
+        "ra2_ag": true,
+        "ra2_warhead": "AP",
+        "report": "CNC4_C4GDI_CRAWLER_SUP_fire",
+        "impact_sound": "CNC4_C4GDI_CRAWLER_SUP_impact",
+        "cnc4_fx": "crawler_rocket"
+      },
+      "desc": "C&C4 GDI 支援系爬行者（Support）：独享奥卡战机空军产线与 320px 强力范围战地维修光环，按 J 收起可化身悬浮飞行母舰跨海越障。"
+    },
+    {
+      "id": "C4GDI_GUARDIAN",
+      "name": "守护者火炮",
+      "ra2": true,
+      "faction": "gdi",
+      "role": "defense",
+      "cnc4_model": "res://assets/cnc4/gdi/C4GDI_GUARDIAN/",
+      "cnc4_frame_size": 164,
+      "cnc4_scale": 1.2,
+      "cost": 800,
+      "build_time": 8,
+      "production_seconds_native": true,
+      "hp": 650,
+      "armor": "structure",
+      "ra2_armor": "steel",
+      "foundation": "2x2",
+      "radius": 34,
+      "sight": 560,
+      "power": -35,
+      "adjacent": 4,
+      "tags": [
+        "building",
+        "defense"
+      ],
+      "ra2_prereq": [
+        "C4GDI_CRAWLER_DEF"
+      ],
+      "voice": {
+        "select": "CNC4_C4GDI_GUARDIAN_select",
+        "deploy": "CNC4_C4GDI_GUARDIAN_deploy",
+        "die": "CNC4_C4GDI_GUARDIAN_die",
+        "fire": "CNC4_C4GDI_GUARDIAN_fire",
+        "impact": "CNC4_C4GDI_GUARDIAN_impact"
+      },
+      "weapon": {
+        "name": "GDIGuardianCannon",
+        "damage": 125,
+        "range": 420,
+        "cooldown": 1.65,
+        "attack_type": "cannon",
+        "projectile_speed": 1100,
+        "ra2_aa": false,
+        "ra2_ag": true,
+        "ra2_warhead": "AP",
+        "report": "CNC4_C4GDI_GUARDIAN_fire",
+        "impact_sound": "CNC4_C4GDI_GUARDIAN_impact",
+        "cnc4_fx": "guardian_cannon"
+      },
+      "desc": "C&C4 GDI T1 反装甲固定炮塔，发射 3D 重型磁轨炮弹，命中附带 5 秒 50% 震荡减速，专克敌军装甲集群。"
+    },
+    {
+      "id": "C4GDI_MISSILE",
+      "name": "导弹防御塔",
+      "ra2": true,
+      "faction": "gdi",
+      "role": "defense",
+      "cnc4_model": "res://assets/cnc4/gdi/C4GDI_MISSILE/",
+      "cnc4_frame_size": 164,
+      "cnc4_scale": 1.2,
+      "cost": 900,
+      "build_time": 9,
+      "production_seconds_native": true,
+      "hp": 560,
+      "armor": "structure",
+      "ra2_armor": "steel",
+      "foundation": "2x2",
+      "radius": 34,
+      "sight": 620,
+      "power": -40,
+      "adjacent": 4,
+      "tags": [
+        "building",
+        "defense"
+      ],
+      "ra2_prereq": [
+        "C4GDI_CRAWLER_DEF"
+      ],
+      "voice": {
+        "select": "CNC4_C4GDI_MISSILE_select",
+        "deploy": "CNC4_C4GDI_MISSILE_deploy",
+        "die": "CNC4_C4GDI_MISSILE_die",
+        "fire": "CNC4_C4GDI_MISSILE_fire",
+        "impact": "CNC4_C4GDI_MISSILE_impact"
+      },
+      "weapon": {
+        "name": "GDIMissileTurret",
+        "damage": 68,
+        "burst": 2,
+        "burst_delay": 0.22,
+        "range": 480,
+        "cooldown": 1.8,
+        "attack_type": "missile",
+        "projectile_speed": 760,
+        "ra2_aa": true,
+        "ra2_ag": true,
+        "ra2_warhead": "AP",
+        "report": "CNC4_C4GDI_MISSILE_fire",
+        "impact_sound": "CNC4_C4GDI_MISSILE_impact",
+        "cnc4_fx": "missile_turret"
+      },
+      "desc": "C&C4 GDI T1 多用途导弹发射塔，双联制导导弹兼顾远程防空与对地火力压制。"
+    }
+  ],
+  "source_units": {
+    "C4GDI_TROOPER": {
+      "owner": [
+        "GDI"
+      ],
+      "extra": {}
+    },
+    "C4GDI_HUNTER": {
+      "owner": [
+        "GDI"
+      ],
+      "extra": {}
+    },
+    "C4GDI_TITAN": {
+      "owner": [
+        "GDI"
+      ],
+      "extra": {}
+    },
+    "C4GDI_ORCA": {
+      "owner": [
+        "GDI"
+      ],
+      "extra": {}
+    },
+    "C4GDI_MCV": {
+      "owner": [
+        "GDI"
+      ],
+      "extra": {
+        "DeploysInto": "C4GDI_CRAWLER"
+      }
+    },
+    "C4GDI_MCV_DEF": {
+      "owner": [
+        "GDI"
+      ],
+      "extra": {
+        "DeploysInto": "C4GDI_CRAWLER_DEF"
+      }
+    },
+    "C4GDI_MCV_SUP": {
+      "owner": [
+        "GDI"
+      ],
+      "extra": {
+        "DeploysInto": "C4GDI_CRAWLER_SUP"
+      }
+    }
+  },
+  "source_buildings": {
+    "C4GDI_CRAWLER": {
+      "owner": [
+        "GDI"
+      ],
+      "extra": {
+        "UndeploysInto": "C4GDI_MCV",
+        "BaseNormal": "yes"
+      }
+    },
+    "C4GDI_CRAWLER_DEF": {
+      "owner": [
+        "GDI"
+      ],
+      "extra": {
+        "UndeploysInto": "C4GDI_MCV_DEF",
+        "BaseNormal": "yes"
+      }
+    },
+    "C4GDI_CRAWLER_SUP": {
+      "owner": [
+        "GDI"
+      ],
+      "extra": {
+        "UndeploysInto": "C4GDI_MCV_SUP",
+        "BaseNormal": "yes"
+      }
+    },
+    "C4GDI_GUARDIAN": {
+      "owner": [
+        "GDI"
+      ],
+      "extra": {
+        "BaseNormal": "no"
+      }
+    },
+    "C4GDI_MISSILE": {
+      "owner": [
+        "GDI"
+      ],
+      "extra": {
+        "BaseNormal": "no"
+      }
+    }
+  },
+  "art": {
+    "C4GDI_CRAWLER": {
+      "cameo": "res://assets/cnc4/gdi/C4GDI_CRAWLER/button.png",
+      "portrait": "res://assets/cnc4/gdi/C4GDI_CRAWLER/portrait.png"
+    },
+    "C4GDI_MCV": {
+      "cameo": "res://assets/cnc4/gdi/C4GDI_MCV/button.png",
+      "portrait": "res://assets/cnc4/gdi/C4GDI_MCV/portrait.png"
+    },
+    "C4GDI_CRAWLER_DEF": {
+      "cameo": "res://assets/cnc4/gdi/C4GDI_CRAWLER_DEF/button.png",
+      "portrait": "res://assets/cnc4/gdi/C4GDI_CRAWLER_DEF/portrait.png"
+    },
+    "C4GDI_MCV_DEF": {
+      "cameo": "res://assets/cnc4/gdi/C4GDI_MCV_DEF/button.png",
+      "portrait": "res://assets/cnc4/gdi/C4GDI_MCV_DEF/portrait.png"
+    },
+    "C4GDI_CRAWLER_SUP": {
+      "cameo": "res://assets/cnc4/gdi/C4GDI_CRAWLER_SUP/button.png",
+      "portrait": "res://assets/cnc4/gdi/C4GDI_CRAWLER_SUP/portrait.png"
+    },
+    "C4GDI_MCV_SUP": {
+      "cameo": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/button.png",
+      "portrait": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/portrait.png"
+    },
+    "C4GDI_GUARDIAN": {
+      "cameo": "res://assets/cnc4/gdi/C4GDI_GUARDIAN/button.png",
+      "portrait": "res://assets/cnc4/gdi/C4GDI_GUARDIAN/portrait.png"
+    },
+    "C4GDI_MISSILE": {
+      "cameo": "res://assets/cnc4/gdi/C4GDI_MISSILE/button.png",
+      "portrait": "res://assets/cnc4/gdi/C4GDI_MISSILE/portrait.png"
+    },
+    "C4GDI_TROOPER": {
+      "cameo": "res://assets/cnc4/gdi/C4GDI_TROOPER/button.png",
+      "portrait": "res://assets/cnc4/gdi/C4GDI_TROOPER/portrait.png"
+    },
+    "C4GDI_HUNTER": {
+      "cameo": "res://assets/cnc4/gdi/C4GDI_HUNTER/button.png",
+      "portrait": "res://assets/cnc4/gdi/C4GDI_HUNTER/portrait.png"
+    },
+    "C4GDI_TITAN": {
+      "cameo": "res://assets/cnc4/gdi/C4GDI_TITAN/button.png",
+      "portrait": "res://assets/cnc4/gdi/C4GDI_TITAN/portrait.png"
+    },
+    "C4GDI_ORCA": {
+      "cameo": "res://assets/cnc4/gdi/C4GDI_ORCA/button.png",
+      "portrait": "res://assets/cnc4/gdi/C4GDI_ORCA/portrait.png"
+    }
+  },
+  "sounds": {
+    "specs": {
+      "CNC4_C4GDI_CRAWLER_select": {
+        "sounds": [
+          "cnc4_gucroff_voiselecta",
+          "cnc4_gucroff_voiselectb",
+          "cnc4_gucroff_voiselectc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_attack": {
+        "sounds": [
+          "cnc4_gucroff_voiattacka",
+          "cnc4_gucroff_voiattackb",
+          "cnc4_gucroff_voiattackc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_die": {
+        "sounds": [
+          "cnc4_wuvehic_explmgf",
+          "cnc4_wuvehic_explmgh",
+          "cnc4_wuvehic_explmgi"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_deploy": {
+        "sounds": [
+          "cnc4_nblarge_dieexploe",
+          "cnc4_nblarge_dieexplog",
+          "cnc4_nblarge_dieexploi"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_undeploy": {
+        "sounds": [
+          "cnc4_aupacif_undeploya",
+          "cnc4_aupacif_undeployb",
+          "cnc4_aupacif_undeployc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_door_open": {
+        "sounds": [
+          "cnc4_gucrawl_dooropena"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_fire": {
+        "sounds": [
+          "cnc4_ausiege_weafirea",
+          "cnc4_ausiege_weafireb",
+          "cnc4_ausiege_weafirec"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_impact": {
+        "sounds": [
+          "cnc4_ausiege_weaimpacta",
+          "cnc4_ausiege_weaimpactb",
+          "cnc4_ausiege_weaimpactc"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_select": {
+        "sounds": [
+          "cnc4_gucroff_voiselecta",
+          "cnc4_gucroff_voiselectb",
+          "cnc4_gucroff_voiselectc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_move": {
+        "sounds": [
+          "cnc4_gucroff_voimovea",
+          "cnc4_gucroff_voimoveb",
+          "cnc4_gucroff_voimovec"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_attack": {
+        "sounds": [
+          "cnc4_gucroff_voiattacka",
+          "cnc4_gucroff_voiattackb",
+          "cnc4_gucroff_voiattackc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_created": {
+        "sounds": [
+          "cnc4_gucroff_voideploya",
+          "cnc4_gucroff_voideployc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_die": {
+        "sounds": [
+          "cnc4_wuvehic_explmgf",
+          "cnc4_wuvehic_explmgh",
+          "cnc4_wuvehic_explmgi"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_deploy": {
+        "sounds": [
+          "cnc4_nblarge_dieexploe",
+          "cnc4_nblarge_dieexplog",
+          "cnc4_nblarge_dieexploi"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_undeploy": {
+        "sounds": [
+          "cnc4_aupacif_undeploya",
+          "cnc4_aupacif_undeployb",
+          "cnc4_aupacif_undeployc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_move_start": {
+        "sounds": [
+          "cnc4_guveh_l_movestara",
+          "cnc4_guveh_l_movestarb",
+          "cnc4_guveh_l_movestarc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_DEF_select": {
+        "sounds": [
+          "cnc4_gucroff_voiselecta",
+          "cnc4_gucroff_voiselectb",
+          "cnc4_gucroff_voiselectc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_DEF_attack": {
+        "sounds": [
+          "cnc4_gucroff_voiattacka",
+          "cnc4_gucroff_voiattackb",
+          "cnc4_gucroff_voiattackc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_DEF_die": {
+        "sounds": [
+          "cnc4_wuvehic_explmgf",
+          "cnc4_wuvehic_explmgh",
+          "cnc4_wuvehic_explmgi"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_DEF_deploy": {
+        "sounds": [
+          "cnc4_gumcv_upak1a",
+          "cnc4_gumcv_upakbeda",
+          "cnc4_gucon_a_animdply4a"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_DEF_undeploy": {
+        "sounds": [
+          "cnc4_aupacif_undeploya",
+          "cnc4_aupacif_undeployb",
+          "cnc4_aupacif_undeployc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_DEF_door_open": {
+        "sounds": [
+          "cnc4_gucrawl_dooropena"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_DEF_fire": {
+        "sounds": [
+          "cnc4_suflakt_weapfire1a",
+          "cnc4_suflakt_weapfire1b",
+          "cnc4_suflakt_weapfire1c"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_DEF_impact": {
+        "sounds": [
+          "cnc4_ausiege_weaimpacta",
+          "cnc4_ausiege_weaimpactb",
+          "cnc4_ausiege_weaimpactc"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_DEF_select": {
+        "sounds": [
+          "cnc4_gucroff_voiselecta",
+          "cnc4_gucroff_voiselectb",
+          "cnc4_gucroff_voiselectc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_DEF_move": {
+        "sounds": [
+          "cnc4_gucroff_voimovea",
+          "cnc4_gucroff_voimoveb",
+          "cnc4_gucroff_voimovec"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_DEF_attack": {
+        "sounds": [
+          "cnc4_gucroff_voiattacka",
+          "cnc4_gucroff_voiattackb",
+          "cnc4_gucroff_voiattackc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_DEF_created": {
+        "sounds": [
+          "cnc4_gucroff_voideploya",
+          "cnc4_gucroff_voideployc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_DEF_die": {
+        "sounds": [
+          "cnc4_wuvehic_explmgf",
+          "cnc4_wuvehic_explmgh",
+          "cnc4_wuvehic_explmgi"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_DEF_deploy": {
+        "sounds": [
+          "cnc4_gumcv_upak1a",
+          "cnc4_gumcv_upakbeda",
+          "cnc4_gucon_a_animdply4a"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_DEF_undeploy": {
+        "sounds": [
+          "cnc4_aupacif_undeploya",
+          "cnc4_aupacif_undeployb",
+          "cnc4_aupacif_undeployc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_DEF_move_start": {
+        "sounds": [
+          "cnc4_gumarv_movestar1a",
+          "cnc4_gumarv_movestar1b",
+          "cnc4_gumarv_movestar1c"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_SUP_select": {
+        "sounds": [
+          "cnc4_gucroff_voiselecta",
+          "cnc4_gucroff_voiselectb",
+          "cnc4_gucroff_voiselectc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_SUP_attack": {
+        "sounds": [
+          "cnc4_gucroff_voiattacka",
+          "cnc4_gucroff_voiattackb",
+          "cnc4_gucroff_voiattackc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_SUP_die": {
+        "sounds": [
+          "cnc4_wuvehic_explmgf",
+          "cnc4_wuvehic_explmgh",
+          "cnc4_wuvehic_explmgi"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_SUP_deploy": {
+        "sounds": [
+          "cnc4_gumcv_upak1a",
+          "cnc4_gumcv_upakbeda",
+          "cnc4_gumcv_upak2a"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_SUP_undeploy": {
+        "sounds": [
+          "cnc4_aupacif_undeploya",
+          "cnc4_aupacif_undeployb",
+          "cnc4_aupacif_undeployc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_SUP_door_open": {
+        "sounds": [
+          "cnc4_gucrawl_dooropena"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_SUP_fire": {
+        "sounds": [
+          "cnc4_gbcrasu_crac_rocketweaponfirea",
+          "cnc4_gbcrasu_crac_rocketweaponfireb",
+          "cnc4_gbcrasu_crac_rocketweaponfirec"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_CRAWLER_SUP_impact": {
+        "sounds": [
+          "cnc4_juyari_torpedoexploa",
+          "cnc4_juyari_torpedoexplob",
+          "cnc4_juyari_torpedoexploc"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_SUP_select": {
+        "sounds": [
+          "cnc4_gucroff_voiselecta",
+          "cnc4_gucroff_voiselectb",
+          "cnc4_gucroff_voiselectc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_SUP_move": {
+        "sounds": [
+          "cnc4_gucroff_voimovea",
+          "cnc4_gucroff_voimoveb",
+          "cnc4_gucroff_voimovec"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_SUP_attack": {
+        "sounds": [
+          "cnc4_gucroff_voiattacka",
+          "cnc4_gucroff_voiattackb",
+          "cnc4_gucroff_voiattackc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_SUP_created": {
+        "sounds": [
+          "cnc4_gucroff_voideploya",
+          "cnc4_gucroff_voideployc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_SUP_die": {
+        "sounds": [
+          "cnc4_wuvehic_explmgf",
+          "cnc4_wuvehic_explmgh",
+          "cnc4_wuvehic_explmgi"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_SUP_deploy": {
+        "sounds": [
+          "cnc4_gumcv_upak1a",
+          "cnc4_gumcv_upakbeda",
+          "cnc4_gumcv_upak2a"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_SUP_undeploy": {
+        "sounds": [
+          "cnc4_aupacif_undeploya",
+          "cnc4_aupacif_undeployb",
+          "cnc4_aupacif_undeployc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MCV_SUP_move_start": {
+        "sounds": [
+          "cnc4_gucraws_crac_movestarta",
+          "cnc4_gucraws_crac_movestartb",
+          "cnc4_gucraws_crac_movestartc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_GUARDIAN_select": {
+        "sounds": [
+          "cnc4_gbguard_strc_selecta"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_GUARDIAN_deploy": {
+        "sounds": [
+          "cnc4_nuturre_genedepla",
+          "cnc4_nuturre_genedeplb",
+          "cnc4_nuturre_genedeplc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_GUARDIAN_die": {
+        "sounds": [
+          "cnc4_wuvehic_explmgf",
+          "cnc4_wuvehic_explmgh",
+          "cnc4_wuvehic_explmgi"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_GUARDIAN_fire": {
+        "sounds": [
+          "cnc4_guspart_cannweapfirea",
+          "cnc4_guspart_cannweapfireb",
+          "cnc4_guspart_cannweapfirec"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_GUARDIAN_impact": {
+        "sounds": [
+          "cnc4_gbguard_strc_cannonweaponimpactexplosiona",
+          "cnc4_gbguard_strc_cannonweaponimpactexplosionb",
+          "cnc4_gbguard_strc_cannonweaponimpactexplosionc"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MISSILE_select": {
+        "sounds": [
+          "cnc4_gbmissi_strd_selecta"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MISSILE_deploy": {
+        "sounds": [
+          "cnc4_gurhino_vehag_deploy2a",
+          "cnc4_gurhino_vehag_deploy2b",
+          "cnc4_gurhino_vehag_deploy2c"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MISSILE_die": {
+        "sounds": [
+          "cnc4_wuvehic_explmgf",
+          "cnc4_wuvehic_explmgh",
+          "cnc4_wuvehic_explmgi"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MISSILE_fire": {
+        "sounds": [
+          "cnc4_juarche_weapfire1a",
+          "cnc4_juarche_weapfire1b",
+          "cnc4_juarche_weapfire1c"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_MISSILE_impact": {
+        "sounds": [
+          "cnc4_juyari_torpedoexploa",
+          "cnc4_juyari_torpedoexplob",
+          "cnc4_juyari_torpedoexploc"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_TROOPER_select": {
+        "sounds": [
+          "cnc4_guzonet_voiselecta",
+          "cnc4_guzonet_voiselectb",
+          "cnc4_guzonet_voiselectc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_TROOPER_move": {
+        "sounds": [
+          "cnc4_guzonet_voimovea",
+          "cnc4_guzonet_voimoveb",
+          "cnc4_guzonet_voimovec"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_TROOPER_attack": {
+        "sounds": [
+          "cnc4_guzonet_voiattacka",
+          "cnc4_guzonet_voiattackb",
+          "cnc4_guzonet_voiattackc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_TROOPER_created": {
+        "sounds": [
+          "cnc4_guzonet_voicreatea"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_TROOPER_die": {
+        "sounds": [
+          "cnc4_guzonet_voidieshota",
+          "cnc4_guzonet_voidieshotb",
+          "cnc4_guzonet_voidieshotc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_TROOPER_fire": {
+        "sounds": [
+          "cnc4_auplanet_invaweapa",
+          "cnc4_auplanet_invaweapb",
+          "cnc4_auplanet_invaweapf"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_HUNTER_select": {
+        "sounds": [
+          "cnc4_guhunte_voiselecta",
+          "cnc4_guhunte_voiselectb",
+          "cnc4_guhunte_voiselectc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_HUNTER_move": {
+        "sounds": [
+          "cnc4_guhunte_voimovea",
+          "cnc4_guhunte_voimoveb",
+          "cnc4_guhunte_voimovec"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_HUNTER_attack": {
+        "sounds": [
+          "cnc4_guhunte_voiattacka",
+          "cnc4_guhunte_voiattackb",
+          "cnc4_guhunte_voiattackc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_HUNTER_created": {
+        "sounds": [
+          "cnc4_guhunte_voicreateb"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_HUNTER_die": {
+        "sounds": [
+          "cnc4_gupreda_voidiea",
+          "cnc4_gupreda_voidieb",
+          "cnc4_gupreda_voidiec"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_HUNTER_move_start": {
+        "sounds": [
+          "cnc4_guhunte_movestarta",
+          "cnc4_guhunte_movestartb",
+          "cnc4_guhunte_movestartc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_HUNTER_fire": {
+        "sounds": [
+          "cnc4_guveh_v_weapfirea",
+          "cnc4_guveh_v_weapfireb",
+          "cnc4_guveh_v_weapfirec"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_HUNTER_impact": {
+        "sounds": [
+          "cnc4_gbguard_strc_cannonweaponimpactexplosiona",
+          "cnc4_gbguard_strc_cannonweaponimpactexplosionb",
+          "cnc4_gbguard_strc_cannonweaponimpactexplosionc"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_TITAN_select": {
+        "sounds": [
+          "cnc4_gutitan_voiselecta",
+          "cnc4_gutitan_voiselectb",
+          "cnc4_gutitan_voiselectc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_TITAN_move": {
+        "sounds": [
+          "cnc4_gutitan_voimovea",
+          "cnc4_gutitan_voimoveb",
+          "cnc4_gutitan_voimovec"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_TITAN_attack": {
+        "sounds": [
+          "cnc4_gutitan_voiattacka",
+          "cnc4_gutitan_voiattackb",
+          "cnc4_gutitan_voiattackc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_TITAN_created": {
+        "sounds": [
+          "cnc4_gutitan_voicreateb"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_TITAN_die": {
+        "sounds": [
+          "cnc4_wuvehic_explmgf",
+          "cnc4_wuvehic_explmgh",
+          "cnc4_wuvehic_explmgi"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_TITAN_move_start": {
+        "sounds": [
+          "cnc4_gujugge_movesweea",
+          "cnc4_gujugge_movesweeb",
+          "cnc4_gujugge_movesweec"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_TITAN_fire": {
+        "sounds": [
+          "cnc4_guweapo_lasermediumfirea",
+          "cnc4_guweapo_lasermediumfirec",
+          "cnc4_guweapo_lasermediumfired"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_ORCA_select": {
+        "sounds": [
+          "cnc4_guorca_voiselecta",
+          "cnc4_guorca_voiselectb",
+          "cnc4_guorca_voiselectc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_ORCA_move": {
+        "sounds": [
+          "cnc4_guorca_voimovea",
+          "cnc4_guorca_voimoveb",
+          "cnc4_guorca_voimovec"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_ORCA_attack": {
+        "sounds": [
+          "cnc4_guorca_voiattacka",
+          "cnc4_guorca_voiattackb",
+          "cnc4_guorca_voiattackc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_ORCA_created": {
+        "sounds": [
+          "cnc4_guorca_voicreateb"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_ORCA_die": {
+        "sounds": [
+          "cnc4_wuvehic_explmgf",
+          "cnc4_wuvehic_explmgh",
+          "cnc4_wuvehic_explmgi"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_ORCA_move_start": {
+        "sounds": [
+          "cnc4_guorca_aira_movestarta",
+          "cnc4_guorca_aira_movestartb",
+          "cnc4_guorca_aira_movestartc"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_ORCA_fire": {
+        "sounds": [
+          "cnc4_guorca_rockfirea",
+          "cnc4_guorca_rockfireb",
+          "cnc4_guorca_rockfirec"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_ORCA_impact": {
+        "sounds": [
+          "cnc4_juyari_torpedoexploa",
+          "cnc4_juyari_torpedoexplob",
+          "cnc4_juyari_torpedoexploc"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false
+      },
+      "CNC4_C4GDI_ORCA_ammo_reloaded": {
+        "sounds": [
+          "cnc4_guorca_ammoloada"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      }
+    },
+    "entries": {
+      "cnc4_gucroff_voiselecta": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUCrOff_voiSelecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1212
+      },
+      "cnc4_gucroff_voiselectb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUCrOff_voiSelectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 492
+      },
+      "cnc4_gucroff_voiselectc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUCrOff_voiSelectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1043
+      },
+      "cnc4_gucroff_voiattacka": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUCrOff_voiAttacka.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 675
+      },
+      "cnc4_gucroff_voiattackb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUCrOff_voiAttackb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 896
+      },
+      "cnc4_gucroff_voiattackc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUCrOff_voiAttackc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 739
+      },
+      "cnc4_wuvehic_explmgf": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_WUVehic_explMGf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2700
+      },
+      "cnc4_wuvehic_explmgh": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_WUVehic_explMGh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1600
+      },
+      "cnc4_wuvehic_explmgi": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_WUVehic_explMGi.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2100
+      },
+      "cnc4_nblarge_dieexploe": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV/AudioFile_NBLarge_dieExploe.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2677
+      },
+      "cnc4_nblarge_dieexplog": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV/AudioFile_NBLarge_dieExplog.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2784
+      },
+      "cnc4_nblarge_dieexploi": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV/AudioFile_NBLarge_dieExploi.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2603
+      },
+      "cnc4_aupacif_undeploya": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_AUPacif_undeploya.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4203
+      },
+      "cnc4_aupacif_undeployb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_AUPacif_undeployb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4198
+      },
+      "cnc4_aupacif_undeployc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_AUPacif_undeployc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4230
+      },
+      "cnc4_gucrawl_dooropena": {
+        "file": "res://assets/cnc4/gdi/C4GDI_CRAWLER_SUP/AudioFile_GUCrawl_doorOpena.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2531
+      },
+      "cnc4_ausiege_weafirea": {
+        "file": "res://assets/cnc4/gdi/C4GDI_CRAWLER/AudioFile_AUSiege_weaFirea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2699
+      },
+      "cnc4_ausiege_weafireb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_CRAWLER/AudioFile_AUSiege_weaFireb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2725
+      },
+      "cnc4_ausiege_weafirec": {
+        "file": "res://assets/cnc4/gdi/C4GDI_CRAWLER/AudioFile_AUSiege_weaFirec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3125
+      },
+      "cnc4_ausiege_weaimpacta": {
+        "file": "res://assets/cnc4/gdi/C4GDI_CRAWLER_DEF/AudioFile_AUSiege_weaImpacta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3018
+      },
+      "cnc4_ausiege_weaimpactb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_CRAWLER_DEF/AudioFile_AUSiege_weaImpactb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3019
+      },
+      "cnc4_ausiege_weaimpactc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_CRAWLER_DEF/AudioFile_AUSiege_weaImpactc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3033
+      },
+      "cnc4_gucroff_voimovea": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUCrOff_voiMovea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1192
+      },
+      "cnc4_gucroff_voimoveb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUCrOff_voiMoveb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1042
+      },
+      "cnc4_gucroff_voimovec": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUCrOff_voiMovec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1238
+      },
+      "cnc4_gucroff_voideploya": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUCrOff_voiDeploya.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1057
+      },
+      "cnc4_gucroff_voideployc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUCrOff_voiDeployc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 958
+      },
+      "cnc4_guveh_l_movestara": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV/AudioFile_GUVeh_L_moveStara.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3308
+      },
+      "cnc4_guveh_l_movestarb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV/AudioFile_GUVeh_L_moveStarb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3445
+      },
+      "cnc4_guveh_l_movestarc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV/AudioFile_GUVeh_L_moveStarc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3515
+      },
+      "cnc4_gumcv_upak1a": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUmcv_upak1a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1593
+      },
+      "cnc4_gumcv_upakbeda": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUmcv_upakBeda.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3941
+      },
+      "cnc4_gucon_a_animdply4a": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_DEF/AudioFile_GUCon_A_animDPLY4a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1841
+      },
+      "cnc4_suflakt_weapfire1a": {
+        "file": "res://assets/cnc4/gdi/C4GDI_CRAWLER_DEF/AudioFile_SUFlakT_weapFire1a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2500
+      },
+      "cnc4_suflakt_weapfire1b": {
+        "file": "res://assets/cnc4/gdi/C4GDI_CRAWLER_DEF/AudioFile_SUFlakT_weapFire1b.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2464
+      },
+      "cnc4_suflakt_weapfire1c": {
+        "file": "res://assets/cnc4/gdi/C4GDI_CRAWLER_DEF/AudioFile_SUFlakT_weapFire1c.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2366
+      },
+      "cnc4_gumarv_movestar1a": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_DEF/AudioFile_GUMarv_moveStar1a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2200
+      },
+      "cnc4_gumarv_movestar1b": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_DEF/AudioFile_GUMarv_moveStar1b.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2037
+      },
+      "cnc4_gumarv_movestar1c": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_DEF/AudioFile_GUMarv_moveStar1c.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2189
+      },
+      "cnc4_gumcv_upak2a": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUmcv_upak2a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 906
+      },
+      "cnc4_gbcrasu_crac_rocketweaponfirea": {
+        "file": "res://assets/cnc4/gdi/C4GDI_CRAWLER_SUP/AudioFile_GBCraSu_CraC_rocketWeaponFirea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1486
+      },
+      "cnc4_gbcrasu_crac_rocketweaponfireb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_CRAWLER_SUP/AudioFile_GBCraSu_CraC_rocketWeaponFireb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1487
+      },
+      "cnc4_gbcrasu_crac_rocketweaponfirec": {
+        "file": "res://assets/cnc4/gdi/C4GDI_CRAWLER_SUP/AudioFile_GBCraSu_CraC_rocketWeaponFirec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1480
+      },
+      "cnc4_juyari_torpedoexploa": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_JUYari_torpedoExploA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1197
+      },
+      "cnc4_juyari_torpedoexplob": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_JUYari_torpedoExploB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 998
+      },
+      "cnc4_juyari_torpedoexploc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_JUYari_torpedoExploC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1199
+      },
+      "cnc4_gucraws_crac_movestarta": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUCrawS_CraC_moveStarta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3296
+      },
+      "cnc4_gucraws_crac_movestartb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUCrawS_CraC_moveStartb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3532
+      },
+      "cnc4_gucraws_crac_movestartc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUCrawS_CraC_moveStartc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3397
+      },
+      "cnc4_gbguard_strc_selecta": {
+        "file": "res://assets/cnc4/gdi/C4GDI_GUARDIAN/AudioFile_GBGuard_StrC_selecta.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 2749
+      },
+      "cnc4_nuturre_genedepla": {
+        "file": "res://assets/cnc4/gdi/C4GDI_GUARDIAN/AudioFile_NUTurre_geneDepla.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1196
+      },
+      "cnc4_nuturre_genedeplb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_GUARDIAN/AudioFile_NUTurre_geneDeplb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1251
+      },
+      "cnc4_nuturre_genedeplc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_GUARDIAN/AudioFile_NUTurre_geneDeplc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1485
+      },
+      "cnc4_guspart_cannweapfirea": {
+        "file": "res://assets/cnc4/gdi/C4GDI_GUARDIAN/AudioFile_GUSpart_cannWeapFirea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3135
+      },
+      "cnc4_guspart_cannweapfireb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_GUARDIAN/AudioFile_GUSpart_cannWeapFireb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2078
+      },
+      "cnc4_guspart_cannweapfirec": {
+        "file": "res://assets/cnc4/gdi/C4GDI_GUARDIAN/AudioFile_GUSpart_cannWeapFirec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3408
+      },
+      "cnc4_gbguard_strc_cannonweaponimpactexplosiona": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GBGuard_StrC_CannonWeaponImpactExplosiona.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4745
+      },
+      "cnc4_gbguard_strc_cannonweaponimpactexplosionb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GBGuard_StrC_CannonWeaponImpactExplosionb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4329
+      },
+      "cnc4_gbguard_strc_cannonweaponimpactexplosionc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GBGuard_StrC_CannonWeaponImpactExplosionc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4300
+      },
+      "cnc4_gbmissi_strd_selecta": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MISSILE/AudioFile_GBMissi_StrD_selecta.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 2208
+      },
+      "cnc4_gurhino_vehag_deploy2a": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MISSILE/AudioFile_GURhino_VehAG_deploy2a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1774
+      },
+      "cnc4_gurhino_vehag_deploy2b": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MISSILE/AudioFile_GURhino_VehAG_deploy2b.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1766
+      },
+      "cnc4_gurhino_vehag_deploy2c": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MISSILE/AudioFile_GURhino_VehAG_deploy2c.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1945
+      },
+      "cnc4_juarche_weapfire1a": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MISSILE/AudioFile_JUArche_weapFire1a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1010
+      },
+      "cnc4_juarche_weapfire1b": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MISSILE/AudioFile_JUArche_weapFire1b.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1019
+      },
+      "cnc4_juarche_weapfire1c": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MISSILE/AudioFile_JUArche_weapFire1c.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1000
+      },
+      "cnc4_guzonet_voiselecta": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_GUZoneT_voiSelecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 512
+      },
+      "cnc4_guzonet_voiselectb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_GUZoneT_voiSelectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 679
+      },
+      "cnc4_guzonet_voiselectc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_GUZoneT_voiSelectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1431
+      },
+      "cnc4_guzonet_voimovea": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_GUZoneT_voiMovea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1104
+      },
+      "cnc4_guzonet_voimoveb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_GUZoneT_voiMoveb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 694
+      },
+      "cnc4_guzonet_voimovec": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_GUZoneT_voiMovec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 646
+      },
+      "cnc4_guzonet_voiattacka": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_GUZoneT_voiAttacka.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 981
+      },
+      "cnc4_guzonet_voiattackb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_GUZoneT_voiAttackb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 956
+      },
+      "cnc4_guzonet_voiattackc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_GUZoneT_voiAttackc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1206
+      },
+      "cnc4_guzonet_voicreatea": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_GUZoneT_voiCreatea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1346
+      },
+      "cnc4_guzonet_voidieshota": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_GUZoneT_voiDieShota.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 730
+      },
+      "cnc4_guzonet_voidieshotb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_GUZoneT_voiDieShotb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 778
+      },
+      "cnc4_guzonet_voidieshotc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_GUZoneT_voiDieShotc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 559
+      },
+      "cnc4_auplanet_invaweapa": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_AUPlanet_invaWeapa.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 813
+      },
+      "cnc4_auplanet_invaweapb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_AUPlanet_invaWeapb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 779
+      },
+      "cnc4_auplanet_invaweapf": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TROOPER/AudioFile_AUPlanet_invaWeapf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 797
+      },
+      "cnc4_guhunte_voiselecta": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUHunte_voiSelecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 912
+      },
+      "cnc4_guhunte_voiselectb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUHunte_voiSelectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1088
+      },
+      "cnc4_guhunte_voiselectc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUHunte_voiSelectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1185
+      },
+      "cnc4_guhunte_voimovea": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUHunte_voiMovea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1109
+      },
+      "cnc4_guhunte_voimoveb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUHunte_voiMoveb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 931
+      },
+      "cnc4_guhunte_voimovec": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUHunte_voiMovec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 708
+      },
+      "cnc4_guhunte_voiattacka": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUHunte_voiAttacka.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 962
+      },
+      "cnc4_guhunte_voiattackb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUHunte_voiAttackb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 727
+      },
+      "cnc4_guhunte_voiattackc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUHunte_voiAttackc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1043
+      },
+      "cnc4_guhunte_voicreateb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUHunte_voiCreateb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1174
+      },
+      "cnc4_gupreda_voidiea": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUPreda_Voidiea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 700
+      },
+      "cnc4_gupreda_voidieb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUPreda_Voidieb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 439
+      },
+      "cnc4_gupreda_voidiec": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUPreda_Voidiec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 645
+      },
+      "cnc4_guhunte_movestarta": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUHunte_moveStarta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2336
+      },
+      "cnc4_guhunte_movestartb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUHunte_moveStartb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2531
+      },
+      "cnc4_guhunte_movestartc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUHunte_moveStartc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2500
+      },
+      "cnc4_guveh_v_weapfirea": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUVeh_V_weapFirea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2000
+      },
+      "cnc4_guveh_v_weapfireb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUVeh_V_weapFireb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1858
+      },
+      "cnc4_guveh_v_weapfirec": {
+        "file": "res://assets/cnc4/gdi/C4GDI_HUNTER/AudioFile_GUVeh_V_weapFirec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1988
+      },
+      "cnc4_gutitan_voiselecta": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUTitan_voiSelecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1347
+      },
+      "cnc4_gutitan_voiselectb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUTitan_voiSelectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1260
+      },
+      "cnc4_gutitan_voiselectc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUTitan_voiSelectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1206
+      },
+      "cnc4_gutitan_voimovea": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUTitan_VoiMovea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 810
+      },
+      "cnc4_gutitan_voimoveb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUTitan_VoiMoveb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 616
+      },
+      "cnc4_gutitan_voimovec": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUTitan_VoiMovec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 940
+      },
+      "cnc4_gutitan_voiattacka": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUTitan_voiAttacka.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1266
+      },
+      "cnc4_gutitan_voiattackb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUTitan_voiAttackb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 839
+      },
+      "cnc4_gutitan_voiattackc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUTitan_voiAttackc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 858
+      },
+      "cnc4_gutitan_voicreateb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUTitan_voiCreateb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1002
+      },
+      "cnc4_gujugge_movesweea": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUJugge_moveSweea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1605
+      },
+      "cnc4_gujugge_movesweeb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUJugge_moveSweeb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1570
+      },
+      "cnc4_gujugge_movesweec": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUJugge_moveSweec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1601
+      },
+      "cnc4_guweapo_lasermediumfirea": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUWeapo_LaserMediumFirea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1544
+      },
+      "cnc4_guweapo_lasermediumfirec": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUWeapo_LaserMediumFirec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1621
+      },
+      "cnc4_guweapo_lasermediumfired": {
+        "file": "res://assets/cnc4/gdi/C4GDI_TITAN/AudioFile_GUWeapo_LaserMediumFired.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 928
+      },
+      "cnc4_guorca_voiselecta": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_voiSelecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 845
+      },
+      "cnc4_guorca_voiselectb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_voiSelectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 678
+      },
+      "cnc4_guorca_voiselectc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_voiSelectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 809
+      },
+      "cnc4_guorca_voimovea": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_voiMovea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 953
+      },
+      "cnc4_guorca_voimoveb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_voiMoveb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 817
+      },
+      "cnc4_guorca_voimovec": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_voiMovec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 877
+      },
+      "cnc4_guorca_voiattacka": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_voiAttacka.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1238
+      },
+      "cnc4_guorca_voiattackb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_voiAttackb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1266
+      },
+      "cnc4_guorca_voiattackc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_voiAttackc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 821
+      },
+      "cnc4_guorca_voicreateb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_voiCreateb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1025
+      },
+      "cnc4_guorca_aira_movestarta": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_AirA_moveStarta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2583
+      },
+      "cnc4_guorca_aira_movestartb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_AirA_moveStartb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2542
+      },
+      "cnc4_guorca_aira_movestartc": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_AirA_moveStartc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2542
+      },
+      "cnc4_guorca_rockfirea": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_rockFirea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1100
+      },
+      "cnc4_guorca_rockfireb": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_rockFireb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1100
+      },
+      "cnc4_guorca_rockfirec": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_rockFirec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1100
+      },
+      "cnc4_guorca_ammoloada": {
+        "file": "res://assets/cnc4/gdi/C4GDI_ORCA/AudioFile_GUOrca_ammoLoada.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1161
+      }
+    }
+  }
+}

@@ -23,7 +23,7 @@ void fragment() {
 		float pulse=online ? (.8+.2*sin(phase*2.4))*(supplying ? 1.3 : 1.0) : .035;
 		color.rgb*=mix(1.0,pulse,lamp);
 		if (!online) color.rgb*=.62;
-		vec2 halo_step=TEXTURE_PIXEL_SIZE*4.;
+		vec2 halo_step=TEXTURE_PIXEL_SIZE*6.;
 		color=mechanical_halo(
 			texture(TEXTURE,UV+vec2(halo_step.x,0.)),texture(TEXTURE,UV-vec2(halo_step.x,0.)),
 			texture(TEXTURE,UV+vec2(0.,halo_step.y)),texture(TEXTURE,UV-vec2(0.,halo_step.y)),

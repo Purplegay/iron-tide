@@ -50,22 +50,33 @@ func sync_team_slots() -> void:
 		_team_by_slot[sl] = int(house_teams[s_key])
 	_team_by_slot_count = house_teams.size()
 
+var _ally_friend_slots_cache := PackedByteArray()
+var _ally_friend_slots_cap := -1
+var _ally_friend_slots_teams_sz := -1
+var _ally_friend_slots_team_val: Variant = null
+
 func ally_friend_slots() -> PackedByteArray:
+	var t_sz := house_teams.size()
+	var at = house_teams.get("ally") if t_sz > 0 else null
+	if _ally_friend_slots_cap == _next_side_slot and _ally_friend_slots_teams_sz == t_sz and _ally_friend_slots_team_val == at:
+		return _ally_friend_slots_cache
 	var out := PackedByteArray()
 	out.resize(_next_side_slot)
 	out.fill(0)
 	out[SLOT_ALLY] = 1
-	if not house_teams.is_empty():
-		var at = house_teams.get("ally")
-		if at != null:
-			for s_key in house_teams:
-				if house_teams[s_key] == at:
-					var sl := slot_for_side(str(s_key))
-					if sl >= out.size():
-						var prev := out.size()
-						out.resize(sl + 1)
-						for k in range(prev, sl + 1): out[k] = 0
-					out[sl] = 1
+	if t_sz > 0 and at != null:
+		for s_key in house_teams:
+			if house_teams[s_key] == at:
+				var sl := slot_for_side(str(s_key))
+				if sl >= out.size():
+					var prev := out.size()
+					out.resize(sl + 1)
+					for k in range(prev, sl + 1): out[k] = 0
+				out[sl] = 1
+	_ally_friend_slots_cache = out
+	_ally_friend_slots_cap = _next_side_slot
+	_ally_friend_slots_teams_sz = t_sz
+	_ally_friend_slots_team_val = at
 	return out
 
 func refresh_houses() -> void:
@@ -331,7 +342,7 @@ func configure_skirmish(mode: String, config: Dictionary) -> void:
 	# their former default country without overwriting a chosen Soviet nation.
 	var enemy_country := str(config.get("enemy_country", ""))
 	if enemy_country.is_empty():
-		enemy_country = "苏俄" if config.get("enemy_base") == "soviet" else "尤里" if config.get("enemy_base") == "yuri" else "虫群巢穴" if config.get("enemy_base") == "swarm" else "美国"
+		enemy_country = "苏俄" if config.get("enemy_base") == "soviet" else "尤里" if config.get("enemy_base") == "yuri" else "GDI (C&C4)" if config.get("enemy_base") == "gdi" else "虫群巢穴" if config.get("enemy_base") == "swarm" else "美国"
 	if enemy_country == "虫群巢穴" and not extensions_enabled(): enemy_country = "美国"
 	skirmish_config["enemy_country"] = enemy_country
 	skirmish_config["enemy_base"] = "swarm" if enemy_country == "虫群巢穴" else GameData.ra2_country_side(enemy_country)

@@ -113,6 +113,8 @@ static func record_chapter(run: Dictionary, objective: Dictionary, report: Dicti
 	const Portraits = preload("res://scripts/ui/hero_portraits.gd")
 	if id in Portraits.DRIVER_IDS and pages.is_empty() and not Portraits.driver_unlocked(id):
 		report.get_or_add("driver_portrait_rewards", []).append(id)
+	if id in MetaProgress.Academy.CLASSIC_PIXEL_SKIN_IDS and pages.is_empty() and not MetaProgress.Academy.classic_pixel_skin_unlocked(MetaProgress, id):
+		report.get_or_add("classic_pixel_skin_rewards", []).append(id)
 	pages[key] = {"cycle":int(run.get("cycle",1)), "stage":run.stage}
 	report.get_or_add("hero_chronicles", []).append(mark.duplicate())
 

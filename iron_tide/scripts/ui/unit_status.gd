@@ -153,7 +153,7 @@ static func _fast_empty_world_status(unit) -> bool:
 	var s: Dictionary = u.special
 	if not s.is_empty():
 		if u._sk_len != s.size(): return false
-		if (u._special_flags & (Unit._SF_BUFF_ENTRY | Unit._SF_NATIVE_STATUS)) != 0: return false
+		if (u._special_flags & (Unit._SF_BUFF_ENTRY | Unit._SF_PROG_V2 | Unit._SF_NATIVE_STATUS)) != 0: return false
 		if (u._special_flags & Unit._SF_FOG_REBUILD) != 0 and s.has("expansion_temporary"): return false
 		if (u._special_flags & Unit._SF_PROG_V1) != 0:
 			var st: Dictionary = s[_EXP_RULES.KEY]
@@ -185,9 +185,9 @@ static func world_icons(unit,now:int) -> Array:
 static func draw_world(unit,canvas:CanvasItem,origin:Vector2,now:int=-1) -> void:
 	# 战场血条旁不显示 Buff 图标，仅保留超时空恢复倒计时；Buff 详情在左下角 Buff / 状态栏查看。
 	var sp: Dictionary = unit.special
-	if sp.is_empty() or (unit._special_keys_snap.size() == sp.size() and (unit._special_flags & Unit._SF_ALLIED_TICK) == 0):
+	if sp.is_empty() or (unit._sk_len == sp.size() and (unit._special_flags & Unit._SF_ALLIED_TICK) == 0):
 		return
-	if float(sp.get("chrono_left",0))<=0:return
+	if float(sp.get("chrono_left", 0.0)) <= 0.0: return
 	var chrono:=chrono_indicator(unit,origin)
 	if chrono.is_empty():return
 	var opacity:=world_opacity(unit,canvas,now if now >= 0 else Time.get_ticks_msec())

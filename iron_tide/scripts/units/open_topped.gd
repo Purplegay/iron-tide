@@ -178,13 +178,13 @@ static func search_bound(carrier: Unit) -> float:
 			reach = maxf(reach, float(aa.get("range", 0.0)) + hero_bonus)
 	return reach
 
-static func cargo_can_attack(carrier: Unit, target) -> bool:
+static func cargo_can_attack(carrier: Unit, target, force_order := false) -> bool:
 	if carrier.logistics.passengers.is_empty() or not carrier._is_open_topped: return false
 	var c_side: String = carrier.side
 	for cand in carrier.logistics.passengers:
 		if not is_instance_valid(cand): continue
 		var passenger: Unit = cand
-		if not passenger._dead and passenger.hp > 0.0 and not passenger.is_queued_for_deletion() and passenger.side == c_side and passenger._weapon_domain_valid(target):
+		if not passenger._dead and passenger.hp > 0.0 and not passenger.is_queued_for_deletion() and passenger.side == c_side and passenger._weapon_domain_valid(target, false, {}, PackedByteArray(), force_order):
 			return true
 	return false
 

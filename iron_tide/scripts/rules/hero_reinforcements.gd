@@ -4,7 +4,7 @@ const KEY="hero_reinforcements"
 const P=preload("res://scripts/units/peregrine.gd")
 
 static func produced(world,factory,unit) -> void:
-	if not BattleRequest.extensions_enabled() or world.gm_unit_lab or not BattleRequest.combat_context.get("expedition",{}).is_empty():return
+	if not BattleRequest.extensions_enabled() or world.gm_unit_lab or bool(world.grand_sector_mode) or not BattleRequest.combat_context.get("expedition",{}).is_empty():return
 	if not AlliedAbilities.alive(unit) or not is_instance_valid(factory) or factory.battle!=world or factory.side!=unit.side or not world.buildings.has(factory):return
 	if unit.unit_id=="HARV" and not unit.special.has("convoy_paid_product"):
 		unit.special.convoy_paid_product=true

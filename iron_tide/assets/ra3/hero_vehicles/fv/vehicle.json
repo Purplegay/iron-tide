@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "key": "fv",
+  "armor_tex": "tactical_composite_armor_tex.png",
+  "tex_scale": 24,
+  "bump_strength": 0.54,
+  "camera_size": 96,
+  "camera_target_y": 12,
+  "frame_size": [
+    84,
+    84
+  ],
+  "draw_y_ratio": 0.58,
+  "model_scale": 1,
+  "turret_pivot": [
+    1,
+    15.3,
+    0
+  ],
+  "turret_local": true,
+  "anchors": {
+    "mirror_center": [
+      -14.2,
+      23.5,
+      0
+    ],
+    "headlight_l": [
+      22.2,
+      8.2,
+      6.2
+    ],
+    "headlight_r": [
+      22.2,
+      8.2,
+      -6.2
+    ]
+  },
+  "parts": {
+    "cruise": {
+      "file": "cruise.bin",
+      "tris": 20896,
+      "bounds": {
+        "min": [
+          -26.1,
+          -0.35787847952145235,
+          -16.880000000000003
+        ],
+        "max": [
+          29.42,
+          34.15428694091415,
+          16.880000000000003
+        ]
+      }
+    },
+    "open": {
+      "file": "open.bin",
+      "tris": 20896,
+      "bounds": {
+        "min": [
+          -26.1,
+          -0.35787847952145235,
+          -21.52
+        ],
+        "max": [
+          29.42,
+          37.95428694091415,
+          21.52
+        ]
+      }
+    },
+    "rack": {
+      "file": "rack.bin",
+      "tris": 1612,
+      "bounds": {
+        "min": [
+          -6.4,
+          0,
+          -7.6
+        ],
+        "max": [
+          8,
+          8.9,
+          7.6
+        ]
+      }
+    },
+    "gun": {
+      "file": "gun.bin",
+      "tris": 1124,
+      "bounds": {
+        "min": [
+          -6.4,
+          0,
+          -5.9254933884826935
+        ],
+        "max": [
+          16.45,
+          8.9,
+          5.9254933884826935
+        ]
+      }
+    },
+    "repair": {
+      "file": "repair.bin",
+      "tris": 1128,
+      "bounds": {
+        "min": [
+          -6.4,
+          0,
+          -5.9254933884826935
+        ],
+        "max": [
+          10.2,
+          8.9,
+          5.9254933884826935
+        ]
+      }
+    }
+  }
+}

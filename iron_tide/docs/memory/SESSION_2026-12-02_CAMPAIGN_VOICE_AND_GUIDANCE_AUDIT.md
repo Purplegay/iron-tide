@@ -30,9 +30,18 @@
      1. 简报阶段改按 `BattleClock.control_delta(delta)` 真实墙钟推进，校准时间轴为 `0.4 / 2.6 / 4.8 / 7.0 / 18.1 / 25.3 / +6.0`（总长 `31.3` 墙钟秒，每条 WAV 后留约 `0.47s–0.51s` 自然间隔），消除原 `BattleClock.NORMAL_SCALE = 2.0` 折半压缩至 10.75s 墙钟导致的 5 条语音连环撞车，1×/1.5×/2× 倍速均不抢跑。
      2. 重构 `_play_voice()` 为唯一节点 `DejaVuVoiceController`（单 `AudioStreamPlayer` + FIFO 排队 + 开口同步刷新电台字幕），彻底消除同名 `queue_free()` 叠音泄漏；`skip_briefing` 立即 `clear_all()` 并清理简报电台残留；`op 11` 目标文案改走 `Events.emit_message` 不抢占电台队列。
 
+5. **未来任意改速度兼容架构与规范沉淀（`scripts/rules/battle_clock.gd`、`scripts/ui/field_radio.gd`、`scripts/ui/hud.gd`、`docs/skills/yr-campaign-porting/SKILL.md`）**
+   - **`BattleClock.media_delta(delta)` 统一媒体墙钟**：提供语义清晰的 1:1 真实墙钟换算接口（`delta / maxf(0.001, Engine.time_scale)`），`deja_vu.gd` 简报推进切至该接口，确保未来无论修改 `NORMAL_SCALE` 或玩家在 `0.25×~3.0×` 间随时切速，简报和语音间距均严格守恒。
+   - **`HollywoodFilm` 除零保护与实时补偿**：`player.speed_scale = 1.0 / maxf(0.001, Engine.time_scale)` 每帧实时跟踪，播片中途切速仍保持 1.0× 原速。
+   - **`FieldRadio.transmit_synced` + `HUD.show_voice_transmission` 防高倍速字幕积压**：全部 6 关语音开口回调统一接入 `show_voice_transmission`（带 `has_method` 安全回退）；高倍速下下一条串行语音开口时立即平滑替换前一条已说完的语音字幕、绝不因 8 秒保底时长把字幕越堆越慢，同时完整保留原有 `transmit()` 多段文字排队逻辑。
+   - **移植规范入库**：已写入 `docs/skills/yr-campaign-porting/SKILL.md` 第 3 节硬性验收门槛。
+
 ## 3. 修改文件列表
 
+- `scripts/rules/battle_clock.gd`
 - `scripts/ui/hollywood_film.gd`
+- `scripts/ui/field_radio.gd`
+- `scripts/ui/hud.gd`
 - `scripts/core/ra2_sfx.gd`
 - `scripts/world/deja_vu.gd`
 - `scripts/world/allied_first.gd`
@@ -41,12 +50,13 @@
 - `scripts/world/time_shift_events.gd`
 - `scripts/world/hollywood_mission.gd`
 - `scripts/world/head_games.gd`
+- `docs/skills/yr-campaign-porting/SKILL.md`
 - `tests/deja_vu.gd`
 - `tests/campaign_voice_and_guidance_regression.gd`、`tests/campaign_voice_and_guidance_regression.tscn`
 
 ## 4. 无头验证证据与待验范围（Godot 4.7.2，隔离 `APPDATA` + `--campaign-test-no-autosave`）
 
-- 新增跨战役专项 `tests/campaign_voice_and_guidance_regression.tscn`：**15 / 15 通过，0 失败，0 报错**（覆盖 `EstablishBattlefieldControl` 防倒序清除、`pri=4` 不被普通警报误清、3 条台词 FIFO 字幕同步、`HollywoodFilm` 连续衔接不改名、`S01_P01E` 独立音轨防截断、盟军 01 单播放器零泄漏+立即暂停全局 EVA、盟军 07 排队字幕唤醒同步）。
+- 新增跨战役专项 `tests/campaign_voice_and_guidance_regression.tscn`：**21 / 21 通过，0 失败，0 报错**（覆盖 `EstablishBattlefieldControl` 防倒序清除、`pri=4` 不被普通警报误清、3 条台词 FIFO 字幕同步、`HollywoodFilm` 连续衔接不改名、`S01_P01E` 独立音轨防截断、盟军 01 单播放器零泄漏+立即暂停全局 EVA、盟军 07 排队字幕唤醒同步、`BattleClock.media_delta` 与 `HollywoodFilm.speed_scale` 在 `time_scale=0.5..6.0` 全矩阵守恒、`FieldRadio.transmit_synced` 防高倍速字幕积压且保留 `transmit()` 多段排队、以及苏军 02 简报中途在 `0.5×~3.0×` 动态变速下墙钟与全部语音间距严格守恒 `wall=31.5s gaps=6.5/11.0/7.5/6.0`）。
 - 苏军 02 `tests/deja_vu.tscn` 5 组回归：**91 / 91 通过，0 失败**（`--natural-opening` **29/29**、`--cg-replay` **15/15**、`--cold-gap` **5/5**、`--seed-save` **35/35**、`--cold-save` **7/7**）。
 - 盟军 01 `tests/allied_first_playable.tscn`（默认 + `--closing`）：**30 / 30 + 30 / 30 通过，0 失败**。
 - 盟军 07 `tests/allied_finale_playable.tscn`：**105 / 105 通过，0 失败**。

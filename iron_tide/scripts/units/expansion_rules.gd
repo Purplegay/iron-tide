@@ -11,7 +11,19 @@ static func state(actor) -> Dictionary:
 	return special[KEY] if special.has(KEY) else special.get_or_add(KEY,{})
 
 static func active(actor) -> bool:
-	return BattleRequest.extensions_enabled() and AlliedAbilities.alive(actor) and not temporary(actor)
+	if not BattleRequest._ext_enabled: return false
+	if not is_instance_valid(actor): return false
+	if actor is Unit:
+		var u: Unit = actor
+		if u._dead or u.hp <= 0.0 or u.is_queued_for_deletion(): return false
+		var sp: Dictionary = u.special
+		return sp.is_empty() or not sp.has("expansion_temporary")
+	if actor is Building:
+		var bl: Building = actor
+		if bl._dead or bl.hp <= 0.0 or bl.is_queued_for_deletion(): return false
+		var sp: Dictionary = bl.special
+		return sp.is_empty() or not sp.has("expansion_temporary")
+	return AlliedAbilities.alive(actor) and not actor.special.has("expansion_temporary")
 
 static func temporary(actor) -> bool:
 	return is_instance_valid(actor) and actor.special.has("expansion_temporary")

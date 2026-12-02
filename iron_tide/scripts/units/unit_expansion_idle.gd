@@ -39,11 +39,24 @@ static func try_tick_with_state(unit: Unit, delta: float, existing) -> bool:
 		if (uid == "MGTK" and Rules.talent_rank(unit, "mirage_afterheat") >= 0) or (uid == "TTNK" and Rules.talent_rank(unit, "ground_capacitor") >= 0): return false
 	var state: Dictionary = existing if existing != null else unit.special.get_or_add("progression_v1", {})
 	var sz := state.size()
-	if sz > 8 or float(state.get("prism_damage", 0.0)) != 0.0: return false
-	if sz > 0 and not ((sz == 8 and state.has_all(INERT_KEY_LIST_8)) or (sz == 2 and state.has("arc_count") and state.has("shot_idle")) or (sz == 4 and state.has_all(INERT_KEY_LIST_4)) or (sz == 6 and state.has_all(INERT_KEY_LIST_6)) or INERT_KEYS.has_all(state.keys())): return false
+	if sz == 2:
+		if not (state.has("arc_count") and state.has("shot_idle")): return false
+		if int(state.arc_count) != 0: state.arc_count = 0
+		state.shot_idle = float(state.shot_idle) + delta
+		unit._v1_inert_ref = state
+		unit._v1_inert_sz = 2
+		if is_ally and (unit.unit_id == "E1" or unit.unit_id == "GGI"):
+			if _COUNTERS.owner != 0: _COUNTERS.iterations(78, 1)
+		return true
+	if sz > 8: return false
+	if sz > 0:
+		if float(state.get("prism_damage", 0.0)) != 0.0: return false
+		if not ((sz == 8 and state.has_all(INERT_KEY_LIST_8)) or (sz == 4 and state.has_all(INERT_KEY_LIST_4)) or (sz == 6 and state.has_all(INERT_KEY_LIST_6)) or INERT_KEYS.has_all(state.keys())): return false
 	# These are the only writes performed by Cards/Talents/Heroes.tick for
 	# this state: no timed effects, no player talent, no autonomous scrap passive.
-	state.arc_count = 0
+	if int(state.get("arc_count", 0)) != 0 or not state.has("arc_count"): state.arc_count = 0
 	state.shot_idle = float(state.get("shot_idle", 0.0)) + delta
+	unit._v1_inert_ref = state
+	unit._v1_inert_sz = state.size()
 	if is_ally and (unit.unit_id == "E1" or unit.unit_id == "GGI"):if _COUNTERS.owner != 0: _COUNTERS.iterations(78,1)
 	return true

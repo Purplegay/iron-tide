@@ -216,15 +216,15 @@ func check_captured_product(world, factory, uid: String, icon: String, cost: int
 	if not is_instance_valid(button): return
 	var texture: Texture2D = hud._prod_wipes[uid].icon.cameo_texture
 	check(texture != null and texture.resource_path == "res://assets/ra2/cameo/%s.png" % icon, "生产卡加载原版图标 " + icon)
-	var label: Label = hud._prod_status_labels[uid]
 	var rule_seconds := cost * 0.7 * 60.0 / 1000.0
 	var seconds: float = rule_seconds / factory.build_speed / factory.production_work_rate(uid)
-	var caption := "%d · %.1fs" % [cost, BattleClock.real_seconds(seconds)]
-	check(label.text == caption, "%s 刷新后卡面 %s，预期 %s" % [uid, label.text, caption])
+	var caption := "造价 %d · %.1fs" % [cost, BattleClock.real_seconds(seconds)]
+	var actual_caption: String = hud.production_card_status(uid)
+	check(actual_caption == caption, "%s 刷新后悬停状态 %s，预期 %s" % [uid, actual_caption, caption])
 	var speed: float = GM.fast_forward
 	BattleClock.set_speed(2.0)
 	hud._update_production_live()
-	check(label.text == "%d · %.1fs" % [cost, seconds / 2.0], uid + " 二倍速刷新预计用时")
+	check(hud.production_card_status(uid) == "造价 %d · %.1fs" % [cost, seconds / 2.0], uid + " 二倍速刷新预计用时")
 	BattleClock.set_speed(speed)
 	hud._update_production_live()
 	var balance: float = world.funds_for("ally")
@@ -1363,7 +1363,7 @@ func run() -> void:
 		check_captured_product(world, barracks, "INIT", "INITICON", 200)
 		world.hud._update_production_live()
 		var clone_card: Button = world.hud._prod_buttons.get("YURI")
-		check(is_instance_valid(clone_card) and clone_card.disabled and world.hud._prod_status_labels["YURI"].text.contains("心灵感应器"), "仅占领兵营时复制人卡片显示心灵感应器前置")
+		check(is_instance_valid(clone_card) and clone_card.disabled and world.hud.production_card_status("YURI").contains("心灵感应器"), "仅占领兵营时复制人卡片显示心灵感应器前置")
 		var sensor = world.buildings.filter(func(b): return b.building_id == "NAPSIS")[0]
 		var engineer = world.spawn_unit("ENGINEER", "ally", sensor.position + Vector2(110, 0))
 		engineer.position = AlliedAbilities.approach(engineer, sensor)

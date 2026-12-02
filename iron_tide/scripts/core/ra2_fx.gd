@@ -32,6 +32,7 @@ var bright: bool = false
 var node_scale: float = 1.0
 var tint: Color = Color.WHITE
 var draw_offset := Vector2.ZERO # visual height; fog still checks ground origin
+var follow_actor: Node = null
 
 var _age: float = 0.0
 
@@ -138,6 +139,11 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	_age += delta
+	if follow_actor != null:
+		if is_instance_valid(follow_actor) and not bool(follow_actor.get("_dead")) and follow_actor.has_method("art_center"):
+			position = follow_actor.art_center()
+		else:
+			follow_actor = null
 	var n := int(anim.get("count", 1))
 	var f := int(floor(_age * fps))
 	if f >= n:

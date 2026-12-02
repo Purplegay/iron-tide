@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "key": "tnkd",
+  "armor_tex": "tactical_composite_armor_tex.png",
+  "tex_scale": 24,
+  "bump_strength": 0.52,
+  "camera_size": 122,
+  "camera_target_y": 14,
+  "frame_size": [
+    104,
+    104
+  ],
+  "draw_y_ratio": 0.57,
+  "model_scale": 1,
+  "turret_pivot": [
+    0,
+    0,
+    0
+  ],
+  "anchors": {
+    "breech": [
+      20,
+      18.9,
+      0
+    ],
+    "muzzle": [
+      43.2,
+      18.9,
+      0
+    ],
+    "optic": [
+      0.8,
+      28.8,
+      0
+    ],
+    "spade_l": [
+      26.8,
+      0.6,
+      15.8
+    ],
+    "spade_r": [
+      26.8,
+      0.6,
+      -15.8
+    ]
+  },
+  "parts": {
+    "mobile": {
+      "file": "mobile.bin",
+      "tris": 25832,
+      "bounds": {
+        "min": [
+          -22.4,
+          0.23000000000000004,
+          -19.35
+        ],
+        "max": [
+          44.2,
+          30.950000000000003,
+          19.35
+        ]
+      }
+    },
+    "braced": {
+      "file": "braced.bin",
+      "tris": 27896,
+      "bounds": {
+        "min": [
+          -22.4,
+          0.15999999999999998,
+          -21.698610460460205
+        ],
+        "max": [
+          44.2,
+          30.950000000000003,
+          21.698610460460205
+        ]
+      }
+    }
+  }
+}

@@ -15,8 +15,96 @@ const SHIELD_TEX := preload("res://assets/cosmetics/heroes/sparkcore_shield.png"
 const HELMET_TEX := preload("res://assets/cosmetics/heroes/sparkcore_helmet.png")
 const LAUNCHER_TEX := preload("res://assets/cosmetics/heroes/sparkcore_launcher.png")
 
+var model_3d: Ra3HeroInfantryModel
+var original_filter: int = CanvasItem.TEXTURE_FILTER_PARENT_NODE
+var clock := 0.0
+
+const SKIN_3D_KEYS := {
+	"E1": "sentinel",
+	"E2": "ember",
+	"TANY": "tanya",
+	"BORIS": "boris",
+}
+
+static func hero_key_for(actor) -> String:
+	if actor == null:
+		return ""
+	var uid := str(actor.unit_id)
+	var sp: Dictionary = actor.special
+	if uid == "TERROR" and sp.get("academy_hero") == "TERROR" and sp.has("sparkcore") and (BattleRequest.extensions_enabled() or actor.has_method("cosmetic_preview_travel")):
+		return "sparkcore"
+	if SKIN_3D_KEYS.has(uid) and sp.get("academy_hero") == uid and bool(sp.get("hero_skin", false)):
+		if uid in ["E1", "E2"] and bool(sp.get("hero_skin_pixel", false)):
+			return ""
+		return str(SKIN_3D_KEYS[uid])
+	return ""
+
 static func handles(actor) -> bool:
-	return actor != null and actor.unit_id == "TERROR" and actor.special.get("academy_hero") == "TERROR" and actor.special.has("sparkcore") and (BattleRequest.extensions_enabled() or actor.has_method("cosmetic_preview_travel"))
+	return not hero_key_for(actor).is_empty()
+
+static func clear_if_needed(actor) -> void:
+	if actor == null:
+		return
+	var script_ref = load("res://scripts/units/sparkcore_art.gd")
+	if actor.hero_art != null and actor.hero_art.get_script() == script_ref:
+		actor.texture_filter = actor.hero_art.original_filter
+		actor.hero_art = null
+	var old_m: Node = actor.get_node_or_null("Ra3HeroInfantryModel")
+	if old_m != null:
+		actor.remove_child(old_m)
+		old_m.queue_free()
+
+static func configure(actor, color: Color) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var key := hero_key_for(actor)
+	if key.is_empty():
+		clear_if_needed(actor)
+		return
+	var script_ref = load("res://scripts/units/sparkcore_art.gd")
+	if actor.hero_art == null or actor.hero_art.get_script() != script_ref:
+		var inst = script_ref.new()
+		inst.original_filter = actor.texture_filter
+		actor.hero_art = inst
+	var art = actor.hero_art
+	art.model_3d = Ra3HeroInfantryModel.attach(actor, key)
+	if art.model_3d != null:
+		art.model_3d.set_house_color(color)
+		# SubViewportTexture already includes full RA3 3D shading + 12-house remap; clear 2D remap shader
+		actor.material = null
+		actor.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		art.model_3d.tick_model(0.0)
+
+func tick(actor, dt: float) -> void:
+	if is_instance_valid(model_3d):
+		model_3d.tick_model(dt)
+
+func draw_on(actor) -> void:
+	if not is_instance_valid(model_3d):
+		return
+	var alpha: float = preload("res://scripts/units/ra3_cloak_visual.gd").opacity(actor) * cloak_factor(actor)
+	var lift: float = float(actor._visual_lift()) + arc_lift(actor)
+	model_3d.draw_on(actor, alpha, lift)
+	actor._art_frame = 0
+	actor._turret_draw_rect = Rect2()
+
+func muzzle(actor) -> Vector2:
+	var dir := Vector2.from_angle(actor.hull_angle)
+	var prone: bool = actor != null and actor.has_method("is_prone") and bool(actor.is_prone())
+	return actor.global_position + dir * (18.0 if prone else 14.0) + RA2Art.art_dir(Vector2(0.0, -6.0 if prone else -14.0))
+
+func center(actor) -> Vector2:
+	var prone: bool = actor != null and actor.has_method("is_prone") and bool(actor.is_prone())
+	return actor.global_position + RA2Art.art_dir(Vector2(0.0, -7.5 if prone else -16.0))
+
+func hits(actor, world_point: Vector2) -> bool:
+	var local := Iso.dir(world_point - actor.presentation_position())
+	if actor._body_bounds.has_area():
+		return actor._body_bounds.grow(4.0).has_point(local)
+	return world_point.distance_to(actor.global_position) <= actor.radius + 10.0
+
+func view_bounds() -> Rect2:
+	return Rect2(-26.0, -48.0, 52.0, 56.0)
 
 static func install_preview(actor) -> void:
 	actor.special.academy_hero = "TERROR"
@@ -27,7 +115,7 @@ static func preview_material() -> ShaderMaterial:
 	return null
 
 static func arc_lift(actor) -> float:
-	if not handles(actor):
+	if actor == null or actor.unit_id != "TERROR" or not actor.special.has("sparkcore"):
 		return 0.0
 	var state: Dictionary = actor.special.get("sparkcore", {})
 	var leap_left := float(state.get("leap_left", 0.0))
@@ -37,7 +125,7 @@ static func arc_lift(actor) -> float:
 	return 0.0
 
 static func cloak_factor(actor) -> float:
-	if not handles(actor):
+	if actor == null or actor.unit_id != "TERROR" or not actor.special.has("sparkcore"):
 		return 1.0
 	var state: Dictionary = actor.special.get("sparkcore", {})
 	return 0.52 if float(state.get("stealth_left", 0.0)) > 0.0 else 1.0

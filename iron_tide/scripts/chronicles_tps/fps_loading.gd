@@ -731,7 +731,8 @@ func _build_dynamic_labels() -> void:
 	_text("侦测空敌自动召唤 2 辆防空履带车驰援", Vector2(1576, 310), 12, Color("a2c4d4"))
 
 	_text("武器", Vector2(1504, 352), 13, Color("ffe7c2"), 0, 60.0, HORIZONTAL_ALIGNMENT_CENTER)
-	_text("军械实战参数 · [1~9] 建塔增援", Vector2(1576, 344), 14, Color("f0f7fa"))
+	var build_tag := "绝境禁建防御塔 · 召唤上限 -70%" if bool(diff.get("disable_defense_towers", false)) else "军械实战参数 · [1~9] 建塔增援"
+	_text(build_tag, Vector2(1576, 344), 14, Color("ff9a88") if bool(diff.get("disable_defense_towers", false)) else Color("f0f7fa"))
 	_text(wep_summary, Vector2(1576, 364), 12, Color("ffd888"))
 
 	# 右侧本幕敌情侦察芯片
@@ -759,7 +760,7 @@ func _build_dynamic_labels() -> void:
 	_text("FIELD TACTICAL TIP", Vector2(1434, 819), 13, Color("79a7ba"))
 	_text(str(tip.get("main", "")), Vector2(1312, 852), 19, Color("eaf3f7"), 0, 520.0, HORIZONTAL_ALIGNMENT_LEFT, true)
 	_text(str(tip.get("sub", "")), Vector2(1312, 920), 15, Color("9bc0d1"), 0, 520.0, HORIZONTAL_ALIGNMENT_LEFT, true)
-	_text("[WASD] 移动 · [SPACE] 跳跃 · [SHIFT] 冲刺 · [CTRL] 滑铲 · [TAB] 寻敌扫描", Vector2(1312, 962), 11, Color("89bdd0"))
+	_text("[WASD] 移动 · [SPACE] 跳跃 · [SHIFT] 冲刺 · [CTRL] 滑铲 · [TAB/中键] 建造盘", Vector2(1312, 962), 11, Color("89bdd0"))
 
 	_text("CHRONICLES FPS TACTICAL LOADER  //  IRON TIDE", Vector2(158, 1026), 13, Color("6f96a8"))
 	_text("FREQ 142.85 MHz  ·  SQUAD SIGNAL: ACTIVE", Vector2(1450, 1026), 13, Color("6f96a8"), 0, 394.0, HORIZONTAL_ALIGNMENT_RIGHT)

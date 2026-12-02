@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "key": "harv",
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "tex_scale": 26,
+  "bump_strength": 0.62,
+  "camera_size": 118,
+  "camera_target_y": 15,
+  "frame_size": [
+    104,
+    104
+  ],
+  "draw_y_ratio": 0.57,
+  "model_scale": 1,
+  "turret_pivot": [
+    15,
+    14,
+    -6.3
+  ],
+  "turret_local": true,
+  "anchors": {
+    "claw_tip": [
+      32.5,
+      19.8,
+      0
+    ],
+    "claw_press": [
+      34.5,
+      14.5,
+      0
+    ]
+  },
+  "parts": {
+    "empty": {
+      "file": "empty.bin",
+      "tris": 26890,
+      "bounds": {
+        "min": [
+          -29.94729863127122,
+          0.28,
+          -19.3
+        ],
+        "max": [
+          34.2,
+          42.031061673706475,
+          19.3
+        ]
+      }
+    },
+    "laden": {
+      "file": "laden.bin",
+      "tris": 26890,
+      "bounds": {
+        "min": [
+          -29.94729863127122,
+          0.28,
+          -19.3
+        ],
+        "max": [
+          34.2,
+          42.031061673706475,
+          19.3
+        ]
+      }
+    },
+    "press": {
+      "file": "press.bin",
+      "tris": 26890,
+      "bounds": {
+        "min": [
+          -29.94729863127122,
+          0.28,
+          -19.3
+        ],
+        "max": [
+          34.2,
+          42.031061673706475,
+          19.3
+        ]
+      }
+    },
+    "gun": {
+      "file": "gun.bin",
+      "tris": 1196,
+      "bounds": {
+        "min": [
+          -4.8,
+          -0.4,
+          -4.2
+        ],
+        "max": [
+          15.6,
+          6.85,
+          4.2
+        ]
+      }
+    }
+  }
+}

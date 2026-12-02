@@ -52,6 +52,7 @@ func _ready() -> void:
 	factory.side="enemy"
 	var field_hero=hero("MTNK",3,5,Vector2(900,1000))
 	var submarine=battle.spawn_unit("SUB","enemy",field_hero.position+Vector2(80,0))
+	submarine.special.erase("dive_remaining")
 	check(NavalContact.detected(battle,"ally",submarine) and NavalContact.weapon_allows(field_hero,submarine),"hero detects and permits in-range submarine")
 	check(field_hero._weapon_domain_valid(submarine),"real targeting accepts underwater enemy")
 	var shot=Projectile.new()
@@ -74,6 +75,7 @@ func _ready() -> void:
 		battle.fog=null
 		isolated_fog.free()
 	submarine.position+=Vector2(900,0)
+	submarine.special.erase("dive_remaining")
 	check(not NavalContact.weapon_allows(field_hero,submarine),"anti submarine weapon restricted to own range")
 	var soldier=battle.spawn_unit("GGI","ally",field_hero.position+Vector2(50,0))
 	var original_speed:float=soldier.move_speed

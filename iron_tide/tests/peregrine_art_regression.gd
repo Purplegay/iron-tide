@@ -8,8 +8,8 @@ func _ready() -> void:
 	var hero=service_hero();place_service(hero)
 	var ordinary=battle.spawn_unit("ORCA","ally",hero.position+Vector2(180,0))
 	check(hero.hero_art!=null and ordinary.hero_art==null,"only Peregrine selects authored model bake")
-	check(Art.texture.get_size()==Vector2(3072,1024) and Art.data.facings==32,"four-times detail atlas contains 32 independent directions")
-	check(FileAccess.get_file_as_bytes(Art.PATH+".png").size()+FileAccess.get_file_as_bytes(Art.PATH+"_mask.png").size()<1500000,"detailed body and owner/emission atlas remain below 1.5 MB")
+	check(Art.texture.get_size()==Vector2(4608,1536) and Art.data.facings==32,"six-times HD detail atlas contains 32 independent directions")
+	check(FileAccess.get_file_as_bytes(Art.PATH+".png").size()+FileAccess.get_file_as_bytes(Art.PATH+"_mask.png").size()<4500000,"HD body and owner/emission atlas remain below 4.5 MB")
 	battle.camera.position=hero.position;battle.camera.reset_smoothing();Iso.apply_to(battle.camera,2);battle.camera.force_update_scroll()
 	var image:=Art.texture.get_image();if image.is_compressed():image.decompress()
 	var hashes:Array=[];var frames:Array=[];var native_width:=0.0;var custom_width:=0.0

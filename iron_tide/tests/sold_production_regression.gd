@@ -71,7 +71,7 @@ func exercise_sale(soviet: bool) -> void:
 	check(screen.hud._structure_status.text.contains("缺少前置"), prefix + "sidebar explains missing prerequisite instead of building")
 	screen.hud._update_production_live()
 	check(screen.hud._prod_wipes[depot_id].phase == "blocked", prefix + "construction icon shows blocked clock")
-	check(screen.hud._prod_status_labels[depot_id].text.contains("缺少前置"), prefix + "construction card explains stop")
+	check(screen.hud.production_card_status(depot_id).contains("缺少前置"), prefix + "construction card explains stop")
 	var replacement = ensure_building(factory_id)
 	battle._tick_structure_queue(0.5)
 	check(job.paid > structure_paid and job.elapsed > elapsed, prefix + "replacement factory resumes preserved construction")

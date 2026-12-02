@@ -49,6 +49,18 @@ func _ready() -> void:
 	if restored_expedition and battle.mission.get("id")==battle.DejaVu.ID:
 		battle.DejaVu.resume_media.call_deferred(battle)
 	crash_trace.mark("restore.end")
+	if not restored_expedition and battle.has_method("needs_cnc4_crawler_selection") and battle.needs_cnc4_crawler_selection():
+		var selector := Cnc4CrawlerSelector.new()
+		selector.setup(battle)
+		battle.paused = true
+		get_tree().paused = true
+		selector.crawler_selected.connect(func(_cls: String):
+			battle.paused = false
+			get_tree().paused = false
+			hud._refresh_top()
+			hud._refresh_selection()
+			hud._refresh_build_menu())
+		overlay_layer.add_child(selector)
 	preload("res://scripts/world/battle_music_director.gd").begin(battle, restored_expedition)
 	var expedition_active := preload("res://scripts/expedition/rules.gd").active()
 	if expedition_active:
@@ -107,6 +119,8 @@ func _ready() -> void:
 	crash_trace.mark("battle.ready")
 
 func _on_wave_started(_index: int, _wave_name: String) -> void:
+	if is_instance_valid(grand_sector_runtime) and grand_sector_runtime.is_suspended():
+		return
 	# PathMusic director owns battle score transitions; waves do not reset it.
 	if not battle.ended and Music.context != "battle":
 		Music.set_context("battle", battle.roster_faction("ally"), true)
@@ -120,6 +134,8 @@ func _exit_tree() -> void:
 
 func _on_battle_ended(result: Dictionary) -> void:
 	if is_instance_valid(grand_sector_runtime):
+		if grand_sector_runtime.is_suspended():
+			return
 		call_log.close("battle_ended")
 		if is_instance_valid(frame_pacing):
 			frame_pacing.suspend()

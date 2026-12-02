@@ -96,20 +96,39 @@ static func opens_route(nav, unit, goal: Vector2, building) -> bool:
 static func obstruction(ai, now: float):
 	var state:Dictionary=ai.ai_state
 	if now<float(state.get("access_sale_after",0.0)): return null
+	var world = ai.battle
+	var owner: String = ai.house_id
+	var center_pos: Vector2 = ai.base_center
 	var trapped:Array=[]
-	for unit in ai.battle.units:
-		if not ai.Tactics.fighter(ai.battle,unit,ai.house_id) or unit.special.get("ai_campaign_role")!="attack": continue
-		if not unit.special.has("ai_blocked_route") or unit.has_move_order or unit.repairing or unit.special.has("action") or ai.battle.actor_alive(unit.attack_target): continue
-		if unit.position.distance_to(ai.base_center)>900: continue
-		var old:Vector2=unit.special.get("ai_route_position",Vector2.INF)
+	var side_units: Array = world._units_for_side(owner) if world is Battle else world.units
+	for entry in side_units:
+		if not is_instance_valid(entry): continue
+		var unit: Unit = entry
+		if unit._dead or unit.hp <= 0.0 or unit.is_queued_for_deletion() or unit.side != owner: continue
+		if unit.has_move_order or unit.repairing or unit.special.is_empty(): continue
+		var sp: Dictionary = unit.special
+		if not sp.has("ai_blocked_route") or sp.get("ai_campaign_role") != "attack" or sp.has("action"): continue
+		if unit.position.distance_squared_to(center_pos) > 810000.0: continue
+		if world.actor_alive(unit.attack_target) or not ai.Tactics.fighter(world, unit, owner): continue
+		var old:Vector2=sp.get("ai_route_position",Vector2.INF)
 		if old.distance_to(unit.position)>16.0:
-			unit.special.ai_route_position=unit.position
-			unit.special.ai_route_since=now
-		if now-float(unit.special.get("ai_route_since",now))>=ai.BaseAccess.BLOCK_WAIT: trapped.append(unit)
+			sp.ai_route_position=unit.position
+			sp.ai_route_since=now
+		if now-float(sp.get("ai_route_since",now))>=ai.BaseAccess.BLOCK_WAIT: trapped.append(unit)
 	if trapped.is_empty(): return null
+	var side_bldgs: Array = world._buildings_for_side(owner) if world is Battle else world.buildings
+	var type_counts := {}
+	for b_entry in side_bldgs:
+		if not is_instance_valid(b_entry): continue
+		var b: Building = b_entry
+		if not b._dead and b.hp > 0.0 and b.side == owner and not b.under_construction and not b.is_queued_for_deletion():
+			type_counts[b.building_id] = int(type_counts.get(b.building_id, 0)) + 1
 	var candidates:Array=[]
-	for building in ai.battle.buildings:
-		if ai.BaseAccess.sellable(ai,building) and building.position.distance_to(ai.base_center)<1000: candidates.append(building)
+	for b_entry in side_bldgs:
+		if not is_instance_valid(b_entry): continue
+		var building: Building = b_entry
+		if building.position.distance_squared_to(center_pos) < 1000000.0 and ai.BaseAccess.sellable(ai, building, type_counts):
+			candidates.append(building)
 	if candidates.is_empty(): return null
 	var cursor:int=int(state.get("access_route_cursor",0))
 	state.access_route_cursor=cursor+1

@@ -38,7 +38,7 @@ func exercise_mode(mode: String) -> void:
 		battle._tick_structure_queue(1000.0)
 		check(job(bid).elapsed == stopped, prefix + bid + " zero funds freezes progress")
 		await refresh()
-		check("资金不足" in hud._prod_status_labels[bid].text, prefix + bid + " waiting funds visible on card")
+		check("资金不足" in hud.production_card_status(bid), prefix + bid + " waiting funds visible on card")
 		battle.add_funds(float(GameData.get_building(bid).cost) - available)
 		battle._tick_structure_queue(1000.0)
 		check(job(bid).is_empty() and int(battle.struct_ready.get(bid, 0)) == 1 and is_zero_approx(battle.funds), prefix + bid + " income automatically completes exact remaining payment")
@@ -59,7 +59,7 @@ func exercise_mode(mode: String) -> void:
 	battle._tick_structure_queue(0.5)
 	check(job("GAPOWR").elapsed == elapsed and job("GAPOWR").paid == paid, prefix + "held building preserves payment and progress")
 	check(job("GAPILL").elapsed > elapsed, prefix + "defense lane continues independently")
-	check("已暂停" in hud._prod_status_labels["GAPOWR"].text and not hud._prod_buttons["GAPOWR"].disabled, prefix + "held building card shows resumable state without reservation technology")
+	check("已暂停" in hud.production_card_status("GAPOWR") and not hud._prod_buttons["GAPOWR"].disabled, prefix + "held building card shows resumable state without reservation technology")
 	battle.funds = 0.0
 	await click_card("building", "GAPOWR")
 	check(not battle.structure_is_paused("GAPOWR") and battle.struct_queue.size() == 2 and job("GAPOWR").elapsed == elapsed, prefix + "zero funds left click resumes without appending or resetting")

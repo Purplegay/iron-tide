@@ -33,6 +33,8 @@ var spawn_timer: float = 5.0
 var fire_cooldown: float = 0.6
 var smoke_timer: float = 0.0
 var ambient_fx_timer: float = 0.0
+var _build_fx_timer: float = 0.0
+var _build_fx_started: bool = false
 var _charge_level: float = 0.0
 var spawned_refs: Array = []
 var aim_dir: Vector3 = Vector3(0.0, 0.0, 1.0)
@@ -147,7 +149,9 @@ func refresh_house_color() -> void:
 	if struct_3d != null:
 		struct_3d.set_house_color(ChroniclesCatalog.enemy_house_color(str(spec.get("house_hex", "#57a8ff"))))
 
-func start_build_animation(duration: float = 1.15) -> void:
+func start_build_animation(duration: float = 2.4) -> void:
+	_build_fx_started = false
+	_build_fx_timer = 0.0
 	if struct_3d != null:
 		struct_3d.start_build_animation(duration, ChroniclesCatalog.enemy_house_color(str(spec.get("house_hex", "#57a8ff"))))
 
@@ -202,6 +206,25 @@ func step_structure(
 	if is_constructing():
 		if struct_3d != null:
 			struct_3d.update_pose(dt, aim_dir, 0.0)
+			if fx_pool != null:
+				var cfx := struct_3d.get_construction_fx_points()
+				var ec := ChroniclesCatalog.enemy_house_color(str(spec.get("house_hex", "#57a8ff")))
+				var c_span := float(cfx.get("span", hit_radius * 2.0))
+				var c_h := float(cfx.get("height", hit_height))
+				var c_prog := float(cfx.get("progress", build_progress()))
+				var c_center: Vector3 = cfx.get("center", global_position)
+				if not _build_fx_started:
+					_build_fx_started = true
+					_build_fx_timer = 0.18
+					fx_pool.spawn_construction_site_fx(c_center, c_span, c_h, c_prog, ec, "start")
+				else:
+					_build_fx_timer -= dt
+					if _build_fx_timer <= 0.0:
+						_build_fx_timer = 0.24
+						fx_pool.spawn_construction_site_fx(c_center, c_span, c_h, c_prog, ec, "loop")
+			if not is_constructing() and fx_pool != null:
+				var ec2 := ChroniclesCatalog.enemy_house_color(str(spec.get("house_hex", "#57a8ff")))
+				fx_pool.spawn_construction_site_fx(global_position + Vector3(0.0, 0.18, 0.0), struct_3d._model_span, hit_height, 1.0, ec2, "finish")
 		return
 
 	var hp_ratio := clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)

@@ -26,6 +26,7 @@ static func _default_state() -> Dictionary:
 		"unlocked_garden_scenes": [ChroniclesCatalog.DEFAULT_GARDEN_SCENE_ID],
 		"active_garden_scene": ChroniclesCatalog.DEFAULT_GARDEN_SCENE_ID,
 		"chapters": {},
+		"boss_codex": {},
 		"mouse_sensitivity": 0.0026,
 	}
 
@@ -58,6 +59,8 @@ static func load_all() -> Dictionary:
 		out["active_garden_scene"] = ChroniclesCatalog.DEFAULT_GARDEN_SCENE_ID
 	if not (out.get("chapters") is Dictionary):
 		out["chapters"] = {}
+	if not (out.get("boss_codex") is Dictionary):
+		out["boss_codex"] = {}
 	if not out.has("mouse_sensitivity"):
 		out["mouse_sensitivity"] = 0.0026
 	_cache = out
@@ -769,3 +772,52 @@ static func set_mouse_sensitivity(val: float) -> void:
 	var all := load_all()
 	all["mouse_sensitivity"] = clampf(val, 0.0008, 0.008)
 	save_all(all)
+
+# ------------------------------------------------------------------ 支线百科 · 列传 Boss 驾驶员宿敌档案
+
+static func get_boss_codex(pilot_id: String) -> Dictionary:
+	var all := load_all()
+	var codex: Dictionary = all.get("boss_codex", {})
+	var rec = codex.get(pilot_id, {})
+	return rec if rec is Dictionary else {}
+
+static func is_boss_codex_unlocked(pilot_id: String) -> bool:
+	var rec := get_boss_codex(pilot_id)
+	return bool(rec.get("encountered", false)) or not (rec.get("unlocked_beats", []) as Array).is_empty()
+
+static func record_boss_codex_beat(pilot_id: String, beat_id: String, defeated: bool = false, diff_id: String = "") -> bool:
+	if pilot_id.is_empty():
+		return false
+	var all := load_all()
+	var codex: Dictionary = all.get("boss_codex", {})
+	var prev: Dictionary = codex.get(pilot_id, {}) if codex.get(pilot_id, {}) is Dictionary else {}
+	var beats: Array = []
+	for b in prev.get("unlocked_beats", []):
+		if not beats.has(str(b)):
+			beats.append(str(b))
+	var changed := not bool(prev.get("encountered", false))
+	if not beat_id.is_empty() and not beats.has(beat_id):
+		beats.append(beat_id)
+		changed = true
+	var was_defeated := bool(prev.get("defeated", false))
+	var now_defeated := was_defeated or defeated
+	if defeated and not was_defeated:
+		changed = true
+	var duels := int(prev.get("duels_completed", 0))
+	if beat_id == "p3_overdrive" or (defeated and duels <= 0):
+		duels = maxi(duels, 1)
+	var first_diff := str(prev.get("first_seen_diff", ""))
+	if first_diff.is_empty() and not diff_id.is_empty():
+		first_diff = diff_id
+	codex[pilot_id] = {
+		"encountered": true,
+		"duel_started": bool(prev.get("duel_started", false)) or beat_id == "p2_duel_start",
+		"defeated": now_defeated,
+		"unlocked_beats": beats,
+		"first_seen_diff": first_diff,
+		"duels_completed": duels,
+	}
+	all["boss_codex"] = codex
+	if changed or defeated:
+		save_all(all)
+	return changed

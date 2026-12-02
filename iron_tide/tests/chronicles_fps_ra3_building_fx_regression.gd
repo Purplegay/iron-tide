@@ -43,8 +43,10 @@ func run() -> void:
 		"ENEMY_CONYARD", "ENEMY_POWER", "ENEMY_REFINERY", "ENEMY_AIRFIELD",
 	]
 
-	# 1. 验证全部 12 座 RA3 建筑建造动画（苏联主骨架 *_BLD / 盟军独立 *_BLD_SKN & AUMCV_TRANS）与受损材质绑定
+	# 1. 验证全部 12 座 RA3 建筑建造动画（苏联主骨架/蒙皮 *_BLD + 盟军独立展开模型 + 全员原版起义 *_Scaffold 建筑工地）与受损材质绑定
 	var build_ok_cnt := 0
+	var scaffold_ok_cnt := 0
+	var soviet_skinned_bld_cnt := 0
 	var dmg_tex_ok_cnt := 0
 	for k in all_kinds:
 		var s := ChroniclesRa2Structures3D.new()
@@ -71,15 +73,24 @@ func run() -> void:
 		var snap_mid := s.get_anim_state_snapshot()
 		var is_allied := str(k).begins_with("ENEMY_")
 		var b_valid := s.is_building() and (bool(snap_mid.ext_build_active) if is_allied else (not str(snap_mid.active_clip).is_empty()))
+		var scaf_mid_ok := bool(snap_mid.get("native_scaffold_active", false)) and str(snap_mid.get("scaffold_source", "")).to_upper().contains("SCAFFOLD") and s.find_child("NativeScaffoldRig", true, false) != null
+		if (k == "SENTRY" or k == "FLAK_TOWER") and bool(snap_mid.get("soviet_skinned_build", false)):
+			soviet_skinned_bld_cnt += 1
 		s.update_pose(0.45, Vector3(0, 0, -1), 0.0)
-		var finished_clean := (not s.is_building()) and s._ext_build_root == null and s.main_visual_root.visible
+		var finished_clean := (not s.is_building()) and s._ext_build_root == null and s._build_scaffold == null and s.main_visual_root.visible
 		if b_valid and finished_clean:
 			build_ok_cnt += 1
 		else:
 			push_error("Build anim mismatch on %s: mid=%s finished=%s" % [k, str(snap_mid), str(finished_clean)])
+		if scaf_mid_ok and finished_clean:
+			scaffold_ok_cnt += 1
+		else:
+			push_error("Native scaffold mismatch on %s: mid=%s finished=%s" % [k, str(snap_mid), str(finished_clean)])
 		s.queue_free()
 
 	check(build_ok_cnt == 12, "全部 12 座 RA3 建筑原版建造动画（4 苏联 *_BLD + 8 盟军独立展开模型）正常播放并无缝切换主建筑", [build_ok_cnt])
+	check(scaffold_ok_cnt == 12, "全部 12 座 RA3 建筑建造中均挂载正版起义 *_Scaffold 真实 3D 施工围栏与脚手架，竣工自动拆架清理", [scaffold_ok_cnt])
+	check(soviet_skinned_bld_cnt == 2, "拆件炮塔式苏联防御建筑（哨戒炮 / 防空炮）建造期均启用完整蒙皮态真实播放原版 *_BLD 拔地而起动画", [soviet_skinned_bld_cnt])
 	check(dmg_tex_ok_cnt == 12, "全部 12 座 RA3 建筑均绑定原版 DamagedTexture（*_Building_Holes）并实时响应 damage_ratio", [dmg_tex_ok_cnt])
 
 	# 2. 验证待机 GPU 蒙皮循环动画与产兵开门/机械吊臂/卸料臂子件动画
@@ -210,6 +221,20 @@ func run() -> void:
 	check(ok_p and not stage.player_defenses.is_empty(), "实战按 [1] 放置哨戒炮成功", [ok_p, stage.player_defenses.size()])
 	var sentry_live: ChroniclesPlayerDefense = stage.player_defenses[0] if not stage.player_defenses.is_empty() else null
 	if sentry_live != null and sentry_live.struct_3d != null:
+		# 先在实战建造中推进 0.65s，断言挂载起义原版建筑工地并喷发扬尘/电焊弧光特效
+		for _bk in 6:
+			stage.step_simulation(0.10)
+		var snap_live_bld := sentry_live.struct_3d.get_anim_state_snapshot()
+		check(
+			sentry_live.is_constructing()
+			and bool(snap_live_bld.get("native_scaffold_active", false))
+			and str(snap_live_bld.get("scaffold_source", "")) == "SSBaseDefenseAdvanced_Scaffold"
+			and int(stage.fx_pool.fx_spawn_counts.get("ra3_construction_site", 0)) >= 2
+			and int(stage.fx_pool.fx_spawn_counts.get("ra3_dust_FXDustAnim", 0)) >= 2
+			and int(stage.fx_pool.fx_spawn_counts.get("ra3_quad_FXLenzflareHDR01", 0)) >= 1,
+			"实战玩家放置哨戒炮建造中自动呈现起义原版 SSBaseDefenseAdvanced_Scaffold 建筑工地并喷发扬尘与电焊弧光",
+			[snap_live_bld, stage.fx_pool.fx_spawn_counts]
+		)
 		sentry_live.struct_3d.complete_build_animation_immediately()
 		sentry_live.take_damage(sentry_live.max_hp * 0.78) # 降至 22% 血量触发 REALLYDAMAGED 焦裂与燃烧
 		stage.step_simulation(0.05)
@@ -239,6 +264,40 @@ func run() -> void:
 	check(enemy_col_ok, "敌方盟军碉堡与兵营被摧毁时在原位触发原版 ABBaseDefense_COL 与 ABBarracks_COL 3D 坍塌", stage.fx_pool.fx_spawn_counts)
 
 	stage.queue_free()
+	await get_tree().process_frame
+
+	# 6. 验证第三幕盟军 AI 建造厂施工工地升级：挂载原版起义真实 3D 脚手架工地 + 同步推进建造进度 + 施工扬尘电焊特效
+	ChroniclesProgress.active_start_zone_index = 2
+	var stage3 := (load("res://scenes/chronicles_tps_stage.tscn") as PackedScene).instantiate() as ChroniclesTpsStage
+	add_child(stage3)
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	for st_raw in stage3.enemy_structures:
+		var st_p := st_raw as ChroniclesEnemyStructure
+		if is_instance_valid(st_p) and st_p.alive and st_p.kind == "ENEMY_POWER":
+			st_p.take_damage(99999.0)
+			break
+	stage3.skirmish_ai_funds = 1200.0
+	stage3.skirmish_build_cooldown = 0.0
+	var fx_before_ai := int(stage3.fx_pool.fx_spawn_counts.get("ra3_construction_site", 0))
+	for _ai_k in 14:
+		stage3.step_simulation(0.15)
+	var ai_site_ok := (
+		is_instance_valid(stage3.skirmish_build_site_node)
+		and is_instance_valid(stage3.skirmish_build_site_struct)
+		and stage3.skirmish_build_site_struct.is_building()
+		and bool(stage3.skirmish_build_site_struct.get_anim_state_snapshot().get("native_scaffold_active", false))
+		and stage3.skirmish_build_site_struct.build_progress_ratio() > 0.05
+		and int(stage3.fx_pool.fx_spawn_counts.get("ra3_construction_site", 0)) > fx_before_ai
+	)
+	check(ai_site_ok, "第三幕盟军建造厂 AI 施工工地实时挂载起义原版 3D 脚手架与目标建筑展开模型并持续触发工地施工特效", [
+		is_instance_valid(stage3.skirmish_build_site_struct),
+		stage3.skirmish_build_site_struct.get_anim_state_snapshot() if is_instance_valid(stage3.skirmish_build_site_struct) else {},
+		stage3.skirmish_build_site_struct.build_progress_ratio() if is_instance_valid(stage3.skirmish_build_site_struct) else -1.0,
+	])
+
+	ChroniclesProgress.active_start_zone_index = 0
+	stage3.queue_free()
 	await get_tree().process_frame
 	print("=== FPS RA3 建筑动画、毁坏与攻击特效回归完成：%d / %d 通过（失败 %d） ===" % [checks - failed, checks, failed])
 	get_tree().quit(0 if failed == 0 else 1)

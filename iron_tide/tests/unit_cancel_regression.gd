@@ -38,7 +38,7 @@ func category(mode: String, tab: String, bid: String, uid: String) -> void:
 	check(b.production_paused() and b.production == [uid, uid, uid], prefix + "first card right-click pauses without removing orders")
 	b._process(100.0)
 	check(b.progress == progress and b.production_paid == paid and battle.funds == money, prefix + "held factory cannot advance or charge")
-	check("已暂停" in hud._prod_status_labels[uid].text, prefix + "card exposes paused state")
+	check("已暂停" in hud.production_card_status(uid), prefix + "card exposes paused state")
 	await click_control(hud._prod_buttons[uid], MOUSE_BUTTON_RIGHT)
 	check(b.production == [uid, uid], prefix + "card right-click removes exactly one waiting order")
 	check(b.progress == progress and b.production_paid == paid and battle.funds == money, prefix + "waiting cancellation preserves paid active progress")

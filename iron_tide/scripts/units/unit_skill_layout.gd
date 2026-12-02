@@ -20,6 +20,8 @@ static func primary_id(id: String) -> String:
 		result = Ra3Expansion.BEAM
 	elif id == Ra3Expansion.HARBINGER:
 		result = Ra3Expansion.TOGGLE
+	elif not Cnc4GdiAbilities.primary_for(id).is_empty():
+		result = Cnc4GdiAbilities.primary_for(id)
 	elif PRIMARY.has(id):
 		result = PRIMARY[id]
 	else:
@@ -73,6 +75,8 @@ static func find(unit, id: String) -> int:
 	return -1
 
 static func special_id(unit) -> String:
+	if not Cnc4GdiAbilities.special_for(unit.unit_id).is_empty():
+		return Cnc4GdiAbilities.special_for(unit.unit_id)
 	if SPECIAL.has(unit.unit_id): return SPECIAL[unit.unit_id]
 	if unit.is_harvester: return "miner_auto_harvest"
 	if not unit.deploy_building_id().is_empty() or unit.logistics.capacity > 0 or unit.logistics.ammo_max > 0 or unit.data.get("deployer", false):

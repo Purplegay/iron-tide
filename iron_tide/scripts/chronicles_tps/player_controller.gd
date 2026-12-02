@@ -5,7 +5,7 @@ extends CharacterBody3D
 ##   - WASD 移动 + Shift 冲刺 + Space 跳跃 + Alt/V 战术翻滚（无敌帧）
 ##   - 右键 ADS 越肩精瞄 + 中心准星视差校正射击
 ##   - W / C 无冷却切换「金鳞战垒」卧倒架枪（2.5x 伤害 + 10s 金鳞护盾 + 破盾/带盾起身 7.8m 震荡冲击波）
-##   - F 凹窝锅盖近战横扫（击退军犬）
+##   - F 凹窝锅盖近战横扫与弹反（击退军犬 · 反弹子弹/炮弹/弹幕及任何激光）
 ##   - E 互动（敲饭盒开战 / 喝热汤回血补弹 / 拾取列传物件）
 
 signal fired_shot(muzzle_pos: Vector3, aim_point: Vector3, damage: float, is_prone: bool, is_elite: bool)
@@ -64,12 +64,15 @@ var shield_max: float = 95.0
 var shield_timer: float = 0.0
 var shield_cooldown: float = 0.0
 
-# 翻滚、冲刺耐力、滑铲、手雷、肾上腺素与锅盖近战
+# 翻滚、冲刺耐力、滑铲、手雷、肾上腺素与锅盖近战/弹反
 var roll_timer: float = 0.0
 var roll_cooldown: float = 0.0
 var roll_dir: Vector3 = Vector3.ZERO
 var melee_cooldown: float = 0.0
 var melee_anim_timer: float = 0.0
+var parry_timer: float = 0.0
+var parry_duration: float = 0.34
+var parry_flash_timer: float = 0.0
 
 var stamina_max: float = 100.0
 var stamina: float = 100.0
@@ -101,6 +104,7 @@ var mouse_sensitivity: float = 0.0026
 var camera_shake: float = 0.0
 var input_enabled: bool = true
 var weapon_input_suppressed: bool = false
+var sim_time_scale: float = 1.0
 var _wait_fire_release: bool = false
 var _wait_ads_release: bool = false
 
@@ -110,7 +114,32 @@ var hero_visual: ChroniclesHero3DVisual
 var muzzle_node: Node3D
 var muzzle_light: OmniLight3D
 var shield_dome: MeshInstance3D
+var parry_fx_root: Node3D
+var parry_lid_disc: MeshInstance3D
+var parry_lid_ring: MeshInstance3D
+var parry_light: OmniLight3D
+var _parry_disc_mat: StandardMaterial3D
+var _parry_ring_mat: StandardMaterial3D
 var hero_ring: MeshInstance3D
+var heal_fx_root: Node3D
+var heal_ground_ring: MeshInstance3D
+var heal_scan_ring: MeshInstance3D
+var heal_aura_shell: MeshInstance3D
+var heal_light: OmniLight3D
+var _heal_ground_mat: StandardMaterial3D
+var _heal_scan_mat: StandardMaterial3D
+var _heal_aura_mat: StandardMaterial3D
+var _heal_motes: Array[Dictionary] = []
+var heal_fx_timer: float = 0.0
+var heal_fx_duration: float = 0.95
+var heal_fx_intensity: float = 1.0
+var heal_fx_warm: bool = false
+var heal_fx_trigger_count: int = 0
+var heal_sfx_play_count: int = 0
+var _heal_sfx_cd: float = 0.0
+var _campfire_fx_cd: float = 0.0
+static var _heal_cross_tex_cache: ImageTexture = null
+static var _heal_spark_tex_cache: ImageTexture = null
 var cam_pivot: Node3D
 var spring_arm: SpringArm3D
 var camera: Camera3D
@@ -130,6 +159,7 @@ var fire_anim_timer: float = 0.0
 var shots_fired: int = 0
 var shield_burst_count: int = 0
 var melee_swing_count: int = 0
+var parry_success_count: int = 0
 var roll_count: int = 0
 var thermos_used_count: int = 0
 
@@ -258,6 +288,240 @@ func _build_furnace_hero_model() -> void:
 	shield_dome.material_override = shmat
 	shield_dome.visible = false
 	visual_root.add_child(shield_dome)
+
+	_build_heal_body_fx()
+	_build_parry_fx()
+
+func _build_parry_fx() -> void:
+	parry_fx_root = Node3D.new()
+	parry_fx_root.name = "ParryLidArcFx"
+	parry_fx_root.visible = false
+	visual_root.add_child(parry_fx_root)
+
+	# 1) 面向前方的凹窝暖金反光锅盖虚影圆盾
+	parry_lid_disc = MeshInstance3D.new()
+	parry_lid_disc.name = "ParryLidDisc"
+	var disc_m := CylinderMesh.new()
+	disc_m.top_radius = 0.72
+	disc_m.bottom_radius = 0.68
+	disc_m.height = 0.08
+	disc_m.radial_segments = 24
+	parry_lid_disc.mesh = disc_m
+	parry_lid_disc.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	parry_lid_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_parry_disc_mat = StandardMaterial3D.new()
+	_parry_disc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_parry_disc_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_parry_disc_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_parry_disc_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_parry_disc_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_parry_disc_mat.albedo_color = Color(1.0, 0.80, 0.28, 0.42)
+	parry_lid_disc.material_override = _parry_disc_mat
+	parry_fx_root.add_child(parry_lid_disc)
+
+	# 2) 外缘炽金能量弹反光环
+	parry_lid_ring = MeshInstance3D.new()
+	parry_lid_ring.name = "ParryLidRing"
+	var ring_m := TorusMesh.new()
+	ring_m.inner_radius = 0.68
+	ring_m.outer_radius = 0.80
+	ring_m.rings = 24
+	ring_m.ring_segments = 10
+	parry_lid_ring.mesh = ring_m
+	parry_lid_ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	parry_lid_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_parry_ring_mat = StandardMaterial3D.new()
+	_parry_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_parry_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_parry_ring_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_parry_ring_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_parry_ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_parry_ring_mat.albedo_color = Color(1.0, 0.90, 0.45, 0.82)
+	parry_lid_ring.material_override = _parry_ring_mat
+	parry_fx_root.add_child(parry_lid_ring)
+
+	# 3) 锅盖反射瞬时补光
+	parry_light = OmniLight3D.new()
+	parry_light.light_color = Color(1.0, 0.86, 0.36)
+	parry_light.light_energy = 0.0
+	parry_light.omni_range = 5.4
+	parry_light.omni_attenuation = 1.6
+	parry_light.shadow_enabled = false
+	parry_fx_root.add_child(parry_light)
+
+static func _get_heal_cross_texture() -> ImageTexture:
+	if _heal_cross_tex_cache != null:
+		return _heal_cross_tex_cache
+	var sz := 32
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+	var c := float(sz - 1) * 0.5
+	for y in range(sz):
+		for x in range(sz):
+			var dx := absf(float(x) - c) / c
+			var dy := absf(float(y) - c) / c
+			var r := sqrt(dx * dx + dy * dy)
+			# 锐利十字核心 + 柔和翡翠外晕
+			var in_h := dy <= 0.22 and dx <= 0.72
+			var in_v := dx <= 0.22 and dy <= 0.72
+			var in_core := (dy <= 0.14 and dx <= 0.62) or (dx <= 0.14 and dy <= 0.62)
+			var glow := clampf(1.0 - r * 1.05, 0.0, 1.0)
+			glow = glow * glow * 0.55
+			if in_core:
+				img.set_pixel(x, y, Color(0.92, 1.0, 0.94, 1.0))
+			elif in_h or in_v:
+				img.set_pixel(x, y, Color(0.32, 1.0, 0.56, 0.96))
+			elif glow > 0.01:
+				img.set_pixel(x, y, Color(0.24, 0.96, 0.52, glow))
+	img.generate_mipmaps()
+	_heal_cross_tex_cache = ImageTexture.create_from_image(img)
+	return _heal_cross_tex_cache
+
+static func _get_heal_spark_texture() -> ImageTexture:
+	if _heal_spark_tex_cache != null:
+		return _heal_spark_tex_cache
+	var sz := 24
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+	var c := float(sz - 1) * 0.5
+	for y in range(sz):
+		for x in range(sz):
+			var dx := (float(x) - c) / c
+			var dy := (float(y) - c) / c
+			var r := sqrt(dx * dx + dy * dy)
+			if r >= 1.0:
+				continue
+			var a := pow(1.0 - r, 1.8)
+			var core := clampf(1.0 - r * 2.0, 0.0, 1.0)
+			img.set_pixel(x, y, Color(lerpf(0.35, 1.0, core), 1.0, lerpf(0.58, 0.96, core), a))
+	img.generate_mipmaps()
+	_heal_spark_tex_cache = ImageTexture.create_from_image(img)
+	return _heal_spark_tex_cache
+
+func _build_heal_body_fx() -> void:
+	heal_fx_root = Node3D.new()
+	heal_fx_root.name = "HealBodyFx"
+	heal_fx_root.visible = false
+	visual_root.add_child(heal_fx_root)
+
+	# 1. 脚底向外扩散的翡翠光环
+	heal_ground_ring = MeshInstance3D.new()
+	heal_ground_ring.name = "HealGroundRing"
+	var gr_m := TorusMesh.new()
+	gr_m.inner_radius = 0.46
+	gr_m.outer_radius = 0.56
+	gr_m.rings = 20
+	gr_m.ring_segments = 10
+	heal_ground_ring.mesh = gr_m
+	heal_ground_ring.position = Vector3(0.0, 0.06, 0.0)
+	heal_ground_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_heal_ground_mat = StandardMaterial3D.new()
+	_heal_ground_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_heal_ground_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_heal_ground_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_heal_ground_mat.no_depth_test = false
+	_heal_ground_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_heal_ground_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_heal_ground_mat.albedo_color = Color(0.32, 1.0, 0.56, 0.0)
+	heal_ground_ring.material_override = _heal_ground_mat
+	heal_fx_root.add_child(heal_ground_ring)
+
+	# 2. 自下而上扫过全身的升腾治疗光环
+	heal_scan_ring = MeshInstance3D.new()
+	heal_scan_ring.name = "HealScanRing"
+	var sr_m := TorusMesh.new()
+	sr_m.inner_radius = 0.52
+	sr_m.outer_radius = 0.59
+	sr_m.rings = 24
+	sr_m.ring_segments = 10
+	heal_scan_ring.mesh = sr_m
+	heal_scan_ring.position = Vector3(0.0, 0.12, 0.0)
+	heal_scan_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_heal_scan_mat = StandardMaterial3D.new()
+	_heal_scan_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_heal_scan_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_heal_scan_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_heal_scan_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_heal_scan_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_heal_scan_mat.albedo_color = Color(0.55, 1.0, 0.72, 0.0)
+	heal_scan_ring.material_override = _heal_scan_mat
+	heal_fx_root.add_child(heal_scan_ring)
+
+	# 3. 轻薄通透的随身翡翠光柱（无顶底盖、低透明不遮挡越肩视角）
+	heal_aura_shell = MeshInstance3D.new()
+	heal_aura_shell.name = "HealAuraShell"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.56
+	cyl.bottom_radius = 0.62
+	cyl.height = 1.72
+	cyl.radial_segments = 20
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	heal_aura_shell.mesh = cyl
+	heal_aura_shell.position = Vector3(0.0, 0.88, 0.0)
+	heal_aura_shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_heal_aura_mat = StandardMaterial3D.new()
+	_heal_aura_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_heal_aura_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_heal_aura_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_heal_aura_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_heal_aura_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_heal_aura_mat.albedo_color = Color(0.26, 0.96, 0.54, 0.0)
+	heal_aura_shell.material_override = _heal_aura_mat
+	heal_fx_root.add_child(heal_aura_shell)
+
+	# 4. 胸口柔绿补光（治疗瞬间照亮装甲与地面，平时关闭）
+	heal_light = OmniLight3D.new()
+	heal_light.name = "HealOmniLight"
+	heal_light.position = Vector3(0.0, 1.02, 0.0)
+	heal_light.light_color = Color(0.34, 1.0, 0.58)
+	heal_light.light_energy = 0.0
+	heal_light.omni_range = 4.2
+	heal_light.omni_attenuation = 1.75
+	heal_light.shadow_enabled = false
+	heal_light.visible = false
+	heal_fx_root.add_child(heal_light)
+
+	# 5. 14 枚可复用贴身螺旋上升 3D 绿十字 (+) 与翡翠微粒池
+	_heal_motes.clear()
+	var cross_tex := _get_heal_cross_texture()
+	var spark_tex := _get_heal_spark_texture()
+	for i in range(14):
+		var is_cross := (i % 2 == 0)
+		var mi := MeshInstance3D.new()
+		mi.name = "HealMote_%d" % i
+		var qm := QuadMesh.new()
+		var base_sz := 0.24 if is_cross else 0.16
+		qm.size = Vector2(base_sz, base_sz)
+		mi.mesh = qm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mmat := StandardMaterial3D.new()
+		mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		mmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mmat.billboard_keep_scale = true
+		mmat.albedo_texture = cross_tex if is_cross else spark_tex
+		mmat.albedo_color = Color(0.36, 1.0, 0.58, 0.0)
+		mi.material_override = mmat
+		mi.visible = false
+		heal_fx_root.add_child(mi)
+		_heal_motes.append({
+			"node": mi,
+			"mat": mmat,
+			"is_cross": is_cross,
+			"active": false,
+			"age": 0.0,
+			"life": 0.75,
+			"angle": 0.0,
+			"orbit_speed": 2.6,
+			"radius": 0.52,
+			"y_start": 0.16,
+			"rise_speed": 1.65,
+			"base_scale": 1.0,
+			"tint": Color(0.36, 1.0, 0.58, 1.0),
+		})
 
 func refresh_house_color() -> void:
 	if hero_visual != null:
@@ -425,6 +689,8 @@ func trigger_melee() -> bool:
 		return false
 	melee_cooldown = float(stats_cfg.get("melee_cooldown", 0.85))
 	melee_anim_timer = 0.28
+	parry_duration = float(stats_cfg.get("parry_window", 0.34))
+	parry_timer = parry_duration
 	melee_swing_count += 1
 	Ra2Sfx.play("IronCurtainDeflect", Vector2.INF)
 	melee_swing_triggered.emit(
@@ -434,6 +700,34 @@ func trigger_melee() -> bool:
 		float(stats_cfg.get("melee_damage", 85.0))
 	)
 	return true
+
+func is_parrying() -> bool:
+	return alive and parry_timer > 0.0
+
+func get_parry_anchor() -> Vector3:
+	var h_off := 0.56 if (is_prone or slide_timer > 0.0) else 1.12
+	return global_position + Vector3(0.0, h_off, 0.0) + _forward_flat() * 0.92
+
+func get_parry_aim_dir() -> Vector3:
+	if camera != null and is_instance_valid(camera):
+		var d := -camera.global_transform.basis.z
+		if d.length_squared() > 0.001:
+			return d.normalized()
+	return _forward_flat()
+
+func on_parry_success(is_duel_1v1: bool = false) -> void:
+	parry_success_count += 1
+	parry_flash_timer = 0.24
+	# 弹反成功刷新冷却至 0.15s，支持连打密集弹幕与激光扫射
+	melee_cooldown = minf(melee_cooldown, 0.15)
+	stamina = minf(stamina_max, stamina + 20.0)
+	if shield_hp > 0.0:
+		shield_hp = minf(shield_max, shield_hp + 12.0)
+	else:
+		shield_cooldown = maxf(0.0, shield_cooldown - 2.0)
+	if is_duel_1v1:
+		mag_ammo = mini(mag_capacity, mag_ammo + 10)
+	camera_shake = maxf(camera_shake, 0.16)
 
 func start_reload() -> bool:
 	if not alive or reload_timer > 0.0 or mag_ammo >= mag_capacity or reserve_ammo <= 0:
@@ -450,11 +744,11 @@ func _hud_screen_right() -> Vector3:
 		return _right_flat()
 	return right_vec.normalized()
 
-## 主角血盾条世界锚点：挂在主角身体左侧外缘，避免遮挡头顶上方远处的敌军与建筑血条
+## 主角血盾条世界锚点：挂在主角头顶正上方（站立/卧倒自适应高度）
 func get_head_hud_pos() -> Vector3:
-	return global_position - _hud_screen_right() * 1.12 + Vector3(0.0, 0.56 if is_prone else 1.08, 0.0)
+	return global_position + Vector3(0.0, 1.15 if is_prone else 2.08, 0.0)
 
-## 主角耐力条世界锚点：挂在主角身体右侧外缘（与左侧血盾条镜像环抱角色躯干）
+## 主角耐力条世界锚点：挂在主角身体右侧外缘（满耐自动渐隐）
 func get_stamina_hud_pos() -> Vector3:
 	return global_position + _hud_screen_right() * 1.04 + Vector3(0.0, 0.56 if is_prone else 1.08, 0.0)
 
@@ -472,7 +766,10 @@ func refill_soup_and_ammo() -> void:
 	reload_timer = 0.0
 	reload_overdrive = false
 	if hp > before:
+		trigger_heal_fx("soup_crate", 1.15, true)
 		healed.emit(hp - before, "soup_crate")
+	else:
+		trigger_heal_fx("soup_crate", 0.72, true)
 
 func heal(amount: float, source: String = "medkit") -> float:
 	if not alive or amount <= 0.0 or hp >= max_hp:
@@ -480,8 +777,151 @@ func heal(amount: float, source: String = "medkit") -> float:
 	var gained := minf(max_hp - hp, amount)
 	hp += gained
 	if source != "regen":
+		var inten := 1.12 if source in ["thermos", "soup_crate", "duel_ready"] else (0.95 if source in ["medkit", "shield_break"] else 0.80)
+		trigger_heal_fx(source, inten, source != "promote")
 		healed.emit(gained, source)
 	return gained
+
+## 触发主角身上 3D 治疗特效（扩散翡翠环 + 全身升腾扫描环 + 螺旋绿十字微粒 + 柔绿补光）与正版 RA2 治疗音效
+func trigger_heal_fx(source: String = "medkit", intensity: float = 1.0, play_sfx: bool = true) -> void:
+	heal_fx_trigger_count += 1
+	heal_fx_warm = source in ["thermos", "soup_crate"]
+	heal_fx_intensity = clampf(intensity, 0.55, 1.35)
+	heal_fx_duration = 1.05 if heal_fx_warm else 0.90
+	heal_fx_timer = heal_fx_duration
+	if heal_fx_root != null:
+		heal_fx_root.visible = true
+	_spawn_heal_motes(14 if heal_fx_intensity >= 1.0 else 10, heal_fx_warm, heal_fx_intensity)
+	if play_sfx and _heal_sfx_cd <= 0.0:
+		_heal_sfx_cd = 0.18
+		if Ra2Sfx.play("HealCrate", Vector2.INF):
+			heal_sfx_play_count += 1
+
+## 篝火暖身等持续微弱回血时，在主角身上温和飘升绿/暖金治疗十字微粒（不刷屏音效）
+func pulse_regen_heal_fx(dt: float, warm_tint: bool = true) -> void:
+	if not alive or heal_fx_root == null:
+		return
+	_campfire_fx_cd -= dt
+	if _campfire_fx_cd <= 0.0:
+		_campfire_fx_cd = 0.34
+		heal_fx_root.visible = true
+		_spawn_heal_motes(2, warm_tint, 0.72)
+
+func _spawn_heal_motes(count: int, warm_tint: bool, intensity: float) -> void:
+	if _heal_motes.is_empty():
+		return
+	var spawned := 0
+	var total := _heal_motes.size()
+	for pass_idx in range(2):
+		for i in range(total):
+			if spawned >= count:
+				return
+			var m: Dictionary = _heal_motes[i]
+			if pass_idx == 0 and bool(m.active):
+				continue
+			var ang := (float(spawned) / float(maxi(1, count))) * TAU + randf_range(-0.35, 0.35)
+			var is_cross := bool(m.is_cross)
+			var col := Color(0.32, 1.0, 0.58, 1.0)
+			if warm_tint and (not is_cross or (spawned % 3 == 1)):
+				col = Color(0.68, 1.0, 0.44, 1.0) if is_cross else Color(1.0, 0.88, 0.42, 1.0)
+			elif not is_cross:
+				col = Color(0.56, 1.0, 0.78, 1.0)
+			m["active"] = true
+			m["age"] = 0.0
+			m["life"] = randf_range(0.62, 0.96)
+			m["angle"] = ang
+			m["orbit_speed"] = randf_range(1.8, 3.4) * (1.0 if (i % 2 == 0) else -1.0)
+			m["radius"] = randf_range(0.36, 0.72)
+			m["y_start"] = randf_range(0.10, 0.62 if not is_prone else 0.34)
+			m["rise_speed"] = randf_range(1.35, 2.05) * (0.68 if is_prone else 1.0)
+			m["base_scale"] = randf_range(0.82, 1.24) * clampf(intensity, 0.75, 1.2)
+			m["tint"] = col
+			var mi: MeshInstance3D = m.node
+			if is_instance_valid(mi):
+				mi.visible = true
+			spawned += 1
+
+func _update_heal_body_fx(dt: float) -> void:
+	if heal_fx_root == null:
+		return
+	var any_mote := false
+	var h_scale := 0.58 if is_prone else 1.0
+	if heal_fx_timer > 0.0:
+		heal_fx_timer = maxf(0.0, heal_fx_timer - dt)
+		var progress := 1.0 - (heal_fx_timer / maxf(0.01, heal_fx_duration))
+		var fade := sin(clampf(progress, 0.0, 1.0) * PI)
+		var tail_fade := clampf(1.0 - progress, 0.0, 1.0)
+		var main_col := Color(0.46, 1.0, 0.50) if heal_fx_warm else Color(0.28, 1.0, 0.56)
+		var hi_col := Color(0.96, 1.0, 0.62) if heal_fx_warm else Color(0.62, 1.0, 0.80)
+
+		if heal_ground_ring != null and _heal_ground_mat != null:
+			heal_ground_ring.visible = true
+			var gs := lerpf(0.88, 2.15, 1.0 - pow(1.0 - progress, 2.0))
+			heal_ground_ring.scale = Vector3(gs, 1.0, gs)
+			heal_ground_ring.position.y = 0.05
+			_heal_ground_mat.albedo_color = Color(main_col.r, main_col.g, main_col.b, tail_fade * 0.88 * heal_fx_intensity)
+
+		if heal_scan_ring != null and _heal_scan_mat != null:
+			heal_scan_ring.visible = true
+			var scan_t := clampf(progress * 1.18, 0.0, 1.0)
+			var scan_ease := 1.0 - pow(1.0 - scan_t, 2.2)
+			heal_scan_ring.position.y = lerpf(0.10, 1.82 * h_scale, scan_ease)
+			var srad := lerpf(1.08, 0.82, scan_ease)
+			heal_scan_ring.scale = Vector3(srad, 1.0, srad)
+			heal_scan_ring.rotation.y += dt * 4.2
+			var sa := sin(scan_t * PI) * 0.92 * heal_fx_intensity
+			_heal_scan_mat.albedo_color = Color(hi_col.r, hi_col.g, hi_col.b, sa)
+
+		if heal_aura_shell != null and _heal_aura_mat != null:
+			heal_aura_shell.visible = true
+			heal_aura_shell.position.y = 0.86 * h_scale
+			heal_aura_shell.scale = Vector3(1.0 + progress * 0.16, h_scale, 1.0 + progress * 0.16)
+			heal_aura_shell.rotation.y -= dt * 2.4
+			_heal_aura_mat.albedo_color = Color(main_col.r, main_col.g, main_col.b, fade * 0.22 * heal_fx_intensity)
+
+		if heal_light != null:
+			heal_light.visible = true
+			heal_light.position.y = 0.62 if is_prone else 1.05
+			heal_light.light_color = main_col.lerp(hi_col, 0.35)
+			heal_light.light_energy = fade * 1.65 * heal_fx_intensity
+	else:
+		if heal_ground_ring != null:
+			heal_ground_ring.visible = false
+		if heal_scan_ring != null:
+			heal_scan_ring.visible = false
+		if heal_aura_shell != null:
+			heal_aura_shell.visible = false
+		if heal_light != null:
+			heal_light.visible = false
+			heal_light.light_energy = 0.0
+
+	for m in _heal_motes:
+		if not bool(m.active):
+			continue
+		var age := float(m.age) + dt
+		var life := maxf(0.05, float(m.life))
+		var mi: MeshInstance3D = m.node
+		var mmat: StandardMaterial3D = m.mat
+		if age >= life or not is_instance_valid(mi):
+			m["active"] = false
+			if is_instance_valid(mi):
+				mi.visible = false
+			continue
+		any_mote = true
+		m["age"] = age
+		var t := age / life
+		var ang := float(m.angle) + float(m.orbit_speed) * age
+		var rad := float(m.radius) * lerpf(0.92, 1.18, t)
+		var yy := float(m.y_start) + float(m.rise_speed) * age
+		mi.position = Vector3(cos(ang) * rad, yy, sin(ang) * rad)
+		var sc := float(m.base_scale) * (lerpf(0.55, 1.12, minf(1.0, t * 3.5)) * lerpf(1.0, 0.45, maxf(0.0, (t - 0.55) / 0.45)))
+		mi.scale = Vector3.ONE * sc
+		var alpha := clampf(sin(t * PI) * 1.25, 0.0, 1.0)
+		var tint: Color = m.tint
+		mmat.albedo_color = Color(tint.r, tint.g, tint.b, alpha)
+		mi.visible = true
+
+	heal_fx_root.visible = (heal_fx_timer > 0.0) or any_mote
 
 ## 按 [H] 喝一口随身热汤壶：原地瞬回 50% 最大生命
 func use_thermos() -> bool:
@@ -490,7 +930,6 @@ func use_thermos() -> bool:
 	thermos_charges -= 1
 	thermos_cooldown = 1.6
 	thermos_used_count += 1
-	Ra2Sfx.play("IronCurtainDeflect", Vector2.INF)
 	heal(max_hp * 0.50, "thermos")
 	return true
 
@@ -500,12 +939,12 @@ func register_kill() -> void:
 	if vet_rank == 0 and vet_kills >= 5:
 		vet_rank = 1
 		heal(max_hp * 0.10, "promote")
-		Ra2Sfx.play("IronCurtainDeflect", Vector2.INF)
+		Ra2Sfx.play("Bonus", Vector2.INF)
 		veterancy_promoted.emit(1, "★ 一星老兵（伤害+15% · 微量自回+0.5 HP/s）")
 	elif vet_rank == 1 and vet_kills >= 14:
 		vet_rank = 2
 		heal(max_hp * 0.15, "promote")
-		Ra2Sfx.play("IronCurtainDeflect", Vector2.INF)
+		Ra2Sfx.play("Bonus", Vector2.INF)
 		veterancy_promoted.emit(2, "★★★ 三星精英（伤害+30% · 射速+15% · 红星爆燃弹 · 自回+1.0 HP/s）")
 
 func vet_rank_label() -> String:
@@ -624,7 +1063,9 @@ func try_fire(forced_aim_point: Vector3 = Vector3.INF) -> bool:
 	if not forced_aim_point.is_finite():
 		aim_pt += Vector3(randf_range(-spread, spread), randf_range(-spread, spread), randf_range(-spread, spread)) * dist * 0.6
 
-	muzzle_light.light_energy = 1.05
+	var is_od := overdrive_timer > 0.0
+	muzzle_light.light_color = Color(1.0, 0.16, 0.12) if is_od else Color(1.0, 0.72, 0.26)
+	muzzle_light.light_energy = 1.40 if is_od else 1.05
 	muzzle_light.visible = true
 	fire_anim_timer = 0.24
 	camera_shake = minf(0.14, camera_shake + (0.018 if is_prone else 0.036))
@@ -642,7 +1083,9 @@ func _forward_flat() -> Vector3:
 func _right_flat() -> Vector3:
 	return Vector3(cos(yaw), 0.0, -sin(yaw)).normalized()
 
-func _physics_process(dt: float) -> void:
+func _physics_process(raw_dt: float) -> void:
+	var t_scale := clampf(sim_time_scale, 0.05, 1.0)
+	var dt := raw_dt * t_scale
 	if fire_cooldown > 0.0:
 		fire_cooldown = maxf(0.0, fire_cooldown - dt)
 	if roll_cooldown > 0.0:
@@ -661,20 +1104,29 @@ func _physics_process(dt: float) -> void:
 		melee_cooldown = maxf(0.0, melee_cooldown - dt)
 	if melee_anim_timer > 0.0:
 		melee_anim_timer = maxf(0.0, melee_anim_timer - dt)
+	if parry_timer > 0.0:
+		parry_timer = maxf(0.0, parry_timer - dt)
+	if parry_flash_timer > 0.0:
+		parry_flash_timer = maxf(0.0, parry_flash_timer - dt)
 	if fire_anim_timer > 0.0:
 		fire_anim_timer = maxf(0.0, fire_anim_timer - dt)
 	if shield_cooldown > 0.0:
 		shield_cooldown = maxf(0.0, shield_cooldown - dt)
 	if thermos_cooldown > 0.0:
 		thermos_cooldown = maxf(0.0, thermos_cooldown - dt)
+	if _heal_sfx_cd > 0.0:
+		_heal_sfx_cd = maxf(0.0, _heal_sfx_cd - dt)
 	if alive:
 		time_since_damaged += dt
 		# 老兵微量自回 + 按难度分级的脱战自回（一档标准脱战 4.5s 自动回血不喝药也能推进，二档精锐/三档绝境关闭脱战回血）
 		var passive_regen := 1.0 if vet_rank >= 2 else (0.5 if vet_rank == 1 else 0.0)
-		if out_of_combat_regen_rate > 0.0 and time_since_damaged >= 4.5:
+		var ooc_active := out_of_combat_regen_rate > 0.0 and time_since_damaged >= 4.5
+		if ooc_active:
 			passive_regen += out_of_combat_regen_rate
 		if passive_regen > 0.0 and hp < max_hp:
 			heal(passive_regen * dt, "regen")
+			if ooc_active:
+				pulse_regen_heal_fx(dt, false)
 	if muzzle_light != null and muzzle_light.visible:
 		muzzle_light.light_energy = maxf(0.0, muzzle_light.light_energy - dt * 18.0)
 		if muzzle_light.light_energy <= 0.005:
@@ -784,7 +1236,14 @@ func _physics_process(dt: float) -> void:
 		# 贴地微压确保 Godot 4 CharacterBody3D 在起伏地形与斜坡上稳定维持 is_on_floor()
 		velocity.y = -0.25
 
-	move_and_slide()
+	if t_scale < 0.999:
+		velocity *= t_scale
+		move_and_slide()
+		velocity /= t_scale
+		if is_on_floor() and velocity.y < 0.0:
+			velocity.y = -0.25
+	else:
+		move_and_slide()
 	is_airborne = not is_on_floor()
 	_update_visual_and_camera(dt)
 
@@ -804,7 +1263,17 @@ func _update_visual_and_camera(dt: float) -> void:
 		spring_arm.spring_length = lerpf(spring_arm.spring_length, target_arm, minf(1.0, dt * 10.0))
 		var target_shoulder := Vector3(0.62 if is_ads else 0.78, 0.14 if is_prone else 0.24, 0.0) + shake_off
 		spring_arm.position = spring_arm.position.lerp(target_shoulder, minf(1.0, dt * 12.0))
-		var target_fov := 48.0 if is_ads else (60.0 if is_prone else (78.0 if (is_sprinting or slide_timer > 0.0 or overdrive_timer > 0.0) else 68.0))
+		var is_od_fov := overdrive_timer > 0.0
+		var target_fov := 48.0 if is_ads else (60.0 if is_prone else (78.0 if (is_sprinting or slide_timer > 0.0) else 68.0))
+		if is_od_fov:
+			if is_ads:
+				target_fov = 50.5
+			elif is_prone:
+				target_fov = 63.5
+			elif is_sprinting or slide_timer > 0.0:
+				target_fov = 83.5
+			else:
+				target_fov = 79.0
 		camera.fov = lerpf(camera.fov, target_fov, minf(1.0, dt * 10.0))
 
 	if visual_root != null:
@@ -843,3 +1312,46 @@ func _update_visual_and_camera(dt: float) -> void:
 			var pulse := 1.0 + sin(Time.get_ticks_msec() * 0.008) * 0.035
 			shield_dome.scale = Vector3(pulse, 0.72 if is_prone else 1.0, pulse)
 			shield_dome.position.y = 0.48 if is_prone else 0.85
+
+	# 脚底英雄光环：过载态切为赤红疾速脉动，常态恢复暖金光环
+	if hero_ring != null and hero_ring.material_override is StandardMaterial3D:
+		var hr_mat := hero_ring.material_override as StandardMaterial3D
+		if overdrive_timer > 0.0 and alive:
+			var od_rp := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.016)
+			hr_mat.albedo_color = Color(1.0, lerpf(0.16, 0.36, od_rp), lerpf(0.12, 0.22, od_rp), 0.92)
+			var rs := 1.06 + od_rp * 0.10
+			hero_ring.scale = Vector3(rs, 1.0, rs)
+		else:
+			hr_mat.albedo_color = Color(1.0, 0.74, 0.26, 0.85)
+			hero_ring.scale = Vector3.ONE
+
+	# 主角身上 3D 治疗特效（扩散翡翠环 + 升腾扫描环 + 螺旋绿十字微粒 + 补光）
+	_update_heal_body_fx(dt)
+	# 凹窝锅盖弹反金盾弧光驱动
+	_update_parry_fx()
+
+func _update_parry_fx() -> void:
+	if parry_fx_root == null:
+		return
+	var active := alive and (parry_timer > 0.0 or parry_flash_timer > 0.0)
+	parry_fx_root.visible = active
+	if not active:
+		return
+	var prog := clampf(1.0 - (parry_timer / maxf(0.05, parry_duration)), 0.0, 1.0) if parry_timer > 0.0 else 1.0
+	var flash_ratio := clampf(parry_flash_timer / 0.24, 0.0, 1.0)
+	var fade := clampf(parry_timer / 0.12, 0.0, 1.0) if parry_timer > 0.0 else flash_ratio
+	var y_h := 0.56 if (is_prone or slide_timer > 0.0) else 1.10
+	# 挥舞锅盖由右向左横扫一小段弧线，视觉上像抬起锅盖迎击弹道/激光
+	var sweep_x := lerpf(0.32, -0.26, prog)
+	parry_fx_root.position = Vector3(sweep_x, y_h, -0.95)
+	parry_fx_root.rotation.y = lerpf(-0.35, 0.35, prog)
+	var sc := lerpf(0.88, 1.18, prog) + flash_ratio * 0.42
+	parry_fx_root.scale = Vector3.ONE * sc
+	if _parry_disc_mat != null:
+		var c_disc := Color(1.0, 0.80, 0.28).lerp(Color(1.0, 0.98, 0.82), flash_ratio * 0.75)
+		_parry_disc_mat.albedo_color = Color(c_disc.r, c_disc.g, c_disc.b, clampf((0.36 + flash_ratio * 0.48) * fade, 0.0, 0.92))
+	if _parry_ring_mat != null:
+		var c_ring := Color(1.0, 0.90, 0.42).lerp(Color(1.0, 1.0, 0.95), flash_ratio * 0.85)
+		_parry_ring_mat.albedo_color = Color(c_ring.r, c_ring.g, c_ring.b, clampf((0.78 + flash_ratio * 0.22) * fade, 0.0, 1.0))
+	if parry_light != null:
+		parry_light.light_energy = (1.6 + flash_ratio * 3.8) * fade

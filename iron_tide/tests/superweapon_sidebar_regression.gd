@@ -215,7 +215,7 @@ func check_soviet_targeting(iron,silo) -> void:
 	var rules=preload("res://scripts/units/soviet_specials.gd")
 	battle.power_low=false
 	get_window().focus_entered.emit()
-	for row in [[iron,"iron",77.0],[silo,"nuke",550.0]]:
+	for row in [[iron,"iron",165.0],[silo,"nuke",550.0]]:
 		var source=row[0]
 		source._sw_charge=source.sw_recharge()
 		battle.arm_superweapon(source)

@@ -180,15 +180,25 @@ static func _congestion_friend(unit: Unit, other) -> bool:
 
 static func _friendly_pair_policy(unit: Unit, other: Unit) -> bool:
 	if unit.is_air and other.is_air: return true
-	if (passing(unit) or passing(other)) and _congestion_domain(unit, other): return true
+	var us: Dictionary = unit.special
+	var os: Dictionary = other.special
+	var u_pass: bool = not us.is_empty() and us.has(CONGESTION) and bool(us[CONGESTION].get("passing", false))
+	var o_pass: bool = not os.is_empty() and os.has(CONGESTION) and bool(os[CONGESTION].get("passing", false))
+	if (u_pass or o_pass) and _congestion_domain(unit, other): return true
 	var both_ground := not unit.is_air and not other.is_air and not unit.is_naval and not other.is_naval
+	var u_ally := unit._is_ally
+	var o_ally := other._is_ally
 	if both_ground:
-		if (unit.side == "ally" and not unit.special.is_empty() and BaseEscape.active(unit)) \
-			or (other.side == "ally" and not other.special.is_empty() and BaseEscape.active(other)):
+		if (u_ally and not us.is_empty() and BaseEscape.active(unit)) \
+			or (o_ally and not os.is_empty() and BaseEscape.active(other)):
 			return true
-	if (unit.side == "ally" and BattleRequest.is_ai_house(other.side)) \
-		or (other.side == "ally" and BattleRequest.is_ai_house(unit.side)):
-		return true
+	if u_ally != o_ally:
+		if BattleRequest._team_by_slot_count != BattleRequest.house_teams.size(): BattleRequest.sync_team_slots()
+		var ai_u := other if u_ally else unit
+		var sl := ai_u._side_slot
+		var tbs := BattleRequest._team_by_slot
+		if sl == BattleRequest.SLOT_ENEMY or (sl < tbs.size() and tbs[sl] >= 0):
+			return true
 	return both_ground and (unit.is_infantry or other.is_infantry)
 
 func bridge_direction(unit: Unit, direction: Vector2) -> Vector2:
@@ -199,7 +209,7 @@ func bridge_direction(unit: Unit, direction: Vector2) -> Vector2:
 	# Hand back to exact route/arrival steering near a corner or destination.
 	if unit.global_position.distance_squared_to(waypoint)<80.0*80.0: return direction
 	var world = unit._navigation_world()
-	if world == null or world.path_service == null: return direction
+	if world == null or world.path_service == null or not world.path_service.has_any_decks(): return direction
 	var deck: Rect2 = world.path_service.bridge_at(unit.global_position,unit.radius+40.0)
 	if not deck.has_area(): return direction
 	var axis := Vector2.RIGHT if deck.size.x>deck.size.y else Vector2.DOWN
@@ -345,6 +355,10 @@ func apply(unit:Unit, _delta: float) -> void:
 	var wait_factor := 1.0
 	var contacts := _exact_avoidance_contacts(unit, position, forward, look, check_lane, owner, air, naval)
 	if _COUNTERS.owner != 0: _COUNTERS.iterations(26,contacts.size())
+	if BattleRequest._team_by_slot_count != BattleRequest.house_teams.size(): BattleRequest.sync_team_slots()
+	var tbs_a := BattleRequest._team_by_slot
+	var tbs_a_len := tbs_a.size()
+	var u_slot_a := unit._side_slot
 	for entry in contacts:
 		var other: Unit = entry[0]
 		var offset: Vector2 = entry[1]
@@ -353,8 +367,10 @@ func apply(unit:Unit, _delta: float) -> void:
 		var along: float = entry[4]
 		var lateral: float = entry[5]
 		var in_lane: bool = entry[6]
-		if (owner == other.side or BattleRequest.house_teams.get(other.side) is int) and _friendly_pair_policy(unit,other): continue
-		if owner != other.side and not BattleRequest.house_teams.get(other.side) is int and friendly_unit_pair(unit,other): continue
+		var o_slot_a := other._side_slot
+		var o_has_team := o_slot_a < tbs_a_len and tbs_a[o_slot_a] >= 0
+		if (u_slot_a == o_slot_a or o_has_team) and _friendly_pair_policy(unit, other): continue
+		if u_slot_a != o_slot_a and not o_has_team and friendly_unit_pair(unit, other): continue
 		if distance_squared < clearance * clearance:
 			var distance := sqrt(distance_squared)
 			if distance > 0.01 and distance < clearance:
@@ -403,20 +419,24 @@ func _exact_avoidance_contacts(unit: Unit, point: Vector2, direction: Vector2, l
 	var qmask := _query_mask
 	var px := point.x; var py := point.y
 	var dir_x := direction.x; var dir_y := direction.y
-	var teams: Dictionary = BattleRequest.house_teams
-	var owner_team = teams.get(owner)
+	if BattleRequest._team_by_slot_count != BattleRequest.house_teams.size(): BattleRequest.sync_team_slots()
+	var tbs := BattleRequest._team_by_slot
+	var tbs_len := tbs.size()
+	var owner_slot := unit._side_slot
+	var owner_team := tbs[owner_slot] if owner_slot < tbs_len else -1
+	var qranks := _query_ranks
 	for bucket: Array in buckets:
 		for candidate in bucket:
 			var rank := -1
 			if rank_candidates:
-				rank = _query_ranks.get(candidate, -1)
+				rank = qranks.get(candidate, -1)
 				if rank < 0: continue
 			if not is_instance_valid(candidate) or not candidate is Unit: continue
 			var other: Unit = candidate
 			if (other.collision_layer & qmask) == 0: continue
 			if other.hp <= 0.0 or other.embarked_in != null or other.is_air != air or other.is_naval != naval: continue
-			var o_side: String = other.side
-			if o_side != owner and (owner_team == null or teams.get(o_side) != owner_team): continue
+			var o_slot := other._side_slot
+			if o_slot != owner_slot and (owner_team < 0 or o_slot >= tbs_len or tbs[o_slot] != owner_team): continue
 			var op := other.global_position
 			var off_x := op.x - px
 			var off_y := op.y - py
@@ -533,7 +553,7 @@ func _request_yield_after_pair_check(requester: Unit, other: Unit, forward: Vect
 		right = -right
 	var world = other._navigation_world()
 	var deck := Rect2()
-	if world != null and world.path_service != null:
+	if world != null and world.path_service != null and world.path_service.has_any_decks():
 		deck = world.path_service.bridge_at(other.global_position, other.radius)
 	var directions := [right, -right]
 	if deck.has_area():
@@ -590,24 +610,53 @@ static func mobile_ai_guard(unit: Unit) -> bool:
 func can_settle(unit: Unit, distance_limit := 40.0) -> bool:
 	# A finished friend may have yielded into the exact slot. Accept a free
 	# nearby landing within one grid cell instead of circling that occupied slot.
-	if unit.is_air or unit.is_naval or unit.is_harvester or unit.global_position.distance_to(unit.move_target) > distance_limit:
+	if unit.is_air or unit.is_naval or unit.is_harvester:
+		return false
+	var pos := unit.global_position
+	var mt := unit.move_target
+	if pos.distance_squared_to(mt) > distance_limit * distance_limit:
 		return false
 	shape.radius = maxf(100.0, distance_limit + unit.radius + 4.0)
 	query.shape = shape
-	query.transform = Transform2D(0.0, unit.global_position)
+	query.transform = Transform2D(0.0, pos)
 	query.collision_mask = 1
 	query.exclude = [unit.get_rid()]
 	var occupied := false
+	var world = unit._navigation_world()
+	var has_decks: bool = world != null and world.path_service != null and world.path_service.has_any_decks()
+	if BattleRequest._team_by_slot_count != BattleRequest.house_teams.size(): BattleRequest.sync_team_slots()
+	var tbs := BattleRequest._team_by_slot
+	var tbs_len := tbs.size()
+	var u_slot := unit._side_slot
+	var u_team := tbs[u_slot] if u_slot < tbs_len else -1
+	var u_rad := unit.radius
 	for hit in unit.get_world_2d().direct_space_state.intersect_shape(query, 256):
 		var other = hit.collider
-		if not is_instance_valid(other) or not other.has_method("order_move") or other.hp <= 0 or other.embarked_in != null:
+		if not is_instance_valid(other): continue
+		var o_is_u := other is Unit
+		if (not o_is_u and not other.has_method("order_move")) or other.hp <= 0 or other.embarked_in != null:
 			continue
-		if other is Unit and friendly_unit_pair(unit,other): continue
-		if other.is_naval and unit._navigation_world().path_service.near_deck(unit.global_position, unit.radius): continue
-		var clearance: float = unit.radius + other.radius
-		if unit.global_position.distance_to(other.global_position) < clearance - 0.1:
-			return false
-		if BattleRequest.friendly(other.side,unit.side) and not other.has_move_order and other._local_traffic.yield_target == Vector2.INF \
-				and unit.move_target.distance_to(other.global_position) < clearance + 4.0:
-			occupied = true
+		if o_is_u:
+			var ou: Unit = other
+			var o_slot := ou._side_slot
+			var same_team := o_slot == u_slot or (u_team >= 0 and o_slot < tbs_len and tbs[o_slot] == u_team)
+			if same_team and _friendly_pair_policy(unit, ou): continue
+			if ou.is_naval and has_decks and world.path_service.near_deck(pos, u_rad): continue
+			var clearance: float = u_rad + ou.radius
+			var op := ou.global_position
+			var c_min := clearance - 0.1
+			if pos.distance_squared_to(op) < c_min * c_min:
+				return false
+			if same_team and not ou.has_move_order and ou._local_traffic.yield_target == Vector2.INF:
+				var c_max := clearance + 4.0
+				if mt.distance_squared_to(op) < c_max * c_max:
+					occupied = true
+		else:
+			if other.is_naval and has_decks and world.path_service.near_deck(pos, u_rad): continue
+			var clearance: float = u_rad + other.radius
+			if pos.distance_to(other.global_position) < clearance - 0.1:
+				return false
+			if BattleRequest.friendly(other.side, unit.side) and not other.has_move_order and other._local_traffic.yield_target == Vector2.INF \
+					and mt.distance_to(other.global_position) < clearance + 4.0:
+				occupied = true
 	return occupied

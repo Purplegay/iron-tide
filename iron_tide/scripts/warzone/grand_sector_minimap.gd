@@ -14,7 +14,7 @@ var _world_canvas = null
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	custom_minimum_size = Vector2(320, 196)
+	custom_minimum_size = Vector2(136, 90)
 
 func setup(p_canvas, p_state: Dictionary, p_sector_id: String) -> void:
 	_world_canvas = p_canvas
@@ -24,13 +24,66 @@ func setup(p_canvas, p_state: Dictionary, p_sector_id: String) -> void:
 	sector_id = p_sector_id
 	queue_redraw()
 
+func _kind_label(kind: String) -> String:
+	match kind:
+		"mcv": return "MCV"
+		"base": return "基"
+		"barracks": return "兵"
+		"factory": return "厂"
+		"refinery": return "矿"
+		"harvester": return "车"
+		"defense": return "防"
+		"infantry": return "步"
+		_: return "坦"
+
+func _kind_full_name(kind: String) -> String:
+	match kind:
+		"mcv": return "机动基地车(MCV)"
+		"base": return "建造厂"
+		"barracks": return "兵营"
+		"factory": return "战车工厂"
+		"refinery": return "矿场"
+		"harvester": return "采矿车"
+		"defense": return "防御工事"
+		"infantry": return "步兵"
+		_: return "装甲部队"
+
+func _kind_color(kind: String, is_ally: bool) -> Color:
+	if not is_ally:
+		return Color("#ef4444")
+	match kind:
+		"mcv": return Color("#fde047")
+		"base": return Color("#fbbf24")
+		"refinery": return Color("#a3e635")
+		"harvester": return Color("#4ade80")
+		_: return Color("#38bdf8")
+
 func _gui_input(event: InputEvent) -> void:
-	if state.is_empty() or not (event is InputEventMouseButton):
+	if state.is_empty():
+		return
+	var sec: Dictionary = state.get("sectors", {}).get(sector_id, {})
+	if event is InputEventMouseMotion:
+		if not bool(sec.get("explored", false)):
+			tooltip_text = "未探索黑幕战区"
+			return
+		var mm := event as InputEventMouseMotion
+		var inner_h := Rect2(Vector2(4, 4), Vector2(maxf(20.0, size.x - 8.0), maxf(20.0, size.y - 8.0)))
+		if inner_h.has_point(mm.position):
+			var gx_h := clampi(int(floor(((mm.position.x - inner_h.position.x) / inner_h.size.x) * float(WorldState.GRID_COLS))), 0, WorldState.GRID_COLS - 1)
+			var gy_h := clampi(int(floor(((mm.position.y - inner_h.position.y) / inner_h.size.y) * float(WorldState.GRID_ROWS))), 0, WorldState.GRID_ROWS - 1)
+			var parts: Array[String] = []
+			for ic: Dictionary in sec.get("macro_icons", []):
+				if int(ic.get("gx", -1)) == gx_h and int(ic.get("gy", -1)) == gy_h:
+					var side_p := "我方" if str(ic.get("side", "ally")) == "ally" else "敌方"
+					parts.append("%s%s×%d" % [side_p, _kind_full_name(str(ic.get("kind", "tank"))), int(ic.get("count", 1))])
+			var header := "%s 战区格 (%d,%d)" % [WorldGrid.sector_name(sector_id), gx_h + 1, gy_h + 1]
+			tooltip_text = header + ("\n" + " · ".join(parts) if not parts.is_empty() else "\n该格暂无建筑/单位") + "\n点击我方格可快速选兵分流"
+		return
+	if not (event is InputEventMouseButton):
 		return
 	var mb := event as InputEventMouseButton
 	if not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
 		return
-	var sec: Dictionary = state.get("sectors", {}).get(sector_id, {})
 	if not bool(sec.get("explored", false)):
 		return
 	var inner := Rect2(Vector2(6, 6), Vector2(maxf(40.0, size.x - 12.0), maxf(40.0, size.y - 12.0)))
@@ -122,7 +175,7 @@ func _draw() -> void:
 		var kind := str(ic.get("kind", "tank"))
 		var cnt := int(ic.get("count", 1))
 		var is_mass := bool(ic.get("massing", false))
-		var col := Color("#fde047") if kind == "mcv" else (Color("#38bdf8") if is_ally else Color("#ef4444"))
+		var col := _kind_color(kind, is_ally)
 
 		var irect := Rect2(center - Vector2(16.0, 12.5), Vector2(32.0, 25.0))
 		if is_mass:
@@ -138,10 +191,12 @@ func _draw() -> void:
 			draw_rect(irect, Color("#0a233d") if is_ally else Color("#3f0a0e"))
 		draw_rect(irect, col, false, 1.8)
 
-		if cnt > 1 or kind in ["tank", "infantry"]:
-			var b := Rect2(Vector2(irect.end.x - 10.0, irect.position.y - 6.0), Vector2(18.0, 13.0))
-			draw_rect(b, Color("#040b15"))
-			draw_rect(b, col, false, 1.1)
-			draw_string(font, b.position + Vector2(3.0, 10.0), str(mini(99, cnt)), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#ffffff"))
+		var tag_s := _kind_label(kind)
+		var btxt := "%s%d" % [tag_s, mini(99, cnt)] if (cnt > 1 or kind in ["tank", "infantry", "harvester", "refinery"]) else tag_s
+		var bw := maxf(16.0, font.get_string_size(btxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 5.0)
+		var b := Rect2(Vector2(irect.end.x - bw + 2.0, irect.position.y - 5.0), Vector2(bw, 11.5))
+		draw_rect(b, Color("#040b15"))
+		draw_rect(b, col, false, 1.0)
+		draw_string(font, b.position + Vector2(2.5, 9.0), btxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col if is_ally else Color("#fecaca"))
 
 	draw_rect(rect, Color("#38bdf8"), false, 1.8)

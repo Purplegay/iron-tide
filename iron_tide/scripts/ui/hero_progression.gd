@@ -42,6 +42,7 @@ var expansion_contract:=preload("res://scripts/ui/expansion_contract_panel.gd").
 var selected := ""
 var picker := OptionButton.new()
 var portrait_switch := UiKit.make_button("", 12)
+var pixel_skin_switch := UiKit.make_button("", 12)
 var hero_grid := GridContainer.new()
 var hero_buttons:Dictionary={}
 var preview := Showcase.new()
@@ -102,8 +103,8 @@ var _training_row := BoxContainer.new()
 
 var _escort_rank_badge: Label
 var _survival_rank_badge: Label
-var _escort_pills := HBoxContainer.new()
-var _survival_pills := HBoxContainer.new()
+var _escort_pills: HBoxContainer
+var _survival_pills: HBoxContainer
 var _contract_empty_hint: PanelContainer
 var _is_narrow_layout := false
 var _layout_initialized := false
@@ -229,6 +230,7 @@ func _ready() -> void:
 	health.purchase = _purchase.bind("health")
 	outfit.pressed.connect(_purchase.bind("skin"))
 	portrait_switch.pressed.connect(_switch_portrait)
+	pixel_skin_switch.pressed.connect(_switch_pixel_skin)
 	escort.pressed.connect(_purchase.bind("escort"))
 	survival.pressed.connect(_purchase.bind("survival"))
 
@@ -418,6 +420,12 @@ func _build_page_overview() -> void:
 	portrait_switch.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	portrait_switch.custom_minimum_size = Vector2(0, 30)
 	skin_col.add_child(portrait_switch)
+	pixel_skin_switch.name = "SwitchHeroPixelSkin"
+	pixel_skin_switch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pixel_skin_switch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pixel_skin_switch.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	pixel_skin_switch.custom_minimum_size = Vector2(0, 30)
+	skin_col.add_child(pixel_skin_switch)
 	trial.add_theme_font_size_override("font_size", 13)
 	skin_col.add_child(trial)
 	outfit.add_theme_font_size_override("font_size", 13)
@@ -816,6 +824,12 @@ func _cancel_training_hold() -> void:
 func _try_skin(enabled: bool) -> void:
 	preview.actor.special.academy_hero = selected
 	preview.actor.special.hero_skin = enabled
+	if selected in ["MTNK","HTNK"]:
+		preview.actor.special.hero_skin_pixel = Portraits.showing_driver(selected)
+	elif selected in Academy.CLASSIC_PIXEL_SKIN_IDS:
+		preview.actor.special.hero_skin_pixel = Academy.using_classic_pixel_skin(MetaProgress, selected)
+	else:
+		preview.actor.special.erase("hero_skin_pixel")
 	if selected=="TTNK":preload("res://scripts/units/leizhu_art.gd").install_preview(preview.actor)
 	if selected=="ORCA":preload("res://scripts/units/peregrine_visual.gd").install_preview(preview.actor)
 	if selected=="TNKD":preload("res://scripts/units/tungsten_art.gd").install_preview(preview.actor)
@@ -878,8 +892,28 @@ func _switch_portrait() -> void:
 		if hero_buttons.has(selected):
 			hero_buttons[selected].icon = Portraits.texture(selected)
 		portrait_switch.text = Portraits.switch_action(selected)
+		if selected in ["MTNK","HTNK"] and preview.actor != null:
+			if Portraits.showing_driver(selected) and not trial.button_pressed:
+				trial.set_pressed_no_signal(true)
+			_try_skin(trial.button_pressed)
+			refresh()
 	else:
 		portrait_switch.text = "保存失败，点击重试"
+
+func _switch_pixel_skin() -> void:
+	var next := not Academy.using_classic_pixel_skin(MetaProgress, selected)
+	if Academy.set_classic_pixel_skin(MetaProgress, selected, next):
+		if next:
+			if not trial.button_pressed:
+				trial.set_pressed_no_signal(true)
+			var unlocked := Academy.hero_build_count(MetaProgress, selected) >= Academy.hero_requirement(selected)
+			if unlocked and not bool(MetaProgress.academy.get("hero_skin", {}).get(selected, false)):
+				Academy.purchase(MetaProgress, "skin", selected)
+		if preview.actor != null:
+			_try_skin(trial.button_pressed)
+		refresh()
+	else:
+		pixel_skin_switch.text = "保存失败，点击重试"
 
 func _refresh_hero_buttons() -> void:
 	var unlocked_total := 0
@@ -980,6 +1014,11 @@ func refresh() -> void:
 	if portrait_switch.visible:
 		portrait_switch.disabled = not Portraits.driver_unlocked(selected)
 		portrait_switch.text = Portraits.DRIVER_UNLOCK_HINT if portrait_switch.disabled else Portraits.switch_action(selected)
+	var classic_inf_hero := selected in Academy.CLASSIC_PIXEL_SKIN_IDS
+	pixel_skin_switch.visible = classic_inf_hero
+	if pixel_skin_switch.visible:
+		pixel_skin_switch.disabled = not Academy.classic_pixel_skin_unlocked(MetaProgress, selected)
+		pixel_skin_switch.text = Academy.CLASSIC_PIXEL_UNLOCK_HINT if pixel_skin_switch.disabled else Academy.classic_pixel_switch_action(MetaProgress, selected)
 	Upgrade.mark(escort,Upgrade.hero_talent(selected,"escort"))
 	Upgrade.mark(survival,Upgrade.hero_talent(selected,"survival"))
 	expansion_contract.refresh(selected)
@@ -997,14 +1036,23 @@ func refresh() -> void:
 	outfit.visible=true
 	skin_description.visible=true
 	var skin_name:String={"TANY":"霓虹断线","BORIS":"汽水假日","FV":"雨幕放映师","HARV":"第九地磅","E1":"极夜哨兵","E2":"炉前赤卫","MTNK":"北辰 · 星铠","HTNK":"铁脊 · 熔炉"}.get(selected,"")
+	var pixel_variant := (tank_hero and Portraits.showing_driver(selected)) or (classic_inf_hero and Academy.using_classic_pixel_skin(MetaProgress, selected))
+	var display_skin_name := (skin_name + " · 经典像素风") if pixel_variant else skin_name
 	talent_demo.show_hero(selected)
 	var changed_hero:=preview.unit_id != selected
 	if changed_hero:
 		preview.show_unit(selected)
 		trial.set_pressed_no_signal(equipped)
 		_try_skin(equipped)
-	trial.text = "试穿英雄装甲 · " + skin_name
-	skin_description.text = "%s · %s" % [skin_name,MetaProgress.Cosmetics.HERO_SKIN_TEXT.get(selected,"")]
+	elif (tank_hero or classic_inf_hero) and preview.actor != null and bool(preview.actor.special.get("hero_skin_pixel", false)) != pixel_variant:
+		preview.actor.special.hero_skin_pixel = pixel_variant
+		preview.refresh_outfit()
+	trial.text = "试穿英雄装甲 · " + display_skin_name
+	skin_description.text = "%s · %s" % [display_skin_name,MetaProgress.Cosmetics.HERO_SKIN_TEXT.get(selected,"")]
+	if tank_hero:
+		skin_description.text += "\n当前外观版本：经典像素风（驾驶员 NPC 头像专属；切回载具头像可换回高清硬表面 PBR 版）" if pixel_variant else "\n当前外观版本：高清硬表面 PBR（解锁并换用驾驶员 NPC 头像后切换为经典像素风版）"
+	elif classic_inf_hero:
+		skin_description.text += "\n当前外观：经典像素风（远征同行剧情获赠，可随时切回高清 3D）" if pixel_variant else "\n当前外观：高清 3D（随其完成任意一章远征同行委托后获赠经典像素风）"
 	progress_label.show_requirement(selected,builds)
 	var level:=Academy.affinity_level(xp)
 	_affinity_gauge.ratio = 1.0 if level >= Academy.AFFINITY_CAP else float(xp % 100) / 100.0
@@ -1034,7 +1082,7 @@ func refresh() -> void:
 			chronicle_self_label.text = "列传自身永久加成：在「英雄列传」养成后仅对%s本人永久生效，且单位加成在列传与常规战场完全一致。" % Academy.HEROES.get(selected, selected)
 	else:
 		chronicle_self_label.visible = false
-	outfit.text = ("当前英雄皮肤：%s　·　换回英雄原版" % skin_name) if equipped else ("当前英雄皮肤：原版　·　装备%s" % skin_name)
+	outfit.text = ("当前英雄皮肤：%s　·　换回英雄原版" % display_skin_name) if equipped else ("当前英雄皮肤：原版　·　装备%s" % display_skin_name)
 	outfit.disabled = not unlocked
 	if selected in Academy.Stars.IDS:
 		trial.hide();outfit.hide();skin_description.hide()

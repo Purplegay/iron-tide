@@ -82,11 +82,11 @@ func _ready() -> void:
 			for id in hud._prod_buttons:
 				var btn: Button = hud._prod_buttons[id]
 				var br := btn.get_global_rect()
-				var cap: Label = hud._prod_status_labels[id]
+				var ic: Control = btn.get_child(0).get_child(0)
 				check(br.position.x >= bar_rect.end.x - 0.5 and br.end.x <= prod_rect.end.x + 0.5,
 					tag + "cameo card clears power_bar and stays inside prod_panel: " + id, [bar_rect.end.x, br, prod_rect.end.x])
-				check(cap.size.x >= 70.0 and cap.size.y >= 20.0 and br.encloses(cap.get_global_rect()),
-					tag + "cameo caption readable: " + id, [cap.size, br])
+				check(ic.size.x >= 50.0 and ic.size.y >= 40.0 and br.encloses(ic.get_global_rect()),
+					tag + "cameo icon readable: " + id, [ic.size, br])
 
 			screen.battle.select_unit(infantry, false)
 			screen.battle._emit_selection()

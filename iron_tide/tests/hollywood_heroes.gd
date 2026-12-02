@@ -175,14 +175,14 @@ func run() -> void:
 	for id in Stars.IDS:
 		check(w.hud._unit_catalog().has(id) and studio.enqueue(id),"侧栏与实际生产队列 "+id)
 		w.hud._update_production_live()
-		var caption: String = w.hud._prod_status_labels[id].text
+		var caption: String = w.hud.production_card_status(id)
 		check(caption.contains("$1000") and caption.contains("剩") and caption.contains("秒"),"训练卡费用和剩余时间 "+caption)
 		var balance: float = w.funds
 		var layer: Dictionary = studio._ra2_anim[0]
 		var frame_before: int = studio._anim_frame_for(layer,studio._anim_layer(layer))
 		studio._process(0.2)
 		w.hud._update_production_live()
-		check(w.funds < balance and w.hud._prod_status_labels[id].text != caption,"实际扣款与卡片倒计时 "+id)
+		check(w.funds < balance and w.hud.production_card_status(id) != caption,"实际扣款与卡片倒计时 "+id)
 		check(studio._anim_frame_for(layer,studio._anim_layer(layer)) != frame_before,"工作胶片轮推进 "+id)
 		studio._tick_unit_queue(1000.,id)
 		var found:Array=w.units.filter(func(u):return w.actor_alive(u) and u.unit_id==id and u.special.has("studio"))

@@ -156,17 +156,22 @@ func strategic() -> void:
 		walker.set_selected(true)
 		await photo(walker.position,"reaper-before")
 		walker_before = hull_image(walker)
-	check(iron.fire_superweapon(tank.position) and tank.modulate.r<0.6,prefix+"shield immediately tints vehicle")
+	var outer_tank=spawn("HTNK","ally",tank.position+Vector2(150,0))
+	check(iron.fire_superweapon(tank.position) and tank.modulate.r<0.6 and outer_tank.special.has("iron_left"),prefix+"shield immediately tints vehicle across expanded 165px radius")
 	await photo(tank.position,"iron-curtain")
 	check(battle.effects_root.get_children().any(func(f): return f is Ra2Fx and f.anim.image=="IRONBLST"),prefix+"native cast animation")
-	for protected_actor in [tank,iron,walker]:
+	for protected_actor in [tank,iron,walker,outer_tank]:
 		if protected_actor==null: continue
 		var before:float=protected_actor.hp
 		protected_actor.receive_hit(60)
 		var effect=protected_actor.get_meta("iron_deflection",null)
-		check(effect is Ra2Fx and effect.anim.image=="IRONFX" and effect.anim.sound=="IronCurtainDeflect" and effect.position.is_equal_approx(protected_actor.art_center()),prefix+"native impact flash at struck "+protected_actor.display_name)
+		check(effect is Ra2Fx and effect.anim.image=="IRONFX" and effect.anim.sound=="IronCurtainDeflect" and effect.bright and effect.follow_actor==protected_actor and effect.position.is_equal_approx(protected_actor.art_center()),prefix+"native impact flash at struck "+protected_actor.display_name)
 		protected_actor.receive_hit(60)
 		check(protected_actor.hp==before and protected_actor.get_meta("iron_deflection")==effect,prefix+"absorbed burst shares one deflection")
+	var tank_fx=tank.get_meta("iron_deflection",null)
+	tank.position += Vector2(40, 0)
+	tank_fx._process(0.05)
+	check(tank_fx.position.is_equal_approx(tank.art_center()),prefix+"deflection effect follows moving protected vehicle")
 	if walker_before!=null:
 		# Compare the protected model by itself after the one-shot cast and deflect FX.
 		for effect in battle.effects_root.get_children():

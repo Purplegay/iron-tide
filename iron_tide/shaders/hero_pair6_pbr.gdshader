@@ -17,19 +17,19 @@ void fragment() {
 		// Pearl-white, graphite, champagne-gold/copper (g-b high), and cyan/amber lamps stay untouched!
 		float paint = smoothstep(0.14, 0.28, hue.r - hue.g) * (1.0 - smoothstep(0.04, 0.15, hue.g - hue.b));
 		paint *= smoothstep(0.08, 0.22, peak);
-		float paint_spec = smoothstep(0.72, 0.96, peak) * 0.28;
-		vec3 painted = house_color.rgb * (0.14 + peak * 0.86) + vec3(paint_spec);
+		float paint_spec = smoothstep(0.78, 0.98, peak) * 0.10;
+		vec3 painted = house_color.rgb * (0.12 + peak * 0.88) + vec3(paint_spec);
 		color.rgb = mix(rgb, painted, paint);
 
-		// Live metallic specular sweep & rim glint on bright titanium / champagne-gold bevels
+		// Restrained steel bevel glint (no bloated white plastic sweep!)
 		vec2 tile_uv = fract(UV * 8.0);
 		float sweep_pos = fract(phase * 0.22) * 2.4 - 0.7;
 		float diag = tile_uv.x * 0.72 + tile_uv.y * 0.68;
-		float sweep = exp(-pow((diag - sweep_pos) * 9.5, 2.0));
-		float metal_mask = smoothstep(0.42, 0.82, peak) * (1.0 - smoothstep(0.0, 0.05, abs(rgb.b - rgb.r) - 0.35));
+		float sweep = exp(-pow((diag - sweep_pos) * 13.0, 2.0));
+		float metal_mask = smoothstep(0.56, 0.88, peak) * (1.0 - smoothstep(0.0, 0.05, abs(rgb.b - rgb.r) - 0.35));
 		float gold_mask = smoothstep(0.10, 0.26, hue.r - hue.b) * smoothstep(0.08, 0.22, hue.g - hue.b);
-		vec3 glint_col = mix(vec3(0.88, 0.96, 1.0), vec3(1.0, 0.92, 0.64), gold_mask);
-		color.rgb += glint_col * sweep * (0.14 * metal_mask + 0.26 * gold_mask) * color.a;
+		vec3 glint_col = mix(vec3(0.78, 0.84, 0.90), vec3(0.95, 0.84, 0.56), gold_mask);
+		color.rgb += glint_col * sweep * (0.06 * metal_mask + 0.12 * gold_mask) * color.a;
 
 		// Vivid ice-cyan plasma core boost + smooth multi-tap soft bloom on railgun, drum, radiator & side strips
 		vec3 emission = mechanical_emission(vec4(rgb, 1.0), false);
@@ -39,8 +39,8 @@ void fragment() {
 		color.rgb += vec3(0.10, 0.42, 0.56) * cyan_px * pulse * 0.48 * color.a;
 		color.rgb *= mix(1.0, min(1.38, pulse), lamp);
 
-		vec2 h1 = TEXTURE_PIXEL_SIZE * 2.5;
-		vec2 h2 = TEXTURE_PIXEL_SIZE * 5.0;
+		vec2 h1 = TEXTURE_PIXEL_SIZE * 3.6;
+		vec2 h2 = TEXTURE_PIXEL_SIZE * 7.2;
 		color = mechanical_halo(
 			texture(TEXTURE, UV + vec2(h1.x, 0.0)), texture(TEXTURE, UV - vec2(h1.x, 0.0)),
 			texture(TEXTURE, UV + vec2(0.0, h1.y)), texture(TEXTURE, UV - vec2(0.0, h1.y)),

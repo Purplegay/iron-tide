@@ -1,20 +1,37 @@
 extends RefCounted
 const Tactics = preload("res://scripts/world/skirmish_tactics.gd")
 const Operations = preload("res://scripts/world/skirmish_operations.gd")
+const _REACH_CACHE_META := &"ai_bridge_reach_cache"
 
 static func reachable(world, from: Vector2, hut) -> bool:
-	var start:Vector2=world.path_service.nearest_reachable(from,from,false,4)
-	if not world.path_service.line_walkable(from,start,world.path_service.passages.terrain):return false
+	var nav = world.path_service
+	var cache: Dictionary = world.get_meta(_REACH_CACHE_META, {})
+	if cache.get("epoch", -1) != nav.epoch or cache.get("nav", 0) != nav.get_instance_id():
+		cache = {"epoch": nav.epoch, "nav": nav.get_instance_id(), "res": {}}
+		world.set_meta(_REACH_CACHE_META, cache)
+	var key := "%d:%d:%d" % [hut.get_instance_id(), roundi(from.x * 4.0), roundi(from.y * 4.0)]
+	var res_map: Dictionary = cache["res"]
+	if res_map.has(key):
+		return bool(res_map[key])
+	var ans := _compute_reachable(nav, from, hut)
+	if res_map.size() >= 256:
+		res_map.clear()
+	res_map[key] = ans
+	return ans
+
+static func _compute_reachable(nav, from: Vector2, hut) -> bool:
+	var start:Vector2=nav.nearest_reachable(from,from,false,4)
+	if not nav.line_walkable(from,start,nav.passages.terrain):return false
 	var edges:Array[Vector2]=[]
 	# Test the bank around the hut, not its blocked foundation or the far bank.
 	for index in 8:
 		var direction := Vector2.from_angle(index * TAU / 8.0)
 		var edge: Vector2 = hut.position + direction * (hut.footprint_clearance(direction)+22.0)
 		edges.append(edge)
-		if world.path_service.same_zone(start,edge): return true
+		if nav.same_zone(start,edge): return true
 	# Infantry can traverse physical gaps which disappear on the foundation grid.
 	for edge in edges:
-		var route:PackedVector2Array=world.path_service.passages.route(world.path_service,from,edge,8.0,[])
+		var route:PackedVector2Array=nav.passages.route(nav,from,edge,8.0,[])
 		if route.size()>=2 and route[-1].distance_to(edge)<1.0:return true
 	return false
 
@@ -91,12 +108,13 @@ static func tick(ai, damaged_only := false) -> void:
 	# One paid replacement at a time; engineers busy with oil are not stolen.
 	if ai.ai_state.has(preload("res://scripts/world/ai_emergency_engineer.gd").KEY): return
 	var id := "SENGINEER" if ai.enemy_base == "soviet" else ("YENGINEER" if ai.enemy_base == "yuri" else "ENGINEER")
-	for line in world.buildings:
-		if world.actor_alive(line) and line.side == ai.house_id and line.production.has(id): return
+	var side_bldgs: Array = world._buildings_for_side(ai.house_id) if world is Battle else world.buildings
+	for line in side_bldgs:
+		if is_instance_valid(line) and not line._dead and line.hp > 0.0 and not line.is_queued_for_deletion() and line.side == ai.house_id and line.production.has(id): return
 	var reserve: float = preload("res://scripts/world/skirmish_economy.gd").reserve(ai) + float(ai.ai_state.get("reserve",0))
 	if ai.funds-Tactics.committed(world,ai.house_id)-reserve < world.production_price(GameData.get_unit(id),ai.house_id): return
-	for line in world.buildings:
-		if not world.actor_alive(line) or line.side != ai.house_id or not line.is_operational() or line.production_paused() or not line.production.is_empty() or id not in line.buildable: continue
+	for line in side_bldgs:
+		if not is_instance_valid(line) or line._dead or line.hp <= 0.0 or line.is_queued_for_deletion() or line.side != ai.house_id or not line.is_operational() or line.production_paused() or not line.production.is_empty() or id not in line.buildable: continue
 		var exit_point: Vector2 = ProductionExit.origin(line,GameData.get_unit(id))
 		for hut in sites:
 			if exit_point.is_finite() and reachable(world,exit_point,hut):

@@ -48,7 +48,7 @@ for (let i = 0; i < AI_W * AI_H; i++) {
   AI_HEIGHT[i] = (AI_TEX.rgba[k] * 0.299 + AI_TEX.rgba[k + 1] * 0.587 + AI_TEX.rgba[k + 2] * 0.114) / 255;
 }
 
-const TILE = 256; // 8x8 HD atlas (2 poses x 32 facings) = 2048x2048 for needle-sharp panel seams & speculars
+const TILE = 384; // 8x8 RA3-grade HD atlas (2 poses x 32 facings) = 3072x3072 (768px 2x SSAA internal) for razor-sharp seams & speculars
 const MODEL_SCALE = 1.48;
 const ORIGIN128 = [64, 75];
 const ORIGIN = [ORIGIN128[0] * (TILE / 128), ORIGIN128[1] * (TILE / 128)];
@@ -93,7 +93,7 @@ function triplanarAi(wp, n, scale = 34.0) {
 // --- Calibrated Materials for hero_pair6_pbr.gdshader ---
 // Pure crimson (`team`) remaps to all 12 house colors; pearl-white, graphite, champagne-gold,
 // and glowing ice-cyan stay 100% preserved!
-const MATS = {
+export const MATS = {
   white_armor: {
     base: [204, 214, 226], edge: [252, 254, 255],
     metalness: 0.44, roughness: 0.22, clearcoat: 0.72, aiTex: 0.82, bump: 0.34, texScale: 28.0, keepNeutral: true,
@@ -282,7 +282,7 @@ class SculptMesh extends PbrMesh {
 // =========================================================================
 // BUILD TUNGSTEN EDGE HIGH-DETAIL FUTURETECH HARD-SURFACE MESH
 // =========================================================================
-function buildTungstenMesh(braced) {
+export function buildTungstenMesh(braced) {
   const m = new SculptMesh();
 
   // -----------------------------------------------------------------------
@@ -1159,6 +1159,7 @@ function renderTungstenFrame(mesh, frame, size, origin128, modelScale, { ssaa = 
 // =========================================================================
 // MAIN CLI ENTRY
 // =========================================================================
+if (process.argv[1] && process.argv[1].endsWith('tungsten_model.mjs')) {
 const args = process.argv.slice(2);
 const isPreview = args.includes('--preview');
 
@@ -1229,7 +1230,7 @@ if (isPreview) {
   for (let pose = 0; pose < 2; pose++) {
     const mesh = pose === 0 ? meshMobile : meshBraced;
     for (let f = 0; f < 32; f++) {
-      const { rgba, bounds } = renderTungstenFrame(mesh, f, TILE, ORIGIN128, MODEL_SCALE, { ssaa: 2, smSize: 512 });
+      const { rgba, bounds } = renderTungstenFrame(mesh, f, TILE, ORIGIN128, MODEL_SCALE, { ssaa: 2, smSize: 640 });
       const col = f % 8;
       const row = pose * 4 + ((f / 8) | 0);
       for (let y = 0; y < TILE; y++) {
@@ -1277,4 +1278,5 @@ if (isPreview) {
 
   console.log(`[tungsten_model] Baked 2x32 facings (2x SSAA) in ${((Date.now() - t0) / 1000).toFixed(2)}s`);
   console.log(`  tungsten_rail_model32.png: ${(pngBytes.length / 1024).toFixed(1)} KB (${atlasW}x${atlasH}), preview_width=${previewWidth}`);
+}
 }

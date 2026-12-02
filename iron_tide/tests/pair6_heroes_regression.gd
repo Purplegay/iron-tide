@@ -442,14 +442,20 @@ func _test_battlefield_visual_showcase_and_capture() -> void:
 	TungstenHero.promote(MetaProgress, world, t_red_brc)
 	t_red_brc.hull_angle = 0.78
 	t_red_brc.special.tungsten.braced = true
-	t_red_brc.material.set_shader_parameter("house_color", Color("#ff5b4a"))
+	if t_red_brc.material != null:
+		t_red_brc.material.set_shader_parameter("house_color", Color("#ff5b4a"))
+	elif t_red_brc.hero_art != null and "model_3d" in t_red_brc.hero_art and is_instance_valid(t_red_brc.hero_art.model_3d):
+		t_red_brc.hero_art.model_3d.set_house_color(Color("#ff5b4a"))
 
 	var t_grn_brc = world.spawn_unit("TNKD", "ally", center + s_right * 165.0 - s_down * 55.0, null, false, false, false)
 	world.allied_state.erase("tungsten_deployed")
 	TungstenHero.promote(MetaProgress, world, t_grn_brc)
 	t_grn_brc.hull_angle = -2.35
 	t_grn_brc.special.tungsten.braced = true
-	t_grn_brc.material.set_shader_parameter("house_color", Color("#4ade80"))
+	if t_grn_brc.material != null:
+		t_grn_brc.material.set_shader_parameter("house_color", Color("#4ade80"))
+	elif t_grn_brc.hero_art != null and "model_3d" in t_grn_brc.hero_art and is_instance_valid(t_grn_brc.hero_art.model_3d):
+		t_grn_brc.hero_art.model_3d.set_house_color(Color("#4ade80"))
 
 	# Row 2: Stock TERROR + Sparkcore (Front-Right, Back-3/4 Triple Canisters, Blast Shield Active, Leap Pose) — all "ally" with Soviet red remap!
 	var red_mat := HouseColor.material_for(Color("#ff5b4a"))

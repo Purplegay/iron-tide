@@ -12,7 +12,7 @@ signal fired_at_structure(tower: Node3D, from_pos: Vector3, structure: Node3D, d
 signal destroyed(tower: Node3D, tower_id: String)
 signal construction_finished(tower: Node3D, tower_id: String)
 
-const BUILD_ANIM_DURATION: float = 1.25
+const BUILD_ANIM_DURATION: float = 2.65
 
 var tower_id: String = "SENTRY"
 var label_name: String = "哨戒炮"
@@ -32,6 +32,8 @@ var _barrel_pitch: float = 0.0
 var spawn_beam_timer: float = 0.65
 var smoke_timer: float = 0.0
 var ambient_fx_timer: float = 0.0
+var _build_fx_timer: float = 0.0
+var _build_fx_started: bool = false
 var _charge_level: float = 0.0
 var _charge_spark_cd: float = 0.0
 var model_height: float = 2.6
@@ -202,8 +204,25 @@ func step_tower(dt: float, enemies: Array, enemy_structures: Array, _camera_pos:
 	if is_constructing():
 		if struct_3d != null:
 			struct_3d.update_pose(dt, turret_dir, 0.0)
+			if fx_pool != null:
+				var cfx := struct_3d.get_construction_fx_points()
+				var c_span := float(cfx.get("span", 3.8))
+				var c_h := float(cfx.get("height", model_height))
+				var c_prog := float(cfx.get("progress", build_progress()))
+				var c_center: Vector3 = cfx.get("center", global_position)
+				if not _build_fx_started:
+					_build_fx_started = true
+					_build_fx_timer = 0.16
+					fx_pool.spawn_construction_site_fx(c_center, c_span, c_h, c_prog, Color(1.0, 0.68, 0.24), "start")
+				else:
+					_build_fx_timer -= dt
+					if _build_fx_timer <= 0.0:
+						_build_fx_timer = 0.20
+						fx_pool.spawn_construction_site_fx(c_center, c_span, c_h, c_prog, Color(1.0, 0.68, 0.24), "loop")
 		if not is_constructing():
 			fire_cooldown = minf(fire_cooldown, 0.08)
+			if fx_pool != null and struct_3d != null:
+				fx_pool.spawn_construction_site_fx(global_position + Vector3(0.0, 0.18, 0.0), struct_3d._model_span, model_height, 1.0, Color(1.0, 0.72, 0.28), "finish")
 			construction_finished.emit(self, tower_id)
 		return true
 
@@ -256,6 +275,7 @@ func step_tower(dt: float, enemies: Array, enemy_structures: Array, _camera_pos:
 
 	var best_enemy: ChroniclesEnemyActor = null
 	var best_score := 9999.0
+	var shielded_boss_fallback: ChroniclesEnemyActor = null
 	for e_raw in enemies:
 		var e := e_raw as ChroniclesEnemyActor
 		if not is_instance_valid(e) or not e.alive:
@@ -265,13 +285,19 @@ func step_tower(dt: float, enemies: Array, enemy_structures: Array, _camera_pos:
 		if not e.airborne and not anti_ground:
 			continue
 		var d := global_position.distance_to(e.global_position)
-		if d > atk_range:
+		var eff_d := maxf(0.0, d - ((float(e.spec.get("radius", 2.8)) + 5.5) if e.is_boss else 0.0))
+		if eff_d > atk_range:
 			continue
-		var pri := d
+		if e.is_boss and e.boss_shielded:
+			shielded_boss_fallback = e
+			continue
+		var pri := eff_d
 		if anti_air and e.airborne:
 			pri -= 32.0
-		elif tower_id == "TESLA_COIL" and e.is_vehicle:
-			pri -= 18.0
+		elif tower_id == "TESLA_COIL" and (e.is_vehicle or e.is_boss):
+			pri -= 20.0
+		elif e.is_boss:
+			pri -= 10.0
 		elif tower_id == "SENTRY" and not e.is_vehicle:
 			pri -= 14.0
 		if pri < best_score:
@@ -287,10 +313,12 @@ func step_tower(dt: float, enemies: Array, enemy_structures: Array, _camera_pos:
 				continue
 			if not ChroniclesCombatRules.can_warhead_hurt(warhead, st.armor_class, false):
 				continue
-			var ds := maxf(0.0, global_position.distance_to(st.global_position) - st.hit_radius)
+			var ds := maxf(0.0, global_position.distance_to(st.global_position) - (st.hit_radius + 2.5))
 			if ds <= s_best:
 				s_best = ds
 				best_struct = st
+	if best_enemy == null and best_struct == null and shielded_boss_fallback != null:
+		best_enemy = shielded_boss_fallback
 
 	_barrel_pitch = 0.24 if tower_id == "FLAK_TOWER" else 0.0
 	var has_target := best_enemy != null or best_struct != null

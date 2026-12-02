@@ -15,24 +15,47 @@ const EXP1_UNITS := {
 	"E1": true, "MTNK": true, "HTNK": true, "MGTK": true, "TTNK": true,
 	"V3": true, "HTK": true, "DLPH": true, "CARRIER": true, "BEAG": true, "DEST": true,
 }
+static var _passive_exp_cache: Dictionary = {}
 
-static func tick(unit: Unit,dt:float,live_checked := false) -> bool:
-	if not BattleRequest.extensions_enabled():return false
+static func _passive_is_expansion(pid: String) -> bool:
+	var cached = _passive_exp_cache.get(pid)
+	if cached != null: return cached
+	var res := bool(GameData.get_skill(pid).get("expansion", false))
+	_passive_exp_cache[pid] = res
+	return res
+
+static func tick(unit: Unit, dt: float, live_checked := false) -> bool:
+	if not BattleRequest._ext_enabled: return false
 	if live_checked:
-		if unit._dead:return false
-	elif not AlliedAbilities.alive(unit):return false
-	var spec: Dictionary = unit.special
-	if spec.has("hero_wreck"):return false
-	var has_passive: bool = not unit.passive.is_empty()
-	if unit.side == "ally" or has_passive or spec.has(Second.KEY):
-		Second.tick(unit,dt,true)
-	if spec.has("expansion_temporary"):
-		if Heroes.temporary_tick(unit,dt):return true
-		if Cards.mine_tick(unit,dt):return true
-	var existing = spec.get(R.KEY)
-	if existing == null and not unit._is_gen1_unit and (not has_passive or not GameData.get_skill(unit.passive.get("id","")).get("expansion",false)):return false
-	var previous_arcs := int(existing.get("arc_count",0)) if existing != null else 0
-	var idle := IdleTick.try_tick_with_state(unit,dt,existing)
+		if unit._dead: return false
+	elif not AlliedAbilities.alive(unit): return false
+	var sp: Dictionary = unit.special
+	var sp_has := not sp.is_empty()
+	if sp_has and sp.has("hero_wreck"): return false
+	var has_passive := not unit.passive.is_empty()
+	if unit._is_ally or (sp_has and sp.has(Second.KEY)):
+		Second.tick(unit, dt, true)
+	elif has_passive and not is_same(unit.passive, unit._v2_ineligible_passive):
+		if Second.eligible(unit, true):
+			Second.tick(unit, dt, true)
+		else:
+			unit._v2_ineligible_passive = unit.passive
+	if sp_has and sp.has("expansion_temporary"):
+		if Heroes.temporary_tick(unit, dt): return true
+		if Cards.mine_tick(unit, dt): return true
+	var existing = sp.get(R.KEY) if sp_has else null
+	if existing != null and not unit._is_ally and not unit._passive_is_spine_scrap and is_same(existing, unit._v1_inert_ref):
+		var ex_d: Dictionary = existing
+		if ex_d.size() == unit._v1_inert_sz and float(ex_d.get("prism_damage", 0.0)) == 0.0:
+			var prev_a := int(ex_d.get("arc_count", 0))
+			if prev_a != 0: ex_d["arc_count"] = 0
+			ex_d["shot_idle"] = float(ex_d["shot_idle"]) + dt
+			if prev_a > 0 or unit.hp < unit.max_hp * 0.42: unit.queue_redraw()
+			return false
+	if existing == null and not unit._is_gen1_unit and (not has_passive or not _passive_is_expansion(str(unit.passive.get("id", "")))):
+		return false
+	var previous_arcs := int(existing.get("arc_count", 0)) if existing != null else 0
+	var idle := IdleTick.try_tick_with_state(unit, dt, existing)
 	if not idle:
 		Cards.tick(unit,dt);Talents.tick(unit,dt)
 		if Heroes.tick(unit,dt):return true

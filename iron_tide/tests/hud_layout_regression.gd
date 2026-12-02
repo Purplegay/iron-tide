@@ -60,8 +60,9 @@ func _ready() -> void:
 			for id in hud._prod_buttons:
 				var button: Button = hud._prod_buttons[id]
 				var button_rect := button.get_global_rect()
-				var caption: Label = hud._prod_status_labels[id]
-				check(caption.size.x >= 70 and caption.size.y >= 20 and button_rect.encloses(caption.get_global_rect()), label + "production reason has readable area: " + id, str(caption.get_global_rect()))
+				var icon_ctrl: Control = button.get_child(0).get_child(0)
+				check(icon_ctrl.size.x >= 50 and icon_ctrl.size.y >= 40 and button_rect.encloses(icon_ctrl.get_global_rect()), label + "production cameo icon has readable area: " + id, str(icon_ctrl.get_global_rect()))
+				check(button.text.is_empty() and button.get_child(0).get_child_count() == 1, label + "production card is icon-only: " + id)
 				check(button_rect.position.x >= hud.prod_panel.get_global_rect().position.x and button_rect.end.x <= hud.prod_panel.get_global_rect().end.x,
 					label + "production card fits horizontally: " + id)
 			var scroll: ScrollContainer = hud.prod_box.get_parent()

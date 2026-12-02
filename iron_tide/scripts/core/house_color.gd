@@ -409,7 +409,9 @@ static func apply_to(node: CanvasItem, side: String, faction_hex: String) -> Col
 		mode = PaintMode.SHOP_FACADE
 	if node is Building and node.building_id == "CALA05" and side != "neutral":
 		mode = PaintMode.CITY_RED_RAMP
-	if node is Unit:
+	if (node is Unit or node is Building) and node.data.has("cnc4_model"):
+		mode = PaintMode.NATIVE_MODEL
+	elif node is Unit:
 		match node.unit_id:
 			"R3FUTURE": mode = PaintMode.NATIVE_MODEL
 			"SQD": mode = PaintMode.SQUID_BODY
@@ -446,8 +448,16 @@ static func apply_to(node: CanvasItem, side: String, faction_hex: String) -> Col
 			preload("res://scripts/units/peregrine_art.gd").configure(node,col)
 		elif preload("res://scripts/units/tungsten_art.gd").handles(node):
 			preload("res://scripts/units/tungsten_art.gd").configure(node,col)
-		else:
+		elif preload("res://scripts/units/sparkcore_art.gd").handles(node):
+			preload("res://scripts/units/sparkcore_art.gd").configure(node,col)
+		elif preload("res://scripts/units/tank_hero_skin.gd").enabled(node):
+			preload("res://scripts/units/sparkcore_art.gd").clear_if_needed(node)
 			preload("res://scripts/units/leizhu_art.gd").configure(node,col)
+			preload("res://scripts/units/tank_hero_skin.gd").configure(node,col)
+		else:
+			preload("res://scripts/units/sparkcore_art.gd").clear_if_needed(node)
+			preload("res://scripts/units/leizhu_art.gd").configure(node,col)
+			preload("res://scripts/units/tank_hero_skin.gd").configure(node,col)
 	return col
 
 

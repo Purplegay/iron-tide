@@ -33,14 +33,14 @@ func _ready() -> void:
 		screen.hud.prod_tab = "building"
 		screen.hud._refresh_production()
 		screen.hud._update_production_live()
-		check("8.4s" in screen.hud._prod_status_labels.GAPOWR.text, prefix + "actual idle card shows real seconds")
+		check("8.4s" in screen.hud.production_card_status("GAPOWR"), prefix + "actual idle card shows real seconds")
 		for speed in [1.25, 1.5, 2.0, 3.0, 1.0]:
 			screen.hud._cycle_speed()
 			screen.hud._refresh_top()
 			screen.hud._update_production_live()
 			check(GM.fast_forward == speed and is_equal_approx(Engine.time_scale, BattleClock.NORMAL_SCALE * speed), prefix + "toolbar multiplier relative to normal " + str(speed))
 			check(is_equal_approx(screen.hud.production_seconds(GameData.get_building("GAPOWR")), 8.4 / speed), prefix + "card estimate follows speed " + str(speed))
-			check("%.1fs" % screen.hud.production_seconds(GameData.get_building("GAPOWR")) in screen.hud._prod_status_labels.GAPOWR.text, prefix + "existing card refreshes without rebuild " + str(speed))
+			check("%.1fs" % screen.hud.production_seconds(GameData.get_building("GAPOWR")) in screen.hud.production_card_status("GAPOWR"), prefix + "existing card refreshes without rebuild " + str(speed))
 		check(is_equal_approx(BattleClock.control_delta(0.2), 0.1), prefix + "camera and UI delta remain wall time")
 		await wait_real(1.0)
 		var begin := Time.get_ticks_usec()

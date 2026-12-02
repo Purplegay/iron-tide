@@ -475,7 +475,59 @@ func run() -> void:
 
 	var dog_c := stage.spawn_enemy("DOG", stage.player.global_position + Vector3(0.0, 0.0, -2.0))
 	stage.player.yaw = 0.0
-	check(stage.player.trigger_melee() and not dog_c.alive, "按 F 凹窝锅盖近战横扫成功击杀贴脸军犬")
+	check(stage.player.trigger_melee() and not dog_c.alive and stage.player.is_parrying(), "按 F 凹窝锅盖近战横扫成功击杀贴脸军犬并开启弹反窗口")
+
+	# 凹窝锅盖全激光 + 投射物弹反专项回归（移至无沙袋遮挡的开阔测试位，测完复原）
+	var saved_pos_parry := stage.player.global_position
+	stage.player.global_position = Vector3(0.0, 0.1, -6.5)
+	var hp_parry_base := stage.player.hp
+	var sh_parry_base := stage.player.shield_hp
+	var prism_e := stage.spawn_enemy("SREF", stage.player.global_position + Vector3(0.0, 0.0, -7.5))
+	var prism_hp0 := prism_e.hp
+	var parry_cnt0 := stage.lid_parry_count
+	stage.player.parry_timer = 0.34
+	stage._on_enemy_hitscan(prism_e, prism_e.get_center_pos(), stage.player.global_position + Vector3(0, 1.1, 0), 42.0, "player", "prism", stage.player, "PrismWH")
+	check(stage.player.hp == hp_parry_base and stage.player.shield_hp == sh_parry_base and prism_e.hp < prism_hp0 - 40.0 and stage.lid_parry_count == parry_cnt0 + 1 and stage.player.melee_cooldown <= 0.16, "锅盖弹反光棱坦克激光：主角 0 伤、金色光棱反射重创原发射者且冷却瞬刷")
+	prism_e.take_damage(9999.0)
+
+	var jj_e := stage.spawn_enemy("JUMPJET", stage.player.global_position + Vector3(0.0, 3.8, -6.5))
+	var jj_hp0 := jj_e.hp
+	stage.player.parry_timer = 0.34
+	stage._on_enemy_hitscan(jj_e, jj_e.get_center_pos(), stage.player.global_position + Vector3(0, 1.1, 0), 28.0, "player", "laser_air", stage.player, "SA")
+	check(stage.player.hp == hp_parry_base and jj_e.hp < jj_hp0 - 20.0, "锅盖弹反火箭飞行兵空中激光：主角 0 伤并原路反伤空中目标")
+	jj_e.take_damage(9999.0)
+
+	# 模拟 Boss 扫射激光、四向十字起义光刃、蓄力重型光棱炮与天基轨道激光四类 Boss 激光弹反
+	var mock_boss := stage.spawn_enemy("MGTK", stage.player.global_position + Vector3(0.0, 0.0, -7.5))
+	var mb_hp0 := mock_boss.hp
+	stage.player.parry_timer = 0.34
+	stage._boss_sweep_parry_cd = 0.0
+	var boss_muzzle := mock_boss.get_center_pos() + Vector3(0.0, 0.5, 0.0)
+	var to_p := (stage.player.global_position + Vector3(0, 1.0, 0) - boss_muzzle).normalized()
+	stage._on_boss_sweep_tick(mock_boss, boss_muzzle, to_p, 24.0, 32.0)
+	var mb_hp1 := mock_boss.hp
+	stage._boss_sweep_parry_cd = 0.0
+	stage._on_boss_cross_laser_tick(mock_boss, boss_muzzle, to_p, 24.0, 34.0)
+	var mb_hp2 := mock_boss.hp
+	stage._on_boss_charge_beam(mock_boss, boss_muzzle, stage.player.global_position, 48.0, 4.0)
+	var mb_hp3 := mock_boss.hp
+	stage._on_boss_hazard_detonated(stage.player.global_position, 3.6, 36.0, "CometWH")
+	check(stage.player.hp == hp_parry_base and mb_hp1 < mb_hp0 and mb_hp2 < mb_hp1 and mb_hp3 < mb_hp2 and mock_boss.hp < mb_hp3, "锅盖弹反 Boss 扫射光棱、四向十字光刃、蓄力光棱炮与天基激光均 0 伤并反伤 Boss")
+	mock_boss.take_damage(9999.0)
+
+	# 飞行导弹与 Boss 3D 弹幕球实体翻转反打测试
+	var parry_anchor := stage.player.get_parry_anchor()
+	var back_enemy := stage.spawn_enemy("E1", stage.player.global_position + Vector3(0.0, 0.0, -6.0))
+	stage.fx_pool.spawn_enemy_rocket(parry_anchor + Vector3(0.0, 0.0, -2.0), Vector3(0.0, 0.0, 1.0), 30.0, "AP")
+	stage.fx_pool.spawn_danmaku_orb(parry_anchor + Vector3(0.4, 0.0, -2.2), Vector3(0.0, 0.0, 10.0), 0.45, Color(1.0, 0.3, 0.2), 24.0, "CometWH", 3.0, back_enemy.global_position, "neutron")
+	stage.player.parry_timer = 0.34
+	var parried_proj_cnt := stage._sweep_parry_projectiles()
+	check(parried_proj_cnt >= 2 and stage.player.hp == hp_parry_base, "锅盖弹反窗口可将面前敌方飞行导弹与 3D 弹幕球翻转归属为友方反打回去")
+	back_enemy.take_damage(9999.0)
+	stage.player.global_position = saved_pos_parry
+	stage.player.parry_timer = 0.0
+	stage.player.melee_cooldown = 0.0
+
 	check(stage.player.trigger_roll(Vector3(1, 0, 0)) and stage.player.roll_timer > 0.0, "按 Alt/V 触发战术翻滚闪避")
 	var hp_roll := stage.player.hp
 	stage.player.apply_damage(50.0, Vector3.ZERO)
@@ -507,7 +559,75 @@ func run() -> void:
 	for _i in 12:
 		stage.player._physics_process(0.05)
 	stage.player.mag_ammo = 3
+	# 过载触发前：边缘速度线隐藏、普通射击走常规 bullet 与暖琥珀枪口光
+	stage.step_simulation(0.05)
+	var od_fx_before := int(stage.fx_pool.fx_spawn_counts.get("overdrive_bullet", 0))
+	var norm_fx_before := int(stage.fx_pool.fx_spawn_counts.get("bullet", 0))
+	stage.player.fire_cooldown = 0.0
+	stage.player.try_fire(stage.player.global_position + Vector3(0.0, 1.2, -16.0))
+	check(
+		stage.hud.overdrive_speed_fx != null
+		and not stage.hud.overdrive_speed_fx.visible
+		and not stage.hud.overdrive_fx_active
+		and int(stage.fx_pool.fx_spawn_counts.get("overdrive_bullet", 0)) == od_fx_before
+		and int(stage.fx_pool.fx_spawn_counts.get("bullet", 0)) > norm_fx_before
+		and stage.player.muzzle_light.light_color.g > 0.55,
+		"过载前全屏速度线默认隐藏，普通射击走常规 bullet 与暖琥珀枪口光"
+	)
 	check(stage.player.trigger_overdrive() and stage.player.overdrive_timer > 0.0 and stage.player.mag_ammo == stage.player.mag_capacity, "按 X 触发战地肾上腺素超载并瞬间补满弹鼓")
+	for _odi in 8:
+		stage.player._physics_process(0.05)
+		stage.step_simulation(0.05)
+	var fov_od := stage.player.camera.fov if stage.player.camera != null else 0.0
+	var od_shot_count_before := int(stage.fx_pool.fx_spawn_counts.get("overdrive_bullet", 0))
+	var tracers_before_od := stage.fx_pool._tracers.size()
+	stage.player.fire_cooldown = 0.0
+	stage.player.try_fire(stage.player.global_position + Vector3(0.0, 1.2, -18.0))
+	var has_red_bolt := false
+	for b_raw in stage.fx_pool._bolts:
+		if b_raw is Dictionary:
+			var bcol: Color = (b_raw as Dictionary).get("color", Color.WHITE)
+			if bcol.r >= 0.95 and bcol.g <= 0.22 and bcol.b <= 0.16:
+				has_red_bolt = true
+				break
+	check(
+		stage.hud.overdrive_speed_fx.visible
+		and stage.hud.overdrive_fx_active
+		and stage.hud.overdrive_fx_intensity >= 0.85
+		and stage.hud.overdrive_fx_mat != null
+		and float(stage.hud.overdrive_fx_mat.get_shader_parameter("intensity")) >= 0.85
+		and stage.hud.crosshair_overdrive
+		and fov_od >= 76.0,
+		"过载期间激活屏幕边缘速度线着色器、赤红准星疾速态与更宽视野加速感"
+	)
+	check(
+		int(stage.fx_pool.fx_spawn_counts.get("overdrive_bullet", 0)) == od_shot_count_before + 1
+		and has_red_bolt
+		and stage.fx_pool._tracers.size() > tracers_before_od
+		and stage.player.muzzle_light.light_color.r >= 0.95
+		and stage.player.muzzle_light.light_color.g <= 0.25,
+		"过载期间射击切换为赤红高速实弹（overdrive_bullet）、赤红曳光尾迹与赤红枪口补光"
+	)
+	# 验证过载结束后边缘速度线平滑淡出隐藏且射击恢复常规子弹（测完恢复剩余过载计时供后段换弹测试）
+	var saved_od_timer := stage.player.overdrive_timer
+	stage.player.overdrive_timer = 0.0
+	for _od_end in 12:
+		stage.step_simulation(0.05)
+	var od_after_end := int(stage.fx_pool.fx_spawn_counts.get("overdrive_bullet", 0))
+	var norm_after_end := int(stage.fx_pool.fx_spawn_counts.get("bullet", 0))
+	stage.player.fire_cooldown = 0.0
+	stage.player.try_fire(stage.player.global_position + Vector3(0.0, 1.2, -16.0))
+	check(
+		not stage.hud.overdrive_speed_fx.visible
+		and not stage.hud.overdrive_fx_active
+		and not stage.hud.crosshair_overdrive
+		and int(stage.fx_pool.fx_spawn_counts.get("overdrive_bullet", 0)) == od_after_end
+		and int(stage.fx_pool.fx_spawn_counts.get("bullet", 0)) > norm_after_end
+		and stage.player.muzzle_light.light_color.g > 0.55,
+		"过载结束后速度线平滑隐藏、准星复原且射击自动恢复常规子弹与暖琥珀枪口光"
+	)
+	stage.player.overdrive_timer = saved_od_timer
+	stage.player.mag_ammo = stage.player.mag_capacity
 
 	# 战地防御塔 3D 选点放置系统专项回归（[1~3] 进入放置预览 -> 掩体/电台阻挡标红拒绝 -> 空旷平地与高地平台精准放置 -> 旋转朝向 -> 右键/Esc 取消 -> 放置期抑制开枪）
 	stage.field_scrap = 1800
@@ -725,16 +845,22 @@ func run() -> void:
 		and stage.find_child("GroundNavTrail", true, false) != null,
 		"HUD 已挂载左下图标化技能条 SkillIconBar、身旁状态层 PlayerWorldHud 与 3D 地面指引池 GroundNavTrail"
 	)
-	# 验证主角左侧身体血盾锚点与右侧身体耐力锚点左右对称外置（不遮挡头顶远处敌军/建筑血条）
+	# 验证主角头顶血盾锚点（站立头顶正上方、卧倒随身姿压低）与右侧身体耐力锚点
 	var p_center := stage.player.global_position
+	var was_prone := stage.player.is_prone
+	stage.player.is_prone = false
 	var hp_anchor := stage.player.get_head_hud_pos()
+	stage.player.is_prone = true
+	var hp_anchor_prone := stage.player.get_head_hud_pos()
+	stage.player.is_prone = was_prone
 	var stam_anchor := stage.player.get_stamina_hud_pos()
 	var p_right := stage.player._hud_screen_right()
 	check(
-		(hp_anchor - p_center).dot(p_right) <= -0.95
-		and (stam_anchor - p_center).dot(p_right) >= 0.90
-		and hp_anchor.y <= p_center.y + 1.35,
-		"主角血盾条挂于身体左侧外缘、耐力条挂于身体右侧外缘，头顶上方视野零遮挡"
+		absf((hp_anchor - p_center).dot(p_right)) <= 0.15
+		and hp_anchor.y >= p_center.y + 1.90 and hp_anchor.y <= p_center.y + 2.35
+		and hp_anchor_prone.y >= p_center.y + 0.95 and hp_anchor_prone.y <= p_center.y + 1.35
+		and (stam_anchor - p_center).dot(p_right) >= 0.90,
+		"主角血盾条挂于头顶正上方（站立/卧倒自适应高度），耐力条挂于身体右侧外缘"
 	)
 	# 验证低弹预警与换弹动态变形瞄准头进度（含超载加速换弹）
 	var saved_mag := stage.player.mag_ammo
@@ -770,7 +896,31 @@ func run() -> void:
 	stage.player.shield_hp = 0.0
 	stage.player.apply_damage(65.0, Vector3.ZERO)
 	var hp_after_hit := stage.player.hp
+	var heal_fx_before := stage.player.heal_fx_trigger_count
+	var heal_sfx_before := stage.player.heal_sfx_play_count
+	var ra2_plays_before := Ra2Sfx.a_plays
+	var floaters_before := stage.hud.damage_floater_count
+	stage.player._heal_sfx_cd = 0.0
 	check(stage.player.use_thermos() and stage.player.thermos_charges == stage.player.thermos_max - 1 and stage.player.hp > hp_after_hit, "按 [H] 随身热汤壶原地瞬回生命并扣除 1 份")
+	stage.player._update_heal_body_fx(0.12)
+	var active_motes := 0
+	for hm in stage.player._heal_motes:
+		if bool(hm.get("active", false)):
+			active_motes += 1
+	check(
+		stage.player.heal_fx_root != null
+		and stage.player.heal_fx_trigger_count > heal_fx_before
+		and stage.player.heal_sfx_play_count > heal_sfx_before
+		and Ra2Sfx.a_plays > ra2_plays_before
+		and stage.player.heal_fx_root.visible
+		and stage.player.heal_light.visible and stage.player.heal_light.light_energy > 0.1
+		and active_motes >= 8
+		and stage.hud.damage_floater_count > floaters_before,
+		"喝随身热汤 [H] 同步播放正版 RA2 HealCrate 治疗音效、点亮主角身上 3D 治疗光环/绿十字/补光并弹出绿色治疗飘字"
+	)
+	for _hi in 26:
+		stage.player._update_heal_body_fx(0.05)
+	check(not stage.player.heal_fx_root.visible and not stage.player.heal_light.visible, "身上 3D 治疗特效播完后自动干净收起隐藏")
 	# 验证三档难度差异化机制与医疗箱动态限量（一档轻松脱战回血上限3 / 二档战术标准无脱战回血上限2 / 三档绝境三连齐射上限1）
 	var d_std := ChroniclesCatalog.difficulty("standard")
 	var d_vet := ChroniclesCatalog.difficulty("veteran")
@@ -793,10 +943,13 @@ func run() -> void:
 	stage.medkits.clear()
 	stage.player.apply_damage(45.0, Vector3.ZERO)
 	var hp_for_medkit := stage.player.hp
+	var mk_fx_before := stage.player.heal_fx_trigger_count
+	var mk_sfx_before := stage.player.heal_sfx_play_count
+	stage.player._heal_sfx_cd = 0.0
 	stage.spawn_medkit(stage.player.global_position + Vector3(0.5, 0.0, 0.0), 30.0, 20)
 	check(stage.medkits.size() >= 1 and _has_textured_ra3_mesh((stage.medkits[-1].node as Node3D).find_child("HealCrate3D", true, false)), "掉落急救箱使用原版《红警3：起义时刻》带贴图完整 3D 医疗箱模型（np_healcrate）")
 	stage.step_simulation(0.05)
-	check(stage.medkits_picked >= 1 and stage.player.hp > hp_for_medkit, "走近敌军掉落的红十字急救箱自动拾取回血并补弹")
+	check(stage.medkits_picked >= 1 and stage.player.hp > hp_for_medkit and stage.player.heal_fx_trigger_count > mk_fx_before and stage.player.heal_sfx_play_count > mk_sfx_before, "走近敌军掉落的红十字急救箱自动拾取回血并补弹，同步触发治疗音效与身上特效")
 	stage.player.apply_damage(35.0, Vector3.ZERO)
 	var hp_for_fire := stage.player.hp
 	for e_raw in stage.enemies:
@@ -1066,6 +1219,7 @@ func run() -> void:
 	var built_before_pw := stage.skirmish_built_count
 	for _bi in 32:
 		stage.player.hp = stage.player.max_hp
+		stage.player.shield_hp = stage.player.shield_max
 		stage.radio_hp = stage.radio_max_hp
 		stage.step_simulation(1.0)
 		if stage.skirmish_built_count > built_before_pw:
@@ -1179,21 +1333,86 @@ func run() -> void:
 		"第四幕激活巨型真 3D 光棱泰坦 Boss「极昼审裁者」（重甲）及常规主流顶部超宽横屏大血条"
 	)
 
-	# 验证第四幕终极 Boss 三阶段切换（P2/P3 触发亲卫增援）与击溃凯旋结算（4/4 幕）
+	# 验证第四幕终极 Boss 真·双血条二阶段架构（一阶段全军围攻打空第一管血 → 电影过场对话 + 右侧造兵UI封锁 + 清场撤离 → 血条重置 100% 进入二阶段觉醒 1v1 → 半血过载 → 击溃第二管血凯旋结算）
+	var p1_max_hp := stage.boss_enemy.max_hp
+	var p2_max_hp := stage.boss_enemy.boss_phase2_max_hp
+	check(
+		p1_max_hp + p2_max_hp >= 25000.0 and stage.boss_enemy.boss_form == 1 and stage.boss_enemy.boss_bars_total == 2,
+		"第四幕终极 Boss 采用双血条架构（一阶段 %.0f + 二阶段 %.0f = %.0f），满足 >=5 分钟史诗决战时长" % [p1_max_hp, p2_max_hp, p1_max_hp + p2_max_hp]
+	)
 	stage.player.hp = stage.player.max_hp
-	var enemies_before_p2 := stage.enemies.size()
-	stage.boss_enemy.take_damage(stage.boss_enemy.max_hp * 0.40)
+	# 一阶段打到 30% 血量时：仍全程开放右侧造兵且不静默友军（彻底解决玩家反馈一阶段后期小兵停火问题）
+	stage.boss_enemy.take_damage(p1_max_hp * 0.70)
 	stage.step_simulation(0.05)
-	var p2_ok := stage.boss_enemy.boss_phase == 2 and stage.enemies.size() > enemies_before_p2
-	var enemies_before_p3 := stage.enemies.size()
-	stage.boss_enemy.take_damage(stage.boss_enemy.max_hp * 0.35)
+	check(
+		stage.boss_enemy.boss_form == 1 and not stage.is_boss_duel_1v1()
+		and stage.hud.build_lock_overlay != null and not stage.hud.build_lock_overlay.visible,
+		"一阶段后半程（30% 血量）全程保持全军围攻与右侧造兵开放，绝不中途静默友军"
+	)
+	# 在一阶段末尾再召 1 支增援小兵，验证打空第一管血时不会误判胜利，而是触发过场对话、清退外围增援、封锁右侧 UI！
+	stage.field_scrap = maxi(stage.field_scrap, 600)
+	var pre_p2_recruit := stage.try_build("ALLY_E2", Vector3(-4.0, 0.0, 10.0))
+	stage.boss_enemy.take_damage(p1_max_hp * 0.50)
 	stage.step_simulation(0.05)
-	var p3_ok := stage.boss_enemy.boss_phase == 3 and stage.enemies.size() > enemies_before_p3
-	check(p2_ok and p3_ok, "第四幕终极 Boss 血量跌破 66% / 33% 准确触发 P2 铁幕亲卫与 P3 极昼狂暴增援阶段")
+	var non_core_after_p2_trigger := 0
+	for a_c in stage.allies:
+		if is_instance_valid(a_c) and (a_c as ChroniclesAllySoldier).alive and not (a_c as ChroniclesAllySoldier).is_core_squad:
+			non_core_after_p2_trigger += 1
+	var p2_cutscene_ok := (
+		pre_p2_recruit
+		and stage.phase == "boss_arena"
+		and stage.boss_enemy.alive
+		and stage.boss_enemy.boss_form == 2
+		and stage.boss_enemy.boss_phase == 2
+		and stage.boss_cutscene_active
+		and stage.boss_enemy.boss_invulnerable
+		and stage.is_boss_duel_1v1()
+		and is_instance_valid(stage._boss_duel_ring_node)
+		and non_core_after_p2_trigger == 0
+		and not stage.try_build("ALLY_E2")
+		and stage.hud.build_lock_overlay != null and stage.hud.build_lock_overlay.visible
+		and stage.hud.boss_cutscene_top_bar != null and stage.hud.boss_cutscene_top_bar.visible
+		and stage.hud.boss_dialogue_panel != null and stage.hud.boss_dialogue_panel.visible
+		and ChroniclesBossPilots.portrait_texture("elena_voss") != null
+		and ChroniclesProgress.is_boss_codex_unlocked("elena_voss")
+	)
+	check(p2_cutscene_ok, "第一管血打空后 Boss 不死：触发电影黑边过场对话、右侧造兵 UI 能量封锁遮罩显形、清退外围增援并写入支线百科")
+
+	# 推进过场对话结束 → 血条完整重置为 100% 第二管满血并解除无敌开启二阶段 1v1 荣耀单挑
+	for _ci in 8:
+		if not stage.boss_cutscene_active:
+			break
+		stage.advance_boss_cutscene_line()
+	stage.step_simulation(0.05)
+	var p2_reset_ok := (
+		not stage.boss_cutscene_active
+		and not stage.boss_enemy.boss_invulnerable
+		and stage.boss_enemy.boss_form == 2
+		and is_equal_approx(stage.boss_enemy.hp, stage.boss_enemy.max_hp)
+		and stage.boss_enemy.max_hp >= 10000.0
+		and stage.boss_shield_damage_mult(stage.boss_enemy, false) == 0.0
+		and stage.boss_shield_damage_mult(stage.boss_enemy, true) >= 1.40
+		and stage.hud.build_lock_overlay.visible
+	)
+	check(p2_reset_ok, "二阶段过场结束：Boss 第二管血条完整重置回 100%%（%.0f HP），右侧建造菜单保持封锁且主角获得 1.45× 1v1 破甲共振" % stage.boss_enemy.max_hp)
+
+	# 二阶段打至半血以下触发终极过载（boss_phase == 3，仍维持 1v1 荣耀单挑与右侧封锁）
+	stage.boss_enemy.take_damage(stage.boss_enemy.max_hp * 0.55)
+	stage.step_simulation(0.05)
+	check(
+		stage.boss_enemy.boss_phase == 3 and stage.boss_enemy.boss_form == 2
+		and stage.is_boss_duel_1v1() and stage.hud.build_lock_overlay.visible,
+		"二阶段血条跌破 50%% 触发中子炉终极过载（P3），维持 1v1 荣耀单挑与右侧造兵 UI 封锁"
+	)
 
 	stage.boss_enemy.take_damage(99999.0)
 	stage.step_simulation(0.05)
-	check(stage.phase == "victory" and bool(stage.finished_summary.get("won", false)) and int(stage.finished_summary.get("zones_completed", 0)) == 4, "击溃第四幕终极 Boss「极昼审裁者」后四幕战役全面凯旋结算（推进幕数 4/4）")
+	check(
+		stage.phase == "victory" and bool(stage.finished_summary.get("won", false))
+		and int(stage.finished_summary.get("zones_completed", 0)) == 4
+		and bool(ChroniclesProgress.get_boss_codex("elena_voss").get("defeated", false)),
+		"击溃二阶段重置后的第二管血条后四幕战役全面凯旋结算（推进幕数 4/4）并解封艾琳娜·沃斯支线百科绝密卷宗"
+	)
 
 	# 专项验证：从大厅快捷选幕（StartActSelect_3）可直接空降第四幕海参崴冰港独立 Boss 战
 	var hub_act4: Control = (load("res://scenes/chronicles_tps.tscn") as PackedScene).instantiate()
@@ -1217,6 +1436,413 @@ func run() -> void:
 		and stage_act4_direct.field_scrap >= 750,
 		"一键选第四幕出击可直接降落海参崴冰港开打终极 Boss「极昼审裁者」并配发足额反甲补给（>=750）"
 	)
+
+	# 专项验证：第四幕「先拆外围建筑破盾 → 独立 Boss 决战 + 全套 3D 东方弹幕/定点红圈/跳跃光环/锁点主炮/横扫光束可躲避（0 必中）」
+	var b_duel := stage_act4_direct.boss_enemy
+	var boss_hitscan_cnt := [0]
+	b_duel.fired_hitscan.connect(func(_e, _f, _t, _d, _tk, _ws, _tn, _wh): boss_hitscan_cnt[0] = int(boss_hitscan_cnt[0]) + 1)
+	var shielded_at_start := stage_act4_direct.is_boss_shielded() and b_duel.boss_shielded and stage_act4_direct.boss_shield_damage_mult(b_duel) < 0.5
+	check(shielded_at_start, "第四幕外围光棱充能塔存活时 Boss 激活极昼能量护盾（减伤 72%）并连接供能光束")
+	check(
+		is_instance_valid(b_duel.boss_shield_dome) and (b_duel.boss_shield_dome.mesh is ArrayMesh)
+		and (b_duel.boss_shield_dome.material_override is ShaderMaterial)
+		and is_instance_valid(b_duel.boss_charge_orb) and (b_duel.boss_charge_orb.mesh is ArrayMesh)
+		and (b_duel.boss_charge_orb.material_override is ShaderMaterial),
+		"第四幕 Boss 能量护盾穹顶与顶部聚能球已替换为《红警3：起义时刻》原版 neutron 3D 网格与 fxshield 流光着色器"
+	)
+
+	# 摧毁全部外围建筑 → 护盾崩解进入独立 Boss 决战
+	for st_raw in stage_act4_direct.enemy_structures:
+		var st := st_raw as ChroniclesEnemyStructure
+		if is_instance_valid(st) and st.alive:
+			st.take_damage(99999.0)
+	stage_act4_direct.step_simulation(0.05)
+	check(
+		not stage_act4_direct.is_boss_shielded() and not b_duel.boss_shielded and stage_act4_direct.boss_duel_unlocked
+		and stage_act4_direct.boss_shield_damage_mult(b_duel) >= 0.99,
+		"摧毁所有外围充能塔后触发护盾崩解，解除 72% 减伤并解锁独立 Boss 决战 AI"
+	)
+
+	# 清理杂兵与友军干扰，纯粹检验玩家与 Boss 单挑时的各招式躲避公平性
+	for e_raw in stage_act4_direct.enemies:
+		var e := e_raw as ChroniclesEnemyActor
+		if is_instance_valid(e) and e.alive and e != b_duel:
+			e.take_damage(99999.0)
+	for a_raw in stage_act4_direct.allies:
+		var a := a_raw as ChroniclesAllySoldier
+		if is_instance_valid(a):
+			a.alive = false
+			a.queue_free()
+	stage_act4_direct.allies.clear()
+	var p_duel := stage_act4_direct.player
+	p_duel.global_position = Vector3(0.0, stage_act4_direct.ground_height_at(0.0, 2.0), 2.0)
+	b_duel.global_position = Vector3(0.0, stage_act4_direct.ground_height_at(0.0, -14.0), -14.0)
+	b_duel.hp = b_duel.max_hp
+	p_duel.hp = p_duel.max_hp
+	p_duel.shield_hp = 0.0
+
+	# 1) 3D 东方螺旋弹幕生成 & 翻滚穿弹 0 伤完美闪避
+	b_duel.trigger_boss_skill_now("danmaku_spiral", p_duel.global_position)
+	var max_danmaku := 0
+	for _i in 36:
+		stage_act4_direct.step_simulation(0.05)
+		max_danmaku = maxi(max_danmaku, stage_act4_direct.fx_pool.active_danmaku_count())
+	var dodges_before_orb := stage_act4_direct.boss_perfect_dodges
+	var hp_before_orb := p_duel.hp
+	p_duel.roll_timer = 0.35
+	stage_act4_direct.fx_pool.spawn_danmaku_orb(p_duel.global_position + Vector3(0.0, 1.0, -0.35), Vector3(0.0, 0.0, 14.0), 0.45, Color(0.32, 0.88, 1.0), 24.0)
+	stage_act4_direct.step_simulation(0.05)
+	p_duel.roll_timer = 0.0
+	check(
+		max_danmaku >= 3 and p_duel.hp >= hp_before_orb - 0.01 and stage_act4_direct.boss_perfect_dodges > dodges_before_orb,
+		"Boss 独立决战可释放 3D 东方螺旋弹幕（同屏>=3弹），且玩家翻滚无敌帧穿弹 0 伤并触发完美闪避"
+	)
+
+	# 2) 定点危机红圈预警 & 走位逃离红圈 0 伤
+	stage_act4_direct.fx_pool.clear_all()
+	var old_pos := p_duel.global_position
+	b_duel.trigger_boss_skill_now("orbital_strike", old_pos)
+	var saw_hazard := false
+	for _i in 24:
+		stage_act4_direct.step_simulation(0.05)
+		if stage_act4_direct.fx_pool.active_hazard_count() >= 2:
+			saw_hazard = true
+			break
+	var hp_before_hz := p_duel.hp
+	p_duel.global_position = old_pos + Vector3(14.0, 0.0, 10.0)
+	p_duel.global_position.y = stage_act4_direct.ground_height_at(p_duel.global_position.x, p_duel.global_position.z)
+	for _i in 52:
+		stage_act4_direct.step_simulation(0.05)
+	check(
+		saw_hazard and stage_act4_direct.fx_pool.active_hazard_count() == 0 and p_duel.hp >= hp_before_hz - 0.01,
+		"Boss 投下定点危机红圈天基轰炸阵，玩家走位撤离红圈后引爆 0 伤躲避"
+	)
+
+	# 3) 扩张地面脉冲光环 & 跳跃凌空跃波 0 伤完美闪避
+	stage_act4_direct.fx_pool.clear_all()
+	b_duel.global_position = Vector3(0.0, stage_act4_direct.ground_height_at(0.0, -14.0), -14.0)
+	p_duel.global_position = Vector3(0.0, stage_act4_direct.ground_height_at(0.0, -4.0), -4.0)
+	var dodges_before_sw := stage_act4_direct.boss_perfect_dodges
+	var hp_before_sw := p_duel.hp
+	b_duel.trigger_boss_skill_now("shockwave_ring", p_duel.global_position)
+	var saw_sw := false
+	for _i in 48:
+		p_duel.global_position.y = stage_act4_direct.ground_height_at(p_duel.global_position.x, p_duel.global_position.z) + 1.35
+		stage_act4_direct.step_simulation(0.05)
+		if stage_act4_direct.fx_pool.active_shockwave_count() > 0:
+			saw_sw = true
+		if stage_act4_direct.boss_perfect_dodges > dodges_before_sw:
+			break
+	check(
+		saw_sw and p_duel.hp >= hp_before_sw - 0.01 and stage_act4_direct.boss_perfect_dodges > dodges_before_sw,
+		"Boss 释放地面扩张脉冲光环，玩家起跳凌空跃过 0 伤并触发完美闪避奖励"
+	)
+
+	# 4) 锁点延迟光棱主炮：锁定后横移脱离落点 0 伤 + 全程 0 次必中 hitscan
+	stage_act4_direct.fx_pool.clear_all()
+	b_duel.global_position = Vector3(0.0, stage_act4_direct.ground_height_at(0.0, -14.0), -14.0)
+	p_duel.global_position = Vector3(0.0, stage_act4_direct.ground_height_at(0.0, 2.0), 2.0)
+	p_duel.hp = p_duel.max_hp
+	var hp_before_beam := p_duel.hp
+	b_duel.trigger_boss_skill_now("locked_beam", p_duel.global_position)
+	var locked_seen := false
+	for _i in 65:
+		stage_act4_direct.step_simulation(0.05)
+		if b_duel.boss_charge_locked and not locked_seen:
+			locked_seen = true
+			p_duel.global_position = Vector3(12.0, stage_act4_direct.ground_height_at(12.0, 2.0), 2.0)
+	check(
+		locked_seen and p_duel.hp >= hp_before_beam - 0.01 and int(boss_hitscan_cnt[0]) == 0,
+		"Boss 蓄力主炮最后锁定落点后玩家横移可 0 伤躲避，且终极 Boss 全程 0 次必中 hitscan 普攻"
+	)
+
+	# 5) P2 极昼横扫光束：翻滚无敌帧穿束 0 伤并触发完美闪避
+	stage_act4_direct.fx_pool.clear_all()
+	b_duel.boss_phase = 2
+	p_duel.global_position = Vector3(0.0, stage_act4_direct.ground_height_at(0.0, 2.0), 2.0)
+	p_duel.hp = p_duel.max_hp
+	var dodges_before_sweep := stage_act4_direct.boss_perfect_dodges
+	var hp_before_sweep := p_duel.hp
+	b_duel.trigger_boss_skill_now("prism_sweep", p_duel.global_position)
+	for _i in 60:
+		p_duel.roll_timer = 0.25
+		stage_act4_direct.step_simulation(0.05)
+		if stage_act4_direct.boss_perfect_dodges > dodges_before_sweep:
+			break
+	p_duel.roll_timer = 0.0
+	check(
+		p_duel.hp >= hp_before_sweep - 0.01 and stage_act4_direct.boss_perfect_dodges > dodges_before_sweep,
+		"P2 极昼横扫光束扫过时，玩家翻滚无敌帧穿束 0 伤并触发完美闪避奖励"
+	)
+
+	# 6) 起义原版 3D 弹幕与冲击波模型实装校验（neutron 中子球 + shell/shell_vet 质子重炮弹 + protoncollider 3D 冲击波与贴地波纹）
+	stage_act4_direct.fx_pool.clear_all()
+	b_duel.trigger_boss_skill_now("danmaku_fan", p_duel.global_position)
+	var fan_has_uprising_mesh := false
+	for _i in 24:
+		stage_act4_direct.step_simulation(0.05)
+		if stage_act4_direct.fx_pool.active_danmaku_count() > 0:
+			var d_row: Dictionary = stage_act4_direct.fx_pool._danmaku_orbs[0]
+			var dm_node = d_row.get("fx_node", null)
+			if dm_node is MeshInstance3D and (dm_node as MeshInstance3D).mesh is ArrayMesh and (dm_node as MeshInstance3D).material_override is ShaderMaterial:
+				fan_has_uprising_mesh = true
+				break
+	check(
+		fan_has_uprising_mesh
+		and int(stage_act4_direct.fx_pool.fx_spawn_counts.get("uprising_danmaku_neutron", 0)) > 0
+		and (int(stage_act4_direct.fx_pool.fx_spawn_counts.get("uprising_danmaku_shell", 0)) > 0 or int(stage_act4_direct.fx_pool.fx_spawn_counts.get("uprising_danmaku_shell_vet", 0)) > 0),
+		"Boss 3D 弹幕已全面替换为起义原版 3D 网格与流光着色器（螺旋弹幕用未来坦克 neutron 中子球、扇形弹幕用先驱者 shell/shell_vet 质子重炮弹）"
+	)
+
+	stage_act4_direct.fx_pool.clear_all()
+	b_duel.boss_phase = 3
+	b_duel.trigger_boss_skill_now("shockwave_ring", p_duel.global_position)
+	var sw_has_uprising_mesh := false
+	for _i in 32:
+		stage_act4_direct.step_simulation(0.05)
+		if stage_act4_direct.fx_pool.active_shockwave_count() > 0:
+			var s_row: Dictionary = stage_act4_direct.fx_pool._shockwaves[0]
+			var sw_n = s_row.get("sw_node", null)
+			var g_n = s_row.get("ground_node", null)
+			if sw_n is MeshInstance3D and (sw_n as MeshInstance3D).mesh is ArrayMesh and (sw_n as MeshInstance3D).material_override is ShaderMaterial \
+				and g_n is MeshInstance3D and (g_n as MeshInstance3D).mesh is ArrayMesh and (g_n as MeshInstance3D).material_override is ShaderMaterial:
+				sw_has_uprising_mesh = true
+				break
+	check(
+		sw_has_uprising_mesh
+		and int(stage_act4_direct.fx_pool.fx_spawn_counts.get("uprising_shockwave_std", 0)) > 0
+		and int(stage_act4_direct.fx_pool.fx_spawn_counts.get("uprising_shockwave_vet", 0)) > 0
+		and int(stage_act4_direct.fx_pool.fx_spawn_counts.get("uprising_proton_burst", 0)) > 0,
+		"Boss 地面冲击波与天基引爆已替换为起义原版质子撞击炮 3D 冲击波（常规炽橙/P3赤红）+ 贴地螺旋波纹 + 质子爆裂球核"
+	)
+
+	# 7) Boss「极昼歼灭清扫（purge_wave）」一波直接清空场上所有我方增援小兵与满血重型坦克 + 征召盟军小兵经济循环验证
+	stage_act4_direct.fx_pool.clear_all()
+	b_duel.boss_phase = 1
+	b_duel.boss_duel_1v1 = false
+	stage_act4_direct.boss_duel_1v1_active = false
+	stage_act4_direct.field_scrap = 2400
+	var recruit_e2_ok := stage_act4_direct.try_build("ALLY_E2", Vector3(-6.0, 0.0, 8.0))
+	var recruit_shk_ok := stage_act4_direct.try_build("ALLY_SHK", Vector3(-2.0, 0.0, 8.0))
+	var recruit_htnk_ok := stage_act4_direct.try_build("ALLY_HTNK", Vector3(3.0, 0.0, 8.0))
+	var recruit_ttnk_ok := stage_act4_direct.try_build("ALLY_TTNK", Vector3(7.0, 0.0, 8.0))
+	var spawned_reinforces: Array = []
+	for a_raw in stage_act4_direct.allies:
+		var a := a_raw as ChroniclesAllySoldier
+		if is_instance_valid(a) and a.alive and not a.is_core_squad:
+			a.is_paradrop = false
+			a.hp = a.max_hp
+			spawned_reinforces.append(a)
+	var reinforce_before_purge := spawned_reinforces.size()
+	var purges_before := stage_act4_direct.boss_purge_waves_fired
+	b_duel.trigger_boss_skill_now("purge_wave", p_duel.global_position)
+	for _i in 34:
+		stage_act4_direct.step_simulation(0.05)
+		if stage_act4_direct.boss_purge_waves_fired > purges_before:
+			break
+	var reinforce_alive_after_purge := 0
+	for a_raw in stage_act4_direct.allies:
+		var a := a_raw as ChroniclesAllySoldier
+		if is_instance_valid(a) and a.alive and not a.is_core_squad:
+			reinforce_alive_after_purge += 1
+	check(
+		recruit_e2_ok and recruit_shk_ok and recruit_htnk_ok and recruit_ttnk_ok
+		and reinforce_before_purge >= 4
+		and stage_act4_direct.boss_purge_waves_fired > purges_before
+		and reinforce_alive_after_purge == 0,
+		"Boss「极昼歼灭清扫」一波直接清空场上所有增援小兵与满血重型坦克（清前 %d 支 → 清后 %d 支），制造明确花钱补兵周期" % [reinforce_before_purge, reinforce_alive_after_purge]
+	)
+
+	# 8) AI 队友主动接敌集火 Boss + 犀牛坦克炮弹稳稳命中 Boss 扣血实测（修复队友窝身后发呆与坦克吞弹）
+	stage_act4_direct.fx_pool.clear_all()
+	stage_act4_direct.allies.clear()
+	b_duel.boss_phase = 1
+	b_duel.boss_duel_1v1 = false
+	stage_act4_direct.boss_duel_1v1_active = false
+	b_duel.global_position = Vector3(0.0, stage_act4_direct.ground_height_at(0.0, -14.0), -14.0)
+	b_duel.hp = b_duel.max_hp
+	p_duel.global_position = Vector3(0.0, stage_act4_direct.ground_height_at(0.0, 14.0), 14.0)
+	p_duel.hp = p_duel.max_hp
+	stage_act4_direct.field_scrap = 1800
+	var ok_htnk_fire := stage_act4_direct.try_build("ALLY_HTNK", Vector3(-3.0, 0.0, 20.0))
+	var ok_shk_fire := stage_act4_direct.try_build("ALLY_SHK", Vector3(3.0, 0.0, 20.0))
+	var probe_htnk: ChroniclesAllySoldier = null
+	var probe_shk: ChroniclesAllySoldier = null
+	for a_raw in stage_act4_direct.allies:
+		var a := a_raw as ChroniclesAllySoldier
+		if is_instance_valid(a) and a.alive:
+			a.is_paradrop = false
+			a.global_position = Vector3(-3.0 if a.unit_kind == "HTNK" else 3.0, stage_act4_direct.ground_height_at(0.0, 20.0), 20.0)
+			a.fire_cooldown = 0.05
+			if a.unit_kind == "HTNK":
+				probe_htnk = a
+			elif a.unit_kind == "SHK":
+				probe_shk = a
+	var shk_z_before := probe_shk.global_position.z if probe_shk != null else 20.0
+	var boss_hp_before_ally_fire := b_duel.hp
+	var htnk_shells_fired := [0]
+	if probe_htnk != null:
+		probe_htnk.fired_shell.connect(func(_f, _d, _dmg, _wh): htnk_shells_fired[0] = int(htnk_shells_fired[0]) + 1)
+	b_duel.boss_state_timer = 9.0
+	b_duel.boss_ai_state = "recover"
+	for _i in 64:
+		p_duel.hp = p_duel.max_hp
+		stage_act4_direct.step_simulation(0.05)
+	var boss_hp_dropped_by_allies := boss_hp_before_ally_fire - b_duel.hp
+	var shk_advanced := probe_shk != null and probe_shk.global_position.z < shk_z_before - 1.5
+	check(
+		ok_htnk_fire and ok_shk_fire and probe_htnk != null and probe_shk != null
+		and int(htnk_shells_fired[0]) >= 1
+		and shk_advanced
+		and boss_hp_dropped_by_allies >= 100.0,
+		"玩家 28m 远距拉扯时，AI 队友（磁暴兵主动前压 + 犀牛坦克实弹炮击）稳定集火 Boss 并实打实扣血（犀牛开炮 %d 发，Boss 扣血 %.0f）" % [int(htnk_shells_fired[0]), boss_hp_dropped_by_allies]
+	)
+
+	var summons_before := stage_act4_direct.boss_summons_fired
+	var enemies_before_sum := 0
+	for e_c in stage_act4_direct.enemies:
+		if is_instance_valid(e_c) and (e_c as ChroniclesEnemyActor).alive:
+			enemies_before_sum += 1
+	b_duel.trigger_boss_skill_now("summon_squad", p_duel.global_position)
+	for _i in 28:
+		stage_act4_direct.step_simulation(0.05)
+		if stage_act4_direct.boss_summons_fired > summons_before:
+			break
+	var enemies_after_sum := 0
+	var summoned_mob: ChroniclesEnemyActor = null
+	for e_c in stage_act4_direct.enemies:
+		var ea := e_c as ChroniclesEnemyActor
+		if is_instance_valid(ea) and ea.alive:
+			enemies_after_sum += 1
+			if ea != b_duel:
+				summoned_mob = ea
+	var scrap_before_mob_kill := stage_act4_direct.field_scrap
+	if summoned_mob != null:
+		summoned_mob.take_damage(99999.0)
+	check(
+		stage_act4_direct.boss_summons_fired > summons_before
+		and enemies_after_sum > enemies_before_sum
+		and stage_act4_direct.field_scrap > scrap_before_mob_kill + 35,
+		"Boss 可主动释放「极昼空降征召」生产盟军小兵，击杀可赚取丰厚战地补给形成良性花钱循环"
+	)
+
+	# 9) 二阶段觉醒后 5 套融合《红警3：起义时刻》原版攻击素材的新一轮招式实装实测
+	stage_act4_direct.fx_pool.clear_all()
+	b_duel.boss_form = 2
+	b_duel.boss_phase = 2
+	b_duel.boss_duel_1v1 = true
+	b_duel.boss_invulnerable = false
+	stage_act4_direct.boss_duel_1v1_active = true
+	b_duel.global_position = Vector3(0.0, stage_act4_direct.ground_height_at(0.0, -14.0), -14.0)
+	p_duel.global_position = Vector3(0.0, stage_act4_direct.ground_height_at(0.0, 2.0), 2.0)
+	p_duel.hp = p_duel.max_hp
+
+	# 9a) 起义未来坦克环刃中子分裂母弹（future_orb_vet → 半空 360° 裂变 future_star 星芒子弾）
+	b_duel.trigger_boss_skill_now("uprising_future_barrage", p_duel.global_position)
+	for _i in 46:
+		p_duel.hp = p_duel.max_hp
+		stage_act4_direct.step_simulation(0.05)
+	# 9b) 起义未来坦克双联/四向离子切割激光阵（FXAlliedFutureLaser + FXAlliedFutureElec）
+	b_duel.trigger_boss_skill_now("uprising_cross_lasers", p_duel.global_position)
+	for _i in 36:
+		p_duel.hp = p_duel.max_hp
+		stage_act4_direct.step_simulation(0.05)
+	# 9c) 起义高压电弧风暴环连续快慢跳波（tank_fx:exlightningring）
+	b_duel.trigger_boss_skill_now("uprising_emp_ring_combo", p_duel.global_position)
+	for _i in 32:
+		p_duel.hp = p_duel.max_hp
+		stage_act4_direct.step_simulation(0.05)
+	# 9d) 起义质子撞击炮连锁裂变轰炸走廊（fxalliedprotoncolliderhit03v + hit05v 立体光柱）
+	b_duel.trigger_boss_skill_now("uprising_proton_fission", p_duel.global_position)
+	for _i in 52:
+		p_duel.hp = p_duel.max_hp
+		stage_act4_direct.step_simulation(0.05)
+	# 9e) 起义未来坦克中子聚能塔柱（future:exfuturetankcharge）+ 立体花瓣万花筒
+	b_duel.trigger_boss_skill_now("uprising_neutron_overload", p_duel.global_position)
+	for _i in 36:
+		p_duel.hp = p_duel.max_hp
+		stage_act4_direct.step_simulation(0.05)
+
+	var fx_c := stage_act4_direct.fx_pool.fx_spawn_counts
+	check(
+		int(fx_c.get("uprising_danmaku_future_orb_vet", 0)) > 0
+		and (int(fx_c.get("uprising_danmaku_future_star", 0)) > 0 or int(fx_c.get("uprising_danmaku_future_star_vet", 0)) > 0)
+		and int(fx_c.get("uprising_future_laser", 0)) > 0
+		and int(fx_c.get("uprising_shockwave_lightning", 0)) > 0
+		and int(fx_c.get("uprising_fission_pillar", 0)) > 0
+		and int(fx_c.get("uprising_future_charge", 0)) > 0,
+		"二阶段 5 套起义融合全新招式全部实装生效（未来坦克环刃母弹+裂变星芒弹 / 双联离子切割激光 / 高压电弧风暴环 / 质子裂变光柱 / 中子聚能塔柱）"
+	)
+
+	# 10) 没钱建造 EVA 语音播报 + 右侧 Cameo 图标「没钱」警示角标与红闪反馈专项验证
+	b_duel.boss_form = 1
+	b_duel.boss_duel_1v1 = false
+	stage_act4_direct.boss_duel_1v1_active = false
+	stage_act4_direct.field_scrap = 30
+	stage_act4_direct.step_simulation(0.05)
+	var htnk_card: Dictionary = {}
+	var tesla_card: Dictionary = {}
+	for c_raw in stage_act4_direct.hud._build_slot_cards:
+		var c: Dictionary = c_raw
+		if str(c.get("id", "")) == "ALLY_HTNK":
+			htnk_card = c
+		elif str(c.get("id", "")) == "TESLA_COIL":
+			tesla_card = c
+	var no_money_badge_visible := (
+		not htnk_card.is_empty()
+		and (htnk_card.get("icon_status_bg") as Control).visible
+		and (htnk_card.get("icon_status_lbl") as Label).visible
+		and (htnk_card.get("icon_status_lbl") as Label).text == "没钱"
+		and not tesla_card.is_empty()
+		and (tesla_card.get("icon_status_lbl") as Label).visible
+		and (tesla_card.get("icon_status_lbl") as Label).text == "没钱"
+	)
+	var eva_plays_before := Ra2Sfx.a_eva_plays
+	var voice_cnt_before := stage_act4_direct.insufficient_funds_voice_count
+	var denied_tower := not stage_act4_direct.begin_tower_placement("TESLA_COIL")
+	var denied_unit := not stage_act4_direct.try_build("ALLY_HTNK")
+	stage_act4_direct.step_simulation(0.05)
+	var flash_badge_ok := (
+		float(htnk_card.get("deny_flash_timer", 0.0)) > 0.0
+		and (htnk_card.get("icon_status_lbl") as Label).text == "没钱!"
+		and "资金不足" in stage_act4_direct.hud.lbl_subtitle.text
+	)
+	stage_act4_direct.field_scrap = 1500
+	for _ri in 14:
+		stage_act4_direct.step_simulation(0.05)
+	var badge_cleared_after_rich := not (htnk_card.get("icon_status_bg") as Control).visible
+	check(
+		no_money_badge_visible and denied_tower and denied_unit
+		and stage_act4_direct.insufficient_funds_voice_count >= voice_cnt_before + 2
+		and Ra2Sfx.a_eva_plays > eva_plays_before
+		and flash_badge_ok and badge_cleared_after_rich,
+		"战地补给不足时，右侧 Cameo 图标醒目标注「没钱」红底徽标；尝试建塔/招兵立即触发原版苏军 EVA「资金不足」语音播报、说明字幕与卡槽红闪，补给充足后角标自动消隐"
+	)
+
+	# 8) 实例化真实「支线百科」场景（field_guide.tscn），验证「列传宿敌」页签已成功写入艾琳娜·沃斯头像、单挑实录与密卷
+	var fg_node: Control = (load("res://scenes/field_guide.tscn") as PackedScene).instantiate()
+	add_child(fg_node)
+	await get_tree().process_frame
+	var fg_tabs: TabContainer = null
+	for ch in fg_node.find_children("*", "TabContainer", true, false):
+		fg_tabs = ch as TabContainer
+		break
+	var has_boss_tab := false
+	var boss_tab_has_elena := false
+	if fg_tabs != null:
+		for ti in fg_tabs.get_tab_count():
+			if "列传宿敌" in fg_tabs.get_tab_title(ti):
+				has_boss_tab = true
+				var tab_ctrl := fg_tabs.get_tab_control(ti)
+				for lbl_raw in tab_ctrl.find_children("*", "Label", true, false):
+					var l := lbl_raw as Label
+					if "艾琳娜" in l.text or "海参崴冰港：极昼 04 号" in l.text:
+						boss_tab_has_elena = true
+						break
+	fg_node.queue_free()
+	await get_tree().process_frame
+	check(has_boss_tab and boss_tab_has_elena, "「支线百科」已正式接入「列传宿敌」页签并完整写入 Boss 驾驶员艾琳娜·沃斯档案、对话实录与绝密卷宗")
+
 	stage_act4_direct.queue_free()
 	ChroniclesProgress.active_start_zone_index = 0
 	await get_tree().process_frame
@@ -1916,6 +2542,130 @@ func run() -> void:
 	garden_hc.queue_free()
 	await get_tree().process_frame
 	HouseColor.set_player_id(prev_hc_id)
+
+	# 11. 最高难度（brutal 绝境）规则回归：禁建防御塔 + 召唤单位上限削减 70%
+	var bru_d_std := ChroniclesCatalog.difficulty("standard")
+	var bru_d_vet := ChroniclesCatalog.difficulty("veteran")
+	var bru_d_bru := ChroniclesCatalog.difficulty("brutal")
+	var bru_b_sentry := ChroniclesCatalog.buildable_by_id("SENTRY")
+	var bru_b_flak := ChroniclesCatalog.buildable_by_id("FLAK_TOWER")
+	var bru_b_tesla := ChroniclesCatalog.buildable_by_id("TESLA_COIL")
+	var bru_b_pwr := ChroniclesCatalog.buildable_by_id("POWER_PLANT")
+	var bru_b_e2 := ChroniclesCatalog.buildable_by_id("ALLY_E2")
+	var bru_b_flakt := ChroniclesCatalog.buildable_by_id("ALLY_FLAKT")
+	var bru_b_shk := ChroniclesCatalog.buildable_by_id("ALLY_SHK")
+	var bru_b_htnk := ChroniclesCatalog.buildable_by_id("ALLY_HTNK")
+	var bru_b_ttnk := ChroniclesCatalog.buildable_by_id("ALLY_TTNK")
+	var bru_ch_zones: Array = ChroniclesCatalog.chapter("furnace_ch1_hearth_echo").get("zones", [])
+	var bru_z_act1: Dictionary = bru_ch_zones[0] if bru_ch_zones.size() > 0 else {}
+	var bru_z_act4: Dictionary = bru_ch_zones[3] if bru_ch_zones.size() > 3 else {}
+	check(
+		not bool(bru_d_std.get("disable_defense_towers", true))
+		and not bool(bru_d_vet.get("disable_defense_towers", true))
+		and bool(bru_d_bru.get("disable_defense_towers", false))
+		and absf(float(bru_d_bru.get("summon_cap_mult", 1.0)) - 0.30) < 0.001
+		and ChroniclesCatalog.is_buildable_disabled_in_difficulty(bru_b_sentry, bru_d_bru)
+		and ChroniclesCatalog.is_buildable_disabled_in_difficulty(bru_b_flak, bru_d_bru)
+		and ChroniclesCatalog.is_buildable_disabled_in_difficulty(bru_b_tesla, bru_d_bru)
+		and not ChroniclesCatalog.is_buildable_disabled_in_difficulty(bru_b_pwr, bru_d_bru)
+		and not ChroniclesCatalog.is_buildable_disabled_in_difficulty(bru_b_e2, bru_d_bru)
+		and not ChroniclesCatalog.is_buildable_disabled_in_difficulty(bru_b_sentry, bru_d_std)
+		and not ChroniclesCatalog.is_buildable_disabled_in_difficulty(bru_b_sentry, bru_d_vet),
+		"目录三档难度规则正确：仅最高难度 brutal 启用禁建防御塔与 summon_cap_mult=0.30"
+	)
+	check(
+		ChroniclesCatalog.effective_buildable_max(bru_b_sentry, bru_d_bru, bru_z_act1) == 0
+		and ChroniclesCatalog.effective_buildable_max(bru_b_flak, bru_d_bru, bru_z_act1) == 0
+		and ChroniclesCatalog.effective_buildable_max(bru_b_tesla, bru_d_bru, bru_z_act1) == 0
+		and ChroniclesCatalog.effective_buildable_max(bru_b_e2, bru_d_bru, bru_z_act1) == 2
+		and ChroniclesCatalog.effective_buildable_max(bru_b_flakt, bru_d_bru, bru_z_act1) == 2
+		and ChroniclesCatalog.effective_buildable_max(bru_b_shk, bru_d_bru, bru_z_act1) == 1
+		and ChroniclesCatalog.effective_buildable_max(bru_b_htnk, bru_d_bru, bru_z_act1) == 1
+		and ChroniclesCatalog.effective_buildable_max(bru_b_ttnk, bru_d_bru, bru_z_act1) == 1
+		and ChroniclesCatalog.effective_buildable_max(bru_b_htnk, bru_d_bru, bru_z_act4) == 1
+		and ChroniclesCatalog.effective_buildable_max(bru_b_ttnk, bru_d_bru, bru_z_act4) == 1
+		and ChroniclesCatalog.effective_buildable_max(bru_b_e2, bru_d_std, bru_z_act1) == 8
+		and ChroniclesCatalog.effective_buildable_max(bru_b_htnk, bru_d_std, bru_z_act4) == 4
+		and ChroniclesCatalog.effective_buildable_max(bru_b_ttnk, bru_d_std, bru_z_act4) == 3,
+		"brutal 难度防御塔上限归零，5 类召唤单位上限按 -70%% 削减（总上限 22/25 → 7，单兵种保底 1）且标准难度不受影响"
+	)
+
+	var prev_diff_brutal := ChroniclesProgress.active_difficulty_id
+	var prev_zone_brutal := ChroniclesProgress.active_start_zone_index
+	ChroniclesProgress.active_difficulty_id = "brutal"
+	ChroniclesProgress.active_start_zone_index = 0
+	var brutal_stage: ChroniclesTpsStage = (load("res://scenes/chronicles_tps_stage.tscn") as PackedScene).instantiate()
+	add_child(brutal_stage)
+	await get_tree().process_frame
+	brutal_stage.field_scrap = 5000
+	var scrap_before_tower := brutal_stage.field_scrap
+	var blk_place_1 := brutal_stage.begin_tower_placement_by_key(1)
+	var blk_place_2 := brutal_stage.begin_tower_placement_by_key(2)
+	var blk_place_3 := brutal_stage.begin_tower_placement_by_key(3)
+	var blk_eval_1 := brutal_stage.evaluate_tower_placement("SENTRY", Vector3(-6.0, 0.0, -8.0), Vector3.UP)
+	var blk_try_1 := brutal_stage.try_build("SENTRY", Vector3(-6.0, 0.0, -8.0))
+	var blk_try_2 := brutal_stage.try_build_by_key(2, Vector3(6.0, 0.0, -8.0))
+	var blk_try_3 := brutal_stage.try_build("TESLA_COIL", Vector3(0.0, 0.0, -10.0))
+	# 旋转建造盘选中 0 号扇区（SENTRY）确认也必须拦截
+	brutal_stage.open_build_wheel(false, "tab")
+	brutal_stage.build_wheel_selected_index = 0
+	var blk_wheel_tower := brutal_stage.confirm_build_wheel_selection()
+	check(
+		not blk_place_1 and not blk_place_2 and not blk_place_3
+		and not bool(blk_eval_1.get("valid", true))
+		and not blk_try_1 and not blk_try_2 and not blk_try_3
+		and not blk_wheel_tower
+		and not brutal_stage.is_placing_tower()
+		and brutal_stage.player_defenses.is_empty()
+		and brutal_stage.field_scrap == scrap_before_tower,
+		"brutal 战场下全路径（快捷键/选点预览/坐标校验/直建/建造轮盘）均禁止建造三类防御塔且不扣补给"
+	)
+
+	# 验证 brutal 难度下 5 类召唤单位实机招满即受 -70% 上限拦截
+	var bru_e2_1 := brutal_stage.try_build("ALLY_E2", Vector3(-6.0, 0.0, 4.0))
+	var bru_e2_2 := brutal_stage.try_build("ALLY_E2", Vector3(-4.0, 0.0, 4.0))
+	var bru_e2_3 := brutal_stage.try_build("ALLY_E2", Vector3(-2.0, 0.0, 4.0))
+	var bru_flk_1 := brutal_stage.try_build("ALLY_FLAKT", Vector3(2.0, 0.0, 4.0))
+	var bru_flk_2 := brutal_stage.try_build("ALLY_FLAKT", Vector3(4.0, 0.0, 4.0))
+	var bru_flk_3 := brutal_stage.try_build("ALLY_FLAKT", Vector3(6.0, 0.0, 4.0))
+	var bru_shk_1 := brutal_stage.try_build("ALLY_SHK", Vector3(-5.0, 0.0, 1.0))
+	var bru_shk_2 := brutal_stage.try_build("ALLY_SHK", Vector3(-3.0, 0.0, 1.0))
+	var bru_htk_1 := brutal_stage.try_build("ALLY_HTNK", Vector3(0.0, 0.0, 0.0))
+	var bru_htk_2 := brutal_stage.try_build("ALLY_HTNK", Vector3(3.0, 0.0, 0.0))
+	var bru_ttk_1 := brutal_stage.try_build("ALLY_TTNK", Vector3(-6.0, 0.0, -2.0))
+	var bru_ttk_2 := brutal_stage.try_build("ALLY_TTNK", Vector3(6.0, 0.0, -2.0))
+	check(
+		bru_e2_1 and bru_e2_2 and not bru_e2_3
+		and bru_flk_1 and bru_flk_2 and not bru_flk_3
+		and bru_shk_1 and not bru_shk_2
+		and bru_htk_1 and not bru_htk_2
+		and bru_ttk_1 and not bru_ttk_2,
+		"brutal 实机召唤上限严格生效：动员兵 2、防空兵 2、磁暴兵 1、犀牛坦克 1、磁暴坦克 1，超编全部拦截"
+	)
+
+	# 刷新 HUD 检查禁建态与缩减后上限展示
+	brutal_stage._update_hud_state(0.05)
+	var hud_sentry_disabled := false
+	var hud_e2_cap_ok := false
+	var hud_htnk_cap_ok := false
+	for sc_raw in brutal_stage.hud._build_slot_cards:
+		var sc: Dictionary = sc_raw
+		var sid := str(sc.get("id", ""))
+		if sid == "SENTRY":
+			hud_sentry_disabled = bool(sc.get("disabled", false)) and int(sc.get("max", -1)) == 0 and (sc.count_lbl as Label).text == "禁建" and "禁建" in (sc.cost_lbl as Label).text
+		elif sid == "ALLY_E2":
+			hud_e2_cap_ok = (not bool(sc.get("disabled", true))) and int(sc.get("max", 0)) == 2
+		elif sid == "ALLY_HTNK":
+			hud_htnk_cap_ok = (not bool(sc.get("disabled", true))) and int(sc.get("max", 0)) == 1
+	check(
+		hud_sentry_disabled and hud_e2_cap_ok and hud_htnk_cap_ok,
+		"brutal 战场 HUD 建造侧栏正确标红禁建防御塔（禁建/max=0）并实时展示削减后的召唤单位上限"
+	)
+
+	brutal_stage.queue_free()
+	await get_tree().process_frame
+	ChroniclesProgress.active_difficulty_id = prev_diff_brutal
+	ChroniclesProgress.active_start_zone_index = prev_zone_brutal
 
 	print("=== 验证完成：%d / %d 项通过，%d 失败 ===" % [checks - failed, checks, failed])
 	get_tree().quit(0 if failed == 0 else 1)

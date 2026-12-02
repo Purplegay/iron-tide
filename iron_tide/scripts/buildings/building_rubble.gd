@@ -23,6 +23,8 @@ static func _rubble_frame(source: Dictionary) -> int:
 static func _resolve_art(building_id: String) -> Dictionary:
 	var snow_site := RA2Art.allied_finale_site(building_id)
 	if not snow_site.is_empty(): return snow_site
+	var ra3_site := RA2Art.ra3_map_site(building_id)
+	if not ra3_site.is_empty(): return ra3_site
 	var data := GameData.get_building(building_id)
 	var art_id := str(data.get("art_id", building_id))
 	var source := RA2Art.art(art_id)

@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "key": "mtnk",
+  "armor_tex": "tactical_composite_armor_tex.png",
+  "tex_scale": 24,
+  "bump_strength": 0.52,
+  "camera_size": 94,
+  "camera_target_y": 10.5,
+  "frame_size": [
+    80,
+    80
+  ],
+  "draw_y_ratio": 0.57,
+  "model_scale": 1,
+  "turret_pivot": [
+    0,
+    0,
+    0
+  ],
+  "anchors": {
+    "muzzle": [
+      32.64,
+      12.94,
+      0.71
+    ],
+    "thruster_l": [
+      -22.4,
+      9.8,
+      6.2
+    ],
+    "thruster_r": [
+      -22.4,
+      9.8,
+      -6.2
+    ],
+    "core": [
+      -9.2,
+      19.6,
+      0
+    ]
+  },
+  "parts": {
+    "hull": {
+      "file": "hull.bin",
+      "tris": 12496,
+      "bounds": {
+        "min": [
+          -22.9,
+          0.16,
+          -16.65
+        ],
+        "max": [
+          22.6,
+          12.9,
+          16.65
+        ]
+      }
+    },
+    "turret": {
+      "file": "turret.bin",
+      "tris": 2356,
+      "bounds": {
+        "min": [
+          -16.4,
+          10.739999999999998,
+          -13.035306438432986
+        ],
+        "max": [
+          32.72,
+          22.46507841385565,
+          13.035306438432986
+        ]
+      }
+    }
+  }
+}

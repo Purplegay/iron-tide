@@ -8,14 +8,17 @@ const WarzoneRules = preload("res://scripts/warzone/rules.gd")
 static func entry(position: Vector2, title: String, actor = null, color := GOLD) -> Dictionary:
 	return {"position": position, "title": title, "actor": actor, "color": color, "status": "active"}
 
+static func _warzone_mode(world) -> bool:
+	return WarzoneRules.active() or bool(world.grand_sector_mode)
+
 static func eligible(world) -> bool:
-	if WarzoneRules.active():
+	if _warzone_mode(world):
 		return not world.endless and not world.gm_unit_lab and not preload("res://scripts/expedition/rules.gd").active()
 	return not world.skirmish and not world.endless and not world.gm_unit_lab and not preload("res://scripts/expedition/rules.gd").active()
 
 static func marks(world, radar: bool) -> Array:
 	if world.ended or not eligible(world): return []
-	if WarzoneRules.active(): return warzone_enemies(world)
+	if _warzone_mode(world): return warzone_enemies(world)
 	if world.allied_state.has("time_shift"): return world.TimeShift.radar_marks(world)
 	if world.allied_state.has("hollywood"): return world.Hollywood.markers(world, radar)
 	if world.allied_state.has("allied_first"): return world.AlliedFirst.marks(world, radar)
@@ -29,10 +32,17 @@ static func marks(world, radar: bool) -> Array:
 				result.append(entry(b.position, "摧毁孵化巢", b))
 	return result
 
+static func _is_warzone_hostile(world, side: String) -> bool:
+	if bool(world.grand_sector_mode):
+		if side.is_empty() or side == "ally" or side == "neutral":
+			return false
+		return not BattleRequest.friendly("ally", side)
+	return side == "enemy"
+
 static func warzone_enemies(world) -> Array:
 	var result: Array = []
 	for b in world.buildings:
-		if not world.actor_alive(b) or b.side != "enemy":
+		if not world.actor_alive(b) or not _is_warzone_hostile(world, str(b.side)):
 			continue
 		var bname: String = str(b.display_name) if not str(b.display_name).is_empty() else str(b.building_id)
 		var title := "摧毁" + bname
@@ -40,7 +50,7 @@ static func warzone_enemies(world) -> Array:
 			title += "（总司令部）"
 		result.append(entry(b.position, title, b, Color.TOMATO))
 	for u in world.units:
-		if not world.actor_alive(u) or u.side != "enemy":
+		if not world.actor_alive(u) or not _is_warzone_hostile(world, str(u.side)):
 			continue
 		if u.embarked_in != null:
 			continue

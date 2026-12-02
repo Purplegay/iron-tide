@@ -533,6 +533,14 @@ func _draw() -> void:
 	var col_b_enemy := Color(1.0, 0.45, 0.4)
 	var col_u_ally := Color(0.55, 0.85, 1.0)
 	var col_u_enemy := Color(1.0, 0.55, 0.45)
+	var px_x := projection.x.x
+	var px_y := projection.x.y
+	var py_x := projection.y.x
+	var py_y := projection.y.y
+	var po_x := projection.origin.x
+	var po_y := projection.origin.y
+	const INV_FOG := 1.0 / 40.0
+	var b_scale := k * 1.6
 	# 建筑
 	for entry in battle.buildings:
 		if not is_instance_valid(entry): continue
@@ -540,10 +548,10 @@ func _draw() -> void:
 		if b._dead or b.hp <= 0.0 or b.is_queued_for_deletion(): continue
 		var b_slot := b._side_slot
 		var is_friendly: bool = b_slot < af_len and ally_friend_slots[b_slot] != 0
+		var bp := b.global_position
 		if not is_friendly:
 			if use_fog_fast:
-				var bp := b.global_position
-				var cell_vis := bp.x >= 0.0 and bp.y >= 0.0 and bp.x < map and bp.y < map and ally_cells[int(bp.y / 40.0) * fog_w + int(bp.x / 40.0)] != 0
+				var cell_vis := bp.x >= 0.0 and bp.y >= 0.0 and bp.x < map and bp.y < map and ally_cells[int(bp.y * INV_FOG) * fog_w + int(bp.x * INV_FOG)] != 0
 				var bs: Dictionary = b.special
 				if not cell_vis:
 					if bs.is_empty() or (bs.size() == 1 and (bs.has("brutal_shield") or bs.has("progression_v1"))) or (not bs.has("reed_watch") and not bs.has("contact_reporters")):
@@ -552,10 +560,12 @@ func _draw() -> void:
 				elif not (no_mirage and (bs.is_empty() or (bs.size() == 1 and bs.has("brutal_shield")))):
 					if not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", b, null, false, null, ally_cells): continue
 			elif not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", b): continue
-		var p2: Vector2 = projection * b.global_position
+		var p2_x := bp.x * px_x + bp.y * py_x + po_x
+		var p2_y := bp.x * px_y + bp.y * py_y + po_y
 		var col := b._col if (use_actor_col or (is_hollywood_mission and b_slot == BattleRequest.SLOT_ENEMY)) else (col_neutral if b._is_neutral else (col_b_ally if is_friendly else col_b_enemy))
-		var sz: float = maxf(4.0, b.radius * k * 1.6)
-		draw_rect(Rect2(p2 - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), col)
+		var sz: float = maxf(4.0, b.radius * b_scale)
+		var half := sz * 0.5
+		draw_rect(Rect2(p2_x - half, p2_y - half, sz, sz), col)
 	# 单位
 	for entry in battle.units:
 		if not is_instance_valid(entry): continue
@@ -563,12 +573,12 @@ func _draw() -> void:
 		if u._dead or u.hp <= 0.0 or u.embarked_in != null or u.is_queued_for_deletion(): continue
 		var u_slot := u._side_slot
 		var is_friendly: bool = u_slot < af_len and ally_friend_slots[u_slot] != 0
+		var up := u.global_position
 		if not is_friendly:
 			if use_fog_fast:
-				var up := u.global_position
-				var cell_vis := up.x >= 0.0 and up.y >= 0.0 and up.x < map and up.y < map and ally_cells[int(up.y / 40.0) * fog_w + int(up.x / 40.0)] != 0
+				var cell_vis := up.x >= 0.0 and up.y >= 0.0 and up.x < map and up.y < map and ally_cells[int(up.y * INV_FOG) * fog_w + int(up.x * INV_FOG)] != 0
 				var us: Dictionary = u.special
-				var u_sync := us.is_empty() or u._special_keys_snap.size() == us.size()
+				var u_sync := us.is_empty() or u._sk_len == us.size()
 				if not cell_vis:
 					if (not has_buoys or not u.is_naval) and (us.is_empty() or (u_sync and (u._special_flags & Unit._SF_VISIBLE) == 0) or (not u_sync and not us.has("reed_watch") and not us.has("contact_reporters"))):
 						continue
@@ -576,7 +586,7 @@ func _draw() -> void:
 				elif not (no_mirage and not u._is_underwater_type and (us.is_empty() or (u_sync and (u._special_flags & vis_mask) == 0))):
 					if not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", u, null, false, null, ally_cells): continue
 			elif not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", u): continue
-		var p3: Vector2 = projection * u.global_position
+		var p3 := Vector2(up.x * px_x + up.y * py_x + po_x, up.x * px_y + up.y * py_y + po_y)
 		var col2 := u._col if (use_actor_col or (is_hollywood_mission and u_slot == BattleRequest.SLOT_ENEMY) or HouseColor.expedition_reinforcement(u, u.side)) else (col_u_ally if is_friendly else col_u_enemy)
 		draw_circle(p3, 1.8, col2)
 	# 雷达事件闪烁（B3）：受袭红环 / 建成黄环，随时间扩散淡出

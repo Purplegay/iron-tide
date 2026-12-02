@@ -22,7 +22,9 @@ func exercise_mode(mode: String) -> void:
 	check(is_equal_approx(active.frac,float(current.elapsed)/float(current.time)) and active.phase=="producing",mode+": building reads actual queue progress")
 	check(hud._prod_wipes.GAREFN.phase=="waiting" and hud._prod_wipes.GAREFN.frac==0,mode+": reservation has no fake progress")
 	check(active.mouse_filter==Control.MOUSE_FILTER_IGNORE and active._badge_label.mouse_filter==Control.MOUSE_FILTER_IGNORE,mode+": clock and badge do not intercept clicks")
-	check(active.clock_rect().size.x<50 and active.clock_rect().size.y<40,mode+": mask limited to portrait not name and price")
+	var clock_bounds: Rect2 = active.clock_rect()
+	var card_bounds := Rect2(Vector2.ZERO, hud._prod_buttons.GAPOWR.size)
+	check(card_bounds.encloses(clock_bounds) and clock_bounds.size.x >= 44.0 and clock_bounds.size.y >= 36.0,mode+": mask fits icon-only cameo portrait")
 	var progress: float=active.frac
 	battle.structure_right_click("GAPOWR"); battle._tick_structure_queue(1.0); await refresh()
 	check(active.phase=="paused" and active.frac==progress,mode+": RMB hold stops clock without losing progress")

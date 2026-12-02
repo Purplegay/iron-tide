@@ -6,6 +6,7 @@ static var pixels:Image
 static var data:Dictionary={}
 static var scale_cache:Dictionary={}
 var surface:ShaderMaterial
+var model_3d:HeroVehicle3DModel
 var original_filter:int
 var clock:=0.0
 var body_rect:=Rect2()
@@ -35,7 +36,10 @@ static func draw_preview(canvas,foot:Vector2,width:float,frame:int,tint:Color) -
 
 static func configure(actor,color:Color) -> void:
 	if not handles(actor):
+		var owns_leizhu: bool = actor.unit_id == "TTNK" or (actor.hero_art != null and actor.hero_art.get_script() == load("res://scripts/units/leizhu_art.gd"))
 		if actor.hero_art!=null:actor.texture_filter=actor.hero_art.original_filter
+		if owns_leizhu:
+			HeroVehicle3DModel.detach(actor)
 		actor.hero_art=null
 		return
 	ensure_asset()
@@ -46,9 +50,17 @@ static func configure(actor,color:Color) -> void:
 		actor.hero_art.surface=ShaderMaterial.new()
 		actor.hero_art.surface.shader=preload("res://shaders/leizhu_copper.gdshader")
 	actor.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	actor.material=actor.hero_art.surface
-	actor.material.set_shader_parameter("house_color",color)
-	actor.material.set_shader_parameter("atlas_texel",Vector2.ONE/Vector2(texture.get_size()))
+	actor.hero_art.surface.set_shader_parameter("house_color",color)
+	actor.hero_art.surface.set_shader_parameter("atlas_texel",Vector2.ONE/Vector2(texture.get_size()))
+	if HeroVehicle3DModel.available("ttnk"):
+		actor.hero_art.model_3d=HeroVehicle3DModel.attach(actor,"ttnk")
+		if actor.hero_art.model_3d!=null:
+			actor.hero_art.model_3d.set_house_color(color)
+			actor.material=null
+		else:
+			actor.material=actor.hero_art.surface
+	else:
+		actor.material=actor.hero_art.surface
 	actor.hero_art.tick(actor,0)
 
 static func ensure_asset() -> void:
@@ -87,12 +99,18 @@ func tick(actor,dt:float) -> void:
 	surface.set_shader_parameter("online",not stopped)
 	surface.set_shader_parameter("phase",clock)
 	surface.set_shader_parameter("supplying",state.get("power_active",false) and not stopped)
-	if actor.is_visible_in_tree() and not actor._dead:actor.queue_redraw()
+	if is_instance_valid(model_3d):
+		model_3d.tick_model(dt)
+	elif actor.is_visible_in_tree() and not actor._dead:actor.queue_redraw()
 
 func draw_on(actor) -> void:
 	var value:=pose(actor);var factor:float=value.scale
 	body_rect=value.rect;source_rect=value.source
 	var alpha:float=preload("res://scripts/units/ra3_cloak_visual.gd").opacity(actor)
+	if is_instance_valid(model_3d):
+		model_3d.draw_on(actor,alpha,float(actor._visual_lift()))
+		actor._art_frame=0;actor._turret_draw_rect=Rect2()
+		return
 	Iso.shadow(actor,Vector2(actor.radius*.12,actor.radius*.15),actor.radius*1.15,.3*alpha)
 	actor.draw_texture_rect_region(texture,body_rect,source_rect,Color(1,1,1,alpha))
 	preload("res://scripts/ui/unit_selection_outline.gd").capture(actor,texture,body_rect,source_rect,alpha)
@@ -101,25 +119,55 @@ func draw_on(actor) -> void:
 	actor._art_frame=0;actor._turret_draw_rect=Rect2()
 	if float(actor.special.leizhu.get("shutdown_left",0))>0:return
 	# Short moving copper highlights make the circular segmented coil rotate.
-	# No particles, node allocation, or permanent lightning outside the chassis.
+	# Plus continuous violet-blue Tesla crown lightning dancing between the 6 electrode tips
+	# (intensifies in power_active supply mode, extinguishes on shutdown, never allocates nodes).
 	var radius:=float(data.coil_radius)*factor
 	for segment in 3:
 		var points:=PackedVector2Array()
 		for step in 6:
 			var angle:=clock*1.5+segment*TAU/3+step*.07
 			points.append(value.coil+Vector2(cos(angle),sin(angle)*.45)*radius)
-		actor.draw_polyline(points,Color(.82,.55,.3,.65*alpha),1,true)
-	if actor.special.leizhu.get("power_active",false):
-		actor.draw_circle(value.reactor,2.3,Color(.7,.9,1,.65*alpha))
-		# Confined to the copper crown: supply feedback, not a fake attack beam.
-		for arc in 2:
-			var points:=PackedVector2Array()
-			for step in 9:
-				var angle:=clock*1.8+arc*PI+step*.12
-				var jitter:=sin(clock*26+step*7)*.7
-				points.append(value.coil+Vector2(cos(angle),sin(angle)*.5)*(radius+jitter))
-			actor.draw_polyline(points,Color(.2,.55,1,.25*alpha),2.5,true)
-			actor.draw_polyline(points,Color(.65,.88,1,.85*alpha),.7,true)
+		actor.draw_polyline(points,Color(.86,.58,.32,.60*alpha),1.0,true)
+	var supplying:bool=bool(actor.special.leizhu.get("power_active",false))
+	var yaw_off:float=float(value.frame)*TAU/32.0
+	var crown_center:Vector2=value.coil+Vector2(0.0,-2.6*factor*3.0)
+	var arc_rx:float=radius*1.02
+	var arc_ry:float=radius*0.46
+	# Subtle violet-blue plasma halo on the 6 crown electrode tips
+	for tip_i in 6:
+		var ta:float=yaw_off+float(tip_i)*TAU/6.0+PI/6.0
+		var tip_p:Vector2=crown_center+Vector2(cos(ta)*arc_rx,sin(ta)*arc_ry)
+		var tip_pulse:float=0.65+0.35*sin(clock*7.5+float(tip_i)*1.7)
+		actor.draw_circle(tip_p,(3.2 if supplying else 2.2)*tip_pulse,Color(.58,.32,1.0,(0.32 if supplying else 0.22)*alpha))
+		actor.draw_circle(tip_p,(1.3 if supplying else 0.9)*tip_pulse,Color(.88,.82,1.0,(0.75 if supplying else 0.52)*alpha))
+	# Jagged violet-blue Tesla crown lightning arcs leaping along the upper crown ring!
+	var arc_count:int=5 if supplying else 3
+	var arc_span:float=0.95 if supplying else 0.78
+	for arc in arc_count:
+		var base_a:float=clock*(2.4 if supplying else 1.55)+float(arc)*TAU/float(arc_count)
+		var points:=PackedVector2Array()
+		var segs:int=8
+		for step in segs+1:
+			var u:float=float(step)/float(segs)
+			var a:float=base_a+u*arc_span
+			var mid_env:float=sin(u*PI)
+			var seed_v:float=clock*19.0+float(arc)*11.3+float(step)*5.7
+			var rad_jit:float=sin(seed_v)*(1.85 if supplying else 1.25)*mid_env
+			var lift_jit:float=(cos(seed_v*1.37)*1.4-1.35)*mid_env
+			points.append(crown_center+Vector2(cos(a)*(arc_rx+rad_jit),sin(a)*(arc_ry+rad_jit*0.45)+lift_jit))
+		actor.draw_polyline(points,Color(.56,.26,1.0,(0.40 if supplying else 0.28)*alpha),3.2 if supplying else 2.4,true)
+		actor.draw_polyline(points,Color(.68,.58,1.0,(0.78 if supplying else 0.62)*alpha),1.4 if supplying else 1.1,true)
+		actor.draw_polyline(points,Color(.94,.92,1.0,(0.96 if supplying else 0.85)*alpha),0.65,true)
+	# One crisp inner spark jumping from crown ring to the central furnace dome cap
+	var inner_a:float=clock*2.9+1.1
+	var rim_p:Vector2=crown_center+Vector2(cos(inner_a)*arc_rx,sin(inner_a)*arc_ry)
+	var cap_p:Vector2=crown_center+Vector2(0.0,-0.8)
+	var mid_p:Vector2=rim_p.lerp(cap_p,0.5)+Vector2(sin(clock*23.0)*1.1,-1.4+cos(clock*17.0)*0.7)
+	var inner_pts:=PackedVector2Array([rim_p,mid_p,cap_p])
+	actor.draw_polyline(inner_pts,Color(.58,.28,1.0,(0.36 if supplying else 0.24)*alpha),2.4,true)
+	actor.draw_polyline(inner_pts,Color(.92,.88,1.0,(0.88 if supplying else 0.72)*alpha),0.7,true)
+	if supplying:
+		actor.draw_circle(value.reactor,2.8,Color(.72,.68,1.0,.68*alpha))
 
 func muzzle(actor) -> Vector2:
 	return actor.global_position+RA2Art.art_dir(pose(actor).coil-Vector2(0,3))

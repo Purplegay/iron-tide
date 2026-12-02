@@ -13,6 +13,7 @@ static func color_for(faction: String) -> Color:
 		"allied": return Color("57a8ff")
 		"soviet": return Color("ff5b4a")
 		"yuri", "thirdside": return Color("b97aff")
+		"gdi": return Color("f0b429")
 		"empire": return Color("ffd24a")
 		"swarm": return Color("a56bff")
 	return Color("57a8ff")

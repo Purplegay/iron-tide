@@ -28,32 +28,66 @@ func reset(ground: PackedFloat32Array) -> void:
 
 func add_shape(pos: Vector2, poly: PackedVector2Array, radius: float, grid_size: float) -> void:
 	var bounds := Placement.aabb(poly,pos) if not poly.is_empty() else Rect2(pos-Vector2.ONE*radius,Vector2.ONE*radius*2)
+	add_shape_with_bounds(pos, poly, bounds, radius, grid_size)
+
+func add_shape_with_bounds(pos: Vector2, poly: PackedVector2Array, bounds: Rect2, radius: float, grid_size: float) -> void:
 	# Only neighbouring footprints can form a gate. Long rows of walls should
 	# not make each terrain rebuild compare every pair on the map.
-	var pad := 2.5 * grid_size
-	var reach := bounds.grow(pad)
-	var fx := floori(reach.position.x / BIN)
-	var fy := floori(reach.position.y / BIN)
-	var lx := floori(reach.end.x / BIN)
-	var ly := floori(reach.end.y / BIN)
-	var neighbors := {}
-	for y in range(fy, ly + 1):
-		for x in range(fx, lx + 1):
-			var bin = shape_bins.get(Vector2i(x, y))
-			if bin == null: continue
-			for index in bin: neighbors[index] = true
-	for index in neighbors:
-		var box: Rect2 = shapes[index].bounds
-		if not box.grow(pad).intersects(bounds): continue
-		record_gap(bounds,box,false)
-		record_gap(bounds,box,true)
-	fx = floori(bounds.position.x / BIN)
-	fy = floori(bounds.position.y / BIN)
-	lx = floori(bounds.end.x / BIN)
-	ly = floori(bounds.end.y / BIN)
+	var ax0 := bounds.position.x
+	var ay0 := bounds.position.y
+	var ax1 := bounds.end.x
+	var ay1 := bounds.end.y
 	var new_idx := shapes.size()
-	for y in range(fy, ly + 1):
-		for x in range(fx, lx + 1):
+	if new_idx > 0:
+		var pad := 2.5 * grid_size
+		var ax0_p := ax0 - pad
+		var ay0_p := ay0 - pad
+		var ax1_p := ax1 + pad
+		var ay1_p := ay1 + pad
+		var fx := floori(ax0_p / BIN)
+		var fy := floori(ay0_p / BIN)
+		var lx := floori(ax1_p / BIN)
+		var ly := floori(ay1_p / BIN)
+		var cap := _visit_marks.size()
+		if cap < new_idx:
+			_visit_marks.resize(maxi(new_idx, cap * 2 + 64))
+		_visit_gen += 1
+		var gen := _visit_gen
+		for y in range(fy, ly + 1):
+			for x in range(fx, lx + 1):
+				var bin = shape_bins.get(Vector2i(x, y))
+				if bin == null: continue
+				for index: int in bin:
+					if _visit_marks[index] == gen: continue
+					_visit_marks[index] = gen
+					var box: Rect2 = shapes[index].bounds
+					var bx0 := box.position.x
+					var by0 := box.position.y
+					var bx1 := box.end.x
+					var by1 := box.end.y
+					if not (bx0 < ax1_p and bx1 > ax0_p and by0 < ay1_p and by1 > ay0_p): continue
+					var h_low := minf(ay1, by1)
+					var h_high := maxf(ay0, by0)
+					if h_high > h_low and minf(ax1, bx1) > maxf(ax0, bx0):
+						var mid_y := (h_low + h_high) * 0.5
+						geometry_revision += 1
+						_horizontal_gates.append(gates.size())
+						_gates_sorted = false
+						gates.append({"a": Vector2(minf(ax0, bx0), mid_y), "b": Vector2(maxf(ax1, bx1), mid_y), "axis": Vector2.RIGHT, "width": h_high - h_low})
+					var v_low := minf(ax1, bx1)
+					var v_high := maxf(ax0, bx0)
+					if v_high > v_low and minf(ay1, by1) > maxf(ay0, by0):
+						var mid_x := (v_low + v_high) * 0.5
+						geometry_revision += 1
+						_vertical_gates.append(gates.size())
+						_gates_sorted = false
+						gates.append({"a": Vector2(mid_x, minf(ay0, by0)), "b": Vector2(mid_x, maxf(ay1, by1)), "axis": Vector2.DOWN, "width": v_high - v_low})
+	var bfx := floori(ax0 / BIN)
+	var bfy := floori(ay0 / BIN)
+	var blx := floori(ax1 / BIN)
+	var bly := floori(ay1 / BIN)
+	for y in range(bfy, bly + 1):
+		for x in range(bfx, blx + 1):
 			var key := Vector2i(x, y)
 			var bin = shape_bins.get(key)
 			if bin == null:

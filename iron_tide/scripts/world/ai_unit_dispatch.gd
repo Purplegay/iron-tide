@@ -5,86 +5,220 @@ const LIMITS := [128,64,32,16]
 const WAITING := "ai_dispatch_waiting"
 const COMBAT_WINDOW := 2.0
 const NORMAL_SHARE_DIVISOR := 4
+const _AIR_RELIEF = preload("res://scripts/world/air_relief.gd")
+const _ASSEMBLY = preload("res://scripts/world/skirmish_assembly.gd")
+const _BLOCKED_ROUTE = preload("res://scripts/world/ai_blocked_route.gd")
+const _FORTRESS_CREW = preload("res://scripts/world/skirmish_fortress_crew.gd")
 var frame := -1
 var admitted := {}
+var _admitted_list: Array = []
+var _admitted_count := 0
+var _admit_gen := 0
+var _self_id := 0
 var limit := 128
+var _combat_watch: Dictionary = {}
+var _tracked_waiting: Dictionary = {}
+var _wait_seq: int = 1
+
+func _init() -> void:
+	_self_id = get_instance_id()
+
+func _sync_waiting_tracking(waiting: Dictionary) -> void:
+	_tracked_waiting = waiting
+	for unit in waiting:
+		if is_instance_valid(unit) and unit is Unit:
+			var u: Unit = unit
+			u._dispatch_wait_seq = _wait_seq
+			_wait_seq += 1
+			if not u._is_ally and _in_combat(u):
+				_combat_watch[u] = true
 
 func _begin(world) -> void:
 	var now := Engine.get_process_frames()
 	if frame == now: return
 	frame = now
+	_admit_gen += 1
 	admitted.clear()
+	_admitted_list.clear()
+	_admitted_count = 0
 	var lim: int = LIMITS[world.frame_pacing.tier] if is_instance_valid(world.frame_pacing) else LIMITS[0]
 	limit = lim
 	var waiting_raw = world.allied_state.get(WAITING)
 	if waiting_raw == null: return
 	var waiting: Dictionary = waiting_raw
 	if waiting.is_empty(): return
+	if not is_same(_tracked_waiting, waiting):
+		_sync_waiting_tracking(waiting)
 	var tick := Engine.get_physics_frames()
 	# Only classify requests when they actually compete for this frame.
 	var congested := waiting.size() > lim
-	var normal_quota := lim >> 2
-	var combat_quota := lim - normal_quota
-	var combat: Array = []
-	var normal: Array = []
-	var stale: Array = []
 	var teams: Dictionary = BattleRequest.house_teams
+	if BattleRequest._team_by_slot_count != teams.size():
+		BattleRequest.sync_team_slots()
+	var tbs: PackedInt32Array = BattleRequest._team_by_slot
+	var tbs_len := tbs.size()
 	var enemy_slot := BattleRequest.SLOT_ENEMY
+	var sid := _self_id
+	var gen := _admit_gen
+	if not congested:
+		var stale: Array = []
+		for unit in waiting:
+			var entry: Dictionary = waiting[unit]
+			if not is_instance_valid(unit) or not unit is Unit:
+				stale.append(unit)
+				continue
+			var u: Unit = unit
+			var sl := u._side_slot
+			if u._dead or u.hp <= 0.0 or u.is_queued_for_deletion() or u._is_ally or u.side != entry["owner"] or (sl != enemy_slot and not (sl >= 0 and sl < tbs_len and tbs[sl] >= 0) and not (sl >= tbs_len and teams.has(u.side))):
+				stale.append(unit)
+				continue
+			var pt = entry.get("path_tick")
+			if pt != null:
+				var pt_i: int = int(pt)
+				if tick < pt_i or tick - pt_i > 4:
+					entry.erase("path_tick")
+			if entry.size() == 1:
+				stale.append(unit)
+				continue
+			admitted[u] = true
+			_admitted_list.append(u)
+			u._dispatch_admit_owner = sid
+			u._dispatch_admit_gen = gen
+		if not stale.is_empty():
+			for dead_u in stale:
+				waiting.erase(dead_u)
+		_admitted_count = _admitted_list.size()
+		return
+	var normal_quota := lim >> 2
+	var combat: Array = []
+	var combat_seqs: PackedInt64Array = PackedInt64Array()
+	var combat_set := {}
+	var stale_c: Array = []
 	var c_len := 0
+	if not _combat_watch.is_empty():
+		var cw_drop: Array = []
+		for unit in _combat_watch:
+			if not is_instance_valid(unit) or not (unit is Unit):
+				cw_drop.append(unit)
+				continue
+			var u: Unit = unit
+			if u._dead or u.hp <= 0.0 or u.is_queued_for_deletion() or u._is_ally:
+				cw_drop.append(unit)
+				if waiting.has(unit): stale_c.append(unit)
+				continue
+			var in_c: bool = u._return_timer > 0.0 or u._hp_flash > 0.0 or u._muzzle > 0.0
+			if not in_c:
+				var ex: float = u._ai_exchange_at
+				if ex == -2.0:
+					var sp: Dictionary = u.special
+					if not sp.is_empty() and sp.has("ai_exchange_at"):
+						ex = float(sp["ai_exchange_at"])
+					else:
+						ex = -1.0
+					u._ai_exchange_at = ex
+				if ex >= 0.0:
+					var since: float = u._anim - ex
+					in_c = since >= 0.0 and since < COMBAT_WINDOW
+			if not in_c:
+				cw_drop.append(unit)
+				continue
+			var e_raw = waiting.get(u)
+			if e_raw == null: continue
+			var e: Dictionary = e_raw
+			var sl := u._side_slot
+			if u.side != e["owner"] or (sl != enemy_slot and not (sl >= 0 and sl < tbs_len and tbs[sl] >= 0) and not (sl >= tbs_len and teams.has(u.side))):
+				stale_c.append(u)
+				continue
+			var pt = e.get("path_tick")
+			if pt != null:
+				var pt_i: int = int(pt)
+				if tick < pt_i or tick - pt_i > 4:
+					e.erase("path_tick")
+			if e.size() == 1:
+				stale_c.append(u)
+				continue
+			combat_set[u] = true
+			var s_val: int = u._dispatch_wait_seq
+			if c_len < lim:
+				combat.append(u)
+				combat_seqs.append(s_val)
+				var j := c_len
+				c_len += 1
+				while j > 0 and combat_seqs[j - 1] > s_val:
+					combat_seqs[j] = combat_seqs[j - 1]
+					combat[j] = combat[j - 1]
+					j -= 1
+				combat_seqs[j] = s_val
+				combat[j] = u
+			elif s_val < combat_seqs[lim - 1]:
+				var j := lim - 1
+				while j > 0 and combat_seqs[j - 1] > s_val:
+					combat_seqs[j] = combat_seqs[j - 1]
+					combat[j] = combat[j - 1]
+					j -= 1
+				combat_seqs[j] = s_val
+				combat[j] = u
+		for u in cw_drop: _combat_watch.erase(u)
+	var n_cap := maxi(normal_quota, lim - c_len)
+	var normal: Array = []
 	var n_len := 0
 	for unit in waiting:
-		var entry: Dictionary = waiting[unit]
+		if not combat_set.is_empty() and combat_set.has(unit): continue
 		if not is_instance_valid(unit) or not unit is Unit:
-			stale.append(unit)
+			stale_c.append(unit)
 			continue
 		var u: Unit = unit
-		if u._dead or u.hp <= 0.0 or u.is_queued_for_deletion() or u._is_ally or u.side != entry["owner"] or (u._side_slot != enemy_slot and not teams.has(u.side)):
-			stale.append(unit)
+		var entry: Dictionary = waiting[u]
+		var sl := u._side_slot
+		if u._dead or u.hp <= 0.0 or u.is_queued_for_deletion() or u._is_ally or u.side != entry["owner"] or (sl != enemy_slot and not (sl >= 0 and sl < tbs_len and tbs[sl] >= 0) and not (sl >= tbs_len and teams.has(u.side))):
+			stale_c.append(u)
 			continue
-		# If no physics step happened between two renders, keep a path request
-		# in line until its caller actually gets to use the reservation.
 		var pt = entry.get("path_tick")
 		if pt != null:
 			var pt_i: int = int(pt)
 			if tick < pt_i or tick - pt_i > 4:
 				entry.erase("path_tick")
 		if entry.size() == 1:
-			stale.append(unit)
+			stale_c.append(u)
 			continue
-		if not congested:
-			admitted[u] = true
-			continue
-		var in_combat: bool = u._return_timer > 0.0 or u._hp_flash > 0.0 or u._muzzle > 0.0
-		if not in_combat:
-			var ex: float = u._ai_exchange_at
-			if ex == -2.0:
-				var sp: Dictionary = u.special
-				if not sp.is_empty() and sp.has("ai_exchange_at"):
-					ex = float(sp["ai_exchange_at"])
-				else:
-					ex = -1.0
-				u._ai_exchange_at = ex
-			if ex >= 0.0:
-				var since: float = u._anim - ex
-				in_combat = since >= 0.0 and since < COMBAT_WINDOW
-		if in_combat:
+		if u._return_timer > 0.0 or u._hp_flash > 0.0 or u._muzzle > 0.0:
+			_combat_watch[u] = true
 			if c_len < lim:
+				var s_val: int = u._dispatch_wait_seq
 				combat.append(u)
+				combat_seqs.append(s_val)
+				var j := c_len
 				c_len += 1
-		else:
-			if n_len < lim:
-				normal.append(u)
-				n_len += 1
-		if c_len >= combat_quota and n_len >= normal_quota:
+				while j > 0 and combat_seqs[j - 1] > s_val:
+					combat_seqs[j] = combat_seqs[j - 1]
+					combat[j] = combat[j - 1]
+					j -= 1
+				combat_seqs[j] = s_val
+				combat[j] = u
+				n_cap = maxi(normal_quota, lim - c_len)
+			continue
+		normal.append(u)
+		n_len += 1
+		if n_len >= n_cap:
 			break
-	if not stale.is_empty():
-		for dead_u in stale:
+	if not stale_c.is_empty():
+		for dead_u in stale_c:
 			waiting.erase(dead_u)
-	if congested:
-		# Oldest first inside each group. Give any unused share to the other group.
-		var combat_seats := mini(c_len, lim - mini(normal_quota, n_len))
-		for i in combat_seats: admitted[combat[i]] = true
-		for i in mini(n_len, lim - combat_seats): admitted[normal[i]] = true
+	# Oldest first inside each group. Give any unused share to the other group.
+	var combat_seats := mini(c_len, lim - mini(normal_quota, n_len))
+	for i in combat_seats:
+		var cu: Unit = combat[i]
+		admitted[cu] = true
+		_admitted_list.append(cu)
+		cu._dispatch_admit_owner = sid
+		cu._dispatch_admit_gen = gen
+	for i in mini(n_len, lim - combat_seats):
+		var nu: Unit = normal[i]
+		admitted[nu] = true
+		_admitted_list.append(nu)
+		nu._dispatch_admit_owner = sid
+		nu._dispatch_admit_gen = gen
+	_admitted_count = _admitted_list.size()
 
 static func record_exchange(attacker, target) -> void:
 	if not is_instance_valid(attacker) or not is_instance_valid(target): return
@@ -95,11 +229,13 @@ static func record_exchange(attacker, target) -> void:
 		if not au._is_ally and (au._side_slot == BattleRequest.SLOT_ENEMY or BattleRequest.house_teams.has(au.side)):
 			au._ai_exchange_at = au._anim
 			au.special.ai_exchange_at = au._anim
+			if au._combat_world != null: au._combat_world.ai_dispatch._combat_watch[au] = true
 	if target is Unit:
 		var tu: Unit = target
 		if not tu._is_ally and (tu._side_slot == BattleRequest.SLOT_ENEMY or BattleRequest.house_teams.has(tu.side)):
 			tu._ai_exchange_at = tu._anim
 			tu.special.ai_exchange_at = tu._anim
+			if tu._combat_world != null: tu._combat_world.ai_dispatch._combat_watch[tu] = true
 
 static func _in_combat(unit) -> bool:
 	if unit._return_timer > 0.0 or unit._hp_flash > 0.0 or unit._muzzle > 0.0: return true
@@ -113,11 +249,26 @@ static func _in_combat(unit) -> bool:
 	return since >= 0.0 and since < COMBAT_WINDOW
 
 func _admit(world,unit) -> bool:
-	if frame != Engine.get_process_frames():
+	var now := Engine.get_process_frames()
+	if frame != now:
 		_begin(world)
+	if unit is Unit:
+		var u: Unit = unit
+		if u._dispatch_admit_owner == _self_id and u._dispatch_admit_gen == _admit_gen:
+			return true
+		if _admitted_count >= limit:
+			return false
+		u._dispatch_admit_owner = _self_id
+		u._dispatch_admit_gen = _admit_gen
+		admitted[u] = true
+		_admitted_list.append(u)
+		_admitted_count += 1
+		return true
 	if admitted.has(unit): return true
-	if admitted.size() == limit: return false
+	if _admitted_count >= limit: return false
 	admitted[unit] = true
+	_admitted_list.append(unit)
+	_admitted_count += 1
 	return true
 
 func _entry(world,unit) -> Dictionary:
@@ -127,17 +278,65 @@ func _entry(world,unit) -> Dictionary:
 	if waiting==null:
 		waiting={}
 		state[WAITING]=waiting
+		_tracked_waiting = waiting
+	elif not is_same(_tracked_waiting, waiting):
+		_sync_waiting_tracking(waiting)
 	var entry=waiting.get(unit)
 	if entry==null:
 		entry={"owner":unit.side}
 		waiting[unit]=entry
+		if unit is Unit:
+			(unit as Unit)._dispatch_wait_seq = _wait_seq
+			_wait_seq += 1
 	return entry
+
+func allow_ai_unit(world: Battle, u: Unit) -> bool:
+	if not world.skirmish: return true
+	if frame != Engine.get_process_frames():
+		_begin(world)
+	if u._dispatch_admit_owner != _self_id or u._dispatch_admit_gen != _admit_gen:
+		if _admitted_count >= limit:
+			var state: Dictionary = world.allied_state
+			var waiting = state.get(WAITING)
+			if waiting == null:
+				waiting = {}
+				state[WAITING] = waiting
+				_tracked_waiting = waiting
+			elif not is_same(_tracked_waiting, waiting):
+				_sync_waiting_tracking(waiting)
+			var wdict: Dictionary = waiting
+			var entry = wdict.get(u)
+			if entry == null:
+				entry = {"owner": u.side}
+				wdict[u] = entry
+				u._dispatch_wait_seq = _wait_seq
+				_wait_seq += 1
+			var tick := Engine.get_physics_frames()
+			var edict: Dictionary = entry
+			if edict.get("path_tick", -1) != tick: edict["path_tick"] = tick
+			return false
+		u._dispatch_admit_owner = _self_id
+		u._dispatch_admit_gen = _admit_gen
+		admitted[u] = true
+		_admitted_list.append(u)
+		_admitted_count += 1
+	var waiting_raw = world.allied_state.get(WAITING)
+	if waiting_raw != null:
+		var wdict: Dictionary = waiting_raw
+		var entry_raw = wdict.get(u)
+		if entry_raw != null:
+			var edict: Dictionary = entry_raw
+			edict.erase("path_tick")
+			if edict.size() == 1: wdict.erase(u)
+	return true
 
 func allow(world, unit) -> bool:
 	if not world.skirmish: return true
 	if unit is Unit:
 		var u: Unit = unit
 		if u._is_ally or (u._side_slot != BattleRequest.SLOT_ENEMY and not BattleRequest.house_teams.has(u.side)): return true
+		if world is Battle:
+			return allow_ai_unit(world, u)
 	elif not BattleRequest.is_ai_house(unit.side):
 		return true
 	if not _admit(world,unit):
@@ -154,11 +353,52 @@ func allow(world, unit) -> bool:
 
 # Target acquisition can wait in the same fair queue as other AI decisions.
 # A grant wakes the ordinary unit think path, where current orders still win.
+func allow_scan_ai_unit(world: Battle, u: Unit) -> bool:
+	if not world.skirmish: return true
+	if frame != Engine.get_process_frames():
+		_begin(world)
+	if u._dispatch_admit_owner != _self_id or u._dispatch_admit_gen != _admit_gen:
+		if _admitted_count >= limit:
+			var state: Dictionary = world.allied_state
+			var waiting = state.get(WAITING)
+			if waiting == null:
+				waiting = {}
+				state[WAITING] = waiting
+				_tracked_waiting = waiting
+			elif not is_same(_tracked_waiting, waiting):
+				_sync_waiting_tracking(waiting)
+			var wdict: Dictionary = waiting
+			var entry = wdict.get(u)
+			if entry == null:
+				entry = {"owner": u.side, "scan": true}
+				wdict[u] = entry
+				u._dispatch_wait_seq = _wait_seq
+				_wait_seq += 1
+			elif not (entry as Dictionary).has("scan"):
+				(entry as Dictionary)["scan"] = true
+			return false
+		u._dispatch_admit_owner = _self_id
+		u._dispatch_admit_gen = _admit_gen
+		admitted[u] = true
+		_admitted_list.append(u)
+		_admitted_count += 1
+	var waiting_raw = world.allied_state.get(WAITING)
+	if waiting_raw != null:
+		var wdict: Dictionary = waiting_raw
+		var entry_raw = wdict.get(u)
+		if entry_raw != null:
+			var edict: Dictionary = entry_raw
+			edict.erase("scan")
+			if edict.size() == 1: wdict.erase(u)
+	return true
+
 func allow_scan(world, unit) -> bool:
 	if not world.skirmish: return true
 	if unit is Unit:
 		var u: Unit = unit
 		if u._is_ally or (u._side_slot != BattleRequest.SLOT_ENEMY and not BattleRequest.house_teams.has(u.side)): return true
+		if world is Battle:
+			return allow_scan_ai_unit(world, u)
 	elif not BattleRequest.is_ai_house(unit.side):
 		return true
 	if not _admit(world,unit):
@@ -180,7 +420,7 @@ static func retail_order_allowed(world,unit,order: Dictionary) -> bool:
 func submit(world, unit, order: Dictionary) -> void:
 	if is_instance_valid(unit) and not retail_order_allowed(world,unit,order): return
 	if is_instance_valid(unit) and unit.special.get("expedition_objective","")=="command":return
-	if is_instance_valid(unit) and preload("res://scripts/world/air_relief.gd").blocks_order(world,unit,order): return
+	if is_instance_valid(unit) and _AIR_RELIEF.blocks_order(world,unit,order): return
 	if not world.actor_alive(unit) or not BattleRequest.is_ai_house(unit.side): return
 	if _admit(world,unit):
 		cancel_order(world,unit)
@@ -230,14 +470,18 @@ func defer_job(world,unit,kind:String,value) -> bool:
 
 func pump(world) -> void:
 	if not world.skirmish or world.paused or world.ended or world.get_tree().paused: return
-	_begin(world)
+	if frame != Engine.get_process_frames():
+		_begin(world)
 	var waiting_raw = world.allied_state.get(WAITING)
 	if waiting_raw == null: return
 	var waiting: Dictionary = waiting_raw
 	if waiting.is_empty(): return
 	var contacts := {}
 	var phys_next := Engine.get_physics_frames() + 1
-	for unit in admitted:
+	var idx := 0
+	while idx < _admitted_list.size():
+		var unit = _admitted_list[idx]
+		idx += 1
 		var entry_raw = waiting.get(unit)
 		if entry_raw == null: continue
 		var entry: Dictionary = entry_raw
@@ -273,7 +517,7 @@ func pump(world) -> void:
 			var ship = jobs.board
 			if world.actor_alive(ship) and ship.side == u.side and u.special.get("ai_carrier") == ship:
 				if ship.unit_id == "BFRT":
-					preload("res://scripts/world/skirmish_fortress_crew.gd").board(ai, u, ship)
+					_FORTRESS_CREW.board(ai, u, ship)
 				else: u.logistics.request_board(ship)
 		var has_ops := jobs.has("operations")
 		var has_micro := jobs.has("micro")
@@ -283,12 +527,12 @@ func pump(world) -> void:
 
 static func _apply(world, unit, order: Dictionary) -> void:
 	if not retail_order_allowed(world,unit,order): return
-	if order.get("air_relief",false) and preload("res://scripts/world/air_relief.gd").assignment(world,unit).is_empty(): return
-	if preload("res://scripts/world/air_relief.gd").blocks_order(world,unit,order): return
+	if order.get("air_relief",false) and _AIR_RELIEF.assignment(world,unit).is_empty(): return
+	if _AIR_RELIEF.blocks_order(world,unit,order): return
 	if unit.embarked_in != null or unit.repairing or (not AlliedAbilities._frozen_candidates.is_empty() and AlliedAbilities.frozen(unit)): return
 	match order.kind:
 		"rally":
-			preload("res://scripts/world/skirmish_assembly.gd").park(world,unit,order.point)
+			_ASSEMBLY.park(world,unit,order.point)
 		"advance":
 			unit.special.erase("ai_assembly_point")
 			unit.special.erase("ai_assembly_cursor")
@@ -298,18 +542,24 @@ static func _apply(world, unit, order: Dictionary) -> void:
 			var used: Array[Vector2] = []
 			if not unit.is_air and world.path_service != null:
 				if order.batch>0:
-					for other in world.units:
-						if world.actor_alive(other) and other != unit and other.special.get("ai_formation_batch",-1)==order.batch:
-							used.append(other.move_target)
+					var batch_id = order.batch
+					var cand_units: Array = world._units_for_side(unit.side) if world is Battle else world.units
+					for other in cand_units:
+						if other == unit or not is_instance_valid(other): continue
+						var ou: Unit = other
+						if ou._dead or ou.hp <= 0.0 or ou.is_queued_for_deletion() or ou.special.is_empty(): continue
+						if ou.special.get("ai_formation_batch", -1) == batch_id:
+							used.append(ou.move_target)
 				goal = world.resolve_move_slot(unit,goal,used,order.spacing)
-			if preload("res://scripts/world/ai_blocked_route.gd").failed(world,unit,order.point,goal): return
+			if _BLOCKED_ROUTE.failed(world,unit,order.point,goal): return
 			unit.special.erase("ai_blocked_route")
 			unit.order_move(goal,true)
 			if order.batch>0 and not unit.is_air: unit.special.ai_formation_batch = order.batch
 		"attack":
 			var target = order.target
-			if is_instance_valid(target) and target is Building and WallArt.is_wall(target.data): return
-			if not world.actor_alive(target) or BattleRequest.friendly(unit.side,target.side) or not unit.attack_domain_valid(target): return
+			if not is_instance_valid(target): return
+			if target is Building and (target as Building).is_wall_type: return
+			if target._dead or target.hp <= 0.0 or target.is_queued_for_deletion() or BattleRequest.friendly(unit.side,target.side) or not unit.attack_domain_valid(target): return
 			if unit.logistics.ammo_max > 0 and (unit.logistics.ammo == 0 or unit.logistics.air_state in ["returning","rearming"]): return
 			# Keep the active approach path and reload/burst for a repeated AI order.
 			if unit.attack_ordered and is_same(unit.attack_target, target):

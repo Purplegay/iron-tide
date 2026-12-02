@@ -38,6 +38,29 @@ var medkits_picked: int = 0
 var medkit_drop_cooldown: float = 0.0
 var _resist_tip_cooldown: float = 0.0
 var boss_arena_phase_spawned: Dictionary = {}
+var boss_shield_active: bool = false
+var boss_duel_unlocked: bool = false
+var boss_duel_1v1_active: bool = false
+var boss_cutscene_active: bool = false
+var boss_cutscene_timer: float = 0.0
+var boss_cutscene_duration: float = 13.2
+var boss_perfect_dodges: int = 0
+var lid_parry_count: int = 0
+var boss_counter_focus_timer: float = 0.0
+var boss_purge_waves_fired: int = 0
+var boss_summons_fired: int = 0
+var boss_codex_unlocked_this_run: bool = false
+var _boss_p2_mid_spoken: bool = false
+var _boss_dialogue_queue: Array = []   # [{pilot_id, speaker, role, text, duration}]
+var _boss_dialogue_active: Dictionary = {}
+var _boss_dialogue_timer: float = 0.0
+var _boss_duel_ring_node: Node3D = null
+var _boss_dodge_tip_cd: float = 0.0
+var _boss_shield_tip_cd: float = 0.0
+var _boss_sweep_hit_cd: float = 0.0
+var _boss_sweep_parry_cd: float = 0.0
+var _parry_tip_cd: float = 0.0
+var _boss_tether_beams: Array = []
 
 # 医疗箱严格限量常量（告别满地绿箱子，迫使玩家真正利用 [H] 随身热汤与掩体走位）
 const MAX_FIELD_MEDKITS: int = 2
@@ -56,6 +79,7 @@ var total_recruited_allies: int = 0
 var total_paradrops_called: int = 0
 var total_paradrops_landed: int = 0
 var structures_destroyed: int = 0
+var insufficient_funds_voice_count: int = 0
 
 # 战地防御塔 3D 选点放置预览状态（[1~3] 选定炮台 -> 准星预览选点 -> 左键确认放置 / 右键或 Esc 取消）
 const TOWER_PLACE_MIN_DIST := 2.0
@@ -69,6 +93,24 @@ var placement_valid: bool = false
 var placement_reason: String = ""
 var placement_yaw_offset: float = 0.0
 var placement_preview: ChroniclesTowerPlacementPreview = null
+
+# 战地旋转建造盘状态（按住 Tab / 鼠标中键并拖动选择，或轻点 Tab / 中键切出保持；支持滚轮旋转、左键确认、右键 / Esc / Tab / 中键关闭，伴随战术慢动作）
+const BUILD_WHEEL_SLOW_SCALE := 0.25
+const BUILD_WHEEL_DEADZONE := 22.0
+const BUILD_WHEEL_CURSOR_MAX_R := 148.0
+const BUILD_WHEEL_TAP_MAX_TIME := 0.30
+const BUILD_WHEEL_TAP_MAX_DRAG := 28.0
+var build_wheel_open: bool = false
+var build_wheel_hold_mode: bool = false
+var build_wheel_hold_source: String = ""  # "middle" | "tab" | ""
+var build_wheel_open_elapsed: float = 0.0
+var build_wheel_drag_accum: float = 0.0
+var build_wheel_cursor_vec: Vector2 = Vector2.ZERO
+var build_wheel_selected_index: int = -1
+var build_wheel_spin_steps: float = 0.0
+var build_wheel_open_count: int = 0
+var build_wheel_confirm_count: int = 0
+var tactical_time_scale: float = 1.0
 
 # 关卡状态机: briefing -> wave_wait -> wave_active / advance -> zone_extract -> transition -> victory / defeat
 var phase: String = "briefing"
@@ -112,6 +154,8 @@ var skirmish_ai_funds: float = 0.0
 var skirmish_build_cooldown: float = 0.0
 var skirmish_build_order: Dictionary = {}
 var skirmish_build_site_node: Node3D = null
+var skirmish_build_site_struct: ChroniclesRa2Structures3D = null
+var skirmish_build_site_fx_timer: float = 0.0
 var skirmish_built_count: int = 0
 var skirmish_expansion_built_count: int = 0
 var skirmish_structure_blueprints: Array = []
@@ -146,18 +190,18 @@ var nav_mode: String = ""
 var nav_target_id: String = ""
 var nav_target_is_enemy: bool = false
 
-# 玩家寻敌指引与一键战术扫描（[Tab / T] 声呐脉冲标敌 + 残敌/脱战自动地面指引 + 视野外方向标）
-const ENEMY_SCAN_DURATION := 6.0
-const ENEMY_SCAN_COOLDOWN := 5.0
+# 玩家被动寻敌指引（默认隐匿不直接标敌；攻击我方立即直接标出 8s；战斗中久未见敌自动被动标出红点并启动地面流动箭带追踪，看到敌人后自动收起）
+const ATTACK_REVEAL_DURATION := 8.0
+const PASSIVE_SEEK_DELAY := 6.0
+const PASSIVE_SEEK_SUBTITLE_COOLDOWN := 14.0
 const AUTO_SEEK_LOW_COUNT := 4
-const AUTO_SEEK_FAR_DIST := 28.0
-const AUTO_SEEK_BLIND_DELAY := 2.6
 const ENEMY_MARKER_MAX_COUNT := 10
-var enemy_scan_timer: float = 0.0
-var enemy_scan_cooldown: float = 0.0
-var enemy_scan_count: int = 0
+var passive_enemy_seek_active: bool = false
+var passive_enemy_seek_count: int = 0
 var enemy_scan_pulse_age: float = 99.0
 var _no_visible_enemy_timer: float = 0.0
+var _attack_revealed_timers: Dictionary = {}   # {"e_<id>" / "st_<id>": remaining_seconds}
+var _passive_seek_subtitle_cd: float = 0.0
 
 func _ready() -> void:
 	_headless_mode = DisplayServer.get_name() == "headless"
@@ -189,6 +233,12 @@ func _ready() -> void:
 	fx_pool.shell_impacted.connect(_on_shell_impacted)
 	fx_pool.grenade_exploded.connect(_on_grenade_exploded)
 	fx_pool.molotov_burn_tick.connect(_on_molotov_burn_tick)
+	fx_pool.danmaku_hit_player.connect(_on_danmaku_hit_player)
+	fx_pool.danmaku_hit_friendly.connect(_on_danmaku_hit_friendly)
+	fx_pool.danmaku_hit_enemy.connect(_on_danmaku_hit_enemy)
+	fx_pool.boss_hazard_detonated.connect(_on_boss_hazard_detonated)
+	fx_pool.boss_shockwave_reached_player.connect(_on_boss_shockwave_reached_player)
+	fx_pool.boss_shockwave_hit_friendly.connect(_on_boss_shockwave_hit_friendly)
 	add_child(fx_pool)
 
 	player = ChroniclesPlayerController.new()
@@ -259,6 +309,27 @@ func _load_zone(idx: int, is_switch: bool) -> void:
 	roadblock_cleared = false
 	boss_enemy = null
 	boss_arena_phase_spawned.clear()
+	boss_shield_active = false
+	boss_duel_unlocked = false
+	boss_duel_1v1_active = false
+	boss_cutscene_active = false
+	boss_cutscene_timer = 0.0
+	boss_perfect_dodges = 0
+	lid_parry_count = 0
+	boss_counter_focus_timer = 0.0
+	boss_purge_waves_fired = 0
+	boss_summons_fired = 0
+	_boss_p2_mid_spoken = false
+	_boss_dialogue_queue.clear()
+	_boss_dialogue_active = {}
+	_boss_dialogue_timer = 0.0
+	_clear_boss_duel_ring()
+	_boss_dodge_tip_cd = 0.0
+	_boss_shield_tip_cd = 0.0
+	_boss_sweep_hit_cd = 0.0
+	_boss_sweep_parry_cd = 0.0
+	_parry_tip_cd = 0.0
+	_clear_boss_tethers()
 	medkit_drop_cooldown = 0.0
 	_resist_tip_cooldown = 0.0
 	skirmish_attack_timer = 0.0
@@ -281,14 +352,16 @@ func _load_zone(idx: int, is_switch: bool) -> void:
 	soup_cooldown = 0.0
 	radio_repair_cooldown = 0.0
 	time_since_radio_hit = 99.0
-	enemy_scan_timer = 0.0
-	enemy_scan_cooldown = 0.0
+	passive_enemy_seek_active = false
 	enemy_scan_pulse_age = 99.0
 	_no_visible_enemy_timer = 0.0
+	_attack_revealed_timers.clear()
+	_passive_seek_subtitle_cd = 0.0
 	nav_target_id = ""
 	nav_target_is_enemy = false
 
 	if is_switch:
+		close_build_wheel(false)
 		cancel_tower_placement(false)
 		for e in enemies:
 			if is_instance_valid(e):
@@ -345,11 +418,14 @@ func _load_zone(idx: int, is_switch: bool) -> void:
 	var bp_idx := 0
 	for scfg_raw in zone_data.get("initial_structures", []):
 		var scfg: Dictionary = scfg_raw
+		var st_hp_mult := hp_mult
 		if zmode_cur == "boss_arena" and str(scfg.get("kind", "")) == "ENEMY_PRISM":
 			if boss_prism_spawned >= boss_tower_limit:
 				continue
 			boss_prism_spawned += 1
-		var st_created := _spawn_enemy_structure(scfg, hp_mult)
+			var ba_cfg_t: Dictionary = zone_data.get("boss_arena", {})
+			st_hp_mult *= float(ba_cfg_t.get("tower_hp_mult", 1.45))
+		var st_created := _spawn_enemy_structure(scfg, st_hp_mult)
 		if st_created.is_core_objective:
 			skirmish_cores_total += 1
 		if not st_created.is_conyard:
@@ -421,7 +497,26 @@ func _load_zone(idx: int, is_switch: bool) -> void:
 		if b_node != null:
 			b_node.boss_skill_rate = float(difficulty_data.get("boss_skill_rate", 1.0))
 			b_node.boss_charge_duration_base = float(difficulty_data.get("boss_charge_duration", 1.85))
+			b_node.boss_hazard_warning_base = float(difficulty_data.get("boss_hazard_warning", 1.48))
+			b_node.boss_danmaku_density = float(difficulty_data.get("boss_danmaku_density", 1.0))
 			b_node.boss_salvo_count = int(difficulty_data.get("boss_salvo_count", 2))
+			b_node.boss_p2_ratio = float(ba_cfg.get("p2_duel_hp_ratio", 0.0))
+			b_node.boss_p3_ratio = float(ba_cfg.get("p3_overdrive_hp_ratio", 0.50))
+			var hp_mult_b := float(difficulty_data.get("enemy_hp_mult", 1.0))
+			b_node.boss_phase2_max_hp = float(ba_cfg.get("phase2_hp", 16500.0)) * hp_mult_b
+			b_node.boss_form = 1
+			b_node.boss_bars_total = 2
+			b_node.boss_invulnerable = false
+			b_node.boss_purge_interval = float(ba_cfg.get("purge_interval", 18.0))
+			b_node.boss_summon_interval = float(ba_cfg.get("summon_interval", 24.0))
+			b_node.boss_purge_cd = 8.0
+			b_node.boss_summon_cd = 14.0
+			var alive_towers := boss_arena_alive_structures_count()
+			boss_shield_active = alive_towers > 0
+			boss_duel_unlocked = not boss_shield_active
+			b_node.set_boss_shielded(boss_shield_active)
+			if boss_shield_active:
+				_update_boss_tethers()
 		# 三档绝境额外增派外围巡逻光棱坦克
 		if difficulty_id == "brutal":
 			for ex_raw in ba_cfg.get("brutal_extra_spawns", []):
@@ -557,17 +652,20 @@ func _sync_enemy_power_state(notify: bool = true) -> Dictionary:
 	_enemy_was_low_power = is_low
 	return epwr
 
+func is_defense_towers_disabled() -> bool:
+	return bool(difficulty_data.get("disable_defense_towers", false))
+
+func is_buildable_disabled(b: Dictionary) -> bool:
+	return ChroniclesCatalog.is_buildable_disabled_in_difficulty(b, difficulty_data)
+
+func buildable_disable_reason(b: Dictionary) -> String:
+	if is_buildable_disabled(b):
+		var dname := str(difficulty_data.get("name", "绝境"))
+		return "最高难度（%s）禁止建造防御塔" % dname
+	return ""
+
 func _effective_build_max(b: Dictionary) -> int:
-	var base_max := int(b.get("max_active", 3))
-	var zmode := str(zone_data.get("mode", ""))
-	if zmode == "skirmish_assault" or zmode == "boss_arena":
-		var mode_cfg: Dictionary = zone_data.get("boss_arena", {}) if zmode == "boss_arena" else zone_data.get("skirmish_ai", {})
-		var bid := str(b.get("id", ""))
-		if bid == "ALLY_HTNK":
-			return maxi(base_max, int(mode_cfg.get("tank_cap_override", 4)))
-		elif bid == "ALLY_TTNK":
-			return maxi(base_max, int(mode_cfg.get("ttnk_cap_override", 3)))
-	return base_max
+	return ChroniclesCatalog.effective_buildable_max(b, difficulty_data, zone_data)
 
 ## 每幕开局默认部署 1 座苏联磁能反应炉（供电 +150，支撑前期防线并形成真实电力上限）
 func _spawn_default_power_plant() -> ChroniclesPlayerDefense:
@@ -616,8 +714,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kc: Key = event.keycode
+		if boss_cutscene_active and not paused and kc in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+			advance_boss_cutscene_line()
+			get_viewport().set_input_as_handled()
+			return
 		if kc == KEY_ESCAPE:
-			if is_placing_tower() and not paused:
+			if build_wheel_open and not paused:
+				close_build_wheel(true)
+			elif is_placing_tower() and not paused:
 				cancel_tower_placement(true)
 			else:
 				_set_paused(not paused)
@@ -645,19 +749,60 @@ func _unhandled_input(event: InputEvent) -> void:
 			player.trigger_interact()
 		elif kc == KEY_H:
 			player.use_thermos()
-		elif kc == KEY_TAB or kc == KEY_T:
-			trigger_enemy_scan()
+		elif kc == KEY_TAB:
+			if build_wheel_open:
+				close_build_wheel(false)
+			else:
+				open_build_wheel(true, "tab")
 			get_viewport().set_input_as_handled()
 		elif kc >= KEY_1 and kc <= KEY_9:
+			if build_wheel_open:
+				close_build_wheel(false)
 			_handle_build_hotkey(int(kc - KEY_1) + 1)
 		elif kc >= KEY_KP_1 and kc <= KEY_KP_9:
+			if build_wheel_open:
+				close_build_wheel(false)
 			_handle_build_hotkey(int(kc - KEY_KP_1) + 1)
+	elif event is InputEventKey and not event.pressed and not paused:
+		if event.keycode == KEY_TAB and build_wheel_open and build_wheel_hold_mode and build_wheel_hold_source == "tab":
+			_handle_build_wheel_hold_release()
+			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and not paused:
 		if _headless_mode or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			player.handle_mouse_motion(event.relative)
-	elif event is InputEventMouseButton and event.pressed and not paused:
+			if build_wheel_open:
+				apply_build_wheel_drag(event.relative)
+				get_viewport().set_input_as_handled()
+			else:
+				player.handle_mouse_motion(event.relative)
+	elif event is InputEventMouseButton and not paused:
+		if not event.pressed:
+			if event.button_index == MOUSE_BUTTON_MIDDLE and build_wheel_open and build_wheel_hold_mode and build_wheel_hold_source == "middle":
+				_handle_build_wheel_hold_release()
+				get_viewport().set_input_as_handled()
+			return
 		if not _headless_mode and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			return
+		if event.button_index == MOUSE_BUTTON_MIDDLE:
+			if build_wheel_open:
+				close_build_wheel(false)
+			else:
+				open_build_wheel(true, "middle")
+			get_viewport().set_input_as_handled()
+			return
+		if build_wheel_open:
+			if event.button_index == MOUSE_BUTTON_LEFT:
+				confirm_build_wheel_selection()
+				get_viewport().set_input_as_handled()
+			elif event.button_index == MOUSE_BUTTON_RIGHT:
+				close_build_wheel(true)
+				get_viewport().set_input_as_handled()
+			elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
+				step_build_wheel_rotation(-1)
+				get_viewport().set_input_as_handled()
+			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				step_build_wheel_rotation(1)
+				get_viewport().set_input_as_handled()
 			return
 		if is_placing_tower():
 			if event.button_index == MOUSE_BUTTON_LEFT:
@@ -673,7 +818,148 @@ func _unhandled_input(event: InputEvent) -> void:
 				rotate_tower_placement(15.0)
 				get_viewport().set_input_as_handled()
 
+func is_build_wheel_open() -> bool:
+	return build_wheel_open
+
+func open_build_wheel(from_hold: bool = true, hold_source: String = "middle") -> bool:
+	if paused or boss_cutscene_active or phase in ["victory", "defeat", "transition"]:
+		return false
+	if player == null or not player.alive:
+		return false
+	if is_boss_duel_1v1():
+		if hud != null:
+			hud.show_subtitle("🔒【二阶段 1v1 单挑结界封锁】旋转建造盘已锁，暂禁招兵与建塔！", 2.6)
+		return false
+	if is_placing_tower():
+		cancel_tower_placement(false)
+	build_wheel_open = true
+	build_wheel_hold_mode = from_hold
+	build_wheel_hold_source = hold_source if from_hold else ""
+	build_wheel_open_elapsed = 0.0
+	build_wheel_drag_accum = 0.0
+	build_wheel_cursor_vec = Vector2.ZERO
+	build_wheel_selected_index = -1
+	build_wheel_open_count += 1
+	player.set_weapon_input_suppressed(true)
+	Ra2Sfx.play("GIDeploy", Vector2.INF)
+	return true
+
+func close_build_wheel(show_tip: bool = false) -> void:
+	var was_open := build_wheel_open
+	build_wheel_open = false
+	build_wheel_hold_mode = false
+	build_wheel_hold_source = ""
+	build_wheel_open_elapsed = 0.0
+	build_wheel_drag_accum = 0.0
+	build_wheel_cursor_vec = Vector2.ZERO
+	build_wheel_selected_index = -1
+	if player != null and not is_placing_tower():
+		player.set_weapon_input_suppressed(false)
+	if show_tip and was_open and hud != null:
+		hud.show_subtitle("已收起旋转建造盘。", 1.4)
+
+func _handle_build_wheel_hold_release() -> void:
+	if not build_wheel_open or not build_wheel_hold_mode:
+		return
+	build_wheel_hold_mode = false
+	build_wheel_hold_source = ""
+	if build_wheel_selected_index >= 0:
+		confirm_build_wheel_selection()
+	elif build_wheel_open_elapsed <= BUILD_WHEEL_TAP_MAX_TIME and build_wheel_drag_accum < BUILD_WHEEL_TAP_MAX_DRAG:
+		# 轻点 Tab / 鼠标中键：进入保持模式，玩家可继续移动鼠标或滚轮旋转选择，左键确认、右键/Esc/再按 Tab 或中键关闭
+		pass
+	else:
+		close_build_wheel(false)
+
+func apply_build_wheel_drag(rel: Vector2) -> void:
+	if not build_wheel_open:
+		return
+	build_wheel_drag_accum += rel.length()
+	build_wheel_cursor_vec += rel
+	var dist := build_wheel_cursor_vec.length()
+	if dist > BUILD_WHEEL_CURSOR_MAX_R:
+		build_wheel_cursor_vec = build_wheel_cursor_vec * (BUILD_WHEEL_CURSOR_MAX_R / dist)
+	_sync_build_wheel_index_from_cursor()
+
+func step_build_wheel_rotation(delta_step: int) -> void:
+	if not build_wheel_open or delta_step == 0:
+		return
+	var n := ChroniclesCatalog.PLAYER_BUILDABLES.size()
+	if n <= 0:
+		return
+	if build_wheel_selected_index < 0:
+		build_wheel_selected_index = 0 if delta_step > 0 else (n - 1)
+	else:
+		build_wheel_selected_index = posmod(build_wheel_selected_index + delta_step, n)
+	build_wheel_spin_steps += float(delta_step)
+	var ang := -PI * 0.5 + (float(build_wheel_selected_index) / float(n)) * TAU
+	build_wheel_cursor_vec = Vector2(cos(ang), sin(ang)) * 92.0
+
+func _sync_build_wheel_index_from_cursor() -> void:
+	var n := ChroniclesCatalog.PLAYER_BUILDABLES.size()
+	if n <= 0 or build_wheel_cursor_vec.length() < BUILD_WHEEL_DEADZONE:
+		build_wheel_selected_index = -1
+		return
+	var ang := atan2(build_wheel_cursor_vec.y, build_wheel_cursor_vec.x)
+	var step := TAU / float(n)
+	var shifted := wrapf(ang + PI * 0.5 + step * 0.5, 0.0, TAU)
+	var idx := clampi(int(floor(shifted / step)), 0, n - 1)
+	if idx != build_wheel_selected_index:
+		if build_wheel_selected_index >= 0:
+			var diff := idx - build_wheel_selected_index
+			if diff > n / 2:
+				diff -= n
+			elif diff < -n / 2:
+				diff += n
+			build_wheel_spin_steps += float(diff)
+		else:
+			build_wheel_spin_steps += 1.0
+		build_wheel_selected_index = idx
+
+func confirm_build_wheel_selection() -> bool:
+	if not build_wheel_open:
+		return false
+	var idx := build_wheel_selected_index
+	var list := ChroniclesCatalog.PLAYER_BUILDABLES
+	if idx < 0 or idx >= list.size():
+		close_build_wheel(false)
+		return false
+	var b: Dictionary = list[idx]
+	var bid := str(b.get("id", ""))
+	var cat := str(b.get("category", "tower"))
+	build_wheel_open = false
+	build_wheel_hold_mode = false
+	build_wheel_hold_source = ""
+	build_wheel_open_elapsed = 0.0
+	build_wheel_drag_accum = 0.0
+	build_wheel_cursor_vec = Vector2.ZERO
+	build_wheel_selected_index = -1
+	if is_boss_duel_1v1():
+		if player != null and not is_placing_tower():
+			player.set_weapon_input_suppressed(false)
+		if hud != null:
+			hud.show_subtitle("🔒【二阶段 1v1 单挑结界封锁】旋转建造盘已锁，暂禁招兵与建塔！", 2.6)
+		return false
+	var ok := false
+	if cat in ["tower", "power"]:
+		ok = begin_tower_placement(bid)
+		if ok:
+			build_wheel_confirm_count += 1
+		elif player != null and not is_placing_tower():
+			player.set_weapon_input_suppressed(false)
+	else:
+		ok = try_build(bid)
+		if ok:
+			build_wheel_confirm_count += 1
+		if player != null and not is_placing_tower():
+			player.set_weapon_input_suppressed(false)
+	return ok
+
 func _handle_build_hotkey(key_num: int) -> void:
+	if is_boss_duel_1v1():
+		if hud != null:
+			hud.show_subtitle("🔒【二阶段 1v1 单挑结界封锁】右侧建造菜单已锁，暂禁 [1~9] 招兵与建塔！", 2.6)
+		return
 	var b := ChroniclesCatalog.buildable_by_key(key_num)
 	if b.is_empty():
 		return
@@ -701,6 +987,14 @@ func begin_tower_placement_by_key(key_num: int) -> bool:
 		return false
 	return begin_tower_placement(str(b.get("id", "")))
 
+func _notify_insufficient_funds(build_id: String, bname: String, cost: int) -> void:
+	insufficient_funds_voice_count += 1
+	Ra2Sfx.play_eva("EVA_InsufficientFunds", "soviet", 1200)
+	if hud != null:
+		hud.flash_build_slot_denied(build_id)
+		var miss := maxi(0, cost - field_scrap)
+		hud.show_subtitle("💰 资金不足！建造「%s」需要 ⚙ %d（当前 ⚙ %d，还差 ⚙ %d）" % [bname, cost, field_scrap, miss], 2.8)
+
 func begin_tower_placement(build_id: String) -> bool:
 	if phase in ["victory", "defeat", "transition"] or player == null or not player.alive:
 		return false
@@ -708,16 +1002,21 @@ func begin_tower_placement(build_id: String) -> bool:
 	var cat := str(b.get("category", ""))
 	if b.is_empty() or not (cat in ["tower", "power"]):
 		return false
+	if is_buildable_disabled(b):
+		var dname_t := str(b.get("name", build_id))
+		if hud != null:
+			hud.flash_build_slot_denied(build_id)
+			hud.show_subtitle("🚫【绝境限制】%s，无法部署「%s」！" % [buildable_disable_reason(b), dname_t], 2.8)
+		return false
 	# 再次按下同一座建筑快捷键 -> 取消放置模式
 	if placement_build_id == build_id:
 		cancel_tower_placement(true)
 		return false
 	var cost := int(b.get("cost", 100))
-	var max_act := int(b.get("max_active", 3))
+	var max_act := _effective_build_max(b)
 	var bname := str(b.get("name", build_id))
 	if field_scrap < cost:
-		if hud != null:
-			hud.show_subtitle("战地补给不足！建造「%s」需要 %d（当前 %d）" % [bname, cost, field_scrap], 2.2)
+		_notify_insufficient_funds(build_id, bname, cost)
 		return false
 	var active_cnt := _count_active_buildable(build_id, cat, "")
 	if active_cnt >= max_act:
@@ -728,7 +1027,9 @@ func begin_tower_placement(build_id: String) -> bool:
 	if power_need > 0:
 		var pwr := get_power_status()
 		if int(pwr.available) < power_need:
+			Ra2Sfx.play_eva("EVA_LowPower", "soviet", 1500)
 			if hud != null:
+				hud.flash_build_slot_denied(build_id)
 				hud.show_subtitle("⚡ 电力不足！建造「%s」需要 %d 电力（当前 %d / %d，余 %d），请按 [8] 扩建磁能反应炉！" % [bname, power_need, int(pwr.consumed), int(pwr.produced), int(pwr.available)], 3.2)
 			return false
 
@@ -844,11 +1145,13 @@ func evaluate_tower_placement(build_id: String, pos: Vector3, surface_normal: Ve
 	var cat := str(b.get("category", ""))
 	if b.is_empty() or not (cat in ["tower", "power"]):
 		return {"valid": false, "reason": "未知建筑类型"}
+	if is_buildable_disabled(b):
+		return {"valid": false, "reason": buildable_disable_reason(b)}
 
 	var cost := int(b.get("cost", 100))
 	if field_scrap < cost:
 		return {"valid": false, "reason": "战地补给不足（需要 %d）" % cost}
-	var max_act := int(b.get("max_active", 3))
+	var max_act := _effective_build_max(b)
 	if _count_active_buildable(build_id, cat, "") >= max_act:
 		return {"valid": false, "reason": "已达场上部署上限（%d 座）" % max_act}
 	var power_need := maxi(0, -int(b.get("power_delta", 0)))
@@ -963,7 +1266,10 @@ func confirm_tower_placement(forced_pos: Vector3 = Vector3.INF, forced_normal: V
 	else:
 		update_tower_placement_preview(0.0)
 	if not placement_valid:
-		if hud != null:
+		var p_cost := int(placement_spec.get("cost", 100))
+		if field_scrap < p_cost:
+			_notify_insufficient_funds(placement_build_id, str(placement_spec.get("name", "防御塔")), p_cost)
+		elif hud != null:
 			hud.show_subtitle("无法放置「%s」：%s" % [str(placement_spec.get("name", "防御塔")), placement_reason], 2.2)
 		return false
 	var target_id := placement_build_id
@@ -992,17 +1298,25 @@ func try_build_by_key(key_num: int, forced_pos: Vector3 = Vector3.INF) -> bool:
 func try_build(build_id: String, forced_pos: Vector3 = Vector3.INF, initial_dir: Vector3 = Vector3.INF) -> bool:
 	if phase in ["victory", "defeat", "transition"] or player == null or not player.alive:
 		return false
+	if is_boss_duel_1v1():
+		if hud != null:
+			hud.show_subtitle("⚔【阶段 II · 1v1 荣耀单挑】极昼隔离结界已闭合，暂禁呼叫友军与建塔——请与艾琳娜正面对决！", 2.8)
+		return false
 	var b := ChroniclesCatalog.buildable_by_id(build_id)
 	if b.is_empty():
 		return false
-	var cost := int(b.get("cost", 100))
-	var max_act := _effective_build_max(b)
 	var cat := str(b.get("category", "tower"))
 	var bname := str(b.get("name", build_id))
+	if is_buildable_disabled(b):
+		if hud != null:
+			hud.flash_build_slot_denied(build_id)
+			hud.show_subtitle("🚫【绝境限制】%s，无法建造「%s」！" % [buildable_disable_reason(b), bname], 2.8)
+		return false
+	var cost := int(b.get("cost", 100))
+	var max_act := _effective_build_max(b)
 
 	if field_scrap < cost:
-		if hud != null:
-			hud.show_subtitle("战地补给不足！建造「%s」需要 %d（当前 %d）" % [bname, cost, field_scrap], 2.2)
+		_notify_insufficient_funds(build_id, bname, cost)
 		return false
 
 	var active_cnt := _count_active_buildable(build_id, cat, str(b.get("unit_kind", "")))
@@ -1015,7 +1329,9 @@ func try_build(build_id: String, forced_pos: Vector3 = Vector3.INF, initial_dir:
 	if power_need > 0:
 		var pwr_chk := get_power_status()
 		if int(pwr_chk.available) < power_need:
+			Ra2Sfx.play_eva("EVA_LowPower", "soviet", 1500)
 			if hud != null:
+				hud.flash_build_slot_denied(build_id)
 				hud.show_subtitle("⚡ 电力不足！建造「%s」需要 %d 电力（当前 %d / %d），请按 [8] 建造磁能反应炉！" % [bname, power_need, int(pwr_chk.consumed), int(pwr_chk.produced)], 3.0)
 			return false
 
@@ -1120,11 +1436,21 @@ func _count_active_buildable(build_id: String, cat: String, unit_kind: String) -
 func _set_paused(p: bool) -> void:
 	paused = p
 	if paused:
+		close_build_wheel(false)
+		tactical_time_scale = 1.0
+		if player != null:
+			player.sim_time_scale = 1.0
 		cancel_tower_placement(false)
 	if player != null:
 		player.input_enabled = not paused and not (phase in ["victory", "defeat"])
 	if hud != null:
 		hud.set_paused(paused)
+	if not paused:
+		var vp := get_viewport()
+		if vp != null:
+			var fo := vp.gui_get_focus_owner()
+			if fo != null:
+				fo.release_focus()
 	if not _headless_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
 
@@ -1186,16 +1512,40 @@ func _process(dt: float) -> void:
 	step_simulation(dt)
 
 ## 显式推进单帧模拟，既由 _process 驱动，也便于无头回归确定性步进。
-func step_simulation(dt: float) -> void:
+func step_simulation(raw_dt: float) -> void:
 	if phase in ["victory", "defeat"]:
-		_update_hud_state(dt)
+		if build_wheel_open:
+			close_build_wheel(false)
+		tactical_time_scale = 1.0
+		if player != null:
+			player.sim_time_scale = 1.0
+		_update_hud_state(raw_dt)
 		return
 
+	if build_wheel_open:
+		if paused or boss_cutscene_active or is_boss_duel_1v1() or phase == "transition" or player == null or not player.alive:
+			close_build_wheel(false)
+		else:
+			build_wheel_open_elapsed += raw_dt
+			if not _headless_mode and build_wheel_hold_mode:
+				var hold_released := (build_wheel_hold_source == "tab" and not Input.is_key_pressed(KEY_TAB)) \
+					or (build_wheel_hold_source != "tab" and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE))
+				if hold_released:
+					_handle_build_wheel_hold_release()
+
+	var target_ts := BUILD_WHEEL_SLOW_SCALE if (build_wheel_open and not paused and phase != "transition") else 1.0
+	tactical_time_scale = lerpf(tactical_time_scale, target_ts, clampf(raw_dt * 14.0, 0.0, 1.0))
+	if absf(tactical_time_scale - target_ts) < 0.004:
+		tactical_time_scale = target_ts
+	if player != null:
+		player.sim_time_scale = tactical_time_scale
+
+	var dt := raw_dt * tactical_time_scale
 	elapsed_time += dt
 
 	# 幕间战术简报加载转场倒计时（完毕后自动无缝切入下一张独立 3D 地图）
 	if phase == "transition":
-		transition_timer -= dt
+		transition_timer -= raw_dt
 		var t_overlay := get_tree().root.get_node_or_null(ChroniclesFpsLoading.NODE_NAME) as ChroniclesFpsLoading if get_tree() != null else null
 		if t_overlay != null and is_instance_valid(t_overlay) and t_overlay.mode == "zone_switch":
 			var ratio := clampf(1.0 - (transition_timer / 1.35), 0.15, 0.94)
@@ -1211,7 +1561,7 @@ func step_simulation(dt: float) -> void:
 			ChroniclesFpsLoading.close_zone_switch(get_tree())
 			if not _headless_mode and not paused:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		_update_hud_state(dt)
+		_update_hud_state(raw_dt)
 		return
 
 	time_since_radio_hit += dt
@@ -1224,10 +1574,9 @@ func step_simulation(dt: float) -> void:
 		radio_repair_cooldown = maxf(0.0, radio_repair_cooldown - dt)
 	if radio_alert_cooldown > 0.0:
 		radio_alert_cooldown = maxf(0.0, radio_alert_cooldown - dt)
-	if enemy_scan_timer > 0.0:
-		enemy_scan_timer = maxf(0.0, enemy_scan_timer - dt)
-	if enemy_scan_cooldown > 0.0:
-		enemy_scan_cooldown = maxf(0.0, enemy_scan_cooldown - dt)
+	if _passive_seek_subtitle_cd > 0.0:
+		_passive_seek_subtitle_cd = maxf(0.0, _passive_seek_subtitle_cd - dt)
+	_step_attack_revealed_timers(dt)
 	if medkit_drop_cooldown > 0.0:
 		medkit_drop_cooldown = maxf(0.0, medkit_drop_cooldown - dt)
 	if _resist_tip_cooldown > 0.0:
@@ -1271,6 +1620,7 @@ func step_simulation(dt: float) -> void:
 	campfire_warming = player.alive and player.global_position.distance_to(campfire_pos) <= 6.5
 	if campfire_warming and player.hp < player.max_hp:
 		player.heal(2.0 * dt, "regen")
+		player.pulse_regen_heal_fx(dt, true)
 
 	# 掉落红十字急救箱旋转、限时消散与按需拾取（满血且满备弹时不空踩浪费）
 	for i in range(medkits.size() - 1, -1, -1):
@@ -1291,25 +1641,30 @@ func step_simulation(dt: float) -> void:
 			var gained := player.heal(float(mk.heal), "medkit")
 			player.reserve_ammo = mini(player.reserve_capacity, player.reserve_ammo + int(mk.ammo))
 			medkits_picked += 1
-			Ra2Sfx.play("IronCurtainDeflect", Vector2.INF)
+			if gained <= 0.0:
+				Ra2Sfx.play("Bonus", Vector2.INF)
 			hud.show_subtitle("拾取战场急救箱：生命 +%d · 备弹 +%d" % [roundi(gained), int(mk.ammo)], 2.4)
 			mnode.queue_free()
 			medkits.remove_at(i)
 
-	# 汇总友军可被攻击目标列表（防御塔 + 磁能反应炉 + 友军增援）供敌军与敌方碉堡分担仇恨
+	# 汇总友军可被攻击目标列表（防御塔 + 磁能反应炉 + 友军增援）供敌军与敌方碉堡分担仇恨；P2 1v1 荣耀单挑期隔离友军，Boss 专心与主角对决
+	var duel_1v1_now := is_boss_duel_1v1()
 	var friendly_targets: Array = []
 	for i in range(player_defenses.size() - 1, -1, -1):
 		var df: ChroniclesPlayerDefense = player_defenses[i]
 		if not is_instance_valid(df) or not df.alive:
 			player_defenses.remove_at(i)
 			continue
-		friendly_targets.append({"node": df, "pos": df.global_position, "kind": "defense", "armor": df.armor_class})
+		if not duel_1v1_now:
+			friendly_targets.append({"node": df, "pos": df.global_position, "kind": "defense", "armor": df.armor_class})
 	for i in range(player_power_plants.size() - 1, -1, -1):
 		var pp: ChroniclesPlayerDefense = player_power_plants[i]
 		if not is_instance_valid(pp) or not pp.alive:
 			player_power_plants.remove_at(i)
 			continue
-		friendly_targets.append({"node": pp, "pos": pp.global_position, "kind": "defense", "armor": pp.armor_class})
+		if not duel_1v1_now:
+			friendly_targets.append({"node": pp, "pos": pp.global_position, "kind": "defense", "armor": pp.armor_class})
+	var alive_reinforce_allies := 0
 	for i in range(allies.size() - 1, -1, -1):
 		var a: ChroniclesAllySoldier = allies[i]
 		if not is_instance_valid(a) or not a.alive:
@@ -1317,7 +1672,13 @@ func step_simulation(dt: float) -> void:
 			continue
 		if a.is_paradrop:
 			continue
-		friendly_targets.append({"node": a, "pos": a.global_position, "kind": "ally", "armor": a.armor_class})
+		if not a.is_core_squad:
+			alive_reinforce_allies += 1
+		if not duel_1v1_now:
+			friendly_targets.append({"node": a, "pos": a.global_position, "kind": "ally", "armor": a.armor_class})
+	if is_instance_valid(boss_enemy) and boss_enemy.alive:
+		boss_enemy.boss_ally_reinforce_count = alive_reinforce_allies
+		boss_enemy.boss_player_tower_count = player_defenses.size()
 
 	# 推进敌方建筑（盟军兵营 / 战车场 / 空指部定时刷兵 + 机枪碉堡 / 光谱塔火力压制）
 	var sk_cfg_cur: Dictionary = zone_data.get("skirmish_ai", {})
@@ -1343,31 +1704,35 @@ func step_simulation(dt: float) -> void:
 	var has_air_enemy := false
 	var enemy_hit_pts: Array = []
 	for i in range(enemies.size() - 1, -1, -1):
-		var e: ChroniclesEnemyActor = enemies[i]
-		if not is_instance_valid(e):
+		var e_raw = enemies[i]
+		if not is_instance_valid(e_raw):
 			enemies.remove_at(i)
 			continue
+		var e := e_raw as ChroniclesEnemyActor
 		e.step_ai(dt, player.global_position, player.alive, radio_pos, cam_pos, has_radio_target, friendly_targets)
 		if e.alive:
 			alive_enemies += 1
-			enemy_hit_pts.append(e.get_center_pos())
+			var hit_r := maxf(1.5, float(e.spec.get("radius", 0.6)) + (0.85 if e.is_boss else 0.45))
+			enemy_hit_pts.append({"pos": e.get_center_pos(), "radius": hit_r})
 			if e.airborne:
 				has_air_enemy = true
 	for st_raw in enemy_structures:
 		var st := st_raw as ChroniclesEnemyStructure
 		if is_instance_valid(st) and st.alive and st.active:
-			enemy_hit_pts.append(st.get_center_pos())
+			enemy_hit_pts.append({"pos": st.get_center_pos(), "radius": maxf(1.8, st.hit_radius)})
 
 	# 炉火被动技「龙卫截空」：侦测到空中敌人自动召唤 2 辆防空履带车
 	if has_air_enemy and flak_cooldown <= 0.0 and flak_units.is_empty():
 		trigger_dragon_flak_support()
 
-	# 推进友军小队（含防空兵/磁暴兵/犀牛坦克）、玩家防御塔与龙卫防空履带车
+	# 推进友军小队（含防空兵/磁暴兵/犀牛坦克）、玩家防御塔与龙卫防空履带车（P2 1v1 荣耀单挑期隔离静默待命）
 	var half_x := float(arena.get("bounds_half_x", 40.0))
 	var half_z := float(arena.get("bounds_half_z", 44.0))
+	var ally_enemy_pool: Array = [] if duel_1v1_now else enemies
+	var ally_struct_pool: Array = [] if duel_1v1_now else enemy_structures
 	for ally in allies:
 		if is_instance_valid(ally):
-			ally.step_ally(dt, enemies, cam_pos, player.global_position, enemy_structures, half_x, half_z)
+			ally.step_ally(dt, ally_enemy_pool, cam_pos, player.global_position, ally_struct_pool, half_x, half_z)
 			if ally.alive and not ally.is_paradrop:
 				ally.global_position.y = ground_height_at(ally.global_position.x, ally.global_position.z)
 	for i in range(paradrop_planes.size() - 1, -1, -1):
@@ -1377,18 +1742,18 @@ func step_simulation(dt: float) -> void:
 	_sync_defense_power_state(true)
 	for i in range(player_defenses.size() - 1, -1, -1):
 		var df: ChroniclesPlayerDefense = player_defenses[i]
-		if not is_instance_valid(df) or not df.step_tower(dt, enemies, enemy_structures, cam_pos, fx_pool):
+		if not is_instance_valid(df) or not df.step_tower(dt, ally_enemy_pool, ally_struct_pool, cam_pos, fx_pool):
 			player_defenses.remove_at(i)
 	for i in range(player_power_plants.size() - 1, -1, -1):
 		var pp: ChroniclesPlayerDefense = player_power_plants[i]
-		if not is_instance_valid(pp) or not pp.step_tower(dt, enemies, enemy_structures, cam_pos, fx_pool):
+		if not is_instance_valid(pp) or not pp.step_tower(dt, ally_enemy_pool, ally_struct_pool, cam_pos, fx_pool):
 			player_power_plants.remove_at(i)
 	for i in range(flak_units.size() - 1, -1, -1):
 		var fu: ChroniclesFlakSupport = flak_units[i]
 		if not is_instance_valid(fu):
 			flak_units.remove_at(i)
 			continue
-		if not fu.step_flak(dt, enemies, cam_pos):
+		if not fu.step_flak(dt, ally_enemy_pool, cam_pos):
 			flak_units.remove_at(i)
 
 	var friendly_hit_pts: Array = []
@@ -1396,7 +1761,17 @@ func step_simulation(dt: float) -> void:
 		var ft: Dictionary = ft_raw
 		var fpos: Vector3 = ft.get("pos", Vector3.ZERO)
 		friendly_hit_pts.append(fpos + Vector3(0.0, 1.15, 0.0))
-	fx_pool.step_fx(dt, player.global_position, radio_pos, has_radio_target, enemy_hit_pts, friendly_hit_pts)
+	if _parry_tip_cd > 0.0:
+		_parry_tip_cd = maxf(0.0, _parry_tip_cd - dt)
+	if _boss_sweep_parry_cd > 0.0:
+		_boss_sweep_parry_cd = maxf(0.0, _boss_sweep_parry_cd - dt)
+	if phase != "boss_arena" and boss_counter_focus_timer > 0.0:
+		boss_counter_focus_timer = maxf(0.0, boss_counter_focus_timer - dt)
+	# 锅盖弹反窗口期间持续扫描面前来袭导弹/炮弹/Boss 3D 弹幕并原路反打
+	if player != null and player.is_parrying():
+		_sweep_parry_projectiles()
+	var p_stand_h := 1.02 if (player.is_prone or player.slide_timer > 0.0) else 1.68
+	fx_pool.step_fx(dt, player.global_position, radio_pos, has_radio_target, enemy_hit_pts, friendly_hit_pts, p_stand_h)
 
 	# 推进波内延时增援子批次
 	if phase == "wave_active" and not pending_reinforce_batches.is_empty():
@@ -1444,7 +1819,7 @@ func step_simulation(dt: float) -> void:
 	_update_enemy_sight_timer(dt, alive_enemies, alive_spawners)
 	update_tower_placement_preview(dt)
 	_update_interact_prompt()
-	_update_hud_state(dt)
+	_update_hud_state(raw_dt)
 
 func _count_alive_skirmish_cores() -> int:
 	var cnt := 0
@@ -1528,11 +1903,766 @@ func _step_skirmish_assault(dt: float, alive_enemies: int) -> void:
 		else:
 			_finish_stage(true)
 
-## 第四幕独立 Boss 决战主循环（海参崴冰港 · 极昼审裁者三阶段 Boss 战）
-func _step_boss_arena(_dt: float) -> void:
+func boss_arena_alive_structures_count() -> int:
+	var cnt := 0
+	for st_raw in enemy_structures:
+		var st := st_raw as ChroniclesEnemyStructure
+		if is_instance_valid(st) and st.alive and st.active:
+			cnt += 1
+	return cnt
+
+func is_boss_shielded() -> bool:
+	return phase == "boss_arena" and boss_shield_active and is_instance_valid(boss_enemy) and boss_enemy.alive
+
+func is_boss_duel_1v1() -> bool:
+	return phase == "boss_arena" and boss_duel_1v1_active and is_instance_valid(boss_enemy) and boss_enemy.alive and boss_enemy.boss_form >= 2
+
+func boss_shield_damage_mult(target: Node, from_player: bool = true) -> float:
+	if target == boss_enemy:
+		if is_instance_valid(boss_enemy) and boss_enemy.boss_invulnerable:
+			return 0.0
+		if is_boss_duel_1v1():
+			if not from_player:
+				return 0.0
+			var ba_cfg_d: Dictionary = zone_data.get("boss_arena", {})
+			var d_mult := float(ba_cfg_d.get("duel_player_dmg_mult", 1.45))
+			if boss_counter_focus_timer > 0.0:
+				d_mult *= 1.35
+			return d_mult
+		if is_boss_shielded():
+			var ba_cfg: Dictionary = zone_data.get("boss_arena", {})
+			return clampf(float(ba_cfg.get("shield_damage_mult", 0.28)), 0.15, 0.90)
+		if from_player and boss_counter_focus_timer > 0.0:
+			return 1.25
+	return 1.0
+
+func _clear_boss_duel_ring() -> void:
+	if is_instance_valid(_boss_duel_ring_node):
+		_boss_duel_ring_node.queue_free()
+	_boss_duel_ring_node = null
+
+func _spawn_boss_duel_ring() -> void:
+	_clear_boss_duel_ring()
+	var center := Vector3(0.0, ground_height_at(0.0, -14.0) + 0.18, -14.0)
+	var root := Node3D.new()
+	root.name = "BossDuelArenaRing"
+	root.position = center
+	add_child(root)
+
+	var ring := MeshInstance3D.new()
+	ring.name = "DuelBorderRing"
+	var tm := TorusMesh.new()
+	tm.inner_radius = 33.4
+	tm.outer_radius = 34.1
+	tm.rings = 64
+	tm.ring_segments = 8
+	ring.mesh = tm
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rmat := StandardMaterial3D.new()
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rmat.albedo_color = Color(0.32, 0.88, 1.0, 0.72)
+	rmat.emission_enabled = true
+	rmat.emission = Color(0.36, 0.92, 1.0)
+	rmat.emission_energy_multiplier = 3.2
+	ring.material_override = rmat
+	root.add_child(ring)
+
+	var wall := MeshInstance3D.new()
+	wall.name = "DuelEnergyWall"
+	var cm := CylinderMesh.new()
+	cm.top_radius = 33.8
+	cm.bottom_radius = 33.8
+	cm.height = 4.2
+	cm.radial_segments = 48
+	cm.cap_top = false
+	cm.cap_bottom = false
+	wall.mesh = cm
+	wall.position = Vector3(0.0, 2.1, 0.0)
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var wmat := StandardMaterial3D.new()
+	wmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	wmat.albedo_color = Color(0.26, 0.78, 1.0, 0.14)
+	wmat.emission_enabled = true
+	wmat.emission = Color(0.32, 0.86, 1.0)
+	wmat.emission_energy_multiplier = 1.6
+	wall.material_override = wmat
+	root.add_child(wall)
+	_boss_duel_ring_node = root
+
+func _queue_boss_pilot_beat(pilot_id: String, beat_id: String, record_defeated: bool = false) -> void:
+	if pilot_id.is_empty() or beat_id.is_empty():
+		return
+	var newly_recorded := ChroniclesProgress.record_boss_codex_beat(pilot_id, beat_id, record_defeated, difficulty_id)
+	if newly_recorded:
+		boss_codex_unlocked_this_run = true
+	var lines := ChroniclesBossPilots.beat_lines(pilot_id, beat_id)
+	for row_raw in lines:
+		if row_raw is Dictionary:
+			var row: Dictionary = row_raw
+			_boss_dialogue_queue.append({
+				"pilot_id": pilot_id,
+				"speaker": str(row.get("speaker", "折光师 · 艾琳娜")),
+				"role": str(row.get("role", "pilot")),
+				"text": str(row.get("text", "")),
+				"duration": float(row.get("duration", 4.4)),
+				"beat_id": beat_id,
+			})
+	if _boss_dialogue_active.is_empty() and not _boss_dialogue_queue.is_empty():
+		_boss_dialogue_active = _boss_dialogue_queue.pop_front()
+		_boss_dialogue_timer = float(_boss_dialogue_active.get("duration", 4.4))
+
+## 二阶段过场对话期间玩家按 [Space / Enter] 推进下一句，推进至末句自动完成过场并满血开启二阶段！
+func advance_boss_cutscene_line() -> void:
+	if not boss_cutscene_active:
+		return
+	if not _boss_dialogue_queue.is_empty():
+		_boss_dialogue_active = _boss_dialogue_queue.pop_front()
+		_boss_dialogue_timer = float(_boss_dialogue_active.get("duration", 3.2))
+	else:
+		_boss_dialogue_active = {}
+		_boss_dialogue_timer = 0.0
+		finish_boss_cutscene()
+
+## 完成二阶段转场过场：正式满血重置第二管血条并解除 Boss 无敌，开启全新起义招式 1v1 荣耀单挑
+func finish_boss_cutscene() -> void:
+	if not boss_cutscene_active:
+		return
+	boss_cutscene_active = false
+	boss_cutscene_timer = 0.0
+	if is_instance_valid(boss_enemy) and boss_enemy.alive:
+		boss_enemy.finish_boss_intermission()
+		if fx_pool != null:
+			fx_pool.spawn_uprising_proton_burst(boss_enemy.global_position + Vector3(0.0, 0.5, 0.0), 15.0, 0.85, true)
+			fx_pool.spawn_ring(boss_enemy.global_position + Vector3(0.0, 0.3, 0.0), Color(0.86, 0.36, 1.0, 0.96), 18.0, 0.88)
+	if player != null:
+		player.camera_shake = maxf(player.camera_shake, 0.52)
+	Ra2Sfx.play("Explosion13", Vector2.INF)
+	if hud != null:
+		hud.show_subtitle(
+			"⚔【二阶段 · 极昼觉醒】血条已重置 100%！右侧造兵已封锁 —— 躲避起义未来科技裂变环刃与双联切割激光，1v1 击溃艾琳娜！",
+			5.6
+		)
+
+func _step_boss_dialogue(dt: float) -> void:
+	if boss_cutscene_active:
+		boss_cutscene_timer += dt
+		# 过场期间顶部 Boss 第二管血条以炫酷节奏从 1% 充能飙升至 100%
+		if is_instance_valid(boss_enemy) and boss_enemy.alive:
+			var refill_p := clampf(boss_cutscene_timer / maxf(1.8, boss_cutscene_duration * 0.65), 0.02, 1.0)
+			boss_enemy.max_hp = maxf(1000.0, boss_enemy.boss_phase2_max_hp)
+			boss_enemy.hp = maxf(1.0, boss_enemy.max_hp * refill_p)
+	if _boss_dialogue_active.is_empty():
+		if not _boss_dialogue_queue.is_empty():
+			_boss_dialogue_active = _boss_dialogue_queue.pop_front()
+			_boss_dialogue_timer = float(_boss_dialogue_active.get("duration", 3.4))
+		elif boss_cutscene_active and boss_cutscene_timer >= 0.4:
+			finish_boss_cutscene()
+		return
+	_boss_dialogue_timer -= dt
+	if _boss_dialogue_timer <= 0.0:
+		if not _boss_dialogue_queue.is_empty():
+			_boss_dialogue_active = _boss_dialogue_queue.pop_front()
+			_boss_dialogue_timer = float(_boss_dialogue_active.get("duration", 3.4))
+		else:
+			_boss_dialogue_active = {}
+			_boss_dialogue_timer = 0.0
+			if boss_cutscene_active:
+				finish_boss_cutscene()
+
+func _clear_boss_tethers() -> void:
+	for tb in _boss_tether_beams:
+		if is_instance_valid(tb):
+			(tb as Node).queue_free()
+	_boss_tether_beams.clear()
+
+func _update_boss_tethers() -> void:
+	if not is_boss_shielded():
+		if not _boss_tether_beams.is_empty():
+			_clear_boss_tethers()
+		return
+	var towers: Array[ChroniclesEnemyStructure] = []
+	for st_raw in enemy_structures:
+		var st := st_raw as ChroniclesEnemyStructure
+		if is_instance_valid(st) and st.alive and st.active:
+			towers.append(st)
+	while _boss_tether_beams.size() > towers.size():
+		var excess = _boss_tether_beams.pop_back()
+		if is_instance_valid(excess):
+			(excess as Node).queue_free()
+	while _boss_tether_beams.size() < towers.size():
+		var mi := MeshInstance3D.new()
+		mi.name = "BossShieldTether_%d" % _boss_tether_beams.size()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.24, 0.24, 1.0)
+		mi.mesh = bm
+		var tmat := StandardMaterial3D.new()
+		tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tmat.albedo_color = Color(0.36, 0.88, 1.0, 0.78)
+		tmat.emission_enabled = true
+		tmat.emission = Color(0.42, 0.90, 1.0)
+		tmat.emission_energy_multiplier = 3.8
+		mi.material_override = tmat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		_boss_tether_beams.append(mi)
+
+	var dst := boss_enemy.get_muzzle_pos()
+	var pulse := 0.85 + 0.30 * sin(float(Time.get_ticks_msec()) * 0.012)
+	for i in towers.size():
+		var st := towers[i]
+		var src := st.get_center_pos() + Vector3(0.0, 1.8, 0.0)
+		var delta := dst - src
+		var dlen := maxf(0.5, delta.length())
+		var beam := _boss_tether_beams[i] as MeshInstance3D
+		if is_instance_valid(beam):
+			beam.global_position = src + delta * 0.5
+			var up_v := Vector3.RIGHT if absf(delta.normalized().dot(Vector3.UP)) > 0.98 else Vector3.UP
+			beam.look_at(dst, up_v)
+			beam.scale = Vector3(pulse, pulse, dlen)
+
+## 第四幕独立 Boss 决战主循环（序幕拆塔破盾 → P1 清兵/征召拉锯 → P2 艾琳娜现身 1v1 荣耀单挑 → P3 万花筒全功率总攻）
+func _step_boss_arena(dt: float) -> void:
+	if _boss_dodge_tip_cd > 0.0:
+		_boss_dodge_tip_cd = maxf(0.0, _boss_dodge_tip_cd - dt)
+	if _boss_shield_tip_cd > 0.0:
+		_boss_shield_tip_cd = maxf(0.0, _boss_shield_tip_cd - dt)
+	if _boss_sweep_hit_cd > 0.0:
+		_boss_sweep_hit_cd = maxf(0.0, _boss_sweep_hit_cd - dt)
+	if boss_counter_focus_timer > 0.0:
+		boss_counter_focus_timer = maxf(0.0, boss_counter_focus_timer - dt)
+	_step_boss_dialogue(dt)
+	if is_instance_valid(_boss_duel_ring_node):
+		_boss_duel_ring_node.rotation.y += dt * 0.28
+
 	var boss_alive := is_instance_valid(boss_enemy) and boss_enemy.alive
 	if not boss_alive:
+		_clear_boss_tethers()
+		_clear_boss_duel_ring()
+		boss_shield_active = false
+		boss_duel_1v1_active = false
 		_finish_stage(true)
+		return
+
+	# 二阶段 1v1 荣耀单挑（非过场期）血量跌破 65% 触发艾琳娜中段对战语音并同步写入支线百科
+	if is_boss_duel_1v1() and not boss_cutscene_active and not _boss_p2_mid_spoken and boss_enemy.max_hp > 1.0:
+		if boss_enemy.hp / boss_enemy.max_hp <= 0.65:
+			_boss_p2_mid_spoken = true
+			var ba_cfg_m: Dictionary = zone_data.get("boss_arena", {})
+			_queue_boss_pilot_beat(str(ba_cfg_m.get("pilot_id", "elena_voss")), "p2_duel_mid", false)
+
+	var alive_st := boss_arena_alive_structures_count()
+	if boss_shield_active and alive_st == 0:
+		# 所有周围建筑打完 → 护盾崩解，正式进入独立 Boss 攻防拉锯与多阶段决战！
+		boss_shield_active = false
+		boss_duel_unlocked = true
+		_clear_boss_tethers()
+		boss_enemy.set_boss_shielded(false)
+		if fx_pool != null:
+			var bp := boss_enemy.global_position + Vector3(0.0, 0.6, 0.0)
+			fx_pool.spawn_uprising_proton_burst(bp, 14.0, 0.85, false)
+			fx_pool.spawn_ring(bp, Color(0.36, 0.90, 1.0, 0.96), 14.0, 0.85)
+			fx_pool.spawn_sparks_burst(boss_enemy.get_center_pos(), 18, Color(0.42, 0.92, 1.0), 6.0, 14.0, 0.55)
+		if player != null and player.alive:
+			var ba_cfg: Dictionary = zone_data.get("boss_arena", {})
+			player.heal(player.max_hp * float(ba_cfg.get("shield_break_heal_ratio", 0.24)), "shield_break")
+			player.mag_ammo = player.mag_capacity
+			player.stamina = player.stamina_max
+			player.camera_shake = maxf(player.camera_shake, 0.46)
+		Ra2Sfx.play("Explosion13", Vector2.INF)
+		Ra2Sfx.play("IronCurtainDeflect", Vector2.INF)
+		if hud != null:
+			hud.flash_heal()
+			hud.show_subtitle(
+				"⚡【外围建筑肃清 · 护盾崩解】阶段 I 战区拉锯展开！Boss 将释放清扫脉冲并空降敌兵——击杀赚补给并按 [1~9] 补兵建塔，压低至 68%% 开启 1v1 荣耀单挑！",
+				6.5
+			)
+	elif boss_shield_active:
+		_update_boss_tethers()
+
+func _trigger_perfect_dodge(reason: String) -> void:
+	boss_perfect_dodges += 1
+	boss_counter_focus_timer = maxf(boss_counter_focus_timer, 4.0)
+	if player != null and player.alive:
+		player.stamina = minf(player.stamina_max, player.stamina + 25.0)
+		player.roll_cooldown = maxf(0.0, player.roll_cooldown - 0.45)
+		if is_boss_duel_1v1():
+			player.mag_ammo = mini(player.mag_capacity, player.mag_ammo + 12)
+	if _boss_dodge_tip_cd <= 0.0:
+		_boss_dodge_tip_cd = 0.65
+		Ra2Sfx.play("IronCurtainDeflect", Vector2.INF)
+		if hud != null:
+			hud.flash_heal()
+			if player != null:
+				hud.spawn_damage_floater(player.global_position + Vector3(0.0, 2.25, 0.0), 0.0, "dodge", false)
+			if is_boss_duel_1v1():
+				hud.show_subtitle("✦【1v1 完美闪避 · %s】反击专注 +35%% 伤害(4s) · 自动回弹 +12 · 耐力 +25！" % reason, 2.5)
+			else:
+				hud.show_subtitle("✦【完美闪避 · %s】反击增伤 +25%% · 耐力 +25 · 翻滚冷却缩减！" % reason, 2.2)
+
+func _is_laser_weapon_style(weapon_style: String) -> bool:
+	return weapon_style in [
+		"prism", "prism_tower", "laser_air", "chrono", "mirage",
+		"boss_sweep", "boss_cross_laser", "boss_charge_beam", "orbital_laser",
+	]
+
+func _find_parry_reflect_target(shooter: Node3D, src_pos: Vector3) -> Node3D:
+	if is_instance_valid(shooter):
+		if shooter is ChroniclesEnemyActor and (shooter as ChroniclesEnemyActor).alive:
+			return shooter
+		if shooter is ChroniclesEnemyStructure and (shooter as ChroniclesEnemyStructure).alive and (shooter as ChroniclesEnemyStructure).active:
+			return shooter
+	# 若无直接发射者引用（例如轨道光束、弹幕兜底或冲击波），优先匹配源点附近敌军或 Boss
+	var best: Node3D = null
+	var best_d := 12.0
+	for e_raw in enemies:
+		var e := e_raw as ChroniclesEnemyActor
+		if not is_instance_valid(e) or not e.alive:
+			continue
+		var d := e.global_position.distance_to(src_pos)
+		if d < best_d:
+			best_d = d
+			best = e
+	if best != null:
+		return best
+	for st_raw in enemy_structures:
+		var st := st_raw as ChroniclesEnemyStructure
+		if not is_instance_valid(st) or not st.alive or not st.active:
+			continue
+		var d := st.global_position.distance_to(src_pos)
+		if d < best_d:
+			best_d = d
+			best = st
+	if best != null:
+		return best
+	if is_instance_valid(boss_enemy) and boss_enemy.alive:
+		return boss_enemy
+	# 最后兜底：锁定玩家前方视野内最近的存活敌军或敌方建筑
+	if player != null:
+		var ppos := player.global_position
+		var aim_d := player.get_parry_aim_dir()
+		var best_score := 9999.0
+		for e_raw in enemies:
+			var e := e_raw as ChroniclesEnemyActor
+			if not is_instance_valid(e) or not e.alive:
+				continue
+			var delta := e.get_center_pos() - ppos
+			var dist := delta.length()
+			if dist > 48.0:
+				continue
+			var align := delta.normalized().dot(aim_d)
+			var sc := dist * (1.25 - clampf(align, -0.2, 1.0) * 0.65)
+			if sc < best_score:
+				best_score = sc
+				best = e
+	return best
+
+func _trigger_lid_parry(reason: String, parry_pos: Vector3, reflected_dmg: float = 0.0, is_laser: bool = false) -> void:
+	lid_parry_count += 1
+	boss_counter_focus_timer = maxf(boss_counter_focus_timer, 4.0)
+	if player != null and player.alive:
+		player.on_parry_success(is_boss_duel_1v1())
+	if fx_pool != null:
+		fx_pool.spawn_iron_deflect_fx(parry_pos, 1.32 if is_laser else 1.08, Color(1.0, 0.86, 0.28), true)
+	if _parry_tip_cd <= 0.0:
+		_parry_tip_cd = 0.28
+		if hud != null:
+			hud.flash_heal()
+			if player != null:
+				hud.spawn_damage_floater(player.global_position + Vector3(0.0, 2.30, 0.0), reflected_dmg, "parry", false)
+			var dmg_txt := (" · 反射反伤 %d" % roundi(reflected_dmg)) if reflected_dmg >= 1.0 else ""
+			hud.show_subtitle("⚡【锅盖弹反 · %s】%s · 冷却瞬刷 · 反击增伤!" % [reason, dmg_txt], 2.4)
+
+func _reflect_attack_by_lid(
+	shooter: Node3D,
+	src_pos: Vector3,
+	parry_pos: Vector3,
+	raw_damage: float,
+	weapon_style: String,
+	warhead: String,
+	reason: String
+) -> float:
+	var is_laser := _is_laser_weapon_style(weapon_style)
+	var target := _find_parry_reflect_target(shooter, src_pos)
+	var aim_dir := player.get_parry_aim_dir() if player != null else Vector3(0.0, 0.0, -1.0)
+	var dst_pt := parry_pos + aim_dir * 36.0
+	if is_instance_valid(target):
+		if target is ChroniclesEnemyActor:
+			dst_pt = (target as ChroniclesEnemyActor).get_center_pos()
+		elif target is ChroniclesEnemyStructure:
+			dst_pt = (target as ChroniclesEnemyStructure).get_center_pos()
+		else:
+			dst_pt = target.global_position + Vector3(0.0, 1.2, 0.0)
+
+	# 1) 渲染耀眼炽金色反射激光/弹道光束
+	if fx_pool != null:
+		var gold_col := Color(1.0, 0.86, 0.26)
+		if weapon_style in ["boss_cross_laser", "orbital_laser"]:
+			fx_pool.spawn_uprising_future_laser(parry_pos, dst_pt, Color(1.0, 0.90, 0.34, 0.98), 0.54, 0.24)
+			fx_pool.spawn_prism_beam(parry_pos, dst_pt, gold_col, true, true)
+		elif is_laser:
+			var heavy_beam := weapon_style in ["prism_tower", "boss_charge_beam", "boss_sweep"]
+			fx_pool.spawn_prism_beam(parry_pos, dst_pt, gold_col, heavy_beam, true)
+		else:
+			fx_pool.spawn_tracer(parry_pos, dst_pt, Color(1.0, 0.90, 0.36), 0.11, 0.22, 0.96)
+			fx_pool.spawn_sparks_burst(dst_pt, 6, gold_col, 3.2, 8.2, 0.24)
+
+	# 2) 对反击目标结算高额反伤（任何激光反伤至少保留 1.15× 原伤，可有效反制光棱塔与重甲 Boss）
+	var refl_mult := 2.5 if weapon_style == "boss_charge_beam" else (2.2 if is_laser else 1.65)
+	var base_refl := maxf(18.0, raw_damage * refl_mult)
+	var total_dealt := 0.0
+	if is_instance_valid(target):
+		if target is ChroniclesEnemyActor:
+			var e := target as ChroniclesEnemyActor
+			var res := ChroniclesCombatRules.resolve_damage(base_refl, warhead, e.armor_class, e.airborne)
+			var floor_mult := 1.90 if weapon_style == "boss_charge_beam" else (1.55 if is_laser else 0.95)
+			var eff := maxf(float(res.damage), raw_damage * floor_mult)
+			var shield_m := boss_shield_damage_mult(e, true)
+			var final_dmg := eff * shield_m
+			if e.boss_invulnerable or shield_m < 0.99:
+				_spawn_shield_deflect_fx(e, dst_pt, e.boss_invulnerable)
+			var push_dir := (e.global_position - parry_pos)
+			push_dir.y = 0.0
+			var push := (push_dir.normalized() if push_dir.length_squared() > 0.01 else aim_dir) * (10.5 if weapon_style == "melee" else 4.5)
+			var killed := e.take_damage(final_dmg, push)
+			total_dealt += final_dmg
+			if hud != null:
+				hud.flash_hitmarker(killed)
+				hud.spawn_damage_floater(e.get_head_bar_pos(), final_dmg, "shield" if (shield_m < 0.99 or e.boss_invulnerable) else "parry_hit", false)
+		elif target is ChroniclesEnemyStructure:
+			var st := target as ChroniclesEnemyStructure
+			var res_s := ChroniclesCombatRules.resolve_damage(base_refl, warhead, st.armor_class, false, {"anti_structure": true})
+			var final_s := maxf(float(res_s.damage), raw_damage * (1.35 if is_laser else 0.95))
+			var destroyed := st.take_damage(final_s)
+			total_dealt += final_s
+			if hud != null:
+				hud.flash_hitmarker(destroyed)
+				hud.spawn_damage_floater(st.get_head_bar_pos(), final_s, "parry_hit", false)
+
+		# 光棱类重激光反弹后在命中敌方周围产生金色折射溅射（最多 2 个额外敌人）
+		if weapon_style in ["prism", "prism_tower", "boss_charge_beam", "orbital_laser"]:
+			var frag_hits := 0
+			for e2_raw in enemies:
+				if frag_hits >= 2:
+					break
+				var e2 := e2_raw as ChroniclesEnemyActor
+				if not is_instance_valid(e2) or not e2.alive or e2 == target:
+					continue
+				if e2.get_center_pos().distance_to(dst_pt) <= 5.8:
+					var fdmg := base_refl * 0.45 * boss_shield_damage_mult(e2, true)
+					if fx_pool != null:
+						fx_pool.spawn_prism_beam(dst_pt, e2.get_center_pos(), Color(1.0, 0.88, 0.32), false, false)
+					var k2 := e2.take_damage(fdmg, Vector3.ZERO)
+					total_dealt += fdmg
+					frag_hits += 1
+					if hud != null:
+						hud.flash_hitmarker(k2)
+						hud.spawn_damage_floater(e2.get_head_bar_pos(), fdmg, "parry_hit", false)
+
+	_trigger_lid_parry(reason, parry_pos, total_dealt, is_laser)
+	return total_dealt
+
+func _sweep_parry_projectiles() -> int:
+	if fx_pool == null or player == null or not player.is_parrying():
+		return 0
+	var anchor := player.get_parry_anchor()
+	var parried := fx_pool.parry_projectiles_in_radius(anchor, 4.2, player.get_parry_aim_dir())
+	if parried.is_empty():
+		return 0
+	var first_kind := str((parried[0] as Dictionary).get("kind", "弹道反弹"))
+	var label := ("%s ×%d" % [first_kind, parried.size()]) if parried.size() > 1 else first_kind
+	_trigger_lid_parry(label, anchor, 0.0, false)
+	return parried.size()
+
+func _on_danmaku_hit_enemy(pos: Vector3, damage: float, warhead: String) -> void:
+	for e_raw in enemies:
+		var e := e_raw as ChroniclesEnemyActor
+		if not is_instance_valid(e) or not e.alive:
+			continue
+		var body_r := float(e.spec.get("radius", 0.55)) if (e.is_boss or e.is_vehicle) else 0.35
+		if e.get_center_pos().distance_to(pos) <= 2.4 + body_r:
+			var res := ChroniclesCombatRules.resolve_damage(damage, warhead, e.armor_class, e.airborne)
+			var mult_s := boss_shield_damage_mult(e, true)
+			var sdmg := maxf(float(res.damage), damage * 0.85) * mult_s
+			if e.boss_invulnerable or mult_s < 0.99:
+				_spawn_shield_deflect_fx(e, pos, e.boss_invulnerable)
+			var killed := e.take_damage(sdmg, Vector3.ZERO)
+			if hud != null:
+				hud.flash_hitmarker(killed)
+				hud.spawn_damage_floater(e.get_head_bar_pos(), sdmg, "shield" if (mult_s < 0.99 or e.boss_invulnerable) else "parry_hit", false)
+			return
+	for st_raw in enemy_structures:
+		var st := st_raw as ChroniclesEnemyStructure
+		if is_instance_valid(st) and st.alive and st.active and st.get_center_pos().distance_to(pos) <= 2.4 + st.hit_radius:
+			var res_s := ChroniclesCombatRules.resolve_damage(damage, warhead, st.armor_class, false, {"anti_structure": true})
+			var dmg_s := maxf(float(res_s.damage), damage * 0.95)
+			var destroyed := st.take_damage(dmg_s)
+			if hud != null:
+				hud.flash_hitmarker(destroyed)
+				hud.spawn_damage_floater(st.get_head_bar_pos(), dmg_s, "parry_hit", false)
+			return
+
+func _on_boss_danmaku_orb(boss: Node3D, origin: Vector3, vel: Vector3, radius: float, col: Color, damage: float, ttl: float, style: String = "neutron") -> void:
+	mark_enemy_attack_revealed(boss)
+	if fx_pool == null:
+		return
+	var dmg_mult := float(difficulty_data.get("enemy_dmg_mult", 1.0))
+	var src := boss.global_position if is_instance_valid(boss) else origin
+	fx_pool.spawn_danmaku_orb(origin, vel, radius, col, damage * dmg_mult, "CometWH", ttl, src, style)
+
+func _on_boss_hazard(boss: Node3D, pos: Vector3, radius: float, warning_dur: float, damage: float, col: Color) -> void:
+	mark_enemy_attack_revealed(boss)
+	if fx_pool == null:
+		return
+	var dmg_mult := float(difficulty_data.get("enemy_dmg_mult", 1.0))
+	fx_pool.spawn_boss_hazard_zone(pos, radius, warning_dur, damage * dmg_mult, col, "CometWH")
+
+func _on_boss_shockwave(boss: Node3D, origin: Vector3, max_radius: float, speed: float, ring_height: float, damage: float, col: Color, variant: String = "normal") -> void:
+	mark_enemy_attack_revealed(boss)
+	if fx_pool == null:
+		return
+	var dmg_mult := float(difficulty_data.get("enemy_dmg_mult", 1.0))
+	fx_pool.spawn_boss_shockwave(origin, 3.2, max_radius, speed, ring_height, damage * dmg_mult, col, "CometWH", variant)
+
+func _on_danmaku_hit_player(pos: Vector3, src_pos: Vector3, damage: float, warhead: String) -> void:
+	if player == null or not player.alive:
+		return
+	if player.is_parrying():
+		_reflect_attack_by_lid(null, src_pos, pos, damage, "prism", warhead, "弹幕反射")
+		return
+	if player.roll_timer > 0.0:
+		_trigger_perfect_dodge("翻滚穿弹")
+		return
+	var res_p := ChroniclesCombatRules.resolve_damage(damage, warhead, "flak", false)
+	if float(res_p.damage) > 0.0:
+		player.apply_damage(float(res_p.damage), src_pos)
+
+func _on_danmaku_hit_friendly(pos: Vector3, damage: float, warhead: String) -> void:
+	for a_raw in allies:
+		var a := a_raw as ChroniclesAllySoldier
+		if is_instance_valid(a) and a.alive and not a.is_paradrop and a.global_position.distance_to(pos) <= 2.4:
+			var res_a := ChroniclesCombatRules.resolve_damage(damage, warhead, a.armor_class, false)
+			a.take_damage(float(res_a.damage))
+			return
+	for df_raw in player_defenses:
+		var df := df_raw as ChroniclesPlayerDefense
+		if is_instance_valid(df) and df.alive and df.global_position.distance_to(pos) <= 2.4:
+			var res_d := ChroniclesCombatRules.resolve_damage(damage, warhead, df.armor_class, false)
+			df.take_damage(float(res_d.damage))
+			return
+
+func _on_boss_hazard_detonated(pos: Vector3, radius: float, damage: float, warhead: String) -> void:
+	if player != null and player.alive:
+		var dp := Vector2(player.global_position.x - pos.x, player.global_position.z - pos.z).length()
+		player.camera_shake = maxf(player.camera_shake, clampf(0.36 - dp * 0.008, 0.08, 0.36))
+		if dp <= radius:
+			if player.is_parrying():
+				_reflect_attack_by_lid(boss_enemy, pos, player.get_parry_anchor(), damage, "orbital_laser", warhead, "天基激光反射")
+			elif player.roll_timer > 0.0:
+				_trigger_perfect_dodge("绝境翻滚")
+			else:
+				var res_p := ChroniclesCombatRules.resolve_damage(damage, warhead, "flak", false)
+				if float(res_p.damage) > 0.0:
+					player.apply_damage(float(res_p.damage), pos)
+	for a_raw in allies:
+		var a := a_raw as ChroniclesAllySoldier
+		if is_instance_valid(a) and a.alive and not a.is_paradrop:
+			var da := Vector2(a.global_position.x - pos.x, a.global_position.z - pos.z).length()
+			if da <= radius:
+				var res_a := ChroniclesCombatRules.resolve_damage(damage * 0.55, warhead, a.armor_class, false)
+				a.take_damage(float(res_a.damage))
+	for df_raw in player_defenses:
+		var df := df_raw as ChroniclesPlayerDefense
+		if is_instance_valid(df) and df.alive:
+			var dd := Vector2(df.global_position.x - pos.x, df.global_position.z - pos.z).length()
+			if dd <= radius + 0.6:
+				var res_d := ChroniclesCombatRules.resolve_damage(damage * 0.55, warhead, df.armor_class, false)
+				df.take_damage(float(res_d.damage))
+
+func _on_boss_shockwave_reached_player(origin: Vector3, ring_height: float, damage: float, warhead: String) -> void:
+	if player == null or not player.alive:
+		return
+	var gy := ground_height_at(player.global_position.x, player.global_position.z)
+	var air_h := player.global_position.y - gy
+	if air_h >= ring_height * 0.72:
+		_trigger_perfect_dodge("凌空跃波")
+		return
+	if player.is_parrying():
+		_reflect_attack_by_lid(boss_enemy, origin, player.get_parry_anchor(), damage, "prism", warhead, "震荡波弹反")
+		return
+	if player.roll_timer > 0.0:
+		_trigger_perfect_dodge("翻滚穿环")
+		return
+	var res_p := ChroniclesCombatRules.resolve_damage(damage, warhead, "flak", false)
+	if float(res_p.damage) > 0.0:
+		player.apply_damage(float(res_p.damage), origin)
+
+func _on_boss_shockwave_hit_friendly(pos: Vector3, damage: float, warhead: String) -> void:
+	for a_raw in allies:
+		var a := a_raw as ChroniclesAllySoldier
+		if is_instance_valid(a) and a.alive and not a.is_paradrop and a.global_position.distance_to(pos) <= 2.6:
+			var res_a := ChroniclesCombatRules.resolve_damage(damage, warhead, a.armor_class, false)
+			a.take_damage(float(res_a.damage))
+			return
+
+func _on_boss_sweep_tick(boss: Node3D, from_pos: Vector3, aim_dir: Vector3, max_range: float, damage: float) -> void:
+	mark_enemy_attack_revealed(boss)
+	var end_pt := from_pos + aim_dir * max_range
+	if get_world_3d() != null:
+		var q := PhysicsRayQueryParameters3D.create(from_pos, end_pt, 1)
+		if boss is CollisionObject3D:
+			q.exclude = [(boss as CollisionObject3D).get_rid()]
+		var rh := get_world_3d().direct_space_state.intersect_ray(q)
+		if not rh.is_empty():
+			end_pt = rh.position
+	if player != null and player.alive:
+		var p_center := player.global_position + Vector3(0.0, 1.0, 0.0)
+		var seg := end_pt - from_pos
+		var seg_len_sq := maxf(0.001, seg.length_squared())
+		var t := clampf((p_center - from_pos).dot(seg) / seg_len_sq, 0.0, 1.0)
+		var closest := from_pos + seg * t
+		if closest.distance_to(p_center) <= 1.08:
+			if player.is_parrying():
+				if _boss_sweep_parry_cd <= 0.0:
+					_boss_sweep_parry_cd = 0.24
+					var dmg_mult_s := float(difficulty_data.get("enemy_dmg_mult", 1.0))
+					_reflect_attack_by_lid(boss, from_pos, closest, damage * dmg_mult_s, "boss_sweep", "CometWH", "扫射光棱反射")
+			elif player.roll_timer > 0.0:
+				_trigger_perfect_dodge("翻滚穿束")
+			elif _boss_sweep_hit_cd <= 0.0:
+				_boss_sweep_hit_cd = 0.45
+				var dmg_mult := float(difficulty_data.get("enemy_dmg_mult", 1.0))
+				var res_p := ChroniclesCombatRules.resolve_damage(damage * dmg_mult, "CometWH", "flak", false)
+				if float(res_p.damage) > 0.0:
+					player.apply_damage(float(res_p.damage), from_pos)
+
+func _on_boss_purge_wave(boss: Node3D, origin: Vector3, _ally_damage: float, tower_damage: float, player_damage: float) -> void:
+	mark_enemy_attack_revealed(boss)
+	if not is_instance_valid(boss) or is_boss_duel_1v1():
+		return
+	boss_purge_waves_fired += 1
+	var dmg_mult := float(difficulty_data.get("enemy_dmg_mult", 1.0))
+	if fx_pool != null:
+		fx_pool.spawn_uprising_proton_burst(origin + Vector3(0.0, 0.8, 0.0), 18.0, 0.92, true)
+		fx_pool.spawn_boss_shockwave(origin, 3.6, 42.0, 14.8, 0.84, player_damage * dmg_mult, Color(1.0, 0.24, 0.14), "CometWH", "veteran")
+	# 极昼歼灭清扫：一波直接清空场上所有我方增援小兵与坦克（非核心小队），同时重创/清扫外围防塔，逼迫并鼓励玩家持续合理花钱补兵建塔；主角仍可通过跳波/翻滚 0 伤躲避！
+	var purged_allies := 0
+	var purged_towers := 0
+	for a_raw in allies.duplicate():
+		var a := a_raw as ChroniclesAllySoldier
+		if is_instance_valid(a) and a.alive and not a.is_paradrop:
+			var apos := a.global_position + Vector3(0.0, 1.0, 0.0)
+			if a.is_core_squad:
+				# 核心小队保留不死设定，压至 20% 残血重伤并给出赤红电弧反馈
+				var core_dmg := maxf(1.0, a.hp - a.max_hp * 0.20)
+				a.take_damage(core_dmg)
+				if fx_pool != null:
+					fx_pool.spawn_sparks_burst(apos, 8, Color(1.0, 0.36, 0.18), 3.0, 6.5, 0.40)
+			else:
+				# 所有花钱呼叫的增援小兵/坦克（含开局先锋犀牛）一波彻底清空！
+				if fx_pool != null:
+					fx_pool.spawn_explosion(apos, "ap_shell" if a.is_vehicle else "he_missile", 3.2 if a.is_vehicle else 2.2)
+					fx_pool.spawn_sparks_burst(apos, 10, Color(1.0, 0.32, 0.14), 3.5, 7.5, 0.45)
+				if a.take_damage(a.max_hp * 1.5 + 100.0):
+					purged_allies += 1
+	for df_raw in player_defenses.duplicate():
+		var df := df_raw as ChroniclesPlayerDefense
+		if is_instance_valid(df) and df.alive:
+			var t_dmg := maxf(df.max_hp * 0.85, tower_damage * dmg_mult)
+			var dpos := df.global_position + Vector3(0.0, 1.4, 0.0)
+			if df.take_damage(t_dmg):
+				purged_towers += 1
+				if fx_pool != null:
+					fx_pool.spawn_explosion(dpos, "large", 4.0)
+			elif fx_pool != null:
+				fx_pool.spawn_sparks_burst(dpos, 8, Color(1.0, 0.42, 0.18), 3.0, 6.2, 0.38)
+	if player != null:
+		player.camera_shake = maxf(player.camera_shake, 0.48)
+	if hud != null:
+		hud.show_subtitle(
+			"⚡【极昼歼灭清扫】Boss 一波清空了我方 %d 支增援部队（摧毁防塔 %d 座）！快按 [1~9] 用补给重新补兵建塔，主角跳波躲避！" % [purged_allies, purged_towers],
+			5.0
+		)
+
+func _on_boss_summon_squad(boss: Node3D, count: int, b_phase: int) -> void:
+	if not is_instance_valid(boss) or is_boss_duel_1v1():
+		return
+	boss_summons_fired += 1
+	var alive_non_boss := 0
+	for e_raw in enemies:
+		var e := e_raw as ChroniclesEnemyActor
+		if is_instance_valid(e) and e.alive and e != boss_enemy:
+			alive_non_boss += 1
+	var room := maxi(0, 10 - alive_non_boss)
+	if room <= 0:
+		return
+	var r_scale := float(difficulty_data.get("boss_reinforce_scale", 1.0))
+	var to_spawn := mini(room, clampi(roundi(float(count) * r_scale), 2, 5))
+	var pool: Array = ["GHOST", "JUMPJET", "GGI", "MGTK"] if b_phase >= 3 else ["E1", "GGI", "JUMPJET", "FV"]
+	var origin := boss.global_position
+	var half_x := float(arena.get("bounds_half_x", 38.0)) - 2.5
+	var half_z := float(arena.get("bounds_half_z", 38.0)) - 2.5
+	for i in to_spawn:
+		var kind_s := str(pool[i % pool.size()])
+		var ang := (TAU * float(i) / float(maxi(1, to_spawn))) + randf_range(-0.25, 0.25)
+		var dist_s := randf_range(7.0, 11.5)
+		var spos := Vector3(clampf(origin.x + cos(ang) * dist_s, -half_x, half_x), 0.0, clampf(origin.z + sin(ang) * dist_s, -half_z, half_z))
+		spawn_enemy(kind_s, spos)
+		if fx_pool != null:
+			fx_pool.spawn_ring(spos + Vector3(0.0, 0.18, 0.0), Color(0.32, 0.86, 1.0, 0.92), 2.8, 0.55)
+	if hud != null:
+		hud.show_subtitle("📡【极昼空降征召】Boss 召唤 %d 名盟军增援小兵！击杀小兵可赚取丰厚战地补给用以招兵建塔！" % to_spawn, 4.2)
+
+func _on_boss_split_orb(boss: Node3D, origin: Vector3, vel: Vector3, radius: float, col: Color, damage: float, ttl: float, style: String, split_after: float, split_count: int) -> void:
+	mark_enemy_attack_revealed(boss)
+	if fx_pool == null:
+		return
+	var dmg_mult := float(difficulty_data.get("enemy_dmg_mult", 1.0))
+	var src := boss.global_position if is_instance_valid(boss) else origin
+	fx_pool.spawn_danmaku_orb(origin, vel, radius, col, damage * dmg_mult, "CometWH", ttl, src, style, split_after, split_count)
+
+func _on_boss_future_charge(boss: Node3D, pos: Vector3, max_radius: float, duration: float, col: Color) -> void:
+	mark_enemy_attack_revealed(boss)
+	if fx_pool != null:
+		fx_pool.spawn_uprising_future_charge(pos, max_radius, duration, col)
+
+func _on_boss_cross_laser_tick(boss: Node3D, from_pos: Vector3, aim_dir: Vector3, max_range: float, damage: float) -> void:
+	mark_enemy_attack_revealed(boss)
+	if not is_instance_valid(boss) or player == null or not player.alive:
+		return
+	var dir_n := aim_dir.normalized()
+	var end_pt := from_pos + dir_n * max_range
+	var space := get_world_3d().direct_space_state if get_world_3d() != null else null
+	if space != null:
+		var q := PhysicsRayQueryParameters3D.create(from_pos, end_pt, 1)
+		var rh := space.intersect_ray(q)
+		if not rh.is_empty():
+			end_pt = rh.position
+	if fx_pool != null:
+		fx_pool.spawn_uprising_future_laser(from_pos, end_pt, Color(0.56, 0.88, 1.0, 0.96), 0.46, 0.10)
+	var seg := end_pt - from_pos
+	var seg_len_sq := seg.length_squared()
+	if seg_len_sq > 0.01:
+		var p_center := player.global_position + Vector3(0.0, 1.05, 0.0)
+		var t_proj := clampf((p_center - from_pos).dot(seg) / seg_len_sq, 0.0, 1.0)
+		var closest := from_pos + seg * t_proj
+		if closest.distance_to(p_center) <= 1.08:
+			if player.is_parrying():
+				if _boss_sweep_parry_cd <= 0.0:
+					_boss_sweep_parry_cd = 0.24
+					var dmg_mult_cl := float(difficulty_data.get("enemy_dmg_mult", 1.0))
+					_reflect_attack_by_lid(boss, from_pos, closest, damage * dmg_mult_cl, "boss_cross_laser", "CometWH", "十字光刃反射")
+			elif player.roll_timer > 0.0:
+				_trigger_perfect_dodge("翻滚穿光刃")
+			elif _boss_sweep_hit_cd <= 0.0:
+				_boss_sweep_hit_cd = 0.42
+				var dmg_mult := float(difficulty_data.get("enemy_dmg_mult", 1.0))
+				var res_p := ChroniclesCombatRules.resolve_damage(damage * dmg_mult, "CometWH", "flak", false)
+				if float(res_p.damage) > 0.0:
+					player.apply_damage(float(res_p.damage), from_pos)
 
 func _on_boss_phase_changed(boss: Node3D, new_phase: int) -> void:
 	if not is_instance_valid(boss) or phase != "boss_arena":
@@ -1541,31 +2671,121 @@ func _on_boss_phase_changed(boss: Node3D, new_phase: int) -> void:
 		return
 	boss_arena_phase_spawned[new_phase] = true
 	var ba_cfg: Dictionary = zone_data.get("boss_arena", {})
-	var spawn_key := "phase2_spawns" if new_phase == 2 else "phase3_spawns"
-	var spawns: Array = ba_cfg.get(spawn_key, [])
-	var r_scale := float(difficulty_data.get("boss_reinforce_scale", 1.0))
-	var spawn_cnt := clampi(roundi(float(spawns.size()) * r_scale), 1, spawns.size()) if not spawns.is_empty() else 0
-	for si in spawn_cnt:
-		var sp_raw = spawns[si]
-		if sp_raw is Dictionary:
-			var sp: Dictionary = sp_raw
-			spawn_enemy(str(sp.get("kind", "GGI")), sp.get("pos", Vector3(0.0, 0.0, -16.0)))
-	if difficulty_id == "brutal" and new_phase == 3:
-		spawn_enemy("MTNK", Vector3(-16.0, 0.0, -18.0))
+	var pilot_id := str(ba_cfg.get("pilot_id", "elena_voss"))
+
+	if new_phase == 2:
+		# 二阶段觉醒转场：一阶段血条打空 → 清场撤离外围小兵/防塔 → 右侧造兵UI封锁 → 电影黑边过场对话 → 血条充能重置 100% 开启全新起义招式 1v1！
+		if build_wheel_open:
+			close_build_wheel(false)
+		if is_placing_tower():
+			cancel_tower_placement()
+		boss_duel_1v1_active = true
+		boss_cutscene_active = true
+		boss_cutscene_timer = 0.0
+		boss_cutscene_duration = 13.2
+		_boss_p2_mid_spoken = false
+		if boss is ChroniclesEnemyActor:
+			var b_act := boss as ChroniclesEnemyActor
+			b_act.boss_form = 2
+			b_act.boss_duel_1v1 = true
+			b_act.boss_invulnerable = true
+			b_act.boss_ai_state = "intermission"
+			b_act.max_hp = maxf(1000.0, b_act.boss_phase2_max_hp)
+			b_act.hp = maxf(1.0, b_act.max_hp * 0.02)
+		if fx_pool != null:
+			fx_pool.clear_all()
+		# 清退场上所有残余敌方杂兵
+		for i in range(enemies.size() - 1, -1, -1):
+			var e_raw = enemies[i]
+			if not is_instance_valid(e_raw):
+				enemies.remove_at(i)
+				continue
+			var e := e_raw as ChroniclesEnemyActor
+			if e.alive and e != boss_enemy:
+				if fx_pool != null:
+					fx_pool.spawn_ring(e.global_position + Vector3(0.0, 0.2, 0.0), Color(0.68, 0.42, 1.0, 0.90), 2.6, 0.45)
+				e.alive = false
+				e.queue_free()
+				enemies.remove_at(i)
+		# 清退场内所有外围增援小兵/坦克与防塔（核心 3 人小队撤退至南侧结界外缘待命，绝不留小兵在场内傻站误导玩家！）
+		for i in range(allies.size() - 1, -1, -1):
+			var a_raw = allies[i]
+			if not is_instance_valid(a_raw):
+				allies.remove_at(i)
+				continue
+			var a := a_raw as ChroniclesAllySoldier
+			if not a.alive:
+				allies.remove_at(i)
+				continue
+			if a.is_core_squad:
+				var retreat_x := -10.0 + float(i % 3) * 10.0
+				a.global_position = Vector3(retreat_x, ground_height_at(retreat_x, 30.0), 30.0)
+				a.follow_player = false
+			else:
+				if fx_pool != null:
+					fx_pool.spawn_ring(a.global_position + Vector3(0.0, 0.2, 0.0), Color(0.38, 0.88, 1.0, 0.88), 2.6, 0.45)
+				a.alive = false
+				if a.vxl_model != null:
+					a.vxl_model.set_solid_collider_enabled(false)
+				a.queue_free()
+				allies.remove_at(i)
+		for i in range(player_defenses.size() - 1, -1, -1):
+			var df_raw = player_defenses[i]
+			if is_instance_valid(df_raw):
+				var df := df_raw as ChroniclesPlayerDefense
+				if df.alive:
+					if fx_pool != null:
+						fx_pool.spawn_ring(df.global_position + Vector3(0.0, 0.2, 0.0), Color(0.56, 0.88, 1.0, 0.85), 3.0, 0.45)
+					df.alive = false
+					df.queue_free()
+			player_defenses.remove_at(i)
+		_spawn_boss_duel_ring()
+		if player != null and player.alive:
+			player.heal(player.max_hp, "duel_ready")
+			player.mag_ammo = player.mag_capacity
+			player.reserve_ammo = player.reserve_capacity
+			player.stamina = player.stamina_max
+		if fx_pool != null:
+			fx_pool.spawn_uprising_future_charge(boss.global_position + Vector3(0.0, 0.4, 0.0), 8.2, 3.6, Color(0.78, 0.36, 1.0))
+			fx_pool.spawn_uprising_proton_burst(boss.global_position + Vector3(0.0, 0.4, 0.0), 15.5, 0.92, true)
+			fx_pool.spawn_ring(boss.global_position + Vector3(0.0, 0.3, 0.0), Color(0.84, 0.36, 1.0, 0.96), 17.0, 0.90)
+		if player != null:
+			player.camera_shake = maxf(player.camera_shake, 0.52)
+		Ra2Sfx.play("IronCurtainDeflect", Vector2.INF)
+		_boss_dialogue_queue.clear()
+		_boss_dialogue_active = {}
+		_boss_dialogue_timer = 0.0
+		_queue_boss_pilot_beat(pilot_id, "p2_duel_start", false)
+		if hud != null:
+			hud.flash_heal()
+			hud.show_subtitle(
+				"⚔【二阶段过场 · 极昼觉醒】第一管血条已破！艾琳娜重启中子核心重置血条 100%，右侧造兵封锁进入 1v1 单挑！(已收录至支线百科)",
+				6.5
+			)
+		return
+
+	# 二阶段半血终极过载（boss_phase == 3）：保持 1v1 荣耀单挑与右侧造兵封锁，升级四向十字起义光刃与高频 EMP 跳跃连环！
+	boss_duel_1v1_active = true
+	if boss is ChroniclesEnemyActor:
+		(boss as ChroniclesEnemyActor).boss_duel_1v1 = true
 	if fx_pool != null:
-		var ring_col := Color(1.0, 0.28, 0.18, 0.96) if new_phase >= 3 else Color(0.42, 0.86, 1.0, 0.96)
-		fx_pool.spawn_ring(boss.global_position + Vector3(0.0, 0.3, 0.0), ring_col, 12.0, 0.85)
+		fx_pool.spawn_uprising_future_charge(boss.global_position + Vector3(0.0, 0.4, 0.0), 7.6, 1.8, Color(1.0, 0.32, 0.68))
+		fx_pool.spawn_uprising_proton_burst(boss.global_position + Vector3(0.0, 0.3, 0.0), 14.5, 0.88, true)
+		fx_pool.spawn_ring(boss.global_position + Vector3(0.0, 0.3, 0.0), Color(1.0, 0.28, 0.56, 0.96), 15.0, 0.85)
 	if player != null:
-		player.camera_shake = maxf(player.camera_shake, 0.42)
+		player.camera_shake = maxf(player.camera_shake, 0.48)
 	Ra2Sfx.play("IronCurtainDeflect", Vector2.INF)
+	_queue_boss_pilot_beat(pilot_id, "p3_overdrive", false)
 	if hud != null:
-		if new_phase == 2:
-			hud.show_subtitle("⚠【BOSS 阶段 II · 铁幕亲卫驰援】极昼审裁者启动重炮三连射并呼叫幻影/火箭兵增援！快派防空与反甲协同！", 5.8)
-		else:
-			hud.show_subtitle("🔥【BOSS 阶段 III · 极昼过载狂暴】极昼审裁者全功率过载！光棱坦克与海豹精锐杀入，全军集火终结 Boss！", 6.2)
+		hud.show_subtitle(
+			"🔥【二阶段终极过载】艾琳娜解除中子安全阀！四向十字起义光刃与三连高压 EMP 冲击波全功率展开 —— 1v1 决出最终胜负！",
+			6.0
+		)
 
 func _on_boss_charge_beam(boss: Node3D, from_pos: Vector3, target_pos: Vector3, damage: float, radius: float) -> void:
-	var los := _resolve_enemy_shot_los(boss, from_pos, target_pos, "player", "prism_tower")
+	mark_enemy_attack_revealed(boss)
+	# 严格以 Boss 锁定后的落点 target_pos 检测掩体遮挡，绝不篡改为玩家实时坐标（确保锁定后横移/滑铲可 100% 躲开！）
+	var los := _resolve_enemy_shot_los(boss, from_pos, target_pos, "locked_point", "prism_tower")
 	var hit_pt: Vector3 = los.hit_pos
 	if fx_pool != null:
 		fx_pool.spawn_prism_beam(from_pos, hit_pt, Color(1.0, 0.44, 0.24), true, true)
@@ -1577,8 +2797,13 @@ func _on_boss_charge_beam(boss: Node3D, from_pos: Vector3, target_pos: Vector3, 
 	var eff_dmg := damage * dmg_mult
 	if not bool(los.blocked):
 		if player != null and player.alive and player.global_position.distance_to(hit_pt) <= radius:
-			var res_p := ChroniclesCombatRules.resolve_damage(eff_dmg, "CometWH", "flak", false)
-			player.apply_damage(float(res_p.damage), from_pos)
+			if player.is_parrying():
+				_reflect_attack_by_lid(boss, from_pos, player.get_parry_anchor(), eff_dmg, "boss_charge_beam", "CometWH", "蓄力光棱炮反射")
+			elif player.roll_timer > 0.0:
+				_trigger_perfect_dodge("极限避炮")
+			else:
+				var res_p := ChroniclesCombatRules.resolve_damage(eff_dmg, "CometWH", "flak", false)
+				player.apply_damage(float(res_p.damage), from_pos)
 	for a_raw in allies:
 		var a := a_raw as ChroniclesAllySoldier
 		if is_instance_valid(a) and a.alive and not a.is_paradrop and a.global_position.distance_to(hit_pt) <= radius + 1.0:
@@ -1602,6 +2827,8 @@ func _clear_skirmish_build_site() -> void:
 	if is_instance_valid(skirmish_build_site_node):
 		skirmish_build_site_node.queue_free()
 	skirmish_build_site_node = null
+	skirmish_build_site_struct = null
+	skirmish_build_site_fx_timer = 0.0
 
 func _spawn_skirmish_build_site(pos: Vector3, kind: String) -> void:
 	_clear_skirmish_build_site()
@@ -1614,51 +2841,71 @@ func _spawn_skirmish_build_site(pos: Vector3, kind: String) -> void:
 	site.position = grounded
 	add_child(site)
 
-	var enemy_col := ChroniclesCatalog.enemy_house_color()
+	var enemy_hex := ChroniclesCatalog.enemy_house_hex(str(spec.get("house_hex", "#57a8ff")))
+	var enemy_col := ChroniclesCatalog.enemy_house_color(str(spec.get("house_hex", "#57a8ff")))
+
+	# 真实混凝土施工地基台面
 	var pad := MeshInstance3D.new()
 	pad.name = "HoloPad"
 	var bm := BoxMesh.new()
-	bm.size = Vector3(rad * 1.9, 0.16, rad * 1.9)
+	bm.size = Vector3(rad * 2.05, 0.22, rad * 2.05)
 	pad.mesh = bm
-	pad.position = Vector3(0.0, 0.08, 0.0)
+	pad.position = Vector3(0.0, 0.11, 0.0)
 	var pmat := StandardMaterial3D.new()
-	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pmat.albedo_color = Color(enemy_col.r, enemy_col.g, enemy_col.b, 0.34)
+	pmat.albedo_color = Color(0.28, 0.31, 0.36)
+	pmat.roughness = 0.88
+	pmat.metallic = 0.12
 	pad.material_override = pmat
 	site.add_child(pad)
+
+	# 挂载正版《红警3：起义时刻》真实 3D 建筑工地（原版 *_Scaffold 警示围栏与钢管脚手架 + 目标建筑 *_BLD_SKN 同步施工成型）
+	var site_struct := ChroniclesRa2Structures3D.new()
+	site_struct.name = "SkirmishSiteStruct3D"
+	site.add_child(site_struct)
+	site_struct.setup(kind, enemy_hex, false)
+	site_struct.position = Vector3(0.0, 0.22, 0.0)
+	var est_dur := maxf(1.0, float(skirmish_build_order.get("duration", 10.0)))
+	site_struct.start_build_animation(est_dur, enemy_col, true)
+	site_struct.set_manual_build_progress(0.02, 0.0)
+	skirmish_build_site_struct = site_struct
+	skirmish_build_site_fx_timer = 0.22
 
 	var ring := MeshInstance3D.new()
 	ring.name = "HoloRing"
 	var tm := TorusMesh.new()
-	tm.inner_radius = maxf(1.2, rad * 0.92)
-	tm.outer_radius = maxf(1.45, rad * 1.08)
+	tm.inner_radius = maxf(1.35, rad * 1.10)
+	tm.outer_radius = maxf(1.55, rad * 1.22)
 	ring.mesh = tm
-	ring.position = Vector3(0.0, 0.22, 0.0)
+	ring.position = Vector3(0.0, 0.18, 0.0)
 	var rmat := StandardMaterial3D.new()
 	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rmat.albedo_color = Color(lerpf(enemy_col.r, 1.0, 0.25), lerpf(enemy_col.g, 1.0, 0.25), lerpf(enemy_col.b, 1.0, 0.25), 0.92)
+	rmat.albedo_color = Color(lerpf(enemy_col.r, 1.0, 0.25), lerpf(enemy_col.g, 1.0, 0.25), lerpf(enemy_col.b, 1.0, 0.25), 0.72)
+	rmat.emission_enabled = true
+	rmat.emission = enemy_col
+	rmat.emission_energy_multiplier = 1.6
 	ring.material_override = rmat
 	site.add_child(ring)
 
 	var beacon := MeshInstance3D.new()
 	beacon.name = "HoloPillar"
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.24
-	cm.bottom_radius = 0.65
-	cm.height = 5.2
+	cm.top_radius = 0.12
+	cm.bottom_radius = 0.34
+	cm.height = maxf(4.6, site_struct.model_height + 2.0)
 	beacon.mesh = cm
-	beacon.position = Vector3(0.0, 2.6, 0.0)
+	beacon.position = Vector3(0.0, cm.height * 0.5, 0.0)
 	var cmat := StandardMaterial3D.new()
 	cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	cmat.albedo_color = Color(enemy_col.r, enemy_col.g, enemy_col.b, 0.28)
+	cmat.albedo_color = Color(enemy_col.r, enemy_col.g, enemy_col.b, 0.16)
 	cmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	beacon.material_override = cmat
 	site.add_child(beacon)
 
 	skirmish_build_site_node = site
+	if fx_pool != null:
+		fx_pool.spawn_construction_site_fx(grounded + Vector3(0.0, 0.22, 0.0), site_struct._model_span, site_struct.model_height, 0.04, enemy_col, "start")
 
 ## 红警遭遇战盟军建造厂 AI 建造决策（优先级：断电补电 → 补核心工厂 → 补矿厂 → 前线扩建 → 重建防线）
 func _pick_skirmish_build_candidate(epwr: Dictionary, sk_cfg: Dictionary) -> Dictionary:
@@ -1743,8 +2990,22 @@ func _step_skirmish_ai_construction(dt: float, conyard: ChroniclesEnemyStructure
 		if is_instance_valid(skirmish_build_site_node):
 			var ring_nd := skirmish_build_site_node.get_node_or_null("HoloRing") as Node3D
 			if ring_nd != null:
-				ring_nd.rotation.y += dt * (1.8 + pct * 3.5)
-				ring_nd.position.y = 0.22 + pct * 1.4
+				ring_nd.rotation.y += dt * (1.2 + pct * 2.4)
+			if is_instance_valid(skirmish_build_site_struct):
+				skirmish_build_site_struct.set_manual_build_progress(pct, dt)
+				if fx_pool != null:
+					skirmish_build_site_fx_timer -= dt * maxf(0.45, build_rate)
+					if skirmish_build_site_fx_timer <= 0.0:
+						skirmish_build_site_fx_timer = 0.26
+						var ec_site := skirmish_build_site_struct.get_house_color()
+						fx_pool.spawn_construction_site_fx(
+							skirmish_build_site_node.global_position + Vector3(0.0, 0.22, 0.0),
+							skirmish_build_site_struct._model_span,
+							skirmish_build_site_struct.model_height,
+							pct,
+							ec_site,
+							"loop"
+						)
 		if float(skirmish_build_order.get("elapsed", 0.0)) >= dur:
 			_complete_skirmish_build_order(sk_cfg)
 		return
@@ -1811,7 +3072,7 @@ func _complete_skirmish_build_order(sk_cfg: Dictionary) -> ChroniclesEnemyStruct
 
 	var hp_mult := float(difficulty_data.get("enemy_hp_mult", 1.0))
 	var built := _spawn_enemy_structure(cfg, hp_mult)
-	built.start_build_animation(1.15)
+	# 工地阶段已完整演完 500 帧脚手架搭设/拆架与原版 *_BLD_SKN 展开，落成瞬间直接无缝就位并触发拆架竣工烟尘
 	skirmish_built_count += 1
 	if bool(order.get("is_expansion", false)):
 		skirmish_expansion_built_count += 1
@@ -1826,6 +3087,8 @@ func _complete_skirmish_build_order(sk_cfg: Dictionary) -> ChroniclesEnemyStruct
 
 	_sync_enemy_power_state(true)
 	if fx_pool != null:
+		var fin_col := ChroniclesCatalog.enemy_house_color(str(bspec.get("house_hex", "#57a8ff")))
+		fx_pool.spawn_construction_site_fx(built.global_position + Vector3(0.0, 0.22, 0.0), built.hit_radius * 2.0, built.hit_height, 1.0, fin_col, "finish")
 		fx_pool.spawn_ring(built.global_position + Vector3(0.0, 0.25, 0.0), Color(0.36, 0.80, 1.0, 0.95), built.hit_radius + 1.8, 0.65)
 	Ra2Sfx.play("PlaceBuilding", Vector2.INF)
 	if hud != null:
@@ -2087,6 +3350,15 @@ func spawn_enemy(kind: String, pos: Vector3) -> ChroniclesEnemyActor:
 	e.fired_shell.connect(_on_enemy_shell)
 	e.boss_phase_changed.connect(_on_boss_phase_changed)
 	e.fired_boss_charge_beam.connect(_on_boss_charge_beam)
+	e.boss_danmaku_orb_requested.connect(_on_boss_danmaku_orb)
+	e.boss_hazard_requested.connect(_on_boss_hazard)
+	e.boss_shockwave_requested.connect(_on_boss_shockwave)
+	e.boss_sweep_tick.connect(_on_boss_sweep_tick)
+	e.boss_purge_wave_requested.connect(_on_boss_purge_wave)
+	e.boss_summon_squad_requested.connect(_on_boss_summon_squad)
+	e.boss_split_orb_requested.connect(_on_boss_split_orb)
+	e.boss_future_charge_requested.connect(_on_boss_future_charge)
+	e.boss_cross_laser_tick.connect(_on_boss_cross_laser_tick)
 	e.died.connect(_on_enemy_died)
 	enemies.append(e)
 	if e.is_boss:
@@ -2218,9 +3490,10 @@ func _on_player_fired(muzzle_pos: Vector3, aim_point: Vector3, damage: float, is
 					hit_t = ts
 					hit_pos = closest_s
 
-	# 发射真实高速飞行曳光弹丸 + 枪口火光 + 清晰轨迹
+	# 发射真实高速飞行曳光弹丸 + 枪口火光 + 清晰轨迹（过载态切换为赤红高速实弹）
+	var is_overdrive := player != null and player.overdrive_timer > 0.0
 	var hot_tracer := is_elite or is_prone or (player != null and player.weapon_tracer_hot)
-	fx_pool.spawn_weapon_fx("bullet", muzzle_pos, hit_pos, true, hot_tracer)
+	fx_pool.spawn_weapon_fx("overdrive_bullet" if is_overdrive else "bullet", muzzle_pos, hit_pos, true, hot_tracer)
 	var hs_mult := player.weapon_headshot_mult if player != null else 1.45
 	var ap_bonus := player.weapon_armor_bonus if player != null else 0.0
 
@@ -2229,11 +3502,18 @@ func _on_player_fired(muzzle_pos: Vector3, aim_point: Vector3, damage: float, is
 		if hit_enemy.is_vehicle and ap_bonus > 0.0:
 			raw_dmg *= (1.0 + ap_bonus)
 		var res := ChroniclesCombatRules.resolve_damage(raw_dmg, "SA", hit_enemy.armor_class, hit_enemy.airborne, {"prone_ap": is_prone or ap_bonus >= 0.25, "is_player": true})
-		var final_dmg := float(res.damage)
+		var shield_m := boss_shield_damage_mult(hit_enemy)
+		var final_dmg := float(res.damage) * shield_m
 		var killed := hit_enemy.take_damage(final_dmg, dir * 2.2)
 		if not killed and player != null and player.weapon_burn_dps > 0.0 and player.weapon_burn_duration > 0.0:
 			_apply_weapon_burn(hit_enemy, false, player.weapon_burn_dps, player.weapon_burn_duration)
-		if str(res.tag) == "resist":
+		var dmg_tag := "shield" if (shield_m < 0.99 or hit_enemy.boss_invulnerable) else str(res.tag)
+		if hit_enemy.boss_invulnerable or shield_m < 0.99:
+			_spawn_shield_deflect_fx(hit_enemy, hit_pos, hit_enemy.boss_invulnerable)
+			if shield_m < 0.99 and _boss_shield_tip_cd <= 0.0:
+				_boss_shield_tip_cd = 6.5
+				hud.show_subtitle("⚡ 极昼能量护盾吸收 72%% 伤害！请先摧毁外围光棱充能塔破盾！", 3.6)
+		elif str(res.tag) == "resist":
 			fx_pool.spawn_sparks_burst(hit_pos, 4, Color(0.75, 0.88, 1.0), 3.0, 7.0, 0.22)
 			if _resist_tip_cooldown <= 0.0 and hit_enemy.armor_class in ["heavy", "light"]:
 				var ctip := ChroniclesCombatRules.counter_tip_for_armor(hit_enemy.armor_class)
@@ -2245,7 +3525,7 @@ func _on_player_fired(muzzle_pos: Vector3, aim_point: Vector3, damage: float, is
 		elif player != null and player.weapon_burn_dps > 0.0:
 			fx_pool.spawn_sparks_burst(hit_pos, 5, Color(1.0, 0.56, 0.20), 3.0, 6.8, 0.24)
 		hud.flash_hitmarker(killed)
-		hud.spawn_damage_floater(hit_enemy.get_head_bar_pos(), final_dmg, str(res.tag), headshot)
+		hud.spawn_damage_floater(hit_enemy.get_head_bar_pos(), final_dmg, dmg_tag, headshot)
 	elif hit_struct != null:
 		var raw_s := damage * (1.0 + ap_bonus)
 		var res_s := ChroniclesCombatRules.resolve_damage(raw_s, "SA", hit_struct.armor_class, false, {"prone_ap": is_prone or ap_bonus >= 0.25, "is_player": true})
@@ -2298,7 +3578,7 @@ func _step_weapon_burns(dt: float) -> void:
 					fx_pool.spawn_sparks_burst(st.get_center_pos(), 3, Color(1.0, 0.52, 0.16), 2.0, 5.2, 0.20)
 			else:
 				var en := target as ChroniclesEnemyActor
-				en.take_damage(dmg, Vector3.ZERO)
+				en.take_damage(dmg * boss_shield_damage_mult(en), Vector3.ZERO)
 				if fx_pool != null:
 					fx_pool.spawn_sparks_burst(en.get_center_pos(), 3, Color(1.0, 0.52, 0.16), 2.0, 5.2, 0.20)
 		if float(entry.get("timer", 0.0)) <= 0.0:
@@ -2320,9 +3600,13 @@ func _on_player_shield_burst(origin: Vector3, radius: float, damage: float, reas
 			var push: Vector3 = e.global_position - origin
 			push.y = 0.0
 			push = (push.normalized() if push.length_squared() > 0.01 else Vector3(0, 0, -1)) * 11.5
-			var killed: bool = e.take_damage(float(res.damage), push)
+			var shield_m_b := boss_shield_damage_mult(e)
+			var burst_dmg := float(res.damage) * shield_m_b
+			var killed: bool = e.take_damage(burst_dmg, push)
+			if e.boss_invulnerable or shield_m_b < 0.99:
+				_spawn_shield_deflect_fx(e, e.get_center_pos(), e.boss_invulnerable)
 			hud.flash_hitmarker(killed)
-			hud.spawn_damage_floater(e.get_head_bar_pos(), float(res.damage), str(res.tag), false)
+			hud.spawn_damage_floater(e.get_head_bar_pos(), burst_dmg, "shield" if (shield_m_b < 0.99 or e.boss_invulnerable) else str(res.tag), false)
 	for st_raw in enemy_structures:
 		var st := st_raw as ChroniclesEnemyStructure
 		if is_instance_valid(st) and st.alive and st.active and origin.distance_to(st.get_center_pos()) <= radius + st.hit_radius:
@@ -2335,6 +3619,7 @@ func _on_player_shield_burst(origin: Vector3, radius: float, damage: float, reas
 
 func _on_player_melee(origin: Vector3, forward: Vector3, radius: float, damage: float) -> void:
 	fx_pool.spawn_sparks_burst(origin + forward * 1.3, 8, Color(1.0, 0.84, 0.36), 4.0, 9.0, 0.28)
+	_sweep_parry_projectiles()
 	for e_raw in enemies:
 		var e := e_raw as ChroniclesEnemyActor
 		if not is_instance_valid(e) or not e.alive or e.airborne:
@@ -2369,8 +3654,12 @@ func _on_grenade_exploded(pos: Vector3, radius: float, damage: float) -> void:
 			var push := (e.global_position - pos)
 			push.y = 0.0
 			push = (push.normalized() if push.length_squared() > 0.01 else Vector3(0, 0, -1)) * 9.0
-			hud.flash_hitmarker(e.take_damage(float(res.damage), push))
-			hud.spawn_damage_floater(e.get_head_bar_pos(), float(res.damage), str(res.tag), false)
+			var shield_m_g := boss_shield_damage_mult(e)
+			var gdmg := float(res.damage) * shield_m_g
+			if e.boss_invulnerable or shield_m_g < 0.99:
+				_spawn_shield_deflect_fx(e, e.get_center_pos(), e.boss_invulnerable)
+			hud.flash_hitmarker(e.take_damage(gdmg, push))
+			hud.spawn_damage_floater(e.get_head_bar_pos(), gdmg, "shield" if (shield_m_g < 0.99 or e.boss_invulnerable) else str(res.tag), false)
 	# 起义迫击炮摩托燃烧瓶对敌方兵营/战车场/碉堡特攻 ×1.6 破城焚毁伤害！
 	for st_raw in enemy_structures:
 		var st := st_raw as ChroniclesEnemyStructure
@@ -2393,10 +3682,10 @@ func _on_molotov_burn_tick(pos: Vector3, radius: float, tick_damage: float) -> v
 		var d2 := Vector2(e.global_position.x - pos.x, e.global_position.z - pos.z).length()
 		if d2 <= radius:
 			var burn_mult := 1.35 if e.armor_class in ["none", "flak", "plate"] else 0.45
-			var dmg := tick_damage * burn_mult
+			var dmg := tick_damage * burn_mult * boss_shield_damage_mult(e)
 			var killed := e.take_damage(dmg, Vector3.ZERO)
 			hud.flash_hitmarker(killed)
-			hud.spawn_damage_floater(e.get_head_bar_pos(), dmg, "counter" if burn_mult > 1.0 else "resist", false)
+			hud.spawn_damage_floater(e.get_head_bar_pos(), dmg, "shield" if boss_shield_damage_mult(e) < 0.99 else ("counter" if burn_mult > 1.0 else "resist"), false)
 	for st_raw in enemy_structures:
 		if not is_instance_valid(st_raw):
 			continue
@@ -2412,8 +3701,8 @@ func _on_molotov_burn_tick(pos: Vector3, radius: float, tick_damage: float) -> v
 
 func _on_player_overdrive(duration: float) -> void:
 	if hud != null:
-		hud.flash_heal()
-		hud.show_subtitle("【战地肾上腺素】持续 %.0f 秒：射速 +40%% · 移速 +20%% · 换弹提速 +45%% · 弹鼓已瞬间补满！" % duration, 3.6)
+		hud.trigger_overdrive_burst()
+		hud.show_subtitle("【战地肾上腺素】持续 %.0f 秒：射速 +40%% · 移速 +20%% · 换弹提速 +45%% · 炽红过载弹药全开！" % duration, 3.6)
 
 func _on_player_interact(origin: Vector3) -> void:
 	if phase == "transition":
@@ -2460,7 +3749,6 @@ func _on_player_interact(origin: Vector3) -> void:
 		if soup_cooldown <= 0.0:
 			soup_cooldown = 16.0
 			player.refill_soup_and_ammo()
-			Ra2Sfx.play("IronCurtainDeflect", Vector2.INF)
 			hud.show_subtitle("炉火盛起一碗滚烫红菜汤——生命恢复、弹鼓与备弹已补满！", 3.5)
 		else:
 			hud.show_subtitle("汤锅正重新烧沸，还需 %.0f 秒才能再盛一碗。" % soup_cooldown, 2.4)
@@ -2473,8 +3761,9 @@ func _collect_item(cnode: Node3D) -> void:
 		collected_ids.append(cid)
 	score += 250
 	field_scrap += 100
-	player.hp = minf(player.max_hp, player.hp + 12.0)
-	Ra2Sfx.play("IronCurtainDeflect", Vector2.INF)
+	var col_healed := player.heal(12.0, "collectible")
+	if col_healed <= 0.0:
+		Ra2Sfx.play("Bonus", Vector2.INF)
 	hud.show_subtitle(
 		"【拾取列传物件 · %s】%s（战地补给 +100）" % [str(cnode.get_meta("collectible_name", "")), str(cnode.get_meta("collectible_note", ""))],
 		5.8
@@ -2513,6 +3802,7 @@ func _resolve_enemy_shot_los(shooter: Node3D, from_pos: Vector3, target_pos: Vec
 	return {"blocked": true, "hit_pos": hpos}
 
 func _on_enemy_hitscan(enemy: Node3D, from_pos: Vector3, target_pos: Vector3, damage: float, target_kind: String, weapon_style: String, target_node: Node3D, warhead: String = "SA") -> void:
+	mark_enemy_attack_revealed(enemy)
 	var is_boss_e := (enemy is ChroniclesEnemyActor) and (enemy as ChroniclesEnemyActor).is_boss
 	var los := _resolve_enemy_shot_los(enemy, from_pos, target_pos, target_kind, weapon_style)
 	var hit_pt: Vector3 = los.hit_pos
@@ -2522,18 +3812,29 @@ func _on_enemy_hitscan(enemy: Node3D, from_pos: Vector3, target_pos: Vector3, da
 		if enemy is ChroniclesEnemyActor:
 			(enemy as ChroniclesEnemyActor).handle_shot_blocked()
 		return
+	if target_kind == "player" and player != null and player.is_parrying():
+		var dmg_mult_p := float(difficulty_data.get("enemy_dmg_mult", 1.0))
+		var reason_e := "光棱激光反射" if weapon_style == "prism" else ("空中激光反射" if weapon_style == "laser_air" else ("超时空光束反射" if weapon_style == "chrono" else ("幻影热光反射" if weapon_style == "mirage" else ("近战弹反" if weapon_style == "melee" else "弹道弹反"))))
+		_reflect_attack_by_lid(enemy, from_pos, hit_pt, damage * dmg_mult_p, weapon_style, warhead, reason_e)
+		return
 	_apply_enemy_damage(enemy.global_position, from_pos, hit_pt, damage, target_kind, target_node, warhead, weapon_style)
 	# 光棱坦克/光棱泰坦真实折射分支溅射：命中主目标时对周围 5.8m 内最多 3 个其他友方目标造成 45% 折射伤害
 	if weapon_style == "prism":
 		_apply_prism_refraction(enemy.global_position, hit_pt, damage * 0.45, target_kind, target_node, warhead)
 
 func _on_structure_fired(structure: Node3D, from_pos: Vector3, target_pos: Vector3, damage: float, target_kind: String, weapon_style: String, target_node: Node3D, warhead: String = "SA") -> void:
+	mark_enemy_attack_revealed(structure)
 	var los := _resolve_enemy_shot_los(structure, from_pos, target_pos, target_kind, weapon_style)
 	var hit_pt: Vector3 = los.hit_pos
 	var st_kind := (structure as ChroniclesEnemyStructure).kind if structure is ChroniclesEnemyStructure else "ENEMY_PILLBOX"
 	fx_pool.spawn_building_attack_fx(st_kind, weapon_style, from_pos, hit_pt, false)
 	if bool(los.blocked):
 		fx_pool.spawn_sparks_burst(hit_pt, 4, Color(0.88, 0.90, 0.96), 2.4, 5.8, 0.20)
+		return
+	if target_kind == "player" and player != null and player.is_parrying():
+		var dmg_mult_st := float(difficulty_data.get("enemy_dmg_mult", 1.0))
+		var reason_st := "光棱塔激光反射" if weapon_style == "prism_tower" else "防御火力弹反"
+		_reflect_attack_by_lid(structure, from_pos, hit_pt, damage * dmg_mult_st, weapon_style, warhead, reason_st)
 		return
 	_apply_enemy_damage(structure.global_position, from_pos, hit_pt, damage, target_kind, target_node, warhead, weapon_style)
 
@@ -2543,10 +3844,14 @@ func _apply_prism_refraction(src_pos: Vector3, impact_pos: Vector3, frag_damage:
 	var hits := 0
 	const FRAG_RADIUS := 5.8
 	if primary_kind != "player" and player != null and player.alive and player.global_position.distance_to(impact_pos) <= FRAG_RADIUS:
-		var res_p := ChroniclesCombatRules.resolve_damage(eff, warhead, "flak", false)
-		if float(res_p.damage) > 0.0:
-			player.apply_damage(float(res_p.damage), src_pos)
+		if player.is_parrying():
+			_reflect_attack_by_lid(null, src_pos, player.get_parry_anchor(), eff, "prism", warhead, "折射激光反射")
 			hits += 1
+		else:
+			var res_p := ChroniclesCombatRules.resolve_damage(eff, warhead, "flak", false)
+			if float(res_p.damage) > 0.0:
+				player.apply_damage(float(res_p.damage), src_pos)
+				hits += 1
 	for a_raw in allies:
 		if hits >= 3:
 			break
@@ -2598,10 +3903,12 @@ func _apply_enemy_damage(src_pos: Vector3, from_pos: Vector3, target_pos: Vector
 		if float(res_r.damage) > 0.0:
 			_damage_radio(float(res_r.damage))
 
-func _on_enemy_rocket(_enemy: Node3D, from_pos: Vector3, dir: Vector3, damage: float, warhead: String = "AP") -> void:
+func _on_enemy_rocket(enemy: Node3D, from_pos: Vector3, dir: Vector3, damage: float, warhead: String = "AP") -> void:
+	mark_enemy_attack_revealed(enemy)
 	fx_pool.spawn_enemy_rocket(from_pos, dir, damage * float(difficulty_data.get("enemy_dmg_mult", 1.0)), warhead)
 
-func _on_enemy_shell(_enemy: Node3D, from_pos: Vector3, dir: Vector3, damage: float, warhead: String = "AP") -> void:
+func _on_enemy_shell(enemy: Node3D, from_pos: Vector3, dir: Vector3, damage: float, warhead: String = "AP") -> void:
+	mark_enemy_attack_revealed(enemy)
 	fx_pool.spawn_tank_shell(from_pos, dir, damage * float(difficulty_data.get("enemy_dmg_mult", 1.0)), false, warhead)
 
 func _on_ally_shell(from_pos: Vector3, dir: Vector3, damage: float, warhead: String = "AP") -> void:
@@ -2609,9 +3916,12 @@ func _on_ally_shell(from_pos: Vector3, dir: Vector3, damage: float, warhead: Str
 
 func _on_rocket_impacted(pos: Vector3, radius: float, damage: float, warhead: String = "AP") -> void:
 	if player.alive and player.global_position.distance_to(pos) <= radius:
-		var res_p := ChroniclesCombatRules.resolve_damage(damage, warhead, "flak", false)
-		if float(res_p.damage) > 0.0:
-			player.apply_damage(float(res_p.damage), pos)
+		if player.is_parrying():
+			_reflect_attack_by_lid(null, pos, player.get_parry_anchor(), damage, "bullet", warhead, "炮火弹反")
+		else:
+			var res_p := ChroniclesCombatRules.resolve_damage(damage, warhead, "flak", false)
+			if float(res_p.damage) > 0.0:
+				player.apply_damage(float(res_p.damage), pos)
 	var radio_pos: Vector3 = arena.get("radio_pos", Vector3(0, 0, 2.6))
 	if radio_pos.distance_to(pos) <= radius + 1.2:
 		var res_r := ChroniclesCombatRules.resolve_damage(damage * 0.55, warhead, "steel", false)
@@ -2640,11 +3950,20 @@ func _on_shell_impacted(pos: Vector3, radius: float, damage: float, friendly: bo
 	if friendly:
 		for e_raw in enemies:
 			var e := e_raw as ChroniclesEnemyActor
-			if is_instance_valid(e) and e.alive and e.get_center_pos().distance_to(pos) <= radius:
+			if not is_instance_valid(e) or not e.alive:
+				continue
+			var body_r := float(e.spec.get("radius", 0.55)) if (e.is_boss or e.is_vehicle) else 0.0
+			if e.get_center_pos().distance_to(pos) <= radius + body_r:
 				var res := ChroniclesCombatRules.resolve_damage(damage, warhead, e.armor_class, e.airborne)
-				e.take_damage(float(res.damage))
+				var mult_s := boss_shield_damage_mult(e, false)
+				if mult_s <= 0.0:
+					continue
+				var sdmg := float(res.damage) * mult_s
+				e.take_damage(sdmg)
+				if e.boss_invulnerable or mult_s < 0.99:
+					_spawn_shield_deflect_fx(e, pos, e.boss_invulnerable)
 				if hud != null:
-					hud.spawn_damage_floater(e.get_head_bar_pos(), float(res.damage), str(res.tag), false)
+					hud.spawn_damage_floater(e.get_head_bar_pos(), sdmg, "shield" if mult_s < 0.99 else str(res.tag), false)
 		for st_raw in enemy_structures:
 			var st := st_raw as ChroniclesEnemyStructure
 			if is_instance_valid(st) and st.alive and st.active and st.get_center_pos().distance_to(pos) <= radius + st.hit_radius:
@@ -2659,10 +3978,13 @@ func _on_ally_fired(from_pos: Vector3, enemy: Node3D, damage: float, weapon_styl
 	if not is_instance_valid(enemy) or not (enemy as ChroniclesEnemyActor).alive:
 		return
 	var e := enemy as ChroniclesEnemyActor
+	var mult_a := boss_shield_damage_mult(e, false)
+	if mult_a <= 0.0:
+		return
 	var target_pos: Vector3 = e.get_center_pos()
 	fx_pool.spawn_weapon_fx(weapon_style, from_pos, target_pos, true, false)
 	var res := ChroniclesCombatRules.resolve_damage(damage, warhead, e.armor_class, e.airborne)
-	e.take_damage(float(res.damage))
+	e.take_damage(float(res.damage) * mult_a)
 
 func _on_ally_fired_structure(from_pos: Vector3, structure: Node3D, damage: float, weapon_style: String, warhead: String = "SA") -> void:
 	if not is_instance_valid(structure) or not (structure as ChroniclesEnemyStructure).alive:
@@ -2697,14 +4019,19 @@ func _on_tower_fired_enemy(tower: Node3D, from_pos: Vector3, enemy: Node3D, dama
 	if not is_instance_valid(enemy) or not (enemy as ChroniclesEnemyActor).alive:
 		return
 	var e := enemy as ChroniclesEnemyActor
+	var mult_t := boss_shield_damage_mult(e, false)
+	if mult_t <= 0.0:
+		return
 	var target_pos: Vector3 = e.get_center_pos()
 	var t_kind := (tower as ChroniclesPlayerDefense).tower_id if tower is ChroniclesPlayerDefense else "SENTRY"
 	fx_pool.spawn_building_attack_fx(t_kind, weapon_style, from_pos, target_pos, true)
 	var res := ChroniclesCombatRules.resolve_damage(damage, warhead, e.armor_class, e.airborne)
-	var final_dmg := float(res.damage)
+	var final_dmg := float(res.damage) * mult_t
 	e.take_damage(final_dmg)
+	if e.boss_invulnerable or mult_t < 0.99:
+		_spawn_shield_deflect_fx(e, target_pos, e.boss_invulnerable)
 	if hud != null and final_dmg > 0.0:
-		hud.spawn_damage_floater(e.get_head_bar_pos(), final_dmg, str(res.tag), false)
+		hud.spawn_damage_floater(e.get_head_bar_pos(), final_dmg, "shield" if mult_t < 0.99 else str(res.tag), false)
 
 func _on_tower_fired_structure(tower: Node3D, from_pos: Vector3, structure: Node3D, damage: float, weapon_style: String, warhead: String = "SA") -> void:
 	if not is_instance_valid(structure) or not (structure as ChroniclesEnemyStructure).alive:
@@ -2754,6 +4081,7 @@ func _on_structure_spawned_unit(structure: Node3D, unit_kind: String, spawn_pos:
 		fx_pool.spawn_ring(spawn_pos + Vector3(0.0, 0.15, 0.0), Color(0.35, 0.72, 1.0, 0.85), 2.0, 0.40)
 
 func _on_structure_destroyed(structure: Node3D, kind: String, scrap_reward: int, score_reward: int) -> void:
+	_clear_enemy_attack_revealed(structure)
 	structures_destroyed += 1
 	field_scrap += scrap_reward
 	score += score_reward
@@ -2812,16 +4140,27 @@ func _on_flak_fired(from_pos: Vector3, target_enemy: Node3D, damage: float) -> v
 	if not is_instance_valid(target_enemy) or not (target_enemy as ChroniclesEnemyActor).alive:
 		return
 	var e := target_enemy as ChroniclesEnemyActor
+	var mult_f := boss_shield_damage_mult(e, false)
+	if mult_f <= 0.0:
+		return
 	var target_pos: Vector3 = e.get_center_pos()
 	fx_pool.spawn_weapon_fx("flak" if e.airborne else "flak_ground", from_pos, target_pos, true, false)
 	var res := ChroniclesCombatRules.resolve_damage(damage, "FlakWH", e.armor_class, e.airborne)
-	e.take_damage(float(res.damage))
+	e.take_damage(float(res.damage) * mult_f)
 
 func _on_enemy_died(enemy: Node3D, kind: String, pts: int) -> void:
+	_clear_enemy_attack_revealed(enemy)
 	kills += 1
 	score += pts
 	var spec := ChroniclesCatalog.archetype(kind)
-	field_scrap += int(spec.get("scrap_reward", 24))
+	var scrap_gain := int(spec.get("scrap_reward", 24))
+	# 第四幕 Boss 战击杀 Boss 招出的盟军增援额外给战地补给赏金，支撑良性招兵建塔循环
+	if phase == "boss_arena" and kind != "PRISM_TITAN_BOSS":
+		scrap_gain += 35
+	field_scrap += scrap_gain
+	if kind == "PRISM_TITAN_BOSS":
+		var ba_cfg_end: Dictionary = zone_data.get("boss_arena", {})
+		_queue_boss_pilot_beat(str(ba_cfg_end.get("pilot_id", "elena_voss")), "defeat_epilogue", true)
 	if player != null:
 		player.register_kill()
 	if is_instance_valid(enemy):
@@ -2845,6 +4184,8 @@ func _on_enemy_died(enemy: Node3D, kind: String, pts: int) -> void:
 func _on_player_healed(amount: float, source: String) -> void:
 	if hud != null:
 		hud.flash_heal()
+		if player != null and amount >= 1.0:
+			hud.spawn_damage_floater(player.get_head_hud_pos() + Vector3(0.0, 0.25, 0.0), amount, "heal", false)
 		if source == "thermos":
 			hud.show_subtitle("喝下一口随身热汤：生命 +%d（剩余 %d / %d 份，回篝火按 [E] 灌满）" % [roundi(amount), player.thermos_charges, player.thermos_max], 2.8)
 
@@ -2853,7 +4194,18 @@ func _on_player_promoted(_new_rank: int, title: String) -> void:
 		hud.flash_heal()
 		hud.show_subtitle("【实战晋升】炉火晋升 %s！" % title, 4.5)
 
-func _on_player_damaged(amount: float, _from_dir: Vector3, _absorbed: float) -> void:
+func _spawn_shield_deflect_fx(enemy: ChroniclesEnemyActor, hit_pos: Vector3, is_invuln: bool = false) -> void:
+	if fx_pool == null or not is_instance_valid(enemy):
+		return
+	var tint := Color(1.0, 0.24, 0.18) if is_invuln else Color(0.36, 0.88, 1.0)
+	var sc := 1.45 if is_invuln else (1.28 if enemy.is_boss else 0.95)
+	fx_pool.spawn_iron_deflect_fx(hit_pos, sc, tint, true)
+	enemy.trigger_shield_hit_flash(1.25 if is_invuln else 1.0)
+
+func _on_player_damaged(amount: float, from_dir: Vector3, absorbed: float) -> void:
+	if absorbed > 0.0 and fx_pool != null and player != null:
+		var offset := (from_dir * 0.85) if from_dir.length_squared() > 0.01 else Vector3.ZERO
+		fx_pool.spawn_iron_deflect_fx(player.global_position + Vector3(0.0, 1.15, 0.0) + offset, 0.85, Color(1.0, 0.34, 0.22), false)
 	if amount > 0.0 and hud != null:
 		hud.flash_damage()
 
@@ -2876,6 +4228,10 @@ func _damage_radio(amount: float) -> void:
 func _finish_stage(won: bool) -> void:
 	if phase in ["victory", "defeat"]:
 		return
+	close_build_wheel(false)
+	tactical_time_scale = 1.0
+	if player != null:
+		player.sim_time_scale = 1.0
 	cancel_tower_placement(false)
 	phase = "victory" if won else "defeat"
 	if player != null:
@@ -3000,16 +4356,23 @@ func _update_hud_state(dt: float) -> void:
 			var is_sp := bool(st.spec.get("is_spawner", false))
 			if is_sp:
 				alive_spawners += 1
-			radar_structures.append({
-				"pos": st.global_position,
-				"spawner": is_sp,
-				"kind": st.kind,
-				"core": st.is_core_objective,
-				"powered": st.powered,
-			})
+			var sid_r := "st_%d" % st.get_instance_id()
+			if is_enemy_marked(sid_r):
+				radar_structures.append({
+					"pos": st.global_position,
+					"spawner": is_sp,
+					"kind": st.kind,
+					"core": st.is_core_objective,
+					"powered": st.powered,
+					"attack_revealed": is_enemy_attack_revealed(sid_r),
+				})
 
 	var obj_pos := Vector3.INF
-	var obj := "靠近野战电台按 [E] 敲响三下饭盒开战，可先按 [1~7] 预建防御塔与防空兵"
+	var obj := (
+		"靠近野战电台按 [E] 敲响三下饭盒开战（绝境禁建防御塔 · 召唤上限 -70%%，可先按 [4~7/9] 呼叫增援）"
+		if is_defense_towers_disabled()
+		else "靠近野战电台按 [E] 敲响三下饭盒开战，可先按 [1~7] 预建防御塔与防空兵"
+	)
 	var wlabel := "准备阶段 · 战地补给 %d · 敌方兵营/碉堡待命" % field_scrap
 	if phase == "briefing":
 		obj_pos = arena.get("radio_pos", Vector3(0, 0, 2.6))
@@ -3022,7 +4385,7 @@ func _update_hud_state(dt: float) -> void:
 		if alive_e == 0 and alive_spawners > 0 and current_wave_index + 1 >= waves.size():
 			obj = "敌军已清！绕侧摧毁残余 %d 座敌方兵营/战车场切断增援！" % alive_spawners
 		else:
-			obj = "歼灭来袭敌军并拔除敌方兵营（按 [1~7] 建塔招兵）"
+			obj = "歼灭来袭敌军并拔除敌方兵营（绝境禁建防御塔 · 按 [4~7/9] 招兵）" if is_defense_towers_disabled() else "歼灭来袭敌军并拔除敌方兵营（按 [1~7] 建塔招兵）"
 		wlabel = "%s · 敌军 %d · 敌建筑 %d" % [str(wdata.get("title", "")), alive_e, alive_structs]
 	elif phase == "advance":
 		var enc_total := (zone_data.get("encounters", []) as Array).size()
@@ -3052,19 +4415,35 @@ func _update_hud_state(dt: float) -> void:
 		if not skirmish_build_order.is_empty():
 			var b_pct := roundi(clampf(float(skirmish_build_order.get("elapsed", 0.0)) / maxf(1.0, float(skirmish_build_order.get("duration", 10.0))), 0.0, 1.0) * 100.0)
 			cy_tag = "施工:%s %d%%" % [str(skirmish_build_order.get("label", "建筑")), b_pct]
-			radar_structures.append({
-				"pos": skirmish_build_order.get("pos", Vector3.ZERO),
-				"spawner": false,
-				"kind": "BUILD_SITE",
-				"core": false,
-				"powered": true,
-			})
+			if passive_enemy_seek_active:
+				radar_structures.append({
+					"pos": skirmish_build_order.get("pos", Vector3.ZERO),
+					"spawner": false,
+					"kind": "BUILD_SITE",
+					"core": false,
+					"powered": true,
+					"attack_revealed": false,
+				})
 		wlabel = "核心 %d/%d · %s · %s · 敌军 %d" % [alive_cores, maxi(1, skirmish_cores_total), cy_tag, pwr_tag, alive_e]
 	elif phase == "boss_arena":
 		if is_instance_valid(boss_enemy) and boss_enemy.alive:
 			var b_phase_lbl := boss_enemy.boss_phase_title()
-			obj = "集中反甲火力击溃终极 Boss「%s」！（善用掩体躲避红光蓄力炮）" % boss_enemy.display_name
-			wlabel = "%s · 充能塔 %d · 敌军 %d" % [b_phase_lbl if not b_phase_lbl.is_empty() else "终极 Boss 决战", alive_structs, alive_e]
+			if is_boss_shielded():
+				obj = "先摧毁外围光棱充能塔（剩余 %d 座）破除「%s」能量护盾！" % [alive_structs, boss_enemy.display_name]
+				wlabel = "⚡ 护盾庇护中 · 充能塔 %d · 敌军 %d" % [alive_structs, alive_e]
+			elif boss_cutscene_active:
+				obj = "⚡ 二阶段觉醒过场！艾琳娜重启中子核心重置血条 100% —— 按 [Space/Enter] 推进对话"
+				wlabel = "二阶段觉醒过场 · 血条重置中"
+			elif is_boss_duel_1v1():
+				obj = "⚔ 二阶段 [2/2] · 与艾琳娜·沃斯 1v1 荣耀单挑！（右侧造兵已封锁 · 躲起义新招击溃 Boss）"
+				wlabel = "二阶段 1v1 单挑 · 完美闪避 %d" % boss_perfect_dodges
+			else:
+				obj = (
+					"一阶段 [1/2] · 绝境围攻「%s」（禁建防御塔 · 清小兵赚补给 [4~7/9] 招兵 · 打空第一管血开启二阶段）" % boss_enemy.display_name
+					if is_defense_towers_disabled()
+					else "一阶段 [1/2] · 全军围攻「%s」（清小兵赚补给 [1~9] 造兵建塔 · 打空第一管血开启二阶段）" % boss_enemy.display_name
+				)
+				wlabel = "%s · 完美闪避 %d · 敌军 %d" % [b_phase_lbl if not b_phase_lbl.is_empty() else "一阶段围攻", boss_perfect_dodges, alive_e]
 		else:
 			obj = "终极 Boss 已击溃！凯旋结算中..."
 			wlabel = "海参崴冰港肃清"
@@ -3088,13 +4467,18 @@ func _update_hud_state(dt: float) -> void:
 	var boss_hp := 0.0
 	var boss_max_hp := 0.0
 	var boss_phase_num := 1
+	var boss_form_num := 1
+	var boss_bars_cnt := 1
 	var boss_phase_text := ""
 	var boss_armor_text := ""
 	var boss_charge := 0.0
 	var boss_telegraph := ""
 	var is_major_boss := false
+	var boss_is_shielded := false
 	if is_instance_valid(boss_enemy) and boss_enemy.alive:
-		boss_name = str(boss_enemy.spec.get("name", "海豹先遣队长"))
+		boss_form_num = boss_enemy.boss_form if boss_enemy.kind == "PRISM_TITAN_BOSS" else 1
+		boss_bars_cnt = boss_enemy.boss_bars_total if boss_enemy.kind == "PRISM_TITAN_BOSS" else 1
+		boss_name = "极昼审裁者·超载态（折光师·艾琳娜）" if (boss_enemy.kind == "PRISM_TITAN_BOSS" and boss_form_num >= 2) else str(boss_enemy.spec.get("name", "海豹先遣队长"))
 		boss_hp = boss_enemy.hp
 		boss_max_hp = boss_enemy.max_hp
 		boss_phase_num = boss_enemy.boss_phase
@@ -3102,7 +4486,11 @@ func _update_hud_state(dt: float) -> void:
 		boss_armor_text = ChroniclesCombatRules.armor_label(boss_enemy.armor_class)
 		boss_charge = boss_enemy.boss_charge_ratio()
 		is_major_boss = boss_enemy.kind == "PRISM_TITAN_BOSS" or phase == "boss_arena"
-		if boss_charge > 0.01:
+		boss_is_shielded = is_boss_shielded()
+		boss_telegraph = boss_enemy.boss_telegraph_text()
+		if boss_telegraph.is_empty() and boss_is_shielded:
+			boss_telegraph = "⚡ 外围光棱充能塔供能中（减伤 72%%）—— 优先摧毁充能塔破盾，开启独立 Boss 决战！"
+		elif boss_telegraph.is_empty() and boss_charge > 0.01:
 			boss_telegraph = "⚠ 光棱泰坦主炮聚能锁定中 —— 速躲重钢掩体或翻滚！"
 
 	var radar_enemies: Array = []
@@ -3111,7 +4499,15 @@ func _update_hud_state(dt: float) -> void:
 			continue
 		var e := e_raw as ChroniclesEnemyActor
 		if e != null and e.alive:
-			radar_enemies.append({"pos": e.global_position, "air": e.airborne, "boss": e.is_boss, "veh": e.is_vehicle})
+			var eid_r := "e_%d" % e.get_instance_id()
+			if is_enemy_marked(eid_r):
+				radar_enemies.append({
+					"pos": e.global_position,
+					"air": e.airborne,
+					"boss": e.is_boss,
+					"veh": e.is_vehicle,
+					"attack_revealed": is_enemy_attack_revealed(eid_r),
+				})
 	var radar_medkits: Array = []
 	for mk in medkits:
 		radar_medkits.append(mk.pos)
@@ -3163,6 +4559,8 @@ func _update_hud_state(dt: float) -> void:
 		var pdelta := int(b.get("power_delta", 0))
 		var pneed := maxi(0, -pdelta)
 		var power_ok := (pneed <= 0) or (int(power_status.available) >= pneed)
+		var disabled := is_buildable_disabled(b)
+		var disable_reason := buildable_disable_reason(b) if disabled else ""
 		build_bar_items.append({
 			"id": bid,
 			"category": cat,
@@ -3173,7 +4571,9 @@ func _update_hud_state(dt: float) -> void:
 			"active": _count_active_buildable(bid, cat, uk),
 			"max": _effective_build_max(b),
 			"affordable": field_scrap >= int(b.get("cost", 100)),
-			"selected": is_placing_tower() and placement_build_id == bid,
+			"selected": (not disabled) and is_placing_tower() and placement_build_id == bid,
+			"disabled": disabled,
+			"disabled_reason": disable_reason,
 		})
 
 	var overhead_bars: Array = []
@@ -3182,8 +4582,11 @@ func _update_hud_state(dt: float) -> void:
 			continue
 		var e := e_raw as ChroniclesEnemyActor
 		if e != null and e.alive:
+			var eid_o := "e_%d" % e.get_instance_id()
+			var e_marked := is_enemy_marked(eid_o)
+			var e_los := e_marked or (e.hp < e.max_hp - 0.5) or _has_los_to_world_point(e.get_center_pos(), 58.0)
 			overhead_bars.append({
-				"id": "e_%d" % e.get_instance_id(),
+				"id": eid_o,
 				"world_pos": e.get_head_bar_pos(),
 				"name": e.display_name,
 				"armor_label": "空中" if e.airborne else ChroniclesCombatRules.armor_label(e.armor_class),
@@ -3194,19 +4597,25 @@ func _update_hud_state(dt: float) -> void:
 				"is_vehicle": e.is_vehicle,
 				"is_structure": false,
 				"airborne": e.airborne,
+				"marked": e_marked,
+				"attack_revealed": is_enemy_attack_revealed(eid_o),
+				"has_los": e_los,
 			})
 	for st_raw in enemy_structures:
 		if not is_instance_valid(st_raw):
 			continue
 		var st := st_raw as ChroniclesEnemyStructure
 		if st != null and st.alive and st.active:
+			var sid_o := "st_%d" % st.get_instance_id()
+			var st_marked := is_enemy_marked(sid_o)
+			var st_los := st_marked or (st.hp < st.max_hp - 0.5) or _has_los_to_world_point(st.get_center_pos(), 58.0)
 			var st_disp := st.label if (st.powered or not st.requires_power) else ("%s（断电）" % st.label)
 			var st_arm := ChroniclesCombatRules.armor_label(st.armor_class) if (st.powered or not st.requires_power) else "离线"
 			if st.is_constructing():
 				st_disp = "%s（展开 %d%%）" % [st.label, roundi(st.build_progress() * 100.0)]
 				st_arm = "建造中"
 			overhead_bars.append({
-				"id": "st_%d" % st.get_instance_id(),
+				"id": sid_o,
 				"world_pos": st.get_head_bar_pos(),
 				"name": st_disp,
 				"armor_label": st_arm,
@@ -3217,7 +4626,31 @@ func _update_hud_state(dt: float) -> void:
 				"is_vehicle": false,
 				"is_structure": true,
 				"airborne": false,
+				"marked": st_marked,
+				"attack_revealed": is_enemy_attack_revealed(sid_o),
+				"has_los": st_los,
 			})
+	if is_instance_valid(skirmish_build_site_node) and not skirmish_build_order.is_empty():
+		var bdur_hud := maxf(1.0, float(skirmish_build_order.get("duration", 10.0)))
+		var bpct_hud := clampf(float(skirmish_build_order.get("elapsed", 0.0)) / bdur_hud, 0.0, 1.0)
+		var blbl_hud := str(skirmish_build_order.get("label", "盟军建筑"))
+		var bh_hud := (skirmish_build_site_struct.model_height + 0.95) if is_instance_valid(skirmish_build_site_struct) else 4.2
+		overhead_bars.append({
+			"id": "skirmish_build_site",
+			"world_pos": skirmish_build_site_node.global_position + Vector3(0.0, bh_hud, 0.0),
+			"name": "%s（工地施工 %d%%）" % [blbl_hud, roundi(bpct_hud * 100.0)],
+			"armor_label": "施工中",
+			"hp": maxf(1.0, bpct_hud * 100.0),
+			"max_hp": 100.0,
+			"team": "enemy",
+			"is_boss": false,
+			"is_vehicle": false,
+			"is_structure": true,
+			"airborne": false,
+			"marked": true,
+			"attack_revealed": false,
+			"has_los": true,
+		})
 	for a_raw in allies:
 		if not is_instance_valid(a_raw):
 			continue
@@ -3308,14 +4741,12 @@ func _update_hud_state(dt: float) -> void:
 	var nav_pos: Vector3 = nav.get("pos", Vector3.INF)
 	var radar_waypoint := nav_pos if nav_pos.is_finite() else obj_pos
 	var enemy_markers := _collect_enemy_markers(nav_target_id)
-	var prio_enemy := _find_priority_enemy_target(alive_e)
+	var prio_enemy := _find_priority_enemy_target(alive_e, true)
 	var prio_bearing := _relative_bearing_info(prio_enemy.get("pos", Vector3.INF)) if not prio_enemy.is_empty() else {"label": "", "arrow": ""}
 	var enemy_seek := {
-		"scan_active": enemy_scan_timer > 0.0,
-		"scan_timer": enemy_scan_timer,
-		"scan_duration": ENEMY_SCAN_DURATION,
-		"scan_cooldown": enemy_scan_cooldown,
-		"scan_cooldown_max": ENEMY_SCAN_COOLDOWN,
+		"passive_active": passive_enemy_seek_active,
+		"passive_delay": PASSIVE_SEEK_DELAY,
+		"scan_active": passive_enemy_seek_active,
 		"scan_pulse_age": enemy_scan_pulse_age,
 		"alive_enemies": alive_e,
 		"alive_structures": alive_structs,
@@ -3327,7 +4758,10 @@ func _update_hud_state(dt: float) -> void:
 		"nearest_arrow": str(prio_bearing.get("arrow", "")),
 		"nearest_is_boss": bool(prio_enemy.get("is_boss", false)),
 		"nearest_is_structure": bool(prio_enemy.get("is_structure", false)),
+		"nearest_attack_revealed": bool(prio_enemy.get("attack_revealed", false)),
 		"auto_tracking": nav_target_is_enemy,
+		"no_visible_timer": _no_visible_enemy_timer,
+		"attack_revealed_count": get_attack_revealed_count(),
 	}
 
 	hud.update_hud(dt, {
@@ -3350,16 +4784,37 @@ func _update_hud_state(dt: float) -> void:
 		"boss_hp": boss_hp,
 		"boss_max": boss_max_hp,
 		"boss_phase": boss_phase_num,
+		"boss_form": boss_form_num,
+		"boss_bars_total": boss_bars_cnt,
+		"boss_cutscene": boss_cutscene_active,
 		"boss_phase_label": boss_phase_text,
 		"boss_armor_label": boss_armor_text,
 		"boss_charge_ratio": boss_charge,
 		"boss_telegraph": boss_telegraph,
+		"boss_shielded": boss_is_shielded,
+		"boss_duel_1v1": is_boss_duel_1v1(),
+		"build_locked": is_boss_duel_1v1(),
+		"build_lock_reason": "二阶段 1v1 荣耀单挑中\n结界封锁 [1~9] 造兵与建塔",
+		"boss_counter_focus": boss_counter_focus_timer,
+		"boss_dialogue": _boss_dialogue_active,
+		"boss_alive_towers": alive_structs,
 		"is_major_boss": is_major_boss,
 		"kills": kills,
 		"score": score,
 		"field_scrap": field_scrap,
 		"power": power_status,
 		"build_bar": build_bar_items,
+		"build_wheel": {
+			"open": build_wheel_open,
+			"hold_mode": build_wheel_hold_mode,
+			"hold_source": build_wheel_hold_source,
+			"selected_index": build_wheel_selected_index,
+			"cursor_vec": build_wheel_cursor_vec,
+			"spin_steps": build_wheel_spin_steps,
+			"time_scale": tactical_time_scale,
+			"deadzone": BUILD_WHEEL_DEADZONE,
+			"max_radius": BUILD_WHEEL_CURSOR_MAX_R,
+		},
 		"placement": {
 			"active": is_placing_tower(),
 			"build_id": placement_build_id,
@@ -3384,6 +4839,7 @@ func _update_hud_state(dt: float) -> void:
 		"grenade_cooldown": player.grenade_cooldown,
 		"overdrive_timer": player.overdrive_timer,
 		"overdrive_cooldown": player.overdrive_cooldown,
+		"overdrive_speed_boost": clampf(Vector2(player.velocity.x, player.velocity.z).length() / 13.0 * 0.70 + (0.30 if player.fire_anim_timer > 0.0 else 0.0), 0.0, 1.0),
 		"shield_hp": player.shield_hp,
 		"shield_max": player.shield_max,
 		"shield_timer": player.shield_timer,
@@ -3397,6 +4853,8 @@ func _update_hud_state(dt: float) -> void:
 		"flak_active": flak_units.size(),
 		"roll_cooldown": player.roll_cooldown,
 		"melee_cooldown": player.melee_cooldown,
+		"parry_timer": player.parry_timer,
+		"parry_count": lid_parry_count,
 		"mag_ammo": player.mag_ammo,
 		"mag_capacity": player.mag_capacity,
 		"reserve_ammo": player.reserve_ammo,
@@ -3423,7 +4881,7 @@ func _update_hud_state(dt: float) -> void:
 			"medkits": radar_medkits,
 			"collectibles": radar_collectibles,
 			"flaks": radar_flaks,
-			"scan_active": enemy_scan_timer > 0.0,
+			"scan_active": passive_enemy_seek_active,
 			"scan_pulse_age": enemy_scan_pulse_age,
 		},
 	})
@@ -3559,6 +5017,85 @@ func _relative_bearing_info(target_pos: Vector3) -> Dictionary:
 	const ARROWS := ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"]
 	return {"label": LABELS[sector], "arrow": ARROWS[sector]}
 
+func enemy_marker_id(node: Node) -> String:
+	if not is_instance_valid(node):
+		return ""
+	if node is ChroniclesEnemyActor:
+		return "e_%d" % node.get_instance_id()
+	if node is ChroniclesEnemyStructure:
+		return "st_%d" % node.get_instance_id()
+	return ""
+
+func mark_enemy_attack_revealed(attacker: Node, duration: float = ATTACK_REVEAL_DURATION) -> void:
+	var tid := enemy_marker_id(attacker)
+	if tid.is_empty():
+		return
+	var cur := float(_attack_revealed_timers.get(tid, 0.0))
+	_attack_revealed_timers[tid] = maxf(cur, maxf(0.5, duration))
+
+func _clear_enemy_attack_revealed(node: Node) -> void:
+	var tid := enemy_marker_id(node)
+	if not tid.is_empty():
+		_attack_revealed_timers.erase(tid)
+
+func _step_attack_revealed_timers(dt: float) -> void:
+	if _attack_revealed_timers.is_empty():
+		return
+	var to_erase: Array = []
+	for tid in _attack_revealed_timers.keys():
+		var rem := float(_attack_revealed_timers[tid]) - dt
+		if rem <= 0.0:
+			to_erase.append(tid)
+		else:
+			_attack_revealed_timers[tid] = rem
+	for tid in to_erase:
+		_attack_revealed_timers.erase(tid)
+
+func is_enemy_attack_revealed(target_id: String) -> bool:
+	return not target_id.is_empty() and float(_attack_revealed_timers.get(target_id, 0.0)) > 0.0
+
+func is_enemy_marked(target_id: String) -> bool:
+	if target_id.is_empty():
+		return false
+	return passive_enemy_seek_active or is_enemy_attack_revealed(target_id)
+
+func get_attack_revealed_count() -> int:
+	var cnt := 0
+	for e_raw in enemies:
+		if not is_instance_valid(e_raw):
+			continue
+		var e := e_raw as ChroniclesEnemyActor
+		if e != null and e.alive and is_enemy_attack_revealed("e_%d" % e.get_instance_id()):
+			cnt += 1
+	for st_raw in enemy_structures:
+		if not is_instance_valid(st_raw):
+			continue
+		var st := st_raw as ChroniclesEnemyStructure
+		if st != null and st.alive and st.active and is_enemy_attack_revealed("st_%d" % st.get_instance_id()):
+			cnt += 1
+	return cnt
+
+func _has_los_to_world_point(world_pos: Vector3, max_dist: float = 58.0, ignore_rids: Array = []) -> bool:
+	if player == null or not world_pos.is_finite():
+		return false
+	var from_pt := player.camera.global_position if (player.camera != null and is_instance_valid(player.camera)) else (player.global_position + Vector3(0.0, 1.55, 0.0))
+	if from_pt.distance_to(world_pos) > max_dist:
+		return false
+	if player.camera != null and is_instance_valid(player.camera) and player.camera.is_position_behind(world_pos):
+		return false
+	var w3d := get_world_3d()
+	if w3d == null or w3d.direct_space_state == null:
+		return true
+	var space := w3d.direct_space_state
+	for probe in [world_pos, world_pos + Vector3(0.0, 0.72, 0.0)]:
+		var q := PhysicsRayQueryParameters3D.create(from_pt, probe, 1)
+		if not ignore_rids.is_empty():
+			q.exclude = ignore_rids
+		var rh := space.intersect_ray(q)
+		if rh.is_empty() or (rh.position as Vector3).distance_to(probe) <= 1.35:
+			return true
+	return false
+
 func _is_point_in_front_cone(world_pos: Vector3, max_dist: float, min_dot: float = 0.45) -> bool:
 	if player == null or not world_pos.is_finite():
 		return false
@@ -3576,34 +5113,62 @@ func _is_point_in_front_cone(world_pos: Vector3, max_dist: float, min_dot: float
 			return false
 	return true
 
-func _has_nearby_enemy_in_view(max_dist: float = 26.0) -> bool:
+func _has_nearby_enemy_in_view(max_dist: float = 36.0) -> bool:
 	if player == null or not player.alive:
 		return false
 	for e_raw in enemies:
 		if not is_instance_valid(e_raw):
 			continue
 		var e := e_raw as ChroniclesEnemyActor
-		if e != null and e.alive and _is_point_in_front_cone(e.get_center_pos(), max_dist, 0.45):
-			return true
+		if e != null and e.alive:
+			var cpos := e.get_center_pos()
+			if _is_point_in_front_cone(cpos, max_dist, 0.42) and _has_los_to_world_point(cpos, max_dist + 4.0):
+				return true
 	for st_raw in enemy_structures:
 		if not is_instance_valid(st_raw):
 			continue
 		var st := st_raw as ChroniclesEnemyStructure
-		if st != null and st.alive and st.active and _is_point_in_front_cone(st.get_center_pos(), max_dist + 4.0, 0.45):
-			return true
+		if st != null and st.alive and st.active:
+			var scpos := st.get_center_pos()
+			if _is_point_in_front_cone(scpos, max_dist + 4.0, 0.42) and _has_los_to_world_point(scpos, max_dist + 8.0):
+				return true
 	return false
 
 func _update_enemy_sight_timer(dt: float, alive_e: int, alive_spawners: int) -> void:
-	if phase in ["wave_active", "advance", "skirmish_assault", "boss_arena"] and (alive_e > 0 or alive_spawners > 0 or _count_alive_skirmish_cores() > 0):
-		if _has_nearby_enemy_in_view(26.0):
+	var has_hostiles := alive_e > 0 or alive_spawners > 0 or _count_alive_skirmish_cores() > 0
+	if phase in ["wave_active", "advance", "skirmish_assault", "boss_arena"] and has_hostiles:
+		if _has_nearby_enemy_in_view(36.0):
 			_no_visible_enemy_timer = 0.0
+			passive_enemy_seek_active = false
 		else:
 			_no_visible_enemy_timer += maxf(0.0, dt)
+			if _no_visible_enemy_timer >= PASSIVE_SEEK_DELAY:
+				var became_active := not passive_enemy_seek_active
+				passive_enemy_seek_active = true
+				if became_active:
+					passive_enemy_seek_count += 1
+					enemy_scan_pulse_age = 0.0
+					if fx_pool != null and player != null:
+						fx_pool.spawn_ring(player.global_position + Vector3(0.0, 0.16, 0.0), Color(0.32, 0.94, 1.0, 0.85), 16.0, 0.68)
+					if _passive_seek_subtitle_cd <= 0.0 and hud != null:
+						_passive_seek_subtitle_cd = PASSIVE_SEEK_SUBTITLE_COOLDOWN
+						var prio := _find_priority_enemy_target(alive_e, false)
+						if not prio.is_empty():
+							var br := _relative_bearing_info(prio.get("pos", Vector3.INF))
+							hud.show_subtitle(
+								"📡【被动寻敌】已自动标出「%s」（%dm · %s）并启动追踪！" % [
+									str(prio.get("name", "敌方目标")),
+									roundi(float(prio.get("dist", 0.0))),
+									str(br.get("label", "前方")),
+								],
+								3.0
+							)
 	else:
 		_no_visible_enemy_timer = 0.0
+		passive_enemy_seek_active = false
 
-## 评选最高优先级敌方寻敌目标（Boss > 最近存活敌军 > 最近活跃刷兵建筑 > 最近活跃敌方碉堡）
-func _find_priority_enemy_target(alive_e_hint: int = -1) -> Dictionary:
+## 评选最高优先级敌方寻敌目标（Boss > 最近存活敌军 > 最近活跃刷兵建筑 > 最近活跃敌方碉堡；marked_only=true 时仅从已标出目标中选择）
+func _find_priority_enemy_target(alive_e_hint: int = -1, marked_only: bool = false) -> Dictionary:
 	if player == null:
 		return {}
 	var alive_e := alive_e_hint
@@ -3616,22 +5181,25 @@ func _find_priority_enemy_target(alive_e_hint: int = -1) -> Dictionary:
 			if ec != null and ec.alive:
 				alive_e += 1
 	if is_instance_valid(boss_enemy) and boss_enemy.alive:
-		var bdist := player.global_position.distance_to(boss_enemy.global_position)
-		return {
-			"id": "e_%d" % boss_enemy.get_instance_id(),
-			"pos": boss_enemy.global_position,
-			"center": boss_enemy.get_center_pos(),
-			"dist": bdist,
-			"name": boss_enemy.display_name,
-			"mode": "enemy_boss",
-			"label": "★ %s" % boss_enemy.display_name,
-			"color": Color(1.0, 0.76, 0.22),
-			"is_boss": true,
-			"is_structure": false,
-			"is_spawner": false,
-			"is_air": boss_enemy.airborne,
-			"is_vehicle": boss_enemy.is_vehicle,
-		}
+		var bid := "e_%d" % boss_enemy.get_instance_id()
+		if not marked_only or is_enemy_marked(bid):
+			var bdist := player.global_position.distance_to(boss_enemy.global_position)
+			return {
+				"id": bid,
+				"pos": boss_enemy.global_position,
+				"center": boss_enemy.get_center_pos(),
+				"dist": bdist,
+				"name": boss_enemy.display_name,
+				"mode": "enemy_boss",
+				"label": "★ %s" % boss_enemy.display_name,
+				"color": Color(1.0, 0.76, 0.22),
+				"is_boss": true,
+				"is_structure": false,
+				"is_spawner": false,
+				"is_air": boss_enemy.airborne,
+				"is_vehicle": boss_enemy.is_vehicle,
+				"attack_revealed": is_enemy_attack_revealed(bid),
+			}
 	var best_e: ChroniclesEnemyActor = null
 	var best_ed := INF
 	for e_raw in enemies:
@@ -3640,14 +5208,18 @@ func _find_priority_enemy_target(alive_e_hint: int = -1) -> Dictionary:
 		var e := e_raw as ChroniclesEnemyActor
 		if e == null or not e.alive:
 			continue
+		var eid := "e_%d" % e.get_instance_id()
+		if marked_only and not is_enemy_marked(eid):
+			continue
 		var d := player.global_position.distance_to(e.global_position)
 		if d < best_ed:
 			best_ed = d
 			best_e = e
 	if best_e != null:
+		var best_eid := "e_%d" % best_e.get_instance_id()
 		var prefix := "残敌 · " if alive_e <= AUTO_SEEK_LOW_COUNT else "敌军 · "
 		return {
-			"id": "e_%d" % best_e.get_instance_id(),
+			"id": best_eid,
 			"pos": best_e.global_position,
 			"center": best_e.get_center_pos(),
 			"dist": best_ed,
@@ -3660,50 +5232,82 @@ func _find_priority_enemy_target(alive_e_hint: int = -1) -> Dictionary:
 			"is_spawner": false,
 			"is_air": best_e.airborne,
 			"is_vehicle": best_e.is_vehicle,
+			"attack_revealed": is_enemy_attack_revealed(best_eid),
 		}
-	var sp := _nearest_alive_structure(true)
-	if sp != null:
-		var spd := player.global_position.distance_to(sp.global_position)
+	var best_sp: ChroniclesEnemyStructure = null
+	var best_spd := INF
+	for st_raw in enemy_structures:
+		if not is_instance_valid(st_raw):
+			continue
+		var st := st_raw as ChroniclesEnemyStructure
+		if st == null or not st.alive or not st.active or not bool(st.spec.get("is_spawner", false)):
+			continue
+		var sid := "st_%d" % st.get_instance_id()
+		if marked_only and not is_enemy_marked(sid):
+			continue
+		var d := player.global_position.distance_to(st.global_position)
+		if d < best_spd:
+			best_spd = d
+			best_sp = st
+	if best_sp != null:
+		var best_sid := "st_%d" % best_sp.get_instance_id()
 		return {
-			"id": "st_%d" % sp.get_instance_id(),
-			"pos": sp.global_position,
-			"center": sp.get_center_pos(),
-			"dist": spd,
-			"name": sp.label,
+			"id": best_sid,
+			"pos": best_sp.global_position,
+			"center": best_sp.get_center_pos(),
+			"dist": best_spd,
+			"name": best_sp.label,
 			"mode": "spawner",
-			"label": "残余敌营 · %s" % sp.label,
+			"label": "残余敌营 · %s" % best_sp.label,
 			"color": Color(1.0, 0.48, 0.24),
 			"is_boss": false,
 			"is_structure": true,
 			"is_spawner": true,
 			"is_air": false,
 			"is_vehicle": false,
+			"attack_revealed": is_enemy_attack_revealed(best_sid),
 		}
-	var st := _nearest_alive_structure(false)
-	if st != null:
-		var std := player.global_position.distance_to(st.global_position)
+	var best_st: ChroniclesEnemyStructure = null
+	var best_std := INF
+	for st_raw in enemy_structures:
+		if not is_instance_valid(st_raw):
+			continue
+		var st := st_raw as ChroniclesEnemyStructure
+		if st == null or not st.alive or not st.active:
+			continue
+		var sid2 := "st_%d" % st.get_instance_id()
+		if marked_only and not is_enemy_marked(sid2):
+			continue
+		var d2 := player.global_position.distance_to(st.global_position)
+		if d2 < best_std:
+			best_std = d2
+			best_st = st
+	if best_st != null:
+		var best_sid2 := "st_%d" % best_st.get_instance_id()
 		return {
-			"id": "st_%d" % st.get_instance_id(),
-			"pos": st.global_position,
-			"center": st.get_center_pos(),
-			"dist": std,
-			"name": st.label,
+			"id": best_sid2,
+			"pos": best_st.global_position,
+			"center": best_st.get_center_pos(),
+			"dist": best_std,
+			"name": best_st.label,
 			"mode": "spawner",
-			"label": "敌堡 · %s" % st.label,
+			"label": "敌堡 · %s" % best_st.label,
 			"color": Color(1.0, 0.44, 0.24),
 			"is_boss": false,
 			"is_structure": true,
 			"is_spawner": false,
 			"is_air": false,
 			"is_vehicle": false,
+			"attack_revealed": is_enemy_attack_revealed(best_sid2),
 		}
 	return {}
 
-## 汇总场上存活敌军与活跃敌方建筑标记供 HUD 绘制视野外方向标与战术扫描框
+## 汇总已暴露/被动寻敌标出的敌军与敌方建筑标记供 HUD 绘制红点、视野外方向标与追踪框（未触发被动寻敌且未攻击我方不标出）
 func _collect_enemy_markers(locked_nav_id: String = "") -> Array:
 	var out: Array = []
 	if player == null or not player.alive or phase in ["transition", "victory", "defeat"]:
 		return out
+	var scan_on := passive_enemy_seek_active
 	for e_raw in enemies:
 		if not is_instance_valid(e_raw):
 			continue
@@ -3711,8 +5315,11 @@ func _collect_enemy_markers(locked_nav_id: String = "") -> Array:
 		if e == null or not e.alive:
 			continue
 		var eid := "e_%d" % e.get_instance_id()
+		var atk_rev := is_enemy_attack_revealed(eid)
+		if not scan_on and not atk_rev:
+			continue
 		var dist := player.global_position.distance_to(e.global_position)
-		var prio := dist - (120.0 if e.is_boss else (12.0 if e.airborne else (8.0 if e.is_vehicle else 0.0)))
+		var prio := dist - (120.0 if e.is_boss else (18.0 if atk_rev else 0.0)) - (12.0 if e.airborne else (8.0 if e.is_vehicle else 0.0))
 		out.append({
 			"id": eid,
 			"world_pos": e.get_center_pos(),
@@ -3726,6 +5333,8 @@ func _collect_enemy_markers(locked_nav_id: String = "") -> Array:
 			"is_structure": false,
 			"is_spawner": false,
 			"is_nav_locked": eid == locked_nav_id,
+			"attack_revealed": atk_rev,
+			"scanned": scan_on,
 			"hp_ratio": clampf(e.hp / maxf(1.0, e.max_hp), 0.0, 1.0),
 		})
 	for st_raw in enemy_structures:
@@ -3735,6 +5344,9 @@ func _collect_enemy_markers(locked_nav_id: String = "") -> Array:
 		if st == null or not st.alive or not st.active:
 			continue
 		var sid := "st_%d" % st.get_instance_id()
+		var atk_rev_s := is_enemy_attack_revealed(sid)
+		if not scan_on and not atk_rev_s:
+			continue
 		var is_sp := bool(st.spec.get("is_spawner", false))
 		var sdist := player.global_position.distance_to(st.global_position)
 		out.append({
@@ -3743,13 +5355,15 @@ func _collect_enemy_markers(locked_nav_id: String = "") -> Array:
 			"head_pos": st.get_head_bar_pos(),
 			"name": st.label,
 			"dist": sdist,
-			"prio": sdist + (4.0 if is_sp else 18.0),
+			"prio": sdist - (14.0 if atk_rev_s else 0.0) + (4.0 if is_sp else 18.0),
 			"is_boss": false,
 			"is_air": false,
 			"is_vehicle": false,
 			"is_structure": true,
 			"is_spawner": is_sp,
 			"is_nav_locked": sid == locked_nav_id,
+			"attack_revealed": atk_rev_s,
+			"scanned": scan_on,
 			"hp_ratio": clampf(st.hp / maxf(1.0, st.max_hp), 0.0, 1.0),
 		})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.prio) < float(b.prio))
@@ -3769,59 +5383,7 @@ func _collect_enemy_markers(locked_nav_id: String = "") -> Array:
 		return kept
 	return out
 
-## 一键触发战术寻敌扫描（[Tab / T]）：释放 3D 声呐脉冲、透视标敌 6 秒并锁定地面流动指引
-func trigger_enemy_scan() -> bool:
-	if phase in ["victory", "defeat", "transition"] or player == null or not player.alive:
-		return false
-	if enemy_scan_cooldown > 0.0:
-		if hud != null:
-			hud.show_subtitle("战术寻敌扫描充能中（还需 %.1f 秒）。" % enemy_scan_cooldown, 1.6)
-		return false
-	enemy_scan_timer = ENEMY_SCAN_DURATION
-	enemy_scan_cooldown = ENEMY_SCAN_COOLDOWN
-	enemy_scan_pulse_age = 0.0
-	enemy_scan_count += 1
-	if fx_pool != null:
-		fx_pool.spawn_ring(player.global_position + Vector3(0.0, 0.16, 0.0), Color(0.32, 0.94, 1.0, 0.92), 18.0, 0.72)
-	Ra2Sfx.play("IronCurtainDeflect", Vector2.INF)
-
-	var alive_e := 0
-	for e_raw in enemies:
-		var e := e_raw as ChroniclesEnemyActor
-		if is_instance_valid(e) and e.alive:
-			alive_e += 1
-	var alive_st := 0
-	for st_raw in enemy_structures:
-		var st := st_raw as ChroniclesEnemyStructure
-		if is_instance_valid(st) and st.alive and st.active:
-			alive_st += 1
-	var prio := _find_priority_enemy_target(alive_e)
-	if hud != null:
-		if not prio.is_empty():
-			var br := _relative_bearing_info(prio.get("pos", Vector3.INF))
-			hud.show_subtitle(
-				"【战术寻敌扫描】锁定「%s」（%dm · %s）· 全场敌军 %d / 活跃敌营 %d" % [
-					str(prio.get("name", "敌方目标")),
-					roundi(float(prio.get("dist", 0.0))),
-					str(br.get("label", "前方")),
-					alive_e,
-					alive_st,
-				],
-				3.4
-			)
-		elif phase == "advance":
-			var rb_pos: Vector3 = arena.get("roadblock_pos", Vector3.INF)
-			var rb_d := roundi(player.global_position.distance_to(rb_pos)) if rb_pos.is_finite() else 0
-			hud.show_subtitle("【战术寻敌扫描】周边暂无可见敌军，沿地面指引继续北进突破（距路障 %dm）！" % rb_d, 2.8)
-		elif phase == "zone_extract":
-			var ext_pos: Vector3 = arena.get("extraction_pos", Vector3.INF)
-			var ext_d := roundi(player.global_position.distance_to(ext_pos)) if ext_pos.is_finite() else 0
-			hud.show_subtitle("【战术寻敌扫描】战区已肃清，请前往撤离光柱（%dm）推进下一幕！" % ext_d, 2.6)
-		else:
-			hud.show_subtitle("【战术寻敌扫描】当前战区暂无敌军信号。", 2.2)
-	return true
-
-func _resolve_nav_guidance(alive_e: int, alive_spawners: int, obj_pos: Vector3) -> Dictionary:
+func _resolve_nav_guidance(alive_e: int, _alive_spawners: int, obj_pos: Vector3) -> Dictionary:
 	var empty := {"pos": Vector3.INF, "mode": "", "label": "", "color": Color(0.42, 0.94, 1.0), "dist": 0.0, "target_id": "", "is_enemy": false}
 	if player == null or not player.alive or phase in ["transition", "victory", "defeat"]:
 		return empty
@@ -3836,87 +5398,22 @@ func _resolve_nav_guidance(alive_e: int, alive_spawners: int, obj_pos: Vector3) 
 	# 3. 过幕撤离 -> 发光撤离光柱
 	if phase == "zone_extract" and obj_pos.is_finite():
 		return {"pos": obj_pos, "mode": "extract", "label": "撤离光柱", "color": Color(0.42, 0.94, 1.0), "dist": player.global_position.distance_to(obj_pos), "target_id": "", "is_enemy": false}
-	# 4. 主动战术寻敌扫描激活态（[Tab / T]）：强制锁定最高优先级/最近敌军或敌营
-	var prio := _find_priority_enemy_target(alive_e)
-	if enemy_scan_timer > 0.0 and not prio.is_empty():
-		return {
-			"pos": prio.pos,
-			"mode": str(prio.mode),
-			"label": str(prio.label),
-			"color": prio.color,
-			"dist": float(prio.dist),
-			"target_id": str(prio.id),
-			"is_enemy": true,
-		}
-	# 5. 守波/推进阶段自动寻敌：残敌收尾（<=4名）、Boss 远离、最近敌军过远（>=28m）或视野脱敌 >=2.6s 时自动启动地面寻敌箭带
-	if phase in ["wave_active", "advance"]:
-		if alive_e > 0 and not prio.is_empty():
-			var pdist := float(prio.dist)
-			var p_in_view := _is_point_in_front_cone(prio.center, 22.0, 0.45)
-			var need_auto_seek := (
-				alive_e <= AUTO_SEEK_LOW_COUNT
-				or (bool(prio.is_boss) and (pdist > 16.0 or not p_in_view))
-				or pdist >= AUTO_SEEK_FAR_DIST
-				or _no_visible_enemy_timer >= AUTO_SEEK_BLIND_DELAY
-			)
-			if need_auto_seek:
-				return {
-					"pos": prio.pos,
-					"mode": str(prio.mode),
-					"label": str(prio.label),
-					"color": prio.color,
-					"dist": pdist,
-					"target_id": str(prio.id),
-					"is_enemy": true,
-				}
-		elif alive_e == 0 and alive_spawners > 0:
-			var sp := _nearest_alive_spawner()
-			if sp != null:
-				return {
-					"pos": sp.global_position,
-					"mode": "spawner",
-					"label": "残余敌营",
-					"color": Color(1.0, 0.48, 0.24),
-					"dist": player.global_position.distance_to(sp.global_position),
-					"target_id": "st_%d" % sp.get_instance_id(),
-					"is_enemy": true,
-				}
-		elif phase == "advance" and obj_pos.is_finite():
-			return {"pos": obj_pos, "mode": "advance", "label": "北端路障", "color": Color(0.36, 0.96, 0.64), "dist": player.global_position.distance_to(obj_pos), "target_id": "", "is_enemy": false}
-	# 6. 第三幕遭遇战攻坚 / 第四幕 Boss 决战：优先引导击杀 Boss -> 核心建筑
-	if phase in ["skirmish_assault", "boss_arena"]:
-		if is_instance_valid(boss_enemy) and boss_enemy.alive:
+	# 4. 被动寻敌激活态（久未见敌自动触发）：红点标出并启动地面流动箭带实时追踪最高优先级/最近敌军或敌营
+	if passive_enemy_seek_active:
+		var prio := _find_priority_enemy_target(alive_e, false)
+		if not prio.is_empty():
 			return {
-				"pos": boss_enemy.global_position,
-				"mode": "enemy_boss",
-				"label": "★ %s" % boss_enemy.display_name,
-				"color": Color(1.0, 0.76, 0.22),
-				"dist": player.global_position.distance_to(boss_enemy.global_position),
-				"target_id": "e_%d" % boss_enemy.get_instance_id(),
+				"pos": prio.pos,
+				"mode": str(prio.mode),
+				"label": str(prio.label),
+				"color": prio.color,
+				"dist": float(prio.dist),
+				"target_id": str(prio.id),
 				"is_enemy": true,
 			}
-		if phase == "boss_arena":
-			return empty
-		var best_core: ChroniclesEnemyStructure = null
-		var best_cd := INF
-		for st_raw in enemy_structures:
-			var st := st_raw as ChroniclesEnemyStructure
-			if is_instance_valid(st) and st.alive and st.active and st.is_core_objective:
-				var d := player.global_position.distance_to(st.global_position)
-				if d < best_cd:
-					best_cd = d
-					best_core = st
-		if best_core != null:
-			var c_col := Color(1.0, 0.80, 0.24) if best_core.is_conyard else Color(1.0, 0.46, 0.22)
-			return {
-				"pos": best_core.global_position,
-				"mode": "spawner",
-				"label": ("★ " if best_core.is_conyard else "核心 · ") + best_core.label,
-				"color": c_col,
-				"dist": best_cd,
-				"target_id": "st_%d" % best_core.get_instance_id(),
-				"is_enemy": true,
-			}
+	# 5. 非被动寻敌态：绝不自动直接标出/追踪未暴露敌军；仅在推进幕保留非敌方路障目标点指引
+	if phase == "advance" and obj_pos.is_finite():
+		return {"pos": obj_pos, "mode": "advance", "label": "北端路障", "color": Color(0.36, 0.96, 0.64), "dist": player.global_position.distance_to(obj_pos), "target_id": "", "is_enemy": false}
 	return empty
 
 func _update_ground_nav(dt: float, nav: Dictionary) -> void:

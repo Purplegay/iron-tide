@@ -7,6 +7,7 @@ extends Control
 
 const WorldGrid = preload("res://scripts/warzone/grand_world_map.gd")
 const WorldState = preload("res://scripts/warzone/grand_world_state.gd")
+const Stage3DScript = preload("res://scripts/warzone/grand_world_3d_stage.gd")
 const BACKDROP_SHADER_PATH := "res://shaders/warzone_holo_backdrop.gdshader"
 
 signal sector_selected(sector_id: String)
@@ -19,12 +20,13 @@ signal chrono_cancelled
 signal preload_sector_requested(sector_id: String)
 signal enter_sector_requested(sector_id: String)
 signal scout_sector_clicked(sector_id: String)
+signal camera_moved
 
 const ISO_W := 348.0
 const ISO_H := 174.0
-const TILE_PAD := 0.055
+const TILE_PAD := 0.004
 
-const MIN_ZOOM := 0.24
+const MIN_ZOOM := 0.20
 const MAX_ZOOM := 2.25
 const PRELOAD_ZOOM := 1.26
 const ENTER_ZOOM := 1.88
@@ -36,6 +38,8 @@ var hovered_sector_id: String = ""
 var preloaded_sector_id: String = ""
 var preloaded_sector_ids: Dictionary = {}
 var hot_sector_ids: Dictionary = {}
+var covered_sector_ids: Dictionary = {}
+var coverage_overlay: Dictionary = {}
 var scout_mode: bool = false
 var split_target_mode: bool = false
 var chrono_mode: bool = false
@@ -61,16 +65,30 @@ var _shake_t: float = 0.0
 var _shake_mag: float = 0.0
 var _backdrop_mat: ShaderMaterial = null
 var _backdrop_rect: ColorRect = null
+var viewport_container: SubViewportContainer = null
+var sub_viewport: SubViewport = null
+var stage_3d = null
 var _time_sec: float = 0.0
 var _panning: bool = false
 var _radar_dragging: bool = false
 var _radar_hovered: bool = false
+var _radar_hovered_sector_id: String = ""
 var _radar_alpha: float = 0.50
 var _radar_rect: Rect2 = Rect2()
+var _sector_asset_markers: Dictionary = {}
+var _radar_asset_cells: Dictionary = {}
 var _dragging_army_id: String = ""
 var _drag_origin_pos: Vector2 = Vector2.ZERO
 var _drag_cur_pos: Vector2 = Vector2.ZERO
 var _drag_started: bool = false
+var _drag_path: Array[String] = []
+var _drag_over_limit: bool = false
+var _drag_blocked_reason: String = ""
+var _drag_line_length_px: float = 0.0
+var _sel_float_t: float = 1.0
+var _sel_float_army_id: String = ""
+var _selected_unit_float_rect: Rect2 = Rect2()
+var _selected_dir_handles: Array = []
 var _last_click_time_ms: int = 0
 var _last_click_sector: String = ""
 var _army_hitboxes: Array = []
@@ -83,11 +101,34 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cam_center = grid_to_world(WorldGrid.sector_center_grid(WorldGrid.home_sector_id()))
 	_ordered_sectors = WorldGrid.all_sectors().duplicate()
-	_ordered_sectors.sort_custom(func(a, b): return (int(a.col) + int(a.row)) < (int(b.col) + int(b.row)))
+	_ordered_sectors.sort_custom(func(a, b): return (int(a.row) * 100 + int(a.col)) < (int(b.row) * 100 + int(b.col)))
 	_install_holo_backdrop()
+	_install_3d_stage()
+	cam_center = Stage3DScript.sector_tile_xz(WorldGrid.home_sector_id())
+	_clamp_camera()
 	_load_preview_textures()
+
+func _install_3d_stage() -> void:
+	viewport_container = SubViewportContainer.new()
+	viewport_container.name = "Grand3DViewportContainer"
+	viewport_container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	viewport_container.stretch = true
+	viewport_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	viewport_container.show_behind_parent = true
+	add_child(viewport_container)
+
+	sub_viewport = SubViewport.new()
+	sub_viewport.name = "Grand3DSubViewport"
+	sub_viewport.own_world_3d = true
+	sub_viewport.msaa_3d = Viewport.MSAA_4X
+	sub_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	sub_viewport.handle_input_locally = false
+	viewport_container.add_child(sub_viewport)
+
+	stage_3d = Stage3DScript.new()
+	stage_3d.name = "GrandWorld3DStage"
+	sub_viewport.add_child(stage_3d)
 
 func _install_holo_backdrop() -> void:
 	if not ResourceLoader.exists(BACKDROP_SHADER_PATH):
@@ -109,6 +150,8 @@ func set_map_preview_texture(map_id: String, tex: Texture2D) -> void:
 	if map_id.is_empty() or tex == null:
 		return
 	_preview_textures_by_map[map_id] = tex
+	if is_instance_valid(stage_3d):
+		stage_3d.set_preview_texture(map_id, tex)
 	queue_redraw()
 
 func preview_texture_for_sector(sid: String) -> Texture2D:
@@ -186,6 +229,8 @@ func _load_preview_textures() -> void:
 		if htex is Texture2D:
 			_preview_textures_by_map[home_mid] = htex
 			_preview_textures[home_id] = htex
+			if is_instance_valid(stage_3d):
+				stage_3d.set_preview_texture(home_mid, htex)
 	for mid: String in WorldGrid.unique_map_ids():
 		if _preview_textures_by_map.has(mid):
 			continue
@@ -210,6 +255,8 @@ func _poll_preview_textures() -> void:
 	for dp: String in done:
 		_preview_pending.erase(dp)
 	if not done.is_empty():
+		if is_instance_valid(stage_3d) and not state.is_empty():
+			stage_3d.sync_state(state, selected_sector_id, _preview_textures_by_map)
 		queue_redraw()
 
 func cameo_for(id: String) -> Texture2D:
@@ -252,9 +299,45 @@ func play_move_trail_path(path: Array, col: Color = Color("#38bdf8"), is_split: 
 func set_state(p_state: Dictionary, p_sel_sector: String, p_sel_army: String) -> void:
 	state = p_state
 	selected_sector_id = p_sel_sector
+	if p_sel_army != _sel_float_army_id:
+		_sel_float_army_id = p_sel_army
+		_sel_float_t = 0.0 if not p_sel_army.is_empty() else 1.0
 	selected_army_id = p_sel_army
 	_reachable_cache_key = ""
+	if is_instance_valid(stage_3d):
+		stage_3d.sync_state(state, selected_sector_id, _preview_textures_by_map)
 	queue_redraw()
+
+func selected_unit_float_rect() -> Rect2:
+	return _selected_unit_float_rect
+
+func selected_dir_handles() -> Array:
+	return _selected_dir_handles.duplicate(true)
+
+func drag_path() -> Array[String]:
+	return _drag_path.duplicate()
+
+func drag_line_length_px() -> float:
+	return _drag_line_length_px
+
+func is_drag_over_limit() -> bool:
+	return _drag_over_limit
+
+func sector_asset_markers() -> Dictionary:
+	return _sector_asset_markers.duplicate(true)
+
+func radar_asset_cells() -> Dictionary:
+	return _radar_asset_cells.duplicate(true)
+
+func radar_hovered_sector_id() -> String:
+	return _radar_hovered_sector_id
+
+func set_coverage_overlay(ov: Dictionary) -> void:
+	coverage_overlay = ov.duplicate(true)
+	queue_redraw()
+
+func active_coverage_overlay() -> Dictionary:
+	return coverage_overlay.duplicate(true)
 
 func _get_cached_reachable() -> Dictionary:
 	if state.is_empty() or selected_army_id.is_empty():
@@ -275,64 +358,93 @@ func _get_cached_reachable() -> Dictionary:
 	return _reachable_cache
 
 func focus_sector(sector_id: String, target_zoom: float = -1.0) -> void:
-	var g := WorldGrid.sector_center_grid(sector_id)
-	cam_center = grid_to_world(g)
+	cam_center = Stage3DScript.sector_tile_xz(sector_id)
 	if target_zoom > 0.0:
 		cam_zoom = clampf(target_zoom, MIN_ZOOM, MAX_ZOOM)
 	_clamp_camera()
 	queue_redraw()
 
 func overview_all() -> void:
-	var c := Vector2(float(WorldGrid.COLS) * 0.5, float(WorldGrid.ROWS) * 0.5)
-	cam_center = grid_to_world(c)
-	if size.x > 64.0 and size.y > 64.0:
-		var span_w := float(WorldGrid.COLS + WorldGrid.ROWS) * (ISO_W * 0.5) + 220.0
-		var span_h := float(WorldGrid.COLS + WorldGrid.ROWS) * (ISO_H * 0.5) + 220.0
-		cam_zoom = clampf(minf((size.x - 40.0) / span_w, (size.y - 110.0) / span_h), MIN_ZOOM, 0.85)
-	else:
-		cam_zoom = 0.34
+	cam_center = Vector2.ZERO
+	cam_zoom = 0.23
 	_clamp_camera()
 	queue_redraw()
 
-## 2.5D 等距斜视角双向精准映射
+## 真 3D 透视接斜双向映射（Camera3D fov=42° / pitch=50°，带确定性有机不规则节点坐标！）
+func _vp_size() -> Vector2:
+	return size if (size.x > 32.0 and size.y > 32.0) else Vector2(1280.0, 720.0)
+
 func grid_to_world(gp: Vector2) -> Vector2:
-	return Vector2((gp.x - gp.y) * (ISO_W * 0.5), (gp.x + gp.y) * (ISO_H * 0.5))
+	return Stage3DScript.grid_to_xz(gp)
 
 func world_to_grid(wp: Vector2) -> Vector2:
-	var u := wp.x / (ISO_W * 0.5)
-	var v := wp.y / (ISO_H * 0.5)
-	return Vector2((u + v) * 0.5, (v - u) * 0.5)
+	return Stage3DScript.xz_to_grid(wp)
 
 func world_to_screen(wp: Vector2) -> Vector2:
 	var shake := Vector2.ZERO
 	if _shake_t > 0.0:
 		shake = Vector2(sin(_time_sec * 82.0), cos(_time_sec * 97.0)) * (_shake_mag * (_shake_t / 0.32))
-	return (wp - cam_center) * cam_zoom + size * 0.5 + shake
+	if is_instance_valid(stage_3d):
+		return stage_3d.project_xz(wp, 0.0, _vp_size()) + shake
+	return (wp - cam_center) * (cam_zoom * 14.0) + _vp_size() * 0.5 + shake
 
 func screen_to_world(sp: Vector2) -> Vector2:
-	return (sp - size * 0.5) / maxf(0.05, cam_zoom) + cam_center
+	if is_instance_valid(stage_3d):
+		return stage_3d.unproject_to_xz(sp, _vp_size())
+	return (sp - _vp_size() * 0.5) / maxf(0.5, cam_zoom * 14.0) + cam_center
 
 func sector_at_screen(sp: Vector2) -> String:
-	var gp := world_to_grid(screen_to_world(sp))
-	if gp.x < 0.0 or gp.y < 0.0 or gp.x >= float(WorldGrid.COLS) or gp.y >= float(WorldGrid.ROWS):
+	return Stage3DScript.nearest_sector_at_xz(screen_to_world(sp))
+
+func _clamp_camera() -> void:
+	var half_w := Stage3DScript.MAP_W * 0.52
+	var half_h := Stage3DScript.MAP_H * 0.52
+	cam_center.x = clampf(cam_center.x, -half_w, half_w)
+	cam_center.y = clampf(cam_center.y, -half_h, half_h)
+	if is_instance_valid(stage_3d):
+		stage_3d.set_camera_2d(cam_center, cam_zoom)
+	camera_moved.emit()
+
+func sector_tile_screen_pos(sector_id: String, y_extra: float = 0.0) -> Vector2:
+	if sector_id.is_empty():
+		return _vp_size() * 0.5
+	var xz := Stage3DScript.sector_tile_xz(sector_id)
+	var shake := Vector2.ZERO
+	if _shake_t > 0.0:
+		shake = Vector2(sin(_time_sec * 82.0), cos(_time_sec * 97.0)) * (_shake_mag * (_shake_t / 0.32))
+	if is_instance_valid(stage_3d):
+		return stage_3d.project_xz(xz, y_extra, _vp_size()) + shake
+	return world_to_screen(xz)
+
+func sector_screen_pos(sector_id: String, y_extra: float = 0.0) -> Vector2:
+	if sector_id.is_empty():
+		return _vp_size() * 0.5
+	var xz := Stage3DScript.sector_xz(sector_id)
+	var shake := Vector2.ZERO
+	if _shake_t > 0.0:
+		shake = Vector2(sin(_time_sec * 82.0), cos(_time_sec * 97.0)) * (_shake_mag * (_shake_t / 0.32))
+	if is_instance_valid(stage_3d):
+		return stage_3d.project_xz(xz, y_extra, _vp_size()) + shake
+	return world_to_screen(xz)
+
+func _radar_inner_rect() -> Rect2:
+	if _radar_rect.size.x <= 16.0 or _radar_rect.size.y <= 44.0:
+		return Rect2()
+	return Rect2(_radar_rect.position + Vector2(8.0, 22.0), _radar_rect.size - Vector2(16.0, 44.0))
+
+func _radar_sector_at(sp: Vector2) -> String:
+	var inner := _radar_inner_rect()
+	if inner.size.x <= 4.0 or inner.size.y <= 4.0 or not inner.has_point(sp):
 		return ""
-	var c := clampi(int(floor(gp.x)), 0, WorldGrid.COLS - 1)
-	var r := clampi(int(floor(gp.y)), 0, WorldGrid.ROWS - 1)
+	var c := clampi(int(floor(((sp.x - inner.position.x) / inner.size.x) * float(WorldGrid.COLS))), 0, WorldGrid.COLS - 1)
+	var r := clampi(int(floor(((sp.y - inner.position.y) / inner.size.y) * float(WorldGrid.ROWS))), 0, WorldGrid.ROWS - 1)
 	var row := WorldGrid.sector_at(c, r)
 	return str(row.get("id", ""))
 
-func _clamp_camera() -> void:
-	var min_x := -float(WorldGrid.ROWS) * (ISO_W * 0.5) - 180.0
-	var max_x := float(WorldGrid.COLS) * (ISO_W * 0.5) + 180.0
-	var min_y := -120.0
-	var max_y := float(WorldGrid.COLS + WorldGrid.ROWS) * (ISO_H * 0.5) + 180.0
-	cam_center.x = clampf(cam_center.x, min_x, max_x)
-	cam_center.y = clampf(cam_center.y, min_y, max_y)
-
 func _jump_camera_from_radar(sp: Vector2) -> void:
-	if _radar_rect.size.x <= 10.0 or _radar_rect.size.y <= 10.0:
+	var inner := _radar_inner_rect()
+	if inner.size.x <= 10.0 or inner.size.y <= 10.0:
 		return
-	var inner := Rect2(_radar_rect.position + Vector2(8.0, 22.0), _radar_rect.size - Vector2(16.0, 28.0))
 	var fx := clampf((sp.x - inner.position.x) / maxf(1.0, inner.size.x), 0.0, 1.0)
 	var fy := clampf((sp.y - inner.position.y) / maxf(1.0, inner.size.y), 0.0, 1.0)
 	cam_center = grid_to_world(Vector2(fx * float(WorldGrid.COLS), fy * float(WorldGrid.ROWS)))
@@ -343,6 +455,8 @@ func _process(delta: float) -> void:
 	_poll_preview_textures()
 	_time_sec += delta
 	_pulse = fmod(_pulse + delta * 3.0, TAU)
+	if _sel_float_t < 1.0:
+		_sel_float_t = minf(1.0, _sel_float_t + delta * 4.2)
 	if _backdrop_mat != null:
 		_backdrop_mat.set_shader_parameter("time_sec", _time_sec)
 	if _shake_t > 0.0:
@@ -407,16 +521,126 @@ func _process(delta: float) -> void:
 		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): mv.y -= 1.0
 		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): mv.y += 1.0
 		if mv.length_squared() > 0.01:
-			cam_center += mv.normalized() * delta * (720.0 / maxf(0.32, cam_zoom))
+			var dist_sc: float = float(stage_3d.cam_dist) if is_instance_valid(stage_3d) else 44.0
+			cam_center += mv.normalized() * delta * (dist_sc * 0.85)
 			_clamp_camera()
 		queue_redraw()
 
+func _trigger_selected_army_float(aid: String) -> void:
+	if aid != _sel_float_army_id:
+		_sel_float_army_id = aid
+		_sel_float_t = 0.0 if not aid.is_empty() else 1.0
+
 func _army_at(sp: Vector2) -> String:
+	# 优先命中当前选中分队的悬浮 Unit 图标外框与四个方位拉线提示手柄
+	if not selected_army_id.is_empty() and _selected_unit_float_rect.size.x > 0.0:
+		if _selected_unit_float_rect.grow(5.0).has_point(sp):
+			return selected_army_id
+		for h: Dictionary in _selected_dir_handles:
+			if bool(h.get("enabled", false)) and (h.rect as Rect2).has_point(sp):
+				return selected_army_id
 	for i in range(_army_hitboxes.size() - 1, -1, -1):
 		var hb: Dictionary = _army_hitboxes[i]
 		if (hb.rect as Rect2).has_point(sp):
 			return str(hb.id)
 	return ""
+
+func _float_edge_anchor(rect: Rect2, target_pos: Vector2) -> Vector2:
+	if rect.size.x <= 1.0 or rect.size.y <= 1.0:
+		return target_pos
+	var c := rect.get_center()
+	var d := target_pos - c
+	if d.length() < 1.0:
+		return c
+	var hx := rect.size.x * 0.5 + 3.0
+	var hy := rect.size.y * 0.5 + 3.0
+	var tx := (hx / absf(d.x)) if absf(d.x) > 0.001 else 1e9
+	var ty := (hy / absf(d.y)) if absf(d.y) > 0.001 else 1e9
+	return c + d * minf(tx, ty)
+
+func _update_drag_path_to_pos(sp: Vector2, aid: String) -> void:
+	_drag_cur_pos = sp
+	_drag_over_limit = false
+	_drag_blocked_reason = ""
+	_drag_line_length_px = 0.0
+	if state.is_empty() or aid.is_empty():
+		_drag_path.clear()
+		return
+	var army := WorldState.find_army(state, aid)
+	if army.is_empty():
+		_drag_path.clear()
+		return
+	var start_sid := str(army.get("sector_id", ""))
+	if start_sid.is_empty():
+		_drag_path.clear()
+		return
+	if _drag_path.is_empty() or _drag_path[0] != start_sid:
+		_drag_path.clear()
+		_drag_path.append(start_sid)
+
+	var mv_left := int(army.get("moves_left", 0))
+	var reachable := WorldState.reachable_sectors_for_army(state, aid)
+	var start_anchor := _float_edge_anchor(_selected_unit_float_rect, sp) if _selected_unit_float_rect.size.x > 1.0 else sector_screen_pos(start_sid)
+
+	# 缩回悬浮 Unit 图标外框内：平滑缩回起点，松手取消不误走
+	if _selected_unit_float_rect.size.x > 1.0 and _selected_unit_float_rect.grow(8.0).has_point(sp):
+		_drag_path.clear()
+		_drag_path.append(start_sid)
+		_drag_over_limit = false
+		_drag_line_length_px = 0.0
+		return
+
+	var dst_sid := sector_at_screen(sp)
+	if dst_sid.is_empty() or dst_sid == start_sid:
+		_drag_path.clear()
+		_drag_path.append(start_sid)
+		_drag_over_limit = false
+	else:
+		var existing_idx := _drag_path.find(dst_sid)
+		if existing_idx >= 0:
+			# 往回拉短：逐格回退截断路径
+			var trimmed: Array[String] = []
+			for ti in range(existing_idx + 1):
+				trimmed.append(_drag_path[ti])
+			_drag_path = trimmed
+			_drag_over_limit = false
+		else:
+			var last_sid := _drag_path[-1]
+			var last_sec: Dictionary = state.get("sectors", {}).get(last_sid, {})
+			var can_continue_from_last := (last_sid == start_sid) or bool(last_sec.get("liberated", false))
+			var step_used := _drag_path.size() - 1
+			if can_continue_from_last and step_used < mv_left and (dst_sid in WorldGrid.neighbors(last_sid)):
+				# 往前一格一格拉长：追加至当前拉线路径（仅允许通过完好连接路！）
+				_drag_path.append(dst_sid)
+				_drag_over_limit = false
+			elif reachable.has(dst_sid):
+				# 快速跨格拖拽至任意可达格（若直连是断路但可绕行抵达，自动沿完好绕行路径显示！）
+				var rpath: Array = reachable[dst_sid].get("path", [])
+				var clean: Array[String] = []
+				for s in rpath:
+					clean.append(str(s))
+				if not clean.is_empty():
+					_drag_path = clean
+				else:
+					_drag_path.clear()
+					_drag_path.append(start_sid)
+				_drag_over_limit = false
+			else:
+				# 拉过头超出最大行动力、遭遇断路/断桥或越过敌占阻挡：标红警示并保留已有合法段，往回拉短即可恢复
+				_drag_over_limit = true
+				if WorldGrid.is_road_broken(last_sid, dst_sid):
+					var rinfo := WorldGrid.road_info(last_sid, dst_sid)
+					_drag_blocked_reason = "%s受阻 · 需绕行" % str(rinfo.get("reason", "断路"))
+
+	# 计算实时拉线总长度（连续随鼠标拉长/拉短变化）
+	var prev_p := start_anchor
+	var total_len := 0.0
+	for i in range(1, _drag_path.size()):
+		var np := sector_screen_pos(_drag_path[i])
+		total_len += prev_p.distance_to(np)
+		prev_p = np
+	total_len += prev_p.distance_to(sp)
+	_drag_line_length_px = total_len
 
 func _is_sector_enterable(sid: String) -> bool:
 	if sid.is_empty() or state.is_empty():
@@ -433,6 +657,9 @@ func arm_zoom_cooldown(sec: float = 0.65) -> void:
 	_radar_dragging = false
 	_dragging_army_id = ""
 	_drag_started = false
+	_drag_path.clear()
+	_drag_over_limit = false
+	_drag_line_length_px = 0.0
 
 func _gui_input(event: InputEvent) -> void:
 	if state.is_empty() or input_locked:
@@ -444,24 +671,38 @@ func _gui_input(event: InputEvent) -> void:
 			_jump_camera_from_radar(mm.position)
 			return
 		if _panning:
-			cam_center -= mm.relative / maxf(0.20, cam_zoom)
+			var pan_sc: float = (float(stage_3d.cam_dist) * 0.00175) if is_instance_valid(stage_3d) else (1.0 / maxf(0.20, cam_zoom))
+			cam_center -= mm.relative * pan_sc
 			_clamp_camera()
 			queue_redraw()
 			return
 		if _radar_rect.has_point(mm.position):
 			_radar_hovered = true
+			var rsid := _radar_sector_at(mm.position)
+			if rsid != _radar_hovered_sector_id:
+				_radar_hovered_sector_id = rsid
+				queue_redraw()
 			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			return
-		_radar_hovered = false
+		if _radar_hovered or not _radar_hovered_sector_id.is_empty():
+			_radar_hovered = false
+			_radar_hovered_sector_id = ""
+			queue_redraw()
 		var hit_sec := sector_at_screen(mm.position)
 		if hit_sec != hovered_sector_id:
 			hovered_sector_id = hit_sec
 			if not hit_sec.is_empty() and _is_sector_enterable(hit_sec):
 				preload_sector_requested.emit(hit_sec)
-		if not _dragging_army_id.is_empty() and not _drag_started and _drag_origin_pos.distance_to(mm.position) > 6.0:
-			_drag_started = true
-			mouse_default_cursor_shape = Control.CURSOR_MOVE
-		elif scout_mode or split_target_mode or chrono_mode:
+		if not _dragging_army_id.is_empty():
+			if not _drag_started and _drag_origin_pos.distance_to(mm.position) > 5.0:
+				_drag_started = true
+			if _drag_started:
+				_update_drag_path_to_pos(mm.position, _dragging_army_id)
+				mouse_default_cursor_shape = Control.CURSOR_MOVE
+		elif split_target_mode:
+			_update_drag_path_to_pos(mm.position, selected_army_id)
+			mouse_default_cursor_shape = Control.CURSOR_CROSS
+		elif scout_mode or chrono_mode:
 			mouse_default_cursor_shape = Control.CURSOR_CROSS
 		elif not _army_at(mm.position).is_empty():
 			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -476,6 +717,8 @@ func _gui_input(event: InputEvent) -> void:
 				return
 			var before_w := screen_to_world(mb.position)
 			cam_zoom = clampf(cam_zoom * 1.14, MIN_ZOOM, MAX_ZOOM)
+			if is_instance_valid(stage_3d):
+				stage_3d.set_camera_2d(cam_center, cam_zoom)
 			var after_w := screen_to_world(mb.position)
 			cam_center += (before_w - after_w)
 			_clamp_camera()
@@ -496,6 +739,8 @@ func _gui_input(event: InputEvent) -> void:
 				return
 			var before_w := screen_to_world(mb.position)
 			cam_zoom = clampf(cam_zoom / 1.14, MIN_ZOOM, MAX_ZOOM)
+			if is_instance_valid(stage_3d):
+				stage_3d.set_camera_2d(cam_center, cam_zoom)
 			var after_w := screen_to_world(mb.position)
 			cam_center += (before_w - after_w)
 			_clamp_camera()
@@ -516,8 +761,13 @@ func _gui_input(event: InputEvent) -> void:
 						scout_sector_clicked.emit(hit_sec)
 					return
 				if split_target_mode:
-					if not hit_sec.is_empty():
-						split_target_selected.emit(hit_sec)
+					_update_drag_path_to_pos(mb.position, selected_army_id)
+					var target_s := _drag_path[-1] if (not _drag_over_limit and _drag_path.size() >= 2) else hit_sec
+					if not target_s.is_empty():
+						_drag_path.clear()
+						_drag_over_limit = false
+						_drag_line_length_px = 0.0
+						split_target_selected.emit(target_s)
 					return
 				if chrono_mode:
 					if not hit_sec.is_empty():
@@ -529,7 +779,15 @@ func _gui_input(event: InputEvent) -> void:
 					_drag_origin_pos = mb.position
 					_drag_cur_pos = mb.position
 					_drag_started = false
+					var ha := WorldState.find_army(state, hit_army)
+					var ha_sid := str(ha.get("sector_id", ""))
+					_drag_path.clear()
+					if not ha_sid.is_empty():
+						_drag_path.append(ha_sid)
+					_drag_over_limit = false
+					_drag_line_length_px = 0.0
 					selected_army_id = hit_army
+					_trigger_selected_army_float(hit_army)
 					army_selected.emit(hit_army)
 					queue_redraw()
 					return
@@ -548,6 +806,7 @@ func _gui_input(event: InputEvent) -> void:
 					var local_armies := WorldState.armies_in_sector(state, hit_sec)
 					if not local_armies.is_empty():
 						selected_army_id = str(local_armies[0].id)
+						_trigger_selected_army_float(selected_army_id)
 						army_selected.emit(selected_army_id)
 					_panning = true
 				else:
@@ -560,12 +819,22 @@ func _gui_input(event: InputEvent) -> void:
 				if not _dragging_army_id.is_empty():
 					var aid := _dragging_army_id
 					var was_drag := _drag_started
+					if was_drag:
+						_update_drag_path_to_pos(mb.position, aid)
+					var final_path := _drag_path.duplicate()
+					var over_lim := _drag_over_limit
 					_dragging_army_id = ""
 					_drag_started = false
+					_drag_path.clear()
+					_drag_over_limit = false
+					_drag_line_length_px = 0.0
 					if was_drag:
-						var dst := sector_at_screen(mb.position)
-						if not dst.is_empty():
-							army_march_ordered.emit(aid, dst)
+						if not over_lim and final_path.size() >= 2:
+							army_march_ordered.emit(aid, final_path[-1])
+						elif over_lim:
+							var dst := sector_at_screen(mb.position)
+							if not dst.is_empty() and dst != (final_path[0] if not final_path.is_empty() else ""):
+								army_march_ordered.emit(aid, dst)
 					queue_redraw()
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			if scout_mode or split_target_mode or chrono_mode:
@@ -574,6 +843,9 @@ func _gui_input(event: InputEvent) -> void:
 				scout_mode = false
 				split_target_mode = false
 				chrono_mode = false
+				_drag_path.clear()
+				_drag_over_limit = false
+				_drag_line_length_px = 0.0
 				if was_split:
 					split_cancelled.emit()
 				if was_chrono:
@@ -586,7 +858,8 @@ func _gui_input(event: InputEvent) -> void:
 				queue_redraw()
 
 func _army_visual_grid_pos(army: Dictionary) -> Vector2:
-	var target: Vector2 = army.get("world_pos", WorldGrid.sector_center_grid(str(army.get("sector_id", WorldGrid.home_sector_id()))))
+	var sid := str(army.get("sector_id", WorldGrid.home_sector_id()))
+	var target := Stage3DScript.sector_grid_pos(sid)
 	var vt := clampf(float(army.get("visual_t", 1.0)), 0.0, 1.0)
 	if vt >= 0.999:
 		return target
@@ -603,14 +876,98 @@ func _sector_diamond_pts(c: int, r: int, pad: float = TILE_PAD, lift_y: float = 
 		world_to_screen(grid_to_world(Vector2(float(c) + pad, float(r + 1) - pad))) + off
 	])
 
+func _project_xz_elev(xz: Vector2, y_extra: float = 0.0) -> Vector2:
+	var shake := Vector2.ZERO
+	if _shake_t > 0.0:
+		shake = Vector2(sin(_time_sec * 82.0), cos(_time_sec * 97.0)) * (_shake_mag * (_shake_t / 0.32))
+	if is_instance_valid(stage_3d):
+		return stage_3d.project_xz(xz, y_extra, _vp_size()) + shake
+	return world_to_screen(xz)
+
+## 精确投影独立不相连 3D 方形地图预览块顶面四个角（随 50° 俯仰透视自动近大远小，绝不铺满整格！）
+func _sector_square_pts(sid: String, margin_world: float = 0.0) -> PackedVector2Array:
+	if sid.is_empty():
+		return PackedVector2Array()
+	var c_xz := Stage3DScript.sector_xz(sid)
+	var h := Stage3DScript.TILE_BASE_SIZE * 0.5 + margin_world
+	var y_top := Stage3DScript.TILE_BASE_H + 0.06
+	return PackedVector2Array([
+		_project_xz_elev(c_xz + Vector2(-h, -h), y_top),
+		_project_xz_elev(c_xz + Vector2(h, -h), y_top),
+		_project_xz_elev(c_xz + Vector2(h, h), y_top),
+		_project_xz_elev(c_xz + Vector2(-h, h), y_top)
+	])
+
+## 计算两战区之间精确起止于独立方形块/迷雾云团外缘的弯曲公路 XZ 控制点（不横穿方块预览也不压在迷雾云团顶上！）
+func _road_curve_xz_spec(sid_a: String, sid_b: String, exp_a: bool, exp_b: bool) -> Array[Vector2]:
+	var xa := Stage3DScript.sector_xz(sid_a)
+	var xb := Stage3DScript.sector_xz(sid_b)
+	var diff := xb - xa
+	var dist := diff.length()
+	if dist < 0.01:
+		return [xa, xa, xa]
+	var dir := diff / dist
+	var linf := maxf(absf(dir.x), absf(dir.y))
+	var sq_exit := (Stage3DScript.TILE_BASE_SIZE * 0.5 + 0.20) / maxf(0.01, linf)
+	var cloud_exit := Stage3DScript.SHROUD_EDGE_RADIUS
+	var clip_a := minf(sq_exit if exp_a else cloud_exit, dist * 0.42)
+	var clip_b := minf(sq_exit if exp_b else cloud_exit, dist * 0.42)
+	var p0 := xa + dir * clip_a
+	var p1 := xb - dir * clip_b
+	# 确定性柔和侧向微弧（让每条战略公路顺地形微弯，彻底告别呆板直线网格！）
+	var rk := WorldGrid.road_key(sid_a, sid_b)
+	var h := float(absi(hash(rk)) % 1000) / 1000.0
+	var sign_v := 1.0 if ((absi(hash(rk + "_s")) % 2) == 0) else -1.0
+	var bow := sign_v * lerpf(1.0, 2.6, h) * minf(1.0, p0.distance_to(p1) / 14.0)
+	var perp := Vector2(-dir.y, dir.x)
+	var ctrl := (p0 + p1) * 0.5 + perp * bow
+	return [p0, ctrl, p1]
+
+func _road_curve_screen_pts(sid_a: String, sid_b: String, exp_a: bool, exp_b: bool, t0: float = 0.0, t1: float = 1.0, segs: int = 8) -> PackedVector2Array:
+	var spec := _road_curve_xz_spec(sid_a, sid_b, exp_a, exp_b)
+	var p0 := spec[0]
+	var ctrl := spec[1]
+	var p1 := spec[2]
+	var pts := PackedVector2Array()
+	var n := maxi(2, segs)
+	for i in range(n + 1):
+		var t := lerpf(t0, t1, float(i) / float(n))
+		var xz := _quad_bezier(p0, ctrl, p1, t)
+		pts.append(_project_xz_elev(xz, 0.07))
+	return pts
+
+func _road_point_screen(sid_a: String, sid_b: String, exp_a: bool, exp_b: bool, t: float) -> Vector2:
+	var spec := _road_curve_xz_spec(sid_a, sid_b, exp_a, exp_b)
+	return _project_xz_elev(_quad_bezier(spec[0], spec[1], spec[2], t), 0.08)
+
+## 计算两战区之间精确起止于独立方形块/迷雾外缘的公路端点
+func _road_edge_screen_pair(sid_a: String, sid_b: String, clip_a: bool, clip_b: bool) -> Array[Vector2]:
+	var spec := _road_curve_xz_spec(sid_a, sid_b, clip_a, clip_b)
+	return [_project_xz_elev(spec[0], 0.08), _project_xz_elev(spec[2], 0.08)]
+
+func _draw_square_corner_brackets(pts: PackedVector2Array, col: Color, arm: float = 0.22, width: float = 2.0, glow_width: float = 5.0) -> void:
+	if pts.size() < 4:
+		return
+	for i in 4:
+		var prev_p := pts[(i + 3) % 4]
+		var cur_p := pts[i]
+		var next_p := pts[(i + 1) % 4]
+		var a := cur_p.lerp(prev_p, arm)
+		var b := cur_p.lerp(next_p, arm)
+		if glow_width > 0.0:
+			draw_polyline(PackedVector2Array([a, cur_p, b]), Color(col.r, col.g, col.b, col.a * 0.34), glow_width, true)
+		draw_polyline(PackedVector2Array([a, cur_p, b]), col, width, true)
+
 func _quad_bezier(a: Vector2, ctrl: Vector2, b: Vector2, t: float) -> Vector2:
 	var u := 1.0 - t
 	return a * (u * u) + ctrl * (2.0 * u * t) + b * (t * t)
 
 func _draw() -> void:
 	_army_hitboxes.clear()
-	if _backdrop_rect == null:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("#030811"))
+	_selected_unit_float_rect = Rect2()
+	_selected_dir_handles.clear()
+	_sector_asset_markers.clear()
+	_radar_asset_cells.clear()
 	if state.is_empty():
 		return
 
@@ -619,49 +976,52 @@ func _draw() -> void:
 	var pulse := 0.5 + 0.5 * sin(_pulse * 1.4)
 	var reachable := _get_cached_reachable()
 
-	# 0) 2.5D 斜视角全息科技沙盘台底座 + 全息科技经纬微网格
-	_draw_holo_table_base(pulse)
+	# 底层由真 3D 透视接斜沙盘（GrandWorld3DStage）渲染：不规则高原地块 + 斜切发光大河 + 3D 多峰山脉 + 3D 立体黑雾云团 + 3D 发光圆台
+	# 顶层仅叠加锐利清爽的 2D 战略公路网、零重叠节点铭牌与兵牌、悬浮 Unit 图标与四方位闪烁拉线框、可伸缩战术拉线与电影超武特效
 
-	# 1) 战区之间的科技发光战略连线与流动能量光粒
-	_draw_sector_links(sectors, pulse)
+	# 1) 不规则有机战略公路网（翠绿安全补给道 / 赤红带箭头可进攻线 / 黑幕探索虚线）
+	_draw_sector_links(sectors, font, pulse)
 
-	# 2) 按画家顺序绘制 108 块斜视角菱形科技战区板 + 立体厚度边 + 实景贴图 + 4×3 斜格子小图标
-	for row: Dictionary in _ordered_sectors:
-		_draw_iso_sector_tile(row, sectors, font, pulse)
-
-	# 2.5) 回归最初带科技感的「多格走格子」高亮：全部可达格发光科技轮廓 + 步数标牌！
+	# 2) 可达目标节点的清爽呼吸靶环与公路中点「跨N格行军 / 可进攻」小标签（零大框！）
 	_draw_reachable_sector_glow(sectors, reachable, font, pulse)
 
-	# 2.6) 方案 A 选中战区四角精密光学取景角标（零烟雾直推感！）
-	_draw_selected_optical_brackets(sectors, pulse)
+	# 3) 已探索战区节点铭牌、微缩红警图标、生产覆盖微光环、敌占红牌与未探索黑雾标牌
+	_draw_sector_nodes_and_labels(sectors, font, pulse)
 
-	# 2.7) 悬停/拖拽至可达格时的科技多格发光道路 + 流动能量光粒 + 跳点环！
+	# 3.5) 点击基地/兵营/车厂覆盖按钮后的全图白框覆盖范围高亮
+	if not coverage_overlay.is_empty():
+		_draw_coverage_range_overlay(sectors, font, pulse)
+
+	# 4) 非拖拽悬停至可达格时的科技多格发光道路 + 流动能量光粒 + 跳点光环
 	_draw_tech_walk_path_preview(reachable, font, pulse)
 
-	# 2.8) 超时空战略跃迁瞄准态：全图已探索战区时空准星 + 悬停电青蓝量子连线！
+	# 5) 超时空战略跃迁瞄准态：已探索战区电青蓝时空靶环 + 悬停高频量子连线
 	if chrono_mode:
 		_draw_chrono_target_preview(sectors, font, pulse)
 
-	# 3) 黑幕边缘赤红雷达进攻预警与战区激战警报
+	# 6) 黑幕边缘赤红雷达进攻预警与战区激战警报
 	_draw_enemy_warnings(sectors, font, pulse)
 
-	# 4) 场外空降 MCV、离子天基激光、卫星扫波与回合矿产金色飘字
+	# 7) 场外空降 MCV、离子天基激光、卫星扫波、阵营超武、闪电突袭与解放脉冲波
 	_draw_airdrop_fx(font)
 	_draw_cinema_fx(font)
 
-	# 5) 方案 A 多格科技流光行军轨迹（移动/分流瞬间爆发！）
+	# 8) 方案 A 多格科技流光行军轨迹（移动/分流瞬间爆发！）
 	_draw_move_trails(font)
 
-	# 6) 圆形纯兵种小图标编队章
+	# 9) 未选中分队的精致横向兵牌胶囊
 	_draw_army_icon_badges(font, pulse)
 
-	# 7) 拖动编队或分流瞄准时的方案 A 实时抛物线流光弧
+	# 10) 选中分队时弹性浮起的悬浮 Unit 图标卡片 + 四方位闪烁可拉线外框
+	_draw_selected_army_floating_unit(sectors, reachable, font, pulse)
+
+	# 11) 拖动编队或分流瞄准时的可自由拉长拉短战术拉线 + 逐格动态路径
 	_draw_drag_flow_arc(reachable, font, pulse)
 
-	# 8) 无烟雾光学直推放大进度框
+	# 12) 无烟雾光学直推放大进度框
 	_draw_optical_zoom_indicator(font, pulse)
 
-	# 9) 右上角 108 格全图战略雷达小地图（一键跳镜纵览百格大陆）
+	# 13) 右上角 108 格全图战略雷达小地图（一键跳镜纵览百格大陆）
 	_draw_world_radar_minimap(sectors, font, pulse)
 
 func _draw_holo_table_base(pulse: float) -> void:
@@ -705,7 +1065,7 @@ func _draw_holo_table_base(pulse: float) -> void:
 			ring.append(mid + Vector2(cos(a) * rx, sin(a) * ry))
 		draw_polyline(ring, Color(0.22, 0.74, 0.98, 0.11), 1.2, true)
 
-func _draw_iso_sector_tile(row: Dictionary, sectors: Dictionary, font: Font, pulse: float) -> void:
+func _draw_iso_sector_tile(row: Dictionary, sectors: Dictionary, font: Font, _pulse: float) -> void:
 	var sid := str(row.id)
 	var sec: Dictionary = sectors.get(sid, {})
 	var c := int(row.col)
@@ -717,111 +1077,217 @@ func _draw_iso_sector_tile(row: Dictionary, sectors: Dictionary, font: Font, pul
 	var is_sel := sid == selected_sector_id
 	var is_hov := sid == hovered_sector_id
 	var is_hq := sid == WorldGrid.hq_sector_id()
-	var lift := -8.0 * cam_zoom if (is_sel and explored) else 0.0
 
-	var pts := _sector_diamond_pts(c, r, TILE_PAD, lift)
+	# 无缝连续拼接：去掉单格浮空脱节与厚切糕砖边，108 格合体成一整片宏伟斜视角大陆！
+	var pts := _sector_diamond_pts(c, r, TILE_PAD, 0.0)
 	var bb := Rect2(pts[0], Vector2.ZERO)
 	for p: Vector2 in pts:
 		bb = bb.expand(p)
-	if not bb.grow(32.0).intersects(Rect2(Vector2.ZERO, size)):
+	if not bb.grow(48.0).intersects(Rect2(Vector2.ZERO, size)):
 		return
 
-	var thick := clampf(12.0 * cam_zoom, 3.5, 15.0)
-	var side_l := PackedVector2Array([pts[3], pts[2], pts[2] + Vector2(0, thick), pts[3] + Vector2(0, thick)])
-	var side_r := PackedVector2Array([pts[1], pts[2], pts[2] + Vector2(0, thick), pts[1] + Vector2(0, thick)])
 	var closed := PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]])
 	var center := (pts[0] + pts[2]) * 0.5
 
 	if not explored:
-		draw_colored_polygon(side_l, Color(0.015, 0.032, 0.06, 0.95))
-		draw_colored_polygon(side_r, Color(0.01, 0.022, 0.045, 0.98))
-		draw_colored_polygon(pts, Color(0.016, 0.032, 0.060, 0.98))
-		# 方案 A 科技盲区十字微准星
-		if bb.size.x >= 72.0:
-			var m_a := pts[0].lerp(pts[2], 0.30)
-			var m_b := pts[0].lerp(pts[2], 0.70)
-			var m_c := pts[1].lerp(pts[3], 0.30)
-			var m_d := pts[1].lerp(pts[3], 0.70)
-			draw_line(m_a, m_b, Color(0.10, 0.24, 0.40, 0.42), 1.0)
-			draw_line(m_c, m_d, Color(0.10, 0.24, 0.40, 0.42), 1.0)
-		var b_unexp := Color("#fde047") if (is_hov and scout_mode) else (Color("#f87171") if is_hq else Color(0.12, 0.28, 0.44, 0.62))
-		draw_polyline(closed, b_unexp, 2.2 if (is_hov or is_hq) else 1.2, true)
+		# 连续深海蓝灰战略底板 + 层叠 2.5D 立体黑雾暗影云团（复刻最初接斜大地图的柔和战争迷雾！）
+		draw_colored_polygon(pts, Color(0.062, 0.125, 0.215, 0.96))
+		var grid_edge := Color("#fde047") if (is_hov and scout_mode) else (Color("#f87171") if is_hq else Color(0.14, 0.34, 0.56, 0.38))
+		draw_polyline(closed, grid_edge, 2.2 if (is_hov and scout_mode) or is_hq else 1.0, true)
+
+		# 确定性伪随机多圆叠影黑雾云团（视觉上自然连片起伏，绝非生硬黑砖块！）
+		var seed_v := float(c * 19 + r * 37)
+		var base_r := clampf(bb.size.x * 0.22, 10.0, 56.0)
+		var puffs: Array[Vector2] = [
+			Vector2(0.0, -base_r * 0.16),
+			Vector2(-base_r * 0.65, base_r * 0.08),
+			Vector2(base_r * 0.68, base_r * 0.05),
+			Vector2(-base_r * 0.28, -base_r * 0.34),
+			Vector2(base_r * 0.32, -base_r * 0.30)
+		]
+		for pi in puffs.size():
+			var jx := sin(seed_v + float(pi) * 1.9) * base_r * 0.14
+			var jy := cos(seed_v * 0.7 + float(pi) * 2.3) * base_r * 0.08
+			var pc := center + puffs[pi] + Vector2(jx, jy)
+			var rx := base_r * (0.92 if pi == 0 else 0.72)
+			var ry := rx * 0.52
+			var cloud := PackedVector2Array()
+			for k in 16:
+				var ang := float(k) * (TAU / 16.0)
+				cloud.append(pc + Vector2(cos(ang) * rx, sin(ang) * ry))
+			draw_colored_polygon(cloud, Color(0.08, 0.11, 0.16, 0.90))
+			# 顶部微弱体积高光弧，增强 2.5D 立体云团厚度感
+			var top_cloud := PackedVector2Array()
+			for k in 14:
+				var ang := float(k) * (TAU / 14.0)
+				top_cloud.append(pc + Vector2(cos(ang) * rx * 0.82, sin(ang) * ry * 0.72 - ry * 0.22))
+			draw_colored_polygon(top_cloud, Color(0.13, 0.17, 0.23, 0.86))
+
 		var adj_exp := false
 		for nb: String in WorldGrid.neighbors(sid):
 			if bool(sectors.get(nb, {}).get("explored", false)):
 				adj_exp = true
 				break
-		if is_hq and bb.size.x >= 70.0:
+		if is_hq and bb.size.x >= 68.0:
 			var hqt := "★ 铁幕总司令部"
-			var hw := font.get_string_size(hqt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-			draw_string(font, center + Vector2(-hw * 0.5, 4.0), hqt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fca5a5"))
-		elif adj_exp and bb.size.x >= 90.0:
-			var unk := "? 黑幕盲区" if not scout_mode else "📡 扫图(%d⚡)" % WorldState.SCOUT_ENERGY_COST
-			var uw := font.get_string_size(unk, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-			draw_string(font, center + Vector2(-uw * 0.5, 4.0), unk, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fde047") if scout_mode else Color("#4b6a8a"))
+			var hw := font.get_string_size(hqt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 12.0
+			var hbox := Rect2(center + Vector2(-hw * 0.5, -8.0), Vector2(hw, 17.0))
+			draw_rect(hbox, Color(0.26, 0.04, 0.07, 0.92))
+			draw_rect(hbox, Color("#f87171"), false, 1.2)
+			draw_string(font, hbox.position + Vector2(6.0, 12.5), hqt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fecaca"))
+		elif adj_exp and bb.size.x >= 84.0:
+			var unk := "??? 未探索" if not scout_mode else "📡 扫图(%d⚡)" % WorldState.SCOUT_ENERGY_COST
+			var uw := font.get_string_size(unk, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 10.0
+			var ubox := Rect2(center + Vector2(-uw * 0.5, -8.0), Vector2(uw, 16.0))
+			draw_rect(ubox, Color(0.04, 0.08, 0.14, 0.86))
+			draw_rect(ubox, Color("#fde047") if scout_mode else Color(0.24, 0.42, 0.60, 0.65), false, 1.0)
+			draw_string(font, ubox.position + Vector2(5.0, 12.0), unk, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fde047") if scout_mode else Color("#94a3b8"))
 		return
 
-	# 已探索斜视角战区：立体全息厚度边 + 斜贴原版红警高清实景地貌
-	var border_col := Color("#fde047") if is_sel else (Color("#38bdf8") if (liberated and owner == "ally") else (Color("#fbbf24") if owner == "contested" else Color("#ef4444")))
-	var sl_col := Color(border_col.r * 0.42, border_col.g * 0.42, border_col.b * 0.45, 0.90)
-	var sr_col := Color(border_col.r * 0.26, border_col.g * 0.26, border_col.b * 0.30, 0.95)
-	draw_colored_polygon(side_l, sl_col)
-	draw_colored_polygon(side_r, sr_col)
-
+	# 已探索斜视角战区：无缝紧密平铺原版红警高清实景地貌，仅以柔和科技细线区隔！
 	var tex: Texture2D = preview_texture_for_sector(sid)
 	if tex != null:
 		var uvs := PackedVector2Array([Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0)])
-		var tint := Color.WHITE if visible_now else Color(0.58, 0.65, 0.74, 1.0)
+		var tint := Color(0.95, 0.98, 1.0, 1.0) if visible_now else Color(0.62, 0.70, 0.80, 1.0)
 		draw_polygon(pts, PackedColorArray([tint, tint, tint, tint]), uvs, tex)
 	else:
 		draw_colored_polygon(pts, _theater_fallback_color(str(row.theater)))
 
+	# 轻微的战术深蓝气氛统一滤镜，让 108 块实景地貌浑然一体、线条和兵牌更加锐利突出！
+	var tint_overlay := Color(0.04, 0.14, 0.24, 0.22) if (liberated and owner == "ally") else (Color(0.22, 0.05, 0.07, 0.18) if owner != "contested" else Color(0.20, 0.14, 0.04, 0.18))
+	draw_colored_polygon(pts, tint_overlay)
 	if not visible_now:
-		draw_colored_polygon(pts, Color(0.02, 0.04, 0.09, 0.36))
+		draw_colored_polygon(pts, Color(0.02, 0.04, 0.09, 0.30))
 
-	# 发光全息菱形边框
-	if is_sel:
-		draw_polyline(closed, Color(1.0, 0.88, 0.28, 0.28 + 0.16 * pulse), 7.5, true)
-	draw_polyline(closed, border_col, 2.8 if is_sel else (2.2 if is_hov else 1.5), true)
+	# 细锐无缝分区经纬线（选中/悬停轻亮，不破坏连续地图美感）
+	var border_col := Color("#fde047") if is_sel else (Color(0.22, 0.74, 0.98, 0.45) if (liberated and owner == "ally") else (Color(0.98, 0.75, 0.14, 0.55) if owner == "contested" else Color(0.94, 0.30, 0.30, 0.48)))
+	draw_polyline(closed, border_col, 2.4 if is_sel else (1.8 if is_hov else 1.0), true)
+	# 生产覆盖圈可视化：位于己方基地/兵营/车厂覆盖范围内的战区在菱形内缘点亮淡青补给内框
+	if covered_sector_ids.has(sid):
+		var cpts := _sector_diamond_pts(c, r, TILE_PAD + 0.04, 0.0)
+		var cclosed := PackedVector2Array([cpts[0], cpts[1], cpts[2], cpts[3], cpts[0]])
+		var cpulse := 0.5 + 0.5 * sin(_time_sec * 3.0)
+		draw_polyline(cclosed, Color(0.22, 0.85, 0.98, 0.42 + 0.16 * cpulse), 1.4, true)
 
-	# 内部 4×3 斜透视大格子网格线 + 悬浮红警真实小图标
-	if bb.size.x >= 110.0:
-		_draw_iso_4x3_icons(c, r, lift, sec, font, pulse)
+## 在真 3D 不规则斜地图与公路网之上绘制精致战术节点铭牌、微缩红警图标、敌占红牌与未探索黑雾标牌（绝对零重叠！）
+func _draw_sector_nodes_and_labels(sectors: Dictionary, font: Font, pulse: float) -> void:
+	var view_rect := Rect2(Vector2.ZERO, size).grow(64.0)
+	var hq_sid := WorldGrid.hq_sector_id()
+	for row: Dictionary in _ordered_sectors:
+		var sid := str(row.id)
+		var sec: Dictionary = sectors.get(sid, {})
+		var explored := bool(sec.get("explored", false))
+		var center := sector_screen_pos(sid)
+		var tile_center := sector_tile_screen_pos(sid)
+		if not view_rect.has_point(center) and not view_rect.has_point(tile_center):
+			continue
 
-	# 顶部状态胶囊
-	if bb.size.x >= 120.0:
-		var ai_lbl := str(sec.get("ai_behavior_label", ""))
-		if not liberated and not ai_lbl.is_empty():
-			var is_t := str(sec.get("ai_behavior", "")) == "massing"
-			var aw := font.get_string_size(ai_lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 14.0
-			var ap := Rect2(pts[0] + Vector2(-aw * 0.5, -12.0), Vector2(aw, 18.0))
-			draw_rect(ap, Color(0.32, 0.05, 0.07, 0.94) if is_t else Color(0.04, 0.10, 0.18, 0.90))
-			draw_rect(ap, Color("#f87171") if is_t else Color("#38bdf8"), false, 1.1)
-			draw_string(font, ap.position + Vector2(7.0, 13.0), ai_lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fecaca") if is_t else Color("#cbd5e1"))
-		elif hot_sector_ids.has(sid):
-			var htxt := "🔥 热驻留 · 零重载"
-			var hw := font.get_string_size(htxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 14.0
-			var hp := Rect2(pts[0] + Vector2(-hw * 0.5, -12.0), Vector2(hw, 18.0))
-			draw_rect(hp, Color(0.04, 0.18, 0.12, 0.94))
-			draw_rect(hp, Color("#4ade80"), false, 1.2)
-			draw_string(font, hp.position + Vector2(7.0, 13.0), htxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#86efac"))
+		if not explored:
+			var is_hq := sid == hq_sid
+			var adj_exp := false
+			for nb: String in WorldGrid.neighbors(sid):
+				if bool(sectors.get(nb, {}).get("explored", false)):
+					adj_exp = true
+					break
+			if is_hq:
+				var hqt := "★ 铁幕总司令部"
+				var hw := font.get_string_size(hqt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 12.0
+				var hbox := Rect2(tile_center + Vector2(-hw * 0.5, 10.0), Vector2(hw, 17.0))
+				draw_rect(hbox, Color(0.28, 0.05, 0.08, 0.92))
+				draw_rect(hbox, Color("#f87171"), false, 1.2)
+				draw_string(font, hbox.position + Vector2(6.0, 12.5), hqt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fecaca"))
+			elif adj_exp and cam_zoom >= 0.36:
+				var is_hov := sid == hovered_sector_id
+				var mc_unexp := WorldState.map_card_at(state, sid)
+				var unk := "📡 扫图(%d⚡)" % WorldState.SCOUT_ENERGY_COST if scout_mode else "??? 未探索"
+				if not scout_mode and not mc_unexp.is_empty():
+					var mk := str(mc_unexp.get("kind", ""))
+					unk = "⭐ 英雄信号" if mk == "hero_recruit" else ("✨ Buff牌" if mk == "buff_card" else "🃏 地图事件")
+				var uw := font.get_string_size(unk, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 10.0
+				var ubox := Rect2(tile_center + Vector2(-uw * 0.5, 8.0), Vector2(uw, 16.0))
+				var ucol := Color("#fde047") if (scout_mode or str(mc_unexp.get("kind", "")) == "hero_recruit") else (Color("#c084fc") if str(mc_unexp.get("kind", "")) == "buff_card" else (Color("#38bdf8") if str(mc_unexp.get("kind", "")) == "event_card" else Color("#94a3b8")))
+				draw_rect(ubox, Color(0.05, 0.09, 0.15, 0.90))
+				draw_rect(ubox, ucol if (not mc_unexp.is_empty() or scout_mode or is_hov) else Color(0.24, 0.42, 0.60, 0.60), false, 1.3 if (not mc_unexp.is_empty() or (scout_mode and is_hov)) else 1.0)
+				draw_string(font, ubox.position + Vector2(5.0, 12.0), unk, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, ucol)
+			continue
+
+		var liberated := bool(sec.get("liberated", false))
+		var owner := str(sec.get("owner", "enemy"))
+		var is_sel := sid == selected_sector_id
+		var is_hov := sid == hovered_sector_id
+		var is_ally := liberated and owner == "ally"
+		var is_cont := owner == "contested"
+		var ncol := Color("#4ade80") if is_ally else (Color("#fbbf24") if is_cont else Color("#ef4444"))
+		var sq_pts := _sector_square_pts(sid, 0.0)
+
+		# 1) 紧贴独立 3D 方形地图预览块外缘的生产覆盖圈淡青微光框 & 悬停/选中精密四角取景标（100% 露出中央原版方形地图预览！）
+		if covered_sector_ids.has(sid):
+			var cpts := _sector_square_pts(sid, 0.34)
+			if cpts.size() == 4:
+				var cclosed := PackedVector2Array([cpts[0], cpts[1], cpts[2], cpts[3], cpts[0]])
+				draw_polyline(cclosed, Color(0.22, 0.85, 0.98, 0.46 + 0.18 * pulse), 1.5, true)
+		if is_sel or is_hov:
+			var bpts := _sector_square_pts(sid, 0.36 if is_sel else 0.24)
+			var bcol := Color("#fde047") if is_sel else Color(ncol.r, ncol.g, ncol.b, 0.88)
+			_draw_square_corner_brackets(bpts, bcol, 0.22, 2.2 if is_sel else 1.5, 5.2 if is_sel else 0.0)
+
+		# 1.5) 独立方形小地图格子内嵌己方核心资产标牌（MCV / 建造厂 / 兵营 / 战车厂 / 矿场 / 采矿车，远景退化为彩色微点！）
+		_draw_sector_asset_badges(sid, sq_pts, font, pulse)
+
+		if cam_zoom < 0.34 and not is_sel:
+			continue
+
+		# 2) 独立方形块底边外侧精炼单行铭牌（紧挂在独立方形预览块下方，绝不压盖地图预览！）
+		var bot_mid := (sq_pts[2] + sq_pts[3]) * 0.5 if sq_pts.size() == 4 else (center + Vector2(0.0, 26.0))
+		var top_mid := (sq_pts[0] + sq_pts[1]) * 0.5 if sq_pts.size() == 4 else (center + Vector2(0.0, -26.0))
+		var tag := ""
+		if is_ally:
+			var syn := WorldState.sector_synergy_links(state, sid)
+			tag = " 链+%d%%" % (syn * 10) if syn > 0 else (" 基地" if hot_sector_ids.has(sid) else " 通")
+		elif is_cont:
+			tag = " 激战"
+		else:
+			tag = " 敌军营" if str(row.mode) == "1v1" else " %s" % WorldGrid.mode_badge(str(row.mode))
+		var nm := str(row.name) + tag
+		var nw := font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 12.0
+		var nrect := Rect2(Vector2(bot_mid.x - nw * 0.5, bot_mid.y + 5.0), Vector2(nw, 18.0))
+		draw_rect(nrect, Color(0.04, 0.08, 0.14, 0.92))
+		draw_rect(nrect, Color("#fde047") if is_sel else Color(ncol.r, ncol.g, ncol.b, 0.85), false, 1.4 if is_sel else 1.0)
+		draw_string(font, nrect.position + Vector2(6.0, 13.0), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#f8fafc") if is_ally or is_sel else Color("#fecaca"))
+
+		# 2.5) 战区未领取地图卡牌角标（⭐英雄招募 / ✨战术Buff牌 / 🃏地图事件牌，挂底铭牌下方防遮挡地图预览！）
+		var mc := WorldState.map_card_at(state, sid)
+		if not mc.is_empty():
+			var mk := str(mc.get("kind", ""))
+			var mtxt := str(mc.get("title", "🃏 事件"))
+			var mcol := Color("#fde047") if mk == "hero_recruit" else (Color("#c084fc") if mk == "buff_card" else Color("#38bdf8"))
+			var mw := font.get_string_size(mtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 12.0
+			var mbox := Rect2(Vector2(bot_mid.x - mw * 0.5, nrect.end.y + 3.0), Vector2(mw, 16.0))
+			draw_rect(mbox.grow(1.5), Color(mcol.r, mcol.g, mcol.b, 0.18 + 0.16 * pulse))
+			draw_rect(mbox, Color(0.06, 0.05, 0.14, 0.95) if mk != "hero_recruit" else Color(0.20, 0.14, 0.02, 0.96))
+			draw_rect(mbox, mcol, false, 1.3)
+			draw_string(font, mbox.position + Vector2(6.0, 12.0), mtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, mcol)
+
+		# 3) 敌占区紧凑赤红兵牌（置放于独立方形块顶边外侧；同格有我军编队时自动右移错开，绝不遮挡地图预览与我方兵牌！）
+		if not liberated:
+			var ep := maxi(1, int(sec.get("enemy_power_est", 10)))
+			var is_mass := str(sec.get("ai_behavior", "")) == "massing"
+			var etxt := ("🚨 敌×%d 集结" if is_mass else "敌×%d") % ep
+			var ew := font.get_string_size(etxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 12.0
+			var has_ally_here := not WorldState.armies_in_sector(state, sid).is_empty()
+			var e_x := (top_mid.x + 22.0) if has_ally_here else (top_mid.x - ew * 0.5)
+			var e_y := top_mid.y - 22.0
+			var er := Rect2(Vector2(e_x, e_y), Vector2(ew, 17.0))
+			draw_rect(er, Color(0.42, 0.06, 0.08, 0.94))
+			draw_rect(er, Color("#fca5a5") if is_mass else Color("#ef4444"), false, 1.5 if is_mass else 1.1)
+			draw_string(font, er.position + Vector2(6.0, 12.5), etxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fff1f2"))
 		elif int(sec.get("pending_airdrop_mcvs", 0)) > 0:
-			var mtxt := "✈ 空降MCV×%d" % int(sec.get("pending_airdrop_mcvs", 0))
-			var mw := font.get_string_size(mtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 14.0
-			var mp := Rect2(pts[0] + Vector2(-mw * 0.5, -12.0), Vector2(mw, 18.0))
-			draw_rect(mp, Color(0.28, 0.18, 0.02, 0.94))
-			draw_rect(mp, Color("#fde047"), false, 1.2)
-			draw_string(font, mp.position + Vector2(7.0, 13.0), mtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fef08a"))
-
-	# 底部精炼铭牌
-	if bb.size.x >= 100.0:
-		var mode_suf := "" if str(row.mode) == "1v1" else " · " + WorldGrid.mode_badge(str(row.mode))
-		var nm := str(row.name) + mode_suf
-		var nw := font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 16.0
-		var nrect := Rect2(pts[2] + Vector2(-nw * 0.5, -20.0), Vector2(nw, 19.0))
-		draw_rect(nrect, Color(0.03, 0.07, 0.13, 0.90))
-		draw_rect(nrect, border_col, false, 1.1)
-		draw_string(font, nrect.position + Vector2(8.0, 13.5), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#f8fafc"))
+			var mtxt := "✈ MCV×%d" % int(sec.get("pending_airdrop_mcvs", 0))
+			var mw := font.get_string_size(mtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 10.0
+			var mr := Rect2(Vector2(top_mid.x - mw * 0.5, top_mid.y - 22.0), Vector2(mw, 16.0))
+			draw_rect(mr, Color(0.28, 0.18, 0.02, 0.94))
+			draw_rect(mr, Color("#fde047"), false, 1.2)
+			draw_string(font, mr.position + Vector2(5.0, 12.0), mtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fef08a"))
 
 func _draw_iso_4x3_icons(c: int, r: int, lift: float, sec: Dictionary, font: Font, pulse: float) -> void:
 	var span := 1.0 - 2.0 * TILE_PAD
@@ -890,6 +1356,7 @@ func _icon_cameo_id(kind: String, is_ally: bool, player_is_sov: bool) -> String:
 	var sov := player_is_sov if is_ally else (not player_is_sov)
 	match kind:
 		"base": return "NACNST" if sov else "GACNST"
+		"barracks": return "NAHAND" if sov else "GAPILE"
 		"refinery": return "NAREFN" if sov else "GAREFN"
 		"harvester": return "HARV" if sov else "CMIN"
 		"defense": return "TESLA" if sov else "ATESLA"
@@ -897,6 +1364,165 @@ func _icon_cameo_id(kind: String, is_ally: bool, player_is_sov: bool) -> String:
 		"mcv": return "SMCV" if sov else "AMCV"
 		"infantry": return "E2" if sov else "E1"
 	return "HTNK" if sov else "MTNK"
+
+## 在每个已探索独立方形小地图格子底缘内侧绘制己方资产微缩 Cameo 标牌（MCV / 建造 / 兵营 / 车厂 / 矿场 / 矿车）
+func _draw_sector_asset_badges(sid: String, sq_pts: PackedVector2Array, font: Font, pulse: float) -> void:
+	if sq_pts.size() != 4:
+		return
+	var assets := WorldState.sector_ally_assets(state, sid)
+	if not bool(assets.get("has_any", false)):
+		return
+
+	var entries: Array[Dictionary] = []
+	if int(assets.mcvs) > 0:
+		entries.append({"kind": "mcv", "count": int(assets.mcvs), "tag": "MCV", "col": Color("#fde047")})
+	if int(assets.const_yards) > 0:
+		entries.append({"kind": "base", "count": int(assets.const_yards), "tag": "基", "col": Color("#fbbf24")})
+	if int(assets.barracks) > 0:
+		entries.append({"kind": "barracks", "count": int(assets.barracks), "tag": "兵", "col": Color("#38bdf8")})
+	if int(assets.war_factories) > 0:
+		entries.append({"kind": "factory", "count": int(assets.war_factories), "tag": "厂", "col": Color("#60a5fa")})
+	if int(assets.refineries) > 0:
+		entries.append({"kind": "refinery", "count": int(assets.refineries), "tag": "矿", "col": Color("#a3e635")})
+	if int(assets.harvesters) > 0:
+		entries.append({"kind": "harvester", "count": int(assets.harvesters), "tag": "车", "col": Color("#4ade80")})
+	if entries.is_empty():
+		return
+
+	var bot_mid := (sq_pts[2] + sq_pts[3]) * 0.5
+	var bot_edge_w := sq_pts[3].distance_to(sq_pts[2])
+	var is_sov := str(state.get("country", "")) == WorldGrid.FACTION_SOVIET
+	var marker_records: Array = []
+
+	if bot_edge_w < 46.0:
+		# 远景全景缩放：以紧凑高对比色块点亮格内资产（金=MCV / 琥珀=建造 / 青蓝=兵营车厂 / 翠绿=矿场矿车）
+		var dot_sz := clampf(bot_edge_w * 0.14, 4.5, 6.5)
+		var gap_d := 2.0
+		var tot_w := float(entries.size()) * dot_sz + float(entries.size() - 1) * gap_d
+		var dx0 := bot_mid.x - tot_w * 0.5
+		var dy0 := bot_mid.y - dot_sz - 2.5
+		for i in entries.size():
+			var e: Dictionary = entries[i]
+			var drect := Rect2(Vector2(dx0 + float(i) * (dot_sz + gap_d), dy0), Vector2(dot_sz, dot_sz))
+			draw_rect(drect.grow(1.0), Color(0.02, 0.05, 0.10, 0.90))
+			draw_rect(drect, e.col)
+			marker_records.append({"kind": str(e.kind), "count": int(e.count), "tag": str(e.tag), "rect": drect})
+		_sector_asset_markers[sid] = marker_records
+		return
+
+	var n := entries.size()
+	var gap := 2.5
+	var max_tray_w := maxf(40.0, bot_edge_w - 6.0)
+	var icon_w := clampf((max_tray_w - gap * float(n - 1)) / float(n), 16.0, 26.0)
+	var icon_h := clampf(icon_w * 0.80, 13.0, 21.0)
+	var total_w := float(n) * icon_w + float(n - 1) * gap
+	var x0 := bot_mid.x - total_w * 0.5
+	var y0 := bot_mid.y - icon_h - 3.5
+
+	var tray := Rect2(Vector2(x0 - 3.0, y0 - 2.5), Vector2(total_w + 6.0, icon_h + 5.0))
+	draw_rect(tray, Color(0.02, 0.06, 0.12, 0.84))
+	draw_rect(tray, Color(0.22, 0.74, 0.98, 0.42), false, 1.0)
+
+	var label_fs := 8 if icon_w < 21.0 else 9
+	for i in n:
+		var e: Dictionary = entries[i]
+		var kind := str(e.kind)
+		var cnt := int(e.count)
+		var tag := str(e.tag)
+		var col: Color = e.col
+		var irect := Rect2(Vector2(x0 + float(i) * (icon_w + gap), y0), Vector2(icon_w, icon_h))
+		var cid := _icon_cameo_id(kind, true, is_sov)
+		var tex := cameo_for(cid)
+
+		if kind == "mcv":
+			draw_rect(irect.grow(1.6), Color(col.r, col.g, col.b, 0.25 + 0.25 * pulse))
+		if tex != null:
+			draw_texture_rect(tex, irect, false)
+		else:
+			draw_rect(irect, Color(0.06, 0.14, 0.24, 0.96))
+		draw_rect(irect, col, false, 1.6 if kind == "mcv" else 1.2)
+
+		var badge_txt := tag
+		if kind == "mcv":
+			badge_txt = "MCV" if cnt == 1 else "M%d" % mini(9, cnt)
+		elif cnt > 1 or kind in ["refinery", "harvester"]:
+			badge_txt = "%s%d" % [tag, mini(99, cnt)]
+		var bw := font.get_string_size(badge_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, label_fs).x
+		var strip_h := float(label_fs) + 2.5
+		var strip := Rect2(Vector2(irect.position.x, irect.end.y - strip_h), Vector2(irect.size.x, strip_h))
+		draw_rect(strip, Color(0.02, 0.05, 0.10, 0.88))
+		var tx := strip.position.x + maxf(1.0, (strip.size.x - bw) * 0.5)
+		draw_string(font, Vector2(tx, strip.end.y - 1.5), badge_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, label_fs, col)
+		marker_records.append({"kind": kind, "count": cnt, "tag": badge_txt, "rect": irect})
+
+	_sector_asset_markers[sid] = marker_records
+
+## 点击「基地/兵营/车厂覆盖范围」按钮后，在大地图上用清晰高亮白框标出全部覆盖战区、传导连线与跳数
+func _draw_coverage_range_overlay(_sectors: Dictionary, font: Font, pulse: float) -> void:
+	var ov_secs: Dictionary = coverage_overlay.get("sectors", {})
+	if ov_secs.is_empty():
+		return
+	var view_rect := Rect2(Vector2.ZERO, size).grow(80.0)
+	var max_hops := int(coverage_overlay.get("max_hops", 1))
+	var label := str(coverage_overlay.get("label", "生产设施"))
+
+	# 1) 覆盖范围内连通公路的淡白导引光带
+	var drawn_edges: Dictionary = {}
+	for sid_k in ov_secs.keys():
+		var sid := str(sid_k)
+		var d_a := int(ov_secs[sid])
+		for nb: String in WorldGrid.neighbors(sid):
+			if not ov_secs.has(nb):
+				continue
+			var d_b := int(ov_secs[nb])
+			if absi(d_a - d_b) > 1:
+				continue
+			var ek := WorldGrid.road_key(sid, nb)
+			if drawn_edges.has(ek):
+				continue
+			drawn_edges[ek] = true
+			var pair := _road_edge_screen_pair(sid, nb, true, true)
+			draw_line(pair[0], pair[1], Color(1.0, 1.0, 1.0, 0.22 + 0.10 * pulse), 7.0, true)
+			draw_line(pair[0], pair[1], Color(1.0, 1.0, 1.0, 0.85), 2.2, true)
+
+	# 2) 每个覆盖战区独立方形预览块外缘绘制清晰高亮白框 + 源/距N格徽标
+	for sid_k in ov_secs.keys():
+		var sid := str(sid_k)
+		var hops := int(ov_secs[sid])
+		var is_src := hops == 0
+		var center := sector_tile_screen_pos(sid)
+		if not view_rect.has_point(center):
+			continue
+		var wpts := _sector_square_pts(sid, 0.44 if is_src else 0.36)
+		if wpts.size() != 4:
+			continue
+		var closed := PackedVector2Array([wpts[0], wpts[1], wpts[2], wpts[3], wpts[0]])
+		# 半透明柔白内晕 + 外层发光白框 + 锐利纯白实线框
+		draw_colored_polygon(wpts, Color(1.0, 1.0, 1.0, (0.14 if is_src else 0.08) + 0.04 * pulse))
+		draw_polyline(closed, Color(1.0, 1.0, 1.0, 0.30 + 0.16 * pulse), 7.0 if is_src else 5.5, true)
+		draw_polyline(closed, Color(1.0, 1.0, 1.0, 0.98 if is_src else 0.92), 2.6 if is_src else 2.1, true)
+		if is_src:
+			var inner_pts := _sector_square_pts(sid, 0.12)
+			if inner_pts.size() == 4:
+				_draw_square_corner_brackets(inner_pts, Color(1.0, 1.0, 1.0, 0.98), 0.24, 2.2, 4.5)
+
+		if cam_zoom >= 0.38:
+			var tag := "⬜ 源 · 覆%d格" % max_hops if is_src else "⬜ 距%d格" % hops
+			var tw := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 10.0
+			var tl := wpts[0]
+			var box := Rect2(tl + Vector2(2.0, 2.0), Vector2(tw, 16.0))
+			draw_rect(box, Color(0.04, 0.08, 0.14, 0.92))
+			draw_rect(box, Color(1.0, 1.0, 1.0, 0.96), false, 1.4)
+			draw_string(font, box.position + Vector2(5.0, 12.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffffff"))
+
+	# 3) 顶中轻量白框状态提示条
+	var banner := "⬜ 正在显示「%s」覆盖范围（上限 %d 格 · 当前覆盖 %d 块已探战区 · 再点按钮或按 Esc 关闭）" % [label, max_hops, ov_secs.size()]
+	var bw := font.get_string_size(banner, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 20.0
+	var brect := Rect2(Vector2((size.x - bw) * 0.5, 58.0), Vector2(bw, 22.0))
+	draw_rect(brect.grow(2.0), Color(1.0, 1.0, 1.0, 0.18 + 0.08 * pulse))
+	draw_rect(brect, Color(0.03, 0.08, 0.15, 0.94))
+	draw_rect(brect, Color(1.0, 1.0, 1.0, 0.96), false, 1.6)
+	draw_string(font, brect.position + Vector2(10.0, 15.0), banner, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#ffffff"))
 
 ## 方案 A 四角精密光学取景框（贴合斜菱形四顶角，呈现纯粹科技指挥台气质！）
 func _draw_selected_optical_brackets(sectors: Dictionary, pulse: float) -> void:
@@ -908,8 +1534,7 @@ func _draw_selected_optical_brackets(sectors: Dictionary, pulse: float) -> void:
 	var sdef := WorldGrid.sector(selected_sector_id)
 	if sdef.is_empty():
 		return
-	var lift := -8.0 * cam_zoom
-	var pts := _sector_diamond_pts(int(sdef.col), int(sdef.row), TILE_PAD * 0.40, lift)
+	var pts := _sector_diamond_pts(int(sdef.col), int(sdef.row), TILE_PAD * 0.40, 0.0)
 	var bcol := Color("#4ade80").lerp(Color("#38bdf8"), 0.35 + 0.25 * pulse)
 	var arm := 0.22
 	for i in 4:
@@ -921,48 +1546,58 @@ func _draw_selected_optical_brackets(sectors: Dictionary, pulse: float) -> void:
 		draw_polyline(PackedVector2Array([a, cur_p, b]), Color(bcol.r, bcol.g, bcol.b, 0.35), 6.0, true)
 		draw_polyline(PackedVector2Array([a, cur_p, b]), bcol, 2.4, true)
 
-## 回归最初带科技感的「多格走格子」高亮：全部可达格发光科技轮廓 + 半透光膜 + 步数标牌！
-func _draw_reachable_sector_glow(sectors: Dictionary, reachable: Dictionary, font: Font, pulse: float) -> void:
+## 复刻原版接斜地图的可达公路与呼吸靶环（彻底取消粗大橙/蓝菱形大框！清晰高亮公路 + 公路中点「跨N格行军 / 可进攻」小标牌！）
+func _draw_reachable_sector_glow(_sectors: Dictionary, reachable: Dictionary, font: Font, pulse: float) -> void:
 	if reachable.is_empty():
 		return
+	var view_rect := Rect2(Vector2.ZERO, size).grow(64.0)
 	for sid in reachable.keys():
 		var info: Dictionary = reachable[sid]
-		var nrow := WorldGrid.sector(str(sid))
-		if nrow.is_empty():
-			continue
 		var steps := int(info.get("steps", 1))
 		var is_atk := bool(info.get("attack", false))
 		var is_unexp := bool(info.get("unexplored", false))
 		var is_hov := str(sid) == hovered_sector_id
-		var gcol := Color("#fde047") if split_target_mode else (Color("#38bdf8") if is_unexp else (Color("#f97316") if is_atk else Color("#4ade80")))
-		var dpts := _sector_diamond_pts(int(nrow.col), int(nrow.row), TILE_PAD * 0.72)
-		var bb := Rect2(dpts[0], Vector2.ZERO)
-		for p: Vector2 in dpts:
-			bb = bb.expand(p)
-		if not bb.grow(24.0).intersects(Rect2(Vector2.ZERO, size)):
+		var gcol := Color("#fde047") if split_target_mode else (Color("#38bdf8") if is_unexp else (Color("#f87171") if is_atk else Color("#4ade80")))
+		var p_dst := sector_screen_pos(str(sid))
+		if not view_rect.has_point(p_dst):
 			continue
-		var cl := PackedVector2Array([dpts[0], dpts[1], dpts[2], dpts[3], dpts[0]])
-		draw_colored_polygon(dpts, Color(gcol.r, gcol.g, gcol.b, 0.16 if is_hov else (0.07 + 0.04 * pulse)))
-		draw_polyline(cl, Color(gcol.r, gcol.g, gcol.b, 0.30 + 0.30 * pulse), 6.2 if is_hov else 4.8, true)
-		draw_polyline(cl, Color(gcol.r, gcol.g, gcol.b, 0.90), 2.2 if is_hov else 1.7, true)
-		# 四顶角科技小光点
-		for p: Vector2 in dpts:
-			draw_circle(p, 2.6 if is_hov else 2.0, Color("#e0f2fe") if is_hov else gcol)
-		# 步数/行动科技微胶囊
-		if bb.size.x >= 92.0:
-			var center := (dpts[0] + dpts[2]) * 0.5
-			var tag := ("⚔ %d格" if (is_atk and not is_unexp) else ("? 探%d格" if is_unexp else "⚡ %d格")) % steps
-			var tw := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 10.0
-			var pill := Rect2(center + Vector2(-tw * 0.5, -24.0), Vector2(tw, 16.0))
-			draw_rect(pill, Color(0.025, 0.075, 0.14, 0.90))
-			draw_rect(pill, gcol, false, 1.1)
-			draw_string(font, pill.position + Vector2(5.0, 12.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#f8fafc"))
 
-## 悬停或拖拽至可达格时：绘制早期科技感发光多格道路 + 沿路定向流动能量光粒 + 跳点菱环！
+		# 1) 独立方形预览块外缘精致四角 L 形科技发光角标（精准紧贴独立方形块，绝不铺满整格、绝不遮挡原版地图预览！）
+		var sq_pts := _sector_square_pts(str(sid), 0.50 if is_hov else 0.36)
+		if sq_pts.size() == 4:
+			var bcol := Color(gcol.r, gcol.g, gcol.b, 0.94 if is_hov else (0.62 + 0.28 * pulse))
+			_draw_square_corner_brackets(sq_pts, bcol, 0.26 if is_hov else 0.22, 2.3 if is_hov else 1.7, 5.4 if is_hov else 3.4)
+
+		# 2) 沿可达路径画边到边弯曲高亮公路与公路中点迷你标签（起止于独立方块/迷雾外缘，不划破地图预览！）
+		var path: Array = info.get("path", [])
+		if path.size() >= 2:
+			var prev_sid := str(path[-2])
+			var prev_exp := bool(_sectors.get(prev_sid, {}).get("explored", true))
+			var cpts := _road_curve_screen_pts(prev_sid, str(sid), prev_exp, not is_unexp, 0.0, 1.0, 8)
+			if cpts.size() >= 2:
+				draw_polyline(cpts, Color(gcol.r, gcol.g, gcol.b, 0.25 + 0.14 * pulse), 7.5, true)
+				draw_polyline(cpts, gcol, 2.5, true)
+				var mid := _road_point_screen(prev_sid, str(sid), prev_exp, not is_unexp, 0.54)
+				var mid_next := _road_point_screen(prev_sid, str(sid), prev_exp, not is_unexp, 0.64)
+				var dir := (mid_next - mid).normalized()
+				if dir.length_squared() < 0.01:
+					dir = (cpts[-1] - cpts[0]).normalized()
+				var perp := Vector2(-dir.y, dir.x)
+				var tip := mid + dir * 7.5
+				draw_colored_polygon(PackedVector2Array([tip, mid - dir * 3.5 + perp * 4.5, mid - dir * 3.5 - perp * 4.5]), gcol)
+				if cam_zoom >= 0.55 and (is_hov or steps == 1 or (steps == 2 and not is_unexp)):
+					var tag := "可进攻" if (is_atk and not is_unexp) else ("跨%d格探索" % steps if is_unexp else ("跨%d格行军" % steps if steps >= 2 else "可行军"))
+					var tw := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 10.0
+					var pill := Rect2(mid + Vector2(-tw * 0.5, -17.0), Vector2(tw, 15.0))
+					draw_rect(pill, Color(0.28, 0.06, 0.08, 0.90) if (is_atk and not is_unexp) else Color(0.03, 0.09, 0.16, 0.90))
+					draw_rect(pill, gcol, false, 1.0)
+					draw_string(font, pill.position + Vector2(5.0, 11.5), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fee2e2") if (is_atk and not is_unexp) else Color("#dcfce7"))
+
+## 悬停至可达格时：绘制科技感发光多格道路 + 沿路定向流动能量光粒 + 跳点菱环（拖拽拉线与分流态交由可伸缩拉线统一渲染）
 func _draw_tech_walk_path_preview(reachable: Dictionary, font: Font, pulse: float) -> void:
-	if reachable.is_empty():
+	if reachable.is_empty() or _drag_started or split_target_mode:
 		return
-	var target_sid := sector_at_screen(_drag_cur_pos) if (_drag_started or split_target_mode) else hovered_sector_id
+	var target_sid := hovered_sector_id
 	if target_sid.is_empty() or not reachable.has(target_sid):
 		return
 	var info: Dictionary = reachable[target_sid]
@@ -972,16 +1607,22 @@ func _draw_tech_walk_path_preview(reachable: Dictionary, font: Font, pulse: floa
 	var col := Color("#fde047") if split_target_mode else (Color("#f97316") if (bool(info.get("attack", false)) and not bool(info.get("unexplored", false))) else Color("#38bdf8"))
 	var flow_t := fmod(_time_sec * 1.35, 1.0)
 
+	var sectors: Dictionary = state.get("sectors", {})
 	for i in range(path.size() - 1):
-		var pa := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(str(path[i]))))
-		var pb := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(str(path[i + 1]))))
-		draw_line(pa, pb, Color(col.r, col.g, col.b, 0.28 + 0.12 * pulse), 14.0, true)
-		draw_line(pa, pb, Color(col.r, col.g, col.b, 0.92), 4.2, true)
-		draw_line(pa, pb, Color(1.0, 1.0, 1.0, 0.90), 1.6, true)
-		# 每段 2 颗沿路高速流动的科技发光能量光粒
+		var sa_id := str(path[i])
+		var sb_id := str(path[i + 1])
+		var ea := bool(sectors.get(sa_id, {}).get("explored", false))
+		var eb := bool(sectors.get(sb_id, {}).get("explored", false))
+		var cpts := _road_curve_screen_pts(sa_id, sb_id, ea, eb, 0.0, 1.0, 10)
+		var pa := sector_screen_pos(sa_id)
+		if cpts.size() >= 2:
+			draw_polyline(cpts, Color(col.r, col.g, col.b, 0.28 + 0.12 * pulse), 12.0, true)
+			draw_polyline(cpts, Color(col.r, col.g, col.b, 0.92), 4.0, true)
+			draw_polyline(cpts, Color(1.0, 1.0, 1.0, 0.90), 1.5, true)
+		# 每段 2 颗沿弯曲公路高速流动的科技发光能量光粒
 		for k in 2:
 			var t := fmod(flow_t + float(k) * 0.5, 1.0)
-			var gp := pa.lerp(pb, t)
+			var gp := _road_point_screen(sa_id, sb_id, ea, eb, t)
 			draw_circle(gp, 5.2, Color(col.r, col.g, col.b, 0.85))
 			draw_circle(gp, 2.5, Color.WHITE)
 		# 途经跳点科技菱环
@@ -991,7 +1632,7 @@ func _draw_tech_walk_path_preview(reachable: Dictionary, font: Font, pulse: floa
 			draw_polyline(rh, Color("#e0f2fe"), 2.0, true)
 
 	# 终点科技落点脉冲靶环与路径步数浮标（非拖拽态时也清晰展示右键直走提示！）
-	var p_end := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(target_sid)))
+	var p_end := sector_screen_pos(target_sid)
 	var rr2 := 20.0 + 6.0 * pulse
 	var ring := PackedVector2Array()
 	for i in 25:
@@ -1024,21 +1665,19 @@ func _draw_chrono_target_preview(sectors: Dictionary, font: Font, pulse: float) 
 		var sec: Dictionary = sectors.get(sid, {})
 		if not bool(sec.get("explored", false)):
 			continue
-		var dpts := _sector_diamond_pts(int(row.col), int(row.row), TILE_PAD * 0.65)
-		var bb := Rect2(dpts[0], Vector2.ZERO)
-		for p: Vector2 in dpts:
-			bb = bb.expand(p)
-		if not bb.grow(24.0).intersects(view_rect):
+		var p_node := sector_screen_pos(sid)
+		if not view_rect.has_point(p_node):
 			continue
 		var is_hov := sid == hovered_sector_id
-		var cl := PackedVector2Array([dpts[0], dpts[1], dpts[2], dpts[3], dpts[0]])
-		draw_colored_polygon(dpts, Color(0.13, 0.83, 0.93, 0.18 if is_hov else (0.05 + 0.04 * pulse)))
-		draw_polyline(cl, Color(0.13, 0.83, 0.93, 0.85 if is_hov else (0.35 + 0.25 * pulse)), 3.0 if is_hov else 1.6, true)
+		var csq := _sector_square_pts(sid, 0.52 if is_hov else 0.36)
+		if csq.size() == 4:
+			var col_c := Color(0.13, 0.83, 0.93, 0.95 if is_hov else (0.46 + 0.26 * pulse))
+			_draw_square_corner_brackets(csq, col_c, 0.26 if is_hov else 0.22, 2.4 if is_hov else 1.7, 5.6 if is_hov else 3.4)
 
 	if not hovered_sector_id.is_empty() and hovered_sector_id != from_sid:
 		var hsec: Dictionary = sectors.get(hovered_sector_id, {})
 		if bool(hsec.get("explored", false)):
-			var p_to := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(hovered_sector_id)))
+			var p_to := sector_screen_pos(hovered_sector_id)
 			var segs := 14
 			var dir := p_to - p_from
 			var perp := Vector2(-dir.y, dir.x).normalized() if dir.length() > 1.0 else Vector2.UP
@@ -1079,41 +1718,51 @@ func _draw_army_icon_badges(font: Font, pulse: float) -> void:
 		sec_slot[asid] = idx_in_sec + 1
 
 		var gpos := _army_visual_grid_pos(army)
-		var sp := world_to_screen(grid_to_world(gpos)) + Vector2(float(idx_in_sec) * 44.0 - (22.0 if idx_in_sec > 0 else 0.0), -18.0)
+		var sec_here: Dictionary = state.get("sectors", {}).get(asid, {})
+		var has_enemy_here := not bool(sec_here.get("liberated", true))
+		var base_shift_x := (-36.0 if (has_enemy_here and idx_in_sec == 0) else (float(idx_in_sec) * 82.0 - (41.0 if idx_in_sec > 0 else 0.0)))
+		var vt := clampf(float(army.get("visual_t", 1.0)), 0.0, 1.0)
+		var sp := world_to_screen(grid_to_world(gpos)) + Vector2(base_shift_x, -28.0)
+		if vt >= 0.999 and bool(sec_here.get("explored", false)):
+			var sq := _sector_square_pts(asid, 0.0)
+			if sq.size() == 4:
+				var top_mid := (sq[0] + sq[1]) * 0.5
+				sp = Vector2(top_mid.x + base_shift_x, top_mid.y - 14.0)
 		var is_sel := aid == selected_army_id
+		if is_sel and not scout_mode and not chrono_mode:
+			# 选中分队时改由正上方弹浮而起的「悬浮 Unit 图标 + 四方位闪烁拉线外框」接管主展示，避免重影
+			continue
 		var mv_left := int(army.get("moves_left", 0))
 		var mv_max := maxi(1, int(army.get("moves_max", 2)))
-		var rad := 23.0
 
-		var hit_rect := Rect2(sp - Vector2(rad + 4.0, rad + 4.0), Vector2((rad + 4.0) * 2.0, (rad + 8.0) * 2.0))
-		_army_hitboxes.append({"id": aid, "rect": hit_rect})
-
-		if is_sel:
-			draw_arc(sp, rad + 5.0 + 2.0 * pulse, 0.0, TAU, 28, Color(1.0, 0.88, 0.28, 0.88), 2.2, true)
-		draw_circle(sp, rad, Color(0.04, 0.12, 0.22, 0.96) if mv_left > 0 else Color(0.08, 0.10, 0.14, 0.92))
-
+		# 复刻原版精致青蓝/金边横向兵牌胶囊：[Cameo] 一装×10 ●●
 		var lead_uid := WorldState.army_lead_unit_id(army)
 		var ctex := cameo_for(lead_uid)
-		var irec := Rect2(sp - Vector2(16.0, 12.0), Vector2(32.0, 24.0))
+		var tag := "%s×%d" % [str(army.get("short", "主力")), units.size()]
+		var tw := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var dots_w := float(mv_max) * 8.0 + 6.0
+		var bw := 26.0 + tw + dots_w + 10.0
+		var bh := 22.0
+		var box := Rect2(sp - Vector2(bw * 0.5, bh * 0.5), Vector2(bw, bh))
+		_army_hitboxes.append({"id": aid, "rect": box.grow(4.0)})
+
+		if is_sel:
+			draw_rect(box.grow(2.5), Color(1.0, 0.88, 0.28, 0.35 + 0.22 * pulse))
+		draw_rect(box, Color(0.05, 0.22, 0.36, 0.95) if mv_left > 0 else Color(0.09, 0.13, 0.18, 0.92))
+		draw_rect(box, Color("#fde047") if is_sel else (ally_col if mv_left > 0 else Color("#64748b")), false, 2.0 if is_sel else 1.4)
+
+		var irec := Rect2(box.position + Vector2(3.0, 3.0), Vector2(20.0, 16.0))
 		if ctex != null:
-			draw_texture_rect(ctex, irec, false, Color.WHITE if mv_left > 0 else Color(0.55, 0.60, 0.68, 1.0))
+			draw_texture_rect(ctex, irec, false, Color.WHITE if mv_left > 0 else Color(0.60, 0.65, 0.72, 1.0))
 		else:
 			draw_rect(irec, Color("#0ea5e9") if mv_left > 0 else Color("#475569"))
-		draw_arc(sp, rad, 0.0, TAU, 28, Color("#fde047") if is_sel else (ally_col if mv_left > 0 else Color("#64748b")), 2.6 if is_sel else 2.0, true)
+		draw_string(font, box.position + Vector2(27.0, 15.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#ffffff") if mv_left > 0 else Color("#94a3b8"))
 
-		var ntxt := "×%d" % units.size()
-		var nw := maxf(24.0, font.get_string_size(ntxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 8.0)
-		var pill := Rect2(sp + Vector2(6.0, -rad - 4.0), Vector2(nw, 15.0))
-		draw_rect(pill, Color("#0284c7") if mv_left > 0 else Color("#334155"))
-		draw_rect(pill, Color("#e0f2fe") if is_sel else Color("#7dd3fc"), false, 1.2)
-		draw_string(font, pill.position + Vector2(4.0, 11.5), ntxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffffff"))
-
+		var dot_x0 := box.position.x + 27.0 + tw + 7.0
 		for k in mv_max:
-			var dx := (float(k) - float(mv_max - 1) * 0.5) * 10.0
-			var dot_p := sp + Vector2(dx, rad + 4.0)
+			var dot_p := Vector2(dot_x0 + float(k) * 8.0, box.position.y + bh * 0.5)
 			var lit := k < mv_left
-			draw_circle(dot_p, 3.6, Color("#4ade80") if lit else Color("#334155"))
-			draw_arc(dot_p, 3.6, 0.0, TAU, 12, Color("#06121f"), 1.0, true)
+			draw_circle(dot_p, 2.8, Color("#4ade80") if lit else Color("#334155"))
 
 ## 方案 A 科技多格抛物线流光移动轨迹（移动 & 分流瞬间爆发！）
 func _draw_move_trails(font: Font) -> void:
@@ -1127,14 +1776,14 @@ func _draw_move_trails(font: Font) -> void:
 
 		# 1) 沿真实走格路线的科技发光地面道床残影
 		for s_i in range(path.size() - 1):
-			var sa := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(str(path[s_i]))))
-			var sb := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(str(path[s_i + 1]))))
+			var sa := sector_screen_pos(str(path[s_i]))
+			var sb := sector_screen_pos(str(path[s_i + 1]))
 			draw_line(sa, sb, Color(col.r, col.g, col.b, fade * 0.30), 11.0 * fade + 2.0, true)
 			draw_line(sa, sb, Color(col.r, col.g, col.b, fade * 0.78), 3.4 * fade + 1.0, true)
 
 		# 2) 方案 A 三层抛物线立体流光弧 + 白色流星光头 + 落点双层扩散冲击环
-		var pa := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(str(path[0]))))
-		var pb := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(str(path[-1]))))
+		var pa := sector_screen_pos(str(path[0]))
+		var pb := sector_screen_pos(str(path[-1]))
 		var lift := clampf(pa.distance_to(pb) * 0.25, 36.0, 110.0)
 		var ctrl := (pa + pb) * 0.5 + Vector2(0.0, -lift)
 		var pts := PackedVector2Array()
@@ -1163,6 +1812,222 @@ func _draw_move_trails(font: Font) -> void:
 			draw_rect(lbox, Color(col.r, col.g, col.b, fade), false, 1.2)
 			draw_string(font, lbox.position + Vector2(8.0, 14.0), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 1.0, 1.0, fade))
 
+## 选中分队时弹性浮起的悬浮 Unit 图标卡片 + 外框四方位闪烁可拉线提示（北/南/西/东）
+func _draw_selected_army_floating_unit(sectors: Dictionary, _reachable: Dictionary, font: Font, pulse: float) -> void:
+	if selected_army_id.is_empty() or scout_mode or chrono_mode:
+		return
+	var army := WorldState.find_army(state, selected_army_id)
+	if army.is_empty():
+		return
+	var units: Array = army.get("units", [])
+	if units.is_empty():
+		return
+
+	var asid := str(army.get("sector_id", WorldGrid.home_sector_id()))
+	var sdef := WorldGrid.sector(asid)
+	var vt := clampf(float(army.get("visual_t", 1.0)), 0.0, 1.0)
+	var ground_pos := sector_screen_pos(asid) if (vt >= 0.999 and not sdef.is_empty()) else world_to_screen(grid_to_world(_army_visual_grid_pos(army)))
+	var mv_left := int(army.get("moves_left", 0))
+	var mv_max := maxi(1, int(army.get("moves_max", 2)))
+	var can_drag := mv_left > 0
+	var is_dragging := (_drag_started and _dragging_army_id == selected_army_id) or split_target_mode
+
+	# 1) 弹性上浮动画（切换选队时从地面弹浮升起 + 柔和悬停呼吸）
+	var t := clampf(_sel_float_t, 0.0, 1.0)
+	var c1 := 1.70158
+	var c3 := c1 + 1.0
+	var eased := 1.0 + c3 * pow(t - 1.0, 3.0) + c1 * pow(t - 1.0, 2.0)
+	var bob := sin(_time_sec * 3.4) * 3.2
+	var lift_px := lerpf(6.0, 44.0, eased) + bob
+	var scale_f := lerpf(0.76, 1.04 if is_dragging else 1.0, clampf(eased, 0.0, 1.12))
+
+	var lean := Vector2.ZERO
+	if is_dragging:
+		var dvec := _drag_cur_pos - (ground_pos - Vector2(0.0, lift_px))
+		if dvec.length() > 8.0:
+			lean = dvec.normalized() * minf(5.5, dvec.length() * 0.035)
+
+	var float_center := ground_pos + Vector2(0.0, -lift_px) + lean
+	var card_w := 70.0 * scale_f
+	var card_h := 56.0 * scale_f
+	var card_rect := Rect2(float_center - Vector2(card_w * 0.5, card_h * 0.5), Vector2(card_w, card_h))
+	_selected_unit_float_rect = card_rect
+	_army_hitboxes.append({"id": selected_army_id, "rect": card_rect.grow(5.0)})
+
+	var blink := 0.45 + 0.55 * (0.5 + 0.5 * sin(_time_sec * 6.8))
+	var theme_col := Color("#fde047") if split_target_mode else (Color("#38bdf8").lerp(Color("#fde047"), 0.45 * blink) if can_drag else Color("#64748b"))
+
+	# 2) 地面投影全息底座环 + 梯形垂直悬浮光柱（清晰表现“从战区浮上来”）
+	var base_r := 18.0 + 3.0 * pulse
+	var base_ring := PackedVector2Array()
+	for i in 25:
+		var ang := float(i) * (TAU / 24.0)
+		base_ring.append(ground_pos + Vector2(cos(ang) * base_r, sin(ang) * base_r * 0.46))
+	draw_colored_polygon(base_ring, Color(theme_col.r, theme_col.g, theme_col.b, 0.14 + 0.08 * pulse))
+	draw_polyline(base_ring, Color(theme_col.r, theme_col.g, theme_col.b, 0.70), 1.8, true)
+	var beam := PackedVector2Array([
+		Vector2(card_rect.position.x + 8.0, card_rect.end.y),
+		Vector2(card_rect.end.x - 8.0, card_rect.end.y),
+		ground_pos + Vector2(base_r * 0.55, 0.0),
+		ground_pos + Vector2(-base_r * 0.55, 0.0)
+	])
+	draw_colored_polygon(beam, Color(theme_col.r, theme_col.g, theme_col.b, 0.14 + 0.08 * blink))
+
+	# 3) 悬浮 Unit 卡片主体：深空投影背板 + 双层闪烁发光外框 + 四角光学取景角标
+	draw_rect(card_rect.grow(4.5), Color(theme_col.r, theme_col.g, theme_col.b, (0.20 + 0.22 * blink) if can_drag else 0.12))
+	draw_rect(card_rect, Color(0.032, 0.092, 0.172, 0.96))
+	draw_rect(card_rect, Color(theme_col.r, theme_col.g, theme_col.b, 0.85 + 0.15 * blink), false, 2.2)
+
+	var arm := 9.0 * scale_f
+	var ccol := Color("#fef08a") if (split_target_mode or can_drag) else Color("#94a3b8")
+	var p0 := card_rect.position
+	var p1 := card_rect.end
+	draw_polyline(PackedVector2Array([Vector2(p0.x, p0.y + arm), p0, Vector2(p0.x + arm, p0.y)]), ccol, 2.2, true)
+	draw_polyline(PackedVector2Array([Vector2(p1.x - arm, p0.y), Vector2(p1.x, p0.y), Vector2(p1.x, p0.y + arm)]), ccol, 2.2, true)
+	draw_polyline(PackedVector2Array([Vector2(p0.x, p1.y - arm), Vector2(p0.x, p1.y), Vector2(p0.x + arm, p1.y)]), ccol, 2.2, true)
+	draw_polyline(PackedVector2Array([Vector2(p1.x - arm, p1.y), p1, Vector2(p1.x, p1.y - arm)]), ccol, 2.2, true)
+
+	# 4) 正版红警主力 Unit Cameo 大图 + 右上角兵力数量标 + 底栏行动力光珠
+	var lead_uid := WorldState.army_lead_unit_id(army)
+	var ctex := cameo_for(lead_uid)
+	var icon_rect := Rect2(card_rect.position + Vector2(4.0, 4.0), Vector2(card_rect.size.x - 8.0, card_rect.size.y - 19.0))
+	if ctex != null:
+		draw_texture_rect(ctex, icon_rect, false, Color.WHITE if can_drag else Color(0.62, 0.68, 0.75, 1.0))
+	else:
+		draw_rect(icon_rect, Color("#0ea5e9") if can_drag else Color("#475569"))
+		draw_string(font, icon_rect.position + Vector2(8.0, icon_rect.size.y * 0.62), lead_uid, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
+	draw_rect(icon_rect, Color(0.22, 0.74, 0.98, 0.45), false, 1.0)
+
+	# 右上角兵力数量金标
+	var cnt_txt := "×%d" % units.size()
+	var cnt_w := font.get_string_size(cnt_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 8.0
+	var cnt_box := Rect2(Vector2(card_rect.end.x - cnt_w + 3.0, card_rect.position.y - 5.0), Vector2(cnt_w, 15.0))
+	draw_rect(cnt_box, Color(0.04, 0.10, 0.18, 0.96))
+	draw_rect(cnt_box, Color("#fde047") if can_drag else Color("#64748b"), false, 1.2)
+	draw_string(font, cnt_box.position + Vector2(4.0, 11.0), cnt_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fef08a") if can_drag else Color("#cbd5e1"))
+
+	# 底条：分队简称 + 行动力光珠
+	var short_nm := str(army.get("short", "主力"))
+	draw_string(font, Vector2(card_rect.position.x + 5.0, card_rect.end.y - 4.0), short_nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#e0f2fe") if can_drag else Color("#94a3b8"))
+	var dots_span := float(mv_max - 1) * 7.0
+	var dot_x0 := card_rect.end.x - 8.0 - dots_span
+	var dot_y := card_rect.end.y - 7.5
+	for k in mv_max:
+		var lit := k < mv_left
+		draw_circle(Vector2(dot_x0 + float(k) * 7.0, dot_y), 2.6, Color("#4ade80") if lit else Color("#334155"))
+
+	# 5) 外框四方位（北/南/西/东）闪烁箭头与拉线手柄：直观提示“按住往四个方位拉线！”
+	var c_col := int(sdef.get("col", -1))
+	var c_row := int(sdef.get("row", -1))
+	var drag_dir := (_drag_cur_pos - float_center).normalized() if (is_dragging and _drag_cur_pos.distance_to(float_center) > 6.0) else Vector2.ZERO
+	var dirs := [
+		{"dir": "N", "delta": Vector2i(0, -1), "vec": Vector2(0.0, -1.0)},
+		{"dir": "S", "delta": Vector2i(0, 1),  "vec": Vector2(0.0, 1.0)},
+		{"dir": "W", "delta": Vector2i(-1, 0), "vec": Vector2(-1.0, 0.0)},
+		{"dir": "E", "delta": Vector2i(1, 0),  "vec": Vector2(1.0, 0.0)}
+	]
+	var best_dir := ""
+	var best_dot := -2.0
+	if is_dragging and drag_dir.length_squared() > 0.1:
+		for d0: Dictionary in dirs:
+			var dv: Vector2 = d0.vec
+			var dp := drag_dir.dot(dv)
+			if dp > best_dot:
+				best_dot = dp
+				best_dir = str(d0.dir)
+
+	var push_anim := 5.0 + 4.5 * (0.5 + 0.5 * sin(_time_sec * 5.6))
+	for di in dirs.size():
+		var dinfo: Dictionary = dirs[di]
+		var dname := str(dinfo.dir)
+		var dgrid: Vector2i = dinfo.delta
+		var dvec: Vector2 = dinfo.vec
+		var perp := Vector2(-dvec.y, dvec.x)
+		var nb := WorldGrid.sector_at(c_col + dgrid.x, c_row + dgrid.y) if c_col >= 0 else {}
+		var nb_sid := str(nb.get("id", ""))
+		var has_nb := not nb_sid.is_empty()
+		var road_broken := has_nb and WorldGrid.is_road_broken(asid, nb_sid)
+		var enabled := can_drag and has_nb and (not road_broken)
+		var nb_sec: Dictionary = sectors.get(nb_sid, {}) if has_nb else {}
+		var nb_exp := bool(nb_sec.get("explored", false))
+		var nb_lib := bool(nb_sec.get("liberated", false))
+
+		var hcol := Color("#ef4444") if road_broken else Color("#475569")
+		if enabled:
+			if split_target_mode:
+				hcol = Color("#fde047")
+			elif not nb_exp:
+				hcol = Color("#38bdf8")
+			elif not nb_lib:
+				hcol = Color("#f87171")
+			else:
+				hcol = Color("#4ade80")
+
+		var is_primary_drag_dir := is_dragging and dname == best_dir
+		var dir_blink := 0.48 + 0.52 * (0.5 + 0.5 * sin(_time_sec * 6.8 + float(di) * 0.45))
+		var edge_mid := float_center + Vector2(dvec.x * (card_w * 0.5 + 2.0), dvec.y * (card_h * 0.5 + 2.0))
+		var out_shift := (push_anim + 3.5) if is_primary_drag_dir else (push_anim if enabled else 4.0)
+		var tip := edge_mid + dvec * (out_shift + (11.5 if is_primary_drag_dir else 9.0))
+		var base_c := edge_mid + dvec * out_shift
+		var wing := 8.5 if is_primary_drag_dir else 6.8
+
+		var alpha_m := 1.0 if is_primary_drag_dir else ((0.30 if is_dragging else (0.52 + 0.48 * dir_blink)) if enabled else (0.68 if road_broken else 0.24))
+		# 外框边中点闪烁拉线锚点槽
+		if enabled:
+			var slot_a := edge_mid - perp * 7.5
+			var slot_b := edge_mid + perp * 7.5
+			draw_line(slot_a, slot_b, Color(hcol.r, hcol.g, hcol.b, 0.38 * alpha_m), 5.0, true)
+			draw_line(slot_a, slot_b, Color(hcol.r, hcol.g, hcol.b, 0.92 * alpha_m), 2.0, true)
+
+		var h_center := edge_mid + dvec * (out_shift + 4.5)
+		if road_broken:
+			# 断路/断桥方向显示醒目灰红「✕」截断提示，绝不误导玩家往断路直拉！
+			draw_circle(h_center, 6.5, Color(0.16, 0.06, 0.07, 0.85))
+			draw_arc(h_center, 6.5, 0.0, TAU, 16, Color(0.94, 0.38, 0.32, 0.80), 1.3, true)
+			draw_line(h_center + Vector2(-3.2, -3.2), h_center + Vector2(3.2, 3.2), Color("#fca5a5"), 1.8, true)
+			draw_line(h_center + Vector2(-3.2, 3.2), h_center + Vector2(3.2, -3.2), Color("#fca5a5"), 1.8, true)
+		else:
+			# 方向拉线外扩闪烁三角箭头（外柔光 + 实心亮色 + 白芯）
+			var glow_tri := PackedVector2Array([
+				tip + dvec * 2.8,
+				base_c - dvec * 1.5 + perp * (wing + 2.8),
+				base_c - dvec * 1.5 - perp * (wing + 2.8)
+			])
+			var main_tri := PackedVector2Array([tip, base_c + perp * wing, base_c - perp * wing])
+			var core_tri := PackedVector2Array([
+				base_c.lerp(tip, 0.80),
+				base_c.lerp(tip, 0.18) + perp * (wing * 0.44),
+				base_c.lerp(tip, 0.18) - perp * (wing * 0.44)
+			])
+			if enabled:
+				draw_colored_polygon(glow_tri, Color(hcol.r, hcol.g, hcol.b, 0.34 * alpha_m))
+			draw_colored_polygon(main_tri, Color(hcol.r, hcol.g, hcol.b, 0.94 * alpha_m))
+			if enabled:
+				draw_colored_polygon(core_tri, Color(1.0, 1.0, 1.0, 0.85 * alpha_m))
+
+		var h_rect := Rect2(h_center - Vector2(13.0, 13.0), Vector2(26.0, 26.0))
+		_selected_dir_handles.append({
+			"dir": dname,
+			"neighbor_sid": nb_sid,
+			"broken": road_broken,
+			"enabled": enabled,
+			"rect": h_rect,
+			"tip": tip,
+			"color": hcol
+		})
+		if enabled:
+			_army_hitboxes.append({"id": selected_army_id, "rect": h_rect})
+
+	# 非拖拽态紧凑操作提示微标
+	if not is_dragging and cam_zoom >= 0.48:
+		var hint_t := "按住拖线 · %d格" % mv_left if can_drag else "本轮已行动完"
+		var hw := font.get_string_size(hint_t, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 10.0
+		var hbox := Rect2(Vector2(float_center.x - hw * 0.5, card_rect.position.y - 31.0), Vector2(hw, 15.0))
+		draw_rect(hbox, Color(0.03, 0.08, 0.15, 0.88))
+		draw_rect(hbox, Color(theme_col.r, theme_col.g, theme_col.b, 0.65 + 0.30 * blink), false, 1.0)
+		draw_string(font, hbox.position + Vector2(5.0, 11.0), hint_t, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#fef08a") if can_drag else Color("#94a3b8"))
+
+## 可自由拉长/拉短的实时战术拉线（逐格动态增减路径 + 连续伸缩测距光点 + 超距红橙虚线警示 + 缩回起点取消）
 func _draw_drag_flow_arc(reachable: Dictionary, font: Font, pulse: float) -> void:
 	var active_aid := _dragging_army_id if _drag_started else (selected_army_id if split_target_mode else "")
 	if active_aid.is_empty():
@@ -1170,42 +2035,152 @@ func _draw_drag_flow_arc(reachable: Dictionary, font: Font, pulse: float) -> voi
 	var army_d := WorldState.find_army(state, active_aid)
 	if army_d.is_empty():
 		return
-	var pa := world_to_screen(grid_to_world(_army_visual_grid_pos(army_d)))
-	var dst_sid := sector_at_screen(_drag_cur_pos)
-	var pb := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(dst_sid))) if not dst_sid.is_empty() else _drag_cur_pos
-	var col := Color("#fde047") if split_target_mode else Color("#38bdf8")
-	var lift := clampf(pa.distance_to(pb) * 0.24, 34.0, 96.0)
-	var ctrl := (pa + pb) * 0.5 + Vector2(0.0, -lift)
-	var pts := PackedVector2Array()
-	for i in 21:
-		pts.append(_quad_bezier(pa, ctrl, pb, float(i) / 20.0))
-	draw_polyline(pts, Color(col.r, col.g, col.b, 0.30), 10.0, true)
-	draw_polyline(pts, col, 3.8, true)
-	draw_polyline(pts, Color(1.0, 1.0, 1.0, 0.85), 1.6, true)
-	var head := _quad_bezier(pa, ctrl, pb, fmod(_pulse * 0.35, 1.0))
-	draw_circle(head, 6.0, Color.WHITE)
-	var rr := 20.0 + 6.0 * pulse
-	var ring := PackedVector2Array()
-	for i in 25:
-		var a := float(i) * (TAU / 24.0)
-		ring.append(pb + Vector2(cos(a) * rr, sin(a) * rr * 0.5))
-	draw_polyline(ring, col, 2.4, true)
-	var stxt := "✂ 点击目标战区射出分流流光（右键取消）" if split_target_mode else ""
-	if stxt.is_empty() and not dst_sid.is_empty() and reachable.has(dst_sid):
-		stxt = "⚡ 流光行军 · 消耗 %d 格" % int(reachable[dst_sid].get("steps", 1))
+	var start_sid := str(army_d.get("sector_id", ""))
+	if split_target_mode and _drag_cur_pos == Vector2.ZERO:
+		_drag_cur_pos = get_local_mouse_position()
+	if _drag_path.is_empty() or _drag_path[0] != start_sid:
+		_update_drag_path_to_pos(_drag_cur_pos, active_aid)
+
+	var mv_left := int(army_d.get("moves_left", 0))
+	var cur_p := _drag_cur_pos
+	var first_aim := sector_screen_pos(_drag_path[1]) if _drag_path.size() >= 2 else cur_p
+	var p_anchor := _float_edge_anchor(_selected_unit_float_rect, first_aim) if _selected_unit_float_rect.size.x > 1.0 else world_to_screen(grid_to_world(_army_visual_grid_pos(army_d)))
+
+	# 缩回悬浮 Unit 图标外框内：显示柔和“缩回取消”提示，线完全缩回
+	if _drag_path.size() <= 1 and not _drag_over_limit and _selected_unit_float_rect.size.x > 1.0 and _selected_unit_float_rect.grow(8.0).has_point(cur_p):
+		var ctxt := "↩ 缩回起点取消"
+		var cw := font.get_string_size(ctxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 14.0
+		var cbox := Rect2(cur_p + Vector2(-cw * 0.5, -30.0), Vector2(cw, 20.0))
+		draw_rect(cbox, Color(0.04, 0.09, 0.16, 0.94))
+		draw_rect(cbox, Color("#94a3b8"), false, 1.2)
+		draw_string(font, cbox.position + Vector2(7.0, 14.0), ctxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#e2e8f0"))
+		return
+
+	var target_sid := _drag_path[-1] if _drag_path.size() >= 2 else ""
+	var target_info: Dictionary = reachable.get(target_sid, {}) if not target_sid.is_empty() else {}
+	var is_atk := bool(target_info.get("attack", false)) and not bool(target_info.get("unexplored", false))
+	var col := Color("#fde047") if split_target_mode else (Color("#f97316") if is_atk else Color("#38bdf8"))
+	var flow_t := fmod(_time_sec * 1.65, 1.0)
+
+	# 起点外框发光发射端口
+	draw_circle(p_anchor, 6.5 + 1.5 * pulse, Color(col.r, col.g, col.b, 0.45))
+	draw_circle(p_anchor, 3.2, Color.WHITE)
+
+	# 1) 绘制已锁定的逐格走格能量导线（随拉长增加节点、随拉短回退缩短！）
+	var tail_anchor := p_anchor
+	for i in range(1, _drag_path.size()):
+		var seg_a := tail_anchor
+		var seg_b := sector_screen_pos(_drag_path[i])
+		var seg_dir := seg_b - seg_a
+		var seg_len := seg_dir.length()
+		var seg_lift := clampf(seg_len * 0.14, 10.0, 42.0)
+		var seg_ctrl := (seg_a + seg_b) * 0.5 + Vector2(0.0, -seg_lift)
+		var seg_pts := PackedVector2Array()
+		for k in 17:
+			seg_pts.append(_quad_bezier(seg_a, seg_ctrl, seg_b, float(k) / 16.0))
+		draw_polyline(seg_pts, Color(col.r, col.g, col.b, 0.30 + 0.10 * pulse), 11.5, true)
+		draw_polyline(seg_pts, Color(col.r, col.g, col.b, 0.94), 4.0, true)
+		draw_polyline(seg_pts, Color(1.0, 1.0, 1.0, 0.90), 1.6, true)
+
+		# 沿线高速流动光粒
+		for g_i in 2:
+			var gt := fmod(flow_t + float(g_i) * 0.5, 1.0)
+			var gp := _quad_bezier(seg_a, seg_ctrl, seg_b, gt)
+			draw_circle(gp, 5.0, Color(col.r, col.g, col.b, 0.88))
+			draw_circle(gp, 2.3, Color.WHITE)
+
+		# 途经/落点步数节点圆标（1 / 2 / 3...）
+		var is_last_node := (i == _drag_path.size() - 1)
+		var nr := 13.0 if is_last_node else 10.5
+		draw_circle(seg_b, nr + 3.0, Color(col.r, col.g, col.b, 0.28 + 0.14 * pulse))
+		draw_circle(seg_b, nr, Color(0.03, 0.09, 0.16, 0.95))
+		draw_arc(seg_b, nr, 0.0, TAU, 24, col, 2.2, true)
+		var snum := str(i)
+		var nw := font.get_string_size(snum, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		draw_string(font, seg_b + Vector2(-nw * 0.5, 4.0), snum, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
+		tail_anchor = seg_b
+
+	# 2) 从当前末端连续延伸至实时光标的「可自由拉长拉短橡皮筋光束」
+	var free_vec := cur_p - tail_anchor
+	var free_len := free_vec.length()
+	if free_len > 6.0:
+		var free_dir := free_vec / free_len
+		var free_perp := Vector2(-free_dir.y, free_dir.x)
+		if _drag_over_limit:
+			# 超出行动力上限：红橙闪烁警示虚线，提示往回拉短！
+			var warn_col := Color("#ef4444").lerp(Color("#fb923c"), pulse)
+			draw_dashed_line(tail_anchor, cur_p, Color(warn_col.r, warn_col.g, warn_col.b, 0.35), 9.0, 12.0)
+			draw_dashed_line(tail_anchor, cur_p, warn_col, 3.0, 12.0)
+			var rr_w := 14.0 + 4.0 * pulse
+			draw_arc(cur_p, rr_w, 0.0, TAU, 24, warn_col, 2.2, true)
+			draw_line(cur_p + Vector2(-5.5, -5.5), cur_p + Vector2(5.5, 5.5), warn_col, 2.2, true)
+			draw_line(cur_p + Vector2(-5.5, 5.5), cur_p + Vector2(5.5, -5.5), warn_col, 2.2, true)
+		else:
+			var free_col := col if _drag_path.size() >= 2 else Color("#7dd3fc")
+			var lift_f := clampf(free_len * 0.12, 4.0, 32.0)
+			var ctrl_f := (tail_anchor + cur_p) * 0.5 + Vector2(0.0, -lift_f)
+			var fpts := PackedVector2Array()
+			for k in 17:
+				fpts.append(_quad_bezier(tail_anchor, ctrl_f, cur_p, float(k) / 16.0))
+			draw_polyline(fpts, Color(free_col.r, free_col.g, free_col.b, 0.28 + 0.12 * pulse), 9.5, true)
+			draw_polyline(fpts, Color(free_col.r, free_col.g, free_col.b, 0.92), 3.4, true)
+			draw_polyline(fpts, Color(1.0, 1.0, 1.0, 0.86), 1.4, true)
+
+			# 动态测距刻度光点：随线条拉长自动增多、随拉短自动减少，直观强化可伸缩手感！
+			var tick_cnt := clampi(int(floor(free_len / 26.0)), 1, 14)
+			for tk in range(1, tick_cnt + 1):
+				var tf := float(tk) / float(tick_cnt + 1)
+				var tp := _quad_bezier(tail_anchor, ctrl_f, cur_p, tf)
+				draw_circle(tp, 3.0, Color(free_col.r, free_col.g, free_col.b, 0.90))
+				draw_circle(tp, 1.4, Color.WHITE)
+
+			# 末端锐利方向箭头 + 呼吸准星环
+			var end_tan := (cur_p - _quad_bezier(tail_anchor, ctrl_f, cur_p, 0.88)).normalized()
+			if end_tan.length_squared() < 0.01:
+				end_tan = free_dir
+			var end_perp := Vector2(-end_tan.y, end_tan.x)
+			var arr_tip := cur_p + end_tan * 4.0
+			draw_colored_polygon(PackedVector2Array([
+				arr_tip,
+				arr_tip - end_tan * 13.0 + end_perp * 6.5,
+				arr_tip - end_tan * 13.0 - end_perp * 6.5
+			]), free_col)
+			draw_arc(cur_p, 12.0 + 3.5 * pulse, 0.0, TAU, 24, Color(free_col.r, free_col.g, free_col.b, 0.85), 1.8, true)
+
+	# 3) 光标旁实时状态浮标（步数 / 目标地名 / 拉短超距提示 / 缩回取消提示）
+	var stxt := ""
+	var scol := col
+	if _drag_over_limit:
+		stxt = "⚠ %s" % _drag_blocked_reason if not _drag_blocked_reason.is_empty() else "⚠ 超出行动力（上限 %d 格）· 往回拉短" % mv_left
+		scol = Color("#f87171")
+	elif _drag_path.size() >= 2:
+		var steps := _drag_path.size() - 1
+		var tname := WorldGrid.sector_name(target_sid)
+		if split_target_mode:
+			stxt = "✂ 分流出击「%s」· %d格（点击发射/右键取消）" % [tname, steps]
+		elif is_atk:
+			stxt = "⚔ 进攻「%s」· 消耗 %d/%d 格（可拉长/拉短）" % [tname, steps, mv_left]
+		else:
+			stxt = "⚡ 行军「%s」· 消耗 %d/%d 格（可拉长/拉短）" % [tname, steps, mv_left]
+	else:
+		stxt = "✂ 拖动选择分流目标格（右键取消）" if split_target_mode else "↔ 向四方位拉长至目标格 · 缩回起点取消"
+		scol = Color("#fde047") if split_target_mode else Color("#7dd3fc")
+
 	if not stxt.is_empty():
 		var sw := font.get_string_size(stxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		var sb := Rect2(ctrl + Vector2(-sw * 0.5 - 8.0, -24.0), Vector2(sw + 16.0, 20.0))
-		draw_rect(sb, Color(0.025, 0.085, 0.15, 0.94))
-		draw_rect(sb, col, false, 1.3)
-		draw_string(font, sb.position + Vector2(8.0, 14.0), stxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#fef08a") if split_target_mode else Color("#e0f2fe"))
+		var sb := Rect2(cur_p + Vector2(-sw * 0.5 - 8.0, -36.0), Vector2(sw + 16.0, 20.0))
+		sb.position.x = clampf(sb.position.x, 8.0, maxf(8.0, size.x - sb.size.x - 8.0))
+		sb.position.y = clampf(sb.position.y, 52.0, maxf(52.0, size.y - sb.size.y - 8.0))
+		draw_rect(sb, Color(0.025, 0.085, 0.15, 0.95))
+		draw_rect(sb, scol, false, 1.4)
+		draw_string(font, sb.position + Vector2(8.0, 14.0), stxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#fecaca") if _drag_over_limit else (Color("#fef08a") if split_target_mode else Color("#e0f2fe")))
 
 func _draw_optical_zoom_indicator(font: Font, pulse: float) -> void:
 	var zoom_target := hovered_sector_id if _is_sector_enterable(hovered_sector_id) else selected_sector_id
 	if cam_zoom < PRELOAD_ZOOM or not _is_sector_enterable(zoom_target):
 		return
 	var frac := clampf((cam_zoom - PRELOAD_ZOOM) / maxf(0.05, ENTER_ZOOM - PRELOAD_ZOOM), 0.0, 1.0)
-	var zp := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(zoom_target)))
+	var zp := sector_screen_pos(zoom_target)
 	var rad := lerpf(58.0, 42.0, frac)
 	draw_arc(zp, rad, 0.0, TAU, 36, Color(0.22, 0.74, 0.98, 0.45), 3.0, true)
 	draw_arc(zp, rad, -PI * 0.5, -PI * 0.5 + TAU * frac, 36, Color("#38bdf8").lerp(Color("#4ade80"), frac), 4.8, true)
@@ -1217,14 +2192,14 @@ func _draw_optical_zoom_indicator(font: Font, pulse: float) -> void:
 	draw_rect(zpill, Color("#4ade80").lerp(Color("#fde047"), pulse * 0.3), false, 1.6)
 	draw_string(font, zpill.position + Vector2(12.0, 16.5), ztxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#dcfce7"))
 
-## 右上角 108 格全图战略雷达小地图（柔和渐隐融入全息沙盘 + 悬停丝滑渐显 + 一键跳镜！）
+## 右上角 108 格全图战略雷达小地图（柔和渐隐融入全息沙盘 + 悬停丝滑渐显 + 资产微标 + 悬停格详情 + 一键跳镜！）
 func _draw_world_radar_minimap(sectors: Dictionary, font: Font, pulse: float) -> void:
 	if size.x < 460.0 or size.y < 300.0:
 		_radar_rect = Rect2()
 		return
-	var rw := 216.0
-	var rh := 152.0
-	_radar_rect = Rect2(Vector2(size.x - rw - 14.0, 62.0), Vector2(rw, rh))
+	var rw := 224.0
+	var rh := 154.0
+	_radar_rect = Rect2(Vector2(size.x - rw - 12.0, 56.0), Vector2(rw, rh))
 	var a := clampf(_radar_alpha, 0.35, 1.0)
 
 	# 1) 多层边缘渐隐柔和外光晕（告别生硬贴块感！）
@@ -1257,11 +2232,23 @@ func _draw_world_radar_minimap(sectors: Dictionary, font: Font, pulse: float) ->
 	var title := "📡 108战区雷达 (%d/%d)" % [WorldState.explored_count(state), WorldGrid.TOTAL_SECTORS]
 	draw_string(font, _radar_rect.position + Vector2(9.0, 15.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.56, 0.85, 1.0, 0.92 * a))
 
-	var inner := Rect2(_radar_rect.position + Vector2(8.0, 22.0), _radar_rect.size - Vector2(16.0, 28.0))
+	var inner := _radar_inner_rect()
 	draw_rect(inner, Color(0.010, 0.026, 0.052, 0.56 * a))
 	var cw := inner.size.x / float(WorldGrid.COLS)
 	var ch := inner.size.y / float(WorldGrid.ROWS)
 	var hq_sid := WorldGrid.hq_sector_id()
+
+	# 雷达底层淡灰连接路网（仅绘完好通路，断路自然留空）
+	for road: Dictionary in WorldGrid.all_roads():
+		if bool(road.get("broken", false)):
+			continue
+		var ra_s := WorldGrid.sector(str(road.a))
+		var rb_s := WorldGrid.sector(str(road.b))
+		if ra_s.is_empty() or rb_s.is_empty():
+			continue
+		var pa_r := inner.position + Vector2((float(int(ra_s.col)) + 0.5) * cw, (float(int(ra_s.row)) + 0.5) * ch)
+		var pb_r := inner.position + Vector2((float(int(rb_s.col)) + 0.5) * cw, (float(int(rb_s.row)) + 0.5) * ch)
+		draw_line(pa_r, pb_r, Color(0.42, 0.50, 0.60, 0.30 * a), 1.0)
 
 	for row: Dictionary in WorldGrid.all_sectors():
 		var sid := str(row.id)
@@ -1277,31 +2264,114 @@ func _draw_world_radar_minimap(sectors: Dictionary, font: Font, pulse: float) ->
 			col = Color(0.96, 0.62, 0.05, 0.90 * a) if not lib else Color(0.29, 0.87, 0.50, 0.90 * a)
 		elif exp:
 			if lib and owner == "ally":
-				col = Color(0.10, 0.68, 0.96, 0.86 * a)
+				col = Color(0.10, 0.48, 0.72, 0.82 * a)
 			elif owner == "contested":
-				col = Color(0.98, 0.75, 0.14, 0.90 * a)
+				col = Color(0.98, 0.75, 0.14, 0.86 * a)
 			else:
 				col = Color(0.86, 0.18, 0.20, 0.82 * a)
 		draw_rect(cell, col)
+
+		# 格内己方资产定位微标（左上金菱=MCV · 右上琥珀/青块=建造/兵营/车厂 · 左下翠绿块=矿车/矿场）
+		if exp:
+			var assets := WorldState.sector_ally_assets(state, sid)
+			if bool(assets.get("has_any", false)):
+				var has_mcv := int(assets.mcvs) > 0
+				var has_cy := int(assets.const_yards) > 0
+				var has_build := has_cy or int(assets.barracks) > 0 or int(assets.war_factories) > 0
+				var has_mining := int(assets.harvesters) > 0 or int(assets.refineries) > 0
+				_radar_asset_cells[sid] = {
+					"has_mcv": has_mcv,
+					"has_build": has_build,
+					"has_mining": has_mining,
+					"assets": assets
+				}
+				if has_build:
+					var bcol := Color(0.98, 0.57, 0.24, 0.98 * a) if has_cy else Color(0.22, 0.74, 0.98, 0.98 * a)
+					var br := Rect2(Vector2(cell.end.x - 4.5, cell.position.y + 0.5), Vector2(4.0, 4.0))
+					draw_rect(br.grow(0.6), Color(0.02, 0.05, 0.10, 0.85 * a))
+					draw_rect(br, bcol)
+				if has_mining:
+					var mr := Rect2(Vector2(cell.position.x + 0.5, cell.end.y - 4.5), Vector2(4.0, 4.0))
+					draw_rect(mr.grow(0.6), Color(0.02, 0.05, 0.10, 0.85 * a))
+					draw_rect(mr, Color(0.29, 0.87, 0.50, 0.98 * a))
+				if has_mcv:
+					var mc := Vector2(cell.position.x + 3.2, cell.position.y + 3.2)
+					var rad := 2.7 + 0.6 * pulse
+					var dia := PackedVector2Array([
+						mc + Vector2(0.0, -rad), mc + Vector2(rad, 0.0),
+						mc + Vector2(0.0, rad), mc + Vector2(-rad, 0.0)
+					])
+					draw_colored_polygon(dia, Color(0.99, 0.88, 0.28, 0.98 * a))
+					draw_polyline(PackedVector2Array([dia[0], dia[1], dia[2], dia[3], dia[0]]), Color(0.05, 0.05, 0.08, 0.90 * a), 0.9, true)
+
 		if sid == selected_sector_id:
 			draw_rect(cell, Color(1.0, 0.94, 0.54, 0.95 * a), false, 1.4)
+		elif _radar_hovered and sid == _radar_hovered_sector_id:
+			draw_rect(cell, Color(0.92, 0.98, 1.0, 0.95 * a), false, 1.3)
+		var ov_secs: Dictionary = coverage_overlay.get("sectors", {})
+		if not ov_secs.is_empty() and ov_secs.has(sid):
+			var is_src := int(ov_secs[sid]) == 0
+			draw_rect(cell.grow(0.4), Color(1.0, 1.0, 1.0, (0.98 if is_src else 0.88) * a), false, 1.8 if is_src else 1.3)
 
-	# 我方编队脉冲绿点
+	# 我方编队脉冲白芯青点（偏右下/格心，避免遮挡左上 MCV / 右上建造 / 左下矿车微标）
 	for ar: Dictionary in state.get("armies", []):
 		if (ar.get("units", []) as Array).is_empty():
 			continue
 		var gp := _army_visual_grid_pos(ar)
 		var rp := inner.position + Vector2((gp.x / float(WorldGrid.COLS)) * inner.size.x, (gp.y / float(WorldGrid.ROWS)) * inner.size.y)
-		draw_circle(rp, 2.8 + 0.8 * pulse, Color(0.29, 0.87, 0.50, 0.95 * a))
+		draw_circle(rp, 2.5 + 0.6 * pulse, Color(0.38, 0.92, 1.0, 0.95 * a))
+		draw_circle(rp, 1.1, Color(1.0, 1.0, 1.0, 0.95 * a))
 
-	# 当前视角中心白青准星框
+	# 当前 3D 透视视角中心白青准星框
 	var cam_g := world_to_grid(cam_center)
 	var cp := inner.position + Vector2(clampf(cam_g.x / float(WorldGrid.COLS), 0.0, 1.0) * inner.size.x, clampf(cam_g.y / float(WorldGrid.ROWS), 0.0, 1.0) * inner.size.y)
-	var vw := clampf((size.x / maxf(0.2, cam_zoom) / (ISO_W * float(WorldGrid.COLS))) * inner.size.x * 1.4, 18.0, inner.size.x)
-	var vh := clampf((size.y / maxf(0.2, cam_zoom) / (ISO_H * float(WorldGrid.ROWS))) * inner.size.y * 1.4, 14.0, inner.size.y)
+	var dist_ratio: float = clampf((float(stage_3d.cam_dist) if is_instance_valid(stage_3d) else 44.0) / Stage3DScript.MAX_CAM_DIST, 0.14, 1.0)
+	var vw := clampf(inner.size.x * dist_ratio * 0.95, 20.0, inner.size.x)
+	var vh := clampf(inner.size.y * dist_ratio * 0.90, 14.0, inner.size.y)
 	var vrect := Rect2(cp - Vector2(vw * 0.5, vh * 0.5), Vector2(vw, vh)).intersection(inner)
 	if vrect.size.x > 4.0 and vrect.size.y > 4.0:
 		draw_rect(vrect, Color(0.90, 0.97, 1.0, 0.80 * a), false, 1.3)
+
+	# 雷达底栏图例：一眼看懂 MCV / 建造兵营 / 矿车矿场 / 编队
+	var ly := inner.end.y + 11.5
+	var lx := inner.position.x + 2.0
+	var mc_l := Vector2(lx + 3.0, ly - 3.0)
+	draw_colored_polygon(PackedVector2Array([mc_l + Vector2(0, -3.2), mc_l + Vector2(3.2, 0), mc_l + Vector2(0, 3.2), mc_l + Vector2(-3.2, 0)]), Color(0.99, 0.88, 0.28, 0.95 * a))
+	draw_string(font, Vector2(lx + 8.5, ly), "MCV", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.99, 0.94, 0.55, 0.92 * a))
+	lx += 38.0
+	draw_rect(Rect2(Vector2(lx, ly - 5.5), Vector2(5.0, 5.0)), Color(0.98, 0.57, 0.24, 0.95 * a))
+	draw_string(font, Vector2(lx + 7.5, ly), "基/兵", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.98, 0.82, 0.60, 0.92 * a))
+	lx += 42.0
+	draw_rect(Rect2(Vector2(lx, ly - 5.5), Vector2(5.0, 5.0)), Color(0.29, 0.87, 0.50, 0.95 * a))
+	draw_string(font, Vector2(lx + 7.5, ly), "矿/车", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.65, 0.96, 0.76, 0.92 * a))
+	lx += 42.0
+	draw_circle(Vector2(lx + 2.5, ly - 3.0), 2.5, Color(0.38, 0.92, 1.0, 0.95 * a))
+	draw_string(font, Vector2(lx + 7.5, ly), "编队", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.75, 0.93, 1.0, 0.92 * a))
+
+	# 悬停雷达某格时：在雷达下方浮出精确战区名与己方 MCV/建造/兵营/矿场/矿车 明细
+	if _radar_hovered and not _radar_hovered_sector_id.is_empty():
+		var hsec: Dictionary = sectors.get(_radar_hovered_sector_id, {})
+		var hexp := bool(hsec.get("explored", false))
+		var line1 := "未知黑幕战区"
+		var line2 := ""
+		if hexp:
+			var hlib := bool(hsec.get("liberated", false))
+			var hown := str(hsec.get("owner", "enemy"))
+			var hst := "★已解放" if (hlib and hown == "ally") else ("⚔激战" if hown == "contested" else "敌占")
+			line1 = "%s · %s" % [WorldGrid.sector_name(_radar_hovered_sector_id), hst]
+			var atxt := WorldState.sector_assets_compact_text(state, _radar_hovered_sector_id)
+			line2 = atxt if not atxt.is_empty() else "（暂无己方矿车/建筑/MCV）"
+		var tw1 := font.get_string_size(line1, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		var tw2 := font.get_string_size(line2, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x if not line2.is_empty() else 0.0
+		var bw := clampf(maxf(tw1, tw2) + 16.0, rw, 300.0)
+		var bh_tip := 36.0 if not line2.is_empty() else 20.0
+		var tx := clampf(_radar_rect.end.x - bw, 8.0, maxf(8.0, size.x - bw - 8.0))
+		var tip_rect := Rect2(Vector2(tx, _radar_rect.end.y + 4.0), Vector2(bw, bh_tip))
+		draw_rect(tip_rect, Color(0.025, 0.075, 0.14, 0.95))
+		draw_rect(tip_rect, Color("#38bdf8"), false, 1.2)
+		draw_string(font, tip_rect.position + Vector2(8.0, 13.5), line1, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e0f2fe"))
+		if not line2.is_empty():
+			draw_string(font, tip_rect.position + Vector2(8.0, 29.0), line2, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fde047") if "MCV" in line2 else Color("#86efac"))
 
 func _draw_enemy_warnings(_sectors: Dictionary, font: Font, pulse: float) -> void:
 	for w: Dictionary in state.get("enemy_warnings", []):
@@ -1314,17 +2384,20 @@ func _draw_enemy_warnings(_sectors: Dictionary, font: Font, pulse: float) -> voi
 		if src_row.is_empty() or tgt_row.is_empty():
 			continue
 
-		var p_src := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(src_sid)))
-		var p_tgt := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(tgt_sid)))
+		var p_src := sector_screen_pos(src_sid)
+		var p_tgt := sector_screen_pos(tgt_sid)
 		var mid := p_src.lerp(p_tgt, 0.54)
 
 		if stage == "engaging":
-			var dpts := _sector_diamond_pts(int(tgt_row.col), int(tgt_row.row), TILE_PAD * 0.5)
-			var cl := PackedVector2Array([dpts[0], dpts[1], dpts[2], dpts[3], dpts[0]])
-			draw_polyline(cl, Color(1.0, 0.22, 0.22, 0.60 + 0.38 * pulse), 4.0, true)
+			var er := clampf(28.0 * cam_zoom, 16.0, 34.0) + 6.0 * pulse
+			var ering := PackedVector2Array()
+			for i in 25:
+				var a := float(i) * (TAU / 24.0)
+				ering.append(p_tgt + Vector2(cos(a) * er, sin(a) * er * 0.56))
+			draw_polyline(ering, Color(1.0, 0.22, 0.22, 0.65 + 0.35 * pulse), 3.8, true)
 			var etxt := "🔥 敌军突袭中！放大迎击"
 			var ew := font.get_string_size(etxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-			var epill := Rect2(dpts[0] + Vector2(-ew * 0.5 - 8.0, -28.0), Vector2(ew + 16.0, 20.0))
+			var epill := Rect2(p_tgt + Vector2(-ew * 0.5 - 8.0, -48.0), Vector2(ew + 16.0, 20.0))
 			draw_rect(epill, Color(0.55, 0.06, 0.08, 0.96))
 			draw_rect(epill, Color("#fca5a5"), false, 1.5)
 			draw_string(font, epill.position + Vector2(8.0, 14.0), etxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#fff1f2"))
@@ -1358,7 +2431,7 @@ func _draw_airdrop_fx(font: Font) -> void:
 			continue
 		var dur := maxf(0.1, float(fx.get("dur", 2.2)))
 		var frac := clampf(float(fx.get("t", 0.0)) / dur, 0.0, 1.0)
-		var center := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(sid)))
+		var center := sector_screen_pos(sid)
 		var rr := 14.0 + 52.0 * frac
 		var ring := PackedVector2Array()
 		for i in 29:
@@ -1371,50 +2444,161 @@ func _draw_airdrop_fx(font: Font) -> void:
 		var lw := font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 		draw_string(font, center + Vector2(-lw * 0.5, -18.0 - 26.0 * frac), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.94, 0.55, 1.0 - frac * 0.6))
 
-func _draw_sector_links(sectors: Dictionary, pulse: float) -> void:
-	var line_w := clampf(3.8 * cam_zoom, 1.8, 5.2)
-	var glow_w := clampf(9.5 * cam_zoom, 3.6, 12.5)
-	var flow_t := fmod(_pulse * 0.28, 1.0)
-	var view_rect := Rect2(Vector2.ZERO, size)
-	for row: Dictionary in WorldGrid.all_sectors():
-		var sid_a := str(row.id)
-		var ca := int(row.col)
-		var ra := int(row.row)
+func _draw_dashed_curve(pts: PackedVector2Array, col: Color, width: float, dash_len: float = 7.0) -> void:
+	for i in range(pts.size() - 1):
+		draw_dashed_line(pts[i], pts[i + 1], col, width, dash_len)
+
+func _draw_broken_stub_cap(tip: Vector2, prev: Vector2, cap_col: Color, half_w: float) -> void:
+	var dir := (tip - prev).normalized()
+	if dir.length_squared() < 0.01:
+		return
+	var perp := Vector2(-dir.y, dir.x)
+	# 锯齿状断口折线（模拟桥梁/路面断裂塌方茬口）
+	var jag := PackedVector2Array([
+		tip + perp * half_w - dir * 1.4,
+		tip + perp * (half_w * 0.35) + dir * 2.2,
+		tip - perp * (half_w * 0.25) - dir * 1.6,
+		tip - perp * half_w + dir * 1.4
+	])
+	draw_polyline(jag, cap_col, 2.0, true)
+
+func _draw_sector_links(sectors: Dictionary, font: Font, pulse: float) -> void:
+	var line_w := clampf(3.2 * cam_zoom, 1.8, 4.4)
+	var glow_w := clampf(8.5 * cam_zoom, 3.4, 11.0)
+	var flow_t := fmod(_pulse * 0.30, 1.0)
+	var view_rect := Rect2(Vector2.ZERO, size).grow(36.0)
+
+	for road: Dictionary in WorldGrid.all_roads():
+		var sid_a := str(road.a)
+		var sid_b := str(road.b)
 		var sec_a: Dictionary = sectors.get(sid_a, {})
+		var sec_b: Dictionary = sectors.get(sid_b, {})
 		var exp_a := bool(sec_a.get("explored", false))
+		var exp_b := bool(sec_b.get("explored", false))
 		var lib_a := bool(sec_a.get("liberated", false))
-		for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
-			var nb := WorldGrid.sector_at(ca + d.x, ra + d.y)
-			if nb.is_empty():
-				continue
-			var sid_b := str(nb.id)
-			var sec_b: Dictionary = sectors.get(sid_b, {})
-			var exp_b := bool(sec_b.get("explored", false))
-			var lib_b := bool(sec_b.get("liberated", false))
-			if not exp_a and not exp_b:
-				continue
-			var pa := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(sid_a)))
-			var pb := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(sid_b)))
-			if not view_rect.intersects(Rect2(pa, pb - pa).abs().grow(24.0)):
-				continue
-			if not exp_a or not exp_b:
-				draw_dashed_line(pa, pb, Color(0.28, 0.56, 0.78, 0.55 + 0.18 * pulse), maxf(1.6, line_w * 0.7), 8.0)
-				continue
-			var both_ally := lib_a and lib_b and str(sec_a.get("owner", "")) == "ally" and str(sec_b.get("owner", "")) == "ally"
-			var frontline := (lib_a != lib_b) or str(sec_a.get("owner", "")) == "contested" or str(sec_b.get("owner", "")) == "contested"
-			var col := Color("#38bdf8") if both_ally else (Color("#f97316") if frontline else Color("#64748b"))
-			draw_line(pa, pb, Color(col.r, col.g, col.b, 0.22 + 0.10 * pulse), glow_w, true)
-			draw_line(pa, pb, Color(col.r, col.g, col.b, 0.88), line_w, true)
-			if both_ally or frontline:
-				var dot_p := pa.lerp(pb, flow_t if lib_a else (1.0 - flow_t))
-				draw_circle(dot_p, clampf(4.0 * cam_zoom, 2.0, 5.2), Color("#e0f2fe") if both_ally else Color("#fde047"))
+		var lib_b := bool(sec_b.get("liberated", false))
+		var is_broken := bool(road.get("broken", false))
+		var is_bridge := str(road.get("kind", "road")) == "bridge"
+
+		var pa_end := _road_point_screen(sid_a, sid_b, exp_a, exp_b, 0.0)
+		var pb_end := _road_point_screen(sid_a, sid_b, exp_a, exp_b, 1.0)
+		if pa_end.x < -5000.0 or pb_end.x < -5000.0:
+			continue
+		if not view_rect.intersects(Rect2(pa_end, pb_end - pa_end).abs().grow(32.0)):
+			continue
+
+		var any_exp := exp_a or exp_b
+		var touches_focus := (sid_a == selected_sector_id or sid_b == selected_sector_id or sid_a == hovered_sector_id or sid_b == hovered_sector_id)
+
+		# 1) 断路 / 断桥：两侧仅绘制截断残路，中段明显留空并标锯齿断口与「✕」提示（未探索呈灰色断路，已探临近高亮红橙断口！）
+		if is_broken:
+			var stub_a := _road_curve_screen_pts(sid_a, sid_b, exp_a, exp_b, 0.0, 0.30, 4)
+			var stub_b := _road_curve_screen_pts(sid_a, sid_b, exp_a, exp_b, 0.70, 1.0, 4)
+			var bed_col := Color(0.04, 0.07, 0.12, 0.56)
+			var stub_col := Color(0.50, 0.54, 0.60, 0.80) if any_exp else Color(0.46, 0.50, 0.56, 0.62)
+			var cap_col := Color("#f97316") if (any_exp or touches_focus) else Color(0.64, 0.68, 0.74, 0.70)
+			var stub_w := maxf(1.8, line_w * 0.84)
+			if stub_a.size() >= 2:
+				draw_polyline(stub_a, bed_col, stub_w + 2.4, true)
+				draw_polyline(stub_a, stub_col, stub_w, true)
+				_draw_broken_stub_cap(stub_a[-1], stub_a[-2], cap_col, clampf(5.5 * cam_zoom, 3.2, 6.5))
+			if stub_b.size() >= 2:
+				draw_polyline(stub_b, bed_col, stub_w + 2.4, true)
+				draw_polyline(stub_b, stub_col, stub_w, true)
+				_draw_broken_stub_cap(stub_b[0], stub_b[1], cap_col, clampf(5.5 * cam_zoom, 3.2, 6.5))
+
+			var gap_mid := _road_point_screen(sid_a, sid_b, exp_a, exp_b, 0.50)
+			var xr := clampf(4.6 * cam_zoom, 2.8, 5.8)
+			if any_exp or touches_focus:
+				draw_circle(gap_mid, xr + 2.6, Color(0.24, 0.06, 0.05, 0.82))
+				draw_line(gap_mid + Vector2(-xr, -xr), gap_mid + Vector2(xr, xr), Color("#fb923c"), 2.0, true)
+				draw_line(gap_mid + Vector2(-xr, xr), gap_mid + Vector2(xr, -xr), Color("#fb923c"), 2.0, true)
+				if cam_zoom >= 0.44 or touches_focus:
+					var btxt := "✕ 断桥" if is_bridge else "✕ 断路"
+					var bw := font.get_string_size(btxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 8.0
+					var bbox := Rect2(gap_mid + Vector2(-bw * 0.5, -xr - 15.0), Vector2(bw, 14.0))
+					draw_rect(bbox, Color(0.24, 0.06, 0.06, 0.90))
+					draw_rect(bbox, Color("#f97316"), false, 1.0)
+					draw_string(font, bbox.position + Vector2(4.0, 10.5), btxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#fed7aa"))
+			else:
+				# 未探索断路：低调灰色断口 × 提示，一眼看出路可能不通/是断的！
+				draw_line(gap_mid + Vector2(-xr, -xr), gap_mid + Vector2(xr, xr), Color(0.64, 0.69, 0.76, 0.60), 1.5, true)
+				draw_line(gap_mid + Vector2(-xr, xr), gap_mid + Vector2(xr, -xr), Color(0.64, 0.69, 0.76, 0.60), 1.5, true)
+			continue
+
+		# 2) 全未探索完好连接路：清晰灰色连接路提示（双端迷雾云团边缘自然衔接！）
+		var curve_pts := _road_curve_screen_pts(sid_a, sid_b, exp_a, exp_b, 0.0, 1.0, 8)
+		if curve_pts.size() < 2:
+			continue
+
+		if not exp_a and not exp_b:
+			var gray_w := maxf(1.8, line_w * 0.85)
+			draw_polyline(curve_pts, Color(0.04, 0.08, 0.13, 0.62), gray_w + 2.6, true)
+			draw_polyline(curve_pts, Color(0.54, 0.60, 0.68, 0.76), gray_w, true)
+			_draw_dashed_curve(curve_pts, Color(0.76, 0.81, 0.87, 0.42), maxf(1.0, gray_w * 0.42), 7.0)
+			if is_bridge:
+				var bm0 := _road_point_screen(sid_a, sid_b, exp_a, exp_b, 0.40)
+				var bm1 := _road_point_screen(sid_a, sid_b, exp_a, exp_b, 0.60)
+				var bdir := (bm1 - bm0).normalized()
+				var bperp := Vector2(-bdir.y, bdir.x) * clampf(4.2 * cam_zoom, 2.4, 5.2)
+				draw_line(bm0 + bperp, bm1 + bperp, Color(0.72, 0.77, 0.84, 0.72), 1.3, true)
+				draw_line(bm0 - bperp, bm1 - bperp, Color(0.72, 0.77, 0.84, 0.72), 1.3, true)
+			continue
+
+		# 3) 前沿半探索连接路（一端已探索、一端未探索）：已探侧微蓝青，渐入未探索侧的灰色虚线！
+		if not exp_a or not exp_b:
+			var fw := maxf(2.0, line_w * 0.90)
+			draw_polyline(curve_pts, Color(0.04, 0.08, 0.14, 0.64), fw + 2.6, true)
+			var half_a := _road_curve_screen_pts(sid_a, sid_b, exp_a, exp_b, 0.0, 0.50, 4)
+			var half_b := _road_curve_screen_pts(sid_a, sid_b, exp_a, exp_b, 0.50, 1.0, 4)
+			var col_exp := Color(0.40, 0.74, 0.92, 0.84 + 0.10 * pulse)
+			var col_unexp := Color(0.58, 0.64, 0.72, 0.78)
+			draw_polyline(half_a, col_exp if exp_a else col_unexp, fw, true)
+			draw_polyline(half_b, col_exp if exp_b else col_unexp, fw, true)
+			_draw_dashed_curve(half_b if exp_a else half_a, Color(0.80, 0.86, 0.92, 0.55), maxf(1.1, fw * 0.45), 6.5)
+			continue
+
+		# 4) 双端已探索完好连接路：翠绿己方补给线 / 赤红前线进攻道 / 暗红敌后补给线
+		var both_ally := lib_a and lib_b and str(sec_a.get("owner", "")) == "ally" and str(sec_b.get("owner", "")) == "ally"
+		var frontline := (lib_a != lib_b) or str(sec_a.get("owner", "")) == "contested" or str(sec_b.get("owner", "")) == "contested"
+		var col := Color("#4ade80") if both_ally else (Color("#f87171") if frontline else Color("#9e525c"))
+		draw_polyline(curve_pts, Color(col.r, col.g, col.b, 0.24 + 0.10 * pulse), glow_w, true)
+		draw_polyline(curve_pts, Color(col.r, col.g, col.b, 0.92), line_w, true)
+		if is_bridge:
+			var bm0 := _road_point_screen(sid_a, sid_b, exp_a, exp_b, 0.40)
+			var bm1 := _road_point_screen(sid_a, sid_b, exp_a, exp_b, 0.60)
+			var bdir := (bm1 - bm0).normalized()
+			var bperp := Vector2(-bdir.y, bdir.x) * clampf(4.6 * cam_zoom, 2.8, 5.8)
+			draw_line(bm0 + bperp, bm1 + bperp, Color(col.r, col.g, col.b, 0.85), 1.6, true)
+			draw_line(bm0 - bperp, bm1 - bperp, Color(col.r, col.g, col.b, 0.85), 1.6, true)
+		if both_ally:
+			var dot_p := _road_point_screen(sid_a, sid_b, exp_a, exp_b, flow_t)
+			draw_circle(dot_p, clampf(3.6 * cam_zoom, 2.0, 4.6), Color("#bbf7d0"))
+		elif frontline:
+			var t_mid := 0.52 if lib_a else 0.48
+			var t_nxt := 0.62 if lib_a else 0.38
+			var mid := _road_point_screen(sid_a, sid_b, exp_a, exp_b, t_mid)
+			var nxt := _road_point_screen(sid_a, sid_b, exp_a, exp_b, t_nxt)
+			var dir := (nxt - mid).normalized()
+			if dir.length_squared() < 0.01:
+				dir = (pb_end - pa_end).normalized() if lib_a else (pa_end - pb_end).normalized()
+			var perp := Vector2(-dir.y, dir.x)
+			var tip := mid + dir * clampf(8.5 * cam_zoom, 5.0, 10.0)
+			draw_colored_polygon(PackedVector2Array([tip, mid - dir * 4.0 + perp * 5.0, mid - dir * 4.0 - perp * 5.0]), Color("#fca5a5"))
+			if cam_zoom >= 0.72 and (sid_a == selected_sector_id or sid_b == selected_sector_id):
+				var atxt := "可进攻"
+				var aw := font.get_string_size(atxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 8.0
+				var abox := Rect2(mid + Vector2(-aw * 0.5, -18.0), Vector2(aw, 15.0))
+				draw_rect(abox, Color(0.40, 0.06, 0.08, 0.92))
+				draw_rect(abox, Color("#f87171"), false, 1.0)
+				draw_string(font, abox.position + Vector2(4.0, 11.5), atxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fee2e2"))
 
 func _draw_cinema_fx(font: Font) -> void:
 	for fx: Dictionary in _orbital_fxs:
 		var sid := str(fx.sector_id)
 		var p := clampf(float(fx.t) / maxf(0.1, float(fx.dur)), 0.0, 1.0)
 		var fade := 1.0 - p
-		var c := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(sid)))
+		var c := sector_screen_pos(sid)
 		var top := Vector2(c.x, -40.0)
 		var w_mult := 1.0 - smoothstep(0.15, 0.92, p)
 		if w_mult > 0.02:
@@ -1439,7 +2623,7 @@ func _draw_cinema_fx(font: Font) -> void:
 		var sid := str(fx.sector_id)
 		var p := clampf(float(fx.t) / maxf(0.1, float(fx.dur)), 0.0, 1.0)
 		var fade := 1.0 - p
-		var c := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(sid)))
+		var c := sector_screen_pos(sid)
 		for k in 2:
 			var r_frac := clampf(p * 1.3 - float(k) * 0.22, 0.0, 1.0)
 			if r_frac <= 0.0: continue
@@ -1454,8 +2638,8 @@ func _draw_cinema_fx(font: Font) -> void:
 
 	# 1) 超时空战略跃迁：起点/终点双层电青蓝时空旋涡 + 高频量子折线雷弧 + 跃迁飘字！
 	for fx: Dictionary in _chrono_fxs:
-		var pa := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(str(fx.from))))
-		var pb := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(str(fx.to))))
+		var pa := sector_screen_pos(str(fx.from))
+		var pb := sector_screen_pos(str(fx.to))
 		var p := clampf(float(fx.t) / maxf(0.1, float(fx.dur)), 0.0, 1.0)
 		var fade := 1.0 - p
 		var ccol := Color("#22d3ee")
@@ -1491,7 +2675,7 @@ func _draw_cinema_fx(font: Font) -> void:
 		var kind := str(fx.get("kind", "lightning"))
 		var p := clampf(float(fx.t) / maxf(0.1, float(fx.dur)), 0.0, 1.0)
 		var fade := 1.0 - p
-		var c := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(sid)))
+		var c := sector_screen_pos(sid)
 		if kind == "nuke":
 			if p < 0.30:
 				var fall := p / 0.30
@@ -1567,7 +2751,7 @@ func _draw_cinema_fx(font: Font) -> void:
 		var vic := bool(fx.get("victory", false))
 		var p := clampf(float(fx.t) / maxf(0.1, float(fx.dur)), 0.0, 1.0)
 		var fade := 1.0 - p
-		var c := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(sid)))
+		var c := sector_screen_pos(sid)
 		for si in 8:
 			var sp := clampf(p * 1.8 - float(si) * 0.09, 0.0, 1.0)
 			if sp <= 0.0 or sp >= 1.0:
@@ -1598,15 +2782,17 @@ func _draw_cinema_fx(font: Font) -> void:
 			continue
 		var p := clampf(float(fx.t) / maxf(0.1, float(fx.dur)), 0.0, 1.0)
 		var fade := 1.0 - p
-		var c := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(sid)))
+		var c := sector_screen_pos(sid)
 		for rk in 2:
 			var rp := clampf(p * 1.25 - float(rk) * 0.18, 0.0, 1.0)
 			if rp <= 0.0: continue
-			var pad_exp := lerpf(TILE_PAD, -0.45, rp)
-			var pts := _sector_diamond_pts(int(row.col), int(row.row), pad_exp)
-			var cl := PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]])
+			var lr := lerpf(18.0, 118.0, rp)
+			var lring := PackedVector2Array()
+			for i in 33:
+				var a := float(i) * (TAU / 32.0)
+				lring.append(c + Vector2(cos(a) * lr, sin(a) * lr * 0.56))
 			var lcol := Color("#4ade80").lerp(Color("#fde047"), float(rk) * 0.65)
-			draw_polyline(cl, Color(lcol.r, lcol.g, lcol.b, (1.0 - rp) * 0.92), 5.2 * (1.0 - rp) + 1.4, true)
+			draw_polyline(lring, Color(lcol.r, lcol.g, lcol.b, (1.0 - rp) * 0.92), 5.2 * (1.0 - rp) + 1.4, true)
 		var wtxt := "★ 战区解放！"
 		var ww := font.get_string_size(wtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		draw_string(font, c + Vector2(-ww * 0.5, -44.0 - 28.0 * p), wtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.98, 0.94, 0.45, fade))
@@ -1615,7 +2801,7 @@ func _draw_cinema_fx(font: Font) -> void:
 		var sid := str(pop.sector_id)
 		var p := clampf(float(pop.t) / maxf(0.1, float(pop.dur)), 0.0, 1.0)
 		var fade := 1.0 - smoothstep(0.55, 1.0, p)
-		var c := world_to_screen(grid_to_world(WorldGrid.sector_center_grid(sid)))
+		var c := sector_screen_pos(sid)
 		var txt := str(pop.text)
 		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		var pos := c + Vector2(-tw * 0.5, -18.0 - 44.0 * p)

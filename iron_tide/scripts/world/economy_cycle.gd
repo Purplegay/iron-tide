@@ -4,15 +4,35 @@ extends RefCounted
 
 const MAX_ORE_NODES := 512
 const ChronoMinerFx = preload("res://scripts/world/chrono_miner_fx.gd")
+static var _unload_econ_ref: Dictionary = {}
+static var _unload_sec_cache := -1.0
+static var _ring8 := PackedVector2Array()
+
+static func _get_ring8() -> PackedVector2Array:
+	if _ring8.is_empty():
+		var arr := PackedVector2Array()
+		arr.resize(8)
+		for i in 8:
+			arr[i] = Vector2.RIGHT.rotated(TAU * i / 8.0)
+		_ring8 = arr
+	return _ring8
 
 ## One whole-load transfer after parking; independent of cargo capacity/type.
 static func unload_seconds() -> float:
-	return maxf(0.01, float(GameData.ra2_economy.get("adapter", {}).get("unload_seconds", 1.0)))
+	var econ := GameData.ra2_economy
+	if _unload_sec_cache > 0.0 and is_same(econ, _unload_econ_ref):
+		return _unload_sec_cache
+	_unload_econ_ref = econ
+	_unload_sec_cache = maxf(0.01, float(econ.get("adapter", {}).get("unload_seconds", 1.0)))
+	return _unload_sec_cache
 
 ## Preserve elapsed fraction if an older compatible snapshot stored a 4s unload.
 ## Already-paid cargo was removed at payment time; never restore or repay it.
 static func normalize_unload(unit) -> void:
 	var seconds := unload_seconds()
+	if unit.unload_time == seconds:
+		if unit._unload_work != 0.0: unit._unload_work = 0.0
+		return
 	if not is_equal_approx(unit.unload_time, seconds):
 		if unit.harvest_state == "unloading":
 			unit._unload_timer = clampf(unit._unload_timer / maxf(0.01, unit.unload_time), 0.0, 1.0) * seconds
@@ -30,10 +50,27 @@ static func income_factor(world, owner: String) -> float:
 # Each point uses the same nine terrain samples and exact footprint test. A
 # refinery entrance can share the static candidates for its five adjacent points.
 static func _static_sites_clear(world, sites: PackedVector2Array, radius: float, buildings: Array, ignore_building, ignore_ore) -> bool:
-	for pos in sites:
-		for i in 9:
-			var p := pos if i == 0 else pos + Vector2.RIGHT.rotated(TAU * (i - 1) / 8.0) * radius
-			if p.x < 0.0 or p.y < 0.0 or p.x >= world.map_size or p.y >= world.map_size or world.in_water_world(p):
+	var n_sites := sites.size()
+	if n_sites == 0: return true
+	var ring8 := _get_ring8()
+	var map_sz: float = world.map_size
+	var min_x := INF
+	var min_y := INF
+	var max_x := -INF
+	var max_y := -INF
+	for si in range(n_sites):
+		var pos := sites[si]
+		var px := pos.x
+		var py := pos.y
+		if px < min_x: min_x = px
+		if px > max_x: max_x = px
+		if py < min_y: min_y = py
+		if py > max_y: max_y = py
+		if px < 0.0 or py < 0.0 or px >= map_sz or py >= map_sz or world.in_water_world(pos):
+			return false
+		for ri in 8:
+			var p := pos + ring8[ri] * radius
+			if p.x < 0.0 or p.y < 0.0 or p.x >= map_sz or p.y >= map_sz or world.in_water_world(p):
 				return false
 	for candidate in buildings:
 		if not is_instance_valid(candidate) or not candidate is Building or candidate == ignore_building: continue
@@ -41,14 +78,24 @@ static func _static_sites_clear(world, sites: PackedVector2Array, radius: float,
 		if building._dead or building.is_queued_for_deletion(): continue
 		var center := building.global_position
 		var extent := radius + building.footprint_radius() + 0.01
-		for pos in sites:
-			if pos.distance_squared_to(center) <= extent * extent and Placement.circle_hits_poly(building.footprint_poly(), pos, radius, center):
+		if center.x < min_x - extent or center.x > max_x + extent or center.y < min_y - extent or center.y > max_y + extent: continue
+		var extent_sq := extent * extent
+		var poly := building.footprint_poly()
+		for si in range(n_sites):
+			var pos := sites[si]
+			if pos.distance_squared_to(center) <= extent_sq and Placement.circle_hits_poly(poly, pos, radius, center):
 				return false
+	var tree: SceneTree = world.get_tree()
 	for group in ["obstacles", "native_ore_drills"]:
-		for node in world.get_tree().get_nodes_in_group(group):
-			if node == ignore_ore or not world.is_ancestor_of(node): continue
-			for pos in sites:
-				if pos.distance_to(node.global_position) < radius + float(node.radius) * 0.85: return false
+		for node in tree.get_nodes_in_group(group):
+			if node == ignore_ore: continue
+			var np: Vector2 = node.global_position
+			var lim: float = radius + float(node.radius) * 0.85
+			if np.x < min_x - lim or np.x > max_x + lim or np.y < min_y - lim or np.y > max_y + lim: continue
+			if node.get_parent() != world and not world.is_ancestor_of(node): continue
+			var lim_sq := lim * lim
+			for si in range(n_sites):
+				if sites[si].distance_squared_to(np) < lim_sq: return false
 	return true
 
 static func landing_clear(world, pos: Vector2, radius: float, ignore_unit = null, ignore_building = null, ignore_ore = null, traverse_ore := false, ignore_traffic := false) -> bool:

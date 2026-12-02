@@ -9,9 +9,14 @@ static func wall(target) -> bool:
 	return is_instance_valid(target) and target is Building and (target as Building).is_wall_type
 
 static func allowed(unit, target) -> bool:
-	if not BattleRequest.is_ai_house(unit.side) or not wall(target): return true
+	if not is_instance_valid(target) or not (target is Building) or not (target as Building).is_wall_type: return true
+	if unit is Unit:
+		var u: Unit = unit
+		if u._is_ally or (u._side_slot != BattleRequest.SLOT_ENEMY and not BattleRequest.house_teams.has(u.side)): return true
+	elif not BattleRequest.is_ai_house(unit.side):
+		return true
 	var sp: Dictionary = unit.special
-	if not sp.has(STATE): return false
+	if sp.is_empty() or not sp.has(STATE): return false
 	return is_same(sp[STATE].get("wall"), target)
 
 static func cancel(unit) -> void:

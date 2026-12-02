@@ -149,10 +149,11 @@ static func add_global_control(box:Control,hud) -> HBoxContainer:
 	row.name="AutoWGlobalControls"
 	row.hide()
 	box.add_child(row)
-	row.add_child(UiKit.make_label("Auto W",13,UiKit.COL_ACCENT_2))
+	row.add_child(UiKit.make_label("Auto W",12,UiKit.COL_ACCENT_2))
 	var silver := Ra3Skin.plate_from(Color("#bfc5cb"), Color("#e7eaed"), 3, 4, false)
 	for value in [true,false]:
-		var button:=UiKit.make_button("全开" if value else "全关",13)
+		var button:=UiKit.make_button("全开" if value else "全关",12)
+		button.custom_minimum_size = Vector2(0, 26)
 		button.name="AutoWAllOn" if value else "AutoWAllOff"
 		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		button.toggle_mode = true

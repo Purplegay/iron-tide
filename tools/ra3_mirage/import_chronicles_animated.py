@@ -191,9 +191,19 @@ SHARED_FX_TEXTURES = [
     "FXMuzzleSovietTank",
     "FXTracer",
     "FXLenzFlare03",
+    "FXLenzFlare01",
+    "FXLenzflareHDR01",
+    "FXDustAnim",
     "FXSmoke01",
     "FXSpark",
     "FXShell01",
+]
+
+# Shared RA3 Uprising native construction-site scaffolding models + 500-frame build/dismantle animations
+SHARED_SCAFFOLDS = [
+    ("small", "SSBaseDefenseAdvanced_Scaffold"),
+    ("medium", "SBPowerPlant_Scaffold"),
+    ("large", "SBPowerPlantAdvanced_Scaffold"),
 ]
 
 COMMON_BONE_NAMES = [
@@ -769,6 +779,49 @@ def main():
         if trow and save_texture_png(reader, trow["name"], fx_dir / f"{tname}.png"):
             fx_ok.append(tname)
     print(f"[FX] Exported {len(fx_ok)}/{len(SHARED_FX_TEXTURES)} shared FX textures: {fx_ok}", flush=True)
+
+    # Export shared RA3 Uprising native construction-site scaffolds (_scaffolds/{small,medium,large}.json)
+    scaf_dir = OUT / "_scaffolds"
+    scaf_dir.mkdir(parents=True, exist_ok=True)
+    scaf_ok = []
+    for tier_id, cname in SHARED_SCAFFOLDS:
+        spack = extract_container_skinned(
+            reader,
+            cname,
+            scaf_dir,
+            {},
+            mesh_filter=lambda mid: "_FILL" in mid.upper(),
+            allow_texture0=True,
+        )
+        arow = reader.find_ci("W3DAnimation", cname)
+        if spack and spack["meshes"] and arow:
+            sdec = decode_animation(reader, arow, include_visibility=True)
+            xs = [x for m in spack["meshes"] for x in m["vertices"][0::3]]
+            ys = [y for m in spack["meshes"] for y in m["vertices"][1::3]]
+            zs = [z for m in spack["meshes"] for z in m["vertices"][2::3]]
+            aabb_min = [round(min(xs), 4), round(min(ys), 4), round(min(zs), 4)] if xs else [-1.0, 0.0, -1.0]
+            aabb_max = [round(max(xs), 4), round(max(ys), 4), round(max(zs), 4)] if xs else [1.0, 1.0, 1.0]
+            (scaf_dir / f"{tier_id}.json").write_text(
+                json.dumps({
+                    "source": cname,
+                    "aabb_min": aabb_min,
+                    "aabb_max": aabb_max,
+                    "bones": spack["bones"],
+                    "meshes": spack["meshes"],
+                    "clip": {
+                        "name": arow["name"].split(":", 1)[1],
+                        "fps": sdec["fps"],
+                        "frames": sdec["frames"],
+                        "channels": sdec["channels"],
+                    },
+                }, ensure_ascii=False, separators=(",", ":")),
+                encoding="utf-8",
+            )
+            scaf_ok.append(f"{tier_id}={cname}({len(spack['meshes'])}m,{len(spack['bones'])}b,{sdec['frames']}f)")
+    print(f"[SCAFFOLDS] Exported {len(scaf_ok)}/{len(SHARED_SCAFFOLDS)}: {scaf_ok}", flush=True)
+
+    if "--scaffolds-only" in sys.argv:
+        return
 
     only_ids = set(a.strip() for a in sys.argv[1:] if a.strip() and not a.startswith("-"))
     summary = []

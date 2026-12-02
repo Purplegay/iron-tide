@@ -18,6 +18,7 @@ func _ready() -> void:
 	boot("TANY")
 	var first=board("ally")
 	check(first.special.get("academy_hero")=="FV","first seated infantry promotes this IFV")
+	check(first.veteran_level==2 and first.veterancy_status().maxed,"promoted IFV hero spawns at max elite veterancy")
 	check(A.hero_build_count(MetaProgress,"FV")==1,"permanent unlock awarded once")
 	var second=board("ally")
 	check(not second.special.has("academy_hero"),"second ordinary IFV remains ordinary")
@@ -83,6 +84,7 @@ func _ready() -> void:
 	if harv==null:get_tree().quit(1);return
 	harv.position=Vector2(850,900)
 	check(harv.special.get("academy_hero")=="HARV","first paid completion promotes miner")
+	check(harv.veteran_level==2 and harv.veterancy_status().maxed and harv._active_weapon().get("name","")=="20mmRapidE","promoted miner hero spawns at max elite veterancy with elite weapon")
 	check_miner_alert_and_selection(harv)
 	var original_hold:float=harv.special.convoy.base_hold
 	check(is_equal_approx(harv.cargo_cap,2*original_hold),"double hold based on original stock")

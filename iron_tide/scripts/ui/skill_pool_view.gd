@@ -172,30 +172,29 @@ func _build_top_banner() -> void:
 	_demos_btn.pressed.connect(func(): demo_requested.emit("", ""))
 	wallet_row.add_child(_demos_btn)
 
-	# 右侧抽卡操作组
-	var actions := HFlowContainer.new()
+	# 右侧抽卡操作组（固定单行横排，避免 HFlowContainer 在 HBoxContainer 中塌缩为竖排）
+	var actions := HBoxContainer.new()
 	actions.name = "DrawControls"
-	actions.alignment = FlowContainer.ALIGNMENT_END
+	actions.alignment = BoxContainer.ALIGNMENT_END
 	actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	actions.add_theme_constant_override("h_separation", 6)
-	actions.add_theme_constant_override("v_separation", 4)
+	actions.add_theme_constant_override("separation", 6)
 	header.add_child(actions)
 
 	_free_draw_btn = UiKit.make_button("每日免费单抽 · 免费", 13)
 	_free_draw_btn.name = "FreeDailySkill"
-	_free_draw_btn.custom_minimum_size = Vector2(154, 34)
+	_free_draw_btn.custom_minimum_size = Vector2(154, 36)
 	_free_draw_btn.pressed.connect(func(): draw_requested.emit(1, true))
 	actions.add_child(_free_draw_btn)
 
 	_draw_one_btn = UiKit.make_button("抽 1 次", 13)
 	_draw_one_btn.name = "DrawSkill"
-	_draw_one_btn.custom_minimum_size = Vector2(144, 34)
+	_draw_one_btn.custom_minimum_size = Vector2(144, 36)
 	_draw_one_btn.pressed.connect(func(): draw_requested.emit(1, false))
 	actions.add_child(_draw_one_btn)
 
 	_draw_ten_btn = UiKit.make_button("抽 10 次", 14)
 	_draw_ten_btn.name = "DrawTen"
-	_draw_ten_btn.custom_minimum_size = Vector2(188, 34)
+	_draw_ten_btn.custom_minimum_size = Vector2(188, 36)
 	_style_primary_draw_button(_draw_ten_btn)
 	_draw_ten_btn.pressed.connect(func(): draw_requested.emit(10, false))
 	actions.add_child(_draw_ten_btn)

@@ -109,6 +109,22 @@ static func allied_finale_site(id: String) -> Dictionary:
 		_cache[key] = result
 	return _cache[key]
 
+static func ra3_map_site(id: String) -> Dictionary:
+	if not id.begins_with("RA3_"): return {}
+	var key := "ra3_map:" + id
+	if not _cache.has(key):
+		var base := "res://assets/maps/ra3/%s" % id
+		var result := {}
+		if FileAccess.file_exists(base + ".json") and ResourceLoader.exists(base + ".png"):
+			result = JSON.parse_string(FileAccess.get_file_as_string(base + ".json"))
+			result.merge({"kind": "shp", "key": id, "tex": load(base + ".png")}, true)
+			if ResourceLoader.exists(base + "_detail.png"):
+				var detail := load(base + "_detail.png") as Texture2D
+				if detail != null and detail.get_size() == result.tex.get_size() * 2.0:
+					result.merge({"detail_tex": detail, "detail_scale": 2.0})
+		_cache[key] = result
+	return _cache[key]
+
 static func has_art(id: String) -> bool:
 	return not art(id).is_empty()
 

@@ -1,6 +1,18 @@
 extends RefCounted
 ## Paid expansion, timed difficulty subsidies and emergency miner relief.
 const Tactics = preload("res://scripts/world/skirmish_tactics.gd")
+const _BuildRange = preload("res://scripts/world/build_range_preview.gd")
+const _Ops = preload("res://scripts/world/skirmish_operations.gd")
+static var _placement_offsets := PackedVector2Array()
+
+static func _get_placement_offsets() -> PackedVector2Array:
+	if _placement_offsets.is_empty():
+		var arr := PackedVector2Array()
+		for distance: float in [220.0, 320.0, 440.0, 560.0]:
+			for direction in 16:
+				arr.append(Vector2.RIGHT.rotated(TAU * direction / 16.0) * distance)
+		_placement_offsets = arr
+	return _placement_offsets
 
 static func refineries(ai) -> Array:
 	var out: Array = []
@@ -36,8 +48,25 @@ static func miners(ai, queued := true) -> int:
 
 static func known_ore(ai) -> Array:
 	var world = ai.battle
-	return world.get_tree().get_nodes_in_group("resource_nodes").filter(func(n): return world.is_ancestor_of(n) \
-		and not n.is_empty() and world.position_explored_by(ai.house_id, n.global_position))
+	var owner: String = ai.house_id
+	var nodes: Array = world.get_tree().get_nodes_in_group("resource_nodes")
+	var out: Array = []
+	var fog = world.fog if world is Battle else null
+	if fog != null and fog.explored_cells.has(owner):
+		var exp_cells: PackedByteArray = fog.explored_cells[owner]
+		var w: int = fog.width
+		var inv_cell: float = 1.0 / fog.CELL
+		var map_sz: float = world.map_size
+		for n in nodes:
+			if (n.get_parent() != world and not world.is_ancestor_of(n)) or n.is_empty(): continue
+			var p: Vector2 = n.global_position
+			if p.x >= 0.0 and p.y >= 0.0 and p.x < map_sz and p.y < map_sz and exp_cells[int(p.y * inv_cell) * w + int(p.x * inv_cell)] != 0:
+				out.append(n)
+		return out
+	for n in nodes:
+		if (n.get_parent() == world or world.is_ancestor_of(n)) and not n.is_empty() and world.position_explored_by(owner, n.global_position):
+			out.append(n)
+	return out
 
 static func desired_miners(ai) -> int:
 	if ai.enemy_base == "yuri":
@@ -83,47 +112,76 @@ static func placement(ai, step_towards_ore := false) -> Vector2:
 	var world = ai.battle
 	var ore := known_ore(ai)
 	if ore.is_empty(): return Vector2.INF
-	var visible: Array = preload("res://scripts/world/skirmish_operations.gd").targets(ai)
-	var id: String = world.roster_id("GAPOWR" if step_towards_ore else "GAREFN",ai.house_id)
+	var owner: String = ai.house_id
+	var id: String = world.roster_id("GAPOWR" if step_towards_ore else "GAREFN", owner)
 	var data: Dictionary = GameData.get_building(id)
+	var limit: String = world.limit_reason(id, owner, true)
+	if not limit.is_empty(): return Vector2.INF
 	var refs := refineries(ai)
 	# Prefer an unexploited patch when placing the second refinery.
-	var distant := ore.filter(func(node): return refs.all(func(refinery): return refinery.position.distance_to(node.position) > 550.0))
+	var ref_positions := PackedVector2Array()
+	for r in refs: ref_positions.append(r.position)
+	var ref_cnt := ref_positions.size()
+	var distant: Array = []
+	for node in ore:
+		var np: Vector2 = node.position
+		var far := true
+		for ri in range(ref_cnt):
+			if ref_positions[ri].distance_squared_to(np) <= 302500.0:
+				far = false
+				break
+		if far: distant.append(node)
 	if not distant.is_empty(): ore = distant
-	if step_towards_ore and (distant.is_empty() or not preload("res://scripts/world/build_range_preview.gd").provides_range(data)): return Vector2.INF
+	if step_towards_ore and (distant.is_empty() or not _BuildRange.provides_range(data)): return Vector2.INF
+	var visible: Array = _Ops.targets(ai)
 	var deposits := _point_cloud(ore)
 	var enemies := _point_cloud(visible)
 	var frontier := INF
-	var own_bldgs: Array = world._buildings_for_side(ai.house_id) if world is Battle else world.buildings
+	var own_bldgs: Array = world._buildings_for_side(owner) if world is Battle else world.buildings
 	if step_towards_ore:
 		for entry in own_bldgs:
 			if not is_instance_valid(entry): continue
 			var building: Building = entry
-			if not building._dead and building.hp > 0.0 and not building.is_queued_for_deletion() and building.side == ai.house_id:
+			if not building._dead and building.hp > 0.0 and not building.is_queued_for_deletion() and building.side == owner:
 				frontier = minf(frontier, _nearest_distance(deposits, building.position))
 	# Rank cheap candidates first, then run the normal expensive footprint checks.
-	var candidates: Array = []
+	var offsets := _get_placement_offsets()
+	var off_cnt := offsets.size()
+	var cand_pts := PackedVector2Array()
+	var cand_keys: Array[Vector3] = []
 	var visited := {}
+	var has_enemies := enemies.get_point_count() > 0
+	var frontier_lim: float = frontier - world.BUILD_GRID
+	var max_shift: float = 560.0 + float(world.BUILD_GRID) * 1.5
+	var ore_anchor_lim: float = (frontier_lim if step_towards_ore else 900.0) + max_shift
+	var enemy_safe_lim: float = 450.0 + max_shift
 	for entry in own_bldgs:
 		if not is_instance_valid(entry): continue
 		var anchor: Building = entry
-		if anchor._dead or anchor.hp <= 0.0 or anchor.is_queued_for_deletion() or anchor.side != ai.house_id or anchor.under_construction: continue
-		for distance in [220.0, 320.0, 440.0, 560.0]:
-			for direction in 16:
-				var point: Vector2 = world.snap_build_pos(anchor.position + Vector2.RIGHT.rotated(TAU * direction / 16.0) * distance)
-				if visited.has(point): continue
-				visited[point] = true
-				if _nearest_distance(enemies, point) < 450.0: continue
-				var nearest := _nearest_distance(deposits, point)
-				if step_towards_ore:
-					if nearest >= frontier - world.BUILD_GRID: continue
-				elif nearest > 900.0: continue
-				var crowd := 0.0
-				for refinery in refs: crowd += maxf(0.0, 550.0 - point.distance_to(refinery.position))
-				candidates.append({"point": point, "score": nearest + crowd})
-	candidates.sort_custom(func(a, b): return a.score < b.score)
-	for candidate in candidates:
-		if preload("res://scripts/world/skirmish_tactics.gd").expansion_site_ok(world,ai.house_id,data,candidate.point): return candidate.point
+		if anchor._dead or anchor.hp <= 0.0 or anchor.is_queued_for_deletion() or anchor.side != owner or anchor.under_construction: continue
+		var ap := anchor.position
+		if _nearest_distance(deposits, ap) > ore_anchor_lim: continue
+		var check_enemies := has_enemies and _nearest_distance(enemies, ap) < enemy_safe_lim
+		for oi in range(off_cnt):
+			var point: Vector2 = world.snap_build_pos(ap + offsets[oi])
+			if visited.has(point): continue
+			visited[point] = true
+			if check_enemies and _nearest_distance(enemies, point) < 450.0: continue
+			var nearest := _nearest_distance(deposits, point)
+			if step_towards_ore:
+				if nearest >= frontier_lim: continue
+			elif nearest > 900.0: continue
+			var crowd := 0.0
+			for ri in range(ref_cnt):
+				var rd2 := point.distance_squared_to(ref_positions[ri])
+				if rd2 < 302500.0: crowd += 550.0 - sqrt(rd2)
+			var idx := cand_pts.size()
+			cand_pts.append(point)
+			cand_keys.append(Vector3(nearest + crowd, float(idx), 0.0))
+	cand_keys.sort()
+	for k: Vector3 in cand_keys:
+		var pt := cand_pts[int(k.y)]
+		if Tactics.expansion_site_ok(world, owner, data, pt, limit): return pt
 	return Vector2.INF
 
 static func expand(ai) -> bool:

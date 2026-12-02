@@ -3,6 +3,7 @@ class_name Ground
 ## Terrain appearance uses the same world coordinates as placement and navigation.
 
 const TERRAIN := preload("res://shaders/coastal_ground.gdshader")
+const Backdrop3D := preload("res://scripts/world/ra3_skirmish_backdrop_3d.gd")
 var native_id := ""
 var broken_bridges: Array = []
 var bridge_art = preload("res://scripts/world/native_bridge_art.gd").new()
@@ -11,6 +12,7 @@ var grid_step := 80.0
 var show_grid := false
 var grid_alpha := 0.045
 var _surface := Polygon2D.new()
+var backdrop_3d
 var overpass
 
 func _ready() -> void:
@@ -37,7 +39,19 @@ func _ready() -> void:
 			overpass = preload("res://scripts/world/hollywood_overpass.gd").new() if native_id == "yr_all02umd" else preload("res://scripts/world/hills_overpass.gd").new()
 			overpass.setup(bridge_art)
 			add_child(overpass)
+	if get_parent() is Battle:
+		get_parent()._overpass = overpass
 	_surface.show_behind_parent = true
+	if not native_id.is_empty() and Backdrop3D.has_3d_map(native_id) and DisplayServer.get_name() != "headless":
+		var b3d = Backdrop3D.new()
+		b3d.name = "Ra3SkirmishBackdrop3D"
+		b3d.show_behind_parent = true
+		add_child(b3d)
+		if b3d.setup(native_id, map_size):
+			backdrop_3d = b3d
+			_surface.visible = false
+		else:
+			b3d.queue_free()
 	add_child(_surface)
 	setup(map_size)
 
@@ -47,6 +61,9 @@ func setup(size: float) -> void:
 	if _surface.texture!=null:
 		var extent:Vector2=_surface.texture.get_size()
 		_surface.uv=PackedVector2Array([Vector2.ZERO,Vector2(extent.x,0),extent,Vector2(0,extent.y)])
+	if backdrop_3d != null:
+		backdrop_3d.map_center_2d = Vector2(size * 0.5, size * 0.5)
+		backdrop_3d.sync_camera()
 	queue_redraw()
 
 func set_broken_bridges(broken: Array) -> void:

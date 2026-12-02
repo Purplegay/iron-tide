@@ -16,9 +16,26 @@ var _route_refresh_count := 0
 var passages := preload("res://scripts/world/vehicle_passages.gd").new()
 
 var time_shift_area := Rect2i()
-var native_map_id: String = ""
+var _has_native_map := false
+var _is_yr_sov01 := false
+var native_map_id: String = "":
+	set(v):
+		if native_map_id == v: return
+		native_map_id = v
+		_has_native_map = not v.is_empty()
+		_is_yr_sov01 = v == "yr_sov01"
+		_native_query_side = 0
+		_native_query_id = ""
+		_native_query_row = {}
+		_native_query_mask = PackedByteArray()
+		_native_query_land = PackedByteArray()
+		_native_has_low_bridge = false
+		_native_has_bridge_sec = false
+		_native_clean_base.clear()
+		_native_base.clear()
 var _native_query_id := ""
 var _native_query_row: Dictionary = {}
+var _native_clean_base: Dictionary = {}
 var _native_base: Dictionary = {}
 var map_size: float = 2400.0
 var cell: float = CELL
@@ -113,32 +130,41 @@ const _NATIVE_MAPS = preload("res://scripts/world/native_maps.gd")
 const _TIME_SHIFT = preload("res://scripts/world/time_shift.gd")
 const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 const _NATIVE_CELL := 55.0
+const _INV_NATIVE_CELL := 1.0 / _NATIVE_CELL
 var _native_query_side: int = 0
 var _native_query_mask: PackedByteArray = PackedByteArray()
+var _native_query_land: PackedByteArray = PackedByteArray()
+var _native_has_low_bridge: bool = false
+var _native_has_bridge_sec: bool = false
+
+func _ensure_native_query_row() -> void:
+	_native_query_row = _NATIVE_MAPS.data(native_map_id)
+	_native_query_id = native_map_id
+	_native_query_side = int(_native_query_row.get("side", 0))
+	_native_query_mask = _native_query_row.get("mask", PackedByteArray())
+	_native_query_land = _native_query_row.get("movement_land", PackedByteArray())
+	_native_has_low_bridge = not _native_query_row.get("low_bridge_cells", {}).is_empty()
+	_native_has_bridge_sec = not _native_query_row.get("bridge_section_by_cell", {}).is_empty()
 
 func native_flags(point: Vector2) -> int:
-	var cx := floori(point.x / _NATIVE_CELL)
-	var cy := floori(point.y / _NATIVE_CELL)
+	var cx := floori(point.x * _INV_NATIVE_CELL)
+	var cy := floori(point.y * _INV_NATIVE_CELL)
 	if time_shift_area.has_area() and not _TIME_SHIFT.region(Vector2i(cx, cy), time_shift_area): return 0
 	if not bridge_flags.is_empty():
 		var bf = bridge_flags.get(Vector2i(cx, cy))
 		if bf != null: return int(bf)
 	# Keep the immutable map's shared row, not a cached walkability answer.
 	# Damage/repair overrides above and the row's mask are read on every query.
-	if _native_query_id != native_map_id or _native_query_side <= 0:
-		_native_query_row = _NATIVE_MAPS.data(native_map_id)
-		_native_query_id = native_map_id
-		_native_query_side = int(_native_query_row.get("side", 0))
-		_native_query_mask = _native_query_row.get("mask", PackedByteArray())
+	if _native_query_side <= 0:
+		_ensure_native_query_row()
 	var side := _native_query_side
 	if cx < 0 or cy < 0 or cx >= side or cy >= side: return 0
 	return _native_query_mask[cy * side + cx]
 
 # Shared authored map row only; occupants and damage stay live.
 func native_terrain_row() -> Dictionary:
-	if _native_query_id != native_map_id or _native_query_row.is_empty():
-		_native_query_row = preload("res://scripts/world/native_maps.gd").data(native_map_id)
-		_native_query_id = native_map_id
+	if _native_query_side <= 0 or _native_query_row.is_empty():
+		_ensure_native_query_row()
 	return _native_query_row
 
 # One shared snapshot detects direct grid edits as well as ordinary rebuilds.
@@ -187,25 +213,36 @@ func configure(p_map_size: float, p_cell: float = CELL) -> void:
 	cell = p_cell
 	cols = max(1, int(ceil(map_size / cell)))
 	rows = cols
-	_fill_cost()
-	_refresh_water_cost()
+	if not _fill_cost():
+		_refresh_water_cost()
 	epoch += 1
 	_fields.clear()
 
-func _fill_cost() -> void:
+func _fill_cost() -> bool:
 	_native_maps.clear()
 	var n := cols * rows
-	water_cost.resize(n)
+	var dims := Vector2i(cols, rows)
 	# Imported terrain is immutable. Structures and walls are stamped on fresh
 	# copies so destroying one can restore the original land or bridge below it.
-	if not _native_base.is_empty() and _native_base.id == native_map_id and _native_base.cell == cell and _native_base.dimensions == Vector2i(cols,rows):
+	if not _native_base.is_empty() and _native_base.id == native_map_id and _native_base.cell == cell and _native_base.dimensions == dims:
 		cost = _native_base.ground.duplicate()
 		crusher_cost = cost.duplicate()
 		_blocked = _native_base.blocked.duplicate()
 		_water_mask = _native_base.water.duplicate()
+		water_cost = _native_base.water_cost.duplicate()
+		amphibious_cost = _native_base.amphibious_cost.duplicate()
 		passages.reset(cost)
-		return
+		return true
 	_native_base.clear()
+	if _has_native_map and cell == _NATIVE_CELL and not time_shift_area.has_area() and _fill_native_aligned_cached(dims):
+		_native_base = {
+			"id": native_map_id, "cell": cell, "dimensions": dims,
+			"ground": cost.duplicate(), "blocked": _blocked.duplicate(), "water": _water_mask.duplicate(),
+			"water_cost": water_cost.duplicate(), "amphibious_cost": amphibious_cost.duplicate(),
+		}
+		passages.reset(cost)
+		return true
+	water_cost.resize(n)
 	crusher_cost.resize(n)
 	crusher_cost.fill(1.0)
 	cost.resize(n)
@@ -215,9 +252,75 @@ func _fill_cost() -> void:
 	_water_mask.resize(n)
 	_water_mask.fill(0)
 	_stamp_water()
-	if not native_map_id.is_empty():
-		_native_base = {"id":native_map_id, "cell":cell, "dimensions":Vector2i(cols,rows), "ground":cost.duplicate(), "blocked":_blocked.duplicate(), "water":_water_mask.duplicate()}
+	if _has_native_map:
+		_refresh_water_cost()
+		_native_base = {
+			"id": native_map_id, "cell": cell, "dimensions": dims,
+			"ground": cost.duplicate(), "blocked": _blocked.duplicate(), "water": _water_mask.duplicate(),
+			"water_cost": water_cost.duplicate(), "amphibious_cost": amphibious_cost.duplicate(),
+		}
+		passages.reset(cost)
+		return true
 	passages.reset(cost)
+	return false
+
+func _fill_native_aligned_cached(dims: Vector2i) -> bool:
+	if _native_clean_base.is_empty() or _native_clean_base.id != native_map_id or _native_clean_base.cell != cell or _native_clean_base.dimensions != dims:
+		if _native_query_side <= 0 or _native_query_id != native_map_id or _native_query_row.is_empty():
+			_ensure_native_query_row()
+		var side := _native_query_side
+		if cols > side or rows > side: return false
+		var flags_grid := _native_query_mask
+		var n := cols * rows
+		var base_ground := PackedFloat32Array()
+		var base_blocked := PackedByteArray()
+		var base_water := PackedByteArray()
+		var base_wc := PackedFloat32Array()
+		var base_ac := PackedFloat32Array()
+		base_ground.resize(n)
+		base_blocked.resize(n)
+		base_water.resize(n)
+		base_wc.resize(n)
+		base_ac.resize(n)
+		for y in rows:
+			var base := y * side
+			var offset := y * cols
+			for x in cols:
+				var index := offset + x
+				var flags := flags_grid[base + x]
+				base_ground[index] = 1.0 if (flags & 1) != 0 else -1.0
+				var wbit := 1 if (flags & 2) != 0 else 0
+				var bbit := 1 if flags == 0 or flags == 4 else 0
+				base_water[index] = wbit
+				base_blocked[index] = bbit
+				base_wc[index] = 1.0 if (wbit == 1 and bbit == 0) else -1.0
+				base_ac[index] = 1.0 if bbit == 0 else -1.0
+		_native_clean_base = {
+			"id": native_map_id, "cell": cell, "dimensions": dims,
+			"ground": base_ground, "blocked": base_blocked, "water": base_water,
+			"water_cost": base_wc, "amphibious_cost": base_ac,
+		}
+	cost = (_native_clean_base.ground as PackedFloat32Array).duplicate()
+	crusher_cost = cost.duplicate()
+	_blocked = (_native_clean_base.blocked as PackedByteArray).duplicate()
+	_water_mask = (_native_clean_base.water as PackedByteArray).duplicate()
+	water_cost = (_native_clean_base.water_cost as PackedFloat32Array).duplicate()
+	amphibious_cost = (_native_clean_base.amphibious_cost as PackedFloat32Array).duplicate()
+	if not bridge_flags.is_empty():
+		for point: Vector2i in bridge_flags:
+			if point.x >= 0 and point.y >= 0 and point.x < cols and point.y < rows:
+				var index := point.y * cols + point.x
+				var flags := int(bridge_flags[point])
+				var ground := 1.0 if (flags & 1) != 0 else -1.0
+				cost[index] = ground
+				crusher_cost[index] = ground
+				var wbit := 1 if (flags & 2) != 0 else 0
+				var bbit := 1 if flags == 0 or flags == 4 else 0
+				_water_mask[index] = wbit
+				_blocked[index] = bbit
+				water_cost[index] = 1.0 if (wbit == 1 and bbit == 0) else -1.0
+				amphibious_cost[index] = 1.0 if bbit == 0 else -1.0
+	return true
 
 ## 将水域标记为不可通行（-1）并记录水域掩码；水域不算“建筑遮挡”。
 ## 与建筑同源：旧版只测「格心在矩形内」，岸边同样漏一条 ~1 格的可通行带，
@@ -310,8 +413,8 @@ func _refresh_water_cost() -> void:
 func set_water(rects: Array, decks: Array = []) -> void:
 	water_rects = rects.duplicate()
 	bridge_decks = decks.duplicate()
-	_fill_cost()
-	_refresh_water_cost()
+	if not _fill_cost():
+		_refresh_water_cost()
 	epoch += 1
 
 func has_any_decks() -> bool:
@@ -353,11 +456,31 @@ func bridge_at(p: Vector2, margin := 0.0) -> Rect2:
 	return Rect2()
 
 func in_water(p: Vector2) -> bool:
-	if not native_map_id.is_empty():return native_flags(p)==2
+	if _has_native_map:
+		var cx := floori(p.x * _INV_NATIVE_CELL)
+		var cy := floori(p.y * _INV_NATIVE_CELL)
+		if time_shift_area.has_area() and not _TIME_SHIFT.region(Vector2i(cx, cy), time_shift_area): return false
+		if not bridge_flags.is_empty():
+			var bf = bridge_flags.get(Vector2i(cx, cy))
+			if bf != null: return int(bf) == 2
+		if _native_query_side <= 0: _ensure_native_query_row()
+		var side := _native_query_side
+		if cx < 0 or cy < 0 or cx >= side or cy >= side: return false
+		return _native_query_mask[cy * side + cx] == 2
 	return in_naval_water(p) and not near_deck(p)
 
 func in_naval_water(p: Vector2) -> bool:
-	if not native_map_id.is_empty():return (native_flags(p)&2)!=0
+	if _has_native_map:
+		var cx := floori(p.x * _INV_NATIVE_CELL)
+		var cy := floori(p.y * _INV_NATIVE_CELL)
+		if time_shift_area.has_area() and not _TIME_SHIFT.region(Vector2i(cx, cy), time_shift_area): return false
+		if not bridge_flags.is_empty():
+			var bf = bridge_flags.get(Vector2i(cx, cy))
+			if bf != null: return (int(bf) & 2) != 0
+		if _native_query_side <= 0: _ensure_native_query_row()
+		var side := _native_query_side
+		if cx < 0 or cy < 0 or cx >= side or cy >= side: return false
+		return (_native_query_mask[cy * side + cx] & 2) != 0
 	for r in water_rects:
 		if (r as Rect2).has_point(p):
 			return true
@@ -403,17 +526,18 @@ func is_blocked_before_roads(point:Vector2) -> bool:
 	return _terrain_before_roads[g.y*cols+g.x]<0
 
 func rebuild_terrain(blockers: Array, roads:Array=[]) -> void:
-	_fill_cost()
+	var domains_ready := _fill_cost()
 	for b in blockers:
 		if is_instance_valid(b):
-			_stamp_blocker(b)
+			_stamp_blocker(b, domains_ready)
 	_terrain_before_roads=_movement_grid(false,false,false).duplicate() if not roads.is_empty() else PackedFloat32Array()
 	for road in roads:
 		var length:float=road.start.distance_to(road.end)
 		var steps:=maxi(1,ceili(length/(cell*.45)))
-		for i in steps+1:_stamp(road.start.lerp(road.end,float(i)/steps),27.5)
+		for i in steps+1:_stamp(road.start.lerp(road.end,float(i)/steps),27.5, domains_ready)
 	# 建筑同样要从未通过的海军网格中抹掉（旧版只在 add_blocker 里刷新）
-	_refresh_water_cost()
+	if not domains_ready:
+		_refresh_water_cost()
 	epoch += 1
 
 ## 新增单个遮挡物（建筑落成时调用）
@@ -431,15 +555,37 @@ func _block_native_cell(point: Vector2i, wall: bool) -> void:
 			_native_maps[domain].set_point_solid(point)
 
 func _stamp_blocker(b, update_domains := false) -> void:
+	if b is Building:
+		var bld: Building = b
+		var pos: Vector2 = bld.global_position
+		var poly: PackedVector2Array = bld._fp_poly
+		if poly.size() >= 3:
+			# 建筑只按「占地 + 2」刷格：物理碰撞体已是精确多边形，刷太厚会把窄通道全堵死
+			var loc: Rect2 = bld._fp_aabb_local
+			var bounds := Rect2(loc.position + pos, loc.size)
+			passages.add_shape_with_bounds(pos, poly, bounds, 0.0, cell)
+			_stamp_rect(bounds.grow(2.0), true, bld.is_wall_type, update_domains)
+			return
+		poly = bld.footprint_poly()
+		if poly.size() >= 3:
+			var bounds := Placement.aabb(poly, pos)
+			passages.add_shape_with_bounds(pos, poly, bounds, 0.0, cell)
+			_stamp_rect(bounds.grow(2.0), true, bld.is_wall_type, update_domains)
+			return
+		passages.add_shape(pos, PackedVector2Array(), bld.radius, cell)
+		_stamp(pos, bld.radius + BLOCK_PAD, update_domains)
+		return
 	if b.has_method("footprint_poly"):
 		var poly: PackedVector2Array = b.footprint_poly()
 		if poly.size() >= 3:
-			# 建筑只按「占地 + 2」刷格：物理碰撞体已是精确多边形，刷太厚会把窄通道全堵死
-			passages.add_shape(b.global_position, poly, 0.0, cell)
-			_stamp_rect(Placement.aabb(poly, b.global_position).grow(2.0), true, b is Building and WallArt.is_wall(b.data), update_domains)
+			var pos: Vector2 = b.global_position
+			var bounds := Placement.aabb(poly, pos)
+			passages.add_shape_with_bounds(pos, poly, bounds, 0.0, cell)
+			_stamp_rect(bounds.grow(2.0), true, false, update_domains)
 			return
-	passages.add_shape(b.global_position, PackedVector2Array(), float(b.radius), cell)
-	_stamp(b.global_position, float(b.get("radius")) + BLOCK_PAD, update_domains)
+	var r := float(b.get("radius"))
+	passages.add_shape(b.global_position, PackedVector2Array(), r, cell)
+	_stamp(b.global_position, r + BLOCK_PAD, update_domains)
 
 ## 把与矩形相交的格全部标记为不可通行
 func _stamp_rect(rect: Rect2, blocks: bool = true, wall:bool=false, update_domains := false) -> void:
@@ -447,14 +593,32 @@ func _stamp_rect(rect: Rect2, blocks: bool = true, wall:bool=false, update_domai
 	# 建筑每条边都会漏出一整条 ~1 格宽的「可通行带」，单位贴墙行进时流场在漏格处给出
 	# 指向建筑内部的方向，被物理墙挡住后原地卡死（实测可 100% 冻结）。
 	# 正解：格心落在「矩形外扩半格」范围内即视为与矩形相交，逐边最多补回 1 格。
-	var grown := rect.grow(cell * 0.5)
+	var half := cell * 0.5
+	var grown := rect.grow(half)
+	if grown.size.x <= 0.0 or grown.size.y <= 0.0:
+		return
+	var gx0 := grown.position.x
+	var gy0 := grown.position.y
+	var gx1 := grown.end.x
+	var gy1 := grown.end.y
 	var minc := _cell_of(grown.position)
 	var maxc := _cell_of(grown.end)
+	var c := cell
+	var nm_list: Array = []
+	if blocks and update_domains and not _native_maps.is_empty():
+		for domain in _native_maps:
+			if domain != 3 or not wall:
+				nm_list.append(_native_maps[domain])
+	var has_nm := not nm_list.is_empty()
 	for cy in range(minc.y, maxc.y + 1):
+		var ccy := cy * c + half
+		if ccy < gy0 or ccy >= gy1:
+			continue
+		var row_off := cy * cols
 		for cx in range(minc.x, maxc.x + 1):
-			var cc := Vector2(cx * cell + cell * 0.5, cy * cell + cell * 0.5)
-			if grown.has_point(cc):
-				var i := cy * cols + cx
+			var ccx := cx * c + half
+			if ccx >= gx0 and ccx < gx1:
+				var i := row_off + cx
 				cost[i] = -1.0
 				if not wall:crusher_cost[i]=-1.0
 				# 旧版漏了这一步：_refresh_water_cost() 只看 _blocked，
@@ -464,7 +628,10 @@ func _stamp_rect(rect: Rect2, blocks: bool = true, wall:bool=false, update_domai
 					if update_domains:
 						water_cost[i] = -1.0
 						amphibious_cost[i] = -1.0
-						if not _native_maps.is_empty(): _block_native_cell(Vector2i(cx,cy), wall)
+						if has_nm:
+							var pt := Vector2i(cx, cy)
+							for nm in nm_list:
+								nm.set_point_solid(pt)
 
 func _stamp(center: Vector2, r: float, update_domains := false) -> void:
 	var minc := _cell_of(center - Vector2(r, r))

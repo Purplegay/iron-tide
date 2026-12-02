@@ -36,7 +36,7 @@ func exercise_mode(mode: String) -> void:
 	var button: Button = hud._prod_buttons["TNKD"]
 	check(button.disabled, prefix + "tank destroyer requires radar despite 7600 funds")
 	check("空指部" in button.tooltip_text, prefix + "tooltip names missing radar", button.tooltip_text)
-	check("空指部" in hud._prod_status_labels["TNKD"].text, prefix + "card names missing prerequisite")
+	check("空指部" in hud.production_card_status("TNKD"), prefix + "card names missing prerequisite")
 	messages.clear()
 	hud._queue("TNKD")
 	check("空指部" in last_message() and not "资金不足" in last_message(), prefix + "rejection names prerequisite", last_message())

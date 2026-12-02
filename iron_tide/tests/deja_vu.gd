@@ -304,43 +304,67 @@ func run_attack_buildings() -> void:
 	var chronos: Array = w.buildings.filter(func(b): return w.actor_alive(b) and b.building_id == "GACSPH")
 	expect(chronos.size() == 1 and not chronos[0].broadcasts_superweapon(), "爱因斯坦移交前超时空传送仪不提前广播倒计时")
 
-	# Advance fog clock past 10s temporary reveal & rebuild fog so we prove buildings NEVER degrade into unclickable silhouettes!
+	# Advance past 60s (>45s Sell KIA timer!) & rebuild fog so we prove:
+	# 1) Event 17 (NoFactoriesLeft) NEVER misfires on German outposts that still have their barracks alive!
+	# 2) All 9 German outpost buildings stay alive, live-visible, and clickable with red attack cursor!
+	for _t in 120:
+		w.DejaVu.tick(w, 0.5)
 	if w.fog != null:
-		w.fog.sight_clock += 15.0
+		w.fog.sight_clock += 65.0
 		w.fog.rebuild()
+	var sc_after_60: Dictionary = w.allied_state.deja_vu.script
+	var no_premature_sell: bool = not sc_after_60.fired.has("043b06cc") and not sc_after_60.fired.has("0950d82c") and not sc_after_60.fired.has("09517c1c") \
+		and not sc_after_60.enabled.has("043a9bbc") and not sc_after_60.enabled.has("043a98ac") and not sc_after_60.enabled.has("0951711c")
+	expect(no_premature_sell, "推进60秒后 Event 17 (NoFactoriesLeft) 未误触三座德军前哨自毁出售链")
+
 	var g_blds := []
 	var g1_pile = null
-	var g1_pill = null
+	var g1_pills := []
+	var g2_pile = null
+	var g2_pills := []
 	for b in w.buildings:
 		if not w.actor_alive(b) or b.side != "enemy": continue
 		var room := str(b.special.get("deja_vu_room", ""))
 		if room in ["German1 House", "German2 House", "German3 House"]:
 			g_blds.append(b)
 			if room == "German1 House" and b.building_id == "GAPILE": g1_pile = b
-			if room == "German1 House" and b.building_id == "GAPILL" and g1_pill == null: g1_pill = b
+			if room == "German1 House" and b.building_id == "GAPILL": g1_pills.append(b)
+			if room == "German2 House" and b.building_id == "GAPILE": g2_pile = b
+			if room == "German2 House" and b.building_id == "GAPILL": g2_pills.append(b)
+	var g1_pill = g1_pills[0] if not g1_pills.is_empty() else null
 	var all_live_visible := true
 	for b in g_blds:
 		if not b.visible or not w.actor_visible_to("ally", b):
 			all_live_visible = false
-	expect(g_blds.size() == 9 and all_live_visible, "超过10秒迷雾刷新后，3座德军前哨全部9座兵营/碉堡仍实时可见可点选")
+	expect(g_blds.size() == 9 and g1_pills.size() == 2 and g1_pile != null and all_live_visible, "推进60秒与迷雾刷新后，3座德军前哨全部9座兵营/碉堡均存活且实时可见可点选")
 
-	# Simulate rendered sprite state (_art_source/_art_frame) as in headed _draw() and verify pixel-exact _pick_enemy_at
+	# Simulate rendered sprite state (_art_source/_art_frame) as in headed _draw() and verify pixel-exact _pick_enemy_at & cursor on ALL 9 German buildings
 	var htnks := []
+	var seng = null
 	for u in ally_units:
 		if u.unit_id == "HTNK": htnks.append(u)
+		if u.unit_id == "SENGINEER" and seng == null: seng = u
 	w.clear_selection()
 	for u in htnks: w.select_unit(u, true)
-	for b in [g1_pile, g1_pill]:
-		if b != null and not b._ra2.is_empty():
+	var all_9_attackable := true
+	for b in g_blds:
+		if not b._ra2.is_empty():
 			b._art_source = b._ra2
 			b._art_frame = 0
 			b._art_aframes = [0]
 			b._art_sc = Building.RA2_SPRITE_SCALE
 			b._art_lift = 0.0
-	var picked_pile = w._pick_enemy_at(g1_pile.art_center()) if g1_pile != null else null
-	var picked_pill = w._pick_enemy_at(g1_pill.art_center()) if g1_pill != null else null
-	expect(picked_pile == g1_pile, "有贴图帧状态下鼠标点击德军兵营 GAPILE 命中敌方目标")
-	expect(picked_pill == g1_pill, "有贴图帧状态下鼠标点击德军碉堡 GAPILL 命中敌方目标")
+		if w._pick_enemy_at(b.art_center()) != b or w.command_cursor.sample_pointer(b.art_center()) != "attack":
+			all_9_attackable = false
+	expect(all_9_attackable, "有贴图帧状态下全部9座德军前哨兵营与碉堡均命中敌方目标并显示红色攻击准星")
+
+	# Verify Einstein Lab CALAB is destroy-only (non-capturable even when SENGINEER is in mixed selection)
+	var labs: Array = w.buildings.filter(func(b): return w.actor_alive(b) and b.building_id == "CALAB")
+	if not labs.is_empty() and seng != null:
+		w.select_unit(seng, true)
+		expect(not AlliedAbilities.building_capturable(labs[0]) and w.command_cursor.sample_pointer(labs[0].art_center()) == "attack", "爱因斯坦实验室 CALAB 不可占领，混编工程师仍显示攻击准星")
+		w.clear_selection()
+		for u in htnks: w.select_unit(u, true)
 
 	# Verify GAWALL & GASAND are clickable & attackable
 	var sand = null
@@ -357,28 +381,62 @@ func run_attack_buildings() -> void:
 	expect(sand != null and w._pick_enemy_at(sand.global_position) == sand, "沙袋工事 GASAND 可被右键拾取攻击拆除")
 	expect(wall != null and w._pick_enemy_at(wall.global_position) == wall, "围墙 GAWALL 可被右键拾取攻击拆除")
 
-	# Real right-click attack on German1 Pillbox & Barracks until actually damaged and destroyed!
-	if g1_pill != null and htnks.size() >= 4:
-		var hp0: float = g1_pill.hp
-		for i in 4:
-			htnks[i].global_position = g1_pill.global_position + Vector2(140 + i * 24, -40 + i * 18)
-		w._issue_order(g1_pill.art_center(), false, false)
-		expect(htnks[0].attack_target == g1_pill and htnks[0].attack_ordered, "右键德军碉堡成功下达集火指令")
-		for _s in 180:
-			await get_tree().physics_frame
-			if not w.actor_alive(g1_pill): break
-		expect(not w.actor_alive(g1_pill) or g1_pill.hp < hp0 * 0.3, "4辆犀牛坦克真实开火摧毁/重创德军机枪碉堡 (alive=%s hp=%.0f/%.0f)" % [str(w.actor_alive(g1_pill)), g1_pill.hp if is_instance_valid(g1_pill) else 0.0, hp0])
+	# Real right-click attack on ALL 3 top-right German1 buildings (2 Pillboxes + 1 Barracks) until destroyed!
+	for idx in g1_pills.size():
+		var pill = g1_pills[idx]
+		if pill != null and htnks.size() >= 4:
+			var hp0: float = pill.hp
+			for i in 4:
+				htnks[i].global_position = pill.global_position + Vector2(140 + i * 24, -40 + i * 18)
+			w._issue_order(pill.art_center(), false, false)
+			expect(htnks[0].attack_target == pill and htnks[0].attack_ordered, "右键右上角德军碉堡 #%d 成功下达集火指令" % (idx + 1))
+			for _s in 180:
+				await get_tree().physics_frame
+				if not w.actor_alive(pill): break
+			expect(not w.actor_alive(pill) or pill.hp < hp0 * 0.3, "4辆犀牛坦克真实开火摧毁/重创右上角德军机枪碉堡 #%d (alive=%s hp=%.0f/%.0f)" % [idx + 1, str(w.actor_alive(pill)), pill.hp if is_instance_valid(pill) else 0.0, hp0])
 
 	if g1_pile != null and htnks.size() >= 4:
 		var hp1: float = g1_pile.hp
 		for i in 4:
 			htnks[i].global_position = g1_pile.global_position + Vector2(150 + i * 24, 30 - i * 16)
 		w._issue_order(g1_pile.art_center(), false, false)
-		expect(htnks[0].attack_target == g1_pile and htnks[0].attack_ordered, "右键德军兵营成功下达集火指令")
+		expect(htnks[0].attack_target == g1_pile and htnks[0].attack_ordered, "右键右上角德军兵营成功下达集火指令")
 		for _s in 240:
 			await get_tree().physics_frame
 			if not w.actor_alive(g1_pile): break
-		expect(not w.actor_alive(g1_pile) or g1_pile.hp < hp1 * 0.4, "4辆犀牛坦克真实开火摧毁/重创德军兵营 (alive=%s hp=%.0f/%.0f)" % [str(w.actor_alive(g1_pile)), g1_pile.hp if is_instance_valid(g1_pile) else 0.0, hp1])
+		expect(not w.actor_alive(g1_pile) or g1_pile.hp < hp1 * 0.4, "4辆犀牛坦克真实开火摧毁/重创右上角德军兵营 (alive=%s hp=%.0f/%.0f)" % [str(w.actor_alive(g1_pile)), g1_pile.hp if is_instance_valid(g1_pile) else 0.0, hp1])
+
+	# Positive Event 17 (NoFactoriesLeft) test: destroy ONLY German2 Barracks -> 45s later Action 9 cleanly sells German2 Pillboxes with 0 ghost silhouettes while German3 stays alive!
+	if g2_pile != null and g2_pills.size() == 2:
+		var g2_pill_pts := [g2_pills[0].global_position, g2_pills[1].global_position]
+		g2_pile.receive_hit(99999.0, "explosion", {}, null, "HE")
+		await get_tree().physics_frame
+		w.DejaVu.tick(w, 0.5)
+		expect(w.allied_state.deja_vu.script.fired.has("0950d82c") and w.allied_state.deja_vu.script.enabled.has("043a98ac"), "正例：摧毁 German2 兵营后 Event 17 (NoFactoriesLeft) 正确激活 45s Sell KIA_02")
+		for _t in 95:
+			w.DejaVu.tick(w, 0.5)
+		await get_tree().physics_frame
+		if w.fog != null: w.fog.rebuild()
+		var g2_left := 0
+		var g3_left := 0
+		for b in w.buildings:
+			if not w.actor_alive(b) or b.side != "enemy": continue
+			var rm := str(b.special.get("deja_vu_room", ""))
+			if rm == "German2 House": g2_left += 1
+			elif rm == "German3 House": g3_left += 1
+		var g2_ghosts := 0
+		if w.fog != null and w.fog.building_memory != null:
+			for pt in g2_pill_pts:
+				if w.fog.building_memory.records.has(pt) or w.fog.building_memory.shown.has(pt):
+					g2_ghosts += 1
+		expect(g2_left == 0 and g2_ghosts == 0 and g3_left == 3, "45秒后 Action 9 干净出售 German2 残余碉堡且零迷雾残影，同时 German3 仍完整存活 (g2=%d ghosts=%d g3=%d)" % [g2_left, g2_ghosts, g3_left])
+
+		# Legacy save sanitization check: prematurely-armed German3 Sell KIA_02 is disarmed on load when German3 Barracks is alive
+		var sc3: Dictionary = w.allied_state.deja_vu.script
+		sc3.fired["09517c1c"] = true
+		sc3.enabled["0951711c"] = float(sc3.time)
+		w.DejaVu._recover_after_load(w)
+		expect(not w.allied_state.deja_vu.script.enabled.has("0951711c") and w.allied_state.deja_vu.script.enabled.has("09517c1c"), "旧存档读档自动修复已误触发的德军前哨自毁倒计时")
 
 func run_cg_replay() -> void:
 	var env := await launch_from_menu(1, false)
@@ -409,6 +467,15 @@ func run_cg_replay() -> void:
 	var chapters: Array = groups.map(func(g): return str(g.chapter))
 	expect(chapters == ["01", "02", "07"], "CG 收藏苏军目录按关卡号自动升序排列（01→02→07，实际=%s）" % str(chapters))
 	expect(ResourceLoader.exists("res://assets/ui/cg_gallery/S02_F00E.webp"), "S02_F00E 收藏封面 WebP 可加载")
+	const Gallery = preload("res://scripts/screens/cg_collection.gd")
+	var poster: Texture2D = Gallery.POSTERS.get("S02_F00E")
+	expect(poster != null and poster.get_width() > 0 and poster.resource_path.ends_with("S02_F00E.webp"), "CG 收藏界面 POSTERS 已登记 S02_F00E 封面帧")
+	var gallery_scene := (preload("res://scenes/cg_collection.tscn") as PackedScene).instantiate()
+	add_child(gallery_scene)
+	var s02_card: Button = gallery_scene.find_child("S02_F00E", true, false) as Button
+	var s02_preview: TextureRect = s02_card.get_node("FilmPreview") as TextureRect if s02_card != null else null
+	expect(s02_card != null and not s02_card.disabled and s02_preview != null and s02_preview.texture != null and s02_preview.texture.resource_path.ends_with("S02_F00E.webp") and int(s02_preview.material.get_shader_parameter("screen_type")) == 1, "CG 收藏界面 S02_F00E 已解锁卡片实际渲染封面帧而非雪花")
+	gallery_scene.free()
 	var Film = preload("res://scripts/ui/hollywood_film.gd")
 	var replay_closed := [false]
 	var opened: bool = Film.show_replay(w, "S02_F00E", func(): replay_closed[0] = true)

@@ -92,7 +92,7 @@ func _build() -> void:
 	_fog_check.tooltip_text = "未探索区域隐藏；已探索地形保留，失去视野的敌军不可选取或持续锁定。双方遵守相同视野规则；开局仅标明各自最近矿区的地形位置，不揭露敌军。"
 	rule_row.add_child(_fog_check)
 	_color_opt = HouseColor.color_picker(HouseColor.player_id)
-	_layout_opt = _opt(rule_row, "地图（含尤复原图）", preload("res://scripts/world/skirmish_maps.gd").NAMES, 0)
+	_layout_opt = _opt(rule_row, "地图（含原版地图）", preload("res://scripts/world/skirmish_maps.gd").NAMES, 0)
 	for i in Preferences.OPTIONS.map_layout.size():
 		var map_id:String=Preferences.OPTIONS.map_layout[i]
 		_layout_opt.get_popup().set_item_tooltip(i,str(preload("res://scripts/world/skirmish_maps.gd").MAPS.get(map_id,{}).get("desc","")))
@@ -447,7 +447,10 @@ func _refresh_map_preview() -> void:
 	_map_opt.tooltip_text="这张地图大小固定。" if native.has(id) else "自制地图尺寸"
 	if native.has(id):
 		var row:Dictionary=native.data(id)
-		_map_description.text="%s · 尤复原版地图导入\n%s · 保留原图尺寸 · 原图 %d 个出生点，最多支持 %d 家参战\n直接在「地图选位」下拉框选择出生点；已占用的位置会互换。\n适配限制：地势暂为平面，部分中立物件和桥梁破坏尚未完整支持。"%[row.title,{"TEMPERATE":"温带","SNOW":"雪地","URBAN":"都市"}.get(row.theater,row.theater),row.starts.size(),row.starts.size()]
+		if str(row.get("source_game", "")) == "RA3":
+			_map_description.text="%s · 红警3 原版真 3D 地图移植\n实时 3D 地形/36 层无损原版地表法线/动态热带珊瑚海浪/989 个真 3D 场景物件与实时阴影 · %d 个对称出生点\n含 6 处陆地矿脉、2 座高地油井、4 座可驻军提基草屋与 1 座可占领科技观察站；支持陆海空两栖与高地斜坡通视机制。"%[row.title,row.starts.size()]
+		else:
+			_map_description.text="%s · 尤复原版地图导入\n%s · 保留原图尺寸 · 原图 %d 个出生点，最多支持 %d 家参战\n直接在「地图选位」下拉框选择出生点；已占用的位置会互换。\n适配限制：地势暂为平面，部分中立物件和桥梁破坏尚未完整支持。"%[row.title,{"TEMPERATE":"温带","SNOW":"雪地","URBAN":"都市"}.get(row.theater,row.theater),row.starts.size(),row.starts.size()]
 	else:
 		var maps=preload("res://scripts/world/skirmish_maps.gd")
 		_map_description.text="%s · Iron Tide 自制布局\n%s\n直接在「地图选位」下拉框选择出生点。金点为矿区，白点为油井。\n切换后点击「开始遭遇战」生成新地图；读取存档仍保留存档中的旧地图。"%[maps.NAMES[maps.IDS.find(id)],maps.MAPS.get(id,{}).get("desc","海岸与水道的基础布局。")]

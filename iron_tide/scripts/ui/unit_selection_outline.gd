@@ -16,6 +16,7 @@ var used := 0
 var width := SCREEN_WIDTH
 var color := COLOR
 var layers: Array[Layer] = []
+var _last_iso_gen: int = -1
 static var _active_actor: CanvasItem = null
 static var _active_outline = null
 static var _active_layers: Array[Layer] = []
@@ -27,7 +28,11 @@ static var _active_outline_ids: Dictionary = {}
 static var _iso_pose_angle := NAN
 static var _iso_pose_k := NAN
 static var _iso_pose := Transform2D()
+static var _iso_pose_gen: int = 0
+static var _frame_id := -1
 static var _frame_w_vp: Viewport = null
+static var _frame_w_world: Node = null
+static var _frame_w_zoom := Vector2.INF
 static var _frame_w_cx := Vector2.INF
 static var _frame_w_cy := Vector2.INF
 static var _frame_w_pose := Transform2D()
@@ -85,10 +90,15 @@ static func begin_known(actor, has_attack: bool, has_friend: bool) -> void:
 	if (not is_unit and not is_bldg) or actor._dead or actor.hp <= 0.0 or not actor.is_visible_in_tree():
 		clear(actor)
 		return
-	if is_unit and (actor.embarked_in != null or MISSILE_IDS.has(actor.unit_id)):
-		clear(actor)
-		return
-	if not has_attack and not has_friend and not (is_unit and actor.selected):
+	if is_unit:
+		var u_chk: Unit = actor
+		if u_chk.embarked_in != null or u_chk._is_missile_unit:
+			clear(actor)
+			return
+		if not has_attack and not has_friend and not u_chk.selected:
+			clear(actor)
+			return
+	elif not has_attack and not has_friend:
 		clear(actor)
 		return
 	var outline = actor._selection_outline
@@ -113,28 +123,51 @@ static func begin_known(actor, has_attack: bool, has_friend: bool) -> void:
 		col = OWN_COLOR if actor._is_ally else FRIEND_COLOR
 	else:
 		col = COLOR
-	outline.color = col
-	var ang := Iso.eff_angle()
-	if ang != _iso_pose_angle or Iso.K != _iso_pose_k:
-		_iso_pose_angle = ang; _iso_pose_k = Iso.K
-		_iso_pose = Transform2D(ang, Iso.up(), 0.0, Vector2.ZERO)
-	var pose: Transform2D = actor.body_draw_transform() if is_unit else _iso_pose
-	if outline.transform != pose: outline.transform = pose
+	if outline.color != col: outline.color = col
+	var cf := Engine.get_process_frames()
+	if cf != _frame_id:
+		_frame_id = cf
+		var ang := Iso.eff_angle()
+		if ang != _iso_pose_angle or Iso.K != _iso_pose_k:
+			_iso_pose_angle = ang; _iso_pose_k = Iso.K
+			_iso_pose = Transform2D(ang, Iso.up(), 0.0, Vector2.ZERO)
+			_iso_pose_gen += 1
+		_frame_w_vp = null
+		_frame_w_world = null
+	var is_iso: bool = not is_unit or (actor as Unit)._rock_t <= 0.0
+	var pose: Transform2D
+	if is_iso:
+		pose = _iso_pose
+		if outline._last_iso_gen != _iso_pose_gen:
+			if outline.transform != pose: outline.transform = pose
+			outline._last_iso_gen = _iso_pose_gen
+	else:
+		pose = actor.body_draw_transform()
+		outline._last_iso_gen = -1
+		if outline.transform != pose: outline.transform = pose
 	var w_val: float
-	if actor.rotation == 0.0 and actor.scale == Vector2.ONE and pose == _iso_pose:
-		var vp: Viewport = actor.get_viewport()
-		var ct: Transform2D = vp.get_canvas_transform()
-		if not is_same(vp, _frame_w_vp) or ct.x != _frame_w_cx or ct.y != _frame_w_cy or _frame_w_pose != _iso_pose:
-			_frame_w_vp = vp
-			_frame_w_cx = ct.x
-			_frame_w_cy = ct.y
-			_frame_w_pose = _iso_pose
-			_frame_w_val = SCREEN_WIDTH / maxf(0.1, (ct * _iso_pose).x.length())
-		w_val = _frame_w_val
+	if is_iso and actor.rotation == 0.0 and actor.scale == Vector2.ONE:
+		var actor_world: Node = (actor as Unit)._combat_world if is_unit else (actor as Building).battle
+		var w_cam: Camera2D = (actor_world as Battle).camera if actor_world is Battle else null
+		if actor_world != null and is_same(actor_world, _frame_w_world) and w_cam != null and w_cam.zoom == _frame_w_zoom:
+			w_val = _frame_w_val
+		else:
+			var vp: Viewport = actor.get_viewport()
+			var ct: Transform2D = vp.get_canvas_transform()
+			if not is_same(vp, _frame_w_vp) or ct.x != _frame_w_cx or ct.y != _frame_w_cy or _frame_w_pose != _iso_pose:
+				_frame_w_vp = vp
+				_frame_w_cx = ct.x
+				_frame_w_cy = ct.y
+				_frame_w_pose = _iso_pose
+				_frame_w_val = SCREEN_WIDTH / maxf(0.1, (ct * _iso_pose).x.length())
+			if actor_world != null and w_cam != null:
+				_frame_w_world = actor_world
+				_frame_w_zoom = w_cam.zoom
+			w_val = _frame_w_val
 	else:
 		var transform: Transform2D = actor.get_global_transform_with_canvas() * pose
 		w_val = SCREEN_WIDTH / maxf(0.1, transform.x.length())
-	outline.width = w_val
+	if outline.width != w_val: outline.width = w_val
 	_active_actor = actor
 	_active_outline = outline
 	_active_layers = outline.layers
@@ -169,13 +202,14 @@ static func capture_active(texture: Texture2D, destination: Rect2, source: Rect2
 		layer.last_color = col
 	var expanded := destination.grow(w)
 	if not same_tex or layer.last_source != source:
+		var size := texture.get_size()
+		var new_inv := Vector2(1.0 / maxf(1.0, size.x), 1.0 / maxf(1.0, size.y))
 		if not same_tex:
-			var size := texture.get_size()
-			layer.inv_tex_size = Vector2(1.0 / size.x, 1.0 / size.y)
 			mat.set_shader_parameter(&"silhouette_texture", texture)
-			mat.set_shader_parameter(&"texel_size", layer.inv_tex_size)
-		var inv := layer.inv_tex_size
-		mat.set_shader_parameter(&"source_region", Vector4(source.position.x * inv.x, source.position.y * inv.y, source.size.x * inv.x, source.size.y * inv.y))
+		if not same_tex or layer.inv_tex_size != new_inv:
+			layer.inv_tex_size = new_inv
+			mat.set_shader_parameter(&"texel_size", new_inv)
+		mat.set_shader_parameter(&"source_region", Vector4(source.position.x * new_inv.x, source.position.y * new_inv.y, source.size.x * new_inv.x, source.size.y * new_inv.y))
 	if layer.last_border != w:
 		mat.set_shader_parameter(&"border", w)
 	if layer.last_border != w or layer.destination.size != expanded.size:

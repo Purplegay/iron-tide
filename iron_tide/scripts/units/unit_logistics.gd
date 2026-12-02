@@ -240,6 +240,10 @@ func tick(delta: float) -> bool:
 				# An interrupted sortie may still have every round. Rejoin the airport
 				# cycle even if a legacy save already left the aircraft on open ground.
 				request_return()
+			elif _campaign_ai_airfield_plane() and not unit.has_move_order and not valid_target(unit.attack_target):
+				# Campaign AI airfield planes (e.g. scripted raids) finish moving/attacking
+				# and return to a friendly airfield instead of idling on open terrain.
+				request_return()
 		if air_state != "flying":
 			return tick_return(delta)
 	if unit.unit_id == "SCHP":
@@ -423,18 +427,23 @@ func _ai_airfield_plane() -> bool:
 	var world = unit._battle_world()
 	return is_instance_valid(world) and world.skirmish
 
+func _campaign_ai_airfield_plane() -> bool:
+	if not BattleRequest.is_ai_house(unit.side) or not GameData._ra2_flag(source.get("AirportBound", false)): return false
+	var world = unit._battle_world()
+	return is_instance_valid(world) and not world.skirmish
+
 func tick_return(delta: float) -> bool:
 	if not is_instance_valid(home) or home.hp <= 0.0 or home.side != unit.side:
 		airport_repair_elapsed = 0.0
 		reload_elapsed = 0.0
 		air_state = "returning"
 		_home_retry -= delta
-		if _home_retry <= 0.0 or not _ai_airfield_plane():
+		if _home_retry <= 0.0 or not (_ai_airfield_plane() or _campaign_ai_airfield_plane()):
 			_home_retry = 1.0
 			choose_home()
 		if not is_instance_valid(home) or home.hp <= 0 or home.side != unit.side:
-			if _ai_airfield_plane():
-				unit.flight.altitude(1.0, delta)
+			unit.flight.altitude(1.0, delta)
+			if _ai_airfield_plane() or _campaign_ai_airfield_plane():
 				if is_instance_valid(_waiting_airfield) and _waiting_airfield.hp > 0.0 and _waiting_airfield.side == unit.side:
 					var angle := float(unit.get_instance_id() % 16) * TAU / 16.0
 					var offset := Vector2.from_angle(angle) * 120.0

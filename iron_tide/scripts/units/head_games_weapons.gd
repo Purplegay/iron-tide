@@ -64,7 +64,7 @@ static func tower(tower_building, delta: float) -> void:
 	if links.size()>=3: return
 	for unit in tower_building.battle.units:
 		if not AlliedAbilities.alive(unit) or unit.is_air or unit.embarked_in!=null or unit.side=="neutral" or BattleRequest.friendly(unit.side,tower_building.side): continue
-		if NavalContact.underwater_type(unit) or AlliedAbilities.concealed(unit, tower_building.side): continue
+		if NavalContact.submerged(unit) or AlliedAbilities.concealed(unit, tower_building.side): continue
 		if unit.special.get("expedition_mission_unit", false): continue
 		if AlliedAbilities.flag(unit,"ImmuneToPsionics") or unit.special.has("controller") or unit.position.distance_to(tower_building.position)>385: continue
 		links.append(unit)

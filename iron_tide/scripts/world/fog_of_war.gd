@@ -63,6 +63,19 @@ var _obs_team_by_slot: Array = []
 var _moved_old_buf: Array = []
 var _moved_cur_buf: Array = []
 var _found_tracks: Dictionary = {}
+var _scout_epoch: int = 0
+var _scout_actors: Dictionary = {}
+var _tracked_scouts_ref: Dictionary = {}
+var _vanished_old_buf: Array = []
+var _surface_img: Image = null
+var _vis_identical_leader: Dictionary = {}
+var _vis_side_mutated := false
+var _exp_identical_leader: Dictionary = {}
+var _exp_tracked_refs: Dictionary = {}
+var _exp_side_mutated := false
+var _broadcast_masks: Dictionary = {}
+var _broadcast_keys: Dictionary = {}
+var _broadcast_proj_xform := Transform2D.IDENTITY
 
 class _FoundTrack extends RefCounted:
 	var team
@@ -154,7 +167,13 @@ class VacatedScratch extends RefCounted:
 var _foundation_masks: Dictionary = {}
 var _foundation_keys: Dictionary = {}
 var _scout_tiles: Dictionary = {}
+var _scout_radii: Dictionary = {}
 var _building_sight_cells: Dictionary = {}
+var _proj_angle := NAN
+var _proj_k := NAN
+var _proj_xform := Transform2D.IDENTITY
+var _proj_margin := Vector2.ZERO
+var _proj_inv := Transform2D.IDENTITY
 var _white_cells: Image
 var _previous_visible := PackedByteArray()
 var _previous_explored := PackedByteArray()
@@ -169,72 +188,108 @@ class SightBatch:
 	var width: int
 	var task := -1
 	var tiles: Dictionary = {}
+	var prev_radii: Dictionary = {}
 
 	func rasterize() -> void:
-		var next := {}
+		var next_tiles := {}
+		var next_radii := {}
 		var max_idx := width - 1
+		var inv_c := INV_CELL
+		var cell_sz := CELL
+		var dst := mask
 		for i in points.size():
 			var point := points[i]
 			var radius := radii[i]
-			var prev = tiles.get(point)
-			if prev is Dictionary and prev.radius == radius:
-				var cached_img: Image = prev.image
-				mask.blit_rect_mask(cached_img, cached_img, prev.rect, prev.origin)
-				next[point] = prev
-			elif prev is float and prev == radius:
+			var tile = tiles.get(point)
+			if tile != null and tile.radius == radius:
+				dst.blit_rect_mask(tile.image, tile.image, tile.rect, tile.origin)
+				next_tiles[point] = tile
+			elif prev_radii.get(point, -1.0) == radius:
 				var px := point.x
 				var py := point.y
-				var lo_x := maxi(0, floori((px - radius) * INV_CELL))
-				var hi_x := mini(max_idx, floori((px + radius) * INV_CELL))
-				var lo_y := maxi(0, floori((py - radius) * INV_CELL))
-				var hi_y := mini(max_idx, floori((py + radius) * INV_CELL))
+				var lo_x := maxi(0, floori((px - radius) * inv_c))
+				var hi_x := mini(max_idx, floori((px + radius) * inv_c))
+				var lo_y := maxi(0, floori((py - radius) * inv_c))
+				var hi_y := mini(max_idx, floori((py + radius) * inv_c))
 				if hi_x < lo_x or hi_y < lo_y: continue
-				var lo := Vector2i(lo_x, lo_y)
 				var iw := hi_x - lo_x + 1
 				var ih := hi_y - lo_y + 1
 				var image := Image.create(iw, ih, false, Image.FORMAT_LA8)
 				image.fill(Color.TRANSPARENT)
-				# Calculate in original world coordinates, including exact cell edges.
 				var r2 := radius * radius
+				var cy := floori(py * inv_c)
+				var y0 := float(lo_y) * cell_sz
+				# Calculate in original world coordinates, including exact cell edges.
 				for y in range(lo_y, hi_y + 1):
-					var y0 := y * CELL
-					var dy := py - clampf(py, y0, y0 + CELL)
+					if y == cy:
+						image.fill_rect(Rect2i(0, y - lo_y, iw, 1), Color.WHITE)
+						y0 += cell_sz
+						continue
+					var dy := (py - (y0 + cell_sz)) if y < cy else (y0 - py)
+					y0 += cell_sz
 					var span2 := r2 - dy * dy
 					if span2 < 0.0: continue
 					var span := sqrt(span2)
-					var left := maxi(lo_x, ceili((px - span) * INV_CELL) - 1)
-					var right := mini(hi_x, floori((px + span) * INV_CELL))
+					var left := maxi(lo_x, ceili((px - span) * inv_c) - 1)
+					var right := mini(hi_x, floori((px + span) * inv_c))
 					if left <= right: image.fill_rect(Rect2i(left - lo_x, y - lo_y, right - left + 1, 1), Color.WHITE)
-				var r_img := Rect2i(0, 0, iw, ih)
-				var tile := {"radius": radius, "image": image, "origin": lo, "rect": r_img}
-				mask.blit_rect_mask(image, image, r_img, lo)
-				next[point] = tile
+				tile = {"radius": radius, "image": image, "origin": Vector2i(lo_x, lo_y), "rect": Rect2i(0, 0, iw, ih)}
+				dst.blit_rect_mask(image, image, tile.rect, tile.origin)
+				next_tiles[point] = tile
 			else:
-				# Moving scouts change coordinates every rebuild; rasterize directly
-				# onto the team mask without allocating/blitting a throwaway tile.
-				raster_disc(mask, width, point, radius)
-				next[point] = radius
-		tiles = next # Bound retention to the current scouts; no moving-position history.
+				var px := point.x
+				var py := point.y
+				var lo_x := maxi(0, floori((px - radius) * inv_c))
+				var hi_x := mini(max_idx, floori((px + radius) * inv_c))
+				var lo_y := maxi(0, floori((py - radius) * inv_c))
+				var hi_y := mini(max_idx, floori((py + radius) * inv_c))
+				if hi_x >= lo_x and hi_y >= lo_y:
+					var r2 := radius * radius
+					var cy := floori(py * inv_c)
+					var y0 := float(lo_y) * cell_sz
+					for y in range(lo_y, hi_y + 1):
+						if y == cy:
+							dst.fill_rect(Rect2i(lo_x, y, hi_x - lo_x + 1, 1), Color.WHITE)
+							y0 += cell_sz
+							continue
+						var dy := (py - (y0 + cell_sz)) if y < cy else (y0 - py)
+						y0 += cell_sz
+						var span2 := r2 - dy * dy
+						if span2 < 0.0: continue
+						var span := sqrt(span2)
+						var left := maxi(lo_x, ceili((px - span) * inv_c) - 1)
+						var right := mini(hi_x, floori((px + span) * inv_c))
+						if left <= right: dst.fill_rect(Rect2i(left, y, right - left + 1, 1), Color.WHITE)
+				next_radii[point] = radius
+		tiles = next_tiles # Bound retention to the current scouts; no moving-position history.
+		prev_radii = next_radii
 
 	static func raster_disc(image: Image, size: int, point: Vector2, radius: float) -> void:
-		var inv_cell := 1.0 / CELL
+		var inv_c := INV_CELL
+		var cell_sz := CELL
 		var px := point.x
 		var py := point.y
 		var max_idx := size - 1
-		var lo_x := maxi(0, floori((px - radius) * inv_cell))
-		var hi_x := mini(max_idx, floori((px + radius) * inv_cell))
-		var lo_y := maxi(0, floori((py - radius) * inv_cell))
-		var hi_y := mini(max_idx, floori((py + radius) * inv_cell))
+		var lo_x := maxi(0, floori((px - radius) * inv_c))
+		var hi_x := mini(max_idx, floori((px + radius) * inv_c))
+		var lo_y := maxi(0, floori((py - radius) * inv_c))
+		var hi_y := mini(max_idx, floori((py + radius) * inv_c))
 		if hi_x < lo_x or hi_y < lo_y: return
 		var r2 := radius * radius
+		var cy := floori(py * inv_c)
+		var y0 := float(lo_y) * cell_sz
 		for y in range(lo_y, hi_y + 1):
-			var y0 := y * CELL
-			var dy := py - clampf(py, y0, y0 + CELL)
+			if y == cy:
+				image.fill_rect(Rect2i(lo_x, y, hi_x - lo_x + 1, 1), Color.WHITE)
+				y0 += cell_sz
+				continue
+			var dy := (py - (y0 + cell_sz)) if y < cy else (y0 - py)
+			y0 += cell_sz
 			var span2 := r2 - dy * dy
 			if span2 < 0.0: continue
 			var span := sqrt(span2)
-			var left := maxi(lo_x, ceili((px - span) * inv_cell) - 1)
-			var right := mini(hi_x, floori((px + span) * inv_cell))
+			var left := maxi(lo_x, ceili((px - span) * inv_c) - 1)
+			var right := mini(hi_x, floori((px + span) * inv_c))
 			if left <= right: image.fill_rect(Rect2i(left, y, right - left + 1, 1), Color.WHITE)
 
 	static func raster_vacated(image: Image, size: int, old: Dictionary, current: Dictionary) -> Vector2i:
@@ -499,12 +554,18 @@ func _scout_covers_firing(shot: Dictionary, cache: Dictionary) -> bool:
 	var at: Vector2 = shot.position
 	if rebuild_count > 0 and battle.units.size() + battle.buildings.size() >= 64 and battle.neighborhood != null:
 		var reach := maxf(_max_scout_reach + 256.0, 1100.0)
-		for actor in battle.neighborhood.nearby(at, reach):
+		var max_clear := maxf(0.0, _max_scout_reach - FIRE_REVEAL_RADIUS)
+		var max_clear_sq := max_clear * max_clear
+		for actor in battle.neighborhood.nearby_allies(at, reach, owner):
 			if _COUNTERS.owner != 0: _COUNTERS.iterations(85, 1)
-			if not is_instance_valid(actor) or not visible_cells.has(actor.side) or not BattleRequest.friendly(owner, actor.side) or not battle.actor_alive(actor): continue
-			if actor.special.has("expansion_temporary") or (actor is Unit and actor.embarked_in != null): continue
+			if not is_instance_valid(actor) or actor._dead or actor.hp <= 0.0 or actor.is_queued_for_deletion(): continue
+			if not visible_cells.has(actor.side) or not BattleRequest.friendly(owner, actor.side): continue
+			if actor is Unit and (actor as Unit).embarked_in != null: continue
+			if not actor.special.is_empty() and actor.special.has("expansion_temporary"): continue
+			var d2 := at.distance_squared_to(actor.global_position)
+			if d2 >= max_clear_sq: continue
 			var clearance := vision_radius(actor) - FIRE_REVEAL_RADIUS - 0.01
-			if clearance > 0.0 and at.distance_squared_to(actor.global_position) < clearance * clearance:
+			if clearance > 0.0 and d2 < clearance * clearance:
 				return true
 		return false
 	# Valid skirmish team IDs are integers; standalone houses keep a separate key.
@@ -631,25 +692,32 @@ func _hold_building(observer: String, building: Building, hold_seconds := FIRE_R
 	return _apply_building_sight(observer, _building_sight_indices(building), hold_seconds)
 
 func _building_sight_indices(building: Building) -> PackedInt32Array:
-	var id := building.get_instance_id()
-	var rect := building.combat_sight_rect()
-	var projection := Transform2D(Iso.dir(Vector2.RIGHT), Iso.dir(Vector2.DOWN), Vector2.ZERO)
-	# The mask uses bilinear sampling. Include the four texels around each body pixel.
-	var margin := (projection.x.abs() + projection.y.abs()) * CELL
-	rect = Rect2(rect.position - margin, rect.size + 2.0 * margin)
+	var id := building._cached_instance_id if building._cached_instance_id != 0 else building.get_instance_id()
+	var eff_a := Iso.eff_angle()
+	var eff_k := Iso.K
+	if _proj_angle != eff_a or _proj_k != eff_k:
+		_proj_angle = eff_a
+		_proj_k = eff_k
+		_proj_xform = Transform2D(Iso.dir(Vector2.RIGHT), Iso.dir(Vector2.DOWN), Vector2.ZERO)
+		_proj_margin = (_proj_xform.x.abs() + _proj_xform.y.abs()) * CELL
+		_proj_inv = _proj_xform.affine_inverse()
+	var raw_rect := building.combat_sight_rect()
+	var rect := Rect2(raw_rect.position - _proj_margin, raw_rect.size + 2.0 * _proj_margin)
 	var center := building.global_position
-	var cached: Dictionary = _building_sight_cells.get(id,{})
-	if cached.get("rect") == rect and cached.get("projection") == projection and cached.get("position") == center and cached.get("width") == width:
+	var cached = _building_sight_cells.get(id)
+	if cached != null and cached.rect == rect and cached.projection == _proj_xform and cached.position == center and cached.width == width:
 		return cached.indices
-	var ground := projection.affine_inverse() * rect
+	var ground := _proj_inv * rect
 	ground.position += center
 	var lo := Vector2i((ground.position / CELL).floor()).clampi(0, width - 1)
 	var hi := Vector2i((ground.end / CELL).floor()).clampi(0, width - 1)
-	var indices := _building_footprint_cells(rect, projection, center, lo, hi)
-	_building_sight_cells[id] = {"rect":rect,"projection":projection,"position":center,"width":width,"indices":indices}
+	var indices := _building_footprint_cells(rect, _proj_xform, center, lo, hi)
+	_building_sight_cells[id] = {"rect":rect,"projection":_proj_xform,"position":center,"width":width,"indices":indices}
 	return indices
 
 func _apply_building_sight(observer: String, indices: PackedInt32Array, hold_seconds: float) -> bool:
+	_vis_side_mutated = true
+	_exp_side_mutated = true
 	var cells: PackedByteArray = visible_cells[observer]
 	var explored: PackedByteArray = explored_cells[observer]
 	var held: Dictionary = sight_until[observer]
@@ -730,6 +798,8 @@ func is_explored_at(side: String, p: Vector2) -> bool:
 
 func reshroud_at(side:String,point:Vector2,radius:float) -> void:
 	if not explored_cells.has(side) or not visible_cells.has(side):return
+	_exp_identical_leader.clear()
+	_exp_tracked_refs.clear()
 	var min_cell:=Vector2i(((point-Vector2.ONE*radius)/CELL).floor())
 	var max_cell:=Vector2i(((point+Vector2.ONE*radius)/CELL).floor())
 	for y in range(maxi(0,min_cell.y),mini(int(explored_cells[side].size()/width)-1,max_cell.y)+1):
@@ -744,6 +814,8 @@ func reshroud_at(side:String,point:Vector2,radius:float) -> void:
 
 func reset_exploration(side: String) -> void:
 	if not explored_cells.has(side): return
+	_exp_identical_leader.clear()
+	_exp_tracked_refs.clear()
 	sight_until[side].clear()
 	for id in _scouts.keys():
 		if _scouts[id].side == side: _scouts.erase(id)
@@ -857,6 +929,8 @@ func _stamp_one(side: String, p: Vector2, radius: float, hold_seconds: float, on
 	if live_mask != null:
 		SightBatch.raster_disc(live_mask, width, p, radius)
 		return
+	_vis_side_mutated = true
+	_exp_side_mutated = true
 	var cells: PackedByteArray = visible_cells[side]
 	var explored: PackedByteArray = explored_cells[side]
 	var held: Dictionary = sight_until[side]
@@ -942,10 +1016,22 @@ func _begin_live_masks() -> void:
 func _apply_live_masks() -> void:
 	var _call_log_scope = _COUNTERS.enter(43) if _COUNTERS.owner != 0 else null
 	var area:=Rect2i(0,0,width,width)
-	for layer:Dictionary in [visible_cells,explored_cells]:
+	var teams := BattleRequest.house_teams
+	var fast_vis := not _vis_side_mutated and not _vis_identical_leader.is_empty()
+	if _surface_img == null or _surface_img.get_width() != width or _surface_img.get_height() != width:
+		_surface_img = Image.create(width, width, false, Image.FORMAT_L8)
+	var surface: Image = _surface_img
+	for layer_i in 2:
+		var layer: Dictionary = visible_cells if layer_i == 0 else explored_cells
 		var converted := {}
+		var by_side_res := {}
 		for side in visible_cells:
-			var team = BattleRequest.house_teams.get(side,side)
+			if layer_i == 0 and fast_vis:
+				var leader = _vis_identical_leader.get(side)
+				if leader != null and by_side_res.has(leader):
+					layer[side] = (by_side_res[leader] as PackedByteArray).duplicate()
+					continue
+			var team = teams.get(side,side)
 			var input: PackedByteArray = layer[side]
 			var variants: Array = converted.get_or_add(team, [])
 			var reused := false
@@ -953,16 +1039,19 @@ func _apply_live_masks() -> void:
 			# with the same mask, and keep each observer's mutable result independent.
 			for pair: Array in variants:
 				if input == pair[0]:
-					layer[side] = pair[1].duplicate()
+					var dup := (pair[1] as PackedByteArray).duplicate()
+					layer[side] = dup
+					if layer_i == 0: by_side_res[side] = dup
 					reused = true
 					break
 			if reused: continue
 			var mask:Image=_live_masks[team]
-			var surface:=Image.create_from_data(width,width,false,Image.FORMAT_L8,input)
+			surface.set_data(width,width,false,Image.FORMAT_L8,input)
 			surface.blit_rect_mask(_white_cells,mask,area,Vector2i.ZERO)
 			var result := surface.get_data()
 			variants.append([input,result])
 			layer[side]=result
+			if layer_i == 0: by_side_res[side] = result
 	_live_masks.clear()
 
 func _merge_foundation_masks(footprints:Dictionary) -> void:
@@ -986,31 +1075,29 @@ func _merge_foundation_masks(footprints:Dictionary) -> void:
 func _hold_vacated_scouts(scouts: Dictionary, remaining: float) -> void:
 	_hold_vacated_scouts_delta(scouts, remaining, EMPTY_ARR, EMPTY_ARR, -1)
 
-func _hold_vacated_scouts_delta(scouts: Dictionary, remaining: float, moved_old: Array, moved_cur: Array, kept_count: int) -> void:
+func _hold_vacated_scouts_delta(scouts: Dictionary, remaining: float, moved_old: Array, moved_cur: Array, kept_count: int, vanished_old: Array = EMPTY_ARR) -> void:
 	var _call_log_scope = _COUNTERS.enter(42) if _COUNTERS.owner != 0 else null
 	# Small encounters do not amortize creating alliance masks.
-	if _scouts.size() < 64:
+	if _scouts.size() < 64 and vanished_old.is_empty():
 		for id in _scouts:
 			var old: Dictionary = _scouts[id]
-			var current = scouts.get(id)
-			if is_same(old, current): continue
-			var cur_dict: Dictionary = current if current != null else EMPTY_DICT
-			if old == cur_dict: continue
-			if cur_dict.get("side") != old.side: cur_dict = EMPTY_DICT
-			_stamp_sight(old.side,old.point,old.radius,remaining,false,cur_dict)
+			var current: Dictionary = scouts.get(id,{})
+			if old == current: continue
+			if current.get("side") != old.side: current = {}
+			_stamp_sight(old.side,old.point,old.radius,remaining,false,current)
 		return
 	# Union each scout's OLD minus its OWN current footprint, not union(old)
 	# minus union(current): another scout's death must not erase this hold time.
 	var touched_teams: Array = []
 	var teams := BattleRequest.house_teams
 	var total_cells := width * width
-	if kept_count >= 0 and kept_count + moved_old.size() == _scouts.size():
+	if kept_count >= 0 and (kept_count + moved_old.size() == _scouts.size() or is_same(scouts, _scouts)):
 		for m_i in range(moved_old.size()):
 			var old: Dictionary = moved_old[m_i]
 			if not visible_cells.has(old.side): continue
-			var cur_dict: Dictionary = moved_cur[m_i]
-			if cur_dict.get("side") != old.side: cur_dict = EMPTY_DICT
-			elif cur_dict.point == old.point and float(old.radius) >= 0.0 and float(cur_dict.radius) >= float(old.radius): continue
+			var current: Dictionary = moved_cur[m_i]
+			if current.get("side") != old.side: current = EMPTY_DICT
+			elif current.point == old.point and float(old.radius) >= 0.0 and float(current.radius) >= float(old.radius): continue
 			var team = teams.get(old.side, old.side)
 			var scratch: VacatedScratch = _vacated_byte_pool.get(team)
 			if scratch == null:
@@ -1018,21 +1105,34 @@ func _hold_vacated_scouts_delta(scouts: Dictionary, remaining: float, moved_old:
 				_vacated_byte_pool[team] = scratch
 			scratch.ensure_size(total_cells)
 			var had := not scratch.indices.is_empty()
-			scratch.raster_vacated(width, old, cur_dict)
+			scratch.raster_vacated(width, old, current)
 			if not had and not scratch.indices.is_empty():
 				touched_teams.append(team)
+		for v_i in range(vanished_old.size()):
+			var old_v: Dictionary = vanished_old[v_i]
+			if not visible_cells.has(old_v.side): continue
+			var team_v = teams.get(old_v.side, old_v.side)
+			var scratch_v: VacatedScratch = _vacated_byte_pool.get(team_v)
+			if scratch_v == null:
+				scratch_v = VacatedScratch.new()
+				_vacated_byte_pool[team_v] = scratch_v
+			scratch_v.ensure_size(total_cells)
+			var had_v := not scratch_v.indices.is_empty()
+			scratch_v.raster_vacated(width, old_v, EMPTY_DICT)
+			if not had_v and not scratch_v.indices.is_empty():
+				touched_teams.append(team_v)
 	else:
 		for id in _scouts:
 			var old: Dictionary = _scouts[id]
-			var current = scouts.get(id)
-			if is_same(old, current): continue
+			var cur = scouts.get(id)
+			if is_same(old, cur): continue
 			if not visible_cells.has(old.side): continue
-			var cur_dict: Dictionary = current if current != null else EMPTY_DICT
-			if not cur_dict.is_empty():
-				if old == cur_dict: continue
-				if cur_dict.get("side") != old.side: cur_dict = EMPTY_DICT
+			var current: Dictionary = EMPTY_DICT if cur == null else cur
+			if not current.is_empty():
+				if old == current: continue
+				if current.get("side") != old.side: current = EMPTY_DICT
 				# An expanding footprint at the same point vacates nothing.
-				elif cur_dict.point == old.point and float(old.radius) >= 0.0 and float(cur_dict.radius) >= float(old.radius): continue
+				elif current.point == old.point and float(old.radius) >= 0.0 and float(current.radius) >= float(old.radius): continue
 			var team = teams.get(old.side, old.side)
 			var scratch: VacatedScratch = _vacated_byte_pool.get(team)
 			if scratch == null:
@@ -1040,7 +1140,7 @@ func _hold_vacated_scouts_delta(scouts: Dictionary, remaining: float, moved_old:
 				_vacated_byte_pool[team] = scratch
 			scratch.ensure_size(total_cells)
 			var had := not scratch.indices.is_empty()
-			scratch.raster_vacated(width, old, cur_dict)
+			scratch.raster_vacated(width, old, current)
 			if not had and not scratch.indices.is_empty():
 				touched_teams.append(team)
 	var deadline := sight_clock + remaining
@@ -1079,17 +1179,24 @@ func _hold_vacated_scouts_delta(scouts: Dictionary, remaining: float, moved_old:
 
 func _expire_held_sight() -> void:
 	var _call_log_scope = _COUNTERS.enter(41) if _COUNTERS.owner != 0 else null
+	_vis_identical_leader.clear()
+	_vis_side_mutated = false
+	var teams := BattleRequest.house_teams
 	var pending := visible_cells.keys()
 	var total_cells := width * width
 	while not pending.is_empty():
 		var side: String = pending.pop_front()
 		var held: Dictionary = sight_until[side]
+		var held_sz := held.size()
+		var side_team = teams.get(side, side)
 		var identical := []
 		# Compare BEFORE expiry mutates the source. Allied observers frequently
 		# hold identical cells/deadlines, but saved or temporary reveals may differ.
 		for i in range(pending.size()-1,-1,-1):
-			if held == sight_until[pending[i]]:
-				identical.append(pending[i])
+			var other_side: String = pending[i]
+			var other_held: Dictionary = sight_until[other_side]
+			if held_sz == other_held.size() and held == other_held:
+				identical.append(other_side)
 				pending.remove_at(i)
 		var leases: HeldSightLeases = _lease_index.get(side)
 		if leases == null:
@@ -1100,7 +1207,10 @@ func _expire_held_sight() -> void:
 			continue
 		# Retain the single lease index on the lead observer and mirror only the
 		# actually expired keys to identical peers, avoiding a full-table scan.
-		for member in identical: _lease_index.erase(member)
+		for member in identical:
+			_lease_index.erase(member)
+			if teams.get(member, member) == side_team:
+				_vis_identical_leader[member] = side
 		var expired: Array = []
 		var cells := leases.expire(held, total_cells, sight_clock, expired)
 		visible_cells[side] = cells
@@ -1119,7 +1229,7 @@ func rebuild() -> void:
 	_elapsed = 0.0
 	_last_rebuild_frame = Engine.get_process_frames()
 	for side in _held_buildings: _held_buildings[side].clear()
-	if not _building_sight_cells.is_empty():
+	if not _building_sight_cells.is_empty() and (rebuild_count & 15) == 0:
 		for id in _building_sight_cells.keys():
 			if not is_instance_id_valid(id): _building_sight_cells.erase(id)
 	_expire_held_sight()
@@ -1131,6 +1241,8 @@ func rebuild() -> void:
 	var head_stage := int(battle.allied_state.get("head_brief_stage", 0))
 	if head_stage > 0:
 		battle.HeadGames.reveal_briefing_site(battle, head_stage)
+	if battle.grand_sector_mode and battle.grand_remote_build_reach_cells > 0.0 and battle.grand_remote_build_anchor.length_squared() > 1.0:
+		_reveal("ally", battle.grand_remote_build_anchor, Ra2Damage.PX_PER_CELL * (battle.grand_remote_build_reach_cells + 2.0))
 	var batches := {}
 	for team in _live_masks:
 		var batch: SightBatch = _sight_batch_pool.get(team)
@@ -1142,13 +1254,20 @@ func rebuild() -> void:
 		batch.task = -1
 		batch.mask = _live_masks[team]
 		batch.width = width
-		batch.tiles = _scout_tiles.get(team,{})
 		batches[team] = batch
-	var scouts := {}
+	var prev_scouts := _scouts
+	var prev_epoch := _scout_epoch
+	_scout_epoch += 1
+	var cur_epoch := _scout_epoch
+	var use_inplace := is_same(_tracked_scouts_ref, prev_scouts) and prev_epoch > 0 and prev_scouts.size() >= 64
+	var scouts: Dictionary = prev_scouts if use_inplace else {}
+	var prev_total := prev_scouts.size()
+	var seen_prev := 0
+	if not use_inplace:
+		_scout_actors.clear()
 	var has_batches := not batches.is_empty()
 	var has_live_masks := not _live_masks.is_empty()
 	var ally_scale := _ally_intel_scale()
-	var prev_scouts := _scouts
 	var house_teams := BattleRequest.house_teams
 	var cur_slot_cap := BattleRequest._next_side_slot
 	var vis_cnt := visible_cells.size()
@@ -1247,28 +1366,50 @@ func rebuild() -> void:
 			if u._is_ally: radius *= ally_scale
 			if radius > _max_scout_reach: _max_scout_reach = radius
 			var center: Vector2 = u.global_position
-			var uid: int = u._cached_instance_id if u._cached_instance_id != 0 else u.get_instance_id()
-			var prev = prev_scouts.get(uid)
-			if prev != null and is_same(prev, u._fog_scout_dict) and u._fog_scout_slot == u_slot and u._fog_scout_pos == center and u._fog_scout_rad == radius:
-				scouts[uid] = prev
-				kept_count += 1
-			elif prev != null and prev.side == owner and prev.point == center and prev.radius == radius:
-				scouts[uid] = prev
-				u._fog_scout_dict = prev
-				u._fog_scout_slot = u_slot
-				u._fog_scout_pos = center
-				u._fog_scout_rad = radius
-				kept_count += 1
-			else:
-				var rec := {"side": owner, "point": center, "radius": radius}
-				scouts[uid] = rec
-				u._fog_scout_dict = rec
-				u._fog_scout_slot = u_slot
-				u._fog_scout_pos = center
-				u._fog_scout_rad = radius
-				if prev != null:
-					moved_old.append(prev)
+			if use_inplace and u._fog_scout_epoch == prev_epoch:
+				u._fog_scout_epoch = cur_epoch
+				seen_prev += 1
+				if u._fog_scout_slot == u_slot and u._fog_scout_pos == center and u._fog_scout_rad == radius:
+					kept_count += 1
+				else:
+					var prev_r := u._fog_scout_dict
+					var rec := {"side": owner, "point": center, "radius": radius}
+					var uid_m: int = u._cached_instance_id if u._cached_instance_id != 0 else u.get_instance_id()
+					scouts[uid_m] = rec
+					u._fog_scout_dict = rec
+					u._fog_scout_slot = u_slot
+					u._fog_scout_pos = center
+					u._fog_scout_rad = radius
+					moved_old.append(prev_r)
 					moved_cur.append(rec)
+			else:
+				var uid: int = u._cached_instance_id if u._cached_instance_id != 0 else u.get_instance_id()
+				var prev = prev_scouts.get(uid)
+				if prev != null and is_same(prev, u._fog_scout_dict) and u._fog_scout_slot == u_slot and u._fog_scout_pos == center and u._fog_scout_rad == radius:
+					if not use_inplace: scouts[uid] = prev
+					kept_count += 1
+					seen_prev += 1
+				elif prev != null and prev.side == owner and prev.point == center and prev.radius == radius:
+					if not use_inplace: scouts[uid] = prev
+					u._fog_scout_dict = prev
+					u._fog_scout_slot = u_slot
+					u._fog_scout_pos = center
+					u._fog_scout_rad = radius
+					kept_count += 1
+					seen_prev += 1
+				else:
+					var rec := {"side": owner, "point": center, "radius": radius}
+					scouts[uid] = rec
+					u._fog_scout_dict = rec
+					u._fog_scout_slot = u_slot
+					u._fog_scout_pos = center
+					u._fog_scout_rad = radius
+					if prev != null:
+						moved_old.append(prev)
+						moved_cur.append(rec)
+						seen_prev += 1
+				u._fog_scout_epoch = cur_epoch
+				_scout_actors[uid] = u
 			if has_batches:
 				var batch: SightBatch = batch_by_slot[u_slot]
 				batch.points.append(center)
@@ -1285,6 +1426,7 @@ func rebuild() -> void:
 				var squid = sp.get("squid")
 				if NavalContact.grip_host(squid) == u:
 					_reveal(squid.side, u.global_position, vision_radius(squid))
+	var bcast_buildings: Array = []
 	for building in battle.buildings:
 		if not is_instance_valid(building): continue
 		var b: Building = building
@@ -1294,7 +1436,10 @@ func rebuild() -> void:
 		var owner_tracked := b_slot < slot_cap and known_obs_slots[b_slot] != 0
 		if not b.superweapon.is_empty() and not b.under_construction and b.broadcasts_superweapon() and owner_tracked:
 			# Derive ongoing intelligence from the live site, including on old saves.
-			_broadcast_site_sight(b)
+			if has_live_masks:
+				bcast_buildings.append(b)
+			else:
+				_broadcast_site_sight(b)
 		var sp: Dictionary = b.special
 		if not sp.is_empty() and not (sp.size() == 1 and sp.has("brutal_shield")):
 			if sp.has("contact_left"):
@@ -1315,28 +1460,50 @@ func rebuild() -> void:
 				radius = maxf(radius, b.attack_range)
 			if radius > _max_scout_reach: _max_scout_reach = radius
 			var center: Vector2 = b.global_position
-			var bid: int = b._cached_instance_id if b._cached_instance_id != 0 else b.get_instance_id()
-			var prev = prev_scouts.get(bid)
-			if prev != null and is_same(prev, b._fog_scout_dict) and b._fog_scout_slot == b_slot and b._fog_scout_pos == center and b._fog_scout_rad == radius:
-				scouts[bid] = prev
-				kept_count += 1
-			elif prev != null and prev.side == owner and prev.point == center and prev.radius == radius:
-				scouts[bid] = prev
-				b._fog_scout_dict = prev
-				b._fog_scout_slot = b_slot
-				b._fog_scout_pos = center
-				b._fog_scout_rad = radius
-				kept_count += 1
-			else:
-				var rec := {"side": owner, "point": center, "radius": radius}
-				scouts[bid] = rec
-				b._fog_scout_dict = rec
-				b._fog_scout_slot = b_slot
-				b._fog_scout_pos = center
-				b._fog_scout_rad = radius
-				if prev != null:
-					moved_old.append(prev)
+			if use_inplace and b._fog_scout_epoch == prev_epoch:
+				b._fog_scout_epoch = cur_epoch
+				seen_prev += 1
+				if b._fog_scout_slot == b_slot and b._fog_scout_pos == center and b._fog_scout_rad == radius:
+					kept_count += 1
+				else:
+					var prev_br := b._fog_scout_dict
+					var rec := {"side": owner, "point": center, "radius": radius}
+					var bid_m: int = b._cached_instance_id if b._cached_instance_id != 0 else b.get_instance_id()
+					scouts[bid_m] = rec
+					b._fog_scout_dict = rec
+					b._fog_scout_slot = b_slot
+					b._fog_scout_pos = center
+					b._fog_scout_rad = radius
+					moved_old.append(prev_br)
 					moved_cur.append(rec)
+			else:
+				var bid: int = b._cached_instance_id if b._cached_instance_id != 0 else b.get_instance_id()
+				var prev = prev_scouts.get(bid)
+				if prev != null and is_same(prev, b._fog_scout_dict) and b._fog_scout_slot == b_slot and b._fog_scout_pos == center and b._fog_scout_rad == radius:
+					if not use_inplace: scouts[bid] = prev
+					kept_count += 1
+					seen_prev += 1
+				elif prev != null and prev.side == owner and prev.point == center and prev.radius == radius:
+					if not use_inplace: scouts[bid] = prev
+					b._fog_scout_dict = prev
+					b._fog_scout_slot = b_slot
+					b._fog_scout_pos = center
+					b._fog_scout_rad = radius
+					kept_count += 1
+					seen_prev += 1
+				else:
+					var rec := {"side": owner, "point": center, "radius": radius}
+					scouts[bid] = rec
+					b._fog_scout_dict = rec
+					b._fog_scout_slot = b_slot
+					b._fog_scout_pos = center
+					b._fog_scout_rad = radius
+					if prev != null:
+						moved_old.append(prev)
+						moved_cur.append(rec)
+						seen_prev += 1
+				b._fog_scout_epoch = cur_epoch
+				_scout_actors[bid] = b
 			if has_live_masks:
 				var ft: _FoundTrack = found_track_by_slot[b_slot]
 				if ft.dirty:
@@ -1376,6 +1543,52 @@ func rebuild() -> void:
 				dirty_foundations[ft.team] = ft.points
 		if not dirty_foundations.is_empty():
 			_merge_foundation_masks(dirty_foundations)
+		if not bcast_buildings.is_empty():
+			var eff_a := Iso.eff_angle()
+			var eff_k := Iso.K
+			if _proj_angle != eff_a or _proj_k != eff_k:
+				_proj_angle = eff_a
+				_proj_k = eff_k
+				_proj_xform = Transform2D(Iso.dir(Vector2.RIGHT), Iso.dir(Vector2.DOWN), Vector2.ZERO)
+				_proj_margin = (_proj_xform.x.abs() + _proj_xform.y.abs()) * CELL
+				_proj_inv = _proj_xform.affine_inverse()
+			if _broadcast_proj_xform != _proj_xform:
+				_broadcast_keys.clear()
+				_broadcast_proj_xform = _proj_xform
+			var rep_by_team := {}
+			for obs_side in visible_cells:
+				var tm = house_teams.get(obs_side, obs_side)
+				if not rep_by_team.has(tm):
+					rep_by_team[tm] = obs_side
+			for target_team in _live_masks:
+				var rep_side: String = rep_by_team.get(target_team, "")
+				if rep_side.is_empty(): continue
+				var bkey: Array = []
+				var enemy_bcast: Array = []
+				for b_any in bcast_buildings:
+					var bb: Building = b_any
+					if BattleRequest.friendly(rep_side, bb.side): continue
+					enemy_bcast.append(bb)
+					var bid: int = bb._cached_instance_id if bb._cached_instance_id != 0 else bb.get_instance_id()
+					bkey.append(bid)
+					bkey.append(bb.global_position)
+					bkey.append(bb.combat_sight_rect())
+				if enemy_bcast.is_empty(): continue
+				var bmask: Image = _broadcast_masks.get(target_team)
+				if bmask == null or bmask.get_width() != width or bkey != _broadcast_keys.get(target_team):
+					if bmask == null or bmask.get_width() != width:
+						bmask = Image.create(width, width, false, Image.FORMAT_LA8)
+						_broadcast_masks[target_team] = bmask
+					bmask.fill(Color.TRANSPARENT)
+					for bb_any in enemy_bcast:
+						var bb: Building = bb_any
+						var idxs := _building_sight_indices(bb)
+						for idx_i in range(idxs.size()):
+							var ci := idxs[idx_i]
+							bmask.set_pixel(ci % width, ci / width, Color.WHITE)
+						SightBatch.raster_disc(bmask, width, bb.global_position, SUPERWEAPON_REVEAL_RADIUS)
+					_broadcast_keys[target_team] = bkey
+				(_live_masks[target_team] as Image).blit_rect_mask(bmask, bmask, full_area, Vector2i.ZERO)
 		for batch: SightBatch in batches.values():
 			if batch.points.size() >= 24 and OS.get_processor_count() > 2:
 				batch.task = WorkerThreadPool.add_task(batch.rasterize, false, "Alliance sight")
@@ -1383,15 +1596,27 @@ func rebuild() -> void:
 				batch.rasterize()
 	# Only a vacated footprint starts a scout timer. A stationary scout that dies
 	# or a separate temporary reveal must not refresh it for five more seconds.
+	var vanished_old := _vanished_old_buf
+	vanished_old.clear()
+	if use_inplace and seen_prev < prev_total:
+		var drop_ids: Array = []
+		for id in scouts:
+			var actor = _scout_actors.get(id)
+			if not is_instance_valid(actor) or actor._fog_scout_epoch != cur_epoch:
+				vanished_old.append(scouts[id])
+				drop_ids.append(id)
+		for id in drop_ids:
+			scouts.erase(id)
+			_scout_actors.erase(id)
 	var remaining := SCOUT_SIGHT_SECONDS - (sight_clock - _scout_sample_time)
 	if remaining > 0:
-		_hold_vacated_scouts_delta(scouts, remaining, moved_old, moved_cur, kept_count)
+		_hold_vacated_scouts_delta(scouts, remaining, moved_old, moved_cur, kept_count, vanished_old)
 	_scouts = scouts
+	_tracked_scouts_ref = scouts
 	_scout_sample_time = sight_clock
 	if has_batches:
 		for batch: SightBatch in batches.values():
 			if batch.task >= 0: WorkerThreadPool.wait_for_task_completion(batch.task)
-		for team in batches: _scout_tiles[team] = batches[team].tiles
 		_apply_live_masks()
 	_hold_active_superweapons()
 	if battle.allied_state.get("commander_orders", EMPTY_DICT).get("su", EMPTY_DICT).has("burn_left"):

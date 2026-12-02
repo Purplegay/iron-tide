@@ -1,4 +1,6 @@
 extends RefCounted
+## Classic pixel-art RA2 hero armor overlay for Allied Hero "Sentinel (守望者 · 极夜哨兵)"
+## and Soviet Hero "Furnace (炉火 · 炉前赤卫)" on native GI/CONS SHP infantry frames.
 
 const OPTIC := preload("res://assets/cosmetics/heroes/sentinel_optic.svg")
 const AEGIS := preload("res://assets/cosmetics/heroes/sentinel_aegis.svg")
@@ -11,7 +13,7 @@ static func head(actor, frame: int, src: Rect2, target: Rect2) -> Vector2:
 	var art: Dictionary = actor._ra2
 	var anchors: Dictionary = art.get_or_add("hero_head_by_frame", {})
 	if not anchors.has(frame):
-		var bounds := RA2Art.visible_sprite_rect(art, Rect2(Vector2.ZERO,src.size),src)
+		var bounds := RA2Art.visible_sprite_rect(art, Rect2(Vector2.ZERO, src.size), src)
 		var img := RA2Art.sprite_image(art)
 		var sum_x := 0.0
 		var count := 0
@@ -19,7 +21,7 @@ static func head(actor, frame: int, src: Rect2, target: Rect2) -> Vector2:
 			var start := Vector2i(src.position + bounds.position)
 			for y in range(start.y, start.y + mini(5, int(bounds.size.y))):
 				for x in range(start.x, start.x + int(bounds.size.x)):
-					var pixel := img.get_pixel(x,y)
+					var pixel := img.get_pixel(x, y)
 					if pixel.a > 0.5 and pixel.v > 0.13:
 						sum_x += x + 0.5 - src.position.x
 						count += 1
@@ -39,12 +41,13 @@ const IDLE_BEARINGS := {
 	],
 }
 
-static func pose_bearing(actor,frame:int,facing:int) -> float:
-	var idle=actor.idle_pose
-	if idle!=null and idle.frame==frame and idle.appearance==actor.unit_id and idle.clip in ["Idle1","Idle2"]:
-		var step:=frame-int(actor._seq[idle.clip].start)
-		var bearings:Array=IDLE_BEARINGS[actor.unit_id][0 if idle.clip=="Idle1" else 1]
-		if step>=0 and step<bearings.size():return bearings[step]
+static func pose_bearing(actor, frame: int, facing: int) -> float:
+	var idle = actor.idle_pose
+	if idle != null and idle.frame == frame and idle.appearance == actor.unit_id and idle.clip in ["Idle1", "Idle2"]:
+		var step := frame - int(actor._seq[idle.clip].start)
+		var bearings: Array = IDLE_BEARINGS[actor.unit_id][0 if idle.clip == "Idle1" else 1]
+		if step >= 0 and step < bearings.size():
+			return bearings[step]
 	return float(facing)
 
 # Guard frames 0..7 face N, NW, W, SW, S, SE, E, NE on the infantry sheet.
@@ -56,7 +59,8 @@ static func draw_layer(actor, anchor: Vector2, facing: float, behind: bool, opac
 	var shade := Color(1, 1, 1, opacity)
 	for pack in [true, false]:
 		var offset := -forward * 5.0 if pack else shoulder * 5.5 + forward * 1.3
-		if (offset.y < -0.1) != behind: continue
+		if (offset.y < -0.1) != behind:
+			continue
 		var mount := anchor + Vector2(offset.x, offset.y * 0.5 + (5.0 if pack else 10.0))
 		var outward := -forward if pack else shoulder
 		var width := lerpf(0.48, 1.0, absf(outward.y))
@@ -69,12 +73,12 @@ static func draw_layer(actor, anchor: Vector2, facing: float, behind: bool, opac
 		else:
 			var plate := AEGIS if allied else PAULDRON
 			actor.draw_texture_rect(plate, Rect2(-6.25, -6, 12.5, 14), false, shade)
-			var cycle := fposmod(float(actor._anim) + float(actor.get_instance_id()%17)*0.1, 3.2)
-			var pulse := maxf(0.0, 1.0-absf(cycle-0.45)/0.45)
+			var cycle := fposmod(float(actor._anim) + float(actor.get_instance_id() % 17) * 0.1, 3.2)
+			var pulse := maxf(0.0, 1.0 - absf(cycle - 0.45) / 0.45)
 			if pulse > 0:
 				var jewel := Vector2(-3.35, 5.5) if allied else Vector2(-3.95, 6.1)
 				var light := Color("#a9fffa") if allied else Color("#ffbd61")
 				light.a = pulse * opacity
-				actor.draw_line(jewel-Vector2(1.7,0),jewel+Vector2(1.7,0),light,0.55,true)
-				actor.draw_line(jewel-Vector2(0,1.8),jewel+Vector2(0,1.8),light,0.55,true)
+				actor.draw_line(jewel - Vector2(1.7, 0), jewel + Vector2(1.7, 0), light, 0.55, true)
+				actor.draw_line(jewel - Vector2(0, 1.8), jewel + Vector2(0, 1.8), light, 0.55, true)
 	actor.draw_set_transform_matrix(transform)

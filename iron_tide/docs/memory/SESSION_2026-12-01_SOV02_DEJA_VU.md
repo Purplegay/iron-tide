@@ -52,6 +52,15 @@
        - `scripts/core/ra2_sfx.gd`：将 `&"deja_vu_voice"` 加入 `CAMPAIGN_VOICE_GROUPS`，使索菲亚任务语音与全局 EVA 自动互斥排队并受片头 CG 音频暂停保护。
        - `scripts/world/deja_vu.gd`：新增唯一单通道 FIFO 队列节点 `DejaVuVoiceController`（固定复用唯一 `AudioStreamPlayer`，物理上绝不产生第二个叠音节点；同键防重、播完顺延、在开口瞬间同步刷新电台字幕；`skip_briefing` 立即 `clear_all()` 停音清队并清理简报电台残留）；简报阶段 `Driver` 改按 `BattleClock.control_delta(delta)` 真实墙钟推进，`overrides` 校准为 `0.4 / 2.6 / 4.8 / 7.0 / 18.1 / 25.3 / +6.0`（共 **31.3 墙钟秒**，每句之间自然停顿约 `0.47s–0.51s`，1× / 1.5× / 2× 倍速均不抢跑）；`op 11` 目标提示改走 `Events.emit_message` 不抢占电台字幕队列。
        - `tests/deja_vu.gd`：`--natural-opening` 扩充至 **29/29**（实测 1× 墙钟间隔 `01→03: 6.5s/6.13s`、`03→04: 11.0s/10.61s`、`04→02: 7.5s/6.69s`、`02→csof120: 6.0s/5.53s`，同帧并发 3 条战斗语音仅 1 个播放器且严格 FIFO 排队与 `Ra2Sfx.campaign_voice_active()` 互斥，1.5× 倍速仍稳定 31.5s 墙钟不抢跑，以及 `skip_briefing` 立即停音清队）；同步复跑 `--cg-replay` **15/15**、`--cold-gap` **5/5**、`--seed-save` **35/35**、`--cold-save` **7/7** 共 **91/91 全通，0 失败**（真实声卡外放实听待确认）。
+  8. **右上角及三座德军前哨碉堡/兵营异常根治（2026-12-02 真机反馈）**：
+     - **查实根因**：
+       1. `deja_vu.gd` 将原版 `Event 17`（`TriggerEvent::NoFactoriesLeft = 0x11`，无剩余工厂）误实现为 `_house_low_power(world, room)`（原版 `LowPower` 为 `Event 30`）。由于 `German1`/`German2`/`German3` 三座前哨均只有 1 座 `GAPILE`（耗电 `-10`）+ 2 座 `GAPILL`、无发电厂，开局 `t = 0.0` 即判定“低电”，瞬间误触发 `043b06cc`/`0950d82c`/`09517c1c`（`Germany1/2/3 Sell KIA_01`），激活 45 模拟秒倒计时 `043a9bbc`/`043a98ac`/`0951711c`（`Sell KIA_02`）——自然看完 31.3s 简报后仅 **6.85 墙钟秒**（或跳过简报后 22.5s），三座前哨全部自动触发 `Action 9` 毁灭并在未实时刷新视野或旧档场景下留下不可攻击残影。
+       2. `Action 9`（`FireSale`）原用 `b.hp = 0.0; b.receive_hit(9999)` 强炸且未主动清理 `fog.building_memory`；`CALAB`（爱因斯坦实验室）走 `_place_building` 分支时未覆写 `capturable = false`，导致混编开局苏军工程师（`SENGINEER`）选中时右键显示占领而非攻击。
+       3. 另注：开局三路先遣队按原图每路含 `2× SENGINEER`，若框选时混入工程师并右键可占领的敌方兵营 `GAPILE`，引擎按红警 2 规范优先派工程师占领（`enter` 光标，防止坦克误炸欲占领建筑）；仅选战斗单位（`HTNK`/`V3`/`E2`/`HTK`）或按 `A`/`Ctrl` 强攻即可直接集火兵营，机枪碉堡 `GAPILL` 任何组合均可直接右键攻击。
+     - **实际修改入口**：
+       - `scripts/world/deja_vu.gd`：新增 `_house_no_factories(world, room)` 并将 `Event 17` 修正为无工厂判定；`Action 9` 改用标准 `b.retire_sold()` 并同步 `world.fog.building_memory.forget(b.global_position)` 与路径/迷雾刷新；`Action 17` 揭示时即时刷新迷雾；`CALAB` 显式置 `capturable = false`；`_recover_after_load()` 新增 `_sanitize_loaded_german_sell_triggers()` 与 `_forget_dead_outpost_silhouettes()`，对已误触发倒计时但兵营尚存的旧存档自动复位并清理遗留死前哨残影。
+       - `scripts/save/battle_snapshot.gd`：读档同步为 `yr_deja_vu` 的 `CALAB` 强制补设 `capturable = false`。
+       - `tests/deja_vu.gd`：`--attack-buildings` 扩充至 **23/23**，覆盖推进 60s（超过原 45s 雷区）后 3 德军前哨 9/9 存活且 `Sell KIA_01/02` 零误触、全部 9 栋兵营/碉堡真实贴图帧拾取与红色攻击准星、`CALAB` 混编工程师禁占仍显攻击准星、右上角 `German1` 全部 3 栋（2 座 `GAPILL` + 1 座 `GAPILE`）实车集火摧毁、摧毁 `German2` 兵营后 Event 17 正例触发 45s 干净出售且零迷雾残影（`German3` 不受影响），以及旧存档误触倒计时读档自动修复；全套 10 组无头 **190/190 全通**、`tests/yr_campaigns_house_colors.tscn` 与 Godot `--import` 均 0 报错（有头实机手操全关待确认）。
 - **核心改动文件**：
   - 地图与媒体：`data/maps/yr_sov02smd.json`、`data/maps/ore/yr_sov02smd.json`、`assets/maps/yr/yr_sov02smd_{terrain,preview}.png`、`assets/maps/yr/sov02/*`（16 类雪地树 + 19 种含 2× 细节页雪地建筑/旗帜图集）、`assets/ra2/sov02/S02_F00E.ogv`、`assets/ui/cg_gallery/S02_F00E.webp`、`assets/ra2/sfx/sov02/*.wav`（10 条 PCM16 WAV）、`data/ra2/sov02_{field,scenery,script,ai,media}.json`、`data/maps/campaign_base_nodes.json`。
   - 运行时：`scripts/world/deja_vu.gd`、`scripts/world/deja_vu_ai.gd`、`scripts/world/allied_retail_script.gd`、`scripts/world/battle.gd`、`scripts/buildings/building.gd`、`scripts/world/native_maps.gd`、`scripts/world/campaign_house_economy.gd`、`scripts/world/american_paradrop.gd`、`scripts/core/ra2_art.gd`、`scripts/core/house_color.gd`、`scripts/autoload/game_data.gd`、`scripts/save/battle_saves.gd`、`scripts/ui/{hud,minimap,campaign_objective_marks,campaign_cg_catalog,hollywood_film,hollywood_subtitles}.gd`、`scripts/units/{unit_logistics,soviet_advanced}.gd`。
@@ -83,3 +92,13 @@
 ## 6. 复盘沉淀进入 `yr-campaign-porting` 技能
 
 本次苏军 02 关移植暴露并根治的 10 类典型缺失已全部沉淀写入项目技能文档（`docs/skills/yr-campaign-porting/SKILL.md` 及 `references/full-checklist.md`、`references/headless-evidence.md`、`references/workflow.md`）：全仓 7 类共享战役引擎钩子对照表（含 `roster_faction`/`_check_end`/分房工厂前置/`fog_building_memory`/`civilian_orders`/`yuri_support`/`battle_snapshot`/`allied_abilities`）、零售 `.map` 非几何覆写段开工必导、简报揭示建筑防迷雾残影 `reed_watch` 与 `fog._reveal <= 5s` 上限、玩家先遣释控与禁设 `hold_position`、覆层围墙双属性、自定义 `site_types` 建筑深度与禁驻军、全图脚本 opcode 与航点真实对象实测、片头 CG 防 GC 回调死锁与 `silencedetect` 字幕同批交付、以及真实鼠标拾取实打摧毁 + 展开基地全 6 页签零异族无头审计范式。
+
+---
+
+## 2026-12-02 续修：CG 收藏界面 `S02_F00E` 封面截图帧漏登记
+
+- **问题根因**：`assets/ui/cg_gallery/S02_F00E.webp` 已由 `tools/sov02_media.mjs` 提取并完成 Godot 导入，但 `scripts/screens/cg_collection.gd` 的 `POSTERS` 常量表漏加了 `"S02_F00E"`；`_card()` 在 `POSTERS.get(id)` 为空时会回退渲染 `SNOW`（`screen_type = 0`），导致已收藏卡片仍显示雪花屏。
+- **实际改动**：
+  - `scripts/screens/cg_collection.gd`：在 `POSTERS` 中补齐 `"S02_F00E": preload("res://assets/ui/cg_gallery/S02_F00E.webp")`，并核对 `campaign_cg_catalog.gd` 全部 20 段战役影片与 `POSTERS` 一一对应。
+  - `tests/deja_vu.gd`：在 `run_cg_replay()` 中补充 `Gallery.POSTERS.get("S02_F00E")` 登记校验及 `res://scenes/cg_collection.tscn` 实例化卡片 `FilmPreview` 贴图与 `screen_type == 1` 断言。
+- **验证范围**：Godot 4.7.2 无头隔离存档实测通过 `tests/deja_vu.tscn -- --cg-replay` **17 / 17（0 失败）**、`tests/cg_collection.tscn` seed **27 / 27** 与 `--chapter-order` **46 / 46**，`--cold` 中全部 20 段影片独立缩略图断言均通过（`--cold` 另存在 1 项与本次无关的 `S01_F00E` 播放结束返回收藏既有失败）；有头实机观感待打开 CG 收藏界面目检确认。

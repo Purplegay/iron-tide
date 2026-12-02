@@ -440,7 +440,8 @@
     "head_games_snuksire"
    ],
    "volume": 1,
-   "range": 10
+   "range": 10,
+   "type": "global"
   },
   "FloatingDiscStealLoop": {
    "sounds": [

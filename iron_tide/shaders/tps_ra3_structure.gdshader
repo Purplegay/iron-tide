@@ -18,6 +18,7 @@ uniform float damage_ratio = 0.0;
 uniform float build_progress = 1.0;
 uniform float build_base_y = 0.0;
 uniform float build_height = 3.0;
+uniform bool clip_below_base = false;
 uniform vec3 build_glow_color : source_color = vec3(1.0, 0.68, 0.24);
 
 varying float v_world_y;
@@ -27,6 +28,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (clip_below_base && v_world_y < build_base_y - 0.02) {
+		discard;
+	}
 	float build_edge = 0.0;
 	if (build_progress < 0.999) {
 		float h_norm = clamp((v_world_y - build_base_y) / max(0.05, build_height), 0.0, 1.0);

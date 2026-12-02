@@ -105,6 +105,31 @@ static var _sectors: Array[Dictionary] = []
 static var _by_id: Dictionary = {}
 static var _by_grid: Dictionary = {}
 static var _unique_map_ids: Array[String] = []
+static var _roads: Array[Dictionary] = []
+static var _broken_roads: Array[Dictionary] = []
+static var _roads_by_key: Dictionary = {}
+static var _broken_keys: Dictionary = {}
+static var _neighbors_by_id: Dictionary = {}
+
+## 6 条纵横大陆的立体大河/运河水系（单一真相源，同时驱动 3D 河道建造与断桥/跨河桥梁判定）
+const RIVER_PATHS := [
+	[Vector2(1.9, 0.0), Vector2(2.45, 1.5), Vector2(2.85, 3.0), Vector2(2.15, 5.7), Vector2(2.95, 7.6), Vector2(3.15, 9.0)],
+	[Vector2(5.15, 0.0), Vector2(4.75, 2.2), Vector2(5.15, 3.8), Vector2(5.95, 5.8), Vector2(5.35, 7.5), Vector2(4.95, 9.0)],
+	[Vector2(8.95, 0.0), Vector2(8.35, 2.4), Vector2(7.95, 4.2), Vector2(8.85, 6.6), Vector2(9.15, 7.9), Vector2(8.85, 9.0)],
+	[Vector2(0.0, 2.05), Vector2(2.45, 2.65), Vector2(5.05, 2.15), Vector2(7.95, 2.05), Vector2(10.2, 2.75), Vector2(12.0, 2.85)],
+	[Vector2(0.0, 6.05), Vector2(2.6, 5.75), Vector2(5.45, 6.25), Vector2(8.15, 6.85), Vector2(10.3, 6.25), Vector2(12.0, 5.95)],
+	[Vector2(2.85, 3.0), Vector2(4.95, 4.15), Vector2(7.95, 4.2)]
+]
+
+const TARGET_BROKEN_ROADS := 38
+
+## 保护开局核心走廊与终局决战主通道，确保绝不会在起步 1~2 格被堵死
+const PROTECTED_ROAD_PAIRS := [
+	["s_0_4", "s_1_4"], ["s_0_4", "s_0_3"], ["s_0_4", "s_0_5"],
+	["s_1_4", "s_2_4"], ["s_2_4", "s_3_4"], ["s_1_4", "s_1_3"], ["s_1_4", "s_1_5"],
+	["s_1_3", "s_2_3"], ["s_2_4", "s_2_3"],
+	["s_10_4", "s_11_4"], ["s_11_3", "s_11_4"], ["s_11_5", "s_11_4"]
+]
 
 static func _ensure_index() -> void:
 	if not _sectors.is_empty():
@@ -130,6 +155,145 @@ static func _ensure_index() -> void:
 			if not map_seen.has(mid):
 				map_seen[mid] = true
 				_unique_map_ids.append(mid)
+	_build_road_network()
+
+static func road_key(a_id: String, b_id: String) -> String:
+	return (a_id + "|" + b_id) if a_id <= b_id else (b_id + "|" + a_id)
+
+static func _segments_intersect_2d(p1: Vector2, p2: Vector2, p3: Vector2, p4: Vector2) -> bool:
+	var d1 := p2 - p1
+	var d2 := p4 - p3
+	var denom := d1.x * d2.y - d1.y * d2.x
+	if absf(denom) < 0.00001:
+		return false
+	var diff := p3 - p1
+	var t := (diff.x * d2.y - diff.y * d2.x) / denom
+	var u := (diff.x * d1.y - diff.y * d1.x) / denom
+	return t >= 0.0 and t <= 1.0 and u >= 0.0 and u <= 1.0
+
+static func _edge_crosses_river(a_grid: Vector2, b_grid: Vector2) -> bool:
+	for river: Array in RIVER_PATHS:
+		for i in range(river.size() - 1):
+			if _segments_intersect_2d(a_grid, b_grid, river[i], river[i + 1]):
+				return true
+	return false
+
+static func _build_road_network() -> void:
+	_roads.clear()
+	_broken_roads.clear()
+	_roads_by_key.clear()
+	_broken_keys.clear()
+	_neighbors_by_id.clear()
+
+	var protected: Dictionary = {}
+	for pair: Array in PROTECTED_ROAD_PAIRS:
+		protected[road_key(str(pair[0]), str(pair[1]))] = true
+
+	var adj: Dictionary = {}
+	for row: Dictionary in _sectors:
+		adj[str(row.id)] = []
+
+	var all_edges: Array[Dictionary] = []
+	for row: Dictionary in _sectors:
+		var sid_a := str(row.id)
+		var ca := int(row.col)
+		var ra := int(row.row)
+		var ga := Vector2(float(ca) + 0.5, float(ra) + 0.5)
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+			var nb: Dictionary = _by_grid.get(Vector2i(ca + d.x, ra + d.y), {})
+			if nb.is_empty():
+				continue
+			var sid_b := str(nb.id)
+			var gb := Vector2(float(int(nb.col)) + 0.5, float(int(nb.row)) + 0.5)
+			var rk := road_key(sid_a, sid_b)
+			var is_bridge := _edge_crosses_river(ga, gb)
+			var edge := {
+				"key": rk,
+				"a": sid_a,
+				"b": sid_b,
+				"kind": "bridge" if is_bridge else "road",
+				"broken": false,
+				"reason": ""
+			}
+			all_edges.append(edge)
+			(adj[sid_a] as Array).append(sid_b)
+			(adj[sid_b] as Array).append(sid_a)
+
+	# 确定性挑选断桥与断路：均衡配比大河断桥（最多 22 处，保留足够战略桥头堡）与内陆塌方断路（最多 16 处），同时严守全图 108 格连通且每节点至少 2 条通路！
+	var bridge_cands: Array[Dictionary] = []
+	var land_cands: Array[Dictionary] = []
+	for ei in all_edges.size():
+		var e: Dictionary = all_edges[ei]
+		var rk := str(e.key)
+		if protected.has(rk):
+			continue
+		var a_row: Dictionary = _by_id[str(e.a)]
+		var b_row: Dictionary = _by_id[str(e.b)]
+		var h := absf(sin(float(int(a_row.col) * 73 + int(a_row.row) * 191 + int(b_row.col) * 37 + int(b_row.row) * 109) * 0.6180339))
+		if str(e.kind) == "bridge":
+			bridge_cands.append({"idx": ei, "score": h})
+		else:
+			land_cands.append({"idx": ei, "score": h})
+	bridge_cands.sort_custom(func(x, y): return float(x.score) > float(y.score))
+	land_cands.sort_custom(func(x, y): return float(x.score) > float(y.score))
+
+	var broken_bridges_n := 0
+	var broken_land_n := 0
+	var max_broken_bridges := 22
+	var max_broken_land := TARGET_BROKEN_ROADS - max_broken_bridges
+	for cand_group: Array in [bridge_cands, land_cands]:
+		var is_br_grp := cand_group == bridge_cands
+		for cand: Dictionary in cand_group:
+			if is_br_grp and broken_bridges_n >= max_broken_bridges:
+				break
+			if (not is_br_grp) and broken_land_n >= max_broken_land:
+				break
+			var e: Dictionary = all_edges[int(cand.idx)]
+			var a_id := str(e.a)
+			var b_id := str(e.b)
+			var list_a: Array = adj[a_id]
+			var list_b: Array = adj[b_id]
+			if list_a.size() <= 2 or list_b.size() <= 2:
+				continue
+			list_a.erase(b_id)
+			list_b.erase(a_id)
+			if _is_graph_connected(adj, home_sector_id(), _sectors.size()):
+				e["broken"] = true
+				e["reason"] = "断桥" if str(e.kind) == "bridge" else "断路"
+				_broken_keys[str(e.key)] = true
+				if is_br_grp:
+					broken_bridges_n += 1
+				else:
+					broken_land_n += 1
+			else:
+				list_a.append(b_id)
+				list_b.append(a_id)
+
+	for e: Dictionary in all_edges:
+		_roads.append(e)
+		_roads_by_key[str(e.key)] = e
+		if bool(e.broken):
+			_broken_roads.append(e)
+
+	for sid in adj.keys():
+		var typed: Array[String] = []
+		for nb_id in adj[sid]:
+			typed.append(str(nb_id))
+		_neighbors_by_id[str(sid)] = typed
+
+static func _is_graph_connected(adj: Dictionary, start_sid: String, expected_count: int) -> bool:
+	var vis: Dictionary = {start_sid: true}
+	var q: Array[String] = [start_sid]
+	var head := 0
+	while head < q.size():
+		var cur := q[head]
+		head += 1
+		for nb in adj.get(cur, []):
+			var nsid := str(nb)
+			if not vis.has(nsid):
+				vis[nsid] = true
+				q.append(nsid)
+	return vis.size() >= expected_count
 
 static func _build_sector_entry(c: int, r: int, sid: String, sname: String) -> Dictionary:
 	var dist := absi(c - HOME_COL) + absi(r - HOME_ROW)
@@ -261,8 +425,29 @@ static func sector_center_grid(sector_id: String) -> Vector2:
 		return Vector2(float(HOME_COL) + 0.5, float(HOME_ROW) + 0.5)
 	return Vector2(float(s.col) + 0.5, float(s.row) + 0.5)
 
-## 四邻接相连战区（无缝拼接共享边）
-static func neighbors(sector_id: String) -> Array[String]:
+static func all_roads() -> Array[Dictionary]:
+	_ensure_index()
+	return _roads
+
+static func broken_roads() -> Array[Dictionary]:
+	_ensure_index()
+	return _broken_roads
+
+static func road_info(a_id: String, b_id: String) -> Dictionary:
+	_ensure_index()
+	return _roads_by_key.get(road_key(a_id, b_id), {})
+
+static func is_road_broken(a_id: String, b_id: String) -> bool:
+	_ensure_index()
+	return _broken_keys.has(road_key(a_id, b_id))
+
+static func are_connected(a_id: String, b_id: String) -> bool:
+	_ensure_index()
+	var r: Dictionary = _roads_by_key.get(road_key(a_id, b_id), {})
+	return (not r.is_empty()) and (not bool(r.get("broken", false)))
+
+## 几何四邻接战区（包含断路/断桥的相邻战区，用于 UI 提示与道路绘制）
+static func raw_grid_neighbors(sector_id: String) -> Array[String]:
 	var s := sector(sector_id)
 	if s.is_empty():
 		return []
@@ -273,6 +458,15 @@ static func neighbors(sector_id: String) -> Array[String]:
 		var nb := sector_at(c + d.x, r + d.y)
 		if not nb.is_empty():
 			out.append(str(nb.id))
+	return out
+
+## 实际可通行的连接公路邻接战区（已自动排除断桥/断路，行军/补给/AI 统一遵循！）
+static func neighbors(sector_id: String) -> Array[String]:
+	_ensure_index()
+	var lst = _neighbors_by_id.get(sector_id, [])
+	var out: Array[String] = []
+	for nb in lst:
+		out.append(str(nb))
 	return out
 
 static func grid_distance(a_id: String, b_id: String) -> int:

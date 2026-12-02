@@ -25,3 +25,6 @@ node_modules/
 
 # Local matching Godot release runtime; engine binaries are not versioned.
 /iron_tide/IronTideRuntime.exe
+
+# Isolated headless/GPU validation APPDATA directories
+/tmp_*_appdata/

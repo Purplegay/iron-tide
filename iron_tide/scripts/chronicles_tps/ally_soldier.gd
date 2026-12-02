@@ -379,28 +379,11 @@ func step_ally(
 	if is_core_squad and hp < max_hp:
 		hp = minf(max_hp, hp + 8.0 * dt)
 
-	var moving := false
-	if follow_player and player_pos.is_finite():
-		var desired := Vector3(player_pos.x + follow_offset.x, 0.0, player_pos.z + follow_offset.z)
-		desired.x = clampf(desired.x, -arena_half_x, arena_half_x)
-		desired.z = clampf(desired.z, -arena_half_z, arena_half_z)
-		var to_slot := desired - global_position
-		to_slot.y = 0.0
-		var dist := to_slot.length()
-		if dist > 2.2:
-			var step_dir := to_slot / dist
-			var step_len := minf(dist, move_speed * dt)
-			var next_pos := global_position + step_dir * step_len
-			# 重型载具跟随时保持与主角的安全距离，绝不直接碾入主角/相机内部导致穿壳
-			var min_player_gap := 3.6 if is_vehicle else 1.2
-			var to_next_player := Vector2(next_pos.x - player_pos.x, next_pos.z - player_pos.z)
-			if to_next_player.length() >= min_player_gap or to_next_player.length() > Vector2(global_position.x - player_pos.x, global_position.z - player_pos.z).length():
-				global_position = next_pos
-				facing_dir = step_dir
-				moving = true
-
 	var nearest: ChroniclesEnemyActor = null
 	var best_pri := 9999.0
+	var shielded_boss_fallback: ChroniclesEnemyActor = null
+	var chase_target_pos := Vector3.INF
+	var chase_best_pri := 9999.0
 	for e_raw in enemies:
 		var e := e_raw as ChroniclesEnemyActor
 		if not is_instance_valid(e) or not e.alive:
@@ -408,13 +391,28 @@ func step_ally(
 		if e.airborne and not anti_air and warhead in ["AP", "Electric"]:
 			continue
 		var d := global_position.distance_to(e.global_position)
-		if d > attack_range:
+		# 巨型 Boss（如终极光棱泰坦）拥有超大体型外壳与高耸轮廓，计入体型半径与中远距集火宽容，防止拉扯躲弹幕时友军够不着发呆
+		var boss_range_bonus := (float(e.spec.get("radius", 2.8)) + 7.5) if e.is_boss else 0.0
+		var eff_d := maxf(0.0, d - boss_range_bonus)
+		if eff_d > attack_range:
+			# 记录射程外的高优先追击目标（用于主动前压接敌，不再窝在主角身后发呆）
+			var c_pri := eff_d - (14.0 if (e.is_boss and not e.boss_shielded) else 0.0)
+			if e.is_boss and e.boss_shielded:
+				c_pri += 18.0
+			if c_pri < chase_best_pri:
+				chase_best_pri = c_pri
+				chase_target_pos = e.global_position
 			continue
-		var pri := d
+		if e.is_boss and e.boss_shielded:
+			shielded_boss_fallback = e
+			continue
+		var pri := eff_d
 		if anti_air and e.airborne:
 			pri -= 32.0
-		elif unit_kind in ["SHK", "HTNK", "TTNK"] and e.is_vehicle:
-			pri -= 18.0
+		elif unit_kind in ["SHK", "HTNK", "TTNK"] and (e.is_vehicle or e.is_boss):
+			pri -= 20.0
+		elif e.is_boss:
+			pri -= 12.0
 		elif unit_kind == "E2" and not e.is_vehicle and not e.airborne:
 			pri -= 10.0
 		if pri < best_pri:
@@ -430,12 +428,68 @@ func step_ally(
 				continue
 			if not ChroniclesCombatRules.can_warhead_hurt(warhead, st.armor_class, false):
 				continue
-			var ds := global_position.distance_to(st.global_position)
+			var ds := maxf(0.0, global_position.distance_to(st.global_position) - (st.hit_radius + 3.5))
 			if ds <= best_s:
 				best_s = ds
 				target_struct = st
+			elif ds - 10.0 < chase_best_pri:
+				chase_best_pri = ds - 10.0
+				chase_target_pos = st.global_position
+	if nearest == null and target_struct == null and shielded_boss_fallback != null:
+		nearest = shielded_boss_fallback
+
+	var moving := false
+	if follow_player and player_pos.is_finite():
+		var desired := Vector3(player_pos.x + follow_offset.x, 0.0, player_pos.z + follow_offset.z)
+		var dist_to_player_now := Vector2(global_position.x - player_pos.x, global_position.z - player_pos.z).length()
+		var has_active_target := nearest != null or target_struct != null
+		var active_tpos := nearest.global_position if nearest != null else (target_struct.global_position if target_struct != null else Vector3.INF)
+		var active_tdist := global_position.distance_to(active_tpos) if active_tpos.is_finite() else 9999.0
+		if has_active_target and dist_to_player_now <= 16.0:
+			# 已经伴随在主角 16m 内并锁定目标：若处于射程临界外沿则向前贴近至舒适火力位，否则原地稳态架炮输出不后撤
+			if active_tdist > attack_range * 0.82 and active_tpos.is_finite():
+				var to_t := Vector3(active_tpos.x - global_position.x, 0.0, active_tpos.z - global_position.z)
+				if to_t.length_squared() > 1.0:
+					var t_dir := to_t.normalized()
+					var side_t := Vector3(-t_dir.z, 0.0, t_dir.x)
+					desired = active_tpos - t_dir * maxf(8.5, attack_range * 0.72) + side_t * clampf(follow_offset.x, -6.5, 6.5)
+				else:
+					desired = global_position
+			else:
+				desired = global_position
+		elif not has_active_target and chase_target_pos.is_finite():
+			# 若当前射程内无任何可打目标但场上存在敌方 Boss/充能塔/敌兵，则主动向目标方向前压至有效射程内展开扇形火力
+			var to_c := Vector3(chase_target_pos.x - global_position.x, 0.0, chase_target_pos.z - global_position.z)
+			if to_c.length_squared() > 1.0:
+				var c_dir := to_c.normalized()
+				var side_vec := Vector3(-c_dir.z, 0.0, c_dir.x)
+				var stand_off := maxf(8.5, attack_range * 0.72)
+				var engage_pt := chase_target_pos - c_dir * stand_off + side_vec * clampf(follow_offset.x * 1.15, -7.5, 7.5)
+				# 放宽前压伴随上限至 36m，确保玩家在 Boss 战拉远躲 3D 弹幕时，步兵与坦克依然能够牢牢顶到射程内输出
+				var p_to_e := Vector3(engage_pt.x - player_pos.x, 0.0, engage_pt.z - player_pos.z)
+				if p_to_e.length() > 36.0:
+					engage_pt = player_pos + p_to_e.normalized() * 36.0
+				desired = engage_pt
+		desired.x = clampf(desired.x, -arena_half_x, arena_half_x)
+		desired.z = clampf(desired.z, -arena_half_z, arena_half_z)
+		var to_slot := desired - global_position
+		to_slot.y = 0.0
+		var dist := to_slot.length()
+		if dist > 2.0:
+			var step_dir := to_slot / dist
+			var step_len := minf(dist, move_speed * dt)
+			var next_pos := global_position + step_dir * step_len
+			# 重型载具跟随时保持与主角的安全距离，绝不直接碾入主角/相机内部导致穿壳
+			var min_player_gap := 3.6 if is_vehicle else 1.2
+			var to_next_player := Vector2(next_pos.x - player_pos.x, next_pos.z - player_pos.z)
+			if to_next_player.length() >= min_player_gap or to_next_player.length() > Vector2(global_position.x - player_pos.x, global_position.z - player_pos.z).length():
+				global_position = next_pos
+				facing_dir = step_dir
+				moving = true
 
 	var muzzle := global_position + Vector3(0.0, _visual_height * 0.72, 0.0)
+	if is_vehicle:
+		muzzle += turret_dir * 1.85
 	if nearest != null:
 		var delta := nearest.global_position - global_position
 		var flat := Vector3(delta.x, 0.0, delta.z)

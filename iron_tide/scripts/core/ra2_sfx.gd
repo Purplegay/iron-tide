@@ -13,18 +13,21 @@ const PX_PER_CELL := 55.0
 const COMMAND_VOICE_KINDS := ["created", "move_attack", "move_special", "select_mirage", "select_battle", "select_under_fire", "retreat", "select", "move", "attack", "attack_special", "attack_beam", "feedback", "harvest", "enter", "capture", "deploy_command", "secondary_attack", "select_deactivated", "select_enslaved"]
 
 const CACHE_ENTRIES := 1024
-const CACHE_BYTES := 16 * 1024 * 1024
+const CACHE_BYTES := 64 * 1024 * 1024
 const _CACHE_LRU_ENTRY_THRESHOLD := CACHE_ENTRIES - 16
 const _CACHE_LRU_BYTE_THRESHOLD := CACHE_BYTES - 1048576
 var _cached_sizes: Dictionary[String, int] = {}
+var _cached_len_msec: Dictionary = {}
 var _cached_bytes := 0
 var _cache: Dictionary = {}                 # file -> AudioStreamWAV
 var _spec_cache: Dictionary = {}            # sound id -> pre-resolved playback metadata
 var _pool: Array[AudioStreamPlayer2D] = []
 var _pool_unit_voice: Array[bool] = []
+var _pool_end_msec: PackedInt64Array = PackedInt64Array()
 var _cursor := 0
 var _global_pool: Array[AudioStreamPlayer] = []
 var _global_pool_unit_voice: Array[bool] = []
+var _global_pool_end_msec: PackedInt64Array = PackedInt64Array()
 var _global_cursor := 0
 # A retail line can contain speech and a simultaneous psychic layer.
 var _yuriko_layers: Array[Node] = []
@@ -76,6 +79,10 @@ func _ready() -> void:
 		add_child(global_player)
 		_global_pool.append(global_player)
 		_global_pool_unit_voice.append(false)
+	_pool_end_msec.resize(POOL_SIZE)
+	_pool_end_msec.fill(0)
+	_global_pool_end_msec.resize(POOL_SIZE)
+	_global_pool_end_msec.fill(0)
 	_eva_player = AudioStreamPlayer.new()
 	_eva_player.bus = "Master"
 	add_child(_eva_player)
@@ -134,6 +141,7 @@ func _exit_tree() -> void:
 	stop_all()
 	_cache.clear()
 	_cached_sizes.clear()
+	_cached_len_msec.clear()
 	_cached_bytes = 0
 
 ## A battle owns playback, while the autoload keeps reusable players and assets.
@@ -166,6 +174,8 @@ func stop_all() -> void:
 	_eva_last.clear()
 	_cursor = 0
 	_global_cursor = 0
+	_pool_end_msec.fill(0)
+	_global_pool_end_msec.fill(0)
 
 # The advisor belongs to the commander, including when operating a captured factory.
 const SUPERWEAPON_ALERT_VOICES := {
@@ -354,7 +364,20 @@ func set_master_linear(v: float) -> void:
 	_master_linear = clampf(v, 0.0, 2.0)
 
 func _stream(file_name: String) -> AudioStreamWAV:
+	var hit = _cache.get(file_name)
+	if hit != null:
+		if _cache.size() >= _CACHE_LRU_ENTRY_THRESHOLD or _cached_bytes >= _CACHE_LRU_BYTE_THRESHOLD:
+			_cache.erase(file_name)
+			_cache[file_name] = hit
+		return hit
 	return _cached_stream(file_name, GameData.ra2_sfx_path(file_name))
+
+func _stream_len_msec(s: AudioStreamWAV) -> int:
+	var cached = _cached_len_msec.get(s)
+	if cached != null: return int(cached)
+	var ms := int(s.get_length() * 1000.0)
+	_cached_len_msec[s] = ms
+	return ms
 
 func _cached_stream(key: String, path: String) -> AudioStreamWAV:
 	if _cache.has(key):
@@ -382,11 +405,17 @@ func _resolved_spec(id: String) -> Dictionary:
 		return cached
 	var files: Array = GameData.ra2_sound_files(id)
 	var spec: Dictionary = GameData.ra2_sound_spec(id)
+	var is_global := false
+	for token in str(spec.get("type", "")).to_lower().split(" ", false):
+		if token == "global":
+			is_global = true
+			break
 	var entry := {
 		"files": files,
 		"loop": _num(spec.get("loop", 0)) != 0.0,
 		"volume": GameData.ra2_sound_volume(id),
 		"max_distance": maxf(GameData.ra2_sound_range_cells(id), 0.5) * PX_PER_CELL,
+		"global": is_global,
 		"layers": spec.get("layers", []),
 	}
 	_spec_cache[id] = entry
@@ -420,7 +449,7 @@ func _play_sound(id: String, pos: Vector2, unit_voice: bool, yuriko: bool, bus: 
 		s.loop_begin = 0
 		s.loop_end = s.data.size() / (2 * (2 if s.stereo else 1))
 	var volume_db := _linear_to_db(clampf(float(meta.volume) * _master_linear, 0.0001, 4.0))
-	if pos.is_finite():
+	if pos.is_finite() and not bool(meta.global):
 		var p: AudioStreamPlayer2D
 		if yuriko:
 			p = AudioStreamPlayer2D.new()
@@ -434,6 +463,7 @@ func _play_sound(id: String, pos: Vector2, unit_voice: bool, yuriko: bool, bus: 
 			if _pool_unit_voice[idx] != unit_voice:
 				_pool_unit_voice[idx] = unit_voice
 				p.set_meta("unit_voice", unit_voice)
+			_pool_end_msec[idx] = (Time.get_ticks_msec() + _stream_len_msec(s) - 20) if not meta.loop else 9223372036854775000
 		p.stream = s
 		p.volume_db = volume_db
 		p.max_distance = float(meta.max_distance)
@@ -451,6 +481,7 @@ func _play_sound(id: String, pos: Vector2, unit_voice: bool, yuriko: bool, bus: 
 			if _global_pool_unit_voice[idx] != unit_voice:
 				_global_pool_unit_voice[idx] = unit_voice
 				p.set_meta("unit_voice", unit_voice)
+			_global_pool_end_msec[idx] = (Time.get_ticks_msec() + _stream_len_msec(s) - 20) if not meta.loop else 9223372036854775000
 		p.bus = bus
 		p.stream = s
 		p.volume_db = volume_db
@@ -576,8 +607,10 @@ func _take_player_index() -> int:
 	var n := _pool.size()
 	var idx := _cursor
 	if idx >= n: idx = 0
+	var now := Time.get_ticks_msec()
+	var ends := _pool_end_msec
 	for _i in n:
-		if not _pool[idx].playing:
+		if now >= ends[idx] and not _pool[idx].playing:
 			var next_idx := idx + 1
 			_cursor = 0 if next_idx >= n else next_idx
 			return idx
@@ -596,8 +629,10 @@ func _take_global_player_index() -> int:
 	var n := _global_pool.size()
 	var idx := _global_cursor
 	if idx >= n: idx = 0
+	var now := Time.get_ticks_msec()
+	var ends := _global_pool_end_msec
 	for _i in n:
-		if not _global_pool[idx].playing:
+		if now >= ends[idx] and not _global_pool[idx].playing:
 			var next_idx := idx + 1
 			_global_cursor = 0 if next_idx >= n else next_idx
 			return idx

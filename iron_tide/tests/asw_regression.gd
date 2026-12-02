@@ -2,6 +2,7 @@ extends "res://tests/logistics_regression.gd"
 
 func exercise_mode(mode: String) -> void:
 	await destroyer_counterfire(mode)
+	await surfaced_ground_attack(mode)
 	setup_logistics_scene(mode, "美国")
 	var ship = battle.spawn_unit("DEST", "ally", Vector2(1600, 1450))
 	var sub = battle.spawn_unit("SUB", "enemy", Vector2(1600, 1900))
@@ -193,5 +194,59 @@ func destroyer_counterfire(mode: String) -> void:
 	await get_tree().process_frame
 	micro.tick(ai, 0.5)
 	check(not ship.attack_ordered, mode + " dead shore attacker is discarded")
+	screen.free()
+	await get_tree().process_frame
+
+func surfaced_ground_attack(mode: String) -> void:
+	setup_logistics_scene(mode, "美国")
+	if battle.fog != null:
+		battle.fog.free()
+		battle.fog = null
+	var label := mode + " SurfacedSub: "
+	var sub = battle.spawn_unit("SUB", "enemy", Vector2(1600, 1750))
+	var boomer = battle.spawn_unit("BSUB", "enemy", Vector2(1600, 1820))
+	var ship = battle.spawn_unit("DEST", "ally", Vector2(1600, 1500))
+	var tank = battle.spawn_unit("MTNK", "ally", Vector2(1480, 1750))
+	var soldier = battle.spawn_unit("E1", "ally", Vector2(1500, 1780))
+	var dog = battle.spawn_unit("DOG", "ally", Vector2(1520, 1750))
+	var tower = battle._place_building("GAPILL", "ally", Vector2(1470, 1710), true)
+	var bunker = battle._place_building("NABNKR", "ally", Vector2(1470, 1810), true)
+	var occupant = battle.spawn_unit("E1", "ally", Vector2(1470, 1810))
+	for u in [sub, boomer, ship, tank, soldier, dog, occupant]: activate(u)
+	sub.hp = 2000; boomer.hp = 2000
+	var civilian = preload("res://scripts/units/civilian_orders.gd")
+	bunker._process(10.0)
+	civilian.enter(occupant, bunker)
+	sub.set_fire_stance("none")
+	sub._physics_process(1.25)
+	boomer.special.erase("dive_remaining")
+	check(NavalContact.submerged(sub) and battle.actor_visible_to("ally", sub), label + "submerged Typhoon detected by sonar")
+	check(not tank._weapon_domain_valid(sub) and not soldier._weapon_domain_valid(sub), label + "ground units cannot target submerged Typhoon even with sonar")
+	check(not tower._valid_weapon_target(sub) and not civilian.visible_enemy(bunker, sub), label + "defense tower and garrison cannot target submerged Typhoon")
+	check(not tank._weapon_domain_valid(boomer), label + "ground tank cannot target submerged Boomer")
+	NavalContact.surface(sub)
+	check(not NavalContact.submerged(sub), label + "Typhoon surfaced")
+	check(tank._weapon_domain_valid(sub) and soldier._weapon_domain_valid(sub), label + "ground tank and infantry can target surfaced Typhoon")
+	check(tower._valid_weapon_target(sub), label + "defense tower can target surfaced Typhoon")
+	var bunker_reason: String = civilian.order_block_reason(bunker, sub, true)
+	check(civilian.visible_enemy(bunker, sub) and bunker_reason.is_empty(), label + "garrison bunker can target surfaced Typhoon", [bunker.special.get("occupants", []).size(), bunker_reason])
+	check(not NavalContact.weapon_allows(dog, sub), label + "NavalNone unit still cannot target surfaced Typhoon")
+	ship.attack_target = sub; ship.attack_ordered = true; ship._cd_timer = 0.0
+	check(not ship._try_fire_ready(), label + "destroyer still reserves 155mm gun on surfaced Typhoon")
+	var before_hp: float = sub.hp
+	tank.attack_target = sub; tank.attack_ordered = true; tank._cd_timer = 0.0; tank.turret_angle = tank.position.direction_to(sub.position).angle()
+	check(tank._try_fire_ready(), label + "ground tank actually fires at surfaced Typhoon")
+	var holder: Node = tank._pick_projectile_parent()
+	for tick in 120:
+		for shot in holder.get_children():
+			if shot is Projectile and not shot.is_queued_for_deletion():
+				shot._physics_process(1.0 / 60.0)
+		if sub.hp < before_hp: break
+	check(sub.hp < before_hp and not NavalContact.submerged(sub), label + "ground tank shell damages surfaced Typhoon and keeps it surfaced", [sub.hp, before_hp])
+	sub.order_stop()
+	NavalContact.tick(sub, NavalContact.dive_delay() + 0.05)
+	check(NavalContact.submerged(sub) and not tank._weapon_domain_valid(sub) and not tower._valid_weapon_target(sub) and not civilian.visible_enemy(bunker, sub), label + "re-submerged Typhoon is once again untargetable by ground units and buildings")
+	boomer.receive_hit(20.0, "shell")
+	check(not NavalContact.submerged(boomer) and tank._weapon_domain_valid(boomer), label + "damaged Boomer surfaces and becomes targetable by ground tank")
 	screen.free()
 	await get_tree().process_frame

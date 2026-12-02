@@ -52,6 +52,10 @@ var building_id: String = "":
 			"CAMACH": bf = _BF_CAMACH
 			"CATHOSP": bf = _BF_CATHOSP
 		_bid_flags = bf
+		_ra2_cached_di = -1
+		_ra2_cached_sel_ready = false
+		if not _ra2.is_empty():
+			_ra2_civ_garr_shadow = _compute_civ_garr_shadow()
 var display_name: String = ""
 const RefineryTraffic = preload("res://scripts/units/refinery_traffic.gd")
 var refinery_traffic := RefineryTraffic.new()
@@ -118,6 +122,13 @@ var production_paid := 0.0
 var progress: float = 0.0
 var build_speed: float = 1.0
 var trickle: float = 0.0           # 每秒资金
+var _crawler_income: float = 0.0
+var _crawler_income_interval: float = 2.0
+var _crawler_income_timer: float = 0.0
+var _crawler_heal_radius: float = 0.0
+var _crawler_heal_rate: float = 0.0
+var _crawler_heal_timer: float = 0.0
+var _cnc4_model: Cnc4BuildingModel
 
 # RA2 电力：power 正=发电/负=耗电（rules.ini Power=）；powered=低电离线（Powered=yes）
 var power: int = 0
@@ -151,7 +162,64 @@ var _last_proc_hp: float = -1.0
 var _dead: bool = false
 var _col: Color = Color(0.4, 0.7, 1.0)
 # --- RA2 原图（Step C 阶段2）：非空时 _draw 用 SHP 素材替换程序化建模 ---
-var _ra2: Dictionary = {}
+var _ra2_tex: Texture2D = null
+var _ra2_sz: Vector2 = Vector2.ZERO
+var _ra2_is_shp: bool = false
+var _ra2_dmg: int = 1
+var _ra2_count: int = 0
+var _ra2_regions: Array = []
+var _ra2_has_shadow_start: bool = false
+var _ra2_shadow_start_val: int = -1
+var _ra2_city_occ: bool = false
+var _ra2_key: String = ""
+var _ra2_is_wall: bool = false
+var _ra2_civ_garr_shadow: int = -1
+var _ra2_cached_di: int = -1
+var _ra2_cached_r: float = -1.0
+var _ra2_cached_sc: float = -1.0
+var _ra2_cached_base: Vector2 = Vector2.ZERO
+var _ra2_cached_anchors: Array = []
+var _ra2_cached_sel_poly: PackedVector2Array = PackedVector2Array()
+var _ra2_cached_sel_ready: bool = false
+
+var _ra2: Dictionary = {}:
+	set(v):
+		_ra2 = v
+		_ra2_cached_di = -1
+		_ra2_cached_sel_ready = false
+		if v.is_empty():
+			_ra2_tex = null
+			_ra2_sz = Vector2.ZERO
+			_ra2_is_shp = false
+			_ra2_dmg = 1
+			_ra2_count = 0
+			_ra2_regions = []
+			_ra2_has_shadow_start = false
+			_ra2_shadow_start_val = -1
+			_ra2_city_occ = false
+			_ra2_key = ""
+			_ra2_is_wall = false
+			_ra2_civ_garr_shadow = -1
+		else:
+			_ra2_tex = v.get("tex")
+			_ra2_sz = RA2Art.frame_size(v)
+			_ra2_is_shp = str(v.get("kind", "shp")) == "shp"
+			_ra2_dmg = int(v.get("dmg", 1))
+			_ra2_count = int(v.get("count", 0))
+			var regs = v.get("frame_regions")
+			_ra2_regions = regs if regs is Array else []
+			_ra2_has_shadow_start = v.has("shadow_start")
+			_ra2_shadow_start_val = int(v["shadow_start"]) if _ra2_has_shadow_start else (_ra2_dmg if _ra2_dmg >= 2 and _ra2_count == _ra2_dmg * 2 else -1)
+			_ra2_city_occ = bool(v.get("city_occupancy", false))
+			_ra2_key = str(v.get("key", ""))
+			_ra2_is_wall = WallArt.supported(data, v)
+			_ra2_civ_garr_shadow = _compute_civ_garr_shadow()
+
+func _compute_civ_garr_shadow() -> int:
+	if not data.has("garrison_slots") or _ra2_city_occ: return -1
+	if _ra2_key != building_id: return -1
+	var first_shadow := int(CIVILIAN_GARRISON_SHADOWS.get(building_id, -1))
+	return first_shadow if _ra2_count == first_shadow * 2 else -1
 var _turret_art := BuildingTurretArt.new()
 var _anim_kind_cache: Dictionary = {}
 var _anim_layer_kinds: PackedStringArray = PackedStringArray()
@@ -176,6 +244,7 @@ const _BSF_SHIELD_FLASH := 1 << 8
 const _BSF_SW_DISCHARGE := 1 << 9
 const _BSF_FREE_UNIT := 1 << 10
 const _BSF_DISK_DRAIN := 1 << 11
+const _BSF_OVERLAY := 1 << 12
 const _B_SPECIAL_KEY_FLAGS := {
 	"tesla_pulse": _BSF_TESLA_PULSE,
 	"reaper_focus": _BSF_REAPER,
@@ -192,7 +261,9 @@ const _B_SPECIAL_KEY_FLAGS := {
 	"temporal_by": _BSF_ALLIED_TICK,
 	"blackout": _BSF_ALLIED_TICK,
 	"reveal": _BSF_ALLIED_TICK,
-	"controller": _BSF_ALLIED_TICK,
+	"controller": _BSF_ALLIED_TICK | _BSF_OVERLAY,
+	"dominator_source": _BSF_OVERLAY,
+	"head_games_wing": _BSF_OVERLAY,
 	"ore_smoke_puffs": _BSF_SMOKE,
 	"hero_escort_queue": _BSF_ESCORT,
 	"force_shield_left": _BSF_SHIELD_FLASH,
@@ -203,7 +274,10 @@ const _B_SPECIAL_KEY_FLAGS := {
 }
 var _b_sk_snap: Array = []
 var _b_sk_len: int = 0
+var _b_sk0: Variant = null
 var _b_sflags: int = 0
+var _unload_miner_pf: int = -1
+var _unload_miner_ref: Unit = null
 
 func _sync_b_special_flags() -> int:
 	var s: Dictionary = special
@@ -212,13 +286,17 @@ func _sync_b_special_flags() -> int:
 		if _b_sk_len != 0:
 			_b_sk_snap = []
 			_b_sk_len = 0
+			_b_sk0 = null
 			_b_sflags = 0
 		return 0
+	if sz == 1 and _b_sk_len == 1 and s.has(_b_sk0):
+		return _b_sflags
 	if sz == _b_sk_len and s.has_all(_b_sk_snap):
 		return _b_sflags
 	var ks := s.keys()
 	_b_sk_snap = ks
 	_b_sk_len = sz
+	_b_sk0 = ks[0]
 	var flags := 0
 	for k in ks:
 		var bit = _B_SPECIAL_KEY_FLAGS.get(k)
@@ -438,19 +516,29 @@ func _actor_power_low() -> bool:
 	return battle.side_power_low(side)
 
 func production_work_rate(uid: String) -> float:
+	var ud := GameData.get_unit(uid)
 	if GM.no_build_time:
-		return GameData.ra2_build_time(GameData.get_unit(uid)) / maxf(0.1, build_speed) / GM.FAST_BUILD_SECONDS
+		return GameData.ra2_build_time(ud) / maxf(0.1, build_speed) / GM.FAST_BUILD_SECONDS
 	var factory_factor := 1.0
-	if battle != null and not is_refinery():
+	if battle != null and not BattleRequest._ext_enabled and not is_refinery():
 		factory_factor = battle.factory_speed_factor(side, uid)
-	return preload("res://scripts/expedition/research.gd").production(battle,side,uid) * BattleClock.production_scale(GameData.get_unit(uid)) * _power_build_factor() * factory_factor * (battle.ai_unit_build_factor(side) if battle != null else 1.0) * preload("res://scripts/expedition/rules.gd").production_factor(side) * preload("res://scripts/expedition/red_alert.gd").production(battle,side)
+	var rate := BattleClock.production_scale(ud) * _power_build_factor() * factory_factor * (battle.ai_unit_build_factor(side) if battle != null else 1.0)
+	if _is_ally:
+		if not BattleRequest.combat_context.is_empty() and BattleRequest.combat_context.has("expedition"):
+			rate *= preload("res://scripts/expedition/research.gd").production(battle, side, uid) * preload("res://scripts/expedition/rules.gd").production_factor(side)
+		if battle != null and battle.allied_state.has("expedition_red_alert"):
+			rate *= preload("res://scripts/expedition/red_alert.gd").production(battle, side)
+	return rate
 
 func construction_work_rate() -> float:
 	if GM.no_build_time: return build_total / GM.FAST_BUILD_SECONDS
 	if special.get("campaign_base_node", false) and battle != null:
 		return battle.CampaignEconomy.rebuild_work_rate(battle, self)
 	var owner_rate:float=battle.ai_build_factor(side) if battle!=null and BattleRequest.house_teams.has(side) else 1.0
-	return BattleClock.production_scale(data) * _power_build_factor() * owner_rate * preload("res://scripts/expedition/red_alert.gd").production(battle,side)
+	var rate := BattleClock.production_scale(data) * _power_build_factor() * owner_rate
+	if _is_ally and battle != null and battle.allied_state.has("expedition_red_alert"):
+		rate *= preload("res://scripts/expedition/red_alert.gd").production(battle, side)
+	return rate
 
 ## Presentation invalidation; does not alter power or combat state.
 func _refresh_power_warning() -> bool:
@@ -655,6 +743,13 @@ func unloading_miner():
 	var _call_log_scope = _COUNTERS.enter(49) if _COUNTERS.owner != 0 else null
 	if battle == null or not is_operational():
 		return null
+	var pf := Engine.get_physics_frames()
+	if _unload_miner_pf == pf and _COUNTERS.owner == 0:
+		var cached := _unload_miner_ref
+		if cached == null:
+			return null
+		if is_instance_valid(cached) and cached.home_base == self and cached.side == side and not cached.is_queued_for_deletion() and cached.hp > 0.0 and not cached._dead and cached._is_unloading and cached.cargo > 0.0 and cached._dock_locked and cached._dock_home == self:
+			return cached
 	var candidates: Array = battle._harvesters_for_side(side) if battle is Battle else get_tree().get_nodes_in_group(_SN_ORE_HARVESTERS)
 	if _COUNTERS.owner != 0: _COUNTERS.iterations(49,candidates.size())
 	for entry in candidates:
@@ -665,7 +760,11 @@ func unloading_miner():
 				and miner._is_unloading and miner.cargo > 0.0 \
 				and miner._dock_locked and miner._dock_home == self \
 				and miner.global_position.distance_squared_to(miner._dock_pt) <= (miner.DOCK_STOP + 1.0) * (miner.DOCK_STOP + 1.0):
+			_unload_miner_pf = pf
+			_unload_miner_ref = miner
 			return miner
+	_unload_miner_pf = pf
+	_unload_miner_ref = null
 	return null
 
 func play_production_animation() -> void:
@@ -886,6 +985,8 @@ func setup(p_data: Dictionary, p_side: String, p_pos: Vector2, p_battle, instant
 	_ra2 = RA2Art.art(str(data.get("art_id",building_id)))
 	var snow_site := RA2Art.allied_finale_site(building_id)
 	if not snow_site.is_empty(): _ra2 = snow_site
+	var ra3_site := RA2Art.ra3_map_site(building_id)
+	if not ra3_site.is_empty(): _ra2 = ra3_site
 	if building_id=="NATBNK": _ra2=RA2Art.art("NATBNKBB")
 	if p_data.get("hollywood_art",false):
 		var tex := load("res://assets/ra2/hollywood/city/"+building_id+".png") as Texture2D
@@ -929,8 +1030,17 @@ func setup(p_data: Dictionary, p_side: String, p_pos: Vector2, p_battle, instant
 	# RA2 占地判定用的真实底盘多边形（碰撞/占点/寻路共用），必须在 _apply_physics() 之前算好
 	_fp_poly = placement_poly(data)
 	build_cost = float(p_data.get("cost", 0.0))
+	_crawler_income = float(p_data.get("crawler_income", 0.0))
+	_crawler_income_interval = maxf(0.5, float(p_data.get("crawler_income_interval", 2.0)))
+	_crawler_income_timer = 0.0
+	_crawler_heal_radius = float(p_data.get("crawler_heal_radius", 0.0))
+	_crawler_heal_rate = float(p_data.get("crawler_heal_rate", 0.0))
+	_crawler_heal_timer = 0.0
 	refresh_house_color()
 	add_to_group("house_colored")
+	_cnc4_model = Cnc4BuildingModel.attach(self, not instant)
+	if not instant and p_data.has("cnc4_model"):
+		Ra2Sfx.play_voice(p_data, "deploy", global_position, 150)
 
 	# 棱镜建筑：faction.mjs 写入 prism_type（=rules.ini [General] PrismType=）；
 	# 主武器开火时触发支援链，见 _prism_support_chain()。
@@ -1121,87 +1231,123 @@ func _draw_buildup(r: float, memory = null) -> bool:
 	return true
 
 func _draw_ra2_sprite(r: float, memory = null) -> void:
-	if memory == null:
+	var no_mem := memory == null
+	if no_mem:
 		_turret_art.visible = false
 		_art_source = _ra2
-	if WallArt.supported(data, _ra2):
+	if _ra2_is_wall:
 		_draw_wall(memory)
 		return
 	# (A6) 建造中 / 放下后的 BuildupTime：优先播放 RA2 原版 buildup 序列
 	# （帧 0=空基座 → 末帧=落成；旧版只在 under_construction 时进这里，而常规流程
 	#   instant=true，所以建筑永远是“啪”一下出现，建造动画实际从未播放过。）
 	if (under_construction or _buildup_play >= 0.0) and _draw_buildup(r, memory):
-		if memory == null: _sync_door_overlay(false, Vector2.ZERO, RA2_SPRITE_SCALE)
+		if no_mem: _sync_door_overlay(false, Vector2.ZERO, RA2_SPRITE_SCALE)
 		return
-	var tex: Texture2D = _ra2.get("tex")
-	if tex == null:
+	if _ra2_tex == null:
 		return
-	var sz: Vector2 = RA2Art.frame_size(_ra2)
+	var sz := _ra2_sz
 	if sz.x <= 0.0 or sz.y <= 0.0:
 		return
-	var kind := str(_ra2.get("kind", "shp"))
 	var sc := RA2_SPRITE_SCALE
 	if BattleRequest.mission_id=="yr_time_shift" and building_id in preload("res://scripts/world/time_shift_events.gd").BRIDGE:
 		sc=55.0/(30.0*sqrt(2.0))
 	# ---- VXL 建筑（少见）：单帧朝向 ----
-	if kind != "shp":
+	if not _ra2_is_shp:
 		var vf := RA2Art.facing_index(0.0, int(_ra2.get("facings", 8)))
 		var va := RA2Art.anchor(_ra2, [vf])
 		_draw_structure_layer(memory, _ra2, Rect2(Vector2(-va.x * sc, r * 0.35 - va.y * sc), sz * sc), RA2Art.src_rect(_ra2, vf))
-		if memory != null: return
+		if not no_mem: return
 		_art_frame = vf
 		_art_aframes = [vf]
 		_art_sc = sc
 		_art_lift = 0.0
 		return
 	# ---- (D-3a) 三损伤态：按血量选帧 0/1/2 ----
-	var dmg_frames := int(_ra2.get("dmg", 1))
 	var di := _body_damage_frame()
-	var anchors := body_anchor_frames(di)
-	var a := RA2Art.anchor(_ra2, anchors)
-	var base := Vector2(-a.x * sc, r * 0.35 - a.y * sc)
-	if memory == null:
-		# 选中角标：贴合素材可见底盘的菱形（像素坐标 → begin 空间）
-		var dia := base_outline(building_id, _ra2, int(anchors[0]))
-		if dia.size() >= 3:
-			var poly := PackedVector2Array()
-			for p in dia:
-				poly.append(base + p * sc)
-			_sel_poly = poly
-		else:
-			_sel_poly = PackedVector2Array()
+	var anchors: Array
+	var base: Vector2
+	if di == _ra2_cached_di and r == _ra2_cached_r and sc == _ra2_cached_sc:
+		anchors = _ra2_cached_anchors
+		base = _ra2_cached_base
+		if no_mem:
+			if not _ra2_cached_sel_ready:
+				var dia := base_outline(building_id, _ra2, int(anchors[0]))
+				if dia.size() >= 3:
+					var poly := PackedVector2Array()
+					for p in dia:
+						poly.append(base + p * sc)
+					_ra2_cached_sel_poly = poly
+				else:
+					_ra2_cached_sel_poly = PackedVector2Array()
+				_ra2_cached_sel_ready = true
+			_sel_poly = _ra2_cached_sel_poly
+	else:
+		anchors = body_anchor_frames(di)
+		var a := RA2Art.anchor(_ra2, anchors)
+		base = Vector2(-a.x * sc, r * 0.35 - a.y * sc)
+		_ra2_cached_di = di
+		_ra2_cached_r = r
+		_ra2_cached_sc = sc
+		_ra2_cached_anchors = anchors
+		_ra2_cached_base = base
+		_ra2_cached_sel_ready = false
+		if no_mem:
+			# 选中角标：贴合素材可见底盘的菱形（像素坐标 → begin 空间）
+			var dia := base_outline(building_id, _ra2, int(anchors[0]))
+			if dia.size() >= 3:
+				var poly := PackedVector2Array()
+				for p in dia:
+					poly.append(base + p * sc)
+				_ra2_cached_sel_poly = poly
+			else:
+				_ra2_cached_sel_poly = PackedVector2Array()
+			_ra2_cached_sel_ready = true
+			_sel_poly = _ra2_cached_sel_poly
 	# ---- 地面投影（RA2 原版影子帧）----
 	# 原版活体姿态数不一定等于 SHP 的主体帧数（还可能包含驻军或废墟）。
 	# 明确标注的投影起始帧优先；旧素材保留成对帧回退。投影与本体共用画布和锚点。
-	var frame_count := int(_ra2.get("count", 0))
-	var shadow_start := _civilian_garrison_shadow_start()
-	if shadow_start < 0:
-		shadow_start = int(_ra2.get("shadow_start", dmg_frames if dmg_frames >= 2 and frame_count == dmg_frames * 2 else -1))
+	var frame_count := _ra2_count
+	var shadow_start := _ra2_civ_garr_shadow if _ra2_civ_garr_shadow >= 0 else _ra2_shadow_start_val
 	var has_shadow := shadow_start >= 0 and shadow_start + di < frame_count
-	var srect := RA2Art.src_rect(_ra2, shadow_start + di) if has_shadow else Rect2()
+	var regs := _ra2_regions
+	var regs_n := regs.size()
+	var srect: Rect2
+	if has_shadow:
+		var sidx := shadow_start + di
+		srect = regs[sidx] if sidx >= 0 and sidx < regs_n else RA2Art.src_rect(_ra2, sidx)
+	else:
+		srect = Rect2()
 	# These retail pose sheets contain the entire building and its shadow.
-	if building_id not in ["NAMISL", "YAPOWR"] and not (building_id == "YAGRND" and not _ra2_anim.is_empty()) and not _uses_full_superweapon_pose():
+	if building_id != "NAMISL" and building_id != "YAPOWR" and not (building_id == "YAGRND" and not _ra2_anim.is_empty()) and not _uses_full_superweapon_pose():
 		if has_shadow and srect.size.x > 0.0:
-			_draw_structure_layer(memory, _ra2, Rect2(base, srect.size * sc), srect, Color(0.0, 0.0, 0.0, 0.5))
-		elif memory == null and not _uses_mutator_idle_overlay():
+			if no_mem:
+				RA2Art.draw_sprite(self, _ra2, Rect2(base, srect.size * sc), srect, Color(0.0, 0.0, 0.0, 0.5))
+			else:
+				RA2Art.remember_sprite(memory, _ra2, Rect2(base, srect.size * sc), srect, Color(0.0, 0.0, 0.0, 0.5))
+		elif no_mem and not _uses_mutator_idle_overlay():
 			# The mutator's retail idle overlay already supplies its ground shadow.
 			Iso.shadow(self, Vector2(r * 0.34, r * 0.35), r * 0.9, 0.30)
-		_draw_structure_layer(memory, _ra2, Rect2(base, sz * sc), RA2Art.src_rect(_ra2, di))
+		var brect: Rect2 = regs[di] if di >= 0 and di < regs_n else RA2Art.src_rect(_ra2, di)
+		if no_mem:
+			RA2Art.draw_sprite(self, _ra2, Rect2(base, sz * sc), brect, Color.WHITE)
+		else:
+			RA2Art.remember_sprite(memory, _ra2, Rect2(base, sz * sc), brect, Color.WHITE)
 	if building_id=="NATBNK" and not special.get("occupants",[]).is_empty():
 		_draw_ra2_anim(base,sc,"specialanimtwo", memory)
-		if memory == null: HollywoodTurrets.draw_bunker_vehicle(self,false)
+		if no_mem: HollywoodTurrets.draw_bunker_vehicle(self,false)
 		_draw_ra2_anim(base,sc,"specialanim", memory)
-		if memory == null: HollywoodTurrets.draw_bunker_vehicle(self,true)
+		if no_mem: HollywoodTurrets.draw_bunker_vehicle(self,true)
 	else:
-		var split_door := memory == null and ProductionExit.has_door_overlay(self) and _layer_visible("deployinganim")
+		var split_door := no_mem and ProductionExit.has_door_overlay(self) and _layer_visible("deployinganim")
 		_draw_ra2_anim(base, sc, "", memory, "deployinganim" if split_door else "")
-		if memory == null: _sync_door_overlay(split_door, base, sc)
-	if memory == null and building_id=="NAREFN" and side=="ally" and MetaProgress.cosmetic_style(building_id).get("skin")=="night_shift":
+		if no_mem: _sync_door_overlay(split_door, base, sc)
+	if no_mem and building_id=="NAREFN" and _is_ally and MetaProgress.cosmetic_style(building_id).get("skin")=="night_shift":
 		var miner=unloading_miner()
 		var remaining:=float(miner._unload_timer)/maxf(0.01,miner.unload_time) if miner!=null else 0.0
 		preload("res://scripts/units/night_shift.gd").ramp(self,base,sc,remaining)
 	_turret_art.draw_on(self, base, sz, sc, Color.WHITE, memory)
-	if memory != null: return
+	if not no_mem: return
 	# 记录本帧绘制参数，供 hit_test()/art_center() 复用（铁律：判定几何 = 绘制几何）
 	_art_frame = di
 	_art_aframes = anchors
@@ -1236,29 +1382,28 @@ const CIVILIAN_GARRISON_SHADOWS := {
 }
 
 func _civilian_garrison_shadow_start() -> int:
-	if not data.has("garrison_slots") or _ra2.get("city_occupancy", false): return -1
-	if _ra2.get("key", "") != building_id: return -1
-	var first_shadow := int(CIVILIAN_GARRISON_SHADOWS.get(building_id, -1))
-	return first_shadow if int(_ra2.get("count", 0)) == first_shadow * 2 else -1
+	return _ra2_civ_garr_shadow
 
 func body_anchor_frames(frame: int) -> Array:
 	# Sandbags extend the silhouette; keep the bricks and firing ports in place.
-	return [0] if building_id in ["CAHSE01", "CAOILD", "NAMISL", "NABNKR"] or _ra2.get("city_occupancy",false) or _civilian_garrison_shadow_start() >= 0 else [frame]
+	return [0] if building_id == "CAHSE01" or building_id == "CAOILD" or building_id == "NAMISL" or building_id == "NABNKR" or _ra2_city_occ or _ra2_civ_garr_shadow >= 0 else [frame]
 
 func _body_damage_frame() -> int:
-	var count := int(_ra2.get("dmg", 1))
+	var count := _ra2_dmg
 	if count <= 1 or max_hp <= 0.0:
 		return 0
 	var fraction := hp / max_hp
-	if building_id == "CAHSE01" or _ra2.get("city_occupancy",false) or _civilian_garrison_shadow_start() >= 0:
+	if building_id == "CAHSE01" or _ra2_city_occ or _ra2_civ_garr_shadow >= 0:
 		# The sandbagged pose is shared at all survivable damage levels.
 		if not special.get("occupants", []).is_empty(): return 2
 		return 1 if fraction <= 0.66 else 0
 	if building_id == "NABNKR": return (2 if not special.get("occupants", []).is_empty() else 0) + (1 if fraction <= 0.5 else 0)
-	if building_id in ["GAWEAP", "NAWEAP", "NAREFN", "YAPOWR"]: return 1 if fraction <= 0.5 else 0
+	if _is_two_frame_dmg: return 1 if fraction <= 0.5 else 0
 	return mini(count - 1, 0 if fraction > 0.66 else (1 if fraction > 0.33 else 2))
 
 func _weapon_muzzle() -> Vector2:
+	if _cnc4_model != null:
+		return _cnc4_model.muzzle_world()
 	if data.has("hollywood_fx"):
 		return global_position + preload("res://scripts/units/hollywood_unit_fx.gd").offset(data.hollywood_fx.primary, _turret_art.angle)
 	if data.has("fire_flh"): return preload("res://scripts/units/tesla_support.gd").tip(self)
@@ -1309,27 +1454,97 @@ func _layer_frame_hit(art: Dictionary, frame: int, pixel: Vector2) -> bool:
 
 
 ## Local isometric drawing bounds of a building engaged at the edge of the fog.
+var _cs_rect_valid := false
+var _cs_rect_val := Rect2()
+var _cs_view_angle := NAN
+var _cs_view_k := NAN
+var _cs_foot_rect := Rect2()
+var _cs_art_src: Dictionary = {}
+var _cs_art_frame := -2
+var _cs_ra2_ref: Dictionary = {}
+var _cs_body_frame := -2
+var _cs_rad := -1.0
+var _cs_damaged := false
+var _cs_turret_vis := false
+var _cs_turret_rect := Rect2()
+var _cs_layer_frames: PackedInt32Array = PackedInt32Array()
+
 func combat_sight_rect() -> Rect2:
-	var rect := Rect2(Vector2.ZERO, Vector2.ZERO)
-	for vertex in footprint_poly(): rect = rect.expand(Iso.dir(vertex))
-	if _art_source.get("tex") != null and _art_frame >= 0:
+	var eff_a := Iso.eff_angle()
+	var eff_k := Iso.K
+	var view_same := _cs_view_angle == eff_a and _cs_view_k == eff_k and _cs_rad == radius
+	if not view_same:
+		var frect := Rect2(Vector2.ZERO, Vector2.ZERO)
+		for vertex in footprint_poly(): frect = frect.expand(Iso.dir(vertex))
+		_cs_foot_rect = frect
+		_cs_view_angle = eff_a
+		_cs_view_k = eff_k
+		_cs_rad = radius
+		_cs_rect_valid = false
+	var has_art_src: bool = _art_source.get("tex") != null and _art_frame >= 0
+	var is_buildup_or_wall := has_art_src and (is_same(_art_source, _buildup_art) or _ra2_is_wall)
+	var bframe := -1 if (_ra2_tex == null or is_buildup_or_wall) else _body_damage_frame()
+	var anim_count := 0 if (_ra2_tex == null or is_buildup_or_wall) else _ra2_anim.size()
+	var damaged := _dmg_index() > 0 if anim_count > 0 else false
+	var t_vis: bool = _turret_art.visible
+	var t_rect: Rect2 = _turret_art.rect if t_vis else Rect2()
+	if _cs_rect_valid and not is_buildup_or_wall and _art_lift == 0.0 \
+		and is_same(_cs_art_src, _art_source) and _cs_art_frame == _art_frame \
+		and is_same(_cs_ra2_ref, _ra2) and _cs_body_frame == bframe \
+		and _cs_damaged == damaged and _cs_turret_vis == t_vis and (not t_vis or _cs_turret_rect == t_rect) \
+		and _cs_layer_frames.size() == anim_count:
+		var same_layers := true
+		for i in anim_count:
+			var kind: String = _anim_layer_kinds[i]
+			var cf := -1
+			if _layer_visible(kind):
+				var layer: Dictionary = _ra2_anim[i]
+				var st: Dictionary = layer._damaged_state if damaged else layer._healthy_state
+				cf = _anim_frame_for(layer, st)
+			if _cs_layer_frames[i] != cf:
+				same_layers = false
+				break
+		if same_layers:
+			return _cs_rect_val
+	var rect := _cs_foot_rect
+	if has_art_src:
 		var drawn := RA2Art.draw_rect(_art_source, radius, _art_aframes, _art_lift, _art_sc)
 		drawn.position += preload("res://scripts/world/construction_transition.gd").deployment_shift(self)
 		rect = rect.merge(RA2Art.visible_sprite_rect(_art_source, drawn, RA2Art.src_rect(_art_source, _art_frame)))
-		if is_same(_art_source, _buildup_art) or WallArt.is_wall(data): return rect
-	if _ra2.get("tex") == null: return rect
-	var frame := _body_damage_frame()
-	var body := RA2Art.draw_rect(_ra2, radius, body_anchor_frames(frame), 0, RA2_SPRITE_SCALE)
-	rect = rect.merge(RA2Art.visible_sprite_rect(_ra2, body, RA2Art.src_rect(_ra2, frame)))
-	for layer in _ra2_anim:
-		if not _layer_visible(str(layer.kind)): continue
-		var state := _anim_layer(layer)
+		if is_buildup_or_wall: return rect
+	if _ra2_tex == null: return rect
+	var body := RA2Art.draw_rect(_ra2, radius, body_anchor_frames(bframe), 0, RA2_SPRITE_SCALE)
+	var bsrc: Rect2 = _ra2_regions[bframe] if (bframe >= 0 and bframe < _ra2_regions.size()) else RA2Art.src_rect(_ra2, bframe)
+	rect = rect.merge(RA2Art.visible_sprite_rect(_ra2, body, bsrc))
+	if _cs_layer_frames.size() != anim_count:
+		_cs_layer_frames.resize(anim_count)
+	var all_loaded := true
+	for i in anim_count:
+		var kind: String = _anim_layer_kinds[i]
+		if not _layer_visible(kind):
+			_cs_layer_frames[i] = -1
+			continue
+		var layer: Dictionary = _ra2_anim[i]
+		var state: Dictionary = layer._damaged_state if damaged else layer._healthy_state
+		var lf := _anim_frame_for(layer, state)
+		_cs_layer_frames[i] = lf
 		var art := _structure_anim_art(str(state.image))
-		if art.get("tex") == null: continue
+		if art.get("tex") == null:
+			all_loaded = false
+			continue
 		var offset := Vector2(layer.get("x", 0), layer.get("y", 0)) * RA2_SPRITE_SCALE
 		var dest := Rect2(body.position + offset, RA2Art.frame_size(art) * RA2_SPRITE_SCALE)
-		rect = rect.merge(RA2Art.visible_sprite_rect(art, dest, RA2Art.src_rect(art, _anim_frame_for(layer, state))))
-	if _turret_art.visible: rect = rect.merge(_turret_art.rect)
+		rect = rect.merge(RA2Art.visible_sprite_rect(art, dest, RA2Art.src_rect(art, lf)))
+	if t_vis: rect = rect.merge(t_rect)
+	_cs_art_src = _art_source
+	_cs_art_frame = _art_frame
+	_cs_ra2_ref = _ra2
+	_cs_body_frame = bframe
+	_cs_damaged = damaged
+	_cs_turret_vis = t_vis
+	_cs_turret_rect = t_rect
+	_cs_rect_val = rect
+	_cs_rect_valid = all_loaded and _art_lift == 0.0 and not under_construction and _buildup_play < 0.0
 	return rect
 
 ## 可见像素的世界坐标中心（拖框选择 / 就近判定用，与贴图对齐）
@@ -1371,12 +1586,23 @@ func _faction_color(fid: String) -> Color:
 const ART_GROUND_K := 2.0      # 本工程 SHP 底盘按标准 2:1 等距绘制（占点换算固定用它，不受视角预设影响）
 const FP_ART_SCALE := 0.72     # 扫不到底盘时 foundation 的退回比例（实测美术底盘约为格子的 0.7x）
 var _fp_radius := 0.0
+var _fp_aabb_local := Rect2()
 var _fp_poly: PackedVector2Array = PackedVector2Array():
 	set(points):
 		_fp_poly = points
 		_fp_radius = 0.0
+		if points.is_empty():
+			_fp_aabb_local = Rect2()
+			return
+		var mn := points[0]
+		var mx := mn
 		for p in points:
 			_fp_radius = maxf(_fp_radius, p.length())
+			mn.x = minf(mn.x, p.x)
+			mn.y = minf(mn.y, p.y)
+			mx.x = maxf(mx.x, p.x)
+			mx.y = maxf(mx.y, p.y)
+		_fp_aabb_local = Rect2(mn, mx - mn)
 
 
 ## begin/屏幕空间 → 地面空间（Iso.dir 的逆变换）。占点几何全在地面空间里算。
@@ -1622,6 +1848,7 @@ var _fog_scout_dict: Dictionary
 var _fog_scout_pos: Vector2 = Vector2.INF
 var _fog_scout_rad: float = -1.0
 var _fog_scout_slot: int = -1
+var _fog_scout_epoch: int = 0
 
 func _ready() -> void:
 	_cached_instance_id = get_instance_id()
@@ -1687,6 +1914,10 @@ func notify_construction_placed() -> void:
 	_completion_flash_pending = true
 	if not under_construction and _buildup_play < 0.0:
 		_start_completion_flash()
+	if _cnc4_model != null:
+		_cnc4_model.trigger_buildup()
+	if data.has("cnc4_model"):
+		Ra2Sfx.play_voice(data, "deploy", global_position, 150)
 
 func _start_completion_flash() -> void:
 	_completion_flash_pending = false
@@ -1727,7 +1958,8 @@ func _tick_completion_flash(delta: float) -> void:
 func _process(delta: float) -> void:
 	var _call_log_scope = _COUNTERS.enter(7) if _COUNTERS.owner != 0 else null
 	var s: Dictionary = special
-	var bsf: int = 0 if (s.is_empty() and _b_sk_len == 0) else (_b_sflags if (s.size() == _b_sk_len and s.has_all(_b_sk_snap)) else _sync_b_special_flags())
+	var s_sz := s.size()
+	var bsf: int = 0 if (s_sz == 0 and _b_sk_len == 0) else (_b_sflags if ((s_sz == 1 and _b_sk_len == 1 and s.has(_b_sk0)) or (s_sz == _b_sk_len and s.has_all(_b_sk_snap))) else _sync_b_special_flags())
 	if (bsf & (_BSF_TESLA_PULSE | _BSF_REAPER | _BSF_OCCUPANTS | _BSF_CLEARANCE)) != 0:
 		if (bsf & _BSF_TESLA_PULSE) != 0: preload("res://scripts/buildings/tesla_pulse.gd").tick(self,delta)
 		if (bsf & _BSF_REAPER) != 0: preload("res://scripts/units/ra3_reaper_split.gd").advance_focus(self,delta)
@@ -1756,6 +1988,37 @@ func _process(delta: float) -> void:
 		elif (_bid_flags & _BF_CATHOSP) != 0:
 			var mid = battle.mission.get("id")
 			if mid == "yr_hollywood" or mid == "yr_allied_first" or mid == "yr_time_shift": battle.Hollywood.hospital_heal(self, delta)
+	if special.has("cnc4_repacking_left") and not battle.paused and not battle.ended and not get_tree().paused:
+		var rleft: float = float(special.get("cnc4_repacking_left", 0.0)) - delta
+		if rleft <= 0.0:
+			special.erase("cnc4_repacking_left")
+			preload("res://scripts/world/construction_repack.gd").execute(battle, self, true)
+			return
+		special["cnc4_repacking_left"] = rleft
+	if _crawler_income > 0.0 and not under_construction and is_operational() and not battle.paused and not battle.ended and not get_tree().paused:
+		_crawler_income_timer += delta
+		var pulses := floori((_crawler_income_timer + 1e-9) / _crawler_income_interval)
+		if pulses > 0:
+			_crawler_income_timer = maxf(0.0, _crawler_income_timer - float(pulses) * _crawler_income_interval)
+			battle.credit_income(battle.economy_owner(self), pulses * int(_crawler_income), true)
+	if _crawler_heal_radius > 0.0 and _crawler_heal_rate > 0.0 and not under_construction and is_operational() and not battle.paused and not battle.ended and not get_tree().paused:
+		_crawler_heal_timer += delta
+		if _crawler_heal_timer >= 1.0:
+			var ticks := floori(_crawler_heal_timer)
+			_crawler_heal_timer -= float(ticks)
+			var healed_any := false
+			var r_sq := _crawler_heal_radius * _crawler_heal_radius
+			var heal_amt := _crawler_heal_rate * float(ticks)
+			for u in battle.units:
+				if not is_instance_valid(u) or u._dead or u.hp <= 0.0 or u.hp >= u.max_hp:
+					continue
+				if not BattleRequest.friendly(side, u.side):
+					continue
+				if u.global_position.distance_squared_to(global_position) <= r_sq:
+					u.hp = minf(u.max_hp, u.hp + heal_amt)
+					healed_any = true
+			if healed_any:
+				Cnc4GdiFx.spawn_heal_pulse(global_position, _crawler_heal_radius, building_id == "C4GDI_CRAWLER_SUP")
 	if (bsf & _BSF_SHIELD_FLASH) != 0:
 		if s.has("force_shield_left"):
 			s.force_shield_left -= delta
@@ -1980,11 +2243,20 @@ func _tick_unit_queue(delta: float, uid: String) -> void:
 	state.paid += pay
 	if need > 0.0: step *= pay / need
 	state.progress += step
+	if _cnc4_model != null and bt > 0.1 and float(state.progress) >= bt * 0.72:
+		_cnc4_model.trigger_door_open(true)
 	var completed := false
 	if float(state.progress) >= bt - 0.000001 and float(state.paid) >= ucost - 0.0001:
+		var pf_now := Engine.get_physics_frames()
+		if state.blocked and int(state.get("_blk_pf", -1)) == pf_now:
+			return
 		var exit_info := _resolve_spawn_exit(uid)
 		var exit_pos: Vector2 = exit_info.point
 		state.blocked = exit_pos == Vector2.INF
+		if state.blocked:
+			state["_blk_pf"] = pf_now
+		else:
+			state.erase("_blk_pf")
 		var doorway_busy: bool = bool(exit_info.wait_door)
 		if not state.blocked and not doorway_busy:
 			var use_rollout: bool = bool(exit_info.rollout)
@@ -1997,6 +2269,8 @@ func _tick_unit_queue(delta: float, uid: String) -> void:
 			state = Parallel.empty_state()
 			Parallel.store(self,uid,state)
 			var produced=battle.spawn_unit(uid, side, exit_pos, self, true, true, use_rollout)
+			if produced != null and data.has("cnc4_model") and uid in ["C4GDI_TITAN", "C4GDI_ORCA"]:
+				produced.special["cnc4_coming_out"] = true
 			if data.tags.has("barracks"):
 				preload("res://scripts/world/yuri_support.gd").clone_infantry(battle,self,produced)
 			preload("res://scripts/rules/hero_reinforcements.gd").produced(battle,self,produced)
@@ -2008,8 +2282,12 @@ func _tick_unit_queue(delta: float, uid: String) -> void:
 			play_production_animation()
 			if use_rollout or _exit_air or not ProductionExit.has_door_rollout(self, ud):
 				_exit_anim_left = EXIT_DOOR_HOLD + _door_open_seconds()
+			if _cnc4_model != null:
+				_cnc4_model.trigger_door_open()
+			if data.has("cnc4_model"):
+				Ra2Sfx.play_voice(data, "door_open", global_position, 250)
 			if side == "ally":
-				if uid == Ra3Mirage.ID: Ra2Sfx.play_voice(ud, "created", Vector2.INF, 300)
+				if uid == Ra3Mirage.ID or ud.has("cnc4_model"): Ra2Sfx.play_voice(ud, "created", Vector2.INF, 300)
 				else: Ra2Sfx.play_player_eva(battle, "EVA_UnitReady")
 			completed = true
 	Parallel.store(self,uid,state)
@@ -2176,34 +2454,40 @@ func can_queue(uid: String) -> bool:
 
 func unit_prereqs_ok(uid: String) -> bool:
 	# Orders from older saves may predate the limit. Never count the queue itself here.
-	if battle != null and not battle.hero_limit_reason(uid, side, false).is_empty(): return false
+	if battle != null and uid in GameData.UNIQUE_HERO_TYPES and not battle.hero_limit_reason(uid, side, false).is_empty(): return false
 	if not GameData.unit_production_block_reason(uid, battle.allied_state if battle != null else {}, side).is_empty():
 		return false
-	if preload("res://scripts/expedition/rules.gd").licensed_production(uid, side):
+	var has_exp := _is_ally and not BattleRequest.combat_context.is_empty() and BattleRequest.combat_context.has("expedition")
+	if has_exp and preload("res://scripts/expedition/rules.gd").licensed_production(uid, side):
 		return battle != null and buildable.has(uid)
-	if not production_tech_block_reason(uid).is_empty():
+	if not Ra3Clearance.block_reason(self, uid).is_empty():
+		return false
+	if battle != null and not battle.production_technology.block_reason(building_id, uid, side).is_empty():
 		return false
 	if battle != null and not battle.country_block_reason(uid, side).is_empty():
 		return false
 	if is_refinery() and uid == CONSTRUCTION_FREE_UNITS.get(building_id):
 		return battle != null
-	if battle is Battle and side=="enemy" and battle.mission.get("id")=="yr_time_shift" and int(battle.allied_state.get("time_shift",{}).get("phase",-1))==4:
-		var room:String=battle.ShiftEconomy.native_house(self)
-		if not room.is_empty():return GameData.ra2_prereq_ok(uid,battle.ShiftEconomy.production_sites(battle,room),battle.allied_state,side)
-	if battle is Battle and side=="enemy" and battle.mission.get("id")=="yr_head_games":
-		return GameData.ra2_prereq_ok(uid,battle.HeadGames.Orders.production_sites(battle,int(special.get("head_games_wing",-1))),battle.allied_state,side)
-	if battle is Battle and side=="enemy" and battle.mission.get("id")=="yr_allied_finale" and special.get("allied_finale_room")=="Yuri3":
-		return GameData.ra2_prereq_ok(uid,battle.AlliedFinale.AI.room_ids(battle,"Yuri3"),battle.allied_state,side)
-	if battle is Battle and side=="enemy" and battle.mission.get("id")=="yr_deja_vu":
-		var dv_room := str(special.get("deja_vu_room", ""))
-		if not dv_room.is_empty():
-			if uid == "TNKD": return true
-			return GameData.ra2_prereq_ok(uid, battle.DejaVu.AI.room_ids(battle, dv_room), battle.allied_state, side)
-	if battle is Battle: return battle.production_prereqs_ok(uid, side)
+	if battle is Battle:
+		if not battle.mission.is_empty() and side == "enemy":
+			var mid = battle.mission.get("id")
+			if mid == "yr_time_shift" and int(battle.allied_state.get("time_shift",{}).get("phase",-1)) == 4:
+				var room:String=battle.ShiftEconomy.native_house(self)
+				if not room.is_empty():return GameData.ra2_prereq_ok(uid,battle.ShiftEconomy.production_sites(battle,room),battle.allied_state,side)
+			elif mid == "yr_head_games":
+				return GameData.ra2_prereq_ok(uid,battle.HeadGames.Orders.production_sites(battle,int(special.get("head_games_wing",-1))),battle.allied_state,side)
+			elif mid == "yr_allied_finale" and special.get("allied_finale_room") == "Yuri3":
+				return GameData.ra2_prereq_ok(uid,battle.AlliedFinale.AI.room_ids(battle,"Yuri3"),battle.allied_state,side)
+			elif mid == "yr_deja_vu":
+				var dv_room := str(special.get("deja_vu_room", ""))
+				if not dv_room.is_empty():
+					if uid == "TNKD": return true
+					return GameData.ra2_prereq_ok(uid, battle.DejaVu.AI.room_ids(battle, dv_room), battle.allied_state, side)
+		return battle.production_prereqs_ok(uid, side)
 	return battle != null and GameData.ra2_prereq_ok(uid, battle.owned_building_ids(side), battle.allied_state, side)
 
 func production_tech_block_reason(uid: String) -> String:
-	if preload("res://scripts/expedition/rules.gd").licensed_production(uid, side): return ""
+	if _is_ally and not BattleRequest.combat_context.is_empty() and BattleRequest.combat_context.has("expedition") and preload("res://scripts/expedition/rules.gd").licensed_production(uid, side): return ""
 	var clearance := Ra3Clearance.block_reason(self, uid)
 	if not clearance.is_empty(): return clearance
 	return battle.production_technology.block_reason(building_id, uid, side) if battle != null else ""
@@ -2443,7 +2727,7 @@ func _valid_weapon_target(target, force_order: bool = false, pre_cells: PackedBy
 	var u: Unit = target if is_unit else null
 	var b: Building = target if is_bldg else null
 	if is_unit:
-		if u._dead or u.hp <= 0.0 or u.embarked_in != null or u._is_underwater_type: return false
+		if u._dead or u.hp <= 0.0 or u.embarked_in != null or (u._is_underwater_type and not u.special.has("dive_remaining")): return false
 	elif is_bldg:
 		if b._dead or b.hp <= 0.0: return false
 		if BattleRequest.is_ai_house(side) and b.is_wall_type: return false
@@ -2480,7 +2764,7 @@ func _valid_weapon_target(target, force_order: bool = false, pre_cells: PackedBy
 					else:
 						is_friend = BattleRequest.friendly(u.side if is_unit else b.side, side)
 		else:
-			is_friend = BattleRequest.friendly(str(target.get("side")), side)
+			is_friend = not target is ForceFirePoint and BattleRequest.friendly(str(target.get("side")), side)
 		if is_friend and not ForceFire.active(self, target): return false
 	var ts: Dictionary = u.special if is_unit else (b.special if is_bldg else target.special)
 	if not ts.is_empty():
@@ -2516,7 +2800,10 @@ func _fire() -> bool:
 		shot_bonus["attack_bonus"] = float(shot_bonus.get("attack_bonus", 1.0)) * _prism_support_chain(attack_target)
 	var dmg := CombatMath.full_damage(weapon, str(attack_target.get("armor")), shot_bonus, null, "" if t_ra2 == null else str(t_ra2), 0.0, attack_target)
 	var muzzle := _weapon_muzzle()
-	_spawn_muzzle_fx(muzzle, attack_target.global_position - global_position)
+	if weapon.has("cnc4_fx"):
+		Cnc4GdiFx.fire_building(self, attack_target, muzzle)
+	else:
+		_spawn_muzzle_fx(muzzle, attack_target.global_position - global_position)
 	# RA2 开火音效：weapon Report= → sound.ini → wav
 	if building_id == "YAGGUN":
 		preload("res://scripts/core/gatling_audio.gd").shot(self,weapon,cooldown)
@@ -2537,7 +2824,8 @@ func _fire() -> bool:
 		ForceFire.instant_ground(self, attack_target, weapon, dmg, shot_bonus, battle.projectiles_root if battle != null else self)
 	elif pspd <= 0.0:
 		var contact := Effects.hit_position(attack_target)
-		if beam.is_empty():
+		var cnc4_beam := str(weapon.get("cnc4_fx", "")) in ["titan_laser", "rail_rifle"]
+		if beam.is_empty() and not cnc4_beam:
 			Effects.spawn_beam(muzzle, contact, _col.lightened(0.3))
 		_spawn_impact_anim(contact, dmg, Effects.hit_lift(attack_target) <= 0.01)
 		if attack_target.has_method("receive_hit"):
@@ -2546,7 +2834,7 @@ func _fire() -> bool:
 	else:
 		var p := Projectile.new()
 		p.setup(muzzle, attack_target, weapon, dmg, shot_bonus, side, self)
-		var holder := get_tree().get_first_node_in_group("projectiles_root")
+		var holder: Node = battle.projectiles_root if (is_instance_valid(battle) and is_instance_valid(battle.projectiles_root)) else Effects.active_group_node(get_tree(), &"projectiles_root")
 		(holder if holder != null else battle).add_child(p)
 	_turret_art.start_recoil()
 	queue_redraw()
@@ -2584,6 +2872,11 @@ func _prism_support_chain(target) -> float:
 		Effects.spawn_beam(origin, aim, _col, "laser", 2.0, duration)
 	return 1.0 + modifier * count
 
+func _effects_host() -> Node:
+	if is_instance_valid(battle) and is_instance_valid(battle.effects_root):
+		return battle.effects_root
+	return Effects._host()
+
 func _spawn_muzzle_fx(at: Vector2, dir_world: Vector2) -> void:
 	var wid := str(weapon.get("ra2_weapon_id", ""))
 	if wid == "":
@@ -2594,7 +2887,7 @@ func _spawn_muzzle_fx(at: Vector2, dir_world: Vector2) -> void:
 	var img := Ra2Fx.pick_directional(names, Iso.dir(dir_world))
 	if img == "":
 		return
-	Ra2Fx.play(Effects._host(), at, img, 1.0, GameData.ra2_muzzle_bright(wid))
+	Ra2Fx.play(_effects_host(), at, img, 1.0, GameData.ra2_muzzle_bright(wid))
 
 ## 瞬发开火（无弹道）时按弹头 AnimList= 播放真实命中动画
 ## 弹着表现（第 8 批）：AnimList= 按【伤害】选档 + Sparky 火花 + Bright 闪光 + 地面灼痕
@@ -2602,9 +2895,10 @@ func _spawn_impact_anim(at: Vector2, dmg: float = 0.0, ground := true) -> void:
 	var wid := str(weapon.get("ra2_warhead", ""))
 	if wid == "":
 		return
-	if not Ra2Fx.play_impact(Effects._host(), wid, dmg, at):
+	var host := _effects_host()
+	if not Ra2Fx.play_impact(host, wid, dmg, at):
 		Effects.spawn_impact(at, Color(1.0, 0.85, 0.5), 8.0 + minf(dmg, 200.0) * 0.06)
-	if ground: Ra2Fx.spawn_scorch(Effects._host(), wid, dmg, at)
+	if ground: Ra2Fx.spawn_scorch(host, wid, dmg, at)
 
 # ------------------------------------------------------------------ 受伤 / 死亡
 
@@ -2832,7 +3126,10 @@ func _die(killer = null, temporal_erasure := false) -> void:
 		preload("res://scripts/buildings/building_crew.gd").eject(self)
 		preload("res://scripts/buildings/building_rubble.gd").leave(self)
 	if show_destruction:
-		preload("res://scripts/core/yr_death_fx.gd").building_destroyed(self)
+		if data.has("cnc4_model") and not temporal_erasure and Cnc4GdiFx.spawn_building_death(self):
+			pass
+		else:
+			preload("res://scripts/core/yr_death_fx.gd").building_destroyed(self)
 	Events.unit_died.emit(self)
 	remove_from_group("buildings")
 	queue_free()
@@ -2881,6 +3178,13 @@ func _draw() -> void:
 		var _outline_active := _has_atk_ol or _has_fr_ol or (_selection_outline != null and _selection_outline.visible)
 		if _outline_active: SelectionOutline.begin_known(self, _has_atk_ol, _has_fr_ol)
 		_draw_ra2_sprite(r)
+		if _outline_active: SelectionOutline.end(self)
+	elif _cnc4_model != null:
+		var _has_atk_ol := has_meta(SelectionOutline.ATTACK_META)
+		var _has_fr_ol := not _has_atk_ol and has_meta(SelectionOutline.FRIEND_META)
+		var _outline_active := _has_atk_ol or _has_fr_ol or (_selection_outline != null and _selection_outline.visible)
+		if _outline_active: SelectionOutline.begin_known(self, _has_atk_ol, _has_fr_ol)
+		_cnc4_model.draw_on()
 		if _outline_active: SelectionOutline.end(self)
 	else:
 		# 地基
@@ -3030,6 +3334,10 @@ func hp_bar_rect() -> Rect2:
 		_hp_bar_rect_ra2 = _ra2
 		_hp_bar_rect_cache = out
 		return out
+	if _cnc4_model != null:
+		var width := maxf(44.0, radius * 2.1)
+		var top_y := _cnc4_model.draw_rect.position.y + _cnc4_model.frame_size.y * 0.16
+		return Rect2(-width * 0.5, top_y, width, 6.0)
 	var width := maxf(50.0,radius*2.4)
 	return Rect2(-width*0.5,-radius*2.9,width,6.0)
 
@@ -3102,7 +3410,7 @@ func _anim_frame_for(lay: Dictionary, st: Dictionary) -> int:
 
 ## Render damage stage shared by the building body and its animation layers.
 func _dmg_index() -> int:
-	var df := int(_ra2.get("dmg", 1))
+	var df := _ra2_dmg
 	if df > 1 and max_hp > 0.0:
 		var frac := hp / max_hp
 		# These sheets have a damaged body followed by an alternate red-remap frame.
@@ -3141,6 +3449,8 @@ func _structure_anim_art(id: String) -> Dictionary:
 	if _ra2.has("shadow_start"):
 		var snow := RA2Art.allied_finale_site(id)
 		if not snow.is_empty(): return snow
+		var ra3_site := RA2Art.ra3_map_site(id)
+		if not ra3_site.is_empty(): return ra3_site
 	return RA2Art.art(id)
 
 func _sync_door_overlay(show_overlay: bool, base: Vector2, sc: float) -> void:
@@ -3173,6 +3483,7 @@ func _draw_door_overlay() -> void:
 func _draw_ra2_anim(base: Vector2, sc: float, only_kind: String = "", memory = null, skip_kind: String = "", canvas: CanvasItem = null) -> void:
 	if _ra2_anim.is_empty():
 		return
+	var no_mem := memory == null
 	var target_canvas: CanvasItem = canvas if canvas != null else self
 	var damage_known := false
 	var damaged := false
@@ -3181,7 +3492,7 @@ func _draw_ra2_anim(base: Vector2, sc: float, only_kind: String = "", memory = n
 	var has_skip := not skip_kind.is_empty()
 	var fast_base := not _has_special_layer_rules and _production_anim_t < 0.0 and (_anim_state == "active" or _anim_state == "idle")
 	var base_vis := _anim_layer_base_vis
-	var is_snow := _ra2.has("shadow_start")
+	var is_snow := _ra2_has_shadow_start
 	for i in _ra2_anim.size():
 		var kind := kinds[i]
 		if has_only and kind != only_kind: continue
@@ -3196,30 +3507,46 @@ func _draw_ra2_anim(base: Vector2, sc: float, only_kind: String = "", memory = n
 		var lay: Dictionary = _ra2_anim[i]
 		var est: Dictionary = lay._damaged_state if damaged else lay._healthy_state
 		var art: Dictionary
+		var total: int
+		var fsz: Vector2
+		var regs
 		if is_snow:
 			art = _structure_anim_art(est["image"])
+			if art.get("tex") == null: continue
+			total = int(art.get("count", 0))
+			fsz = RA2Art.frame_size(art)
+			regs = art.get("frame_regions")
 		else:
 			var cached = est.get("_art_cache")
 			if cached != null:
 				art = cached
+				total = est["_art_count"]
+				fsz = est["_art_sz"]
+				regs = est["_art_regions"]
 			else:
 				art = RA2Art.art(est["image"])
-				if art.get("tex") != null:
-					est["_art_cache"] = art
-		var tex: Texture2D = art.get("tex")
-		if tex == null:
-			continue
+				if art.get("tex") == null:
+					continue
+				total = int(art.get("count", 0))
+				fsz = RA2Art.frame_size(art)
+				regs = art.get("frame_regions")
+				est["_art_cache"] = art
+				est["_art_count"] = total
+				est["_art_sz"] = fsz
+				est["_art_regions"] = regs
 		var ofs: Vector2 = base + (lay["_offset"] as Vector2) * sc
 		var v := _anim_frame_for(lay, est)
-		var total := int(art.get("count", 0))
+		var regs_n: int = (regs as Array).size() if regs != null else 0
 		var half: int = est["frames"]
 		if (est["shadow"] == true) and half > 0 and v + half < total:
-			var sr := RA2Art.src_rect(art, v + half)
+			var sv := v + half
+			var sr: Rect2 = regs[sv] if sv >= 0 and sv < regs_n else RA2Art.src_rect(art, sv)
 			if sr.size.x > 0.0:
-				if memory == null: RA2Art.draw_sprite(target_canvas, art, Rect2(ofs, sr.size * sc), sr, Color(0.0, 0.0, 0.0, 0.5))
+				if no_mem: RA2Art.draw_sprite(target_canvas, art, Rect2(ofs, sr.size * sc), sr, Color(0.0, 0.0, 0.0, 0.5))
 				else: RA2Art.remember_sprite(memory, art, Rect2(ofs, sr.size * sc), sr, Color(0.0, 0.0, 0.0, 0.5))
-		if memory == null: RA2Art.draw_sprite(target_canvas, art, Rect2(ofs, RA2Art.frame_size(art) * sc), RA2Art.src_rect(art, v))
-		else: RA2Art.remember_sprite(memory, art, Rect2(ofs, RA2Art.frame_size(art) * sc), RA2Art.src_rect(art, v), Color.WHITE)
+		var vrect: Rect2 = regs[v] if v >= 0 and v < regs_n else RA2Art.src_rect(art, v)
+		if no_mem: RA2Art.draw_sprite(target_canvas, art, Rect2(ofs, fsz * sc), vrect, Color.WHITE)
+		else: RA2Art.remember_sprite(memory, art, Rect2(ofs, fsz * sc), vrect, Color.WHITE)
 
 # ======================= 超级武器 =======================
 
@@ -3324,9 +3651,11 @@ func fire_superweapon(target: Vector2, chrono_origin := Vector2.INF) -> bool:
 		preload("res://scripts/world/battle_music_director.gd").superweapon_used(battle, side)
 	if battle.fog != null: battle.fog.reveal_superweapon(self, target)
 	# Spawn launch ignition after opening its fog window so hidden silos still show it.
-	if typ == "multimissile" and battle.position_visible_to("ally", global_position):
-		var ignition = Ra2Fx.play(battle.effects_root, global_position, "NUKETO")
+	if typ == "multimissile":
+		var ignition = Ra2Fx.play(battle.effects_root, global_position, "NUKETO") if battle.position_visible_to("ally", global_position) else null
 		if ignition != null: ignition.draw_offset = preload("res://scripts/units/soviet_specials.gd").silo_lip_offset()
+		else: Ra2Sfx.play("NukeLaunch")
+		Ra2Sfx.play("NukeSiren")
 	if _has_yuri_superweapon_lid() or building_id in ["NAMISL","NAIRON"]: special.sw_discharge_age = 0.0
 	_sw_charge = 0.0
 	_sw_was_ready = false
@@ -3338,6 +3667,11 @@ func fire_superweapon(target: Vector2, chrono_origin := Vector2.INF) -> bool:
 		battle.friendly_storm_launched.emit(owner_label)
 		Ra2Sfx.play_player_eva(battle, Ra2Sfx.SUPERWEAPON_ALERT_VOICES["LightningStorm"], 0)
 		Events.emit_message(owner_label + "已发动闪电风暴", Color("#81dfff"))
+		Events.emit_radar_ping(target, "friendly_support")
+	elif typ == "multimissile" and BattleRequest.friendly("ally", side):
+		var owner_label := "我方" if side == "ally" else "友方"
+		Ra2Sfx.play_player_eva(battle, Ra2Sfx.SUPERWEAPON_ALERT_VOICES["MultiMissile"], 0)
+		Events.emit_message(owner_label + "已发射核弹", Color("#ff9270"))
 		Events.emit_radar_ping(target, "friendly_support")
 	elif broadcasts_superweapon() and not BattleRequest.friendly("ally", side):
 		var label := sw_label()

@@ -102,7 +102,8 @@ static func tick(ai, dt: float) -> void:
 		return
 	ai.ai_state.ai_micro_elapsed = 0.0
 	var contacts := {}
-	for unit in world.units:
+	var side_units: Array = world._units_for_side(ai.house_id) if world is Battle else world.units
+	for unit in side_units:
 		if not is_instance_valid(unit) or unit.side != ai.house_id: continue
 		if unit.unit_id not in ["E1","GGI","DESO","SCHP"] and not (unit.is_naval and unit._return_timer>0.0): continue
 		if not world.actor_alive(unit): continue

@@ -84,6 +84,8 @@ func exercise_flight(mode: String, id: String) -> void:
 		check(unit.logistics.air_lift > 0.95, prefix + "BalloonHover stays airborne when idle")
 	elif unit.flight.can_land():
 		check(unit.logistics.air_lift < 0.01, prefix + "landable aircraft descends at legal idle destination")
+	else:
+		check(unit.logistics.air_lift > 0.95, prefix + "airport/carrier-bound aircraft stays airborne over open ground")
 	unit.logistics.air_lift = 1.0
 	unit.queue_redraw()
 	battle.camera.position = unit.position

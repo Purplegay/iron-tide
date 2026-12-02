@@ -26,6 +26,7 @@ const POSTERS := {
 	"S01_P01E": preload("res://assets/ui/cg_gallery/S01_P01E.webp"),
 	"S01_P02E": preload("res://assets/ui/cg_gallery/S01_P02E.webp"),
 	"S01_P03E": preload("res://assets/ui/cg_gallery/S01_P03E.webp"),
+	"S02_F00E": preload("res://assets/ui/cg_gallery/S02_F00E.webp"),
 	"S07_F00E": preload("res://assets/ui/cg_gallery/S07_F00E.webp"),
 	"S07_P01E": preload("res://assets/ui/cg_gallery/S07_P01E.webp"),
 	"S07_P02E": preload("res://assets/ui/cg_gallery/S07_P02E.webp"),

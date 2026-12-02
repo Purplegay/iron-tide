@@ -118,10 +118,14 @@ const DIFFICULTIES: Array = [
 		"medkit_drop_mult": 1.35,
 		"boss_skill_rate": 0.78,
 		"boss_charge_duration": 2.35,
+		"boss_hazard_warning": 1.80,
+		"boss_danmaku_density": 0.75,
 		"boss_salvo_count": 1,
 		"boss_prism_towers": 1,
 		"boss_reinforce_scale": 0.5,
 		"ai_build_rate": 0.80,
+		"disable_defense_towers": false,
+		"summon_cap_mult": 1.0,
 		"reward_mult": 1.0,
 	},
 	{
@@ -136,16 +140,20 @@ const DIFFICULTIES: Array = [
 		"medkit_drop_mult": 1.0,
 		"boss_skill_rate": 1.0,
 		"boss_charge_duration": 1.85,
+		"boss_hazard_warning": 1.48,
+		"boss_danmaku_density": 1.0,
 		"boss_salvo_count": 2,
 		"boss_prism_towers": 2,
 		"boss_reinforce_scale": 1.0,
 		"ai_build_rate": 1.0,
+		"disable_defense_towers": false,
+		"summon_cap_mult": 1.0,
 		"reward_mult": 1.45,
 	},
 	{
 		"id": "brutal",
 		"name": "绝境",
-		"desc": "高危绝境 · 敌军生命 ×1.55、火力 ×1.28，Boss 蓄力加速/三连炮击/强袭亲卫、AI 建造提速 +25%、补给极稀缺 · 首通发奖（×2.0）",
+		"desc": "高危绝境 · 敌军生命 ×1.55、火力 ×1.28，禁建防御塔、召唤单位上限 -70%，Boss 蓄力加速/三连炮击/强袭亲卫、AI 建造提速 +25%、补给极稀缺 · 首通发奖（×2.0）",
 		"enemy_hp_mult": 1.55,
 		"enemy_dmg_mult": 1.28,
 		"out_of_combat_regen": 0.0,
@@ -154,10 +162,14 @@ const DIFFICULTIES: Array = [
 		"medkit_drop_mult": 0.65,
 		"boss_skill_rate": 1.30,
 		"boss_charge_duration": 1.40,
+		"boss_hazard_warning": 1.18,
+		"boss_danmaku_density": 1.25,
 		"boss_salvo_count": 3,
 		"boss_prism_towers": 2,
 		"boss_reinforce_scale": 1.35,
 		"ai_build_rate": 1.25,
+		"disable_defense_towers": true,
+		"summon_cap_mult": 0.30,
 		"reward_mult": 2.0,
 	},
 ]
@@ -413,6 +425,7 @@ const HEROES: Array = [
 			"melee_damage": 85.0,
 			"melee_range": 3.4,
 			"melee_cooldown": 0.85,
+			"parry_window": 0.34,
 		},
 		"skills": {
 			"active_name": "金鳞战垒",
@@ -807,28 +820,34 @@ const CHAPTERS: Dictionary = {
 				"act_label": "第四幕 · 海参崴冰港（终极 Boss 决战）",
 				"mode": "boss_arena",
 				"objective_name": "冰港突击营地",
-				"intro_subtitle": "⚠【终极 Boss 战】盟军超重型光棱泰坦「极昼审裁者」已锁定冰港广场！轻武器对重甲大幅衰减——善用掩体躲避红色蓄力光棱，呼叫 [7]犀牛 / [9]磁暴坦克 / [6]磁暴兵 / [G]燃烧瓶 破甲决战！",
+				"intro_subtitle": "⚠【终极 Boss 战】先拆外围光棱充能塔破除「极昼审裁者」能量护盾！破盾后 Boss 将全面开启 3D 弹幕与定点危机决战——靠走位、[Space]跳波、[Ctrl]滑铲、[Alt/V]翻滚躲避！",
 				"clear_subtitle": "炉火：“「极昼审裁者」彻底哑火爆炸了！海参崴冰港重归宁静——天启坦克开路鸣笛，弟兄们，收锅上车，回家喝红菜汤！”",
 				"boss_arena": {
 					"boss_kind": "PRISM_TITAN_BOSS",
 					"boss_spawn_pos": Vector3(0.0, 0.0, -20.0),
-					"starting_scrap_min": 750,
+					"starting_scrap_min": 850,
 					"tank_cap_override": 4,
 					"ttnk_cap_override": 3,
+					"shield_damage_mult": 0.28,
+					"shield_break_heal_ratio": 0.24,
+					"tower_hp_mult": 1.45,
+					"p2_duel_hp_ratio": 0.0,
+					"p3_overdrive_hp_ratio": 0.50,
+					"phase2_hp": 16500.0,
+					"duel_player_dmg_mult": 1.45,
+					"p3_unlock_scrap_bonus": 450,
+					"purge_interval": 18.0,
+					"summon_interval": 24.0,
+					"pilot_id": "elena_voss",
 					"brutal_extra_spawns": [
 						{"kind": "SREF", "pos": Vector3(16.0, 0.0, -14.0)},
 					],
-					"phase2_spawns": [
-						{"kind": "GGI", "pos": Vector3(-10.0, 0.0, -15.0)},
-						{"kind": "JUMPJET", "pos": Vector3(-12.0, 5.6, -24.0)},
-						{"kind": "MGTK", "pos": Vector3(16.0, 0.0, -14.0)},
-						{"kind": "JUMPJET", "pos": Vector3(12.0, 5.6, -24.0)},
-					],
+					"phase2_spawns": [],
 					"phase3_spawns": [
 						{"kind": "GHOST", "pos": Vector3(-11.0, 0.0, -12.0)},
 						{"kind": "JUMPJET", "pos": Vector3(0.0, 5.8, -26.0)},
-						{"kind": "SREF", "pos": Vector3(16.0, 0.0, -18.0)},
 						{"kind": "GHOST", "pos": Vector3(11.0, 0.0, -12.0)},
+						{"kind": "GGI", "pos": Vector3(-15.0, 0.0, -18.0)},
 					],
 				},
 				"initial_structures": [
@@ -1169,7 +1188,7 @@ const ENEMY_ARCHETYPES: Dictionary = {
 		"name": "海豹先遣队长",
 		"shp": "GHOST",
 		"house_hex": "#fbbf24",
-		"hp": 1650.0,
+		"hp": 3600.0,
 		"speed": 4.4,
 		"scale": 2.25,
 		"radius": 0.85,
@@ -1184,8 +1203,8 @@ const ENEMY_ARCHETYPES: Dictionary = {
 		"rocket": false,
 		"is_boss": true,
 		"attack_style": "seal_smg",
-		"scrap_reward": 260,
-		"score": 1500,
+		"scrap_reward": 360,
+		"score": 1800,
 		"sfx_fire": "SealAttack",
 		"sfx_die": "Explosion13",
 	},
@@ -1197,25 +1216,31 @@ const ENEMY_ARCHETYPES: Dictionary = {
 		"armor": "heavy",
 		"warhead": "CometWH",
 		"house_hex": "#fbbf24",
-		"hp": 3800.0,
-		"speed": 2.45,
+		"hp": 18500.0,
+		"speed": 3.15,
 		"scale": 4.8,
 		"radius": 3.0,
 		"height": 4.6,
-		"attack_range": 52.0,
-		"preferred_range": 28.0,
+		"attack_range": 56.0,
+		"preferred_range": 24.0,
 		"fire_interval": 2.45,
-		"damage": 26.0,
-		"charge_beam_damage": 42.0,
+		"damage": 22.0,
+		"danmaku_damage": 16.0,
+		"hazard_damage": 34.0,
+		"shockwave_damage": 24.0,
+		"sweep_damage": 24.0,
+		"charge_beam_damage": 44.0,
+		"purge_ally_damage": 480.0,
+		"purge_tower_damage": 440.0,
 		"can_deploy": false,
 		"airborne": false,
 		"melee": false,
 		"rocket": false,
 		"is_boss": true,
 		"is_vehicle": true,
-		"attack_style": "prism",
-		"scrap_reward": 600,
-		"score": 3200,
+		"attack_style": "prism_danmaku",
+		"scrap_reward": 900,
+		"score": 4500,
 		"sfx_fire": "PrismTankAttack",
 		"sfx_die": "Explosion13",
 	},
@@ -1546,6 +1571,37 @@ static func buildable_by_id(bid: String) -> Dictionary:
 		if str(b.get("id", "")) == bid:
 			return b
 	return {}
+
+## 判断某战地建造项在指定难度下是否被禁用（最高难度「绝境」禁止建造防御塔）
+static func is_buildable_disabled_in_difficulty(b: Dictionary, diff_data: Dictionary) -> bool:
+	if b.is_empty():
+		return false
+	return str(b.get("category", "")) == "tower" and bool(diff_data.get("disable_defense_towers", false))
+
+## 计算战地建造/召唤项在当前难度与幕次下的实际场上上限（单一事实源）
+## - 最高难度禁建防御塔返回 0；
+## - 最高难度召唤单位上限按 summon_cap_mult（0.30，即削减 70%）四舍五入缩放并保底 1 个编额。
+static func effective_buildable_max(b: Dictionary, diff_data: Dictionary = {}, zone_data: Dictionary = {}) -> int:
+	if b.is_empty():
+		return 0
+	if is_buildable_disabled_in_difficulty(b, diff_data):
+		return 0
+	var base_max := int(b.get("max_active", 3))
+	var zmode := str(zone_data.get("mode", ""))
+	if zmode == "skirmish_assault" or zmode == "boss_arena":
+		var mode_cfg: Dictionary = zone_data.get("boss_arena", {}) if zmode == "boss_arena" else zone_data.get("skirmish_ai", {})
+		var bid := str(b.get("id", ""))
+		if bid == "ALLY_HTNK":
+			base_max = maxi(base_max, int(mode_cfg.get("tank_cap_override", 4)))
+		elif bid == "ALLY_TTNK":
+			base_max = maxi(base_max, int(mode_cfg.get("ttnk_cap_override", 3)))
+	if str(b.get("category", "")) == "unit":
+		var cap_mult := float(diff_data.get("summon_cap_mult", 1.0))
+		if cap_mult <= 0.0:
+			return 0
+		if cap_mult < 0.999:
+			return maxi(1, roundi(float(base_max) * cap_mult))
+	return base_max
 
 static func hero(hero_id: String) -> Dictionary:
 	for entry in HEROES:

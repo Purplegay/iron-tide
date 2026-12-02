@@ -174,6 +174,7 @@ func run() -> void:
 	var rear_proj := 0.0
 	var rear_n := 0
 	var invuln_cnt := 0
+	var iron_sample = null
 	for u in ally_members:
 		var line := Armory.unit_line(str(u.unit_id))
 		var d: float = (u.position - world_camp.player_start()).dot(fwd)
@@ -183,10 +184,17 @@ func run() -> void:
 		elif line == "rear":
 			rear_proj += d
 			rear_n += 1
-		if u.buff_value("convoy_invulnerable") > 0:
+		if u.special.has("iron_left") and float(u.special.get("iron_left", 0.0)) > 0.0:
 			invuln_cnt += 1
+			if iron_sample == null:
+				iron_sample = u
 	check(front_n > 0 and rear_n > 0 and (front_proj / float(front_n)) > (rear_proj / float(rear_n)) + 40.0, "我方 50 单位大军团在 RTS 中严格按前线靠前、后排靠后立体纵深排阵")
-	check(invuln_cnt >= 6, "铁幕护盾在 RTS 开局为前排单位真实附加无敌护盾（共 %d 单位受保护）" % invuln_cnt)
+	check(invuln_cnt >= 6, "铁幕护盾在 RTS 开局为前排单位真实附加原版铁幕护盾（共 %d 单位受保护）" % invuln_cnt)
+	if iron_sample != null:
+		var hp_before: float = iron_sample.hp
+		iron_sample.receive_hit(120.0)
+		var deflect_fx = iron_sample.get_meta("iron_deflection", null)
+		check(is_equal_approx(iron_sample.hp, hp_before) and deflect_fx is Ra2Fx and deflect_fx.anim.image == "IRONFX", "战区铁幕单位受击无伤并触发真实 IRONFX 铁幕偏折特效")
 
 	# 推进军营波次计时器，验证敌方军营在未摧毁前真实刷出波次增援！
 	var enemy_before_wave: int = rt_camp.alive_enemy_units().size()

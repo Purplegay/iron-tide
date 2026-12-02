@@ -148,7 +148,7 @@ func _count_buildings() -> int:
 
 func _try_train(construction_reserve := 0.0) -> void:
 	if battle.ai_population_full(house_id): return
-	if enemy_base != "swarm" and battle.mcv_opening() and not _has_miner():
+	if enemy_base not in ["swarm", "gdi"] and battle.mcv_opening() and not _has_miner():
 		return
 	if _unit_pool.is_empty():
 		return
@@ -159,10 +159,12 @@ func _try_train(construction_reserve := 0.0) -> void:
 		var naval_turn:=int(ai_state.get("ai_naval_turn",0))
 		ai_state.ai_naval_turn=(naval_turn+1)%3
 		var kirovs := Tactics.visible_kirovs(battle,house_id)
-		if naval_turn==0 and kirovs==0:Operations.train_navy(self,reserve,true)
+		var navy_contacts := {}
+		if naval_turn==0 and kirovs==0:Operations.train_navy(self,reserve,true,navy_contacts)
 		var factory_id: String = battle.roster_id("GAWEAP",house_id)
-		var tech := "APOC" if enemy_base == "soviet" else ("TELE" if enemy_base == "yuri" else "SREF")
-		var main := "HTNK" if enemy_base == "soviet" else ("LTNK" if enemy_base == "yuri" else "MTNK")
+		var barracks_id: String = battle.roster_id("GAPILE",house_id)
+		var tech := "APOC" if enemy_base == "soviet" else ("TELE" if enemy_base == "yuri" else ("C4GDI_TITAN" if enemy_base == "gdi" else "SREF"))
+		var main := "HTNK" if enemy_base == "soviet" else ("LTNK" if enemy_base == "yuri" else ("C4GDI_HUNTER" if enemy_base == "gdi" else "MTNK"))
 		var tech_factory = null
 		var escort_count := 3 if difficulty == 0 else 1
 		var aa_vehicle := "HTK" if enemy_base == "soviet" else ("YTNK" if enemy_base == "yuri" else "FV")
@@ -186,7 +188,7 @@ func _try_train(construction_reserve := 0.0) -> void:
 			if is_instance_valid(b) and not b.is_queued_for_deletion() and b.hp > 0.0 and not b._dead and b.side==house_id and b.is_operational() and not b.buildable.is_empty():
 				lines.append(b)
 		if kirovs > 0:
-			var aa_lines := [factory_id,battle.roster_id("GAPILE",house_id)]
+			var aa_lines := [factory_id, barracks_id]
 			lines.sort_custom(func(a,b): return a.building_id in aa_lines and b.building_id not in aa_lines)
 		else:
 			lines.sort_custom(func(a,b): return a.building_id == "GAAIRC" and b.building_id != "GAAIRC")
@@ -197,11 +199,11 @@ func _try_train(construction_reserve := 0.0) -> void:
 			for producer in lines:
 				if producer == tech_factory or producer.is_refinery() or producer.building_id == yard_id: continue
 				if producer.production_paused() or producer.exit_blocked or producer.production.size() >= mini(2, producer.queue_capacity()): continue
-				if kirovs==0 and producer.building_id == battle.roster_id("GAPILE", house_id) and Tactics.saving_for_armour(self, factory_id, reserve): continue
+				if kirovs==0 and producer.building_id == barracks_id and Tactics.saving_for_armour(self, factory_id, reserve): continue
 				var pick := Tactics.production(self, producer.building_id, reserve, producer, kirovs, procurement)
 				if not pick.is_empty() and producer.enqueue(pick.uid):
 					procurement.counts[pick.uid] = int(procurement.counts.get(pick.uid, 0)) + 1
-		if naval_turn!=0 or kirovs>0:Operations.train_navy(self,reserve)
+		if naval_turn!=0 or kirovs>0:Operations.train_navy(self,reserve,false,navy_contacts)
 		return
 	var uid := ""
 	var best := -INF

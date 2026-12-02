@@ -16,10 +16,13 @@ const TechTree = preload("res://scripts/warzone/tech_tree.gd")
 const Armory = preload("res://scripts/warzone/armory.gd")
 const LegacyMap = preload("res://scripts/warzone/world_map.gd")
 const CostIcon = preload("res://scripts/ui/resource_cost_icon.gd")
+const GrandCards = preload("res://scripts/warzone/grand_cards.gd")
+const HeroPortraits = preload("res://scripts/ui/hero_portraits.gd")
 
 const BATTLE_SCENE_PATH := "res://scenes/battle.tscn"
 const TRANSITION_SHADER_PATH := "res://shaders/warzone_sector_transition.gdshader"
 const MAX_HOT_SECTORS := 12
+const SECTOR_AUTOSAVE_INTERVAL_MS := 30000
 
 signal loading_finished
 
@@ -47,8 +50,12 @@ var world_canvas
 var top_bar_host: HBoxContainer
 var warning_banner: PanelContainer
 var warning_btn: Button
-var side_panel: PanelContainer
-var side_host: VBoxContainer
+var powers_panel: PanelContainer
+var powers_host: VBoxContainer
+var sector_action_bar: PanelContainer
+var sector_action_host: VBoxContainer
+var side_panel: PanelContainer             # 兼容别名：指向底部全宽指挥坞 GrandBottomDock（已彻底取消右侧大块！）
+var side_host: HBoxContainer               # 底部指挥坞横向三段容器
 var sector_minimap
 var notice_bar: PanelContainer
 var notice_label: Label
@@ -81,6 +88,9 @@ var _show_tech_modal: bool = false
 var _tech_branch: String = "mobility"
 var _show_armory_modal: bool = false
 var _armory_tab: String = "doctrine"
+var _show_deck_modal: bool = false
+var _bottom_dock_tab: String = "army"        # "army" | "infantry" | "vehicle"（底部指挥坞中区分页签）
+var _coverage_overlay_kind: String = ""      # "" | "base" | "barracks" | "war_factory"（点击覆盖标签白框高亮全图范围）
 var _split_counts: Dictionary = {}           # uid -> 要分流拆出的数量
 var _pending_split_army_id: String = ""      # 待选目标战区的原子分流编队 ID（选完目标才拆分，取消零碎片！）
 var _pending_split_half: bool = false
@@ -89,7 +99,19 @@ var _turn_lbl: Label = null
 var _funds_lbl: Label = null
 var _energy_lbl: Label = null
 var _lib_lbl: Label = null
+var _end_turn_btn: Button = null
+var _end_turn_style: StyleBoxFlat = null
+var _end_turn_hover_style: StyleBoxFlat = null
+var _advisor_bar_style: StyleBoxFlat = null
+var _advisor_btn_style: StyleBoxFlat = null
+var _advisor_btn_hover_style: StyleBoxFlat = null
+var _end_turn_pulse_mode: String = ""         # "" | "end_turn" | "warn"
+var _end_turn_pulse_active: bool = false
+var _end_turn_pulse_time: float = 0.0
+var _end_turn_burst_timer: float = 0.0
 var _notice_timer: float = 0.0
+var _last_sector_autosave_ms: int = 0
+var _exit_flushed: bool = false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -106,6 +128,12 @@ func _ready() -> void:
 		if not (state.get("armies", []) as Array).is_empty():
 			selected_army_id = str(state.armies[0].id)
 			selected_sector_id = str(state.armies[0].get("sector_id", selected_sector_id))
+		var last_sid := str(state.get("last_sector_id", ""))
+		if not last_sid.is_empty() and (state.get("sectors", {}) as Dictionary).has(last_sid):
+			selected_sector_id = last_sid
+		var last_aid := str(state.get("last_army_id", ""))
+		if not last_aid.is_empty() and not WorldState.find_army(state, last_aid).is_empty():
+			selected_army_id = last_aid
 
 	call_deferred("_run_initial_loading")
 
@@ -113,11 +141,57 @@ func wait_until_ready() -> void:
 	while is_loading and is_inside_tree():
 		await get_tree().process_frame
 
+func _autosave_disabled_by_cli() -> bool:
+	return OS.has_feature("editor") and "--campaign-test-no-autosave" in OS.get_cmdline_user_args()
+
+## 战区内定期静默无损自动保存（不递增 battle_count，不误弹结算，防止中途崩退/强关丢档）
+func _autosave_active_sector_live() -> bool:
+	if state.is_empty() or not _in_sector or _active_sector_id.is_empty():
+		return false
+	if WorldState.disable_autosave:
+		return false
+	if not is_instance_valid(_active_battle_node) or not ("grand_sector_runtime" in _active_battle_node):
+		return false
+	var rt = _active_battle_node.grand_sector_runtime
+	if not is_instance_valid(rt) or not rt.has_method("capture_snapshot"):
+		return false
+	state["last_sector_id"] = _active_sector_id
+	state["last_army_id"] = selected_army_id
+	var snap: Dictionary = rt.capture_snapshot()
+	var ok := WorldState.sync_sector_live_snapshot(state, _active_sector_id, snap)
+	if ok:
+		_last_sector_autosave_ms = Time.get_ticks_msec()
+	return ok
+
+## 中途退出统一自动保存（覆盖窗口关闭 X / Alt+F4、返回主菜单、场景切换；若正在小世界内则先采集战区完整快照再落盘，幂等不重复结算）
+func flush_autosave_on_exit() -> bool:
+	if state.is_empty():
+		return false
+	if _exit_flushed:
+		return true
+	var cur_sid := _active_sector_id if (_in_sector and not _active_sector_id.is_empty()) else selected_sector_id
+	if not cur_sid.is_empty():
+		state["last_sector_id"] = cur_sid
+	if not selected_army_id.is_empty():
+		state["last_army_id"] = selected_army_id
+	if _in_sector and not _exit_flushed and not _active_sector_id.is_empty() and is_instance_valid(_active_battle_node) and "grand_sector_runtime" in _active_battle_node:
+		var rt = _active_battle_node.grand_sector_runtime
+		if is_instance_valid(rt) and rt.has_method("capture_snapshot"):
+			_exit_flushed = true
+			var snap: Dictionary = rt.capture_snapshot()
+			var res := WorldState.apply_sector_exit_snapshot(state, _active_sector_id, snap)
+			return bool(res.get("ok", false))
+	_exit_flushed = true
+	return WorldState.save_state(state)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		flush_autosave_on_exit()
+
 func _exit_tree() -> void:
+	flush_autosave_on_exit()
 	_clear_all_hot_sectors()
 	SectorRuntime.clear_active()
-	if not state.is_empty():
-		WorldState.save_state(state)
 
 func _build_shell() -> void:
 	# Layer 1: 真实 1v1/多人战区挂载容器（含热驻留实例池）
@@ -138,11 +212,10 @@ func _build_shell() -> void:
 	macro_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	macro_layer.add_child(macro_root)
 
-	# 左侧 76% 满高无底栏斜视角全息科技沙盘
+	# 100% 全屏无右侧大块的连续无缝斜视角战略沙盘！
 	world_canvas = WorldCanvasScript.new()
 	world_canvas.name = "GrandWorldCanvas"
 	world_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
-	world_canvas.offset_right = -376
 	world_canvas.sector_selected.connect(_on_sector_selected)
 	world_canvas.army_selected.connect(_on_army_selected)
 	world_canvas.army_march_ordered.connect(_on_army_march_ordered)
@@ -153,29 +226,45 @@ func _build_shell() -> void:
 	world_canvas.preload_sector_requested.connect(_enqueue_sector_preload)
 	world_canvas.enter_sector_requested.connect(enter_sector)
 	world_canvas.scout_sector_clicked.connect(_on_scout_clicked)
+	world_canvas.camera_moved.connect(_reposition_floating_sector_bar)
 	macro_root.add_child(world_canvas)
+	resized.connect(_reposition_floating_sector_bar)
 
-	# 左侧顶部清爽单行回合制 HUD
-	var top_panel := UiKit.make_panel(Color(0.035, 0.075, 0.13, 0.95), Color("#38bdf8"), 8, 1, 8)
+	# 顶部全宽极简单行 HUD（贴顶窄条，最大程度让出无缝斜地图视野！）
+	var top_panel := UiKit.make_panel(Color(0.035, 0.072, 0.125, 0.92), Color("#38bdf8"), 6, 1, 6)
 	top_panel.name = "GrandTopHUD"
 	top_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_panel.offset_left = 14
-	top_panel.offset_right = -390
-	top_panel.offset_top = 10
-	top_panel.offset_bottom = 54
+	top_panel.offset_left = 10
+	top_panel.offset_right = -10
+	top_panel.offset_top = 8
+	top_panel.offset_bottom = 46
 	macro_root.add_child(top_panel)
 	top_bar_host = HBoxContainer.new()
 	top_bar_host.add_theme_constant_override("separation", 8)
 	top_panel.add_child(top_bar_host)
 
-	# 顶部黑幕敌袭雷达预警横幅（仅预警时弹出，点击一键聚焦）
-	warning_banner = UiKit.make_panel(Color(0.36, 0.05, 0.07, 0.95), Color("#f87171"), 6, 2, 4)
+	# 左上角紧凑半透浮动卡「战略指令 ⚡」（复刻原版左上超武卡，完全不占主地图视野！）
+	powers_panel = UiKit.make_panel(Color(0.032, 0.072, 0.130, 0.90), Color("#38bdf8"), 8, 1, 8)
+	powers_panel.name = "GrandPowersPanel"
+	powers_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	powers_panel.offset_left = 10
+	powers_panel.offset_right = 198
+	powers_panel.offset_top = 56
+	powers_panel.offset_bottom = 298
+	powers_panel.hide()
+	macro_root.add_child(powers_panel)
+	powers_host = VBoxContainer.new()
+	powers_host.add_theme_constant_override("separation", 5)
+	powers_panel.add_child(powers_host)
+
+	# 顶部居中黑幕敌袭雷达预警横幅（避开左上超武卡与右上 108 格雷达）
+	warning_banner = UiKit.make_panel(Color(0.36, 0.05, 0.07, 0.94), Color("#f87171"), 6, 2, 4)
 	warning_banner.name = "GrandWarningBanner"
 	warning_banner.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	warning_banner.offset_left = 120
-	warning_banner.offset_right = -496
-	warning_banner.offset_top = 60
-	warning_banner.offset_bottom = 92
+	warning_banner.offset_left = 214
+	warning_banner.offset_right = -238
+	warning_banner.offset_top = 54
+	warning_banner.offset_bottom = 84
 	warning_banner.hide()
 	macro_root.add_child(warning_banner)
 	warning_btn = UiKit.make_button("", 12)
@@ -185,64 +274,70 @@ func _build_shell() -> void:
 	warning_banner.add_child(warning_btn)
 
 	# 顶部轻提示 Toast
-	notice_bar = UiKit.make_panel(Color(0.04, 0.10, 0.17, 0.94), UiKit.COL_GOLD, 6, 1, 6)
+	notice_bar = UiKit.make_panel(Color(0.04, 0.10, 0.17, 0.92), UiKit.COL_GOLD, 6, 1, 5)
 	notice_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	notice_bar.offset_left = 140
-	notice_bar.offset_right = -516
-	notice_bar.offset_top = 98
-	notice_bar.offset_bottom = 126
+	notice_bar.offset_left = 224
+	notice_bar.offset_right = -248
+	notice_bar.offset_top = 88
+	notice_bar.offset_bottom = 114
 	notice_bar.hide()
 	macro_root.add_child(notice_bar)
 	notice_label = UiKit.make_label("", 12, UiKit.COL_GOLD)
 	notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	notice_bar.add_child(notice_label)
 
-	# 左下角「🎖 副官一键指挥建议 + Tab 切可动编队」极简引导胶囊（不遮沙盘，3 秒上手！）
-	advisor_bar = UiKit.make_panel(Color(0.035, 0.09, 0.16, 0.94), Color("#38bdf8"), 10, 1, 6)
+	# 地图中央贴近选中战区的「悬浮上下文操作快捷条」（复刻截图中间细长快捷栏！）
+	sector_action_bar = UiKit.make_panel(Color(0.036, 0.082, 0.145, 0.94), Color("#38bdf8"), 8, 1, 7)
+	sector_action_bar.name = "GrandSectorActionBar"
+	sector_action_bar.hide()
+	macro_root.add_child(sector_action_bar)
+	sector_action_host = VBoxContainer.new()
+	sector_action_host.add_theme_constant_override("separation", 4)
+	sector_action_bar.add_child(sector_action_host)
+
+	# 右下角结束回合按钮正上方的紧凑绿色/红色副官引导胶囊（复刻截图右下提示条！）
+	advisor_bar = UiKit.make_panel(Color(0.04, 0.14, 0.10, 0.94), Color("#4ade80"), 8, 1, 4)
 	advisor_bar.name = "GrandAdvisorBar"
-	advisor_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	advisor_bar.offset_left = 14
-	advisor_bar.offset_right = 630
-	advisor_bar.offset_top = -54
-	advisor_bar.offset_bottom = -12
+	_advisor_bar_style = advisor_bar.get_theme_stylebox("panel") as StyleBoxFlat
+	advisor_bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	advisor_bar.offset_left = -460
+	advisor_bar.offset_right = -10
+	advisor_bar.offset_top = -156
+	advisor_bar.offset_bottom = -128
 	advisor_bar.hide()
 	macro_root.add_child(advisor_bar)
 	var adv_hb := HBoxContainer.new()
-	adv_hb.add_theme_constant_override("separation", 8)
+	adv_hb.add_theme_constant_override("separation", 6)
 	advisor_bar.add_child(adv_hb)
-	advisor_btn = UiKit.make_button("", 12)
+	advisor_btn = UiKit.make_button("", 11)
 	advisor_btn.name = "GrandAdvisorBtn"
 	advisor_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	advisor_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_advisor_btn_style = UiKit.panel_style(Color(0.15, 0.19, 0.26, 0.96), Color(0.28, 0.42, 0.6, 0.85), 4, 1, 8)
+	_advisor_btn_hover_style = UiKit.panel_style(Color(0.21, 0.29, 0.40, 0.98), Color(0.45, 0.72, 1.0, 0.95), 4, 1, 8)
+	advisor_btn.add_theme_stylebox_override("normal", _advisor_btn_style)
+	advisor_btn.add_theme_stylebox_override("hover", _advisor_btn_hover_style)
+	advisor_btn.add_theme_stylebox_override("pressed", _advisor_btn_hover_style)
+	advisor_btn.add_theme_stylebox_override("focus", _advisor_btn_style)
 	advisor_btn.pressed.connect(_on_advisor_clicked)
 	adv_hb.add_child(advisor_btn)
-	var tab_btn := UiKit.make_button("⏭ 下支编队 (Tab)", 11)
-	tab_btn.name = "GrandNextArmyBtn"
-	tab_btn.add_theme_color_override("font_color", Color("#7dd3fc"))
-	tab_btn.pressed.connect(_focus_next_ready_army)
-	adv_hb.add_child(tab_btn)
 
-	# 右侧 368px 经典红警科技战情仪（4×3 交互式小地图 + 部队分流 + 空降 MCV + 战略指令 + 结束回合）
-	side_panel = UiKit.make_panel(Color(0.038, 0.078, 0.135, 0.97), Color("#38bdf8"), 10, 2, 10)
-	side_panel.name = "GrandSidePanel"
-	side_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	side_panel.offset_left = -372
+	# 底部全宽紧凑指挥坞（高 116px，彻底取代旧右侧 372px 大块！左编队卡 · 中兵种 Cameo 横排+迷你小图 · 右结束回合大钮）
+	side_panel = UiKit.make_panel(Color(0.032, 0.070, 0.125, 0.95), Color("#38bdf8"), 8, 1, 8)
+	side_panel.name = "GrandBottomDock"
+	side_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	side_panel.offset_left = 10
 	side_panel.offset_right = -10
-	side_panel.offset_top = 10
-	side_panel.offset_bottom = -10
+	side_panel.offset_top = -124
+	side_panel.offset_bottom = -8
 	side_panel.hide()
 	macro_root.add_child(side_panel)
 
-	var side_sc := ScrollContainer.new()
-	side_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	side_sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	side_panel.add_child(side_sc)
-
-	side_host = VBoxContainer.new()
+	side_host = HBoxContainer.new()
 	side_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side_host.add_theme_constant_override("separation", 8)
-	side_sc.add_child(side_host)
+	side_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side_host.add_theme_constant_override("separation", 10)
+	side_panel.add_child(side_host)
 
 	# 中央模态层（开局 / 3选1空投 / 科技树 / 军工改造局 / 结算）
 	modal_layer = Control.new()
@@ -530,7 +625,7 @@ func _prewarm_hot_sector(sid: String) -> bool:
 	if sid.is_empty() or state.is_empty() or _hot_sectors.has(sid) or _in_sector:
 		return false
 	var sec: Dictionary = state.get("sectors", {}).get(sid, {})
-	if sec.is_empty() or not bool(sec.get("explored", false)):
+	if sec.is_empty() or not bool(WorldState.can_enter_sector(state, sid).get("ok", false)):
 		return false
 	if _battle_scene_cache == null:
 		_battle_scene_cache = load(BATTLE_SCENE_PATH)
@@ -562,13 +657,14 @@ func _enqueue_hot_prewarm(sid: String) -> void:
 		return
 	if state.is_empty():
 		return
-	var sec: Dictionary = state.get("sectors", {}).get(sid, {})
-	if bool(sec.get("explored", false)):
+	if bool(WorldState.can_enter_sector(state, sid).get("ok", false)):
 		_hot_prewarm_queue.append(sid)
 
 func _start_new_campaign_with_prewarm() -> void:
 	_clear_all_hot_sectors()
 	_hot_prewarm_queue.clear()
+	_exit_flushed = false
+	_last_sector_autosave_ms = 0
 	state = WorldState.create_new(start_country)
 	WorldState.save_state(state)
 	selected_sector_id = WorldGrid.home_sector_id()
@@ -632,17 +728,36 @@ func _process(delta: float) -> void:
 				_enqueue_sector_preload(cand_sid)
 				_bg_prewarm_cooldown = 0.25
 
+	if _in_sector and not _transitioning and not state.is_empty() and not WorldState.disable_autosave and not _autosave_disabled_by_cli():
+		var now_ms := Time.get_ticks_msec()
+		if _last_sector_autosave_ms <= 0:
+			_last_sector_autosave_ms = now_ms
+		elif now_ms - _last_sector_autosave_ms >= SECTOR_AUTOSAVE_INTERVAL_MS:
+			_autosave_active_sector_live()
+
 	if not _in_sector and not _transitioning and not state.is_empty():
 		if WorldState.tick_visual_fx(state, delta) and is_instance_valid(world_canvas):
 			world_canvas.queue_redraw()
+		var had_burst := _end_turn_burst_timer > 0.0
+		if had_burst:
+			_end_turn_burst_timer = maxf(0.0, _end_turn_burst_timer - delta)
+		if _end_turn_pulse_active or had_burst:
+			_end_turn_pulse_time += delta
+			_apply_end_turn_pulse_visual()
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if is_loading or _in_sector or _transitioning or not (event is InputEventKey):
 		return
 	var ke := event as InputEventKey
 	if not ke.pressed or ke.echo:
 		return
-	if ke.keycode == KEY_ESCAPE:
+	if ke.ctrl_pressed or ke.alt_pressed or ke.meta_pressed:
+		return
+	var focus := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
+	if focus is LineEdit or focus is TextEdit:
+		return
+	var kc: int = ke.keycode if ke.keycode != KEY_NONE else ke.physical_keycode
+	if kc == KEY_ESCAPE:
 		if _show_tech_modal or _show_armory_modal:
 			_show_tech_modal = false
 			_show_armory_modal = false
@@ -659,6 +774,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_show_notice("已取消当前瞄准模式（编队完好无损）。")
 			get_viewport().set_input_as_handled()
 			return
+		if not _coverage_overlay_kind.is_empty():
+			_coverage_overlay_kind = ""
+			world_canvas.set_coverage_overlay({})
+			_rebuild_side_panel()
+			get_viewport().set_input_as_handled()
+			return
 		if state.is_empty():
 			get_tree().change_scene_to_file("res://scenes/main.tscn")
 			get_viewport().set_input_as_handled()
@@ -668,7 +789,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var has_modal := not (state.get("pending_boon", {}) as Dictionary).is_empty() or not (state.get("pending_event", {}) as Dictionary).is_empty()
 	if has_modal:
 		return
-	match ke.keycode:
+	match kc:
 		KEY_TAB:
 			_focus_next_ready_army()
 			get_viewport().set_input_as_handled()
@@ -903,10 +1024,11 @@ func _play_transition_fade(from_p: float, to_p: float, dur_ms: int, zoom_macro: 
 func enter_sector(sector_id: String) -> void:
 	if _transitioning or _in_sector or state.is_empty():
 		return
-	var sec: Dictionary = state.get("sectors", {}).get(sector_id, {})
-	if sec.is_empty() or not bool(sec.get("explored", false)):
-		_show_notice("该战区仍处于未侦察纯黑幕中！请先派部队跨界探索或使用「📡 卫星扫图」。", true)
+	var enter_chk := WorldState.can_enter_sector(state, sector_id)
+	if not bool(enter_chk.get("ok", false)):
+		_show_notice(str(enter_chk.get("reason", "当前战区无法直接进入。")), true)
 		return
+	var sec: Dictionary = state.get("sectors", {}).get(sector_id, {})
 
 	_transitioning = true
 	if is_instance_valid(world_canvas):
@@ -924,7 +1046,7 @@ func enter_sector(sector_id: String) -> void:
 	if is_instance_valid(world_canvas) and get_viewport_rect().size.x > 64.0:
 		var z0 := float(world_canvas.cam_zoom)
 		world_canvas.focus_sector(sector_id, z0)
-		var sp: Vector2 = world_canvas.world_to_screen(world_canvas.grid_to_world(WorldGrid.sector_center_grid(sector_id)))
+		var sp: Vector2 = world_canvas.sector_screen_pos(sector_id)
 		var vp := get_viewport_rect().size
 		focus_uv = Vector2(sp.x / vp.x, sp.y / vp.y)
 		# 1) 阶段一：沙盘镜头平滑推近 + 全息光学渐晕柔和合拢（0.21s）
@@ -933,11 +1055,17 @@ func enter_sector(sector_id: String) -> void:
 
 	var t0_us := Time.get_ticks_usec()
 	_poll_threaded_preloads()
+	if get_viewport() != null:
+		get_viewport().gui_release_focus()
 	macro_root.visible = false
 	macro_root.modulate.a = 1.0
 	macro_layer.visible = false
 	_in_sector = true
+	_exit_flushed = false
+	_last_sector_autosave_ms = Time.get_ticks_msec()
 	_active_sector_id = sector_id
+	state["last_sector_id"] = sector_id
+	state["last_army_id"] = selected_army_id
 	sector_host.visible = true
 
 	# 2) 优先命中「热驻留原地图池」：零重载、零重新建造，瞬间恢复原封不动的真实战区！
@@ -1007,10 +1135,16 @@ func _on_sector_exited(sector_id: String, snapshot: Dictionary) -> void:
 	await get_tree().process_frame
 
 	# 2) 无损同步建筑/单位快照与 4×3 小地图大格子图标
+	state["last_sector_id"] = sector_id
+	state["last_army_id"] = selected_army_id
 	var res := WorldState.apply_sector_exit_snapshot(state, sector_id, snapshot)
 	_ensure_valid_selected_army(sector_id)
 	_in_sector = false
+	_exit_flushed = false
+	_last_sector_autosave_ms = 0
 	_active_sector_id = ""
+	if get_viewport() != null:
+		get_viewport().gui_release_focus()
 	macro_layer.visible = true
 	macro_root.visible = true
 	macro_root.modulate.a = 1.0
@@ -1120,10 +1254,42 @@ func _on_minimap_ally_cell_clicked(gx: int, gy: int, kind: String) -> void:
 			if want > 0:
 				_split_counts[uid] = want
 				picked += want
+	_bottom_dock_tab = "army"
 	_show_notice("✂ 已在小地图预选 (%d,%d) 格单位，可微调数量后点击「分流」选目标格出击！" % [gx, gy])
 	_rebuild_side_panel()
 
+func set_bottom_dock_tab(tab: String) -> void:
+	if not (tab in ["army", "infantry", "vehicle"]):
+		return
+	if _bottom_dock_tab == tab:
+		return
+	_bottom_dock_tab = tab
+	_rebuild_side_panel()
+
+static func _short_recruit_lock_label(reason: String) -> String:
+	if reason.contains("作战实验室"):
+		return "需作战实验室"
+	if reason.contains("空指部") or reason.contains("雷达"):
+		return "需空指部/雷达"
+	if reason.contains("战车工厂"):
+		return "需车厂覆盖"
+	if reason.contains("兵营"):
+		return "需兵营覆盖"
+	if reason.contains("进驻") or reason.contains("解放"):
+		return "需先派兵进驻"
+	return "未解锁"
+
 func _do_split_army(half_only: bool, target_sid: String = "") -> void:
+	var splits_left := WorldState.splits_remaining(state)
+	var splits_max := WorldState.max_splits_per_turn(state)
+	if splits_left <= 0:
+		_pending_split_army_id = ""
+		_pending_split_half = false
+		if is_instance_valid(world_canvas):
+			world_canvas.split_target_mode = false
+			world_canvas.queue_redraw()
+		_show_notice("本回合分流次数已达上限（%d/%d），请结束回合后恢复。" % [splits_max, splits_max], true)
+		return
 	var army := _active_split_army()
 	if army.is_empty():
 		_show_notice("当前战区没有可分流的机动编队。", true)
@@ -1169,8 +1335,9 @@ func _do_split_army(half_only: bool, target_sid: String = "") -> void:
 			world_canvas.play_move_trail(from_sid, arr, Color("#fde047"), true)
 		_enqueue_sector_and_neighbors_preload(arr)
 		_enqueue_hot_prewarm(arr)
-		_show_notice("✂ 分流纵队（%d 单位）已出发进驻「%s」（出发地已同步扣除留守 %d）！" % [
-			int(res.get("split_count", 0)), WorldGrid.sector_name(arr), int(res.get("kept_count", 0))
+		_show_notice("✂ 分流纵队（%d 单位）已出发进驻「%s」（出发地留守 %d · 本轮分流余 %d/%d 次）！" % [
+			int(res.get("split_count", 0)), WorldGrid.sector_name(arr), int(res.get("kept_count", 0)),
+			int(res.get("splits_left", WorldState.splits_remaining(state))), int(res.get("splits_max", WorldState.max_splits_per_turn(state)))
 		])
 		_rebuild_ui()
 	else:
@@ -1249,12 +1416,31 @@ func _on_scout_clicked(sid: String) -> void:
 		Ra2Sfx.play("IronCurtainDeflect", Vector2.INF)
 		world_canvas.play_sat_scan_fx(sid)
 		_enqueue_sector_preload(sid)
-		_enqueue_hot_prewarm(sid)
+		if bool(WorldState.can_enter_sector(state, sid).get("ok", false)):
+			_enqueue_hot_prewarm(sid)
 		_show_notice(str(res.get("message", "")))
 		_rebuild_ui()
 	else:
 		_show_notice(str(res.get("reason", "无法扫描")), true)
 		world_canvas.queue_redraw()
+
+func _on_recruit_unit_pressed(sector_id: String, uid: String) -> void:
+	var res := WorldState.recruit_unit_to_sector(state, sector_id, uid, 1)
+	if bool(res.get("ok", false)):
+		var aid := str(res.get("army_id", ""))
+		if not aid.is_empty():
+			selected_army_id = aid
+		selected_sector_id = sector_id
+		if _hot_sectors.has(sector_id) and is_instance_valid(_hot_sectors[sector_id]):
+			if not bool(state.get("sectors", {}).get(sector_id, {}).get("has_snapshot", false)):
+				WorldState.queue_sector_arrivals(state, sector_id, res.get("units", []), true)
+		Ra2Sfx.play("UnitReady", Vector2.INF)
+		_enqueue_sector_preload(sector_id)
+		_enqueue_hot_prewarm(sector_id)
+		_show_notice(str(res.get("message", "")))
+		_rebuild_ui()
+	else:
+		_show_notice(str(res.get("reason", "无法在该战区补兵")), true)
 
 func _on_chrono_target_selected(target_sid: String) -> void:
 	world_canvas.chrono_mode = false
@@ -1321,6 +1507,7 @@ func _on_blitz_raid_pressed() -> void:
 func _on_end_turn_pressed() -> void:
 	var res := WorldState.end_turn(state)
 	if bool(res.get("ok", false)):
+		_end_turn_burst_timer = 0.0
 		world_canvas.play_income_popups(res.get("sector_incomes", {}))
 		var evs: Array = res.get("events", [])
 		var headline := str(evs[-1]) if not evs.is_empty() else "已进入第 %d 回合！" % int(res.get("turn", 1))
@@ -1339,6 +1526,9 @@ func _focus_next_ready_army() -> void:
 		if not (a.get("units", []) as Array).is_empty() and int(a.get("moves_left", 0)) > 0:
 			ready.append(a)
 	if ready.is_empty():
+		_end_turn_burst_timer = 1.4
+		_sync_end_turn_pulse_state()
+		_apply_end_turn_pulse_visual()
 		_show_notice("本回合全军均已行动完毕，可点击右下「▶ 结束回合」领矿产！")
 		return
 	var idx := 0
@@ -1384,6 +1574,21 @@ func _on_warning_banner_clicked() -> void:
 
 ## ==================== 科技沙盘 UI 重建 ====================
 
+func _toggle_coverage_overlay(kind: String) -> void:
+	if kind.is_empty() or _coverage_overlay_kind == kind:
+		_coverage_overlay_kind = ""
+		world_canvas.set_coverage_overlay({})
+		_rebuild_side_panel()
+		return
+	_coverage_overlay_kind = kind
+	var ov := WorldState.producer_coverage_overlay(state, kind)
+	world_canvas.set_coverage_overlay(ov)
+	_rebuild_side_panel()
+	var cnt := (ov.get("sectors", {}) as Dictionary).size()
+	_show_notice("⬜ 已在大地图与雷达点亮「%s」覆盖范围白框（最大 %d 格 · 当前覆盖 %d 块已探战区，再点按钮或按 Esc 关闭）。" % [
+		str(ov.get("label", kind)), int(ov.get("max_hops", 0)), cnt
+	])
+
 func _clear(node: Node) -> void:
 	for c in node.get_children():
 		node.remove_child(c)
@@ -1406,6 +1611,9 @@ func _rebuild_ui() -> void:
 
 		_funds_lbl = UiKit.make_label("军费 $%d (+$%d/回)" % [int(state.get("funds", 0)), WorldState.turn_income(state)], 12, UiKit.COL_OK)
 		_funds_lbl.name = "GrandFundsLabel"
+		_funds_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
+		_funds_lbl.mouse_default_cursor_shape = Control.CURSOR_HELP
+		_funds_lbl.tooltip_text = WorldState.economy_tooltip_text(state)
 		top_bar_host.add_child(_funds_lbl)
 
 		_energy_lbl = UiKit.make_label("⚡ %d/%d" % [int(state.get("command_energy", 0)), int(state.get("command_energy_max", 4))], 12, Color("#38bdf8"))
@@ -1415,6 +1623,7 @@ func _rebuild_ui() -> void:
 		var rinfo := WorldState.commander_rank_info(state)
 		var rank_lbl := UiKit.make_label("🎖 %s" % str(rinfo.title), 12, Color(str(rinfo.color)))
 		rank_lbl.name = "GrandRankLabel"
+		rank_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
 		rank_lbl.tooltip_text = "已解放 %d/%d 战区 · 当前军衔加成：%s" % [int(rinfo.liberated), WorldGrid.TOTAL_SECTORS, str(rinfo.bonus_desc)]
 		top_bar_host.add_child(rank_lbl)
 
@@ -1428,6 +1637,7 @@ func _rebuild_ui() -> void:
 		arm_btn.pressed.connect(func():
 			_show_armory_modal = true
 			_show_tech_modal = false
+			_show_deck_modal = false
 			_rebuild_ui())
 		top_bar_host.add_child(arm_btn)
 
@@ -1437,19 +1647,37 @@ func _rebuild_ui() -> void:
 		tech_btn.pressed.connect(func():
 			_show_tech_modal = true
 			_show_armory_modal = false
+			_show_deck_modal = false
 			_rebuild_ui())
 		top_bar_host.add_child(tech_btn)
+
+		var buff_cnt := WorldState.total_buff_card_stacks(state)
+		var hero_cnt := (state.get("recruited_heroes", []) as Array).size()
+		var deck_btn := UiKit.make_button("🃏 卡组(Buff×%d · ⭐%d)" % [buff_cnt, hero_cnt], 12)
+		deck_btn.name = "GrandDeckBtn"
+		deck_btn.add_theme_color_override("font_color", Color("#c084fc"))
+		deck_btn.tooltip_text = "查看当前已收集的肉鸽战术 Buff 牌与地图事件招募的传奇英雄名册"
+		deck_btn.pressed.connect(func():
+			_show_deck_modal = not _show_deck_modal
+			_show_tech_modal = false
+			_show_armory_modal = false
+			_rebuild_ui())
+		top_bar_host.add_child(deck_btn)
 
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_bar_host.add_child(sp)
 
 	if not state.is_empty():
-		var ov := UiKit.make_button("全景", 12)
+		var ov := UiKit.make_button("全景俯瞰", 12)
 		ov.pressed.connect(func(): world_canvas.overview_all())
 		top_bar_host.add_child(ov)
 
-		var rst := UiKit.make_button("重开", 12)
+		var ff := UiKit.make_button("聚焦前线", 12)
+		ff.pressed.connect(func(): world_canvas.focus_sector(selected_sector_id, 0.96))
+		top_bar_host.add_child(ff)
+
+		var rst := UiKit.make_button("重开战区", 12)
 		rst.pressed.connect(func():
 			_clear_all_hot_sectors()
 			WorldState.delete_save()
@@ -1457,16 +1685,24 @@ func _rebuild_ui() -> void:
 			_rebuild_ui())
 		top_bar_host.add_child(rst)
 
-	var back_menu := UiKit.make_button("主菜单", 12)
-	back_menu.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/main.tscn"))
+	var back_menu := UiKit.make_button("返回主菜单", 12)
+	back_menu.pressed.connect(func():
+		flush_autosave_on_exit()
+		get_tree().change_scene_to_file("res://scenes/main.tscn"))
 	top_bar_host.add_child(back_menu)
 
 	_refresh_warning_banner()
 
 	if state.is_empty():
+		_end_turn_pulse_active = false
+		_end_turn_pulse_mode = ""
+		_end_turn_burst_timer = 0.0
+		_coverage_overlay_kind = ""
 		side_panel.hide()
-		if is_instance_valid(advisor_bar):
-			advisor_bar.hide()
+		if is_instance_valid(powers_panel): powers_panel.hide()
+		if is_instance_valid(sector_action_bar): sector_action_bar.hide()
+		if is_instance_valid(advisor_bar): advisor_bar.hide()
+		world_canvas.set_coverage_overlay({})
 		world_canvas.set_state({}, "", "")
 		if _show_tech_modal:
 			_build_tech_tree_modal()
@@ -1476,8 +1712,12 @@ func _rebuild_ui() -> void:
 			_build_start_modal()
 		return
 
+	world_canvas.covered_sector_ids = WorldState.covered_sectors_map(state)
+	world_canvas.set_coverage_overlay(WorldState.producer_coverage_overlay(state, _coverage_overlay_kind) if not _coverage_overlay_kind.is_empty() else {})
 	world_canvas.set_state(state, selected_sector_id, selected_army_id)
 	side_panel.show()
+	if is_instance_valid(powers_panel): powers_panel.show()
+	if is_instance_valid(sector_action_bar): sector_action_bar.show()
 	_rebuild_side_panel()
 	_refresh_advisor_bar()
 
@@ -1485,12 +1725,147 @@ func _rebuild_ui() -> void:
 		_build_tech_tree_modal()
 	elif _show_armory_modal:
 		_build_armory_modal()
+	elif _show_deck_modal:
+		_build_deck_modal()
 	elif str(state.get("phase", "")) in ["victory", "defeat"]:
 		_build_finish_modal()
 	elif not (state.get("pending_boon", {}) as Dictionary).is_empty():
 		_build_boon_modal()
 	elif not (state.get("pending_event", {}) as Dictionary).is_empty():
 		_build_field_event_modal()
+	elif not (state.get("pending_map_card", {}) as Dictionary).is_empty():
+		_build_map_card_modal()
+
+func _sync_end_turn_pulse_state() -> void:
+	var prev_active := _end_turn_pulse_active
+	var mode := ""
+	if not state.is_empty() and str(state.get("phase", "")) == "active":
+		var blocked := not (state.get("pending_boon", {}) as Dictionary).is_empty() \
+			or not (state.get("pending_event", {}) as Dictionary).is_empty() \
+			or not (state.get("pending_map_card", {}) as Dictionary).is_empty() \
+			or _show_tech_modal or _show_armory_modal or _show_deck_modal
+		if not blocked:
+			var hint_k := str(WorldState.advisor_hint(state).get("kind", ""))
+			if hint_k == "end_turn" or hint_k == "warn":
+				mode = hint_k
+	_end_turn_pulse_mode = mode
+	_end_turn_pulse_active = not mode.is_empty()
+	if _end_turn_pulse_active and not prev_active:
+		# 刚进入全军行动完毕时从高光峰值起跳，瞬间给出清晰视觉反馈
+		_end_turn_pulse_time = PI * 0.5 / 6.0
+
+func _apply_end_turn_pulse_visual() -> void:
+	var pulsing := _end_turn_pulse_active or _end_turn_burst_timer > 0.0
+	var mode := _end_turn_pulse_mode
+	if mode.is_empty() and _end_turn_burst_timer > 0.0:
+		mode = "end_turn"
+	if not pulsing:
+		if is_instance_valid(_end_turn_style):
+			_end_turn_style.bg_color = Color(0.15, 0.19, 0.26, 0.96)
+			_end_turn_style.border_color = Color(0.28, 0.42, 0.60, 0.85)
+			_end_turn_style.set_border_width_all(1)
+			_end_turn_style.shadow_size = 0
+			_end_turn_style.shadow_color = Color(0, 0, 0, 0)
+		if is_instance_valid(_end_turn_hover_style):
+			_end_turn_hover_style.bg_color = Color(0.21, 0.29, 0.40, 0.98)
+			_end_turn_hover_style.border_color = Color(0.45, 0.72, 1.0, 0.95)
+			_end_turn_hover_style.set_border_width_all(1)
+			_end_turn_hover_style.shadow_size = 0
+			_end_turn_hover_style.shadow_color = Color(0, 0, 0, 0)
+		if is_instance_valid(_end_turn_btn):
+			_end_turn_btn.add_theme_color_override("font_color", Color("#4ade80"))
+			_end_turn_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+		var hint := WorldState.advisor_hint(state) if not state.is_empty() else {}
+		var hcol := Color(str(hint.get("color", "#4ade80")))
+		if is_instance_valid(_advisor_bar_style):
+			_advisor_bar_style.bg_color = Color(0.04, 0.10, 0.14, 0.94)
+			_advisor_bar_style.border_color = hcol
+			_advisor_bar_style.set_border_width_all(1)
+			_advisor_bar_style.shadow_size = 0
+			_advisor_bar_style.shadow_color = Color(0, 0, 0, 0)
+		if is_instance_valid(_advisor_btn_style):
+			_advisor_btn_style.bg_color = Color(0.15, 0.19, 0.26, 0.96)
+			_advisor_btn_style.border_color = Color(0.28, 0.42, 0.60, 0.85)
+		if is_instance_valid(_advisor_btn_hover_style):
+			_advisor_btn_hover_style.bg_color = Color(0.21, 0.29, 0.40, 0.98)
+			_advisor_btn_hover_style.border_color = Color(0.45, 0.72, 1.0, 0.95)
+		if is_instance_valid(advisor_btn):
+			advisor_btn.add_theme_color_override("font_color", hcol)
+		return
+
+	var burst := _end_turn_burst_timer > 0.0
+	var speed := 11.0 if burst else (6.0 if mode == "end_turn" else 4.8)
+	var wave := 0.5 + 0.5 * sin(_end_turn_pulse_time * speed)
+	if mode == "warn":
+		var e_bg := Color(0.24, 0.15, 0.04, 0.98).lerp(Color(0.60, 0.36, 0.06, 1.0), wave)
+		var e_bd := Color("#fbbf24").lerp(Color("#ffffff"), wave)
+		var e_sh_sz := int(round(lerpf(4.0, 14.0, wave)))
+		var e_sh_col := Color(1.0, 0.74, 0.14, lerpf(0.28, 0.82, wave))
+		if is_instance_valid(_end_turn_style):
+			_end_turn_style.bg_color = e_bg
+			_end_turn_style.border_color = e_bd
+			_end_turn_style.set_border_width_all(2)
+			_end_turn_style.shadow_size = e_sh_sz
+			_end_turn_style.shadow_color = e_sh_col
+		if is_instance_valid(_end_turn_hover_style):
+			_end_turn_hover_style.bg_color = e_bg.lightened(0.14)
+			_end_turn_hover_style.border_color = Color("#ffffff")
+			_end_turn_hover_style.set_border_width_all(2)
+			_end_turn_hover_style.shadow_size = e_sh_sz + 2
+			_end_turn_hover_style.shadow_color = e_sh_col
+		if is_instance_valid(_end_turn_btn):
+			_end_turn_btn.add_theme_color_override("font_color", Color("#fef08a").lerp(Color.WHITE, wave))
+			_end_turn_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+		if is_instance_valid(_advisor_bar_style):
+			_advisor_bar_style.bg_color = Color(0.16, 0.10, 0.03, 0.95).lerp(Color(0.36, 0.22, 0.05, 0.99), wave)
+			_advisor_bar_style.border_color = e_bd
+			_advisor_bar_style.set_border_width_all(2)
+			_advisor_bar_style.shadow_size = int(round(lerpf(3.0, 11.0, wave)))
+			_advisor_bar_style.shadow_color = Color(1.0, 0.74, 0.14, lerpf(0.25, 0.75, wave))
+		var a_bg := Color(0.20, 0.14, 0.05, 0.96).lerp(Color(0.46, 0.28, 0.06, 1.0), wave)
+		if is_instance_valid(_advisor_btn_style):
+			_advisor_btn_style.bg_color = a_bg
+			_advisor_btn_style.border_color = Color("#fbbf24").lerp(Color("#fef08a"), wave)
+		if is_instance_valid(_advisor_btn_hover_style):
+			_advisor_btn_hover_style.bg_color = a_bg.lightened(0.14)
+			_advisor_btn_hover_style.border_color = Color("#ffffff")
+		if is_instance_valid(advisor_btn):
+			advisor_btn.add_theme_color_override("font_color", Color("#fde68a").lerp(Color.WHITE, wave))
+	else:
+		var e_bg := Color(0.06, 0.24, 0.14, 0.98).lerp(Color(0.18, 0.62, 0.34, 1.0), wave)
+		var e_bd := Color("#4ade80").lerp(Color("#ffffff"), wave)
+		var e_sh_sz := int(round(lerpf(5.0, 16.0, wave)))
+		var e_sh_col := Color(0.29, 0.94, 0.54, lerpf(0.34, 0.90, wave))
+		if is_instance_valid(_end_turn_style):
+			_end_turn_style.bg_color = e_bg
+			_end_turn_style.border_color = e_bd
+			_end_turn_style.set_border_width_all(2)
+			_end_turn_style.shadow_size = e_sh_sz
+			_end_turn_style.shadow_color = e_sh_col
+		if is_instance_valid(_end_turn_hover_style):
+			_end_turn_hover_style.bg_color = e_bg.lightened(0.14)
+			_end_turn_hover_style.border_color = Color("#ffffff")
+			_end_turn_hover_style.set_border_width_all(2)
+			_end_turn_hover_style.shadow_size = e_sh_sz + 2
+			_end_turn_hover_style.shadow_color = e_sh_col
+		if is_instance_valid(_end_turn_btn):
+			_end_turn_btn.add_theme_color_override("font_color", Color("#bbf7d0").lerp(Color.WHITE, wave))
+			_end_turn_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+		if is_instance_valid(_advisor_bar_style):
+			_advisor_bar_style.bg_color = Color(0.04, 0.15, 0.10, 0.95).lerp(Color(0.11, 0.38, 0.22, 0.99), wave)
+			_advisor_bar_style.border_color = e_bd
+			_advisor_bar_style.set_border_width_all(2)
+			_advisor_bar_style.shadow_size = int(round(lerpf(3.0, 12.0, wave)))
+			_advisor_bar_style.shadow_color = Color(0.29, 0.94, 0.54, lerpf(0.28, 0.80, wave))
+		var a_bg := Color(0.08, 0.22, 0.15, 0.96).lerp(Color(0.18, 0.52, 0.30, 1.0), wave)
+		if is_instance_valid(_advisor_btn_style):
+			_advisor_btn_style.bg_color = a_bg
+			_advisor_btn_style.border_color = Color("#4ade80").lerp(Color("#bbf7d0"), wave)
+		if is_instance_valid(_advisor_btn_hover_style):
+			_advisor_btn_hover_style.bg_color = a_bg.lightened(0.14)
+			_advisor_btn_hover_style.border_color = Color("#ffffff")
+		if is_instance_valid(advisor_btn):
+			advisor_btn.add_theme_color_override("font_color", Color("#bbf7d0").lerp(Color.WHITE, wave))
 
 func _refresh_advisor_bar() -> void:
 	if not is_instance_valid(advisor_bar) or state.is_empty():
@@ -1498,10 +1873,14 @@ func _refresh_advisor_bar() -> void:
 	var hint := WorldState.advisor_hint(state)
 	if hint.is_empty():
 		advisor_bar.hide()
+		_sync_end_turn_pulse_state()
+		_apply_end_turn_pulse_visual()
 		return
 	advisor_btn.text = str(hint.get("text", ""))
 	advisor_btn.add_theme_color_override("font_color", Color(str(hint.get("color", "#38bdf8"))))
 	advisor_bar.show()
+	_sync_end_turn_pulse_state()
+	_apply_end_turn_pulse_visual()
 
 func _refresh_warning_banner() -> void:
 	if not is_instance_valid(warning_banner) or state.is_empty():
@@ -1523,298 +1902,754 @@ func _refresh_warning_banner() -> void:
 		warning_btn.text = "⚠ 敌情动向：%s敌军正在集结，下回合将进攻「%s」！（点击聚焦）" % [dtxt, tname]
 	warning_banner.show()
 
-## 右侧经典红警科技战情仪：4×3 交互式单位小地图 + 部队分流 + 空降 MCV + 战略指令 + 结束回合
+## 贴近选中战区的悬浮操作条自动定位（严格避让左上战略指令、右上 108 格雷达与底部指挥坞！）
+func _reposition_floating_sector_bar() -> void:
+	if not is_instance_valid(sector_action_bar) or not is_instance_valid(world_canvas) or state.is_empty():
+		return
+	var vp := get_viewport_rect().size
+	if vp.x < 320.0 or vp.y < 240.0:
+		return
+	var anchor: Vector2 = world_canvas.sector_screen_pos(selected_sector_id)
+	var min_sz := sector_action_bar.get_combined_minimum_size()
+	var bw := maxf(420.0, min_sz.x)
+	var bh := maxf(60.0, min_sz.y)
+	var px := clampf(anchor.x - bw * 0.5, 208.0, maxf(208.0, vp.x - bw - 232.0))
+	var py := anchor.y + 38.0
+	if py + bh > vp.y - 166.0:
+		py = anchor.y - bh - 44.0
+	py = clampf(py, 94.0, maxf(94.0, vp.y - bh - 166.0))
+	sector_action_bar.position = Vector2(px, py)
+	sector_action_bar.size = Vector2(bw, bh)
+
+## 刷新三大紧凑全屏 HUD（彻底告别右侧大块！左上超武卡 + 中央悬浮战区快捷条 + 底部全宽编队与兵种卡指挥坞）
 func _rebuild_side_panel() -> void:
 	if not is_instance_valid(side_host) or state.is_empty():
 		return
 	_clear(side_host)
+	if is_instance_valid(powers_host): _clear(powers_host)
+	if is_instance_valid(sector_action_host): _clear(sector_action_host)
+
 	var sdef := WorldGrid.sector(selected_sector_id)
 	var sec: Dictionary = state.get("sectors", {}).get(selected_sector_id, {})
 	var explored := bool(sec.get("explored", false))
 	var liberated := bool(sec.get("liberated", false))
 	var owner := str(sec.get("owner", "enemy"))
 	var is_hot := _hot_sectors.has(selected_sector_id)
-
-	# 1) 战区抬头 + 热驻留/预载标签
-	var title_txt := "未知黑幕战区" if not explored else "%s [%s]" % [str(sdef.name), WorldGrid.mode_badge(str(sdef.mode))]
-	side_host.add_child(UiKit.make_label(title_txt, 16, UiKit.COL_GOLD if explored else Color("#94a3b8")))
-	if explored:
-		var st_str := "★ 已解放" if (liberated and owner == "ally") else ("⚔ 激战中" if owner == "contested" else "敌方盘踞")
-		var syn_links := WorldState.sector_synergy_links(state, selected_sector_id)
-		var syn_str := " · 🔗 补给链 +%d%%" % (syn_links * 10) if (liberated and owner == "ally" and syn_links > 0) else ""
-		var hot_str := " · 🔥 热驻留(秒进)" if is_hot else (" · ⚡ 已预载" if _preloaded_sectors.has(selected_sector_id) else "")
-		side_host.add_child(UiKit.make_label(st_str + syn_str + hot_str, 11, Color("#4ade80") if (liberated or is_hot) else Color("#fbbf24")))
-
-	# 2) 交互式 4×3 战区单位小地图（支持直接点击格子内单位图标触发分流！）
-	side_host.add_child(UiKit.make_label("4×3 交互式单位小地图（点己方图标格可直接分流）", 11, Color("#93c5fd")))
-	sector_minimap = MiniMapScript.new()
-	sector_minimap.name = "GrandSectorMiniMap"
-	sector_minimap.setup(world_canvas, state, selected_sector_id)
-	sector_minimap.ally_cell_clicked.connect(_on_minimap_ally_cell_clicked)
-	side_host.add_child(sector_minimap)
-
-	# 3) 「✂ 部队分流」交互面板（严格按当前选中编队上限，支持多队切换 + 同区一键合编 + 选目标后原子拆分！）
+	var cur_en := int(state.get("command_energy", 0))
+	var max_en := int(state.get("command_energy_max", 4)) + int(WorldState.commander_rank_info(state).get("energy_bonus", 0))
 	var local_armies := WorldState.armies_in_sector(state, selected_sector_id)
 	var active_army := _active_split_army()
 	var breakdown := WorldState.army_unit_breakdown(active_army) if not active_army.is_empty() else []
 	var total_local := (active_army.get("units", []) as Array).size() if not active_army.is_empty() else 0
 	var mv_left_a := int(active_army.get("moves_left", 0)) if not active_army.is_empty() else 0
-	var split_box := UiKit.make_panel(Color(0.05, 0.11, 0.19, 0.96), Color("#fde047") if (total_local >= 2 and mv_left_a > 0) else Color("#243b55"), 8, 1, 8)
-	split_box.name = "GrandSplitPanel"
-	side_host.add_child(split_box)
-	var svb := VBoxContainer.new()
-	svb.add_theme_constant_override("separation", 5)
-	split_box.add_child(svb)
-	var hdr_txt := "✂ 部队分流（无驻守机动编队）" if active_army.is_empty() else "✂ 部队分流 · %s（%d单位 · 余%d格）" % [str(active_army.get("short", "主力")), total_local, mv_left_a]
-	svb.add_child(UiKit.make_label(hdr_txt, 12, Color("#fde047")))
+	var splits_left := WorldState.splits_remaining(state)
+	var splits_max := WorldState.max_splits_per_turn(state)
 
-	if local_armies.size() >= 2:
-		var sw_row := HBoxContainer.new()
-		sw_row.add_theme_constant_override("separation", 4)
-		svb.add_child(sw_row)
-		for la: Dictionary in local_armies:
-			var is_cur := str(la.id) == str(active_army.get("id", ""))
-			var ab := UiKit.make_button("%s(%d)" % [str(la.get("short", la.id)), (la.get("units", []) as Array).size()], 10)
-			ab.add_theme_color_override("font_color", Color("#fde047") if is_cur else Color("#93c5fd"))
-			var cap_aid := str(la.id)
-			ab.pressed.connect(func():
-				selected_army_id = cap_aid
-				_split_counts.clear()
-				_rebuild_side_panel())
-			sw_row.add_child(ab)
-		var mg_btn := UiKit.make_button("🔗 合编", 10)
-		mg_btn.name = "GrandMergeArmiesBtn"
-		mg_btn.add_theme_color_override("font_color", Color("#4ade80"))
-		mg_btn.pressed.connect(func():
-			var mr := WorldState.merge_armies_in_sector(state, selected_sector_id)
-			if bool(mr.get("ok", false)):
-				selected_army_id = str(mr.get("main_army_id", selected_army_id))
-				_split_counts.clear()
-				_show_notice(str(mr.get("message", "")))
-				_rebuild_ui()
+	# ========== A) 左上角紧凑浮卡「战略指令 ⚡ X/Y」（复刻原版左上超武卡！） ==========
+	if is_instance_valid(powers_host):
+		powers_host.add_child(UiKit.make_label("战略指令 ⚡ %d/%d" % [cur_en, max_en], 12, Color("#38bdf8")))
+
+		var scout_btn := UiKit.make_button("📡 卫星扫图 (%d⚡)" % WorldState.SCOUT_ENERGY_COST, 11)
+		scout_btn.name = "GrandScoutBtn"
+		scout_btn.add_theme_color_override("font_color", Color("#fde047") if world_canvas.scout_mode else Color("#38bdf8"))
+		scout_btn.pressed.connect(func():
+			if not explored:
+				_on_scout_clicked(selected_sector_id)
 			else:
-				_show_notice(str(mr.get("reason", "")), true))
-		sw_row.add_child(mg_btn)
-
-	if total_local >= 2:
-		for br: Dictionary in breakdown:
-			var uid := str(br.id)
-			var cnt := int(br.count)
-			var cur_sp := clampi(int(_split_counts.get(uid, 0)), 0, cnt)
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 6)
-			svb.add_child(row)
-			var ctex: Texture2D = world_canvas.cameo_for(uid)
-			if ctex != null:
-				var tr := TextureRect.new()
-				tr.texture = ctex
-				tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				tr.custom_minimum_size = Vector2(30, 22)
-				row.add_child(tr)
-			var ul := UiKit.make_label("%s ×%d" % [LegacyMap.unit_name(uid), cnt], 11, Color("#e2e8f0"))
-			ul.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(ul)
-			var mb := UiKit.make_button("-", 11)
-			mb.custom_minimum_size = Vector2(26, 24)
-			var cap_u := uid
-			var cap_c := cnt
-			mb.pressed.connect(func():
-				_split_counts[cap_u] = maxi(0, int(_split_counts.get(cap_u, 0)) - 1)
+				world_canvas.scout_mode = not world_canvas.scout_mode
+				if world_canvas.scout_mode:
+					world_canvas.chrono_mode = false
+					world_canvas.split_target_mode = false
+					_show_notice("📡 请点击任意未探索迷雾战区扫描（耗 %d⚡，右键取消）" % WorldState.SCOUT_ENERGY_COST)
+				world_canvas.queue_redraw()
 				_rebuild_side_panel())
-			row.add_child(mb)
-			row.add_child(UiKit.make_label("分%d" % cur_sp, 11, Color("#fde047") if cur_sp > 0 else Color("#64748b")))
-			var pb := UiKit.make_button("+", 11)
-			pb.custom_minimum_size = Vector2(26, 24)
-			pb.pressed.connect(func():
-				_split_counts[cap_u] = mini(cap_c, int(_split_counts.get(cap_u, 0)) + 1)
-				_rebuild_side_panel())
-			row.add_child(pb)
+		powers_host.add_child(scout_btn)
 
-		var act_row := HBoxContainer.new()
-		act_row.add_theme_constant_override("separation", 6)
-		svb.add_child(act_row)
-		var half_btn := UiKit.make_button("✂ 一键对半分流" if mv_left_a > 0 else "行动力已用尽", 11)
-		half_btn.name = "GrandSplitHalfBtn"
-		half_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		half_btn.disabled = mv_left_a <= 0
-		half_btn.add_theme_color_override("font_color", Color("#7dd3fc") if not half_btn.disabled else Color("#64748b"))
-		half_btn.pressed.connect(func(): _do_split_army(true))
-		act_row.add_child(half_btn)
-
-		var chosen_sum := 0
-		for br2: Dictionary in breakdown:
-			var u2 := str(br2.id)
-			chosen_sum += clampi(int(_split_counts.get(u2, 0)), 0, int(br2.count))
-		var go_split := UiKit.make_button("✂ 拆出%d单位出击" % chosen_sum if chosen_sum > 0 else "✂ 按选定数量分流", 11)
-		go_split.name = "GrandSplitCustomBtn"
-		go_split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		go_split.disabled = mv_left_a <= 0 or chosen_sum <= 0 or chosen_sum >= total_local
-		go_split.add_theme_color_override("font_color", Color("#fde047") if not go_split.disabled else Color("#64748b"))
-		go_split.pressed.connect(func(): _do_split_army(false))
-		act_row.add_child(go_split)
-	else:
-		svb.add_child(UiKit.make_label("当前战区无 ≥2 单位的留守机动编队可分流。", 11, Color("#64748b")))
-
-	# 4) 敌军 AI 态势与黑幕雷达预警卡
-	var warns: Array = state.get("enemy_warnings", [])
-	var ai_txt := str(sec.get("ai_behavior_label", ""))
-	if not warns.is_empty() or (explored and not liberated and not ai_txt.is_empty()):
-		var wb := UiKit.make_panel(Color(0.20, 0.04, 0.06, 0.94), Color("#f87171"), 8, 1, 8)
-		side_host.add_child(wb)
-		var wvb := VBoxContainer.new()
-		wvb.add_theme_constant_override("separation", 3)
-		wb.add_child(wvb)
-		wvb.add_child(UiKit.make_label("🚨 敌军 AI 行为与黑幕预警", 12, Color("#fecaca")))
-		for w: Dictionary in warns:
-			var wn := WorldGrid.sector_name(str(w.get("target_sector", "")))
-			var wl := "• [%s] %s敌军下回合突袭「%s」" % ["黑幕预警" if bool(w.get("from_shroud", false)) else "前沿", str(w.get("dir_label", "")), wn]
-			if str(w.get("stage", "")) == "engaging":
-				wl = "• [🔥激战] 敌军已杀入「%s」！" % wn
-			var lbl := UiKit.make_label(wl, 11, Color("#fca5a5"))
-			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			wvb.add_child(lbl)
-		if explored and not liberated and not ai_txt.is_empty():
-			wvb.add_child(UiKit.make_label("• 当前选区敌AI：%s" % ai_txt, 11, Color("#fde68a")))
-
-	# 5) 核心明码资源大按钮组（亲临原地图 + 大世界闪电突袭快攻 + 空降 MCV + 2×2 战略超武矩阵！）
-	var enter_btn := UiKit.make_button("🔍 放平直入原地图 (零重载)" if is_hot else ("🔍 放平直入原地图" if explored else "🔒 黑幕未侦察"), 13)
-	enter_btn.name = "GrandEnterSectorBtn"
-	enter_btn.custom_minimum_size = Vector2(0, 40)
-	enter_btn.disabled = not explored
-	enter_btn.add_theme_color_override("font_color", Color("#4ade80") if explored else Color("#64748b"))
-	enter_btn.pressed.connect(func(): enter_sector(selected_sector_id))
-	side_host.add_child(enter_btn)
-
-	var blitz_prev := WorldState.preview_blitz_raid(state, selected_sector_id)
-	if bool(blitz_prev.get("ok", false)):
-		var win_pct := int(blitz_prev.get("win_chance", 50))
-		var exp_win := bool(blitz_prev.get("expected_win", false))
-		var blitz_btn := UiKit.make_button("⚔ 闪电突袭快攻 (胜率 %d%% · %d vs %d)" % [win_pct, int(blitz_prev.ally_power), int(blitz_prev.enemy_power)], 12)
-		blitz_btn.name = "GrandBlitzRaidBtn"
-		blitz_btn.custom_minimum_size = Vector2(0, 36)
-		blitz_btn.add_theme_color_override("font_color", Color("#4ade80") if exp_win else Color("#fb923c"))
-		blitz_btn.tooltip_text = "无需切入原地图！在大世界直接炮火交锋快速结算（大捷立刻解放并领 3 选 1 空投，激战削敌 35%）"
-		blitz_btn.pressed.connect(_on_blitz_raid_pressed)
-		side_host.add_child(blitz_btn)
-
-	var mcv_chk := WorldState.can_airdrop_mcv(state, selected_sector_id)
-	var mcv_cost := WorldState.airdrop_mcv_cost()
-	var mcv_btn := UiKit.make_button("✈ 空降MCV 基地车 (军费 $%d)" % mcv_cost, 12)
-	mcv_btn.name = "GrandAirdropMcvBtn"
-	mcv_btn.custom_minimum_size = Vector2(0, 36)
-	mcv_btn.disabled = not bool(mcv_chk.get("ok", false))
-	mcv_btn.add_theme_color_override("font_color", Color("#fde047") if not mcv_btn.disabled else Color("#64748b"))
-	mcv_btn.tooltip_text = str(mcv_chk.get("reason", "向己方/争夺底盘空降 1 辆 MCV，放大进图直接落地展开！"))
-	mcv_btn.pressed.connect(func():
-		var r := WorldState.airdrop_mcv_to_sector(state, selected_sector_id)
-		if bool(r.get("ok", false)):
-			_show_notice(str(r.get("message", "")))
-			_rebuild_ui()
-		else:
-			_show_notice(str(r.get("reason", "")), true))
-	side_host.add_child(mcv_btn)
-
-	var cur_en := int(state.get("command_energy", 0))
-	var pow_row := HBoxContainer.new()
-	pow_row.add_theme_constant_override("separation", 6)
-	side_host.add_child(pow_row)
-
-	var scout_btn := UiKit.make_button("📡 卫星扫图 (%d⚡)" % WorldState.SCOUT_ENERGY_COST, 12)
-	scout_btn.name = "GrandScoutBtn"
-	scout_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scout_btn.add_theme_color_override("font_color", Color("#fde047") if world_canvas.scout_mode else Color("#38bdf8"))
-	scout_btn.pressed.connect(func():
-		if not explored:
-			_on_scout_clicked(selected_sector_id)
-		else:
-			world_canvas.scout_mode = not world_canvas.scout_mode
-			if world_canvas.scout_mode:
-				world_canvas.chrono_mode = false
-				world_canvas.split_target_mode = false
-				_show_notice("📡 请点击任意漆黑黑幕战区进行卫星扫描（耗 %d⚡，右键取消）" % WorldState.SCOUT_ENERGY_COST)
-			world_canvas.queue_redraw())
-	pow_row.add_child(scout_btn)
-
-	var orb_btn := UiKit.make_button("☄ 轨道轰炸 (%d⚡)" % WorldState.ORBITAL_ENERGY_COST, 12)
-	orb_btn.name = "GrandOrbitalBtn"
-	orb_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	orb_btn.disabled = (not explored) or liberated or cur_en < WorldState.ORBITAL_ENERGY_COST
-	orb_btn.add_theme_color_override("font_color", Color("#f87171") if not orb_btn.disabled else Color("#64748b"))
-	orb_btn.pressed.connect(func():
-		var r := WorldState.orbital_strike_sector(state, selected_sector_id)
-		if bool(r.get("ok", false)):
-			Ra2Sfx.play("PrismTowerAttack", Vector2.INF)
-			world_canvas.play_orbital_strike_fx(selected_sector_id)
-			_show_notice(str(r.get("message", "")))
-			_rebuild_ui()
-		else:
-			_show_notice(str(r.get("reason", "")), true))
-	pow_row.add_child(orb_btn)
-
-	var sw_row := HBoxContainer.new()
-	sw_row.add_theme_constant_override("separation", 6)
-	side_host.add_child(sw_row)
-
-	var has_sel_army := not WorldState.find_army(state, selected_army_id).is_empty()
-	var chrono_btn := UiKit.make_button("🌀 超时空跃迁 (%d⚡)" % WorldState.CHRONO_ENERGY_COST, 12)
-	chrono_btn.name = "GrandChronoWarpBtn"
-	chrono_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chrono_btn.disabled = (not has_sel_army) or cur_en < WorldState.CHRONO_ENERGY_COST
-	chrono_btn.add_theme_color_override("font_color", Color("#fde047") if world_canvas.chrono_mode else (Color("#22d3ee") if not chrono_btn.disabled else Color("#64748b")))
-	chrono_btn.tooltip_text = "消耗 %d⚡ 将当前选中编队跨 108 格瞬移至任意已侦察战区（不耗移动格，出发地同步撤离）" % WorldState.CHRONO_ENERGY_COST
-	chrono_btn.pressed.connect(func():
-		world_canvas.chrono_mode = not world_canvas.chrono_mode
-		if world_canvas.chrono_mode:
-			world_canvas.scout_mode = false
-			world_canvas.split_target_mode = false
-			_show_notice("🌀 请点击任意已侦察战区发动超时空战略跃迁（耗 %d⚡，右键 / Esc 取消）！" % WorldState.CHRONO_ENERGY_COST)
-		world_canvas.queue_redraw()
-		_rebuild_side_panel())
-	sw_row.add_child(chrono_btn)
-
-	var is_sov_sw := str(state.get("country", "")) == WorldGrid.FACTION_SOVIET
-	var sw_label := ("☢ 战术核弹 (%d⚡)" if is_sov_sw else "⚡ 闪电风暴 (%d⚡)") % WorldState.SUPERWEAPON_ENERGY_COST
-	var sw_btn := UiKit.make_button(sw_label, 12)
-	sw_btn.name = "GrandSuperweaponBtn"
-	sw_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sw_btn.disabled = (not explored) or liberated or cur_en < WorldState.SUPERWEAPON_ENERGY_COST
-	sw_btn.add_theme_color_override("font_color", (Color("#fb923c") if is_sov_sw else Color("#c084fc")) if not sw_btn.disabled else Color("#64748b"))
-	sw_btn.tooltip_text = "阵营终极超武：将敌区守军直削至 35% 残血，并直接粉碎该区正在集结的下回合敌军突袭！"
-	sw_btn.pressed.connect(_on_superweapon_pressed)
-	sw_row.add_child(sw_btn)
-
-	if not selected_army_id.is_empty():
-		var reinf_btn := UiKit.make_button("+ 快速增援 3 坦 (军费 $%d)" % WorldState.REINFORCE_COST, 12)
-		reinf_btn.name = "GrandQuickReinforceBtn"
-		reinf_btn.add_theme_color_override("font_color", Color("#38bdf8"))
-		reinf_btn.pressed.connect(func():
-			var r := WorldState.quick_reinforce_army(state, selected_army_id)
+		var orb_btn := UiKit.make_button("☄ 轨道轰炸 (%d⚡)" % WorldState.ORBITAL_ENERGY_COST, 11)
+		orb_btn.name = "GrandOrbitalBtn"
+		orb_btn.disabled = (not explored) or liberated or cur_en < WorldState.ORBITAL_ENERGY_COST
+		orb_btn.add_theme_color_override("font_color", Color("#f87171") if not orb_btn.disabled else Color("#64748b"))
+		orb_btn.pressed.connect(func():
+			var r := WorldState.orbital_strike_sector(state, selected_sector_id)
 			if bool(r.get("ok", false)):
-				var a_ref := WorldState.find_army(state, selected_army_id)
-				var a_sid := str(a_ref.get("sector_id", ""))
-				if _hot_sectors.has(a_sid):
-					var tk_id := "HTNK" if str(state.get("country", "")) == WorldGrid.FACTION_SOVIET else "MTNK"
-					var inj: Array = state.sectors[a_sid].get("pending_injected_units", [])
-					for _k in 3:
-						inj.append({"id": tk_id, "hp": 1.0, "rank": 0})
-					state.sectors[a_sid]["pending_injected_units"] = inj
+				Ra2Sfx.play("PrismTowerAttack", Vector2.INF)
+				world_canvas.play_orbital_strike_fx(selected_sector_id)
 				_show_notice(str(r.get("message", "")))
 				_rebuild_ui()
 			else:
 				_show_notice(str(r.get("reason", "")), true))
-		side_host.add_child(reinf_btn)
+		powers_host.add_child(orb_btn)
 
-	side_host.add_child(UiKit.divider())
+		var has_sel_army := not WorldState.find_army(state, selected_army_id).is_empty()
+		var chrono_btn := UiKit.make_button("🌀 超时空跃迁 (%d⚡)" % WorldState.CHRONO_ENERGY_COST, 11)
+		chrono_btn.name = "GrandChronoWarpBtn"
+		chrono_btn.disabled = (not has_sel_army) or cur_en < WorldState.CHRONO_ENERGY_COST
+		chrono_btn.add_theme_color_override("font_color", Color("#fde047") if world_canvas.chrono_mode else (Color("#22d3ee") if not chrono_btn.disabled else Color("#64748b")))
+		chrono_btn.tooltip_text = "消耗 %d⚡ 将当前选中编队跨 108 格瞬移至任意已侦察战区（快捷键 3）" % WorldState.CHRONO_ENERGY_COST
+		chrono_btn.pressed.connect(func():
+			world_canvas.chrono_mode = not world_canvas.chrono_mode
+			if world_canvas.chrono_mode:
+				world_canvas.scout_mode = false
+				world_canvas.split_target_mode = false
+				_show_notice("🌀 请点击任意已侦察战区发动超时空战略跃迁（耗 %d⚡，右键 / Esc 取消）！" % WorldState.CHRONO_ENERGY_COST)
+			world_canvas.queue_redraw()
+			_rebuild_side_panel())
+		powers_host.add_child(chrono_btn)
 
-	# 6) 侧栏最底：超大醒目「▶ 结束第 X 回合」按钮
-	var end_btn := UiKit.make_button("▶ 结束第 %d 回合 (+$%d)" % [int(state.get("turn", 1)), WorldState.turn_income(state)], 15)
+		var is_sov_sw := str(state.get("country", "")) == WorldGrid.FACTION_SOVIET
+		var sw_label := ("☢ 战术核弹 (%d⚡)" if is_sov_sw else "⚡ 闪电风暴 (%d⚡)") % WorldState.SUPERWEAPON_ENERGY_COST
+		var sw_btn := UiKit.make_button(sw_label, 11)
+		sw_btn.name = "GrandSuperweaponBtn"
+		sw_btn.disabled = (not explored) or liberated or cur_en < WorldState.SUPERWEAPON_ENERGY_COST
+		sw_btn.add_theme_color_override("font_color", (Color("#fb923c") if is_sov_sw else Color("#c084fc")) if not sw_btn.disabled else Color("#64748b"))
+		sw_btn.tooltip_text = "阵营终极超武：将敌区守军直削至 35% 残血，并直接粉碎该区下回合突袭集结（快捷键 4）！"
+		sw_btn.pressed.connect(_on_superweapon_pressed)
+		powers_host.add_child(sw_btn)
+
+		var mcv_chk := WorldState.can_airdrop_mcv(state, selected_sector_id)
+		var mcv_en := int(mcv_chk.get("energy_cost", WorldState.airdrop_mcv_energy_cost()))
+		var mcv_cd := int(mcv_chk.get("cd", WorldState.airdrop_mcv_cd(state)))
+		var mcv_lbl := ("✈ 空降MCV (CD %d回)" % mcv_cd) if mcv_cd > 0 else ("✈ 空降MCV (%d⚡)" % mcv_en)
+		var mcv_btn := UiKit.make_button(mcv_lbl, 11)
+		mcv_btn.name = "GrandAirdropMcvBtn"
+		mcv_btn.disabled = not bool(mcv_chk.get("ok", false))
+		mcv_btn.add_theme_color_override("font_color", Color("#fde047") if not mcv_btn.disabled else (Color("#f59e0b") if mcv_cd > 0 else Color("#64748b")))
+		mcv_btn.tooltip_text = str(mcv_chk.get("reason", "消耗 %d⚡ 向己方/争夺底盘战略空降 1 辆 MCV（冷却 %d 回合），放大进图即可展开！" % [mcv_en, WorldState.AIRDROP_MCV_COOLDOWN]))
+		mcv_btn.pressed.connect(func():
+			var r := WorldState.airdrop_mcv_to_sector(state, selected_sector_id)
+			if bool(r.get("ok", false)):
+				_show_notice(str(r.get("message", "")))
+				_rebuild_ui()
+			else:
+				_show_notice(str(r.get("reason", "")), true))
+		powers_host.add_child(mcv_btn)
+
+		var reinf_chk := WorldState.can_quick_reinforce(state, selected_army_id)
+		var reinf_en := int(reinf_chk.get("energy_cost", WorldState.REINFORCE_ENERGY_COST))
+		var reinf_cd := int(reinf_chk.get("cd", WorldState.reinforce_cd(state)))
+		var reinf_lbl := ("🛡 增援3坦 (CD %d回)" % reinf_cd) if reinf_cd > 0 else ("🛡 增援3坦 (%d⚡)" % reinf_en)
+		var reinf_btn := UiKit.make_button(reinf_lbl, 11)
+		reinf_btn.name = "GrandQuickReinforceBtn"
+		reinf_btn.disabled = not bool(reinf_chk.get("ok", false))
+		reinf_btn.add_theme_color_override("font_color", Color("#38bdf8") if not reinf_btn.disabled else (Color("#f59e0b") if reinf_cd > 0 else Color("#64748b")))
+		reinf_btn.tooltip_text = str(reinf_chk.get("reason", "消耗 %d⚡ 在基地/车厂覆盖范围内向选中编队战略增援 3 辆主力坦克（冷却 %d 回合）！" % [reinf_en, WorldState.REINFORCE_COOLDOWN]))
+		reinf_btn.pressed.connect(func():
+			var r := WorldState.quick_reinforce_army(state, selected_army_id)
+			if bool(r.get("ok", false)):
+				var a_sid := str(r.get("sector_id", ""))
+				if _hot_sectors.has(a_sid) and not bool(state.get("sectors", {}).get(a_sid, {}).get("has_snapshot", false)):
+					WorldState.queue_sector_arrivals(state, a_sid, r.get("units", []), true)
+				Ra2Sfx.play("UnitReady", Vector2.INF)
+				_show_notice(str(r.get("message", "")))
+				_rebuild_ui()
+			else:
+				_show_notice(str(r.get("reason", "")), true))
+		powers_host.add_child(reinf_btn)
+
+	# ========== B) 地图中央动态贴合选中战区的「悬浮操作快捷条」（精简两行不挡沙盘；范围补兵已迁至底栏分页签与战场内建造） ==========
+	var enter_chk := WorldState.can_enter_sector(state, selected_sector_id)
+	var can_enter := bool(enter_chk.get("ok", false))
+	var cov := WorldState.sector_production_coverage(state, selected_sector_id)
+	var can_rec := bool(cov.get("can_recruit", false))
+	if is_instance_valid(sector_action_host):
+		var title_txt := "未知迷雾战区" if not explored else "%s [%s]" % [str(sdef.name), WorldGrid.mode_badge(str(sdef.mode))]
+		var info_row := HBoxContainer.new()
+		info_row.add_theme_constant_override("separation", 5)
+		info_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+		sector_action_host.add_child(info_row)
+
+		var cov_entries: Array[Dictionary] = []
+		var cov_tips: Array[String] = []
+		var left_str := title_txt
+		var right_str := ""
+		if explored:
+			var st_str := "★已解放" if (liberated and owner == "ally") else ("⚔激战中" if owner == "contested" else "敌军盘踞")
+			var syn_links := WorldState.sector_synergy_links(state, selected_sector_id)
+			var syn_str := " · 🔗补给链+%d%%" % (syn_links * 10) if (liberated and owner == "ally" and syn_links > 0) else ""
+			var asset_txt := WorldState.sector_assets_compact_text(state, selected_sector_id)
+			var asset_str := " · 🏗%s" % asset_txt if not asset_txt.is_empty() else ""
+			left_str = "%s · %s%s%s" % [title_txt, st_str, syn_str, asset_str]
+
+			if bool(cov.get("in_base", false)):
+				var bh := int(cov.base_hops)
+				var bm := int(cov.base_max)
+				var btxt := "基地本区(覆%d格)" % bm if bh == 0 else "基地距%d格(覆%d格)" % [bh, bm]
+				cov_entries.append({"kind": "base", "text": btxt, "hops": bh, "max": bm})
+				cov_tips.append("建造厂：距最近建造厂 %d 格 / 覆盖上限 %d 格" % [bh, bm])
+			if bool(cov.get("in_barracks", false)):
+				var rh := int(cov.bar_hops)
+				var rm := int(cov.bar_max)
+				var rtxt := "兵营本区(覆%d格)" % rm if rh == 0 else "兵营距%d格(覆%d格)" % [rh, rm]
+				cov_entries.append({"kind": "barracks", "text": rtxt, "hops": rh, "max": rm})
+				cov_tips.append("兵营：距最近兵营 %d 格 / 覆盖上限 %d 格" % [rh, rm])
+			if bool(cov.get("in_war_factory", false)):
+				var wh := int(cov.wf_hops)
+				var wm := int(cov.wf_max)
+				var wtxt := "车厂本区(覆%d格)" % wm if wh == 0 else "车厂距%d格(覆%d格)" % [wh, wm]
+				cov_entries.append({"kind": "war_factory", "text": wtxt, "hops": wh, "max": wm})
+				cov_tips.append("战车厂：距最近战车厂 %d 格 / 覆盖上限 %d 格" % [wh, wm])
+
+			var g_tags: Array[String] = []
+			if bool(cov.get("has_radar", false)): g_tags.append("雷达")
+			if bool(cov.get("has_tech_lab", false)): g_tags.append("高科")
+			if bool(cov.get("has_clone_discount", false)): g_tags.append("复制75折")
+			if bool(cov.get("has_indp_discount", false)): g_tags.append("工业75折")
+			var gtech_str := "🌐全局科技:%s" % "/".join(g_tags) if not g_tags.is_empty() else ""
+			var hot_str := "🔥热驻留(秒进)" if is_hot else ("⚡已预载" if _preloaded_sectors.has(selected_sector_id) else "")
+			var ai_txt := str(sec.get("ai_behavior_label", ""))
+			var ai_str := "敌AI:%s" % ai_txt if (not liberated and not ai_txt.is_empty()) else ""
+			var r_parts: Array[String] = []
+			for rp: String in [gtech_str, hot_str, ai_str]:
+				if not rp.is_empty():
+					r_parts.append(rp)
+			right_str = " · ".join(r_parts)
+
+		var info_lbl := UiKit.make_label(left_str, 11, Color("#e0f2fe") if explored else Color("#94a3b8"))
+		info_lbl.name = "GrandSectorInfoLabel"
+		if explored:
+			info_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
+			var mcaps := WorldState.sector_mining_caps(state, selected_sector_id)
+			var massets := WorldState.sector_ally_assets(state, selected_sector_id)
+			var cur_inc := int(WorldState.sector_income_breakdown(state).get(selected_sector_id, 0))
+			var tip_parts: Array[String] = [
+				"%s [%s] · 底矿 $%d/回 · 计息上限：矿场 %d/%d 座 · 采矿车 %d/%d 辆" % [
+					str(sdef.name), str(mcaps.tier_label), int(mcaps.base_income),
+					int(massets.refineries), int(mcaps.max_refineries),
+					int(massets.harvesters), int(mcaps.max_harvesters)
+				],
+				"  · 回合产矿：%s / 满产上限 +$%d/回（超出上限的矿场/矿车不计入回合产矿）" % [
+					("+$%d/回" % cur_inc) if cur_inc > 0 else "未解放暂不产矿", int(mcaps.max_sector_income)
+				]
+			]
+			if not cov_tips.is_empty():
+				tip_parts.append("生产覆盖（点击右侧按钮可在大地图点亮白框范围）：")
+				for ct: String in cov_tips:
+					tip_parts.append("  · " + ct)
+			info_lbl.tooltip_text = "\n".join(tip_parts)
+		info_row.add_child(info_lbl)
+
+		var shown_active_kind := false
+		for ce: Dictionary in cov_entries:
+			var ckind := str(ce.kind)
+			var is_on := _coverage_overlay_kind == ckind
+			if is_on:
+				shown_active_kind = true
+			var cbtn := Button.new()
+			cbtn.name = "GrandCovToggleBtn_" + ckind
+			cbtn.text = ("⬜ " if is_on else "🏭 ") + str(ce.text)
+			cbtn.focus_mode = Control.FOCUS_NONE
+			cbtn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			cbtn.custom_minimum_size = Vector2(0, 20)
+			cbtn.add_theme_font_size_override("font_size", 10)
+			var st_norm := UiKit.panel_style(
+				Color(0.22, 0.34, 0.48, 0.96) if is_on else Color(0.06, 0.14, 0.24, 0.92),
+				Color("#ffffff") if is_on else Color(0.49, 0.83, 0.99, 0.65),
+				4, 2 if is_on else 1, 6
+			)
+			st_norm.content_margin_top = 1
+			st_norm.content_margin_bottom = 1
+			var st_hov := UiKit.panel_style(
+				Color(0.28, 0.42, 0.58, 0.98) if is_on else Color(0.12, 0.24, 0.38, 0.96),
+				Color("#ffffff"),
+				4, 2, 6
+			)
+			st_hov.content_margin_top = 1
+			st_hov.content_margin_bottom = 1
+			cbtn.add_theme_stylebox_override("normal", st_norm)
+			cbtn.add_theme_stylebox_override("hover", st_hov)
+			cbtn.add_theme_stylebox_override("pressed", st_hov)
+			cbtn.add_theme_color_override("font_color", Color("#ffffff") if is_on else Color("#bae6fd"))
+			cbtn.add_theme_color_override("font_hover_color", Color("#ffffff"))
+			var ov_prev := WorldState.producer_coverage_overlay(state, ckind)
+			var cov_cnt := (ov_prev.get("sectors", {}) as Dictionary).size()
+			var cov_extra := "；基地覆盖内战区初始地附带建造空间，可直接远程建建筑/防御（各图电力独立）" if ckind == "base" else ""
+			cbtn.tooltip_text = "%s · 点击%s全图白框覆盖范围（已覆盖 %d 块已探战区，最大 %d 格%s）" % [
+				str(ce.text), "关闭" if is_on else "显示", cov_cnt, int(ce.max), cov_extra
+			]
+			var cap_kind := ckind
+			cbtn.pressed.connect(func(): _toggle_coverage_overlay(cap_kind))
+			info_row.add_child(cbtn)
+
+		if not _coverage_overlay_kind.is_empty() and not shown_active_kind:
+			var cls_cov := Button.new()
+			cls_cov.name = "GrandCovCloseBtn"
+			cls_cov.text = "⬜ 关闭范围白框"
+			cls_cov.focus_mode = Control.FOCUS_NONE
+			cls_cov.custom_minimum_size = Vector2(0, 20)
+			cls_cov.add_theme_font_size_override("font_size", 10)
+			var st_c := UiKit.panel_style(Color(0.22, 0.34, 0.48, 0.96), Color("#ffffff"), 4, 2, 6)
+			st_c.content_margin_top = 1
+			st_c.content_margin_bottom = 1
+			cls_cov.add_theme_stylebox_override("normal", st_c)
+			cls_cov.add_theme_stylebox_override("hover", st_c)
+			cls_cov.add_theme_color_override("font_color", Color("#ffffff"))
+			cls_cov.pressed.connect(func(): _toggle_coverage_overlay(""))
+			info_row.add_child(cls_cov)
+
+		if not right_str.is_empty():
+			info_row.add_child(UiKit.make_label(" · " + right_str, 11, Color("#93c5fd")))
+
+		var bar_btns := HBoxContainer.new()
+		bar_btns.add_theme_constant_override("separation", 5)
+		sector_action_host.add_child(bar_btns)
+
+		var enter_lbl := "🔍 进入原地图" if can_enter else ("📡 仅侦察·先派兵" if explored else "🔒 未侦察")
+		var enter_btn := UiKit.make_button(enter_lbl, 11)
+		enter_btn.name = "GrandEnterSectorBtn"
+		enter_btn.disabled = not can_enter
+		enter_btn.tooltip_text = "放平切入真实原版红警战区（共享全图全局科技，覆盖范围内进图也可直接造兵）" if can_enter else str(enter_chk.get("reason", ""))
+		enter_btn.add_theme_color_override("font_color", Color("#4ade80") if can_enter else Color("#64748b"))
+		enter_btn.pressed.connect(func(): enter_sector(selected_sector_id))
+		bar_btns.add_child(enter_btn)
+
+		var mc_here := WorldState.map_card_at(state, selected_sector_id)
+		if explored and not mc_here.is_empty():
+			var can_open_card := (not local_armies.is_empty()) or (liberated and owner == "ally")
+			var mk := str(mc_here.get("kind", ""))
+			var c_lbl := ("⭐ 招募英雄" if mk == "hero_recruit" else ("✨ 抽Buff牌" if mk == "buff_card" else "🃏 翻事件牌")) if can_open_card else ("🔒 派兵触发:" + str(mc_here.get("title", "事件")))
+			var c_btn := UiKit.make_button(c_lbl, 11)
+			c_btn.name = "GrandTriggerMapCardBtn"
+			c_btn.disabled = not can_open_card
+			var c_col := Color("#fde047") if mk == "hero_recruit" else (Color("#c084fc") if mk == "buff_card" else Color("#38bdf8"))
+			c_btn.add_theme_color_override("font_color", c_col if can_open_card else Color("#64748b"))
+			c_btn.pressed.connect(func():
+				var aid_t := str(local_armies[0].id) if not local_armies.is_empty() else selected_army_id
+				WorldState.trigger_map_card_at(state, selected_sector_id, aid_t)
+				_rebuild_ui())
+			bar_btns.add_child(c_btn)
+
+		var blitz_prev := WorldState.preview_blitz_raid(state, selected_sector_id)
+		if bool(blitz_prev.get("ok", false)):
+			var win_pct := int(blitz_prev.get("win_chance", 50))
+			var exp_win := bool(blitz_prev.get("expected_win", false))
+			var blitz_btn := UiKit.make_button("⚔ 闪电突袭(%d%%)" % win_pct, 11)
+			blitz_btn.name = "GrandBlitzRaidBtn"
+			blitz_btn.add_theme_color_override("font_color", Color("#4ade80") if exp_win else Color("#fb923c"))
+			blitz_btn.tooltip_text = "大世界快攻（我 %d vs 敌 %d · 快捷键 Space）" % [int(blitz_prev.ally_power), int(blitz_prev.enemy_power)]
+			blitz_btn.pressed.connect(_on_blitz_raid_pressed)
+			bar_btns.add_child(blitz_btn)
+
+		var half_lbl := "✂ 对半分流(%d/%d)" % [splits_left, splits_max] if splits_left > 0 else "分流已达上限(0/%d)" % splits_max
+		if splits_left > 0 and mv_left_a <= 0 and total_local >= 2:
+			half_lbl = "行动力用尽"
+		var half_btn := UiKit.make_button(half_lbl, 11)
+		half_btn.name = "GrandSplitHalfBtn"
+		half_btn.disabled = total_local < 2 or mv_left_a <= 0 or splits_left <= 0
+		half_btn.tooltip_text = "本回合剩余分流次数：%d/%d（结束回合恢复；准将/元帅军衔提升上限）" % [splits_left, splits_max]
+		half_btn.add_theme_color_override("font_color", Color("#7dd3fc") if not half_btn.disabled else Color("#64748b"))
+		half_btn.pressed.connect(func(): _do_split_army(true))
+		bar_btns.add_child(half_btn)
+
+		var chosen_sum := 0
+		for br2: Dictionary in breakdown:
+			chosen_sum += clampi(int(_split_counts.get(str(br2.id), 0)), 0, int(br2.count))
+		var custom_lbl := "✂ 拆出%d兵出击" % chosen_sum if chosen_sum > 0 else "✂ 选兵分流"
+		var go_split := UiKit.make_button(custom_lbl, 11)
+		go_split.name = "GrandSplitCustomBtn"
+		go_split.disabled = total_local < 2 or mv_left_a <= 0 or splits_left <= 0 or chosen_sum <= 0 or chosen_sum >= total_local
+		go_split.tooltip_text = "先在底部兵种卡片点 + 选好分流数量，再点此拆兵出击！"
+		go_split.add_theme_color_override("font_color", Color("#fde047") if not go_split.disabled else Color("#64748b"))
+		go_split.pressed.connect(func(): _do_split_army(false))
+		bar_btns.add_child(go_split)
+
+		if local_armies.size() >= 2:
+			var mg_btn := UiKit.make_button("🔗 合编", 11)
+			mg_btn.name = "GrandMergeArmiesBtn"
+			mg_btn.add_theme_color_override("font_color", Color("#4ade80"))
+			mg_btn.pressed.connect(func():
+				var mr := WorldState.merge_armies_in_sector(state, selected_sector_id)
+				if bool(mr.get("ok", false)):
+					selected_army_id = str(mr.get("main_army_id", selected_army_id))
+					_split_counts.clear()
+					_show_notice(str(mr.get("message", "")))
+					_rebuild_ui()
+				else:
+					_show_notice(str(mr.get("reason", "")), true))
+			bar_btns.add_child(mg_btn)
+
+	# ========== C) 底部全宽紧凑指挥坞（左：机动编队卡 · 中：战区迷你小图 + 分页签「驻军分流 / 步兵建造 / 载具建造」 · 右：结束回合大钮） ==========
+	# C1) 左侧：全战区机动编队卡片 + 下一可动(Tab)
+	var roster_col := VBoxContainer.new()
+	roster_col.custom_minimum_size = Vector2(274, 0)
+	roster_col.add_theme_constant_override("separation", 4)
+	side_host.add_child(roster_col)
+
+	var ready_cnt := 0
+	for a0: Dictionary in state.get("armies", []):
+		if not (a0.get("units", []) as Array).is_empty() and int(a0.get("moves_left", 0)) > 0:
+			ready_cnt += 1
+	var r_head := HBoxContainer.new()
+	r_head.add_theme_constant_override("separation", 6)
+	roster_col.add_child(r_head)
+	var r_lbl := UiKit.make_label("战区部队 (%d支可动)" % ready_cnt, 11, Color("#93c5fd"))
+	r_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r_head.add_child(r_lbl)
+	var tab_btn := UiKit.make_button("下一可动 (Tab)", 10)
+	tab_btn.name = "GrandNextArmyBtn"
+	tab_btn.add_theme_color_override("font_color", Color("#fde047"))
+	tab_btn.pressed.connect(_focus_next_ready_army)
+	r_head.add_child(tab_btn)
+
+	var r_scroll := ScrollContainer.new()
+	r_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	r_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	roster_col.add_child(r_scroll)
+	var r_hb := HBoxContainer.new()
+	r_hb.add_theme_constant_override("separation", 6)
+	r_scroll.add_child(r_hb)
+
+	for a: Dictionary in state.get("armies", []):
+		var u_arr: Array = a.get("units", [])
+		if u_arr.is_empty():
+			continue
+		var aid := str(a.id)
+		var is_cur := aid == selected_army_id
+		var mv := int(a.get("moves_left", 0))
+		var card := UiKit.make_panel(
+			Color(0.06, 0.16, 0.26, 0.96) if is_cur else Color(0.04, 0.09, 0.16, 0.92),
+			Color("#fde047") if is_cur else (Color("#4ade80") if mv > 0 else Color("#334155")),
+			6, 1, 5
+		)
+		card.custom_minimum_size = Vector2(96, 72)
+		r_hb.add_child(card)
+		var cvb := VBoxContainer.new()
+		cvb.add_theme_constant_override("separation", 2)
+		card.add_child(cvb)
+		var top_r := HBoxContainer.new()
+		top_r.add_theme_constant_override("separation", 4)
+		cvb.add_child(top_r)
+		var lead_tex: Texture2D = world_canvas.cameo_for(WorldState.army_lead_unit_id(a))
+		if lead_tex != null:
+			var tr := TextureRect.new()
+			tr.texture = lead_tex
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.custom_minimum_size = Vector2(28, 22)
+			top_r.add_child(tr)
+		var nm_btn := UiKit.make_button("%s(%d)" % [str(a.get("short", "主力")), u_arr.size()], 10)
+		nm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm_btn.add_theme_color_override("font_color", Color("#fde047") if is_cur else Color("#e2e8f0"))
+		var cap_aid := aid
+		var cap_sid := str(a.get("sector_id", selected_sector_id))
+		nm_btn.pressed.connect(func():
+			selected_army_id = cap_aid
+			selected_sector_id = cap_sid
+			_split_counts.clear()
+			world_canvas.focus_sector(cap_sid, maxf(0.86, world_canvas.cam_zoom))
+			_rebuild_ui())
+		top_r.add_child(nm_btn)
+		cvb.add_child(UiKit.make_label("%s · 可动%d格" % [WorldGrid.sector_name(cap_sid).left(4), mv], 9, Color("#4ade80") if mv > 0 else Color("#64748b")))
+
+	# C2) 中区（弹性填满）：迷你 4×3 交互战区小图 + 选中编队红警兵种 Cameo 横排卡片带（点 +/- 直接选分流！）
+	var mid_box := UiKit.make_panel(Color(0.036, 0.082, 0.145, 0.94), Color("#fde047") if (total_local >= 2 and mv_left_a > 0 and splits_left > 0) else Color("#243b55"), 6, 1, 6)
+	mid_box.name = "GrandSplitPanel"
+	mid_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_host.add_child(mid_box)
+	var mid_hb := HBoxContainer.new()
+	mid_hb.add_theme_constant_override("separation", 8)
+	mid_box.add_child(mid_hb)
+
+	# 精致迷你 4×3 战区缩略图（仅占 136×90，不占地又能直接点击己方格预选分流！）
+	sector_minimap = MiniMapScript.new()
+	sector_minimap.name = "GrandSectorMiniMap"
+	sector_minimap.custom_minimum_size = Vector2(136, 90)
+	sector_minimap.setup(world_canvas, state, selected_sector_id)
+	sector_minimap.ally_cell_clicked.connect(_on_minimap_ally_cell_clicked)
+	mid_hb.add_child(sector_minimap)
+
+	var unit_col := VBoxContainer.new()
+	unit_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	unit_col.add_theme_constant_override("separation", 3)
+	mid_hb.add_child(unit_col)
+
+	var rcat_dock: Array = WorldState.recruit_catalog_for_sector(state, selected_sector_id) if explored else []
+	var inf_ready_cnt := 0
+	var veh_ready_cnt := 0
+	for re0: Dictionary in rcat_dock:
+		if bool(re0.get("ok", false)):
+			if str(re0.get("cat", "")) == "infantry":
+				inf_ready_cnt += 1
+			else:
+				veh_ready_cnt += 1
+
+	var tab_hdr := HBoxContainer.new()
+	tab_hdr.name = "GrandDockTabs"
+	tab_hdr.add_theme_constant_override("separation", 5)
+	unit_col.add_child(tab_hdr)
+
+	var dock_tabs := [
+		{
+			"id": "army",
+			"label": ("📋 驻军分流(%d)" % total_local) if total_local > 0 else "📋 驻军分流",
+			"accent": Color("#fde047"),
+			"idle_col": Color("#cbd5e1"),
+			"tip": "查看选中战区驻守编队的兵种明细，并通过 +/- 拆兵分流"
+		},
+		{
+			"id": "infantry",
+			"label": ("🪖 步兵建造(%d)" % inf_ready_cnt) if inf_ready_cnt > 0 else "🪖 步兵建造",
+			"accent": Color("#4ade80"),
+			"idle_col": Color("#7dd3fc") if (explored and can_rec) else Color("#94a3b8"),
+			"tip": "在当前战区覆盖范围内直接花军费训练步兵（也可点击「进入原地图」在战区内建造）"
+		},
+		{
+			"id": "vehicle",
+			"label": ("🛡 载具建造(%d)" % veh_ready_cnt) if veh_ready_cnt > 0 else "🛡 载具建造",
+			"accent": Color("#38bdf8"),
+			"idle_col": Color("#7dd3fc") if (explored and can_rec) else Color("#94a3b8"),
+			"tip": "在当前战区覆盖范围内直接花军费生产装甲载具（也可点击「进入原地图」在战区内建造）"
+		}
+	]
+	for tdef: Dictionary in dock_tabs:
+		var tid := str(tdef.id)
+		var is_active_tab := _bottom_dock_tab == tid
+		var t_accent: Color = tdef.accent
+		var tbtn := Button.new()
+		tbtn.name = "GrandDockTab_%s" % tid
+		tbtn.text = str(tdef.label)
+		tbtn.focus_mode = Control.FOCUS_NONE
+		tbtn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		tbtn.custom_minimum_size = Vector2(0, 22)
+		tbtn.add_theme_font_size_override("font_size", 10)
+		var st_t_norm := UiKit.panel_style(
+			Color(0.11, 0.22, 0.34, 0.98) if is_active_tab else Color(0.05, 0.10, 0.17, 0.90),
+			t_accent if is_active_tab else Color(0.24, 0.36, 0.50, 0.72),
+			4, 2 if is_active_tab else 1, 7
+		)
+		st_t_norm.content_margin_top = 1
+		st_t_norm.content_margin_bottom = 1
+		var st_t_hov := UiKit.panel_style(
+			Color(0.15, 0.28, 0.42, 0.98),
+			t_accent,
+			4, 2 if is_active_tab else 1, 7
+		)
+		st_t_hov.content_margin_top = 1
+		st_t_hov.content_margin_bottom = 1
+		tbtn.add_theme_stylebox_override("normal", st_t_norm)
+		tbtn.add_theme_stylebox_override("hover", st_t_hov)
+		tbtn.add_theme_stylebox_override("pressed", st_t_hov)
+		tbtn.add_theme_color_override("font_color", t_accent if is_active_tab else (tdef.idle_col as Color))
+		tbtn.add_theme_color_override("font_hover_color", Color("#ffffff"))
+		tbtn.tooltip_text = str(tdef.tip)
+		var cap_tid := tid
+		tbtn.pressed.connect(func(): set_bottom_dock_tab(cap_tid))
+		tab_hdr.add_child(tbtn)
+
+	var hdr_txt := ""
+	var hdr_col := Color("#94a3b8")
+	if _bottom_dock_tab == "army":
+		hdr_txt = "当前战区无驻守机动编队 · 本轮分流余 %d/%d 次" % [splits_left, splits_max]
+		if not active_army.is_empty():
+			hdr_txt = "%s · 驻地：%s（%d单位 · 分流余 %d/%d 次 · 点 +/- 选分流）" % [
+				str(active_army.get("name", "主力")), WorldGrid.sector_name(selected_sector_id), total_local, splits_left, splits_max
+			]
+		hdr_col = Color("#fde047") if splits_left > 0 else Color("#94a3b8")
+	else:
+		var sname_dock := WorldGrid.sector_name(selected_sector_id)
+		var cur_funds_dock := int(state.get("funds", 0))
+		if not explored:
+			hdr_txt = "未侦察战区 · 先卫星扫图或派兵开雾后建造"
+			hdr_col = Color("#94a3b8")
+		elif can_rec:
+			var cov_bits: Array[String] = []
+			if bool(cov.get("in_base", false)):
+				cov_bits.append("基地%d跳" % int(cov.base_hops))
+			if _bottom_dock_tab == "infantry" and bool(cov.get("in_barracks", false)):
+				cov_bits.append("兵营%d跳" % int(cov.bar_hops))
+			elif _bottom_dock_tab == "vehicle" and bool(cov.get("in_war_factory", false)):
+				cov_bits.append("车厂%d跳" % int(cov.wf_hops))
+			hdr_txt = "目标：%s · 军费 $%d · %s（点击即刻出兵，或进原地图内建造）" % [
+				sname_dock, cur_funds_dock, (" / ".join(cov_bits) if not cov_bits.is_empty() else "覆盖区内")
+			]
+			hdr_col = Color("#86efac")
+		elif bool(cov.get("target_eligible", false)):
+			hdr_txt = "目标：%s · 超出生产覆盖（基地≤%d跳 · 兵营/车厂≤%d跳）" % [sname_dock, int(cov.base_max), int(cov.wf_max)]
+			hdr_col = Color("#fbbf24")
+		else:
+			hdr_txt = "目标：%s · 需先派兵进驻或解放后方可范围补兵" % sname_dock
+			hdr_col = Color("#94a3b8")
+	var hdr_lbl := UiKit.make_label(hdr_txt, 10, hdr_col)
+	hdr_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_lbl.clip_text = true
+	tab_hdr.add_child(hdr_lbl)
+
+	var u_scroll := ScrollContainer.new()
+	u_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	u_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	u_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	unit_col.add_child(u_scroll)
+	var u_hb := HBoxContainer.new()
+	u_hb.add_theme_constant_override("separation", 6)
+	u_scroll.add_child(u_hb)
+
+	if _bottom_dock_tab == "army":
+		if breakdown.is_empty():
+			u_hb.add_child(UiKit.make_label("选择我方机动编队即可在此一览全部兵种与一键分流；或切至「步兵建造 / 载具建造」页签直接补兵。", 11, Color("#64748b")))
+		else:
+			for br: Dictionary in breakdown:
+				var uid := str(br.id)
+				var cnt := int(br.count)
+				var cur_sp := clampi(int(_split_counts.get(uid, 0)), 0, cnt)
+				var ucard := UiKit.make_panel(
+					Color(0.08, 0.16, 0.25, 0.96) if cur_sp > 0 else Color(0.045, 0.10, 0.17, 0.92),
+					Color("#fde047") if cur_sp > 0 else Color("#334155"),
+					5, 1, 4
+				)
+				ucard.custom_minimum_size = Vector2(96, 68)
+				u_hb.add_child(ucard)
+				var uvb := VBoxContainer.new()
+				uvb.add_theme_constant_override("separation", 2)
+				ucard.add_child(uvb)
+				var top_u := HBoxContainer.new()
+				top_u.add_theme_constant_override("separation", 4)
+				uvb.add_child(top_u)
+				var ctex: Texture2D = world_canvas.cameo_for(uid)
+				if ctex != null:
+					var tr := TextureRect.new()
+					tr.texture = ctex
+					tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+					tr.custom_minimum_size = Vector2(36, 26)
+					top_u.add_child(tr)
+				var ul := UiKit.make_label("%s\n×%d" % [LegacyMap.unit_name(uid).left(4), cnt], 10, Color("#e2e8f0"))
+				ul.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				top_u.add_child(ul)
+
+				var adj := HBoxContainer.new()
+				adj.add_theme_constant_override("separation", 3)
+				uvb.add_child(adj)
+				var cap_u := uid
+				var cap_c := cnt
+				var mb := UiKit.make_button("-", 10)
+				mb.custom_minimum_size = Vector2(22, 20)
+				mb.pressed.connect(func():
+					_split_counts[cap_u] = maxi(0, int(_split_counts.get(cap_u, 0)) - 1)
+					_rebuild_side_panel())
+				adj.add_child(mb)
+				var sp_lbl := UiKit.make_label("分%d" % cur_sp, 10, Color("#fde047") if cur_sp > 0 else Color("#64748b"))
+				sp_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				sp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				adj.add_child(sp_lbl)
+				var pb := UiKit.make_button("+", 10)
+				pb.custom_minimum_size = Vector2(22, 20)
+				pb.pressed.connect(func():
+					_split_counts[cap_u] = mini(cap_c, int(_split_counts.get(cap_u, 0)) + 1)
+					_rebuild_side_panel())
+				adj.add_child(pb)
+	else:
+		u_hb.name = "GrandRecruitBar"
+		if explored and can_rec:
+			for entry: Dictionary in rcat_dock:
+				if str(entry.get("cat", "")) != _bottom_dock_tab:
+					continue
+				var r_uid := str(entry.id)
+				var r_ok := bool(entry.ok)
+				var r_cost := int(entry.cost)
+				var r_reason := str(entry.reason)
+				var r_locked := (not r_ok) and (not r_reason.begins_with("军费不足"))
+				var r_card := UiKit.make_panel(
+					Color(0.055, 0.135, 0.215, 0.96) if r_ok else (Color(0.04, 0.08, 0.13, 0.88) if r_locked else Color(0.09, 0.11, 0.16, 0.92)),
+					Color("#38bdf8") if r_ok else (Color("#334155") if r_locked else Color("#b45309")),
+					5, 1, 4
+				)
+				r_card.custom_minimum_size = Vector2(132, 68)
+				u_hb.add_child(r_card)
+				var rvb := VBoxContainer.new()
+				rvb.add_theme_constant_override("separation", 3)
+				r_card.add_child(rvb)
+
+				var r_top := HBoxContainer.new()
+				r_top.add_theme_constant_override("separation", 5)
+				rvb.add_child(r_top)
+				var ctex_r: Texture2D = world_canvas.cameo_for(r_uid)
+				if ctex_r != null:
+					var tr_r := TextureRect.new()
+					tr_r.texture = ctex_r
+					tr_r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					tr_r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+					tr_r.custom_minimum_size = Vector2(36, 26)
+					tr_r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+					if not r_ok:
+						tr_r.modulate = Color(0.45, 0.50, 0.58, 0.55) if r_locked else Color(0.90, 0.86, 0.76, 0.85)
+					r_top.add_child(tr_r)
+				var r_title := UiKit.make_label(
+					"%s\n军费 $%d" % [str(entry.name), r_cost],
+					10,
+					Color("#e2e8f0") if r_ok else (Color("#64748b") if r_locked else Color("#fbbf24"))
+				)
+				r_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				r_top.add_child(r_title)
+
+				var btn_txt := ("+ 建造 $%d" % r_cost) if r_ok else (_short_recruit_lock_label(r_reason) if r_locked else ("军费不足 $%d" % r_cost))
+				var r_btn := UiKit.make_button(btn_txt, 10)
+				r_btn.name = "GrandRecruitBtn_%s" % r_uid
+				r_btn.custom_minimum_size = Vector2(0, 22)
+				r_btn.disabled = not r_ok
+				r_btn.add_theme_color_override("font_color", Color("#4ade80"))
+				r_btn.add_theme_color_override("font_disabled_color", Color("#64748b") if r_locked else Color("#fbbf24"))
+				r_btn.tooltip_text = "在「%s」范围内立即出兵：%s（消耗军费 $%d）" % [WorldGrid.sector_name(selected_sector_id), str(entry.name), r_cost] if r_ok else r_reason
+				var cap_sid_r := selected_sector_id
+				var cap_uid_r := r_uid
+				r_btn.pressed.connect(func(): _on_recruit_unit_pressed(cap_sid_r, cap_uid_r))
+				rvb.add_child(r_btn)
+		elif explored and bool(cov.get("target_eligible", false)):
+			var ov_box := HBoxContainer.new()
+			ov_box.add_theme_constant_override("separation", 8)
+			ov_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			u_hb.add_child(ov_box)
+			ov_box.add_child(UiKit.make_label(
+				"⚠ 「%s」超出后方覆盖范围（基地≤%d跳 · 兵营/车厂≤%d跳），可空降 MCV、进图建造或升级科技树扩距" % [
+					WorldGrid.sector_name(selected_sector_id), int(cov.base_max), int(cov.wf_max)
+				],
+				11, Color("#fbbf24")
+			))
+			var up_rng_btn := UiKit.make_button("🔬 科技树升级范围", 11)
+			up_rng_btn.name = "GrandUpgradeRangeBtn"
+			up_rng_btn.add_theme_color_override("font_color", Color("#fde047"))
+			up_rng_btn.pressed.connect(func():
+				_show_tech_modal = true
+				_show_armory_modal = false
+				_rebuild_ui())
+			ov_box.add_child(up_rng_btn)
+			if can_enter:
+				var in_build_btn := UiKit.make_button("🔍 进图建造", 11)
+				in_build_btn.name = "GrandEnterBuildBtn"
+				in_build_btn.add_theme_color_override("font_color", Color("#4ade80"))
+				in_build_btn.pressed.connect(func(): enter_sector(selected_sector_id))
+				ov_box.add_child(in_build_btn)
+		else:
+			var empty_rec := UiKit.make_label(
+				"需先派部队进驻或解放「%s」后方可在此分页签建造增援（进入原地图也可就地建造）。" % WorldGrid.sector_name(selected_sector_id),
+				11, Color("#64748b")
+			)
+			empty_rec.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			u_hb.add_child(empty_rec)
+
+	# C3) 右区：醒目方正的「结束回合 · 推进战局」大按钮（全军行动完毕自动呼吸脉冲闪烁！）
+	var end_btn := UiKit.make_button("▶ 结束第 %d 回合\n推进战局 (+$%d)" % [int(state.get("turn", 1)), WorldState.turn_income(state)], 13)
 	end_btn.name = "GrandEndTurnBtn"
-	end_btn.custom_minimum_size = Vector2(0, 48)
+	end_btn.custom_minimum_size = Vector2(194, 0)
+	end_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	end_btn.add_theme_color_override("font_color", Color("#4ade80"))
-	end_btn.disabled = str(state.get("phase", "")) != "active" or not (state.get("pending_boon", {}) as Dictionary).is_empty() or not (state.get("pending_event", {}) as Dictionary).is_empty()
+	end_btn.disabled = str(state.get("phase", "")) != "active" \
+		or not (state.get("pending_boon", {}) as Dictionary).is_empty() \
+		or not (state.get("pending_event", {}) as Dictionary).is_empty() \
+		or not (state.get("pending_map_card", {}) as Dictionary).is_empty()
+	var end_sb := UiKit.panel_style(Color(0.15, 0.19, 0.26, 0.96), Color(0.28, 0.42, 0.60, 0.85), 6, 1, 8)
+	var end_hover_sb := UiKit.panel_style(Color(0.21, 0.29, 0.40, 0.98), Color(0.45, 0.72, 1.0, 0.95), 6, 1, 8)
+	end_btn.add_theme_stylebox_override("normal", end_sb)
+	end_btn.add_theme_stylebox_override("hover", end_hover_sb)
+	end_btn.add_theme_stylebox_override("pressed", end_hover_sb)
+	end_btn.add_theme_stylebox_override("focus", end_sb)
 	end_btn.pressed.connect(_on_end_turn_pressed)
 	side_host.add_child(end_btn)
+	_end_turn_btn = end_btn
+	_end_turn_style = end_sb
+	_end_turn_hover_style = end_hover_sb
+	_sync_end_turn_pulse_state()
+	_apply_end_turn_pulse_visual()
+
+	call_deferred("_reposition_floating_sector_bar")
 
 ## ==================== 模态弹窗体系（开局 / 3选1 / 科技树遗产 / 军工改造局遗产 / 结算） ====================
 
@@ -2251,5 +3086,283 @@ func _build_finish_modal() -> void:
 		_rebuild_ui())
 	vb.add_child(again)
 	var menu := UiKit.make_button("返回主菜单", 13)
-	menu.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/main.tscn"))
+	menu.pressed.connect(func():
+		flush_autosave_on_exit()
+		get_tree().change_scene_to_file("res://scenes/main.tscn"))
 	vb.add_child(menu)
+
+## ==================== 肉鸽化大世界地图卡牌弹窗（英雄招募 / 3选1 Buff牌 / 地图事件牌 / 卡组总览） ====================
+
+func _build_map_card_modal() -> void:
+	var pm: Dictionary = state.get("pending_map_card", {})
+	if pm.is_empty():
+		return
+	var kind := str(pm.get("kind", ""))
+	if kind == "hero_recruit":
+		_build_hero_recruit_modal(pm)
+	elif kind == "buff_card":
+		_build_buff_draft_modal(pm)
+	elif kind == "event_card":
+		_build_map_event_modal(pm)
+
+func _build_hero_recruit_modal(pm: Dictionary) -> void:
+	var hid := str(pm.get("hero_id", ""))
+	var hname := str(pm.get("hero_name", hid))
+	var role := str(pm.get("role", "传奇英雄"))
+	var cost := int(pm.get("cost", 700))
+	var can_afford := int(state.get("funds", 0)) >= cost
+
+	var vb := _make_modal(720, 390, Color("#fde047"))
+	vb.name = "GrandHeroRecruitModal"
+	vb.add_child(UiKit.make_label("⭐ 地图事件 · 传奇英雄招募（%s）" % str(pm.get("sector_name", "")), 18, Color("#fde047")))
+
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 14)
+	vb.add_child(body)
+
+	var ptex := HeroPortraits.texture(hid)
+	var portrait_box := UiKit.make_panel(Color(0.04, 0.08, 0.14, 0.96), Color("#fde047"), 8, 2, 4)
+	portrait_box.custom_minimum_size = Vector2(210, 172)
+	body.add_child(portrait_box)
+	if ptex != null:
+		var tr := TextureRect.new()
+		tr.texture = ptex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.custom_minimum_size = Vector2(200, 162)
+		portrait_box.add_child(tr)
+	else:
+		var fl := UiKit.make_label("⭐ " + hname, 16, Color("#fef08a"))
+		fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		fl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		portrait_box.add_child(fl)
+
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 8)
+	body.add_child(info)
+	info.add_child(UiKit.make_label("%s  ·  [%s]" % [hname, role], 16, Color("#ffffff")))
+	info.add_child(UiKit.make_label("SLG 英雄仅由大世界地图事件招募，入队后随编队转战全图 108 战区！", 11, Color("#7dd3fc")))
+	var story := UiKit.make_label(str(pm.get("story", "")), 13, Color("#e2e8f0"))
+	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info.add_child(story)
+
+	vb.add_child(UiKit.divider())
+	var recruit_btn := UiKit.make_button("⭐ 正式招募「%s」编入当前编队（消耗军费 $%d）" % [hname, cost], 13)
+	recruit_btn.name = "GrandHeroRecruitAcceptBtn"
+	recruit_btn.custom_minimum_size = Vector2(0, 44)
+	recruit_btn.disabled = not can_afford
+	recruit_btn.add_theme_color_override("font_color", Color("#fde047") if can_afford else Color("#64748b"))
+	if not can_afford:
+		recruit_btn.tooltip_text = "军费不足（需 $%d，当前 $%d）" % [cost, int(state.get("funds", 0))]
+	recruit_btn.pressed.connect(func():
+		var r := WorldState.resolve_hero_recruit(state, true)
+		if bool(r.get("ok", false)):
+			var rsid := str(r.get("sector_id", ""))
+			if not rsid.is_empty() and _hot_sectors.has(rsid) and is_instance_valid(_hot_sectors[rsid]):
+				WorldState.queue_sector_arrivals(state, rsid, [r.get("unit", {})], true)
+			_show_notice(str(r.get("message", "")))
+			_rebuild_ui()
+		else:
+			_show_notice(str(r.get("reason", "")), true))
+	vb.add_child(recruit_btn)
+
+	var alt_btn := UiKit.make_button(str(pm.get("alt_label", "婉拒招募 · 转为领取前线补给并抽 1 张 Buff 牌")), 12)
+	alt_btn.name = "GrandHeroRecruitAltBtn"
+	alt_btn.custom_minimum_size = Vector2(0, 38)
+	alt_btn.add_theme_color_override("font_color", Color("#c084fc"))
+	alt_btn.pressed.connect(func():
+		var r := WorldState.resolve_hero_recruit(state, false)
+		if bool(r.get("ok", false)):
+			_show_notice(str(r.get("message", "")))
+			_rebuild_ui())
+	vb.add_child(alt_btn)
+
+func _build_buff_draft_modal(pm: Dictionary) -> void:
+	var choices: Array = pm.get("choices", [])
+	var vb := _make_modal(820, 390, Color("#c084fc"))
+	vb.name = "GrandBuffDraftModal"
+	var h := UiKit.make_label("✨ 战术 Buff 牌 · 3 选 1（%s）" % str(pm.get("sector_name", "")), 18, Color("#e9d5ff"))
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(h)
+	var sub := UiKit.make_label("持有即生效，贯穿大世界战略与所有 108 格 RTS 战场！", 12, Color("#93c5fd"))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(sub)
+
+	var row := HBoxContainer.new()
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 12)
+	vb.add_child(row)
+
+	for i in choices.size():
+		var c: Dictionary = choices[i]
+		var bid := str(c.get("id", ""))
+		var rarity := str(c.get("rarity", "普通"))
+		var rcol := GrandCards.rarity_color(rarity)
+		var scope_tag := "⚔ 战区RTS" if str(c.get("scope", "rts")) == "rts" else "🗺 大世界战略"
+		var cur_s := int(c.get("current_stack", 0))
+		var max_s := int(c.get("max_stack", 1))
+
+		var card := UiKit.make_panel(Color(0.055, 0.085, 0.16, 0.98), rcol, 8, 2, 10)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(card)
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 7)
+		card.add_child(cv)
+		cv.add_child(UiKit.make_label("【%s · %s】" % [rarity, scope_tag], 11, rcol))
+		cv.add_child(UiKit.make_label("%s %s" % [str(c.get("icon", "✨")), str(c.get("name", bid))], 15, Color("#ffffff")))
+		cv.add_child(UiKit.make_label("层数：%d → %d / %d" % [cur_s, cur_s + 1, max_s], 11, Color("#94a3b8")))
+		var dl := UiKit.make_label(str(c.get("desc", "")), 12, Color("#e2e8f0"))
+		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		cv.add_child(dl)
+
+		var pb := UiKit.make_button("收入卡组并立即生效", 13)
+		pb.name = "GrandBuffPickBtn_%d" % i
+		pb.add_theme_color_override("font_color", rcol)
+		var cap_bid := bid
+		pb.pressed.connect(func():
+			var r := WorldState.choose_buff_card(state, cap_bid)
+			if bool(r.get("ok", false)):
+				_show_notice(str(r.get("message", "")))
+				_rebuild_ui()
+			else:
+				_show_notice(str(r.get("reason", "")), true))
+		cv.add_child(pb)
+
+func _build_map_event_modal(pm: Dictionary) -> void:
+	var rarity := str(pm.get("rarity", "稀有"))
+	var rcol := GrandCards.rarity_color(rarity)
+	var vb := _make_modal(680, 360, rcol)
+	vb.name = "GrandMapEventModal"
+	vb.add_child(UiKit.make_label("【%s地图事件 · %s】" % [rarity, str(pm.get("sector_name", ""))], 12, rcol))
+	vb.add_child(UiKit.make_label(str(pm.get("title", "🃏 地图事件")), 19, UiKit.COL_GOLD))
+	var story := UiKit.make_label(str(pm.get("story", "")), 13, Color("#e2e8f0"))
+	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(story)
+	vb.add_child(UiKit.divider())
+
+	var choices: Array = pm.get("choices", [])
+	for i in choices.size():
+		var ch: Dictionary = choices[i]
+		var col := Color(str(ch.get("color", "#38bdf8")))
+		var cost := int(ch.get("cost_funds", 0))
+		var b := UiKit.make_button(str(ch.get("label", "执行方案")), 13)
+		b.name = "GrandMapEventBtn_%d" % i
+		b.custom_minimum_size = Vector2(0, 42)
+		b.disabled = cost > 0 and int(state.get("funds", 0)) < cost
+		b.add_theme_color_override("font_color", col if not b.disabled else Color("#64748b"))
+		var cap_i := i
+		b.pressed.connect(func():
+			var r := WorldState.resolve_map_event(state, cap_i)
+			if bool(r.get("ok", false)):
+				_show_notice(str(r.get("message", "")))
+				_rebuild_ui()
+			else:
+				_show_notice(str(r.get("reason", "")), true))
+		vb.add_child(b)
+
+func _build_deck_modal() -> void:
+	var vb := _make_modal(820, 520, Color("#c084fc"))
+	vb.name = "GrandDeckModal"
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	head.add_child(UiKit.make_label("🃏 战区战术卡组 & 已招募英雄名册", 18, Color("#e9d5ff")))
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(sp)
+	var close_b := UiKit.make_button("关闭", 12)
+	close_b.name = "GrandDeckCloseBtn"
+	close_b.pressed.connect(func():
+		_show_deck_modal = false
+		_rebuild_ui())
+	head.add_child(close_b)
+
+	var bmods := WorldState.buff_mods(state)
+	var sum_lbl := UiKit.make_label(
+		"RTS 生效：攻 ×%.2f · 血 ×%.2f · 速 ×%.2f · 射速 ×%.2f · 射程 ×%.2f   |   大世界：行动力 +%d · 范围 +%d跳 · 分流 +%d · 矿产 +%d%%" % [
+			float(bmods.atk_mult), float(bmods.hp_mult), float(bmods.speed_mult), float(bmods.fire_rate_mult), float(bmods.range_mult),
+			int(bmods.extra_moves), int(bmods.extra_range_hops), int(bmods.extra_splits), int(round(float(bmods.income_bonus) * 100.0))
+		],
+		11, Color("#7dd3fc")
+	)
+	sum_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(sum_lbl)
+	vb.add_child(UiKit.divider())
+
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(sc)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 10)
+	sc.add_child(content)
+
+	# 1) 已招募英雄区
+	var rec: Array = state.get("recruited_heroes", [])
+	var wounded: Array = state.get("wounded_heroes", [])
+	content.add_child(UiKit.make_label("⭐ 已通过地图事件招募的传奇英雄（%d/6）" % rec.size(), 14, Color("#fde047")))
+	if rec.is_empty():
+		content.add_child(UiKit.make_label("尚未招募任何英雄。派遣编队探索地图上闪烁「⭐ 英雄信号」的战区即可招募入队！", 12, Color("#94a3b8")))
+	else:
+		var hrow := HFlowContainer.new()
+		hrow.add_theme_constant_override("h_separation", 8)
+		hrow.add_theme_constant_override("v_separation", 8)
+		content.add_child(hrow)
+		for hid_raw in rec:
+			var hid := str(hid_raw)
+			var hdef := GrandCards.hero_def(hid)
+			var is_w := hid in wounded
+			var hc := UiKit.make_panel(Color(0.06, 0.11, 0.19, 0.96), Color("#f87171") if is_w else Color("#fde047"), 6, 1, 8)
+			hc.custom_minimum_size = Vector2(240, 68)
+			hrow.add_child(hc)
+			var hb := HBoxContainer.new()
+			hb.add_theme_constant_override("separation", 8)
+			hc.add_child(hb)
+			var ptex := HeroPortraits.texture(hid)
+			if ptex != null:
+				var tr := TextureRect.new()
+				tr.texture = ptex
+				tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				tr.custom_minimum_size = Vector2(58, 48)
+				hb.add_child(tr)
+			var hv := VBoxContainer.new()
+			hb.add_child(hv)
+			hv.add_child(UiKit.make_label(str(hdef.get("name", hid)), 13, Color("#fef08a") if not is_w else Color("#fca5a5")))
+			hv.add_child(UiKit.make_label("状态：%s" % ("⚠ 负伤（可通过野战医疗事件救回）" if is_w else "✓ 随编队作战中"), 11, Color("#fca5a5") if is_w else Color("#4ade80")))
+
+	content.add_child(UiKit.divider())
+	# 2) 已收集战术 Buff 牌区
+	var bcards: Dictionary = state.get("buff_cards", {})
+	content.add_child(UiKit.make_label("✨ 已收集的战术 Buff 牌（共 %d 层）" % WorldState.total_buff_card_stacks(state), 14, Color("#c084fc")))
+	if bcards.is_empty():
+		content.add_child(UiKit.make_label("尚未收集任何 Buff 牌。探索带「✨ Buff牌」或「🃏 地图事件」的战区，或解放战区领取空投即可构筑卡组！", 12, Color("#94a3b8")))
+	else:
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 8)
+		content.add_child(grid)
+		for bid_raw in bcards.keys():
+			var bid := str(bid_raw)
+			var stk := int(bcards[bid_raw])
+			if stk <= 0:
+				continue
+			var bdef := GrandCards.buff_def(bid)
+			var rcol := GrandCards.rarity_color(str(bdef.get("rarity", "普通")))
+			var bc := UiKit.make_panel(Color(0.055, 0.09, 0.16, 0.96), rcol, 6, 1, 8)
+			bc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			grid.add_child(bc)
+			var bvb := VBoxContainer.new()
+			bvb.add_theme_constant_override("separation", 3)
+			bc.add_child(bvb)
+			bvb.add_child(UiKit.make_label("%s %s  [%s · %d/%d层]" % [str(bdef.get("icon", "✨")), str(bdef.get("name", bid)), str(bdef.get("rarity", "普通")), stk, int(bdef.get("max_stack", 1))], 12, rcol))
+			var dl := UiKit.make_label(str(bdef.get("desc", "")), 11, Color("#e2e8f0"))
+			dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			bvb.add_child(dl)

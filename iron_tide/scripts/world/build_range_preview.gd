@@ -4,6 +4,8 @@ extends RefCounted
 
 ## Shared construction yard reach; this is not a native YR Adjacent value.
 const YARD_REACH_CELLS := 12.0
+## Half-size (in cells) of the initial landing pad when remote-building under SLG rear base coverage.
+const GRAND_REMOTE_PAD_HALF_CELLS := 1.5
 
 var _signature: Array = []
 var cells: Dictionary = {}
@@ -127,14 +129,27 @@ static func placement_zones(world, data: Dictionary, side: String = "ally") -> A
 			var yard: Dictionary = vehicle.mobile_yard
 			result.append({"rect": Placement.aabb(Building.placement_poly(yard), vehicle.global_position),
 				"distance": source_distance(world, data, yard)})
+	if side == "ally" and world is Battle and world.grand_sector_mode and world.grand_remote_build_reach_cells > 0.0 and world.grand_remote_build_anchor.length_squared() > 1.0:
+		var anchor: Vector2 = world.grand_remote_build_anchor
+		var half := Ra2Damage.PX_PER_CELL * GRAND_REMOTE_PAD_HALF_CELLS
+		var pad := Rect2(anchor - Vector2(half, half), Vector2(half * 2.0, half * 2.0))
+		var reach := maxf(adjacency_distance(world, data), Ra2Damage.PX_PER_CELL * world.grand_remote_build_reach_cells)
+		result.append({"rect": pad, "distance": reach})
 	return result
 
 static func allows_placement(world, rect: Rect2, data: Dictionary, side: String = "ally") -> bool:
 	return zones_allow(rect, placement_zones(world, data, side))
 
 static func zones_allow(rect: Rect2, zones: Array) -> bool:
+	var rx0 := rect.position.x
+	var ry0 := rect.position.y
+	var rx1 := rx0 + rect.size.x
+	var ry1 := ry0 + rect.size.y
 	for zone in zones:
-		if Placement.aabb_gap(rect, zone.rect) <= float(zone.distance): return true
+		var zr: Rect2 = zone["rect"]
+		var d: float = float(zone["distance"])
+		if rx1 >= zr.position.x - d and rx0 <= zr.position.x + zr.size.x + d and ry1 >= zr.position.y - d and ry0 <= zr.position.y + zr.size.y + d:
+			return true
 	return false
 
 static func zone_coverage(world, zones: Array, local: Rect2) -> Dictionary:

@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "key": "orca",
+  "armor_tex": "tactical_composite_armor_tex.png",
+  "tex_scale": 24,
+  "bump_strength": 0.48,
+  "camera_size": 108,
+  "camera_target_y": 11.5,
+  "frame_size": [
+    88,
+    88
+  ],
+  "draw_y_ratio": 0.58,
+  "model_scale": 1,
+  "turret_pivot": [
+    0,
+    0,
+    0
+  ],
+  "turret_local": false,
+  "anchors": {
+    "nozzle_l": [
+      -22.5,
+      8,
+      6.6
+    ],
+    "nozzle_r": [
+      -22.5,
+      8,
+      -6.6
+    ],
+    "wingtip_l": [
+      -8.5,
+      8.5,
+      22
+    ],
+    "wingtip_r": [
+      -8.5,
+      8.5,
+      -22
+    ]
+  },
+  "parts": {
+    "body": {
+      "file": "body.bin",
+      "tris": 10436,
+      "bounds": {
+        "min": [
+          -29.458000000000002,
+          2.426134650942979,
+          -26.8
+        ],
+        "max": [
+          29.4,
+          22.265742392140634,
+          26.8
+        ]
+      }
+    }
+  }
+}

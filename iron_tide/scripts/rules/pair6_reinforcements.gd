@@ -66,7 +66,7 @@ static func _is_soviet_combat_infantry(unit) -> bool:
 static func building_ready(world, building) -> void:
 	if not BattleRequest.extensions_enabled() or world == null or world.gm_unit_lab:
 		return
-	if not BattleRequest.combat_context.get("expedition", {}).is_empty():
+	if not BattleRequest.combat_context.get("expedition", {}).is_empty() or bool(world.grand_sector_mode):
 		return
 	if not AlliedAbilities.alive(building) or building.side != "ally":
 		return
@@ -78,7 +78,7 @@ static func building_ready(world, building) -> void:
 static func produced(world, factory, unit) -> void:
 	if not BattleRequest.extensions_enabled() or world == null or world.gm_unit_lab:
 		return
-	if not BattleRequest.combat_context.get("expedition", {}).is_empty():
+	if not BattleRequest.combat_context.get("expedition", {}).is_empty() or bool(world.grand_sector_mode):
 		return
 	if not AlliedAbilities.alive(unit) or unit.side != "ally" or R.temporary(unit):
 		return

@@ -9,12 +9,21 @@ signal rocket_impacted(pos: Vector3, radius: float, damage: float, warhead: Stri
 signal shell_impacted(pos: Vector3, radius: float, damage: float, friendly: bool, warhead: String)
 signal grenade_exploded(pos: Vector3, radius: float, damage: float)
 signal molotov_burn_tick(pos: Vector3, radius: float, damage: float)
+signal danmaku_hit_player(pos: Vector3, src_pos: Vector3, damage: float, warhead: String)
+signal danmaku_hit_friendly(pos: Vector3, damage: float, warhead: String)
+signal danmaku_hit_enemy(pos: Vector3, damage: float, warhead: String)
+signal boss_hazard_detonated(pos: Vector3, radius: float, damage: float, warhead: String)
+signal boss_shockwave_reached_player(origin: Vector3, ring_height: float, damage: float, warhead: String)
+signal boss_shockwave_hit_friendly(pos: Vector3, damage: float, warhead: String)
 
 const FX_SPRITE_SHADER := preload("res://shaders/tps_fx_sprite.gdshader")
 const FX_SPRITE_ALPHA_SHADER := preload("res://shaders/tps_fx_sprite_alpha.gdshader")
 const SMOKE_SHADER := preload("res://shaders/tps_smoke_billboard.gdshader")
 const RA3_BEAM_SHADER := preload("res://shaders/tps_ra3_beam_fx.gdshader")
 const RA3_FX_ROOT := "res://assets/ra3/chronicles_animated/_fx/"
+const UPRISING_FX_ROOT := "res://assets/ra3/expansion/fx/"
+const RA3_GUNSHIP_MATERIAL := preload("res://scripts/units/ra3_gunship_material.gd")
+const RA3_EXPANSION_FX_SHADER := preload("res://shaders/ra3_expansion_fx.gdshader")
 
 const MOLOTOV_ROOT := "res://assets/ra3/uprising_molotov/"
 const MOLOTOV_MODEL_PATH := MOLOTOV_ROOT + "model/skin.json"
@@ -30,6 +39,11 @@ static var _molotov_mesh_cache: Dictionary = {}
 static var _molotov_fx_tex_cache: Dictionary = {}
 static var _molotov_audio_cache: Dictionary = {}
 static var _ra3_fx_tex_cache: Dictionary = {}
+static var _uprising_fx_cache: Dictionary = {}
+static var _danmaku_core_mesh: SphereMesh = null
+static var _danmaku_halo_mesh: SphereMesh = null
+static var _hazard_fill_mesh: CylinderMesh = null
+static var _hazard_beam_mesh: CylinderMesh = null
 
 var ground_height_fn: Callable = Callable()
 
@@ -51,6 +65,10 @@ var _scorches: Array = []       # [{node, ttl, max_ttl, mat}]
 var _delayed_blasts: Array = [] # [{timer, pos, tier, radius}]
 var _rockets: Array = []        # [{node, vel, damage, ttl, smoke_cd, trail_cd, prev_trail_pos, friendly, radius, is_shell, warhead, dragon_anim, dragon_mat}]
 var _grenades: Array = []       # [{node, spin_node, flame_node, flame_mat, flame_age, vel, damage, radius, ttl, smoke_cd, spin_axis}]
+var _danmaku_orbs: Array = []   # [{node, fx_node, fx_mat, fx_style, vel, radius, damage, warhead, ttl, age, src_pos, color, spin_speed}]（起义 3D 中子球/质子重炮弹可躲避弹幕）
+var _hazard_zones: Array = []   # [{node, fill_node, beam_node, outer_mat, fill_mat, beam_mat, pos, radius, ttl, max_ttl, damage, warhead, color}]（定点红圈天基危机）
+var _shockwaves: Array = []     # [{node, sw_node, ground_node, sw_mat, ground_mat, edge_mat, origin, radius, max_radius, speed, ring_height, damage, warhead, age, player_checked, hit_friendlies}]（起义原版质子冲击波环）
+var _uprising_bursts: Array = [] # [{node, core_node, core_mat, ring_node, ring_mat, age, ttl, max_ttl, start_radius, max_radius}]（起义质子爆裂球核瞬态演出）
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _sfx_cursor: int = 0
 
@@ -85,7 +103,7 @@ static func _load_molotov_fx_tex(path: String) -> Texture2D:
 static func _load_ra3_fx_tex(filename: String) -> Texture2D:
 	if _ra3_fx_tex_cache.has(filename):
 		return _ra3_fx_tex_cache[filename] as Texture2D
-	var p := RA3_FX_ROOT + filename
+	var p := filename if filename.begins_with("res://") else (RA3_FX_ROOT + filename)
 	var tex: Texture2D = load(p) as Texture2D if ResourceLoader.exists(p) else null
 	_ra3_fx_tex_cache[filename] = tex
 	return tex
@@ -372,7 +390,7 @@ func _create_ra2_sprite_billboard(anim_id: String, world_size: float, additive: 
 	return {"node": mi, "mat": mat, "anim": anim}
 
 ## 根据 3D 水平方向挑选 RA2 原版 8 方向机枪枪口火焰（MGUN-N..NW）
-func _spawn_mgun_muzzle(pos: Vector3, dir: Vector3, world_size: float = 0.72) -> void:
+func _spawn_mgun_muzzle(pos: Vector3, dir: Vector3, world_size: float = 0.72, tint: Color = Color(1.0, 0.94, 0.78)) -> void:
 	const MGUN_DIRS := ["MGUN-N", "MGUN-NE", "MGUN-E", "MGUN-SE", "MGUN-S", "MGUN-SW", "MGUN-W", "MGUN-NW"]
 	var flat := Vector2(dir.x, -dir.z)
 	var idx := 0
@@ -380,8 +398,8 @@ func _spawn_mgun_muzzle(pos: Vector3, dir: Vector3, world_size: float = 0.72) ->
 		# 0 = 北 (-Z)，顺时针每 45° 一格
 		var ang := atan2(flat.x, flat.y)
 		idx = posmod(int(round(ang / (TAU / 8.0))), 8)
-	if not spawn_ra2_fx_billboard(MGUN_DIRS[idx], pos, world_size, true, 24.0, Color(1.0, 0.94, 0.78), 1.85):
-		spawn_muzzle_flash(pos, Color(1.0, 0.84, 0.42), world_size * 0.55)
+	if not spawn_ra2_fx_billboard(MGUN_DIRS[idx], pos, world_size, true, 24.0, tint, 1.85):
+		spawn_muzzle_flash(pos, Color(tint.r, tint.g * 0.88, tint.b * 0.55), world_size * 0.55)
 
 ## 计算 DRAGON 32 方向导弹在当前 3D 摄像机平面上的原版 SHP 帧号（0=上/北，逆时针 8=左，16=下，24=右）
 func _dragon_frame_for_dir(vel: Vector3) -> int:
@@ -746,6 +764,64 @@ func spawn_ra3_fx_quad(
 	_record_fx("ra3_quad_" + tex_name.get_basename())
 	return true
 
+## 生成原版《红警3：起义时刻》建筑工地施工特效（Con_Tiny/Con_Med FXDustAnim 3x3 扬尘 + Con_Flash FXLenzflareHDR01 电焊弧光 + Con_Lights FXLenzFlare01 工地灯闪 + 飞溅焊花）
+func spawn_construction_site_fx(
+	center: Vector3,
+	span: float,
+	height: float,
+	progress: float,
+	accent_color: Color = Color(1.0, 0.72, 0.28),
+	burst_stage: String = "loop"
+) -> void:
+	_record_fx("ra3_construction_site")
+	var rad := maxf(1.35, span * 0.48)
+	var cur_h := maxf(0.42, height * clampf(progress * 1.05, 0.14, 0.96))
+	var dust_tex := RA3_FX_ROOT + "FXDustAnim.png"
+
+	if burst_stage == "start":
+		# 破土开工：围挡四周翻滚升起一圈原版 3x3 施工尘雾 + 启动电焊闪光
+		var ring_cnt := 4
+		for i in ring_cnt:
+			var a := float(i) / float(ring_cnt) * TAU + randf_range(-0.3, 0.3)
+			var dp := center + Vector3(cos(a) * rad * 0.92, 0.22, sin(a) * rad * 0.92)
+			if spawn_grid_fx_billboard(dust_tex, dp, 3, 3, clampf(span * 0.56, 1.8, 4.6), false, 10.5, Color(0.76, 0.72, 0.66, 0.72), 1.08, 0.55, 0.42, float(i) * 0.04):
+				_record_fx("ra3_dust_FXDustAnim")
+		spawn_ra3_fx_quad("FXLenzflareHDR01.png", center + Vector3(0.0, 0.65, 0.0), clampf(span * 0.55, 1.4, 3.6), accent_color, 0.20, 2.2, 0.0, 0.25)
+		spawn_sparks_burst(center + Vector3(0.0, 0.45, 0.0), 8, accent_color, 2.8, 6.8, 0.42)
+		return
+
+	if burst_stage == "finish":
+		# 拆架落成：脚手架退收后散开完工尘雾与落锁闪光
+		for i in 3:
+			var a := float(i) / 3.0 * TAU + randf_range(-0.4, 0.4)
+			var dp := center + Vector3(cos(a) * rad * 0.95, 0.28, sin(a) * rad * 0.95)
+			if spawn_grid_fx_billboard(dust_tex, dp, 3, 3, clampf(span * 0.60, 2.0, 4.8), false, 11.0, Color(0.80, 0.76, 0.70, 0.62), 1.05, 0.62, 0.48, 0.0):
+				_record_fx("ra3_dust_FXDustAnim")
+		spawn_ra3_fx_quad("FXLenzFlare01.png", center + Vector3(0.0, height * 0.55, 0.0), clampf(span * 0.70, 1.8, 4.4), accent_color, 0.26, 2.4, 0.0, 0.32)
+		spawn_sparks_burst(center + Vector3(0.0, height * 0.50, 0.0), 10, accent_color, 3.2, 7.6, 0.45)
+		return
+
+	# 施工中持续演出（0.0 -> 1.0）
+	var dust_ang := randf() * TAU
+	var dust_r := rad * randf_range(0.65, 1.08)
+	var dust_pos := center + Vector3(cos(dust_ang) * dust_r, randf_range(0.18, minf(1.2, cur_h * 0.45)), sin(dust_ang) * dust_r)
+	var dust_sz := clampf(span * randf_range(0.42, 0.62), 1.5, 4.4)
+	if spawn_grid_fx_billboard(dust_tex, dust_pos, 3, 3, dust_sz, false, randf_range(8.5, 11.5), Color(0.74, 0.71, 0.65, 0.68), 1.05, 0.48, 0.36, 0.0):
+		_record_fx("ra3_dust_FXDustAnim")
+
+	# 电焊弧光闪耀（Con_Flash: FXLenzflareHDR01）+ 飞溅焊花（在 0.08..0.88 主体组装期最密集）
+	if progress > 0.06 and progress < 0.90:
+		var weld_ang := randf() * TAU
+		var weld_r := rad * randf_range(0.24, 0.78)
+		var weld_pos := center + Vector3(cos(weld_ang) * weld_r, randf_range(0.32, cur_h), sin(weld_ang) * weld_r)
+		var weld_tint := Color(0.92, 0.74, 0.46, 0.95).lerp(accent_color, 0.45)
+		spawn_ra3_fx_quad("FXLenzflareHDR01.png", weld_pos, clampf(span * 0.38, 1.1, 2.8), weld_tint, 0.14, 2.6, 0.0, 0.18)
+		spawn_sparks_burst(weld_pos, 4, Color(1.0, 0.76, 0.30).lerp(accent_color, 0.30), 2.4, 6.2, 0.36)
+		if randf() < 0.55:
+			var light_ang := randf() * TAU
+			var light_pos := center + Vector3(cos(light_ang) * rad * 0.86, clampf(cur_h * 0.72, 0.45, height * 0.92), sin(light_ang) * rad * 0.86)
+			spawn_ra3_fx_quad("FXLenzFlare01.png", light_pos, clampf(span * 0.45, 1.3, 3.2), Color(0.95, 0.72, 0.38, 0.92).lerp(accent_color, 0.40), 0.18, 2.2, 0.0, 0.22)
+
 ## 抛射防御机枪塔黄铜弹壳粒（复刻 FX_MuzzleSovietSentryGun BulletShells）
 func spawn_shell_casings(pos: Vector3, right_dir: Vector3, count: int = 2) -> void:
 	for _i in count:
@@ -831,6 +907,15 @@ func spawn_weapon_fx(style: String, from_pos: Vector3, to_pos: Vector3, is_frien
 			_spawn_mgun_muzzle(from_pos, dir, 0.62 if is_elite else 0.52)
 			spawn_bullet_projectile(from_pos, to_pos, col, 96.0, 0.032 if not is_elite else 0.044, 0.95)
 			spawn_ra2_fx_billboard("PIFFPIFF", to_pos, 0.92 if is_elite else 0.78, false, 20.0, Color(1.0, 0.96, 0.88), 1.25)
+		"overdrive_bullet":
+			# 战地肾上腺素过载专属高速炽红实弹：赤红枪口焰 + 炽红加长高速弹头 + 瞬闪赤红曳光轨迹 + 炽红命中火花
+			var od_core := Color(1.0, 0.10, 0.07)
+			var od_trail := Color(1.0, 0.18, 0.12)
+			_spawn_mgun_muzzle(from_pos, dir, 0.76 if is_elite else 0.68, Color(1.0, 0.30, 0.22))
+			spawn_bullet_projectile(from_pos, to_pos, od_core, 116.0, 0.062 if is_elite else 0.054, 1.85, 4.6)
+			spawn_tracer(from_pos, to_pos, od_trail, 0.028 if is_elite else 0.024, 0.075, 0.72)
+			spawn_ra2_fx_billboard("PIFFPIFF", to_pos, 1.02 if is_elite else 0.90, false, 22.0, Color(1.0, 0.34, 0.24), 1.48)
+			spawn_sparks_burst(to_pos, 3, Color(1.0, 0.18, 0.12), 2.8, 6.4, 0.18)
 		"mg_turret":
 			# 原版机枪防御塔（NALASR Vulcan / GAPILL Vulcan2）：8 方向 MGUN 重机枪焰 + 高速黄白曳光微闪 + PIFFPIFF
 			var col := Color(1.0, 0.88, 0.56)
@@ -913,7 +998,7 @@ func spawn_weapon_fx(style: String, from_pos: Vector3, to_pos: Vector3, is_frien
 func spawn_muzzle_flash(pos: Vector3, color: Color, scale_size: float = 0.42) -> void:
 	spawn_puff(pos, Color(color.r, color.g, color.b, 0.92), scale_size, 0.10, 0.0)
 
-func spawn_bullet_projectile(from_pos: Vector3, to_pos: Vector3, color: Color, speed: float = 92.0, width: float = 0.036, bolt_len: float = 1.0) -> void:
+func spawn_bullet_projectile(from_pos: Vector3, to_pos: Vector3, color: Color, speed: float = 92.0, width: float = 0.036, bolt_len: float = 1.0, emission_energy: float = 3.2) -> void:
 	var delta := to_pos - from_pos
 	var dist := delta.length()
 	if dist < 0.25:
@@ -925,10 +1010,10 @@ func spawn_bullet_projectile(from_pos: Vector3, to_pos: Vector3, color: Color, s
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(minf(1.0, color.r + 0.25), minf(1.0, color.g + 0.25), minf(1.0, color.b + 0.25))
+	mat.albedo_color = Color(minf(1.0, color.r + 0.18), minf(1.0, color.g + 0.16), minf(1.0, color.b + 0.14))
 	mat.emission_enabled = true
 	mat.emission = color
-	mat.emission_energy_multiplier = 3.2
+	mat.emission_energy_multiplier = emission_energy
 	mi.material_override = mat
 	add_child(mi)
 	mi.global_position = from_pos
@@ -947,6 +1032,7 @@ func spawn_bullet_projectile(from_pos: Vector3, to_pos: Vector3, color: Color, s
 		"traveled": 0.0,
 		"arc_h": 0.0,
 		"hit_col": color,
+		"color": color,
 		"hit_scale": 0.0,
 		"impact_tier": "",
 	})
@@ -1219,6 +1305,26 @@ func spawn_ring(origin: Vector3, color: Color, max_radius: float, duration: floa
 	add_child(mi)
 	mi.global_position = origin
 	_rings.append({"node": mi, "ttl": duration, "max_ttl": duration, "max_radius": max_radius, "mat": mat})
+
+var _iron_deflect_last_sfx_ms: int = 0
+
+func spawn_iron_deflect_fx(pos: Vector3, scale: float = 1.0, tint: Color = Color(1.0, 0.28, 0.20), play_sfx: bool = true) -> void:
+	var sc := clampf(scale, 0.55, 2.5)
+	# 1) 原版 IRONFX 序列帧叠加发光公告牌
+	spawn_ra2_fx_billboard("IRONFX", pos, 2.35 * sc, true, 20.0, tint, 1.65)
+	# 2) 双层能量偏折扩散环（外环主色 + 内环高光）
+	spawn_ring(pos, Color(tint.r, tint.g, tint.b, 0.94), 2.75 * sc, 0.30)
+	var inner_col := tint.lerp(Color(1.0, 0.88, 0.82), 0.45)
+	spawn_ring(pos + Vector3(0.0, 0.14, 0.0), Color(inner_col.r, inner_col.g, inner_col.b, 0.88), 1.75 * sc, 0.22)
+	# 3) 瞬时偏折点光源 + 弹反火星
+	spawn_flash_light(pos, tint, 2.1 * sc, 9.2, 0.20)
+	spawn_sparks_burst(pos, 7, inner_col, 4.0, 10.5, 0.34)
+	# 4) 节流播原版 IronCurtainDeflect 金属能量弹反音效
+	if play_sfx:
+		var now_ms := Time.get_ticks_msec()
+		if now_ms - _iron_deflect_last_sfx_ms >= 150:
+			_iron_deflect_last_sfx_ms = now_ms
+			Ra2Sfx.play("IronCurtainDeflect", Vector2.INF)
 
 func spawn_shield_burst(origin: Vector3, max_radius: float) -> void:
 	spawn_ring(origin, Color(1.0, 0.82, 0.24, 0.94), max_radius, 0.44)
@@ -1618,8 +1724,726 @@ func spawn_grenade(from_pos: Vector3, vel: Vector3, damage: float, radius: float
 		"spin_axis": spin_axis,
 	})
 
+func active_danmaku_count() -> int:
+	return _danmaku_orbs.size()
+
+func active_hazard_count() -> int:
+	return _hazard_zones.size()
+
+func active_shockwave_count() -> int:
+	return _shockwaves.size()
+
+static func _ensure_boss_fx_meshes() -> void:
+	if _danmaku_core_mesh == null:
+		_danmaku_core_mesh = SphereMesh.new()
+		_danmaku_core_mesh.radius = 0.52
+		_danmaku_core_mesh.height = 1.04
+		_danmaku_core_mesh.radial_segments = 10
+		_danmaku_core_mesh.rings = 6
+	if _danmaku_halo_mesh == null:
+		_danmaku_halo_mesh = SphereMesh.new()
+		_danmaku_halo_mesh.radius = 1.0
+		_danmaku_halo_mesh.height = 2.0
+		_danmaku_halo_mesh.radial_segments = 12
+		_danmaku_halo_mesh.rings = 6
+	if _hazard_fill_mesh == null:
+		_hazard_fill_mesh = CylinderMesh.new()
+		_hazard_fill_mesh.top_radius = 1.0
+		_hazard_fill_mesh.bottom_radius = 1.0
+		_hazard_fill_mesh.height = 0.06
+		_hazard_fill_mesh.radial_segments = 24
+	if _hazard_beam_mesh == null:
+		_hazard_beam_mesh = CylinderMesh.new()
+		_hazard_beam_mesh.top_radius = 0.14
+		_hazard_beam_mesh.bottom_radius = 0.24
+		_hazard_beam_mesh.height = 22.0
+		_hazard_beam_mesh.radial_segments = 8
+
+static func _basis_x_aligned(dir: Vector3) -> Basis:
+	var d := dir.normalized()
+	if d.length_squared() < 0.0001:
+		return Basis.IDENTITY
+	if d.dot(Vector3.RIGHT) < -0.999:
+		return Basis(Vector3.UP, PI)
+	return Basis(Quaternion(Vector3.RIGHT, d))
+
+const UPRISING_FUTURE_FX_ROOT := "res://assets/ra3/expansion/future/fx/"
+const UPRISING_TANK_FX_ROOT := "res://assets/ra3/soviet/tank_fx/"
+static var _uprising_future_pres_cache: Dictionary = {}
+
+## 懒加载并缓存《红警3：起义时刻》原版 3D 特效网格（支持默认 expansion/fx、future:<model> 与 tank_fx:<id>）
+static func load_uprising_fx_asset(asset_id: String) -> Dictionary:
+	var key := asset_id.to_lower().strip_edges()
+	if key.is_empty():
+		return {}
+	if _uprising_fx_cache.has(key):
+		return _uprising_fx_cache[key] as Dictionary
+	var parsed: Dictionary = {}
+	var tex_root := UPRISING_FX_ROOT
+	if key.begins_with("future:"):
+		var mname := key.substr(7)
+		tex_root = UPRISING_FUTURE_FX_ROOT
+		if _uprising_future_pres_cache.is_empty():
+			var ppath := UPRISING_FUTURE_FX_ROOT + "presentation.json"
+			if FileAccess.file_exists(ppath):
+				var p_raw = JSON.parse_string(FileAccess.get_file_as_string(ppath))
+				if p_raw is Dictionary:
+					_uprising_future_pres_cache = p_raw as Dictionary
+		var models: Dictionary = _uprising_future_pres_cache.get("models", {})
+		var m_rec = models.get(mname, null)
+		if m_rec is Dictionary:
+			var parts: Array = (m_rec as Dictionary).get("parts", [])
+			if not parts.is_empty() and parts[0] is Dictionary:
+				parsed = parts[0] as Dictionary
+	elif key.begins_with("tank_fx:"):
+		var tname := key.substr(8)
+		tex_root = UPRISING_TANK_FX_ROOT
+		var tpath := UPRISING_TANK_FX_ROOT + tname + ".json"
+		if FileAccess.file_exists(tpath):
+			var t_raw = JSON.parse_string(FileAccess.get_file_as_string(tpath))
+			if t_raw is Dictionary:
+				parsed = t_raw as Dictionary
+	else:
+		var path := UPRISING_FX_ROOT + key + ".json"
+		if FileAccess.file_exists(path):
+			var p_raw = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if p_raw is Dictionary:
+				parsed = p_raw as Dictionary
+	if parsed.is_empty():
+		_uprising_fx_cache[key] = {}
+		return {}
+	var mesh: ArrayMesh = RA3_GUNSHIP_MATERIAL.make_mesh(parsed)
+	var rec := {
+		"id": key,
+		"source": parsed,
+		"mesh": mesh,
+		"aabb": mesh.get_aabb() if mesh != null else AABB(),
+		"tex_root": tex_root,
+	}
+	_uprising_fx_cache[key] = rec
+	return rec
+
+## 构建《红警3：起义时刻》原版 3D 特效着色器材质（未来坦克 fxshield.fx 与先驱者/质子撞击炮/闪电环 FXLightning/fxprotoncollider.fx）
+static func create_uprising_fx_material(
+	asset_id: String,
+	tint_override: Color = Color(-1.0, -1.0, -1.0, -1.0),
+	emissive_scale: float = 1.0
+) -> ShaderMaterial:
+	var asset := load_uprising_fx_asset(asset_id)
+	if asset.is_empty():
+		return null
+	var key := str(asset.get("id", ""))
+	var tex_root := str(asset.get("tex_root", UPRISING_FX_ROOT))
+	var source: Dictionary = asset.get("source", {})
+	var native_mat: Dictionary = source.get("material", {})
+	var textures: Dictionary = source.get("textures", {})
+	var constants: Dictionary = native_mat.get("constants", {})
+	var shader_name := str(native_mat.get("shader", "")).to_lower()
+	if key == "neutron" or shader_name == "fxshield.fx":
+		var mat := ShaderMaterial.new()
+		mat.shader = RA3_EXPANSION_FX_SHADER
+		mat.set_shader_parameter("shield", true)
+		for pair in [["Texture_0", "diffuse_map"], ["Texture_1", "noise_map"], ["Texture_2", "mask_map"], ["TextureFadeOut", "fade_map"]]:
+			if textures.has(pair[0]):
+				var tpath := tex_root + str(textures[pair[0]])
+				if not ResourceLoader.exists(tpath):
+					tpath = UPRISING_FX_ROOT + str(textures[pair[0]])
+				if ResourceLoader.exists(tpath):
+					mat.set_shader_parameter(pair[1], load(tpath))
+		for pair in [["EmissiveHDRMultipler", "emissive"], ["DisplaceScalar", "noise_scale"], ["DisplaceAmp", "amplitude"], ["DisplaceDivergenceAngle", "divergence"], ["DisplaceSpeed", "speed"]]:
+			if constants.has(pair[0]):
+				var val := float(constants[pair[0]][0])
+				if pair[1] == "emissive":
+					val *= emissive_scale
+				mat.set_shader_parameter(pair[1], val)
+		var coord_raw: Array = constants.get("DiffuseCoordOffset", [0.1, 0.1, 1.5, 1.5])
+		mat.set_shader_parameter("coord", Vector4(float(coord_raw[0]), float(coord_raw[1]), float(coord_raw[2]), float(coord_raw[3])))
+		if tint_override.r >= 0.0:
+			mat.set_shader_parameter("tint", Vector3(tint_override.r, tint_override.g, tint_override.b))
+		else:
+			var col_raw: Array = constants.get("ColorDiffuseKey1", constants.get("ColorDiffuse", [0.65, 0.63, 1.0]))
+			mat.set_shader_parameter("tint", Vector3(float(col_raw[0]), float(col_raw[1]), float(col_raw[2])))
+		mat.set_shader_parameter("opacity", 1.0)
+		return mat
+	var gmat: ShaderMaterial = RA3_GUNSHIP_MATERIAL.create(native_mat, textures, tex_root)
+	if gmat != null:
+		if tint_override.r >= 0.0:
+			gmat.set_shader_parameter("tint", Vector3(tint_override.r, tint_override.g, tint_override.b))
+		if not is_equal_approx(emissive_scale, 1.0) and constants.has("EmissiveHDRMultipler"):
+			gmat.set_shader_parameter("emissive", float(constants["EmissiveHDRMultipler"][0]) * emissive_scale)
+		gmat.set_shader_parameter("opacity", 1.0)
+	return gmat
+
+## 3D 东方可躲避弹幕（支持一阶段 neutron/shell 与二阶段未来坦克 future_orb/future_star 及半空裂变母弹）
+func spawn_danmaku_orb(
+	origin: Vector3,
+	vel: Vector3,
+	radius: float = 0.44,
+	col: Color = Color(0.32, 0.88, 1.0),
+	damage: float = 16.0,
+	warhead: String = "CometWH",
+	ttl: float = 4.6,
+	src_pos: Vector3 = Vector3.INF,
+	style: String = "neutron",
+	split_after: float = 0.0,
+	split_count: int = 0
+) -> void:
+	_record_fx("danmaku_orb")
+	_ensure_boss_fx_meshes()
+	if _danmaku_orbs.size() >= 160:
+		var old: Dictionary = _danmaku_orbs[0]
+		if is_instance_valid(old.get("node")):
+			(old.get("node") as Node).queue_free()
+		_danmaku_orbs.remove_at(0)
+
+	var root := Node3D.new()
+	root.position = origin
+	add_child(root)
+
+	var resolved_style := style.to_lower()
+	var asset_key := "neutron"
+	match resolved_style:
+		"neutron", "shell", "shell_vet":
+			asset_key = resolved_style
+		"future_orb":
+			asset_key = "future:fxfutureprojectile"
+		"future_orb_vet":
+			asset_key = "future:fxfutureprojectile_vet"
+		"future_star":
+			asset_key = "future:fxfutureprojectile02"
+		"future_star_vet":
+			asset_key = "future:fxfutureprojectile02_vet"
+		_:
+			resolved_style = "neutron"
+			asset_key = "neutron"
+
+	var fx_asset := load_uprising_fx_asset(asset_key)
+	var fx_node: MeshInstance3D = null
+	var fx_mat: ShaderMaterial = null
+	var spin_speed := 0.0
+
+	if not fx_asset.is_empty() and fx_asset.get("mesh") is ArrayMesh:
+		_record_fx("uprising_danmaku_" + resolved_style)
+		fx_node = MeshInstance3D.new()
+		fx_node.name = "UprisingDanmakuMesh"
+		fx_node.mesh = fx_asset.get("mesh") as ArrayMesh
+		fx_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if resolved_style == "neutron":
+			# 未来坦克原版 3D 中子电弧球（半径 13.612405），按弹幕旋臂颜色染色
+			fx_mat = create_uprising_fx_material("neutron", col, 0.70)
+			var n_sc := (radius * 1.38) / 13.612405
+			fx_node.scale = Vector3.ONE * n_sc
+			spin_speed = 2.8 if col.b >= col.r else -2.8
+		elif resolved_style.begins_with("future_"):
+			# 二阶段专属：起义未来坦克 3D 高能环刃电浆弹 / 星芒分裂弹（按自身 AABB 精准归一化至弹幕视觉半径）
+			fx_mat = create_uprising_fx_material(asset_key, col, 0.95)
+			var aabb_f: AABB = fx_asset.get("aabb", AABB())
+			var max_ext := maxf(1.0, maxf(aabb_f.size.x, maxf(aabb_f.size.y, aabb_f.size.z)) * 0.5)
+			var f_sc := (radius * (1.75 if resolved_style.begins_with("future_orb") else 1.55)) / max_ext
+			fx_node.scale = Vector3.ONE * f_sc
+			spin_speed = 5.2 if resolved_style.ends_with("_vet") else -4.6
+			if fx_mat != null:
+				fx_mat.set_shader_parameter("source_origin", Vector3(origin.x, -origin.z, origin.y))
+		else:
+			# 先驱者武装炮艇原版 3D 星芒质子重炮弹（沿 +X，半长 11.276，径向 3.906）
+			fx_mat = create_uprising_fx_material(resolved_style, Color(-1.0, -1.0, -1.0, -1.0), 1.15)
+			var local_sc := Vector3((radius * 2.25) / 11.276, (radius * 1.52) / 3.906, (radius * 1.52) / 3.906)
+			fx_node.basis = _basis_x_aligned(vel).scaled_local(local_sc)
+			if fx_mat != null:
+				fx_mat.set_shader_parameter("source_origin", Vector3(origin.x, -origin.z, origin.y))
+		fx_node.material_override = fx_mat
+		root.add_child(fx_node)
+	else:
+		# 资源缺失时回退到基础辉光球
+		var halo := MeshInstance3D.new()
+		halo.name = "FallbackDanmakuHalo"
+		halo.mesh = _danmaku_halo_mesh
+		halo.scale = Vector3.ONE * radius
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var hmat := StandardMaterial3D.new()
+		hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hmat.albedo_color = Color(col.r, col.g, col.b, 0.72)
+		hmat.emission_enabled = true
+		hmat.emission = col
+		hmat.emission_energy_multiplier = 3.2
+		halo.material_override = hmat
+		root.add_child(halo)
+
+	# 紧凑高对比灼热内核：防止第四幕雪地亮景下纯叠加发白导致弹幕中心难以读清
+	var core := MeshInstance3D.new()
+	core.name = "DanmakuCore"
+	core.mesh = _danmaku_core_mesh
+	core.scale = Vector3.ONE * (radius * (0.68 if resolved_style == "neutron" else 0.56))
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var cmat := StandardMaterial3D.new()
+	cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cmat.albedo_color = col.lerp(Color(1.0, 0.98, 0.94), 0.58)
+	cmat.emission_enabled = true
+	cmat.emission = col.lerp(Color(1.0, 0.96, 0.88), 0.45)
+	cmat.emission_energy_multiplier = 3.6
+	core.material_override = cmat
+	root.add_child(core)
+
+	_danmaku_orbs.append({
+		"node": root,
+		"fx_node": fx_node,
+		"fx_mat": fx_mat,
+		"core_mat": cmat,
+		"fx_style": resolved_style,
+		"vel": vel,
+		"radius": radius,
+		"damage": damage,
+		"warhead": warhead,
+		"ttl": ttl,
+		"age": 0.0,
+		"src_pos": src_pos if src_pos.is_finite() else origin,
+		"color": col,
+		"spin_speed": spin_speed,
+		"split_after": split_after,
+		"split_count": split_count,
+		"friendly": false,
+	})
+
+## 炉火凹窝锅盖弹反：将半径内敌方飞行导弹、坦克炮弹与 Boss 3D 弹幕全部翻转归属为友方并加速反打回去！
+func parry_projectiles_in_radius(origin: Vector3, radius: float, aim_dir: Vector3) -> Array:
+	var parried: Array = []
+	var aim_n := aim_dir.normalized() if aim_dir.length_squared() > 0.001 else Vector3(0.0, 0.0, -1.0)
+	for rk_raw in _rockets:
+		var rk: Dictionary = rk_raw
+		if bool(rk.get("friendly", false)):
+			continue
+		var node: Node3D = rk.get("node", null)
+		if not is_instance_valid(node):
+			continue
+		var p: Vector3 = node.global_position
+		if p.distance_to(origin) <= radius:
+			var old_vel: Vector3 = rk.get("vel", Vector3.ZERO)
+			var spd := maxf(old_vel.length() * 1.45, 30.0)
+			var back_dir := (-old_vel.normalized()) if old_vel.length_squared() > 0.01 else aim_n
+			# 结合玩家准星与原路反向，保证弹反手感精准且必能顺着准星或原路反杀
+			var refl_dir := (aim_n * 0.65 + back_dir * 0.35).normalized()
+			rk["friendly"] = true
+			rk["vel"] = refl_dir * spd
+			rk["damage"] = float(rk.get("damage", 24.0)) * 1.85
+			rk["ttl"] = maxf(float(rk.get("ttl", 1.5)), 3.2)
+			var is_shell_rk := bool(rk.get("is_shell", false))
+			spawn_tracer(p, p + refl_dir * 3.2, Color(1.0, 0.88, 0.32), 0.10, 0.20, 0.95)
+			spawn_sparks_burst(p, 8, Color(1.0, 0.88, 0.32), 4.0, 9.5, 0.28)
+			parried.append({
+				"kind": "炮弹反弹" if is_shell_rk else "导弹反弹",
+				"pos": p,
+				"damage": float(rk.get("damage", 24.0)),
+			})
+	for orb_raw in _danmaku_orbs:
+		var orb: Dictionary = orb_raw
+		if bool(orb.get("friendly", false)):
+			continue
+		var onode: Node3D = orb.get("node", null)
+		if not is_instance_valid(onode):
+			continue
+		var op: Vector3 = onode.global_position
+		var orad := float(orb.get("radius", 0.5))
+		if op.distance_to(origin) <= radius + orad:
+			var src_p: Vector3 = orb.get("src_pos", op + aim_n * 18.0)
+			var to_src := (src_p + Vector3(0.0, 1.6, 0.0)) - op
+			var refl_dir := to_src.normalized() if to_src.length_squared() > 2.0 else aim_n
+			var old_v: Vector3 = orb.get("vel", Vector3.ZERO)
+			var spd := maxf(old_v.length() * 1.65, 24.0)
+			orb["friendly"] = true
+			orb["split_count"] = 0
+			orb["vel"] = refl_dir * spd
+			orb["damage"] = float(orb.get("damage", 16.0)) * 2.2
+			orb["ttl"] = maxf(float(orb.get("ttl", 2.0)), 3.8)
+			orb["age"] = 0.0
+			orb["color"] = Color(1.0, 0.86, 0.28)
+			var cmat = orb.get("core_mat", null)
+			if cmat is StandardMaterial3D:
+				(cmat as StandardMaterial3D).albedo_color = Color(1.0, 0.96, 0.65)
+				(cmat as StandardMaterial3D).emission = Color(1.0, 0.84, 0.26)
+				(cmat as StandardMaterial3D).emission_energy_multiplier = 4.6
+			spawn_tracer(op, op + refl_dir * 3.0, Color(1.0, 0.88, 0.30), 0.11, 0.22, 0.95)
+			spawn_sparks_burst(op, 7, Color(1.0, 0.88, 0.30), 3.8, 9.0, 0.26)
+			parried.append({
+				"kind": "弹幕反打",
+				"pos": op,
+				"damage": float(orb.get("damage", 16.0)),
+			})
+	return parried
+
+## 定点危机：地面红圈倒计时填充预警 + 天基光棱打击（完全可走位/冲刺/翻滚躲避）
+func spawn_boss_hazard_zone(
+	pos: Vector3,
+	radius: float = 3.6,
+	warning_duration: float = 1.50,
+	damage: float = 34.0,
+	col: Color = Color(1.0, 0.24, 0.16),
+	warhead: String = "CometWH"
+) -> void:
+	_record_fx("boss_hazard_zone")
+	_ensure_boss_fx_meshes()
+	var gy := _ground_y_at(pos)
+	var gpos := Vector3(pos.x, gy + 0.06, pos.z)
+
+	var root := Node3D.new()
+	root.position = gpos
+	add_child(root)
+
+	var outer := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = maxf(0.4, radius - 0.22)
+	tm.outer_radius = radius
+	tm.rings = 28
+	tm.ring_segments = 8
+	outer.mesh = tm
+	outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var omat := StandardMaterial3D.new()
+	omat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	omat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	omat.albedo_color = Color(col.r, col.g, col.b, 0.94)
+	omat.emission_enabled = true
+	omat.emission = col
+	omat.emission_energy_multiplier = 3.2
+	outer.material_override = omat
+	root.add_child(outer)
+
+	var fill := MeshInstance3D.new()
+	fill.mesh = _hazard_fill_mesh
+	fill.scale = Vector3(radius * 0.08, 1.0, radius * 0.08)
+	fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fmat := StandardMaterial3D.new()
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fmat.albedo_color = Color(col.r, col.g * 0.65, col.b * 0.45, 0.26)
+	fmat.emission_enabled = true
+	fmat.emission = col
+	fmat.emission_energy_multiplier = 1.6
+	fill.material_override = fmat
+	root.add_child(fill)
+
+	var beam := MeshInstance3D.new()
+	beam.mesh = _hazard_beam_mesh
+	beam.position = Vector3(0.0, 11.0, 0.0)
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bmat := StandardMaterial3D.new()
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.albedo_color = Color(col.r, col.g, col.b, 0.34)
+	bmat.emission_enabled = true
+	bmat.emission = col
+	bmat.emission_energy_multiplier = 2.6
+	beam.material_override = bmat
+	root.add_child(beam)
+
+	var dur := maxf(0.35, warning_duration)
+	_hazard_zones.append({
+		"node": root,
+		"fill_node": fill,
+		"beam_node": beam,
+		"outer_mat": omat,
+		"fill_mat": fmat,
+		"beam_mat": bmat,
+		"pos": gpos,
+		"radius": radius,
+		"ttl": dur,
+		"max_ttl": dur,
+		"damage": damage,
+		"warhead": warhead,
+		"color": col,
+	})
+
+## 地面高速扩张冲击波（采用《红警3：起义时刻》质子撞击炮原版 3D 冲击波 fxalliedprotoncolliderhitshockwave + 贴地螺旋波纹 hit01，按 [Space] 起跳或 [Alt/V] 翻滚越波！）
+func spawn_boss_shockwave(
+	origin: Vector3,
+	start_radius: float = 3.2,
+	max_radius: float = 30.0,
+	speed: float = 13.5,
+	ring_height: float = 0.82,
+	damage: float = 24.0,
+	col: Color = Color(1.0, 0.46, 0.18),
+	warhead: String = "CometWH",
+	variant: String = "normal"
+) -> void:
+	_record_fx("boss_shockwave")
+	var gy := _ground_y_at(origin)
+	var v_low := variant.to_lower()
+	var is_lightning := v_low == "lightning"
+	var is_vet := (v_low == "veteran") or (v_low == "normal" and col.g < 0.40)
+	var sw_asset_id := "tank_fx:exlightningring" if is_lightning else ("fxalliedprotoncolliderhitshockwavev" if is_vet else "fxalliedprotoncolliderhitshockwave")
+	var ground_asset_id := "fxalliedprotoncolliderhit03v" if is_lightning else ("fxalliedprotoncolliderhit01v" if is_vet else "fxalliedprotoncolliderhit01")
+	var sw_asset := load_uprising_fx_asset(sw_asset_id)
+	var ground_asset := load_uprising_fx_asset(ground_asset_id)
+
+	var root := Node3D.new()
+	root.position = Vector3(origin.x, gy + 0.08, origin.z)
+	root.scale = Vector3(start_radius, 1.0, start_radius)
+	add_child(root)
+
+	var sw_node: MeshInstance3D = null
+	var sw_mat: ShaderMaterial = null
+	var ground_node: MeshInstance3D = null
+	var ground_mat: ShaderMaterial = null
+	var edge_mat: StandardMaterial3D = null
+
+	if not sw_asset.is_empty() and sw_asset.get("mesh") is ArrayMesh:
+		_record_fx("uprising_shockwave_" + ("lightning" if is_lightning else ("vet" if is_vet else "std")))
+		sw_node = MeshInstance3D.new()
+		sw_node.name = "UprisingShockwaveMesh"
+		sw_node.mesh = sw_asset.get("mesh") as ArrayMesh
+		sw_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if is_lightning:
+			# 起义原版 3D 高压电弧风暴环（exlightningring），按 AABB 精确归一化至贴地水平扩张环
+			var laabb: AABB = sw_asset.get("aabb", AABB())
+			var l_rad := maxf(1.0, maxf(laabb.size.x, laabb.size.z) * 0.5)
+			var l_h := maxf(1.0, laabb.size.y)
+			sw_node.position = Vector3(0.0, ring_height * 0.35, 0.0)
+			sw_node.scale = Vector3(1.0 / l_rad, (ring_height * 1.45) / l_h, 1.0 / l_rad)
+			sw_mat = create_uprising_fx_material(sw_asset_id, col, 1.35)
+		else:
+			# 原版冲击波对称轴为 +X（x∈[0.62,27.95]）、圆周在 YZ 平面（半径 27.87）；绕 Z 旋 +PI/2 后贴地水平扩张且高度对齐 ring_height
+			sw_node.rotation = Vector3(0.0, 0.0, PI * 0.5)
+			sw_node.scale = Vector3((ring_height * 2.15) / 27.945, 1.0 / 27.869, 1.0 / 27.869)
+			sw_mat = create_uprising_fx_material(sw_asset_id, Color(-1.0, -1.0, -1.0, -1.0), 1.15)
+		sw_node.material_override = sw_mat
+		root.add_child(sw_node)
+	else:
+		# 资源缺失时回退到基础环形波
+		var fallback := MeshInstance3D.new()
+		fallback.name = "FallbackShockwaveRing"
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.90
+		tm.outer_radius = 1.02
+		tm.rings = 36
+		tm.ring_segments = 10
+		fallback.mesh = tm
+		fallback.position = Vector3(0.0, ring_height * 0.40, 0.0)
+		fallback.scale = Vector3(1.0, ring_height * 2.2, 1.0)
+		fallback.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var fb_mat := StandardMaterial3D.new()
+		fb_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fb_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fb_mat.albedo_color = Color(col.r, col.g, col.b, 0.88)
+		fb_mat.emission_enabled = true
+		fb_mat.emission = col
+		fb_mat.emission_energy_multiplier = 3.6
+		fallback.material_override = fb_mat
+		root.add_child(fallback)
+		edge_mat = fb_mat
+
+	# 叠加起义原版贴地螺旋质子波纹（fxalliedprotoncolliderhit01，半径 64.0），强化地面能量流动感
+	if not ground_asset.is_empty() and ground_asset.get("mesh") is ArrayMesh:
+		ground_node = MeshInstance3D.new()
+		ground_node.name = "UprisingShockwaveGround"
+		ground_node.mesh = ground_asset.get("mesh") as ArrayMesh
+		ground_node.position = Vector3(0.0, 0.06, 0.0)
+		ground_node.scale = Vector3(1.0 / 64.0, 1.0, 1.0 / 64.0)
+		ground_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ground_mat = create_uprising_fx_material(ground_asset_id, Color(-1.0, -1.0, -1.0, -1.0), 1.05)
+		if ground_mat != null:
+			ground_mat.set_shader_parameter("source_origin", Vector3(origin.x, -origin.z, origin.y))
+		ground_node.material_override = ground_mat
+		root.add_child(ground_node)
+
+	# 细窄高对比地面起跳提示边，保证第四幕纯白雪地上也能精准读出冲击波波前位置
+	if edge_mat == null:
+		var edge := MeshInstance3D.new()
+		edge.name = "ShockwaveContrastEdge"
+		var em := TorusMesh.new()
+		em.inner_radius = 0.965
+		em.outer_radius = 1.005
+		em.rings = 36
+		em.ring_segments = 6
+		edge.mesh = em
+		edge.position = Vector3(0.0, 0.14, 0.0)
+		edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		edge_mat = StandardMaterial3D.new()
+		edge_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		edge_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var edge_col := Color(1.0, 0.24, 0.14, 0.78) if is_vet else Color(1.0, 0.52, 0.18, 0.76)
+		edge_mat.albedo_color = edge_col
+		edge_mat.emission_enabled = true
+		edge_mat.emission = Color(edge_col.r, edge_col.g, edge_col.b)
+		edge_mat.emission_energy_multiplier = 2.6
+		edge.material_override = edge_mat
+		root.add_child(edge)
+
+	_shockwaves.append({
+		"node": root,
+		"sw_node": sw_node,
+		"ground_node": ground_node,
+		"sw_mat": sw_mat,
+		"ground_mat": ground_mat,
+		"edge_mat": edge_mat,
+		"origin": Vector3(origin.x, gy, origin.z),
+		"radius": start_radius,
+		"max_radius": max_radius,
+		"speed": speed,
+		"ring_height": ring_height,
+		"damage": damage,
+		"warhead": warhead,
+		"age": 0.0,
+		"player_checked": false,
+		"hit_friendlies": {},
+	})
+
+## 起义原版质子撞击炮 3D 瞬态爆裂核（定点危机天基落雷 / Boss 破盾与转阶段使用）
+func spawn_uprising_proton_burst(
+	pos: Vector3,
+	max_radius: float = 5.5,
+	duration: float = 0.58,
+	veteran: bool = true
+) -> void:
+	var core_id := "fxalliedprotoncolliderhitcorev" if veteran else "fxalliedprotoncolliderhitcore"
+	var sw_id := "fxalliedprotoncolliderhitshockwavev" if veteran else "fxalliedprotoncolliderhitshockwave"
+	var core_asset := load_uprising_fx_asset(core_id)
+	var sw_asset := load_uprising_fx_asset(sw_id)
+	if core_asset.is_empty() and sw_asset.is_empty():
+		return
+	_record_fx("uprising_proton_burst")
+	var gy := _ground_y_at(pos)
+	var root := Node3D.new()
+	root.position = Vector3(pos.x, maxf(pos.y, gy + 0.12), pos.z)
+	add_child(root)
+
+	var core_node: MeshInstance3D = null
+	var core_mat: ShaderMaterial = null
+	if not core_asset.is_empty() and core_asset.get("mesh") is ArrayMesh:
+		core_node = MeshInstance3D.new()
+		core_node.name = "UprisingProtonCore"
+		core_node.mesh = core_asset.get("mesh") as ArrayMesh
+		core_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		core_mat = create_uprising_fx_material(core_id, Color(-1.0, -1.0, -1.0, -1.0), 0.45)
+		core_node.material_override = core_mat
+		var s0 := maxf(0.35, max_radius * 0.22) / 71.293
+		core_node.scale = Vector3.ONE * s0
+		root.add_child(core_node)
+
+	var ring_node: MeshInstance3D = null
+	var ring_mat: ShaderMaterial = null
+	if not sw_asset.is_empty() and sw_asset.get("mesh") is ArrayMesh:
+		ring_node = MeshInstance3D.new()
+		ring_node.name = "UprisingProtonRing"
+		ring_node.mesh = sw_asset.get("mesh") as ArrayMesh
+		ring_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring_node.rotation = Vector3(0.0, 0.0, PI * 0.5)
+		ring_mat = create_uprising_fx_material(sw_id, Color(-1.0, -1.0, -1.0, -1.0), 1.0)
+		ring_node.material_override = ring_mat
+		var r0 := maxf(0.6, max_radius * 0.25)
+		ring_node.scale = Vector3(1.15 / 27.945, r0 / 27.869, r0 / 27.869)
+		root.add_child(ring_node)
+
+	var dur := maxf(0.20, duration)
+	_uprising_bursts.append({
+		"node": root,
+		"core_node": core_node,
+		"core_mat": core_mat,
+		"ring_node": ring_node,
+		"ring_mat": ring_mat,
+		"age": 0.0,
+		"ttl": dur,
+		"max_ttl": dur,
+		"start_radius": maxf(0.5, max_radius * 0.22),
+		"max_radius": max_radius,
+	})
+
+## 二阶段专属起义特效：未来坦克 X-1 原版 3D 中子聚能塔柱（exfuturetankcharge，用于转场觉醒与大招聚能）
+func spawn_uprising_future_charge(pos: Vector3, max_radius: float = 7.0, duration: float = 1.65, col: Color = Color(0.68, 0.42, 1.0)) -> void:
+	var chg_asset := load_uprising_fx_asset("future:exfuturetankcharge")
+	if chg_asset.is_empty() or not (chg_asset.get("mesh") is ArrayMesh):
+		return
+	_record_fx("uprising_future_charge")
+	var gy := _ground_y_at(pos)
+	var root := Node3D.new()
+	root.position = Vector3(pos.x, maxf(pos.y, gy + 0.15), pos.z)
+	add_child(root)
+	var c_node := MeshInstance3D.new()
+	c_node.name = "UprisingFutureChargePillar"
+	c_node.mesh = chg_asset.get("mesh") as ArrayMesh
+	c_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var c_mat := create_uprising_fx_material("future:exfuturetankcharge", col, 0.65)
+	c_node.material_override = c_mat
+	var aabb_c: AABB = chg_asset.get("aabb", AABB())
+	var ref_r := maxf(1.0, maxf(aabb_c.size.x, aabb_c.size.z) * 0.5)
+	c_node.scale = Vector3.ONE * ((max_radius * 0.45) / ref_r)
+	root.add_child(c_node)
+	var dur := maxf(0.25, duration)
+	_uprising_bursts.append({
+		"node": root,
+		"core_node": c_node,
+		"core_mat": c_mat,
+		"core_ref_r": ref_r,
+		"ring_node": null,
+		"ring_mat": null,
+		"age": 0.0,
+		"ttl": dur,
+		"max_ttl": dur,
+		"start_radius": maxf(1.0, max_radius * 0.45),
+		"max_radius": max_radius * 1.35,
+	})
+
+## 二阶段专属起义特效：质子撞击炮 3D 立体裂变光柱（fxalliedprotoncolliderhit03v + hit05v）
+func spawn_uprising_fission_pillar(pos: Vector3, max_radius: float = 4.6, duration: float = 0.72) -> void:
+	var p3 := load_uprising_fx_asset("fxalliedprotoncolliderhit03v")
+	var p5 := load_uprising_fx_asset("fxalliedprotoncolliderhit05v")
+	if p3.is_empty() and p5.is_empty():
+		spawn_uprising_proton_burst(pos, max_radius, duration, true)
+		return
+	_record_fx("uprising_fission_pillar")
+	var gy := _ground_y_at(pos)
+	var root := Node3D.new()
+	root.position = Vector3(pos.x, maxf(pos.y, gy + 0.10), pos.z)
+	add_child(root)
+	var c_node: MeshInstance3D = null
+	var c_mat: ShaderMaterial = null
+	var ref_r := 40.0
+	if not p3.is_empty() and p3.get("mesh") is ArrayMesh:
+		c_node = MeshInstance3D.new()
+		c_node.name = "UprisingFissionPillar"
+		c_node.mesh = p3.get("mesh") as ArrayMesh
+		c_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		c_mat = create_uprising_fx_material("fxalliedprotoncolliderhit03v", Color(0.86, 0.34, 1.0), 1.15)
+		c_node.material_override = c_mat
+		var aabb3: AABB = p3.get("aabb", AABB())
+		ref_r = maxf(1.0, maxf(aabb3.size.x, aabb3.size.z) * 0.5)
+		c_node.scale = Vector3.ONE * ((max_radius * 0.45) / ref_r)
+		root.add_child(c_node)
+	var r_node: MeshInstance3D = null
+	var r_mat: ShaderMaterial = null
+	if not p5.is_empty() and p5.get("mesh") is ArrayMesh:
+		r_node = MeshInstance3D.new()
+		r_node.name = "UprisingFissionDome"
+		r_node.mesh = p5.get("mesh") as ArrayMesh
+		r_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		r_mat = create_uprising_fx_material("fxalliedprotoncolliderhit05v", Color(1.0, 0.32, 0.62), 0.95)
+		r_node.material_override = r_mat
+		var aabb5: AABB = p5.get("aabb", AABB())
+		var r5 := maxf(1.0, maxf(aabb5.size.x, aabb5.size.z) * 0.5)
+		r_node.scale = Vector3.ONE * ((max_radius * 0.55) / r5)
+		root.add_child(r_node)
+	var dur := maxf(0.25, duration)
+	_uprising_bursts.append({
+		"node": root,
+		"core_node": c_node,
+		"core_mat": c_mat,
+		"core_ref_r": ref_r,
+		"ring_node": r_node,
+		"ring_mat": r_mat,
+		"ring_uniform_ref": 42.0,
+		"age": 0.0,
+		"ttl": dur,
+		"max_ttl": dur,
+		"start_radius": maxf(0.8, max_radius * 0.35),
+		"max_radius": max_radius * 1.45,
+	})
+
+## 二阶段专属起义特效：未来坦克双联离子切割激光束（FXAlliedFutureLaser.png + FXAlliedFutureElec.png）
+func spawn_uprising_future_laser(from_pos: Vector3, to_pos: Vector3, col: Color = Color(0.54, 0.88, 1.0, 0.96), width: float = 0.52, ttl: float = 0.14) -> void:
+	_record_fx("uprising_future_laser")
+	spawn_ra3_textured_beam(from_pos, to_pos, UPRISING_FUTURE_FX_ROOT + "FXAlliedFutureLaser.png", col, width, ttl, -14.0, 3.6)
+	spawn_ra3_textured_beam(from_pos, to_pos, UPRISING_FUTURE_FX_ROOT + "FXAlliedFutureElec.png", Color(0.96, 0.54, 1.0, 0.85), width * 0.68, ttl, 18.0, 3.0)
+
 func clear_all() -> void:
-	for arr in [_tracers, _ra3_beams, _ra3_quads, _bolts, _rings, _puffs, _sparks, _lights, _anim_sprites, _grid_sprites, _scorches, _rockets, _grenades]:
+	for arr in [_tracers, _ra3_beams, _ra3_quads, _bolts, _rings, _puffs, _sparks, _lights, _anim_sprites, _grid_sprites, _scorches, _rockets, _grenades, _danmaku_orbs, _hazard_zones, _shockwaves, _uprising_bursts]:
 		for item in arr:
 			if item is Dictionary and is_instance_valid(item.get("node")):
 				(item.get("node") as Node).queue_free()
@@ -1645,7 +2469,7 @@ func clear_all() -> void:
 		if is_instance_valid(sp):
 			sp.stop()
 
-func step_fx(dt: float, player_pos: Vector3, radio_pos: Vector3, has_radio_target: bool = true, extra_targets: Array = [], friendly_hit_pts: Array = []) -> void:
+func step_fx(dt: float, player_pos: Vector3, radio_pos: Vector3, has_radio_target: bool = true, extra_targets: Array = [], friendly_hit_pts: Array = [], player_height_stand: float = 1.68) -> void:
 	# 建筑多段连锁殉爆调度
 	for i in range(_delayed_blasts.size() - 1, -1, -1):
 		var db: Dictionary = _delayed_blasts[i]
@@ -1998,8 +2822,9 @@ func step_fx(dt: float, player_pos: Vector3, radio_pos: Vector3, has_radio_targe
 						break
 		if not hit and is_friendly and not extra_targets.is_empty():
 			for tpos_raw in extra_targets:
-				var tpos: Vector3 = tpos_raw
-				if next_pos.distance_to(tpos) <= 1.45:
+				var tpos: Vector3 = tpos_raw.get("pos", Vector3.ZERO) if (tpos_raw is Dictionary) else (tpos_raw as Vector3)
+				var trad: float = float(tpos_raw.get("radius", 1.45)) if (tpos_raw is Dictionary) else 1.45
+				if next_pos.distance_to(tpos) <= trad:
 					hit = true
 					break
 		if not hit and get_world_3d() != null:
@@ -2015,7 +2840,7 @@ func step_fx(dt: float, player_pos: Vector3, radio_pos: Vector3, has_radio_targe
 			var wh := str(rk.get("warhead", "AP"))
 			spawn_explosion(next_pos, "ap_shell" if is_shell else "he_missile", rad)
 			Ra2Sfx.play("Explosion13" if is_shell else "Explosion09", Vector2.INF)
-			if is_shell:
+			if is_shell or is_friendly:
 				shell_impacted.emit(next_pos, rad, float(rk.damage), is_friendly, wh)
 			else:
 				rocket_impacted.emit(next_pos, rad, float(rk.damage), wh)
@@ -2065,7 +2890,9 @@ func step_fx(dt: float, player_pos: Vector3, radio_pos: Vector3, has_radio_targe
 		# 邻近敌军或目标中心点直击碎瓶爆燃
 		if not explode and not extra_targets.is_empty():
 			for tpos_raw in extra_targets:
-				if next_g.distance_to(tpos_raw as Vector3) <= 1.45:
+				var g_tpos: Vector3 = tpos_raw.get("pos", Vector3.ZERO) if (tpos_raw is Dictionary) else (tpos_raw as Vector3)
+				var g_trad: float = float(tpos_raw.get("radius", 1.45)) if (tpos_raw is Dictionary) else 1.45
+				if next_g.distance_to(g_tpos) <= g_trad:
 					impact_pos = next_g
 					explode = true
 					break
@@ -2091,3 +2918,236 @@ func step_fx(dt: float, player_pos: Vector3, radio_pos: Vector3, has_radio_targe
 			grenade_exploded.emit(impact_pos, r_val, float(g.damage))
 			gnode.queue_free()
 			_grenades.remove_at(i)
+
+	# 3D 东方可躲避弹幕步进（起义未来坦克中子电弧球 / 先驱者质子重炮弹流光动画 + 走位/翻滚/掩体判定）
+	var p_seg_a := player_pos + Vector3(0.0, 0.34, 0.0)
+	var p_seg_b := player_pos + Vector3(0.0, maxf(0.85, player_height_stand), 0.0)
+	var world_3d := get_world_3d()
+	for i in range(_danmaku_orbs.size() - 1, -1, -1):
+		var orb: Dictionary = _danmaku_orbs[i]
+		var onode: Node3D = orb.node
+		if not is_instance_valid(onode):
+			_danmaku_orbs.remove_at(i)
+			continue
+		orb.ttl = float(orb.ttl) - dt
+		orb.age = float(orb.age) + dt
+		var prev_o: Vector3 = onode.global_position
+		var vel_o: Vector3 = orb.vel
+		var next_o: Vector3 = prev_o + vel_o * dt
+		onode.global_position = next_o
+		var orad := float(orb.radius)
+		var pulse_o := 1.0 + 0.06 * sin(float(orb.age) * 14.0)
+		onode.scale = Vector3.ONE * pulse_o
+		var fx_mat_o = orb.get("fx_mat", null)
+		if fx_mat_o is ShaderMaterial:
+			var sm_o := fx_mat_o as ShaderMaterial
+			sm_o.set_shader_parameter("age", float(orb.age))
+			var o_style := str(orb.get("fx_style", "neutron"))
+			if o_style == "neutron":
+				var fade_o := clampf(float(orb.ttl) / 0.25, 0.0, 1.0)
+				sm_o.set_shader_parameter("opacity", fade_o)
+			else:
+				sm_o.set_shader_parameter("source_origin", Vector3(next_o.x, -next_o.z, next_o.y))
+		var fx_node_o = orb.get("fx_node", null)
+		var spin_o := float(orb.get("spin_speed", 0.0))
+		if absf(spin_o) > 0.001 and is_instance_valid(fx_node_o):
+			(fx_node_o as Node3D).rotation.y += spin_o * dt
+
+		var consumed := float(orb.ttl) <= 0.0 or next_o.y < _ground_y_at(next_o) - 0.15
+		# 二阶段起义未来坦克母弹半空裂变：飞至 split_after 秒后原地爆裂并朝水平 360° 释放星芒子弾环！
+		var sp_after := float(orb.get("split_after", 0.0))
+		var sp_cnt := int(orb.get("split_count", 0))
+		if not consumed and sp_after > 0.0 and sp_cnt > 0 and float(orb.age) >= sp_after:
+			orb["split_count"] = 0
+			spawn_sparks_burst(next_o, 6, orb.color as Color, 3.2, 6.8, 0.26)
+			var base_a := atan2(vel_o.z, vel_o.x)
+			var child_spd := clampf(vel_o.length() * 0.92, 10.5, 15.5)
+			for ci in sp_cnt:
+				var ang_c := base_a + TAU * float(ci) / float(sp_cnt)
+				var cdir := Vector3(cos(ang_c), 0.0, sin(ang_c))
+				spawn_danmaku_orb(
+					next_o + cdir * 0.45,
+					cdir * child_spd,
+					maxf(0.34, orad * 0.78),
+					Color(1.0, 0.46, 0.86) if (ci % 2 == 0) else Color(0.36, 0.92, 1.0),
+					float(orb.damage) * 0.82,
+					str(orb.warhead),
+					3.4,
+					orb.src_pos as Vector3,
+					"future_star_vet" if (ci % 2 == 0) else "future_star"
+				)
+			consumed = true
+		if not consumed and float(orb.age) > 0.14 and world_3d != null and prev_o.distance_squared_to(next_o) > 0.0001:
+			var qd := PhysicsRayQueryParameters3D.create(prev_o, next_o, 1)
+			var rhd := world_3d.direct_space_state.intersect_ray(qd)
+			if not rhd.is_empty():
+				spawn_sparks_burst(rhd.position, 3, orb.color as Color, 2.0, 5.0, 0.18)
+				consumed = true
+
+		var is_friendly_orb := bool(orb.get("friendly", false))
+		if not consumed and is_friendly_orb and not extra_targets.is_empty():
+			for tpos_raw in extra_targets:
+				var tpos: Vector3 = tpos_raw.get("pos", Vector3.ZERO) if (tpos_raw is Dictionary) else (tpos_raw as Vector3)
+				var trad: float = float(tpos_raw.get("radius", 1.45)) if (tpos_raw is Dictionary) else 1.45
+				if next_o.distance_to(tpos) <= orad + trad:
+					danmaku_hit_enemy.emit(next_o, float(orb.damage), str(orb.warhead))
+					spawn_sparks_burst(next_o, 8, Color(1.0, 0.86, 0.28), 3.6, 8.8, 0.28)
+					spawn_ring(next_o, Color(1.0, 0.86, 0.28, 0.92), 2.4, 0.26)
+					consumed = true
+					break
+
+		if not consumed and not is_friendly_orb:
+			var closest_y := clampf(next_o.y, p_seg_a.y, p_seg_b.y)
+			var closest_p := Vector3(player_pos.x, closest_y, player_pos.z)
+			if next_o.distance_to(closest_p) <= orad + 0.42:
+				danmaku_hit_player.emit(next_o, orb.src_pos as Vector3, float(orb.damage), str(orb.warhead))
+				spawn_sparks_burst(next_o, 4, orb.color as Color, 2.4, 5.8, 0.20)
+				consumed = true
+
+		if not consumed and not is_friendly_orb and not friendly_hit_pts.is_empty():
+			for fpos_raw in friendly_hit_pts:
+				var fpos: Vector3 = fpos_raw
+				if next_o.distance_to(fpos) <= orad + 0.88:
+					danmaku_hit_friendly.emit(fpos, float(orb.damage) * 0.55, str(orb.warhead))
+					spawn_sparks_burst(next_o, 3, orb.color as Color, 2.0, 5.0, 0.18)
+					consumed = true
+					break
+
+		if consumed:
+			onode.queue_free()
+			_danmaku_orbs.remove_at(i)
+
+	# 定点危机红圈预警倒计时 + 天基光棱打击引爆（叠加起义原版质子爆裂球核）
+	for i in range(_hazard_zones.size() - 1, -1, -1):
+		var hz: Dictionary = _hazard_zones[i]
+		var hnode: Node3D = hz.node
+		if not is_instance_valid(hnode):
+			_hazard_zones.remove_at(i)
+			continue
+		hz.ttl = float(hz.ttl) - dt
+		var max_t := maxf(0.1, float(hz.max_ttl))
+		var prog := clampf(1.0 - float(hz.ttl) / max_t, 0.0, 1.0)
+		var hrad := float(hz.radius)
+		var fill_n: Node3D = hz.fill_node
+		if is_instance_valid(fill_n):
+			var cur_r := lerpf(hrad * 0.10, hrad, prog)
+			fill_n.scale = Vector3(cur_r, 1.0, cur_r)
+		var urgent := float(hz.ttl) <= 0.40
+		var blink := 0.55 + 0.45 * absf(sin(prog * (34.0 if urgent else 14.0)))
+		var hcol: Color = hz.color
+		if hz.outer_mat is StandardMaterial3D:
+			var om := hz.outer_mat as StandardMaterial3D
+			om.albedo_color = Color(1.0, 0.92, 0.72, 0.98) if (urgent and blink > 0.78) else Color(hcol.r, hcol.g, hcol.b, 0.86 + 0.14 * blink)
+		if hz.fill_mat is StandardMaterial3D:
+			(hz.fill_mat as StandardMaterial3D).albedo_color.a = lerpf(0.20, 0.52, prog) * blink
+		if hz.beam_mat is StandardMaterial3D:
+			(hz.beam_mat as StandardMaterial3D).albedo_color.a = lerpf(0.20, 0.78, prog) * blink
+		if float(hz.ttl) <= 0.0:
+			var impact_hz: Vector3 = hz.pos
+			var is_fission := hcol.b >= 0.45
+			if is_fission:
+				spawn_uprising_future_laser(impact_hz + Vector3(0.0, 32.0, 0.0), impact_hz, Color(0.76, 0.42, 1.0, 0.98), 0.78, 0.32)
+				spawn_uprising_fission_pillar(impact_hz + Vector3(0.0, 0.15, 0.0), hrad * 1.25, 0.72)
+			else:
+				spawn_prism_beam(impact_hz + Vector3(0.0, 32.0, 0.0), impact_hz, hcol, true, true)
+				spawn_uprising_proton_burst(impact_hz + Vector3(0.0, 0.20, 0.0), hrad * 1.35, 0.58, true)
+			spawn_explosion(impact_hz + Vector3(0.0, 0.25, 0.0), "large", hrad)
+			spawn_scorch(impact_hz, hrad * 0.82, 10.0)
+			Ra2Sfx.play("PrismTowerAttack", Vector2.INF)
+			boss_hazard_detonated.emit(impact_hz, hrad, float(hz.damage), str(hz.warhead))
+			hnode.queue_free()
+			_hazard_zones.remove_at(i)
+
+	# 地面扩张起义原版质子冲击波步进（按 [Space] 起跳或 [Alt/V] 翻滚无敌帧越过即可完美闪避！）
+	for i in range(_shockwaves.size() - 1, -1, -1):
+		var sw: Dictionary = _shockwaves[i]
+		var snode: Node3D = sw.node
+		if not is_instance_valid(snode):
+			_shockwaves.remove_at(i)
+			continue
+		sw.age = float(sw.get("age", 0.0)) + dt
+		var cur_r := float(sw.radius) + float(sw.speed) * dt
+		sw.radius = cur_r
+		var max_r := float(sw.max_radius)
+		var frac_s := clampf(cur_r / maxf(1.0, max_r), 0.0, 1.0)
+		snode.scale = Vector3(cur_r, 1.0, cur_r)
+		snode.rotation.y += dt * 0.65
+		var orig_s: Vector3 = sw.origin
+		var alpha_s := clampf(1.0 - maxf(0.0, (frac_s - 0.70) / 0.30), 0.0, 1.0)
+		var sw_mat = sw.get("sw_mat", null)
+		if sw_mat is ShaderMaterial:
+			var sm_sw := sw_mat as ShaderMaterial
+			sm_sw.set_shader_parameter("age", float(sw.age))
+			sm_sw.set_shader_parameter("opacity", alpha_s)
+		var g_mat = sw.get("ground_mat", null)
+		if g_mat is ShaderMaterial:
+			var sm_g := g_mat as ShaderMaterial
+			sm_g.set_shader_parameter("age", float(sw.age))
+			# fxprotoncollider.fx 中 opacity 控制 mask 滚动，前段保持高亮显露、尾段自然淡出
+			sm_g.set_shader_parameter("opacity", lerpf(0.32, 0.92, alpha_s))
+		var g_node = sw.get("ground_node", null)
+		if is_instance_valid(g_node):
+			(g_node as Node3D).rotation.y -= dt * 1.45
+		var e_mat = sw.get("edge_mat", null)
+		if e_mat is StandardMaterial3D:
+			(e_mat as StandardMaterial3D).albedo_color.a = 0.78 * alpha_s
+
+		var band := maxf(0.95, float(sw.speed) * dt * 1.25)
+		if not bool(sw.player_checked):
+			var p_hdist := Vector2(player_pos.x - orig_s.x, player_pos.z - orig_s.z).length()
+			if absf(p_hdist - cur_r) <= band:
+				sw.player_checked = true
+				boss_shockwave_reached_player.emit(orig_s, float(sw.ring_height), float(sw.damage), str(sw.warhead))
+
+		if not friendly_hit_pts.is_empty():
+			var hit_map: Dictionary = sw.hit_friendlies
+			for f_idx in friendly_hit_pts.size():
+				if hit_map.has(f_idx):
+					continue
+				var fpos: Vector3 = friendly_hit_pts[f_idx]
+				var f_hdist := Vector2(fpos.x - orig_s.x, fpos.z - orig_s.z).length()
+				if absf(f_hdist - cur_r) <= band:
+					hit_map[f_idx] = true
+					boss_shockwave_hit_friendly.emit(fpos, float(sw.damage) * 0.50, str(sw.warhead))
+
+		if cur_r >= max_r:
+			snode.queue_free()
+			_shockwaves.remove_at(i)
+
+	# 起义原版质子撞击炮 3D 瞬态爆裂核步进
+	for i in range(_uprising_bursts.size() - 1, -1, -1):
+		var ub: Dictionary = _uprising_bursts[i]
+		var unode: Node3D = ub.node
+		ub.ttl = float(ub.ttl) - dt
+		ub.age = float(ub.age) + dt
+		if float(ub.ttl) <= 0.0 or not is_instance_valid(unode):
+			if is_instance_valid(unode):
+				unode.queue_free()
+			_uprising_bursts.remove_at(i)
+			continue
+		var prog_u := clampf(float(ub.age) / maxf(0.01, float(ub.max_ttl)), 0.0, 1.0)
+		var ease_u := 1.0 - pow(1.0 - prog_u, 2.2)
+		var fade_u := clampf(1.0 - maxf(0.0, (prog_u - 0.35) / 0.65), 0.0, 1.0)
+		var cur_ru := lerpf(float(ub.start_radius), float(ub.max_radius), ease_u)
+		var cnode = ub.get("core_node", null)
+		if is_instance_valid(cnode):
+			var c_ref := float(ub.get("core_ref_r", 71.293))
+			var c_sc := (cur_ru * 0.72) / maxf(1.0, c_ref)
+			(cnode as Node3D).scale = Vector3.ONE * c_sc
+			(cnode as Node3D).rotation.y += dt * 1.8
+		var cmat = ub.get("core_mat", null)
+		if cmat is ShaderMaterial:
+			(cmat as ShaderMaterial).set_shader_parameter("age", float(ub.age))
+			(cmat as ShaderMaterial).set_shader_parameter("opacity", fade_u)
+		var rnode_u = ub.get("ring_node", null)
+		if is_instance_valid(rnode_u):
+			var uni_ref := float(ub.get("ring_uniform_ref", 0.0))
+			if uni_ref > 0.5:
+				(rnode_u as Node3D).scale = Vector3.ONE * ((cur_ru * 0.85) / uni_ref)
+				(rnode_u as Node3D).rotation.y -= dt * 2.2
+			else:
+				(rnode_u as Node3D).scale = Vector3(1.15 / 27.945, cur_ru / 27.869, cur_ru / 27.869)
+		var rmat_u = ub.get("ring_mat", null)
+		if rmat_u is ShaderMaterial:
+			(rmat_u as ShaderMaterial).set_shader_parameter("age", float(ub.age))
+			(rmat_u as ShaderMaterial).set_shader_parameter("opacity", fade_u)

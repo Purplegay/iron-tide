@@ -36,8 +36,10 @@ func _process(delta: float) -> void:
 	_decision_elapsed += delta
 	_decision_wall += BattleClock.control_delta(delta)
 	if not _decision_phase_set and battle.units.size() >= 128:
-		var seat := maxi(0,BattleRequest.house_teams.keys().find(house_id)-1)
-		_decision_wall += LARGE_DECISION_INTERVAL * float(seat % 5) / 5.0
+		var keys: Array = BattleRequest.house_teams.keys()
+		var ai_total := maxi(1, keys.size() - 1)
+		var seat := maxi(0, keys.find(house_id) - 1)
+		_decision_wall += LARGE_DECISION_INTERVAL * float(seat % ai_total) / float(ai_total)
 		_decision_phase_set = true
 	# Strategic polling may wait; accumulated simulation time still advances
 	# production/attack clocks in full when this house next makes a decision.
@@ -46,9 +48,9 @@ func _process(delta: float) -> void:
 	delta = _decision_elapsed
 	_decision_elapsed = 0.0
 	_decision_wall = fmod(_decision_wall,interval)
-	BaseAccess.tick(self,delta)
-	# Multiple factories test the same prerequisites during one synchronous decision.
+	# Multiple factories and access checks test the same prerequisites during one synchronous decision.
 	battle.ai_prerequisite_scan = true
+	BaseAccess.tick(self,delta)
 	run_decisions(delta)
 	battle.ai_prerequisite_scan = false
 	battle.clear_ai_decision_cache()
@@ -145,12 +147,15 @@ func _manage_base(state: Dictionary, buildings: Array, units: Array) -> void:
 	Economy.replace_miners(self)
 	state.reserve = next.get("cost",0) + defense_reserve
 	train_army(buildings,units,next,defense_reserve)
-	# Three houses on the same six-second clock can all plan rallies and
+	# Multiple houses on the same six-second clock can all plan rallies and
 	# dispatch support on one frame. Stagger the first cycle once per save.
-	if battle.frame_pacing != null and battle.frame_pacing.tier >= 2 and not state.get("ops_staggered",false):
-		var seat := BattleRequest.house_teams.keys().find(house_id)
-		state.ops_left = maxf(2.0,float(state.get("ops_left",0))) + 2.0 * (maxi(0,seat-1) % 3)
-		state.ops_staggered = true
+	if not state.get("ops_staggered",false):
+		var keys: Array = BattleRequest.house_teams.keys()
+		var ai_total := maxi(1, keys.size() - 1)
+		if ai_total >= 2:
+			var seat := maxi(0, keys.find(house_id) - 1)
+			state.ops_left = maxf(2.0,float(state.get("ops_left",0))) + 6.0 * float(seat % ai_total) / float(ai_total)
+			state.ops_staggered = true
 	state.ops_left = float(state.get("ops_left",0))-2.0
 	if state.ops_left <= 0:
 		state.ops_left = 6.0
@@ -292,6 +297,17 @@ func place_ready_construction(buildings: Array) -> void:
 			blocked_site_counts.clear()
 
 func next_structure(buildings: Array) -> Dictionary:
+	if battle.roster_faction(house_id) == "gdi":
+		if construction_pending("defense"): return {}
+		var owned_g: Array = battle.owned_building_ids(house_id)
+		# Only Defense Crawler (C4GDI_CRAWLER_DEF) unlocks Guardian & Missile defensive turrets
+		if not owned_g.has("C4GDI_CRAWLER_DEF"): return {}
+		var g_cnt := buildings.filter(func(b): return b.building_id == "C4GDI_GUARDIAN").size()
+		var m_cnt := buildings.filter(func(b): return b.building_id == "C4GDI_MISSILE").size()
+		var pwr: Dictionary = battle._side_power(house_id)
+		if g_cnt < 2 and pwr.produced - pwr.drain >= 35: return GameData.get_building("C4GDI_GUARDIAN")
+		if m_cnt < 2 and pwr.produced - pwr.drain >= 40: return GameData.get_building("C4GDI_MISSILE")
+		return {}
 	# A long tech build must not block recovery after a generator is lost.
 	if Power.needed(self): return GameData.get_building(battle.roster_id("GAPOWR",house_id))
 	if construction_pending("building") or buildings.any(func(b): return b.under_construction and battle.structure_category(b.building_id)!="defense"): return {}
@@ -346,6 +362,18 @@ func next_structure(buildings: Array) -> Dictionary:
 
 func train_army(buildings: Array, units: Array, next: Dictionary, defense_reserve := 0.0) -> void:
 	if battle.ai_population_full(house_id): return
+	if battle.roster_faction(house_id) == "gdi":
+		var avail_g: float = funds - Tactics.committed(battle, house_id) - float(next.get("cost", 0))
+		for b in buildings:
+			if not (b.building_id in Battle.GDI_CRAWLER_BUILDINGS) or not b.is_operational() or b.under_construction or not b.production.is_empty(): continue
+			var gdi_pool: Array = ["C4GDI_TROOPER", "C4GDI_HUNTER", "C4GDI_TITAN"] if b.building_id == "C4GDI_CRAWLER" else (["C4GDI_TROOPER", "C4GDI_HUNTER", "C4GDI_ORCA"] if b.building_id == "C4GDI_CRAWLER_SUP" else ["C4GDI_TROOPER", "C4GDI_HUNTER"])
+			var pick: String = gdi_pool[posmod(units.size() + int(ai_state.get("gdi_pick", 0)), gdi_pool.size())]
+			var ud := GameData.get_unit(pick)
+			var price := float(ud.get("cost", 0))
+			if price > 0.0 and avail_g >= price and b.enqueue(pick):
+				ai_state["gdi_pick"] = int(ai_state.get("gdi_pick", 0)) + 1
+				avail_g -= price
+		return
 	var counts := {}
 	var refinery: String = battle.roster_id("GAREFN",house_id)
 	var miner: String = battle.roster_id("CMIN",house_id)
@@ -409,21 +437,31 @@ func choose_combat_unit(line, budget: float, counts: Dictionary, opponents: Arra
 			best=uid
 	return best
 
+static var _ring_offsets := PackedVector2Array()
+
+static func _get_ring_offsets() -> PackedVector2Array:
+	if _ring_offsets.is_empty():
+		var arr := PackedVector2Array()
+		for ring in range(1, 7):
+			for i in 12:
+				arr.append(Vector2.RIGHT.rotated(TAU * i / 12.0) * ring * 75.0)
+		_ring_offsets = arr
+	return _ring_offsets
+
 func building_site(data: Dictionary, blocked_site_counts: Variant = null) -> Vector2:
 	var _call_log_scope = _COUNTERS.enter(18) if _COUNTERS.owner != 0 else null
 	if data.get("water_bound",false): return Operations.build_spot(self,data.id)
 	# The paid build limit applies to every point in this synchronous search.
 	var limit_reached: bool = not battle.limit_reason(data.id, house_id, true).is_empty()
 	if not limit_reached:
-		for ring in range(1,7):
-			for i in 12:
-				var offset := Vector2.RIGHT.rotated(TAU*i/12.0)*ring*75.0
-				var point: Vector2 = battle.snap_build_pos(base_center+offset)
-				if Tactics.expansion_site_ok(battle,house_id,data,point,""): return point
+		var offsets := _get_ring_offsets()
+		for oi in range(offsets.size()):
+			var point: Vector2 = battle.snap_build_pos(base_center + offsets[oi])
+			if Tactics.expansion_site_ok(battle,house_id,data,point,""): return point
 	# Packed bases can have legal cells between radial samples or beside a later building.
 	var region = preload("res://scripts/world/build_range_preview.gd")
-	var zones: Array = region.placement_zones(battle,data,house_id)
-	var local := Placement.aabb(Building.placement_poly(data))
+	var zones: Array = battle.cached_placement_zones(data, house_id) if battle is Battle else region.placement_zones(battle,data,house_id)
+	var local: Rect2 = battle.cached_placement_aabb(data) if battle is Battle else Placement.aabb(Building.placement_poly(data))
 	var entry: Dictionary = _site_candidates.get(data.id,{})
 	if entry.get("zones")!=zones or entry.get("local")!=local or entry.get("size")!=battle.map_size:
 		entry={"zones":zones,"local":local,"size":battle.map_size,

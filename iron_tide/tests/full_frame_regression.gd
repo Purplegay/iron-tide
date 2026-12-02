@@ -68,10 +68,14 @@ func reference_weapon_allowed(unit, target, w: Dictionary) -> bool:
 	return true
 
 func reference_naval_allowed(unit, target) -> bool:
-	if Unit.TankHero.rank(unit)>=0 and NavalContact.underwater_type(target):return unit.position.distance_squared_to(target.position)<=unit.attack_range*unit.attack_range
 	if not NavalContact.underwater_type(target): return unit.unit_id != "ASW"
 	var flags: Dictionary = GameData.ra2_source_units.get(unit.unit_id, {}).get("extra", {})
-	return int(flags.get("NavalTargeting", 0)) in [1, 2, 3, 4, 5]
+	var targeting := int(flags.get("NavalTargeting", 0))
+	if targeting == 6: return false
+	if targeting in [1, 2, 3, 4, 5, 7]: return true
+	if not NavalContact.submerged(target): return true
+	if Unit.TankHero.rank(unit)>=0: return unit.position.distance_squared_to(target.position)<=unit.attack_range*unit.attack_range
+	return false
 
 func check_target_equivalence() -> void:
 	var targets := []

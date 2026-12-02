@@ -208,6 +208,43 @@ func run() -> void:
 		if is_instance_valid(tgt): free_targets[tgt] = true
 	check(free_targets.size() == 2, "自由进攻波两台 AI 幽浮自动分散吸取两座不同建筑（实际=%d）" % free_targets.size())
 
+	# 悬停防抖回归：DISK 读取原版 JumpjetNoWobbles=yes / JumpjetHeight=750，悬停时高度严格稳定，且 _wobble_freq 按每秒次计算
+	check(free1.flight.no_wobbles and is_equal_approx(free1.flight.height, 750.0) and is_equal_approx(free1.flight._wobble_freq, 0.1 * TAU), "幽浮加载原版 JumpjetNoWobbles=yes、高度 750 与每秒晃动频率")
+	var steady_lift: float = free1._visual_lift()
+	var max_delta := 0.0
+	for _tick in 45:
+		free1._anim += 1.0 / 15.0
+		max_delta = maxf(max_delta, absf(free1._visual_lift() - steady_lift))
+	check(max_delta < 0.0001 and is_equal_approx(steady_lift, 750.0 * free1.flight.HEIGHT_PIXEL), "幽浮悬停期间视觉高度恒定无上下抖动")
+	# 750 高度坠毁与其余 jumpjet 单位晃动频率回归
+	world.paused = false
+	world.ended = false
+	get_tree().paused = false
+	var victim_tank = world.spawn_unit("MTNK", "ally", free1.position + Vector2(12, 0))
+	var victim_hp: float = victim_tank.hp
+	free1.receive_hit(100000)
+	var disc_wreck = null
+	for c in world.projectiles_root.get_children():
+		if c is Projectile and c.splinters.get("hull_id") == "DISK":
+			disc_wreck = c
+			break
+	check(disc_wreck != null and is_equal_approx(float(disc_wreck.splinters.height), steady_lift), "幽浮 750 高度被击毁后按实际巡航高度起坠")
+	if disc_wreck != null:
+		disc_wreck._physics_process(0.86)
+		check(float(disc_wreck.splinters.height) > 0.0 and float(disc_wreck.splinters.height) < steady_lift, "幽浮坠毁 0.86s 时处于半空旋转下降阶段")
+		disc_wreck._physics_process(3.0)
+		check(disc_wreck._detonated and victim_tank.hp < victim_hp, "幽浮 750 高度坠毁在 3.0s 内触地引爆并伤害地面目标")
+	var zep_unit = world.spawn_unit("ZEP", "ally", Vector2(1600, 1400))
+	var jj_unit = world.spawn_unit("JUMPJET", "ally", Vector2(1650, 1400))
+	var schp_unit = world.spawn_unit("SCHP", "ally", Vector2(1700, 1400))
+	var shad_unit = world.spawn_unit("SHAD", "ally", Vector2(1750, 1400))
+	jj_unit.logistics.air_lift = 1.0
+	jj_unit._seed = 0
+	jj_unit._anim = 0.6
+	check(zep_unit.flight.no_wobbles and is_equal_approx(zep_unit.flight.height, 750.0), "基洛夫保持 JumpjetNoWobbles=yes 与高度 750")
+	check(jj_unit.flight.no_wobbles and is_equal_approx(jj_unit._visual_lift(), 500.0 * jj_unit.flight.HEIGHT_PIXEL + 2.5), "火箭飞行兵保留专属 2.4s 柔和悬停摆动")
+	check(not schp_unit.flight.no_wobbles and is_equal_approx(schp_unit.flight._wobble_freq, 0.01 * TAU) and not shad_unit.flight.no_wobbles and is_equal_approx(shad_unit.flight._wobble_freq, 0.01 * TAU), "武直与夜鹰按每秒摆动频率计算且不再被放大 15 倍")
+
 	Ra2Sfx.stop_all()
 	Music.stop()
 	Music.player.stream = null

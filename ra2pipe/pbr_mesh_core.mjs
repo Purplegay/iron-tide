@@ -13,6 +13,61 @@ const materialTex = decodePng(materialBytes);
 export const hash = b => createHash('sha256').update(b).digest('hex');
 export const MATERIAL_SHA256 = hash(materialBytes);
 
+// Load any seamless AI armor detail texture (PNG) with precomputed grayscale height map
+// for triplanar albedo modulation + 3-point gradient normal bump mapping!
+export function loadAiTexture(fileUrlOrPath) {
+  const bytes = fs.readFileSync(fileUrlOrPath);
+  const tex = decodePng(bytes);
+  const w = tex.width, h = tex.height, rgba = tex.rgba;
+  const height = new Float32Array(w * h);
+  let sumR = 0, sumG = 0, sumB = 0, sumH = 0;
+  for (let i = 0; i < w * h; i++) {
+    const k = i * 4;
+    const r = rgba[k] / 255, g = rgba[k + 1] / 255, b = rgba[k + 2] / 255;
+    const lum = r * 0.299 + g * 0.587 + b * 0.114;
+    height[i] = lum;
+    sumR += r; sumG += g; sumB += b; sumH += lum;
+  }
+  const inv = 1 / Math.max(1, w * h);
+  return {
+    width: w, height: h, rgba, heightMap: height,
+    meanR: sumR * inv, meanG: sumG * inv, meanB: sumB * inv, meanH: sumH * inv,
+    sha256: hash(bytes),
+  };
+}
+
+function sampleAiTex2D(aiTex, u, v) {
+  const w = aiTex.width, h = aiTex.height, rgba = aiTex.rgba, hm = aiTex.heightMap;
+  const fu = wrap01(u) * (w - 1);
+  const fv = wrap01(v) * (h - 1);
+  const x0 = fu | 0, y0 = fv | 0;
+  const x1 = (x0 + 1) % w, y1 = (y0 + 1) % h;
+  const fx = fu - x0, fy = fv - y0;
+  const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+  const i00 = y0 * w + x0, i10 = y0 * w + x1, i01 = y1 * w + x0, i11 = y1 * w + x1;
+  const r = (rgba[i00 * 4] * w00 + rgba[i10 * 4] * w10 + rgba[i01 * 4] * w01 + rgba[i11 * 4] * w11) / 255;
+  const g = (rgba[i00 * 4 + 1] * w00 + rgba[i10 * 4 + 1] * w10 + rgba[i01 * 4 + 1] * w01 + rgba[i11 * 4 + 1] * w11) / 255;
+  const b = (rgba[i00 * 4 + 2] * w00 + rgba[i10 * 4 + 2] * w10 + rgba[i01 * 4 + 2] * w01 + rgba[i11 * 4 + 2] * w11) / 255;
+  const hv = hm[i00] * w00 + hm[i10] * w10 + hm[i01] * w01 + hm[i11] * w11;
+  return [r, g, b, hv];
+}
+
+export function triplanarAiSample(aiTex, wp, mn, scale = 30.0) {
+  const ax = Math.abs(mn[0]), ay = Math.abs(mn[1]), az = Math.abs(mn[2]);
+  const px = ax * ax * ax, py = ay * ay * ay, pz = az * az * az;
+  const sum = px + py + pz + 1e-6;
+  const wx = px / sum, wy = py / sum, wz = pz / sum;
+  const sz = sampleAiTex2D(aiTex, (wp[0] + 22) / scale, (wp[1] + 19) / scale);
+  const sy = sampleAiTex2D(aiTex, (wp[0] + 22) / scale, (wp[2] + 11) / scale);
+  const sx = sampleAiTex2D(aiTex, (wp[1] + 19) / scale, (wp[2] + 11) / scale);
+  return [
+    sx[0] * wx + sy[0] * wy + sz[0] * wz,
+    sx[1] * wx + sy[1] * wy + sz[1] * wz,
+    sx[2] * wx + sy[2] * wy + sz[2] * wz,
+    sx[3] * wx + sy[3] * wy + sz[3] * wz,
+  ];
+}
+
 // --- Vector math helpers ---
 export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -457,6 +512,136 @@ export class PbrMesh {
       this.tri(apex, pts[i], pts[j], material, null, [0.45, 0.75, 0.75]);
     }
   }
+
+  // Multi-section loft along X axis: sections = [{ x, pts: [[y, z], ...] }, ...]
+  loftX(sections, mat, { capBack = true, capFront = true, wear = 0.28, hardness = 0.90 } = {}) {
+    const grid = sections.map(s => s.pts.map(([y, z]) => [s.x, y, z]));
+    this.addGrid(grid, mat, {
+      closedU: false,
+      closedV: true,
+      hardness,
+      wearFn: r => (r === 0 || r === sections.length - 1 ? wear * 1.25 : wear * 0.45),
+    });
+    if (capBack) {
+      const s = sections[0];
+      let cy = 0, cz = 0;
+      for (const [y, z] of s.pts) { cy += y; cz += z; }
+      cy /= s.pts.length; cz /= s.pts.length;
+      const ctr = [s.x, cy, cz];
+      for (let i = 0; i < s.pts.length; i++) {
+        const j = (i + 1) % s.pts.length;
+        this.tri(ctr, grid[0][j], grid[0][i], mat, null, [0.05, wear * 0.55, wear * 0.55]);
+      }
+    }
+    if (capFront) {
+      const last = sections.length - 1;
+      const s = sections[last];
+      let cy = 0, cz = 0;
+      for (const [y, z] of s.pts) { cy += y; cz += z; }
+      cy /= s.pts.length; cz /= s.pts.length;
+      const ctr = [s.x, cy, cz];
+      for (let i = 0; i < s.pts.length; i++) {
+        const j = (i + 1) % s.pts.length;
+        this.tri(ctr, grid[last][i], grid[last][j], mat, null, [0.05, wear * 0.55, wear * 0.55]);
+      }
+    }
+  }
+
+  // 8-chamfer beveled hard-surface block (never use raw boxy cubes!)
+  chamferBox(x0, x1, y0, y1, z0, z1, mat, { b = 0.42, wear = 0.28, hardness = 0.88 } = {}) {
+    if (x0 > x1) { const t = x0; x0 = x1; x1 = t; }
+    if (y0 > y1) { const t = y0; y0 = y1; y1 = t; }
+    if (z0 > z1) { const t = z0; z0 = z1; z1 = t; }
+    const bx = Math.min(b, (x1 - x0) * 0.28);
+    const by = Math.min(b, (y1 - y0) * 0.28);
+    const bz = Math.min(b, (z1 - z0) * 0.28);
+    const rectPts = (ya, yb, za, zb, inset) => {
+      const ci = Math.min(inset, (yb - ya) * 0.24, (zb - za) * 0.24);
+      return [
+        [ya + ci, za], [yb - ci, za], [yb, za + ci], [yb, zb - ci],
+        [yb - ci, zb], [ya + ci, zb], [ya, zb - ci], [ya, za + ci],
+      ];
+    };
+    this.loftX([
+      { x: x0, pts: rectPts(y0 + by * 0.8, y1 - by * 0.8, z0 + bz * 0.8, z1 - bz * 0.8, by * 0.7) },
+      { x: x0 + bx, pts: rectPts(y0, y1, z0, z1, Math.min(by, bz)) },
+      { x: x1 - bx, pts: rectPts(y0, y1, z0, z1, Math.min(by, bz)) },
+      { x: x1, pts: rectPts(y0 + by * 0.8, y1 - by * 0.8, z0 + bz * 0.8, z1 - bz * 0.8, by * 0.7) },
+    ], mat, { wear, hardness });
+  }
+
+  // Beveled extrusion along Y axis from an XZ polygon
+  extrudeY(polyXZ, y0, y1, mat, { sideMat = null, capMat = null, wear = 0.28, bevel = 0.35 } = {}) {
+    if (y0 > y1) { const t = y0; y0 = y1; y1 = t; }
+    const n = polyXZ.length;
+    let cx = 0, cz = 0;
+    for (const [x, z] of polyXZ) { cx += x; cz += z; }
+    cx /= n; cz /= n;
+    if (bevel > 0 && Math.abs(y1 - y0) > bevel * 2.1) {
+      const inset = polyXZ.map(([x, z]) => {
+        const dx = x - cx, dz = z - cz;
+        const d = Math.hypot(dx, dz) || 1;
+        const sh = Math.min(bevel, d * 0.32);
+        return [x - (dx / d) * sh, z - (dz / d) * sh];
+      });
+      const rings = [
+        inset.map(([x, z]) => [x, y0, z]),
+        polyXZ.map(([x, z]) => [x, y0 + bevel, z]),
+        polyXZ.map(([x, z]) => [x, y1 - bevel, z]),
+        inset.map(([x, z]) => [x, y1, z]),
+      ];
+      for (let r = 0; r < 3; r++) {
+        const mm = r === 1 ? mat : (sideMat || mat);
+        const w0 = r === 0 ? wear * 1.15 : wear * 0.45;
+        const w1 = r === 2 ? wear * 1.15 : wear * 0.45;
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n;
+          this.quad(rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i], mm, null, [w0, w0, w1, w1]);
+        }
+      }
+      const c0 = [cx, y0, cz], c1 = [cx, y1, cz];
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        this.tri(c0, rings[0][j], rings[0][i], capMat || mat, null, [0.05, wear * 0.5, wear * 0.5]);
+        this.tri(c1, rings[3][i], rings[3][j], capMat || mat, null, [0.05, wear * 0.5, wear * 0.5]);
+      }
+      return;
+    }
+    const r0 = polyXZ.map(([x, z]) => [x, y0, z]);
+    const r1 = polyXZ.map(([x, z]) => [x, y1, z]);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      this.quad(r0[i], r0[j], r1[j], r1[i], mat, null, [wear, wear, wear, wear]);
+    }
+    const c0 = [cx, y0, cz], c1 = [cx, y1, cz];
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      this.tri(c0, r0[j], r0[i], capMat || mat, null, [0.05, wear * 0.45, wear * 0.45]);
+      this.tri(c1, r1[i], r1[j], capMat || mat, null, [0.05, wear * 0.45, wear * 0.45]);
+    }
+  }
+
+  tubeStrip(pts, r, mat, segs = 10) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      this.cylinder(pts[i], pts[i + 1], r, r, mat, segs, i === 0, i === pts.length - 2);
+    }
+  }
+
+  sphere(center, r, mat, segU = 12, segV = 8) {
+    const [cx, cy, cz] = center;
+    const grid = [];
+    for (let iv = 0; iv <= segV; iv++) {
+      const phi = (iv / segV) * Math.PI;
+      const sp = Math.sin(phi), cp = Math.cos(phi);
+      const row = [];
+      for (let iu = 0; iu < segU; iu++) {
+        const th = (iu / segU) * Math.PI * 2;
+        row.push([cx + r * sp * Math.cos(th), cy + r * sp * Math.sin(th), cz + r * cp]);
+      }
+      grid.push(row);
+    }
+    this.addGrid(grid, mat, { closedU: false, closedV: true, hardness: 0.25, wearFn: () => 0.18 });
+  }
 }
 
 // --- 2-Bone Analytical Leg IK ---
@@ -551,16 +736,22 @@ export function renderPbr(mesh, frame, tile, origin = [64, 94], modelScale = 1.2
     }
   }
 
-  // --- Pass 2: Cook-Torrance GGX PBR Rasterization ---
+  // --- Pass 2: Cook-Torrance GGX PBR + AI Triplanar Bump + Clearcoat + Studio IBL ---
+  const aiTexObj = opts.aiTex || null;
+  const bounceLights = opts.bounceLights || null;
+  const useAces = !!opts.aces;
+  const defaultClearcoat = opts.defaultClearcoat ?? (aiTexObj ? 0.38 : 0.0);
+  const acesTone = v => (v <= 0 ? 0 : (v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14));
+
   for (let fi = 0; fi < mesh.faces.length; fi++) {
     const f = mesh.faces[fi];
     const mat = mats[f.material];
     if (!mat) throw new Error('Unknown material: ' + f.material);
 
     const rotN = n => [n[0] * cs - n[1] * sn, n[0] * sn + n[1] * cs, n[2]];
-    let a = { ...projectIso(f.p[0], frame, origin, modelScale), p: f.p[0], n: rotN(f.n[0]), w: f.w[0] };
-    let b = { ...projectIso(f.p[1], frame, origin, modelScale), p: f.p[1], n: rotN(f.n[1]), w: f.w[1] };
-    let c = { ...projectIso(f.p[2], frame, origin, modelScale), p: f.p[2], n: rotN(f.n[2]), w: f.w[2] };
+    let a = { ...projectIso(f.p[0], frame, origin, modelScale), p: f.p[0], n: rotN(f.n[0]), rn: f.n[0], w: f.w[0] };
+    let b = { ...projectIso(f.p[1], frame, origin, modelScale), p: f.p[1], n: rotN(f.n[1]), rn: f.n[1], w: f.w[1] };
+    let c = { ...projectIso(f.p[2], frame, origin, modelScale), p: f.p[2], n: rotN(f.n[2]), rn: f.n[2], w: f.w[2] };
     a.x *= scale; a.y *= scale;
     b.x *= scale; b.y *= scale;
     c.x *= scale; c.y *= scale;
@@ -579,11 +770,15 @@ export function renderPbr(mesh, frame, tile, origin = [64, 94], modelScale = 1.2
     const isTeam = !!mat.isTeam;
     const keepNeutral = !!mat.keepNeutral;
     const warmMetal = !!mat.warmMetal;
-    const rough = mat.roughness ?? 0.42;
-    const rough2 = rough * rough;
-    const alpha2 = rough2 * rough2;
+    const isLens = !!mat.lens;
+    const roughBase = mat.roughness ?? 0.42;
     const metal = mat.metalness ?? 0.5;
     const texStr = mat.texStrength ?? 0.22;
+    const aiTexStr = aiTexObj ? (mat.aiTex ?? (texStr > 0.05 ? clamp(texStr * 2.4, 0.25, 0.78) : 0)) : 0;
+    const bumpStr = aiTexObj ? (mat.bump ?? (aiTexStr > 0 ? aiTexStr * 0.36 : 0)) : 0;
+    const texScale = mat.texScale ?? 26.0;
+    const ccStrength = mat.clearcoat ?? (metal > 0.7 ? 0.58 : defaultClearcoat);
+    const useEnhanced = !!(aiTexObj || mat.clearcoat || useAces || bounceLights);
 
     for (let y = y0; y < y1; y++) {
       const py = y + 0.5;
@@ -603,9 +798,21 @@ export function renderPbr(mesh, frame, tile, origin = [64, 94], modelScale = 1.2
 
         const at = idx * 4;
         if (isLamp) {
-          rgba[at] = mat.base[0];
-          rgba[at + 1] = mat.base[1];
-          rgba[at + 2] = mat.base[2];
+          if (mat.edge && useEnhanced) {
+            let nx0 = A * a.n[0] + B * b.n[0] + C * c.n[0];
+            let ny0 = A * a.n[1] + B * b.n[1] + C * c.n[1];
+            let nz0 = A * a.n[2] + B * b.n[2] + C * c.n[2];
+            const nl0 = Math.hypot(nx0, ny0, nz0) || 1;
+            const nv = Math.max(0.1, Math.abs((nx0 * viewDir[0] + ny0 * viewDir[1] + nz0 * viewDir[2]) / nl0));
+            const core = Math.pow(nv, 0.75);
+            rgba[at] = clamp(Math.round(mat.base[0] * (1 - 0.35 * core) + mat.edge[0] * (0.35 * core)), 0, 255);
+            rgba[at + 1] = clamp(Math.round(mat.base[1] * (1 - 0.35 * core) + mat.edge[1] * (0.35 * core)), 0, 255);
+            rgba[at + 2] = clamp(Math.round(mat.base[2] * (1 - 0.35 * core) + mat.edge[2] * (0.35 * core)), 0, 255);
+          } else {
+            rgba[at] = mat.base[0];
+            rgba[at + 1] = mat.base[1];
+            rgba[at + 2] = mat.base[2];
+          }
           rgba[at + 3] = 255;
           emissive[idx] = 1;
           continue;
@@ -623,7 +830,7 @@ export function renderPbr(mesh, frame, tile, origin = [64, 94], modelScale = 1.2
 
         let ndv = nx * viewDir[0] + ny * viewDir[1] + nz * viewDir[2];
         if (ndv < 0) { nx = -nx; ny = -ny; nz = -nz; ndv = -ndv; }
-        ndv = Math.max(ndv, 0.04);
+        ndv = Math.max(ndv, 0.05);
 
         const wear = clamp(A * a.w + B * b.w + C * c.w, 0, 1);
 
@@ -637,16 +844,64 @@ export function renderPbr(mesh, frame, tile, origin = [64, 94], modelScale = 1.2
             if (shadow[rowOff + sx0 + dx] <= lp.d + 0.55) litCount++;
           }
         }
-        const sunVis = 0.30 + 0.70 * (litCount / 9);
+        const sunVis = 0.14 + 0.86 * (litCount / 9);
 
-        const texL = armorTexSample([wp0, wp1, wp2], [nx, ny, nz]);
-        const microGrain = Math.sin(wp0 * 21.3 + wp1 * 29.7 + wp2 * 15.1) * 0.025;
-        const texMod = 1 - texStr * 0.45 + texL * texStr * 1.15 + microGrain;
-        const scratchWear = Math.pow(wear, 1.35) * (0.62 + 0.55 * smoothstep(0.26, 0.68, texL));
+        let texL = 0.75;
+        let texMulR = 1.0, texMulG = 1.0, texMulB = 1.0;
+        let seamAo = 1.0;
+        if (aiTexStr > 0) {
+          let mnx = A * a.rn[0] + B * b.rn[0] + C * c.rn[0];
+          let mny = A * a.rn[1] + B * b.rn[1] + C * c.rn[1];
+          let mnz = A * a.rn[2] + B * b.rn[2] + C * c.rn[2];
+          const mnl = Math.hypot(mnx, mny, mnz) || 1;
+          mnx /= mnl; mny /= mnl; mnz /= mnl;
+          const wp = [wp0, wp1, wp2];
+          const mn = [mnx, mny, mnz];
+          const smp = triplanarAiSample(aiTexObj, wp, mn, texScale);
+          texL = smp[3];
+          const mR = aiTexObj.meanR, mG = aiTexObj.meanG, mB = aiTexObj.meanB, mH = aiTexObj.meanH;
+          texMulR = clamp(1.0 + (smp[0] - mR) * 1.85 * aiTexStr, 0.40, 1.42);
+          texMulG = clamp(1.0 + (smp[1] - mG) * 1.85 * aiTexStr, 0.40, 1.42);
+          texMulB = clamp(1.0 + (smp[2] - mB) * 1.85 * aiTexStr, 0.40, 1.42);
+          seamAo = smoothstep(mH - 0.44, mH - 0.06, texL) * (0.54 * aiTexStr) + (1.0 - 0.54 * aiTexStr);
+          if (bumpStr > 0) {
+            const eps = 0.42;
+            const hx = triplanarAiSample(aiTexObj, [wp0 + eps, wp1, wp2], mn, texScale)[3] - texL;
+            const hy = triplanarAiSample(aiTexObj, [wp0, wp1 + eps, wp2], mn, texScale)[3] - texL;
+            const hz = triplanarAiSample(aiTexObj, [wp0, wp1, wp2 + eps], mn, texScale)[3] - texL;
+            const bx = hx * cs - hy * sn;
+            const by = hx * sn + hy * cs;
+            const bz = hz;
+            nx -= bx * bumpStr * 4.2;
+            ny -= by * bumpStr * 4.2;
+            nz -= bz * bumpStr * 4.2;
+            const bl = Math.hypot(nx, ny, nz) || 1;
+            nx /= bl; ny /= bl; nz /= bl;
+            ndv = Math.max(0.05, Math.abs(nx * viewDir[0] + ny * viewDir[1] + nz * viewDir[2]));
+          }
+        } else {
+          texL = armorTexSample([wp0, wp1, wp2], [nx, ny, nz]);
+          const microGrain = Math.sin(wp0 * 21.3 + wp1 * 29.7 + wp2 * 15.1) * 0.028;
+          const texMod = 1 - texStr * 0.48 + texL * texStr * 1.18 + microGrain;
+          texMulR = texMod; texMulG = texMod; texMulB = texMod;
+        }
 
-        let rA = (mat.base[0] * (1 - scratchWear * 0.65) + mat.edge[0] * (scratchWear * 0.65)) * texMod;
-        let gA = (mat.base[1] * (1 - scratchWear * 0.65) + mat.edge[1] * (scratchWear * 0.65)) * texMod;
-        let bA = (mat.base[2] * (1 - scratchWear * 0.65) + mat.edge[2] * (scratchWear * 0.65)) * texMod;
+        // Realistic military rolled-steel separation: matte painted flats vs chipped bare-steel bevel edges!
+        const scratchWear = Math.pow(wear, 1.38) * (0.55 + 0.60 * smoothstep(0.28, 0.70, texL));
+        const edgeBare = smoothstep(0.32, 0.78, scratchWear);
+        const rA = (mat.base[0] * (1 - scratchWear * 0.54) + mat.edge[0] * (scratchWear * 0.54)) * texMulR;
+        const gA = (mat.base[1] * (1 - scratchWear * 0.54) + mat.edge[1] * (scratchWear * 0.54)) * texMulG;
+        const bA = (mat.base[2] * (1 - scratchWear * 0.54) + mat.edge[2] * (scratchWear * 0.54)) * texMulB;
+
+        const effMetal = clamp(metal + edgeBare * (1.0 - metal) * 0.65, 0.0, 1.0);
+        // Painted armor flats stay genuinely satin-matte; bare steel/copper/worn edges stay crisp!
+        const matteFloor = (1.0 - effMetal) * 0.16;
+        const roughRaw = aiTexStr > 0
+          ? clamp(roughBase + matteFloor - edgeBare * 0.14 + (0.76 - texL) * 0.16, 0.14, 0.92)
+          : clamp(roughBase + matteFloor - edgeBare * 0.12, 0.14, 0.92);
+        const rough = roughRaw;
+        const rough2 = rough * rough;
+        const alpha2 = rough2 * rough2;
 
         const ndlKey = Math.max(0, nx * keyDir[0] + ny * keyDir[1] + nz * keyDir[2]);
         const ndlFill = Math.max(0, nx * fillDir[0] + ny * fillDir[1] + nz * fillDir[2]);
@@ -661,53 +916,115 @@ export function renderPbr(mesh, frame, tile, origin = [64, 94], modelScale = 1.2
         const dRimDen = ndhRim * ndhRim * (alpha2 - 1) + 1;
         const ggxRim = alpha2 / (Math.PI * dRimDen * dRimDen + 1e-4);
 
-        const fresnel = Math.pow(1 - ndv, 3.6);
-        const f0 = 0.04 + 0.72 * metal;
+        // Physically grounded Schlick Fresnel (low dielectric F0=0.04 on paint -> NO plastic glare; metallic F0 tinted!)
+        const fresnel = Math.pow(1 - ndv, 4.6);
+        const f0 = 0.04 + 0.82 * effMetal;
         const F = f0 + (1 - f0) * fresnel;
 
+        // Grounded Outdoor Battlefield Horizon IBL (deep earth below horizon, crisp overcast sky above — real steel look!)
         const reflZ = 2 * ndv * nz - viewDir[2];
-        const envFactor = smoothstep(-0.3, 0.85, reflZ);
-        const envR = 20 + envFactor * 74;
-        const envG = 23 + envFactor * 80;
-        const envB = 30 + envFactor * 92;
+        const skyDom = smoothstep(-0.04, 0.42, reflZ);
+        const zenithGlow = smoothstep(0.45, 0.95, reflZ);
+        const horizonLine = Math.exp(-Math.pow((reflZ - 0.02) * 11.0, 2)) * (0.42 + 0.35 * effMetal);
+        // Dark muddy ground reflection below horizon -> creates authentic dark-vs-bright metal contrast bands!
+        const envR = 12 + skyDom * 66 + zenithGlow * 34 + horizonLine * 54;
+        const envG = 14 + skyDom * 72 + zenithGlow * 38 + horizonLine * 52;
+        const envB = 16 + skyDom * 84 + zenithGlow * 48 + horizonLine * 48;
+        // Eliminate plastic white clearcoat wash: keep only micro-sheen on bare worn metal edges
+        const edgeGlint = edgeBare * Math.pow(ndhKey, 88) * 0.55 * sunVis * (ndlKey > 0 ? 1 : 0);
 
-        const diffScale = 1 - metal * 0.38;
-        const keyDiffuse = ndlKey * sunVis * 0.92;
-        const fillDiffuse = ndlFill * 0.28;
-        const ambDiffuse = 0.25 + 0.20 * skyFactor;
+        let bncR = 0, bncG = 0, bncB = 0;
+        if (bounceLights && !isTeam) {
+          const reflFactor = 0.45 + 0.55 * (1.0 - rough);
+          for (let bi = 0; bi < bounceLights.length; bi++) {
+            const bl = bounceLights[bi];
+            const asc = bl.axisScale || [1, 1, 1];
+            const dd = Math.hypot((wp0 - bl.pos[0]) * asc[0], (wp1 - bl.pos[1]) * asc[1], (wp2 - bl.pos[2]) * asc[2]);
+            const att = Math.exp(-dd / (bl.radius || 8.0)) * (bl.strength || 0.45) * reflFactor;
+            bncR += bl.color[0] * att;
+            bncG += bl.color[1] * att;
+            bncB += bl.color[2] * att;
+          }
+        }
 
-        const specKey = Math.min(1.4, ggxKey * ndlKey * sunVis * F * 0.32);
-        const specRim = Math.min(0.95, ggxRim * ndlRim * F * 0.22) + fresnel * (0.14 + 0.22 * metal) * (0.35 + 0.65 * ndlRim);
+        // Authentic heavy armor lighting balance: crisp sunlit face vs deep grounded cold shadow side
+        const diffScale = 1 - effMetal * 0.62;
+        const keyDiffuse = ndlKey * sunVis * 1.04;
+        const fillDiffuse = ndlFill * 0.16;
+        const ambDiffuse = 0.14 + 0.14 * skyFactor;
 
-        if (isTeam) {
-          const shade = (ambDiffuse + keyDiffuse + fillDiffuse) * 0.96 + specKey * 0.48 + specRim * 0.28 + scratchWear * 0.16;
-          const outR = clamp(Math.round(rA * shade), 28, 200);
-          const outGB = clamp(Math.round(gA * shade * 0.84), 5, 43);
-          rgba[at] = outR;
-          rgba[at + 1] = outGB;
-          rgba[at + 2] = outGB;
+        // Focused GGX metallic specular (tight, energy-conserved, strictly attenuated in shadows)
+        const litGate = smoothstep(0.02, 0.22, ndlKey);
+        const specKey = Math.min(1.45, ggxKey * ndlKey * sunVis * F * (0.18 + 0.34 * effMetal)) * litGate;
+        // Subtle grazing metallic silhouette catch-light only (eliminates 188..220 plastic white rim fog!)
+        const specRim = Math.min(0.45, ggxRim * ndlRim * F * (0.06 + 0.14 * effMetal)) + fresnel * (0.03 + 0.16 * effMetal) * (0.25 + 0.75 * ndlRim);
+
+        if (isLens) {
+          const glint = Math.pow(ndhKey, 64) * 1.75 * sunVis + Math.pow(ndhRim, 32) * 0.55 + horizonLine * 0.35;
+          const rimG = Math.pow(1 - ndv, 2.6) * 0.32;
+          const lr = clamp(mat.base[0] * (0.34 + 0.52 * ndlKey * sunVis) + glint * 170 + rimG * 40, 0, 255);
+          const lg = clamp(mat.base[1] * (0.42 + 0.58 * ndv) + glint * 200 + rimG * 78, 0, 255);
+          const lb = clamp(mat.base[2] * (0.48 + 0.60 * ndv) + glint * 220 + rimG * 96, 0, 255);
+          rgba[at] = Math.round(lr);
+          rgba[at + 1] = Math.round(lg);
+          rgba[at + 2] = Math.round(lb);
           rgba[at + 3] = 255;
+        } else if (isTeam) {
+          const maxR = opts.teamMaxR ?? 200;
+          const maxGB = opts.teamMaxGB ?? 43;
+          // Satin military painted armor: deep grounded shadows, restrained specular, crisp bare-edge wear
+          const shade = (ambDiffuse * 1.15 + keyDiffuse * 0.96 + fillDiffuse) * seamAo
+            + specKey * 0.36 + edgeGlint * 0.26 + specRim * 0.18 + scratchWear * 0.14;
+          if (mat.teamBlue) {
+            // Direct pre-compensated #57a8ff house_remap blue BEFORE 2x SSAA downsample (zero crimson fringe!)
+            const lv = clamp((rA * shade) / 218.0, 0.12, 1.0);
+            const blueDir = mat.teamBlueDir || [0.3411764706 / 0.98, 0.6588235294, 1.0];
+            rgba[at] = clamp(Math.round(blueDir[0] * lv * 255), 0, 255);
+            rgba[at + 1] = clamp(Math.round(blueDir[1] * lv * 255), 0, 255);
+            rgba[at + 2] = clamp(Math.round(blueDir[2] * lv * 255), 0, 255);
+            rgba[at + 3] = 255;
+          } else {
+            const outR = clamp(Math.round(rA * shade), 24, maxR);
+            const outGB = clamp(Math.round(gA * shade * 0.72), 4, maxGB);
+            rgba[at] = outR;
+            rgba[at + 1] = outGB;
+            rgba[at + 2] = outGB;
+            rgba[at + 3] = 255;
+          }
         } else {
-          const totalDiff = (ambDiffuse + keyDiffuse + fillDiffuse) * diffScale;
-          const envWeight = (0.10 + 0.34 * metal) * (1 - rough * 0.68);
-          const sr = (1 - metal * 0.55) * 234 + metal * 0.55 * Math.min(255, rA * 1.4);
-          const sg = (1 - metal * 0.55) * 240 + metal * 0.55 * Math.min(255, gA * 1.4);
-          const sb = (1 - metal * 0.55) * 252 + metal * 0.55 * Math.min(255, bA * 1.4);
+          const totalDiff = (ambDiffuse + keyDiffuse + fillDiffuse) * diffScale * seamAo;
+          // Conductor reflections are tinted by metal's own albedo; dielectrics stay dark & low-reflection (zero plastic sheen!)
+          const metalReflWeight = effMetal * (0.52 + 0.48 * (1.0 - rough)) * (0.28 + 0.72 * sunVis) * seamAo;
+          const paintReflWeight = (1.0 - effMetal) * 0.055 * (1.0 - rough * 0.75) * (0.35 + 0.65 * sunVis);
+          const sr = (1 - effMetal * 0.86) * 218 + effMetal * 0.86 * Math.min(255, rA * 1.48);
+          const sg = (1 - effMetal * 0.86) * 224 + effMetal * 0.86 * Math.min(255, gA * 1.48);
+          const sb = (1 - effMetal * 0.86) * 234 + effMetal * 0.86 * Math.min(255, bA * 1.48);
 
-          let outR = rA * totalDiff + envR * envWeight * (0.4 + 0.6 * sunVis) + sr * specKey + 185 * specRim;
-          let outG = gA * totalDiff + envG * envWeight * (0.4 + 0.6 * sunVis) + sg * specKey + 198 * specRim;
-          let outB = bA * totalDiff + envB * envWeight * (0.4 + 0.6 * sunVis) + sb * specKey + 218 * specRim;
+          const mEnvR = (rA / 255) * envR * 1.65;
+          const mEnvG = (gA / 255) * envG * 1.65;
+          const mEnvB = (bA / 255) * envB * 1.65;
 
-          const groundAO = 0.85 + 0.15 * smoothstep(0, 6.5, wp2);
+          let outR = rA * totalDiff + mEnvR * metalReflWeight + envR * paintReflWeight + sr * (specKey + specRim + edgeGlint) + bncR * 255;
+          let outG = gA * totalDiff + mEnvG * metalReflWeight + envG * paintReflWeight + sg * (specKey + specRim + edgeGlint) + bncG * 255;
+          let outB = bA * totalDiff + mEnvB * metalReflWeight + envB * paintReflWeight + sb * (specKey + specRim + edgeGlint) + bncB * 255;
+
+          // Heavy grounded weight: deeper undercarriage AO + subtle lower-hull grime/dust grounding
+          const groundAO = 0.70 + 0.30 * smoothstep(0, 7.2, wp2);
           outR *= groundAO; outG *= groundAO; outB *= groundAO;
 
-          if (keepNeutral && outB < outR) outB = outR;
+          if (useAces) {
+            outR = acesTone((outR / 255) * 1.06) * 255;
+            outG = acesTone((outG / 255) * 1.06) * 255;
+            outB = acesTone((outB / 255) * 1.06) * 255;
+          }
+
+          const hasBounce = (bncR + bncG + bncB) > 0.08;
+          if (keepNeutral && !hasBounce && outB < outR) outB = outR;
           if (warmMetal) {
-            // Keep warm metals (copper/gold/brass) strictly out of both team_mask (needs G-B>=0.18*peak)
-            // and mechanical_emission warm lamp (keep R <= 202 unless B >= 104)!
-            outR = clamp(outR, 0, 200);
+            const warmCap = mat.maxR ?? 200;
+            outR = clamp(outR, 0, warmCap);
             const pk = Math.max(outR, outG, outB, 1);
-            const minGap = pk * 0.20;
+            const minGap = pk * (mat.warmGap ?? 0.20);
             if (outG - outB < minGap) {
               outB = Math.max(0, outG - minGap);
             }
@@ -738,12 +1055,12 @@ export function renderPbr(mesh, frame, tile, origin = [64, 94], modelScale = 1.2
         const [ox, oy] = aoOffsets[k];
         const dn = depth[(y + oy) * size + (x + ox)];
         const delta = dn - d0;
-        if (delta > 0.30 && delta < 8.5) {
-          occ += k < 8 ? 0.064 : 0.034;
+        if (delta > 0.28 && delta < 8.8) {
+          occ += k < 8 ? 0.078 : 0.042;
         }
       }
       if (occ > 0) {
-        const factor = Math.max(0.40, 1 - occ);
+        const factor = Math.max(0.32, 1 - occ);
         const at = idx * 4;
         rgba[at] = Math.round(rgba[at] * factor);
         rgba[at + 1] = Math.round(rgba[at + 1] * factor);
@@ -794,11 +1111,11 @@ export function renderPbr(mesh, frame, tile, origin = [64, 94], modelScale = 1.2
 }
 
 // Helper to save a 512px hero close-up + 8-view turnaround on neutral slate studio bg
-export function writePreviewPack(meshFn, outDir, stem, { modelScale = 1.35, origin = [64, 94], heroFrame = 3, heroOrigin = [64, 90], heroScale = 1.55, poses = null, materials = null } = {}) {
+export function writePreviewPack(meshFn, outDir, stem, { modelScale = 1.35, origin = [64, 94], heroFrame = 3, heroOrigin = [64, 90], heroScale = 1.55, poses = null, materials = null, renderOpts = {} } = {}) {
   fs.mkdirSync(outDir, { recursive: true });
   const mesh0 = meshFn(0);
   const heroSize = 512;
-  const hero = renderPbr(mesh0, heroFrame, heroSize, heroOrigin, heroScale, { ss: 2, allowClip: true, materials });
+  const hero = renderPbr(mesh0, heroFrame, heroSize, heroOrigin, heroScale, { ss: 2, allowClip: true, materials, ...renderOpts });
   const heroBg = new Uint8Array(heroSize * heroSize * 4);
   for (let i = 0; i < heroSize * heroSize; i++) {
     const a = hero.rgba[i * 4 + 3] / 255;
@@ -824,7 +1141,7 @@ export function writePreviewPack(meshFn, outDir, stem, { modelScale = 1.35, orig
   for (let idx = 0; idx < slots.length; idx++) {
     const { p, f } = slots[idx];
     if (!cache.has(p)) cache.set(p, meshFn(p));
-    const r = renderPbr(cache.get(p), f, tile, origin, modelScale, { ss: 2, allowClip: true, materials });
+    const r = renderPbr(cache.get(p), f, tile, origin, modelScale, { ss: 2, allowClip: true, materials, ...renderOpts });
     const dx = (idx % cols) * tile, dy = Math.floor(idx / cols) * tile;
     for (let y = 0; y < tile; y++) {
       for (let x = 0; x < tile; x++) {

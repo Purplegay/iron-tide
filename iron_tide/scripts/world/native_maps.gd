@@ -1,8 +1,8 @@
 extends RefCounted
 ## Retail map cells, not a procedural layout with a retail name.
-const IDS := ["yr_isleland","yr_ice_age","yr_crctbrd","yr_deepfrze","yr_riverram","yr_mojosprt","yr_unrepent","yr_irvineca","yr_monsterm","yr_transylv","yr_highexpr","yr_moonpatr", "yr_hidvally", "yr_dunepatr", "yr_dryheat", "yr_groundze", "yr_fourcorners", "yr_tourofegypt", "yr_bayopigs", "yr_pacific", "yr_seaofiso", "yr_tsunami", "yr_potomac", "yr_amazon", "yr_lostlake", "yr_shrapnel", "yr_arena", "yr_oceansid", "yr_hills", "yr_valley", "yr_dustbowl", "yr_newhghts", "yr_hailmary", "yr_grinder"]
+const IDS := ["yr_isleland","yr_ice_age","yr_crctbrd","yr_deepfrze","yr_riverram","yr_mojosprt","yr_unrepent","yr_irvineca","yr_monsterm","yr_transylv","yr_highexpr","yr_moonpatr", "yr_hidvally", "yr_dunepatr", "yr_dryheat", "yr_groundze", "yr_fourcorners", "yr_tourofegypt", "yr_bayopigs", "yr_pacific", "yr_seaofiso", "yr_tsunami", "yr_potomac", "yr_amazon", "yr_lostlake", "yr_shrapnel", "yr_arena", "yr_oceansid", "yr_hills", "yr_valley", "yr_dustbowl", "yr_newhghts", "yr_hailmary", "yr_grinder", "ra3_infinity_isle"]
 const OVERPASS_IDS := ["yr_all02umd", "yr_hills", "yr_amazon", "yr_bayopigs", "yr_grinder", "yr_pacific", "yr_potomac", "yr_seaofiso", "yr_unrepent"]
-const NAMES := ["尤复 · Islands on the Land","尤复 · Ice Age","尤复 · Circuit Board","尤复 · 深度冻结","尤复 · 狂暴河流","尤复 · 魔力之魂","尤复 · 不屈战区","尤复 · 尔湾战区","尤复 · 巨兽战区","尤复 · 古堡战区","尤复 · 高爆战区","尤复 · 月面战区", "尤复 · 隐秘山谷", "尤复 · 沙丘巡逻", "尤复 · 干热沙地", "尤复 · 零点城区", "尤复 · 四角战区", "尤复 · 埃及之旅", "红警2 · 猪湾", "红警2 · 太平洋高地", "红警2 · 隔绝之海", "红警2 · 海啸", "红警2 · 波托马克河", "红警2 · 亚马孙河谷", "红警2 · 失落之湖", "红警2 · 弹片山", "红警2 · 竞技场", "红警2 · 海滨", "红警2 · 丘陵", "红警2 · 宝石谷", "红警2 · 沙尘盆地", "红警2 · 新高地", "红警2 · 孤注一掷", "红警2 · 绞肉机"]
+const NAMES := ["尤复 · Islands on the Land","尤复 · Ice Age","尤复 · Circuit Board","尤复 · 深度冻结","尤复 · 狂暴河流","尤复 · 魔力之魂","尤复 · 不屈战区","尤复 · 尔湾战区","尤复 · 巨兽战区","尤复 · 古堡战区","尤复 · 高爆战区","尤复 · 月面战区", "尤复 · 隐秘山谷", "尤复 · 沙丘巡逻", "尤复 · 干热沙地", "尤复 · 零点城区", "尤复 · 四角战区", "尤复 · 埃及之旅", "红警2 · 猪湾", "红警2 · 太平洋高地", "红警2 · 隔绝之海", "红警2 · 海啸", "红警2 · 波托马克河", "红警2 · 亚马孙河谷", "红警2 · 失落之湖", "红警2 · 弹片山", "红警2 · 竞技场", "红警2 · 海滨", "红警2 · 丘陵", "红警2 · 宝石谷", "红警2 · 沙尘盆地", "红警2 · 新高地", "红警2 · 孤注一掷", "红警2 · 绞肉机", "红警3 · 无限岛"]
 const CELL := 55.0
 const RAMP_CORNERS := [
 	[0,0,0,0],[0,1,1,0],[0,0,1,1],[1,0,0,1],[1,1,0,0],
@@ -367,11 +367,12 @@ static func populate(world) -> void:
 		var campaign_art:bool=false
 		if world.map_layout()=="yr_all02umd":
 			campaign_art=ResourceLoader.exists("res://assets/ra2/hollywood/city/"+id+".png")
-		if not campaign_art and not RA2Art.has_art(id) and RA2Art.allied_finale_site(id).is_empty():continue
+		var ra3_site_art: bool = not RA2Art.ra3_map_site(id).is_empty()
+		if not campaign_art and not ra3_site_art and not RA2Art.has_art(id) and RA2Art.allied_finale_site(id).is_empty():continue
 		var point:=Vector2(site[1],site[2])*CELL
 		var source:Dictionary=row.site_types[id]
 		var dimensions:PackedStringArray=str(source.foundation).to_lower().split("x")
-		if dimensions.size()==2:
+		if dimensions.size()==2 and not ra3_site_art:
 			point+=Vector2(-(float(dimensions[1])-1),(float(dimensions[0])-1))*CELL*.5
 		if world.map_layout() not in ["yr_all02umd","yr_sov07","yr_sov01","yr_all07smd","yr_all01umd"] and world.buildings.any(func(b):return b.position.distance_to(point)<b.radius+50):continue
 		if id in ["CAOILD","CAHSE01","CABHUT"]:
@@ -385,6 +386,15 @@ static func populate(world) -> void:
 			if str(source.canbeoccupied).to_lower()=="yes" and not closed:
 				definition.garrison_slots=int(source.maxnumberoccupants)
 				definition.garrison_weapons=GameData.get_building("NABNKR").garrison_weapons
+				if id == "RA3_TIKIHUT":
+					definition.fire_ports = preload("res://scripts/world/civilian_sites.gd").HOUSE_PORTS
+			if str(source.get("capturable", "no")).to_lower() == "yes":
+				definition.capturable = true
+				definition.unsellable = true
+			if id == "RA3_TIKIHUT":
+				definition.name = "提基草屋"
+			elif id == "RA3_OBSPOST":
+				definition.name = "科技观察站"
 			if not RA2Art.allied_finale_site(id).is_empty():
 				definition.name={"CATECH01":"通讯站","CAMISC06":"营火","CAMISC03":"杂物堆","CAARMY01":"军用帐篷","CAARMY02":"军用帐篷","CARUFGL":"苏军旗帜","CAFRMB":"农舍","CAMACH":"科技维修厂"}.get(id,"中立建筑")
 			if id in ["CAMISC01","CAMISC02"]:
@@ -395,6 +405,8 @@ static func populate(world) -> void:
 			world.Hollywood.configure_facility(building)
 			world.add_child(building);world.buildings.append(building)
 			building._buildup_play=-1
+			if id == "RA3_TIKIHUT":
+				building.special.occupants = []
 		if world.map_layout() in ["yr_sov07","yr_sov01"] and site.size()>3:
 			var placed = world.buildings.back()
 			placed.hp = placed.max_hp * float(site[3]) / 256.0

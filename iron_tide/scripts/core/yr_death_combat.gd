@@ -57,19 +57,72 @@ static func drain(world) -> void:
 static func apply_blast(world, blast: Dictionary) -> void:
 	var point: Vector2 = blast.point
 	var warhead := str(blast.warhead)
-	preload("res://scripts/world/bridge_damage.gd").blast(world,point,float(blast.damage),warhead)
+	var blast_dmg: float = float(blast.damage)
+	preload("res://scripts/world/bridge_damage.gd").blast(world,point,blast_dmg,warhead)
 	# A dead origin cannot safely be a retaliation target or gain veterancy.
 	# House ownership stays in the record; friendly fire follows the warhead.
-	for target in world.units.duplicate() + world.buildings.duplicate():
-		if not is_instance_valid(target) or target.is_queued_for_deletion() or target._dead or target.hp <= 0.0: continue
-		if target is Unit and (is_instance_valid(target.embarked_in) or target.is_air_target()): continue
-		if BattleRequest.friendly(target.side,blast.side) and GameData.warhead_blocks_friendly_damage(warhead): continue
-		var distance: float = target.global_position.distance_to(point)
-		if target is Building:
-			distance = maxf(0.0, distance - target.footprint_clearance(target.global_position.direction_to(point)))
-		if not Ra2Damage.in_spread(distance, warhead): continue
-		var amount := Ra2Damage.target_damage(float(blast.damage), warhead, target, distance)
-		if amount > 0.0: target.receive_hit(amount, "explosive", {}, null, warhead)
+	var spread_cells := Ra2Damage.cells(warhead)
+	if spread_cells > 0.0:
+		var spread_px := spread_cells * Ra2Damage.PX_PER_CELL
+		var blast_side: String = blast.side
+		var block_friendly := GameData.warhead_blocks_friendly_damage(warhead)
+		var blast_slot := BattleRequest.slot_for_side(blast_side) if block_friendly else -1
+		var team_arr := BattleRequest._team_by_slot
+		var use_slot_team := block_friendly and blast_slot >= 0 and blast_slot < team_arr.size() and BattleRequest._team_by_slot_count == BattleRequest.house_teams.size() and not BattleRequest.house_teams.is_empty()
+		var blast_team := team_arr[blast_slot] if use_slot_team else -999
+		var nb = world.neighborhood if world is Battle else null
+		if nb != null and nb.membership.size() > 0:
+			var nearby: Array = nb.nearby(point, spread_px + float(nb.max_footprint) + 1.0)
+			var u_list: Array = []
+			var b_list: Array = []
+			for target in nearby:
+				if not is_instance_valid(target) or target.is_queued_for_deletion(): continue
+				if target is Unit:
+					var u: Unit = target
+					if u._dead or u.hp <= 0.0 or u.embarked_in != null or u.is_air_target(): continue
+					if block_friendly:
+						if use_slot_team and u._side_slot >= 0 and u._side_slot < team_arr.size():
+							if team_arr[u._side_slot] == blast_team: continue
+						elif BattleRequest.friendly(u.side, blast_side): continue
+					var d := u.global_position.distance_to(point)
+					if d > spread_px: continue
+					u_list.append([u, d])
+				elif target is Building:
+					var b: Building = target
+					if b._dead or b.hp <= 0.0: continue
+					if block_friendly:
+						if use_slot_team and b._side_slot >= 0 and b._side_slot < team_arr.size():
+							if team_arr[b._side_slot] == blast_team: continue
+						elif BattleRequest.friendly(b.side, blast_side): continue
+					var d := b.global_position.distance_to(point)
+					d = maxf(0.0, d - b.footprint_clearance(b.global_position.direction_to(point)))
+					if d > spread_px: continue
+					b_list.append([b, d])
+			if u_list.size() > 1:
+				u_list.sort_custom(func(a, b): return (b[0] as Node).is_greater_than(a[0] as Node))
+			if b_list.size() > 1:
+				b_list.sort_custom(func(a, b): return (b[0] as Node).is_greater_than(a[0] as Node))
+			for pair in u_list:
+				var u_hit: Unit = pair[0]
+				if not is_instance_valid(u_hit) or u_hit.is_queued_for_deletion() or u_hit._dead or u_hit.hp <= 0.0: continue
+				var amount := Ra2Damage.target_damage(blast_dmg, warhead, u_hit, pair[1])
+				if amount > 0.0: u_hit.receive_hit(amount, "explosive", {}, null, warhead)
+			for pair in b_list:
+				var b_hit: Building = pair[0]
+				if not is_instance_valid(b_hit) or b_hit.is_queued_for_deletion() or b_hit._dead or b_hit.hp <= 0.0: continue
+				var amount := Ra2Damage.target_damage(blast_dmg, warhead, b_hit, pair[1])
+				if amount > 0.0: b_hit.receive_hit(amount, "explosive", {}, null, warhead)
+		else:
+			for target in world.units.duplicate() + world.buildings.duplicate():
+				if not is_instance_valid(target) or target.is_queued_for_deletion() or target._dead or target.hp <= 0.0: continue
+				if target is Unit and (is_instance_valid(target.embarked_in) or target.is_air_target()): continue
+				if block_friendly and BattleRequest.friendly(target.side, blast_side): continue
+				var distance: float = target.global_position.distance_to(point)
+				if target is Building:
+					distance = maxf(0.0, distance - target.footprint_clearance(target.global_position.direction_to(point)))
+				if distance > spread_px: continue
+				var amount := Ra2Damage.target_damage(blast_dmg, warhead, target, distance)
+				if amount > 0.0: target.receive_hit(amount, "explosive", {}, null, warhead)
 	if blast.get("show_impact", true) and world.position_visible_to("ally", point):
 		if blast.has("weapon_anim"):
 			Ra2Fx.play(world.effects_root, point, blast.weapon_anim)

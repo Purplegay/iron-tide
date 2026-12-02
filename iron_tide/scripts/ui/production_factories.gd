@@ -15,7 +15,8 @@ func candidates() -> Array:
 	var result: Array = []
 	if hud.battle == null or hud.prod_tab in ["building", "defense"]:
 		return result
-	for b in hud.battle.buildings:
+	var side_bldgs: Array = hud.battle._buildings_for_side("ally") if hud.battle is Battle else hud.battle.buildings
+	for b in side_bldgs:
 		if not is_instance_valid(b) or b.is_dead() or b.hp <= 0.0 or b.is_queued_for_deletion() or b.side != "ally" or b.is_refinery() or not hud._factory_matches_deck(b, hud.prod_tab):
 			continue
 		for uid in b.buildable:
@@ -96,22 +97,23 @@ func build(host: Control) -> void:
 	if choices.is_empty():
 		return
 	caption = hud.kit.make_label("", 12, hud.kit.COL_DIM)
+	caption.clip_text = true
 	host.add_child(caption)
 	var grid := GridContainer.new()
 	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 4)
-	grid.add_theme_constant_override("v_separation", 4)
+	grid.add_theme_constant_override("h_separation", 3)
+	grid.add_theme_constant_override("v_separation", 3)
 	host.add_child(grid)
 	for b in choices:
 		var box := VBoxContainer.new()
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		box.add_theme_constant_override("separation", 1)
 		grid.add_child(box)
-		var btn: Button = hud.kit.ra_button(11, 40)
+		var btn: Button = hud.kit.ra_button(11, 38)
 		btn.set_script(hud.ProductionTooltipScript)
 		if is_instance_valid(hud._production_inspector):
 			hud._production_inspector.bind(btn, b.display_name)
-		btn.custom_minimum_size = Vector2(76, 40)
+		btn.custom_minimum_size = Vector2(62, 38)
 		btn.toggle_mode = true
 		btn.clip_text = true
 		btn.focus_mode = Control.FOCUS_NONE

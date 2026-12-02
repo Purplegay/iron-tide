@@ -8,6 +8,7 @@ static var mask:Texture2D
 static var pixels:Image
 static var data:Dictionary={}
 var surface:ShaderMaterial
+var model_3d:HeroVehicle3DModel
 var original_filter:int
 var clock:=0.0
 var body_rect:=Rect2()
@@ -31,10 +32,18 @@ static func configure(actor,color:Color) -> void:
 		actor.hero_art.surface=ShaderMaterial.new()
 		actor.hero_art.surface.shader=preload("res://shaders/peregrine_polar.gdshader")
 	actor.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	actor.material=actor.hero_art.surface
-	actor.material.set_shader_parameter("house_color",color)
-	actor.material.set_shader_parameter("paint_mask",mask)
-	actor.material.set_shader_parameter("atlas_texel",Vector2.ONE/Vector2(texture.get_size()))
+	actor.hero_art.surface.set_shader_parameter("house_color",color)
+	actor.hero_art.surface.set_shader_parameter("paint_mask",mask)
+	actor.hero_art.surface.set_shader_parameter("atlas_texel",Vector2.ONE/Vector2(texture.get_size()))
+	if HeroVehicle3DModel.available("orca"):
+		actor.hero_art.model_3d=HeroVehicle3DModel.attach(actor,"orca")
+		if actor.hero_art.model_3d!=null:
+			actor.hero_art.model_3d.set_house_color(color)
+			actor.material=null
+		else:
+			actor.material=actor.hero_art.surface
+	else:
+		actor.material=actor.hero_art.surface
 	actor.hero_art.tick(actor,0)
 
 static func point(values:Array) -> Vector2:
@@ -80,12 +89,18 @@ func tick(actor,delta:float) -> void:
 	surface.set_shader_parameter("pulse",.8+.2*sin(clock*2.4))
 	surface.set_shader_parameter("broken",actor.special.has("hero_wreck"))
 	surface.set_shader_parameter("online",not actor.special.has("hero_wreck") and actor.logistics.air_lift>.01)
-	if actor.is_visible_in_tree() and not actor._dead:actor.queue_redraw()
+	if is_instance_valid(model_3d):
+		model_3d.tick_model(delta)
+	elif actor.is_visible_in_tree() and not actor._dead:actor.queue_redraw()
 
 func draw_on(actor) -> void:
 	var value:=pose(actor)
 	body_rect=value.rect;source_rect=value.source
 	var alpha:float=preload("res://scripts/units/ra3_cloak_visual.gd").opacity(actor)
+	if is_instance_valid(model_3d):
+		model_3d.draw_on(actor,alpha,float(actor._visual_lift()))
+		actor._art_frame=value.frame;actor._turret_draw_rect=Rect2()
+		return
 	Iso.shadow(actor,Vector2(actor.radius*.12,actor.radius*.15),actor.radius*1.15,.3*alpha)
 	actor.draw_texture_rect_region(texture,body_rect,source_rect,Color(1,1,1,alpha))
 	preload("res://scripts/ui/unit_selection_outline.gd").capture(actor,texture,body_rect,source_rect,alpha)

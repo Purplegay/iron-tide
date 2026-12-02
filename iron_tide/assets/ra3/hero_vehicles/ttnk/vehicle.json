@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "key": "ttnk",
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "tex_scale": 24,
+  "bump_strength": 0.58,
+  "camera_size": 96,
+  "camera_target_y": 13,
+  "frame_size": [
+    88,
+    88
+  ],
+  "draw_y_ratio": 0.58,
+  "model_scale": 1,
+  "turret_pivot": [
+    0,
+    0,
+    0
+  ],
+  "anchors": {
+    "reactor": [
+      4.2,
+      24.8,
+      0
+    ],
+    "coil_center": [
+      4.2,
+      23,
+      0
+    ],
+    "electrodes": [
+      [
+        14.07,
+        28.4,
+        -5.7
+      ],
+      [
+        4.2,
+        28.4,
+        -11.4
+      ],
+      [
+        -5.67,
+        28.4,
+        -5.7
+      ],
+      [
+        -5.67,
+        28.4,
+        5.7
+      ],
+      [
+        4.2,
+        28.4,
+        11.4
+      ],
+      [
+        14.07,
+        28.4,
+        5.7
+      ]
+    ],
+    "cap_drum": [
+      -16,
+      16.5,
+      0
+    ]
+  },
+  "parts": {
+    "body": {
+      "file": "body.bin",
+      "tris": 26656,
+      "bounds": {
+        "min": [
+          -27.368941732076692,
+          -0.5,
+          -20.866666666666667
+        ],
+        "max": [
+          28.770000000000003,
+          28.4,
+          20.866666666666667
+        ]
+      }
+    }
+  }
+}

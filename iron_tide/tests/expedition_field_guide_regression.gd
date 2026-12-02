@@ -257,6 +257,11 @@ func check_hero_chronicles() -> void:
 			stories.settle(run, [objective], report)
 			var portrait_rewards: Array = [id] if i == 0 and id in ["MTNK", "HTNK", "ORCA", "TTNK", "FV", "HARV"] else []
 			check(report.get("driver_portrait_rewards", []) == portrait_rewards, "first earned chapter awards vehicle pilot once %s/%d" % [id,i+1])
+			var pixel_rewards: Array = [id] if i == 0 and id in MetaProgress.Academy.CLASSIC_PIXEL_SKIN_IDS else []
+			check(report.get("classic_pixel_skin_rewards", []) == pixel_rewards, "first earned chapter awards classic pixel skin once %s/%d" % [id,i+1])
+			if not pixel_rewards.is_empty():
+				var summary := preload("res://scripts/expedition/insights.gd").review_text(report)
+				check(summary.contains("经典像素风英雄皮肤已获赠"), "battle report announces classic pixel skin gift " + id)
 			check(report.get("hero_chronicles", []) == [mark] and run.get("hero_story_archive", {}).get(id, {}).size() == i+1, "earned only once %s/%d" % [id,i+1])
 		check(kinds.size()==5, "five different battle objectives "+id)
 		check(not Guide.Portraits.driver_unlocked(id), "pending run does not unlock portrait " + id)
@@ -284,6 +289,18 @@ func check_hero_chronicles() -> void:
 				hud.free()
 		else:
 			check(switcher == null, "infantry has no driver option " + id)
+			var pixel_btn := pages.get_node_or_null("SwitchHeroPixelSkin") as Button
+			if id in MetaProgress.Academy.CLASSIC_PIXEL_SKIN_IDS:
+				check(pixel_btn != null and not MetaProgress.Academy.using_classic_pixel_skin(MetaProgress, id), "earned classic pixel skin is optional " + id)
+				if pixel_btn:
+					pixel_btn.pressed.emit()
+					MetaProgress.academy.erase("hero_skin_pixel")
+					MetaProgress.load_save()
+					check(MetaProgress.Academy.using_classic_pixel_skin(MetaProgress, id) and pixel_btn.text.contains("高清 3D"), "story switch saves classic pixel skin " + id)
+					pixel_btn.pressed.emit()
+					check(not MetaProgress.Academy.using_classic_pixel_skin(MetaProgress, id) and pixel_btn.text.contains("经典像素风"), "switch back to HD 3D skin " + id)
+			else:
+				check(pixel_btn == null, "other infantry has no classic pixel skin toggle " + id)
 		var sections := pages.find_children("*", "FoldableContainer", false, false)
 		var texts := []
 		for section: FoldableContainer in sections:

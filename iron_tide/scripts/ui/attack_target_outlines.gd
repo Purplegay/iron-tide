@@ -22,6 +22,8 @@ func refresh(world) -> void:
 	var attack_meta := Outline.ATTACK_META
 	var f_marked := friendly_marked
 	var a_marked := marked
+	var f_seen := 0
+	var a_seen := 0
 	if not world.ended:
 		var ally_cells: PackedByteArray = world.fog.visible_cells.get("ally", world._empty_bytes) if world.fog != null else world._empty_bytes
 		var teams: Dictionary = BattleRequest.house_teams
@@ -43,8 +45,10 @@ func refresh(world) -> void:
 					if prev_g == null:
 						u.set_meta(friend_meta, true)
 						u.queue_redraw()
-					elif changed_view and prev_g != gen:
-						u.queue_redraw()
+						f_seen += 1
+					elif prev_g != gen:
+						if changed_view: u.queue_redraw()
+						f_seen += 1
 					f_marked[u] = gen
 				if not is_ally: continue
 				var target = u.attack_target
@@ -60,8 +64,10 @@ func refresh(world) -> void:
 					if prev_ag == null:
 						visual.set_meta(attack_meta, true)
 						visual.queue_redraw()
-					elif changed_view and prev_ag != gen:
-						visual.queue_redraw()
+						a_seen += 1
+					elif prev_ag != gen:
+						if changed_view: visual.queue_redraw()
+						a_seen += 1
 					a_marked[visual] = gen
 		for fside in friendly_sides:
 			var is_ally := fside == "ally"
@@ -75,8 +81,10 @@ func refresh(world) -> void:
 					if prev_fg == null:
 						friend.set_meta(friend_meta, true)
 						friend.queue_redraw()
-					elif changed_view and prev_fg != gen:
-						friend.queue_redraw()
+						f_seen += 1
+					elif prev_fg != gen:
+						if changed_view: friend.queue_redraw()
+						f_seen += 1
 					f_marked[friend] = gen
 				if not is_ally: continue
 				var target = b.attack_target
@@ -92,11 +100,13 @@ func refresh(world) -> void:
 					if prev_ag == null:
 						visual.set_meta(attack_meta, true)
 						visual.queue_redraw()
-					elif changed_view and prev_ag != gen:
-						visual.queue_redraw()
+						a_seen += 1
+					elif prev_ag != gen:
+						if changed_view: visual.queue_redraw()
+						a_seen += 1
 					a_marked[visual] = gen
-	_sweep_stale(a_marked, gen, attack_meta)
-	_sweep_stale(f_marked, gen, friend_meta)
+	if a_marked.size() != a_seen: _sweep_stale(a_marked, gen, attack_meta)
+	if f_marked.size() != f_seen: _sweep_stale(f_marked, gen, friend_meta)
 
 func visual_actor(actor):
 	return actor.get_node_or_null("ReaperMount") if actor is Building and actor.building_id=="R3REAPERTURRET" else actor

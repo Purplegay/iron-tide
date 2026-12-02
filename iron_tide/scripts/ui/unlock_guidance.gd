@@ -7,25 +7,41 @@ var preferences: Dictionary = {}
 var _token_options: Dictionary = {}
 var _describe_status: Variant = null
 
-func _init(match_battle, choices: Dictionary = {}) -> void:
+func _init(match_battle, choices: Dictionary = {}, pre_owned = null) -> void:
 	battle = match_battle
-	owned = battle.owned_building_ids()
+	owned = pre_owned if pre_owned is Array else battle.owned_building_ids()
 	preferences = choices.duplicate()
 
 func _name(id: String) -> String:
 	return GameData.prereq_name(id)
 
+static var _static_token_suppliers: Dictionary = {}
+static var _static_buildings_count := -1
+
 func _options(token: String) -> Array:
 	if not GameData.RA2_TOKEN_TAGS.has(token):
 		return [token]
 	if _token_options.has(token): return _token_options[token]
-	var result: Array = GameData.RA2_TOKEN_IDS.get(token, []).duplicate()
-	for building in GameData.buildings:
-		if GameData.supplies_prerequisite(str(building.id), token) and not result.has(building.id):
-			result.append(building.id)
+	var bcount := GameData.buildings.size()
+	if _static_buildings_count != bcount:
+		_static_token_suppliers.clear()
+		_static_buildings_count = bcount
+	var suppliers: Array
+	if _static_token_suppliers.has(token):
+		suppliers = _static_token_suppliers[token]
+	else:
+		suppliers = GameData.RA2_TOKEN_IDS.get(token, []).duplicate()
+		for building in GameData.buildings:
+			if GameData.supplies_prerequisite(str(building.id), token) and not suppliers.has(building.id):
+				suppliers.append(building.id)
+		_static_token_suppliers[token] = suppliers
 	var faction: String = battle.roster_faction()
-	_token_options[token] = result.filter(func(id): return owned.has(id) or GameData.building_index.get(id, {}).get("faction", "") == faction)
-	return _token_options[token]
+	var filtered: Array = []
+	for id in suppliers:
+		if owned.has(id) or GameData.building_index.get(id, {}).get("faction", "") == faction:
+			filtered.append(id)
+	_token_options[token] = filtered
+	return filtered
 
 func _status(id: String) -> String:
 	if _describe_status == null: return _read_status(id)

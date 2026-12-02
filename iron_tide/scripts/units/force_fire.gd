@@ -1,6 +1,7 @@
 class_name ForceFire
 extends RefCounted
 const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
+const _NATIVE_MAPS = preload("res://scripts/world/native_maps.gd")
 ## Ctrl-left orders share normal aiming, movement, ammo, cooldown and damage paths.
 const KEY := "force_fire_target"
 
@@ -15,14 +16,27 @@ static func clear(actor) -> void:
 	actor.special.erase("planned_attack")
 	actor.special.erase("finished_attack_route")
 
+static func _point_in_water(world, point: Vector2) -> bool:
+	if world.path_service == null: return false
+	if world.path_service.in_naval_water(point): return true
+	var layout: String = world.map_layout()
+	if _NATIVE_MAPS.has(layout):
+		var cell := Vector2i(floori(point.x / _NATIVE_MAPS.CELL), floori(point.y / _NATIVE_MAPS.CELL))
+		var base = _NATIVE_MAPS.data(layout).bridge_base.get(cell)
+		if base != null and (int(base) & 2) != 0: return true
+	return false
+
 static func pick(world, point: Vector2, sampled_actor = null, has_sample := false):
 	if not point.is_finite() or point.x < 0 or point.y < 0 or point.x >= world.map_size or point.y >= world.map_size: return null
 	# The unrestricted pointer pick already covers both units and buildings.
 	var actor = sampled_actor if has_sample else world._pick_at(point, false)
 	if world.actor_alive(actor) and world.actor_visible_to("ally", actor): return actor
+	if world.ground is Ground and world.ground.overpass != null:
+		var deck_point: Vector2 = world.ground.overpass.pick_deck(point)
+		if deck_point.is_finite(): point = deck_point
 	var ground := ForceFirePoint.new()
 	ground.global_position = point
-	ground.is_naval = world.path_service != null and world.path_service.in_water(point)
+	ground.is_naval = _point_in_water(world, point)
 	return ground
 
 static func selection(world) -> Array:
@@ -46,7 +60,7 @@ static func reason(world, actor, target) -> String:
 		if actor.embarked_in != null or actor._stun_timer > 0.0 or AlliedAbilities.frozen(actor): return "当前状态无法攻击"
 		if actor.is_ordinary_harvester() or not actor.power_disabled_reason().is_empty(): return "当前单位无法开火"
 		if actor.logistics.ammo_max > 0 and actor.logistics.ammo <= 0: return "弹药不足，先返场补充"
-		if not actor.attack_domain_valid(target): return "武器不能攻击这种目标"
+		if not actor.attack_domain_valid(target, true): return "武器不能攻击这种目标"
 		if actor.is_deployed() and CommandoCombat.distance_to(actor, target) > OpenTopped.command_range(actor, target): return "部署状态下目标超出射程"
 	else:
 		if not actor.is_operational() or AlliedAbilities.frozen(actor): return "建筑尚未建成或未供电"
@@ -57,7 +71,7 @@ static func weapon_reason(owner_side: String, target, weapon: Dictionary) -> Str
 	if weapon.is_empty() or float(weapon.get("damage", 0.0)) <= 0.0: return "没有可用于攻击的武器"
 	var wh := str(weapon.get("ra2_warhead", ""))
 	if target is Building and target.ignores_warhead(wh): return "该弹头不能破坏围墙"
-	if BattleRequest.friendly(target.side,owner_side) and GameData.warhead_blocks_friendly_damage(wh): return "该武器不能伤害友军"
+	if not target is ForceFirePoint and BattleRequest.friendly(target.side,owner_side) and GameData.warhead_blocks_friendly_damage(wh): return "该武器不能伤害友军"
 	if not target is ForceFirePoint and Ra2Damage.has(wh) and GameData.ra2_verse(wh, Ra2Damage.armor_of(target)) == 0.0: return "武器对该目标无效"
 	return ""
 

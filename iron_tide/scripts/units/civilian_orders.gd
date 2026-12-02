@@ -276,7 +276,7 @@ static func visible_enemy(building, target) -> bool:
 	if t_side == "neutral" or t_side == building.side or BattleRequest.friendly(building.side, t_side): return false
 	if target is Unit:
 		var tu: Unit = target
-		if tu._is_underwater_type or AlliedAbilities.concealed(tu, building.side): return false
+		if (tu._is_underwater_type and not tu.special.has("dive_remaining")) or AlliedAbilities.concealed(tu, building.side): return false
 	return building.battle.actor_visible_to(building.side, target)
 
 static func order_block_reason(building, target, forced := false) -> String:
@@ -285,7 +285,7 @@ static func order_block_reason(building, target, forced := false) -> String:
 	if forced:
 		if not building.battle.actor_alive(target) or target == building: return "目标无效"
 		if not target is ForceFirePoint and not building.battle.actor_visible_to(building.side,target): return "目标不在视野中"
-		if target is Unit and (NavalContact.underwater_type(target) or AlliedAbilities.concealed(target,building.side)): return "驻军无法攻击该目标"
+		if target is Unit and (NavalContact.submerged(target) or AlliedAbilities.concealed(target,building.side)): return "驻军无法攻击该目标"
 	elif not visible_enemy(building, target):
 		return "请选择可见的敌方目标"
 	if target is Building and float(target.special.get("force_shield_left", 0.0)) > 0.0: return "目标受力场护盾保护"

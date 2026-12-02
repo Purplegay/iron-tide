@@ -8,6 +8,7 @@ const WorldMap = preload("res://scripts/warzone/world_map.gd")
 const Rules = preload("res://scripts/warzone/rules.gd")
 const Armory = preload("res://scripts/warzone/armory.gd")
 const NativeMaps = preload("res://scripts/world/native_maps.gd")
+const SovietSpecials = preload("res://scripts/units/soviet_specials.gd")
 
 const DEFEND_SECONDS := 120.0
 const EVACUATE_RADIUS := 240.0
@@ -130,6 +131,8 @@ func setup(battle) -> bool:
 		ally_atk_global *= (1.0 + float(ae.get("global_sw_atk", 0.0)))
 
 	var ally_hp_global := float(tmods.get("hp_mult", 1.0)) * (1.25 if iron_curtain else 1.0) * (1.0 + float(ae.get("global_sw_hp", 0.0)))
+	var ic_sum := Vector2.ZERO
+	var ic_cnt := 0
 
 	for i in p_units.size():
 		var row: Dictionary = p_units[i]
@@ -205,9 +208,19 @@ func setup(battle) -> bool:
 			unit._base_speed *= spd_mult
 			unit.move_speed *= spd_mult
 		unit.hp = clampf(unit.max_hp * clampf(float(row.get("hp", 1.0)), 0.08, 1.0), 1.0, unit.max_hp)
-		# 铁幕护盾：前排重装开局 15 秒无敌护盾！
-		if iron_curtain and (line == "front" or is_chrono_flanker) and unit.has_method("add_buff"):
-			unit.add_buff("convoy_invulnerable", 15.0, 1.0)
+		# 铁幕护盾：前排重装开局 15 秒真实铁幕无敌护盾（黑红脉冲 + 受击偏折特效/音效）！
+		if iron_curtain and (line == "front" or is_chrono_flanker):
+			unit.special["iron_left"] = 15.0
+			SovietSpecials.sync_tint(unit)
+			unit.queue_redraw()
+			ic_sum += unit.position
+			ic_cnt += 1
+
+	# 4a) 铁幕护盾开局降临光效（在前排铁幕单位群质心播一次原版 IRONBLST）
+	if iron_curtain and ic_cnt > 0 and world.effects_root != null:
+		var ic_blast = Ra2Fx.play(world.effects_root, ic_sum / float(ic_cnt), "IRONBLST", 1.6, true)
+		if ic_blast != null:
+			ic_blast.tint = Color(1.0, 0.72, 0.68, 0.95)
 
 	# 4b) V3 火箭车 / 自爆卡车战前炮击削塔改造生效
 	if tower_chip_ratio > 0.0 and kind == "assault":

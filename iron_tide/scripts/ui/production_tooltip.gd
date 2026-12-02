@@ -40,7 +40,7 @@ func _make_custom_tooltip(for_text: String) -> Object:
 		style.set_content_margin(side, 10)
 	panel.add_theme_stylebox_override("panel", style)
 	var label := Label.new()
-	label.custom_minimum_size.x = 400
+	label.custom_minimum_size.x = 300
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", 14)
 	label.add_theme_color_override("font_color", Color(0.9, 0.94, 0.96))

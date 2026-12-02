@@ -65,7 +65,7 @@ func exercise_mode(mode: String) -> void:
 		hud.select_prod_tab(pair[0])
 		await refresh()
 		var current := job(pair[1])
-		check("建造中" in hud._prod_status_labels[pair[1]].text, prefix + pair[0] + " card shows its own active job")
+		check("建造中" in hud.production_card_status(pair[1]), prefix + pair[0] + " card shows its own active job")
 		check(is_equal_approx(hud._prod_wipes[pair[1]].frac, float(current.elapsed) / float(current.time)), prefix + pair[0] + " cameo progress belongs to its category")
 		check(hud._structure_status.text.contains(GameData.get_building(pair[1]).name) and "等待 1 项" in hud._structure_status.text, prefix + pair[0] + " footer shows only own head and waiting count")
 		check(not hud._queue_host.visible, prefix + pair[0] + " hides unrelated factory idle status")

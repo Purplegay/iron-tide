@@ -295,6 +295,14 @@ func restore(world, snapshot: Dictionary) -> void:
 			preload("res://scripts/buildings/tesla_pulse.gd").configure(object)
 			if object.building_id == "CAOILD" or (world.mission.get("id") == "yr_allied_first" and (object.building_id.begins_with("CAPOWR0") or object.special.has("allied_first_room"))):
 				object.refresh_house_color()
+			if object.building_id == "RA3_OBSPOST":
+				object.data.capturable = true
+				object.data.unsellable = true
+				object.display_name = "科技观察站"
+				object.refresh_house_color()
+			elif object.building_id == "RA3_TIKIHUT":
+				object.display_name = "提基草屋"
+				object.data.fire_ports = preload("res://scripts/world/civilian_sites.gd").HOUSE_PORTS
 			preload("res://scripts/world/american_paradrop.gd").configure(object)
 			world.Hollywood.configure_facility(object)
 			if world.mission.get("id") == "yr_head_games" and object.building_id == "NACLON":
@@ -329,6 +337,9 @@ func restore(world, snapshot: Dictionary) -> void:
 				var dv_room := str(object.special.get("deja_vu_room", ""))
 				if object.side == "enemy" and (dv_room in ["German1 House", "German2 House", "German3 House"] or object.building_id in ["CALAB", "GACSPH"]):
 					object.special.reed_watch = true
+				if object.building_id == "CALAB":
+					object.data = object.data.duplicate(true)
+					object.data["capturable"] = false
 				if object.building_id == "GACSPH" and dv_room == "Einstein House":
 					object.special.deja_vu_chrono_dormant = true
 				if object.special.has("deja_vu_room"):

@@ -44,4 +44,4 @@ func _ready() -> void:
 		failures += int(not ok)
 		ground.free()
 	print("MAP_SLOPE_TOTAL maps=", layouts.size(), " native=", native_count, " failures=", failures)
-	get_tree().quit(int(failures != 0 or native_count != 39))
+	get_tree().quit(int(failures != 0 or native_count != Native.IDS.size() + 6))
