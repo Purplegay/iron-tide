@@ -130,6 +130,11 @@ static func spawn_crawler_drop_pod(pos: Vector2, crawler_class: String = "offens
 	layer.spawn_laser("FXGDILaser", "FXEnergyBeam", pos + sky_offset, pos, 26.0, 0.58, tint, 0.8, 0.22, 0.0, -2.4, 1.45, pos, pos)
 	layer.spawn_laser("FXGDILaser_Secondary", "FXRailDistort02", pos + sky_offset, pos, 12.0, 0.52, tint, 2.5, 1.0, 0.75, 0.0, 1.30, pos, pos)
 	layer.spawn_sprite("FXLenzFlare03", pos, 32.0, 96.0, 0.46, tint, true, 1.35, 1, 1, 0.0, Vector2.ZERO, 6.0)
+	if DisplayServer.get_name() != "headless":
+		var pod := Cnc4DropPod3D.new()
+		if pod.setup(pos, crawler_class):
+			pod.add_to_group("cnc4_droppods_3d")
+			layer.attach_fx(pod)
 	if not beam_only:
 		spawn_crawler_land_fx(pos, crawler_class)
 
@@ -324,7 +329,8 @@ static func fire_unit(unit, target, muzzle: Vector2, _barrel_idx: int, miss_over
 				spawn_miss_popup(target.global_position)
 		else:
 			Cnc4GdiAbilities.on_titan_laser_fire(unit, target, muzzle, end, twin_laser)
-	_emit_fire(fx_kind, muzzle, end, target, unit.weapon, extra_muzzle, elite or Cnc4GdiAbilities.is_active(unit, "allied_cnc4_overcharge") or Cnc4GdiAbilities.is_active(unit, "allied_cnc4_twin_laser"))
+	var strong_cnt := Cnc4GdiAbilities.is_strong_counter(unit.weapon, target)
+	_emit_fire(fx_kind, muzzle, end, target, unit.weapon, extra_muzzle, elite or strong_cnt or Cnc4GdiAbilities.is_active(unit, "allied_cnc4_overcharge") or Cnc4GdiAbilities.is_active(unit, "allied_cnc4_twin_laser"))
 
 static func spawn_miss_popup(world_pos: Vector2) -> void:
 	var layer := _layer()

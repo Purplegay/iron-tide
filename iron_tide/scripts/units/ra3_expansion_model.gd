@@ -965,7 +965,7 @@ func _cnc4_muzzle_bone_name() -> String:
 		if bone_indices.has(k): return k
 	elif actor.unit_id == "C4GDI_HUNTER":
 		if bone_indices.has("BARREL"): return "BARREL"
-	for cand in ["FXWEAPON", "FX_WEAPON01", "FX_WEAPON_01", "B_WEAPONA_FX", "FXWEAPON01", "FX_MUZZLE01"]:
+	for cand in ["FXWEAPON", "FX_WEAPON01", "FX_WEAPON_01", "B_WEAPONA_FX", "FXWEAPON01", "FX_MUZZLE01", "T3_CANNON01", "FXCANNON01", "FXTURRETTOP01", "T2_TURRET02"]:
 		if bone_indices.has(cand): return cand
 	return ""
 

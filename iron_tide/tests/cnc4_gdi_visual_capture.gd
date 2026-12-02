@@ -198,12 +198,14 @@ func _ready() -> void:
 	var stage_center := origin + Vector2(-560, -180)
 	var b_drop = w._place_building("C4GDI_CRAWLER", "ally", stage_center + Vector2(-190, -40), true)
 	var b_unpack = w._place_building("C4GDI_CRAWLER_DEF", "ally", stage_center + Vector2(0, 20), true)
+	var b_shield = w._place_building("C4GDI_CRAWLER_DEF", "ally", stage_center + Vector2(-210, 125), true)
 	var b_prod = w._place_building("C4GDI_CRAWLER_SUP", "ally", stage_center + Vector2(210, -30), true)
-	var t_guard = w._place_building("C4GDI_GUARDIAN", "ally", stage_center + Vector2(-95, 130), true)
-	var t_msl = w._place_building("C4GDI_MISSILE", "ally", stage_center + Vector2(105, 135), true)
+	var t_guard = w._place_building("C4GDI_GUARDIAN", "ally", stage_center + Vector2(-70, 145), true)
+	var t_msl = w._place_building("C4GDI_MISSILE", "ally", stage_center + Vector2(115, 140), true)
 	b_drop.start_cnc4_orbital_drop("offense")
 	Cnc4GdiFx.spawn_crawler_drop_pod(b_drop.global_position, "offense", true)
 	b_unpack.start_cnc4_unpack(false)
+	b_shield.receive_hit(120.0, "cannon") # 触发 3D FXSHIELDLARGEB 蓝白护盾受击闪光与护盾条
 	b_prod.enqueue("C4GDI_ORCA")
 	if b_prod._cnc4_model != null:
 		b_prod._cnc4_model.trigger_door_open(false)
@@ -211,10 +213,13 @@ func _ready() -> void:
 	t_msl.start_cnc4_unpack(false)
 	Cnc4GdiFx.spawn_build_beam(b_unpack.global_position, t_guard.global_position)
 	Cnc4GdiFx.spawn_build_beam(b_unpack.global_position, t_msl.global_position)
-	w.center_on(stage_center + Vector2(0, 25))
+	w.center_on(stage_center + Vector2(0, 35))
 	for b0 in range(14):
 		await get_tree().process_frame
+	var dp_cnt := get_tree().get_nodes_in_group("cnc4_droppods_3d").size()
 	print("CNC4_BUILD_ANIM_STATE drop_left=", snappedf(b_drop._cnc4_model._drop_left, 0.01) if b_drop._cnc4_model != null else -1.0,
+		" droppod3d=", dp_cnt,
+		" shield_vis=", b_shield._cnc4_model.shield_mesh_node.visible if (b_shield._cnc4_model != null and b_shield._cnc4_model.shield_mesh_node != null) else false,
 		" unpack_clip=", b_unpack._cnc4_model._clip_name if b_unpack._cnc4_model != null else "",
 		" prod_on=", b_prod.is_cnc4_producing(),
 		" guard_clip=", t_guard._cnc4_model._clip_name if t_guard._cnc4_model != null else "",

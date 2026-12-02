@@ -66,6 +66,21 @@ static func append_native(unit,out:Array,sf:=-1) -> void:
 			var icon:String=STACK_ICONS.get(layer.label,"rank")
 			out.append(row("stack_"+layer.label,layer.label,"当前目标的叠层；随真实战斗状态更新",icon,0,false,layer.count,layer.limit))
 	if unit._stun_timer>0 and not unit.has_buff("stun") and not unit.has_buff("tesla_emp"):out.append(row("stun","眩晕","暂时无法行动","electric",unit._stun_timer,true))
+	if unit.data.has("cnc4_model"):
+		var cmax := Cnc4GdiAbilities.clip_max(unit)
+		if cmax > 0:
+			var cammo := Cnc4GdiAbilities.clip_ammo(unit)
+			out.append(row("cnc4_clip", "弹匣 %d/%d" % [cammo, cmax], "EA 原版弹匣填装体系（打空自动回填）", "reload", 0, false, cammo, cmax))
+		var smax := Cnc4GdiAbilities.shield_max(unit)
+		if smax > 0.0:
+			var scur := int(round(Cnc4GdiAbilities.shield_current(unit)))
+			out.append(row("cnc4_shield", "能量护盾 %d/%d" % [scur, int(smax)], "EA 防御爬行者 3D 能量护盾，脱战自动充能", "shield"))
+		if unit.special.has("cnc4_dodge_debuff_t"):
+			out.append(row("cnc4_dodge_debuff", "破闪避", "闪避率下降，更易被敌方武器命中", "attack", float(unit.special.get("cnc4_dodge_debuff_t", 0.0)), true))
+		if unit.unit_id == "C4GDI_TROOPER":
+			out.append(row("cnc4_medkit", "战地急救包", "脱战 3 秒后每秒回复 12 生命；支持移动射击", "heart"))
+		elif unit.unit_id == "C4GDI_TITAN":
+			out.append(row("cnc4_titan_laser", "穿透对空激光", "1.0s 蓄力直线穿透减速，可打击地面与空中目标", "attack"))
 	if unit._back_in:out.append(row("reverse","倒车","保持朝向倒车移动","reverse"))
 	if unit._has_active_skills:
 		for ability in unit.skills:

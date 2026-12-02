@@ -25,7 +25,7 @@ const TARGETS = [
       select: ['GDI_CrawlerBOffense_VoiceSelect', 'GDI_CrawlerBOffense_VoiceSelectMS', 'GDI_CrawlerBOffense_VoiceDeploy'],
       attack: ['GDI_CrawlerBOffense_VoiceAttack'],
       die: ['GDI_CrawlerBOffense_VoiceDie', 'GDI_CrawlerBVehicle_DieExplosionMS'],
-      deploy: ['GDI_CrawlerBVehicle_DeployMS'],
+      deploy: ['GDI_CrawlerBVehicle_DeployMS', 'GDI_CrawlerAVehicle_DeployMS'],
       undeploy: ['GDI_CrawlerBVehicle_UndeployMS'],
       door_open: ['GDI_CrawlerBStructure_AnimationDoorOpen'],
       fire: ['GDI_CrawlerBOffense_CannonFire'],
@@ -48,7 +48,7 @@ const TARGETS = [
       attack: ['GDI_CrawlerBOffense_VoiceAttack'],
       created: ['GDI_CrawlerBOffense_VoiceDeploy', 'GDI_CrawlerBOffense_VoiceSelect'],
       die: ['GDI_CrawlerBOffense_VoiceDie', 'GDI_CrawlerBVehicle_DieExplosionMS'],
-      deploy: ['GDI_CrawlerBVehicle_DeployMS'],
+      deploy: ['GDI_CrawlerBVehicle_DeployMS', 'GDI_CrawlerAVehicle_DeployMS'],
       undeploy: ['GDI_CrawlerBVehicle_UndeployMS'],
       move_start: ['GDI_CrawlerBVehicle_MoveStartMS'],
     },
@@ -247,9 +247,20 @@ const TARGETS = [
       move_start: ['GDI_Orca_AirA_MoveStart'],
       fire: ['GDI_Orca_AirA_RocketFire'],
       impact: ['GDI_MissileTurret_StrD_RocketWeaponImpactExplosion'],
-      ammo_load: ['GDI_Orca_AirA_AmmoLoadOne'],
+      ammo_load: ['GDI_Orca_AirA_AmmoLoadOne', 'GDI_Orca_AmmoLoadOne'],
       ammo_reloaded: ['GDI_Orca_AirA_AmmoReloaded'],
     },
+  },
+  {
+    id: 'C4GDI_DROPPOD',
+    xml: path.join(XML_ROOT, 'Props/GDIDropPodBase.xml'),
+    container: 'GDI_CRAWLER_DP_SKN',
+    skeleton: 'GDI_CRAWLER_DP_SKL',
+    animPrefix: 'GDI_CRAWLER_DP_',
+    icon: '',
+    skipSubmeshes: [/\.FXGLOW/i],
+    keepAnims: [/_MOVC$/i],
+    audio: {},
   },
 ];
 
@@ -803,8 +814,10 @@ for (const t of TARGETS) {
   fs.writeFileSync(path.join(unitOut, 'animations.json'), JSON.stringify(clips));
 
   // 4. Icon
-  extractIcon(t.icon, path.join(unitOut, 'button.png'));
-  fs.copyFileSync(path.join(unitOut, 'button.png'), path.join(unitOut, 'portrait.png'));
+  if (t.icon) {
+    extractIcon(t.icon, path.join(unitOut, 'button.png'));
+    fs.copyFileSync(path.join(unitOut, 'button.png'), path.join(unitOut, 'portrait.png'));
+  }
 
   // 5. Full Audio Suite
   const snrDir = path.join(REF_OUT, 'snr', t.id);
@@ -825,6 +838,8 @@ for (const t of TARGETS) {
         if (cur.name.startsWith('AudioFile:')) {
           // Guard against leaked Nod infantry select layers inside turret multisounds
           if (slot === 'select' && /NUEnlig|NUDevou/i.test(cur.name)) continue;
+          // Guard against Nod building explosion sound inside GDI Crawler deploy multisound
+          if (slot === 'deploy' && /dieExplo|NBLarge/i.test(cur.name)) continue;
           collected.push(cur);
         } else {
           for (const ref of cur.references) {

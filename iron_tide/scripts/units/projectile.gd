@@ -165,7 +165,8 @@ func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_b
 			_heading = p_from.direction_to(target_point)
 			if _heading.is_zero_approx():
 				_heading = Vector2.RIGHT
-		var is_vet := src_unit != null and (int(src_unit.veteran_level) >= 2 or Cnc4GdiAbilities.is_active(src_unit, "allied_cnc4_overcharge"))
+		var strong_cnt := Cnc4GdiAbilities.is_strong_counter(p_weapon, p_target)
+		var is_vet := strong_cnt or (src_unit != null and (int(src_unit.veteran_level) >= 2 or Cnc4GdiAbilities.is_active(src_unit, "allied_cnc4_overcharge")))
 		if is_vet:
 			splinters["cnc4_elite"] = true
 		if cnc4_fx in ["orca_rocket", "missile_turret", "crawler_rocket"]:

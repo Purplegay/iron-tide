@@ -49,15 +49,17 @@
       "weapon": {
         "name": "GDIZoneTrooperCannon",
         "damage": 42,
-        "range": 270,
-        "cooldown": 1.15,
+        "range": 265,
+        "cooldown": 1.35,
         "attack_type": "cannon",
         "projectile_speed": 950,
         "ra2_aa": false,
         "ra2_ag": true,
         "ra2_warhead": "AP",
         "report": "CNC4_C4GDI_TROOPER_fire",
-        "cnc4_fx": "trooper_cannon"
+        "cnc4_fx": "trooper_cannon",
+        "can_fire_while_moving": true,
+        "cnc4_category": "CANNON"
       },
       "desc": "C&C4 GDI T1 重装突击步兵，装备 3D 磁轨加农步枪，自带脱战急救包自愈；按 Q 开启「战术冲刺」（+50% 移速与减伤），按 E 开启「喷气跃迁」飞跃障碍与悬崖。"
     },
@@ -115,8 +117,8 @@
       "weapon": {
         "name": "GDIHunterCannon",
         "damage": 110,
-        "range": 340,
-        "cooldown": 1.85,
+        "range": 310,
+        "cooldown": 2,
         "attack_type": "cannon",
         "projectile_speed": 1050,
         "ra2_aa": false,
@@ -124,7 +126,9 @@
         "ra2_warhead": "AP",
         "report": "CNC4_C4GDI_HUNTER_fire",
         "impact_sound": "CNC4_C4GDI_HUNTER_impact",
-        "cnc4_fx": "heavy_cannon"
+        "cnc4_fx": "heavy_cannon",
+        "can_fire_while_moving": true,
+        "cnc4_category": "CANNON"
       },
       "desc": "C&C4 GDI T1 进攻型主力坦克，发射 3D 磁轨穿甲炮弹并可高速机动追击；按 Q 开启「超载穿甲」（+30% 伤害与射速，切换紫蓝强化穿甲弹）。"
     },
@@ -175,18 +179,20 @@
       },
       "weapon": {
         "name": "GDITitanLaserCannon",
-        "damage": 145,
-        "range": 370,
-        "cooldown": 2,
+        "damage": 165,
+        "range": 350,
+        "cooldown": 2.6,
         "attack_type": "laser",
         "projectile_speed": 0,
-        "ra2_aa": false,
+        "ra2_aa": true,
         "ra2_ag": true,
         "ra2_warhead": "AP",
         "report": "CNC4_C4GDI_TITAN_fire",
-        "cnc4_fx": "titan_laser"
+        "cnc4_fx": "titan_laser",
+        "pre_attack_delay": 1,
+        "cnc4_category": "LASER"
       },
-      "desc": "C&C4 GDI 标志性 T1 双足重型机甲，激光主炮可贯穿直线敌人并致残减速 25%；按 Q 开启「双联过载激光」激活副炮双束齐射。"
+      "desc": "C&C4 GDI 标志性 T1 双足重型机甲，对地/对空 1.0s 蓄力激光主炮可贯穿直线敌人并致残减速 25%；按 Q 开启「双联过载激光」激活副炮双束齐射。"
     },
     {
       "id": "C4GDI_ORCA",
@@ -231,15 +237,15 @@
         "move_start": "CNC4_C4GDI_ORCA_move_start",
         "fire": "CNC4_C4GDI_ORCA_fire",
         "impact": "CNC4_C4GDI_ORCA_impact",
-        "ammo_reloaded": "CNC4_C4GDI_ORCA_ammo_reloaded"
+        "ammo_reloaded": "CNC4_C4GDI_ORCA_ammo_reloaded",
+        "ammo_load": "CNC4_C4GDI_ORCA_ammo_reloaded"
       },
       "weapon": {
         "name": "GDIOrcaRockets",
-        "damage": 34,
-        "burst": 5,
-        "burst_delay": 0.2,
-        "range": 360,
-        "cooldown": 2.8,
+        "damage": 36,
+        "burst": 1,
+        "range": 310,
+        "cooldown": 0.22,
         "attack_type": "missile",
         "projectile_speed": 720,
         "ra2_aa": true,
@@ -247,9 +253,18 @@
         "ra2_warhead": "AP",
         "report": "CNC4_C4GDI_ORCA_fire",
         "impact_sound": "CNC4_C4GDI_ORCA_impact",
-        "cnc4_fx": "orca_rocket"
+        "cnc4_fx": "orca_rocket",
+        "can_fire_while_moving": true,
+        "cnc4_category": "MISSILE",
+        "cnc4_clip": {
+          "size": 5,
+          "reload_mode": "one_at_a_time",
+          "clip_reload_time": 10,
+          "firing_duration": 0.22,
+          "draw_bar": true
+        }
       },
-      "desc": "C&C4 GDI 经典垂直起降攻击机，5 发速射 3D 导弹弹匣可瞬间倾泻火力猎杀装甲与空军；按 Q 开启「紧急装填」重置弹匣并高速游走。"
+      "desc": "C&C4 GDI 经典垂直起降攻击机，5 发速射 3D 导弹弹匣（ONE_AT_A_TIME 逐发装填 2.0s/发）可边飞边射猎杀轻甲与空军；按 Q 开启「紧急装填」瞬间满弹并高速游走。"
     },
     {
       "id": "C4GDI_MCV",
@@ -285,7 +300,7 @@
         "rot": 72,
         "accel_time": 0.35,
         "accelerates": true,
-        "turret": false,
+        "turret": true,
         "crusher": true,
         "movement_zone": "Normal"
       },
@@ -297,9 +312,34 @@
         "die": "CNC4_C4GDI_MCV_die",
         "deploy": "CNC4_C4GDI_MCV_deploy",
         "undeploy": "CNC4_C4GDI_MCV_undeploy",
-        "move_start": "CNC4_C4GDI_MCV_move_start"
+        "move_start": "CNC4_C4GDI_MCV_move_start",
+        "fire": "CNC4_C4GDI_CRAWLER_fire",
+        "impact": "CNC4_C4GDI_CRAWLER_impact"
       },
-      "desc": "C&C4 GDI 进攻型移动爬行者。选中后按 J 就地展开为进攻爬行者基地，主产泰坦 Mk.II 与主力装甲突击群。"
+      "desc": "C&C4 GDI 进攻型移动爬行者，行进间可动用双发自卫加农炮作战；按 J 就地展开为进攻爬行者基地，主产泰坦 Mk.II 与主力装甲突击群。",
+      "weapon": {
+        "name": "GDICrawlerBCannonWeapon",
+        "damage": 65,
+        "range": 360,
+        "cooldown": 0.25,
+        "attack_type": "cannon",
+        "projectile_speed": 980,
+        "ra2_aa": false,
+        "ra2_ag": true,
+        "ra2_warhead": "AP",
+        "report": "CNC4_C4GDI_CRAWLER_fire",
+        "impact_sound": "CNC4_C4GDI_CRAWLER_impact",
+        "cnc4_fx": "artillery_cannon",
+        "cnc4_category": "CANNON",
+        "cnc4_clip": {
+          "size": 2,
+          "reload_mode": "auto",
+          "clip_reload_time": 2.5,
+          "firing_duration": 0.25,
+          "draw_bar": true
+        },
+        "can_fire_while_moving": true
+      }
     },
     {
       "id": "C4GDI_MCV_DEF",
@@ -314,7 +354,7 @@
       "cost": 3000,
       "build_time": 22,
       "production_seconds_native": true,
-      "hp": 3600,
+      "hp": 3000,
       "armor": "heavy",
       "ra2_armor": "heavy",
       "radius": 36,
@@ -334,7 +374,7 @@
         "rot": 66,
         "accel_time": 0.4,
         "accelerates": true,
-        "turret": false,
+        "turret": true,
         "crusher": true,
         "movement_zone": "Normal"
       },
@@ -346,9 +386,37 @@
         "die": "CNC4_C4GDI_MCV_DEF_die",
         "deploy": "CNC4_C4GDI_MCV_DEF_deploy",
         "undeploy": "CNC4_C4GDI_MCV_DEF_undeploy",
-        "move_start": "CNC4_C4GDI_MCV_DEF_move_start"
+        "move_start": "CNC4_C4GDI_MCV_DEF_move_start",
+        "fire": "CNC4_C4GDI_CRAWLER_DEF_fire",
+        "impact": "CNC4_C4GDI_CRAWLER_DEF_impact"
       },
-      "desc": "C&C4 GDI 防御型重甲移动爬行者。选中后按 J 展开为防御堡垒基地，解锁守护者火炮与导弹防御塔并自带友军维修光环。"
+      "desc": "C&C4 GDI 防御型重甲移动爬行者，自带 600 点能量护盾与移动双联范围重炮；按 J 展开为防御堡垒基地，解锁守护者火炮与导弹防御塔。",
+      "cnc4_shield_max": 600,
+      "cnc4_shield_regen": 25,
+      "weapon": {
+        "name": "GDICrawlerAStructureWeapon",
+        "damage": 52,
+        "aoe": 100,
+        "range": 390,
+        "cooldown": 0.25,
+        "attack_type": "cannon",
+        "projectile_speed": 920,
+        "ra2_aa": false,
+        "ra2_ag": true,
+        "ra2_warhead": "AP",
+        "report": "CNC4_C4GDI_CRAWLER_DEF_fire",
+        "impact_sound": "CNC4_C4GDI_CRAWLER_DEF_impact",
+        "cnc4_fx": "artillery_cannon",
+        "cnc4_category": "BLAST",
+        "cnc4_clip": {
+          "size": 2,
+          "reload_mode": "auto",
+          "clip_reload_time": 3.5,
+          "firing_duration": 0.25,
+          "draw_bar": true
+        },
+        "can_fire_while_moving": true
+      }
     },
     {
       "id": "C4GDI_MCV_SUP",
@@ -363,7 +431,7 @@
       "cost": 3000,
       "build_time": 22,
       "production_seconds_native": true,
-      "hp": 2500,
+      "hp": 2000,
       "armor": "heavy",
       "ra2_armor": "heavy",
       "radius": 34,
@@ -386,7 +454,7 @@
         "rot": 88,
         "accel_time": 0.35,
         "accelerates": true,
-        "turret": false,
+        "turret": true,
         "crusher": false,
         "movement_zone": "Fly"
       },
@@ -398,9 +466,34 @@
         "die": "CNC4_C4GDI_MCV_SUP_die",
         "deploy": "CNC4_C4GDI_MCV_SUP_deploy",
         "undeploy": "CNC4_C4GDI_MCV_SUP_undeploy",
-        "move_start": "CNC4_C4GDI_MCV_SUP_move_start"
+        "move_start": "CNC4_C4GDI_MCV_SUP_move_start",
+        "fire": "CNC4_C4GDI_CRAWLER_SUP_fire",
+        "impact": "CNC4_C4GDI_CRAWLER_SUP_impact"
       },
-      "desc": "C&C4 GDI 支援型悬浮飞行爬行者，可跨海越障高速机动，按 J 就地降落展开为支援母舰基地，解锁奥卡战机与强力范围维修光环。"
+      "desc": "C&C4 GDI 支援型武装悬浮飞行母舰，可跨海越障边飞边射 4 联防空/对地导弹并自带维修光环；按 J 就地降落展开为支援母舰基地。",
+      "weapon": {
+        "name": "GDICrawlerCWeaponAntiAll",
+        "damage": 34,
+        "range": 380,
+        "cooldown": 0.16,
+        "attack_type": "missile",
+        "projectile_speed": 780,
+        "ra2_aa": true,
+        "ra2_ag": true,
+        "ra2_warhead": "AP",
+        "report": "CNC4_C4GDI_CRAWLER_SUP_fire",
+        "impact_sound": "CNC4_C4GDI_CRAWLER_SUP_impact",
+        "cnc4_fx": "crawler_rocket",
+        "cnc4_category": "MISSILE",
+        "cnc4_clip": {
+          "size": 4,
+          "reload_mode": "auto",
+          "clip_reload_time": 4,
+          "firing_duration": 0.16,
+          "draw_bar": true
+        },
+        "can_fire_while_moving": true
+      }
     }
   ],
   "buildings": [
@@ -450,10 +543,10 @@
         "impact": "CNC4_C4GDI_CRAWLER_impact"
       },
       "weapon": {
-        "name": "GDICrawlerOffenseCannon",
-        "damage": 72,
+        "name": "GDICrawlerBCannonWeapon",
+        "damage": 65,
         "range": 380,
-        "cooldown": 1.35,
+        "cooldown": 0.25,
         "attack_type": "cannon",
         "projectile_speed": 980,
         "ra2_aa": false,
@@ -461,7 +554,15 @@
         "ra2_warhead": "AP",
         "report": "CNC4_C4GDI_CRAWLER_fire",
         "impact_sound": "CNC4_C4GDI_CRAWLER_impact",
-        "cnc4_fx": "artillery_cannon"
+        "cnc4_fx": "artillery_cannon",
+        "cnc4_category": "CANNON",
+        "cnc4_clip": {
+          "size": 2,
+          "reload_mode": "auto",
+          "clip_reload_time": 2.5,
+          "firing_duration": 0.25,
+          "draw_bar": true
+        }
       },
       "desc": "C&C4 GDI 进攻系爬行者（Offense）：独享泰坦 Mk.II 重型机甲产线与高火力自卫重炮，集供电（+250）与轨道补给于一体，按 J 可随时收起机动。"
     },
@@ -477,7 +578,7 @@
       "cnc4_scale": 1.02,
       "cost": 3000,
       "build_time": 22,
-      "hp": 3600,
+      "hp": 3000,
       "armor": "structure",
       "ra2_armor": "steel",
       "foundation": "4x3",
@@ -512,23 +613,31 @@
         "impact": "CNC4_C4GDI_CRAWLER_DEF_impact"
       },
       "weapon": {
-        "name": "GDICrawlerDefenseCannon",
-        "damage": 48,
-        "burst": 2,
-        "burst_delay": 0.25,
-        "aoe": 85,
-        "range": 410,
-        "cooldown": 2.2,
+        "name": "GDICrawlerAStructureWeapon",
+        "damage": 52,
+        "aoe": 100,
+        "range": 420,
+        "cooldown": 0.25,
         "attack_type": "cannon",
-        "projectile_speed": 980,
-        "ra2_aa": true,
+        "projectile_speed": 920,
+        "ra2_aa": false,
         "ra2_ag": true,
         "ra2_warhead": "AP",
         "report": "CNC4_C4GDI_CRAWLER_DEF_fire",
         "impact_sound": "CNC4_C4GDI_CRAWLER_DEF_impact",
-        "cnc4_fx": "artillery_cannon"
+        "cnc4_fx": "artillery_cannon",
+        "cnc4_category": "BLAST",
+        "cnc4_clip": {
+          "size": 2,
+          "reload_mode": "auto",
+          "clip_reload_time": 3.5,
+          "firing_duration": 0.25,
+          "draw_bar": true
+        }
       },
-      "desc": "C&C4 GDI 防御系爬行者（Defense）：3600 HP 重甲堡垒，独享守护者火炮与导弹防御塔建造权限，自带范围友军维修光环与防空/反甲自卫重炮。"
+      "desc": "C&C4 GDI 防御系爬行者（Defense）：3000 HP 配 600 点 EA 原版 3D 能量护盾与 250px 友军维修光环，双联对地范围重炮（2 发弹匣），独享守护者火炮与导弹防御塔。",
+      "cnc4_shield_max": 600,
+      "cnc4_shield_regen": 35
     },
     {
       "id": "C4GDI_CRAWLER_SUP",
@@ -542,7 +651,7 @@
       "cnc4_scale": 1,
       "cost": 3000,
       "build_time": 22,
-      "hp": 2600,
+      "hp": 2000,
       "armor": "structure",
       "ra2_armor": "steel",
       "foundation": "4x3",
@@ -579,12 +688,10 @@
         "impact": "CNC4_C4GDI_CRAWLER_SUP_impact"
       },
       "weapon": {
-        "name": "GDICrawlerSupportRockets",
-        "damage": 38,
-        "burst": 2,
-        "burst_delay": 0.2,
+        "name": "GDICrawlerCWeaponAntiAll",
+        "damage": 34,
         "range": 400,
-        "cooldown": 1.85,
+        "cooldown": 0.16,
         "attack_type": "missile",
         "projectile_speed": 780,
         "ra2_aa": true,
@@ -592,9 +699,17 @@
         "ra2_warhead": "AP",
         "report": "CNC4_C4GDI_CRAWLER_SUP_fire",
         "impact_sound": "CNC4_C4GDI_CRAWLER_SUP_impact",
-        "cnc4_fx": "crawler_rocket"
+        "cnc4_fx": "crawler_rocket",
+        "cnc4_category": "MISSILE",
+        "cnc4_clip": {
+          "size": 4,
+          "reload_mode": "auto",
+          "clip_reload_time": 4,
+          "firing_duration": 0.16,
+          "draw_bar": true
+        }
       },
-      "desc": "C&C4 GDI 支援系爬行者（Support）：独享奥卡战机空军产线与 320px 强力范围战地维修光环，按 J 收起可化身悬浮飞行母舰跨海越障。"
+      "desc": "C&C4 GDI 支援系爬行者（Support）：2000 HP，4 联对空/对地导弹弹匣与 320px 强力范围战地维修光环，独享奥卡战机产线，按 J 收起可化身武装悬浮飞行母舰。"
     },
     {
       "id": "C4GDI_GUARDIAN",
@@ -632,9 +747,9 @@
       },
       "weapon": {
         "name": "GDIGuardianCannon",
-        "damage": 125,
-        "range": 420,
-        "cooldown": 1.65,
+        "damage": 135,
+        "range": 400,
+        "cooldown": 2.2,
         "attack_type": "cannon",
         "projectile_speed": 1100,
         "ra2_aa": false,
@@ -642,7 +757,8 @@
         "ra2_warhead": "AP",
         "report": "CNC4_C4GDI_GUARDIAN_fire",
         "impact_sound": "CNC4_C4GDI_GUARDIAN_impact",
-        "cnc4_fx": "guardian_cannon"
+        "cnc4_fx": "guardian_cannon",
+        "cnc4_category": "CANNON"
       },
       "desc": "C&C4 GDI T1 反装甲固定炮塔，发射 3D 重型磁轨炮弹，命中附带 5 秒 50% 震荡减速，专克敌军装甲集群。"
     },
@@ -682,11 +798,10 @@
       },
       "weapon": {
         "name": "GDIMissileTurret",
-        "damage": 68,
-        "burst": 2,
-        "burst_delay": 0.22,
-        "range": 480,
-        "cooldown": 1.8,
+        "damage": 78,
+        "burst": 1,
+        "range": 420,
+        "cooldown": 0.12,
         "attack_type": "missile",
         "projectile_speed": 760,
         "ra2_aa": true,
@@ -694,9 +809,17 @@
         "ra2_warhead": "AP",
         "report": "CNC4_C4GDI_MISSILE_fire",
         "impact_sound": "CNC4_C4GDI_MISSILE_impact",
-        "cnc4_fx": "missile_turret"
+        "cnc4_fx": "missile_turret",
+        "cnc4_category": "MISSILE",
+        "cnc4_clip": {
+          "size": 2,
+          "reload_mode": "auto",
+          "clip_reload_time": 4.8,
+          "firing_duration": 0.12,
+          "draw_bar": true
+        }
       },
-      "desc": "C&C4 GDI T1 多用途导弹发射塔，双联制导导弹兼顾远程防空与对地火力压制。"
+      "desc": "C&C4 GDI T1 对地/防空双联导弹防御塔，EA 原版 2 发速射弹匣 + 4.8 秒整匣装填，发射 3D 制导导弹强克敌军空军与轻装甲。"
     }
   ],
   "source_units": {
@@ -878,9 +1001,9 @@
       },
       "CNC4_C4GDI_CRAWLER_deploy": {
         "sounds": [
-          "cnc4_nblarge_dieexploe",
-          "cnc4_nblarge_dieexplog",
-          "cnc4_nblarge_dieexploi"
+          "cnc4_gumcv_upak1a",
+          "cnc4_gumcv_upakbeda",
+          "cnc4_gucon_a_animdply4a"
         ],
         "volume": 88,
         "priority": 10,
@@ -975,9 +1098,9 @@
       },
       "CNC4_C4GDI_MCV_deploy": {
         "sounds": [
-          "cnc4_nblarge_dieexploe",
-          "cnc4_nblarge_dieexplog",
-          "cnc4_nblarge_dieexploi"
+          "cnc4_gumcv_upak1a",
+          "cnc4_gumcv_upakbeda",
+          "cnc4_gucon_a_animdply4a"
         ],
         "volume": 88,
         "priority": 10,
@@ -1759,23 +1882,23 @@
         "channels": 1,
         "durMs": 2100
       },
-      "cnc4_nblarge_dieexploe": {
-        "file": "res://assets/cnc4/gdi/C4GDI_MCV/AudioFile_NBLarge_dieExploe.wav",
+      "cnc4_gumcv_upak1a": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUmcv_upak1a.wav",
         "sampleRate": 48000,
         "channels": 1,
-        "durMs": 2677
+        "durMs": 1593
       },
-      "cnc4_nblarge_dieexplog": {
-        "file": "res://assets/cnc4/gdi/C4GDI_MCV/AudioFile_NBLarge_dieExplog.wav",
+      "cnc4_gumcv_upakbeda": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUmcv_upakBeda.wav",
         "sampleRate": 48000,
         "channels": 1,
-        "durMs": 2784
+        "durMs": 3941
       },
-      "cnc4_nblarge_dieexploi": {
-        "file": "res://assets/cnc4/gdi/C4GDI_MCV/AudioFile_NBLarge_dieExploi.wav",
+      "cnc4_gucon_a_animdply4a": {
+        "file": "res://assets/cnc4/gdi/C4GDI_MCV_DEF/AudioFile_GUCon_A_animDPLY4a.wav",
         "sampleRate": 48000,
         "channels": 1,
-        "durMs": 2603
+        "durMs": 1841
       },
       "cnc4_aupacif_undeploya": {
         "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_AUPacif_undeploya.wav",
@@ -1884,24 +2007,6 @@
         "sampleRate": 48000,
         "channels": 1,
         "durMs": 3515
-      },
-      "cnc4_gumcv_upak1a": {
-        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUmcv_upak1a.wav",
-        "sampleRate": 48000,
-        "channels": 1,
-        "durMs": 1593
-      },
-      "cnc4_gumcv_upakbeda": {
-        "file": "res://assets/cnc4/gdi/C4GDI_MCV_SUP/AudioFile_GUmcv_upakBeda.wav",
-        "sampleRate": 48000,
-        "channels": 1,
-        "durMs": 3941
-      },
-      "cnc4_gucon_a_animdply4a": {
-        "file": "res://assets/cnc4/gdi/C4GDI_MCV_DEF/AudioFile_GUCon_A_animDPLY4a.wav",
-        "sampleRate": 48000,
-        "channels": 1,
-        "durMs": 1841
       },
       "cnc4_suflakt_weapfire1a": {
         "file": "res://assets/cnc4/gdi/C4GDI_CRAWLER_DEF/AudioFile_SUFlakT_weapFire1a.wav",

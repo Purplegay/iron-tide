@@ -246,7 +246,7 @@ func _ready() -> void:
 	Cnc4GdiAbilities.on_guardian_hit(pierce_mid.global_position, "ally")
 	verify(pierce_mid.move_speed < end_spd0 * 0.65, "守护者火炮 50%% 震荡减速生效: %.1f" % pierce_mid.move_speed)
 	orc_ab._cd_timer = 2.5
-	verify(Cnc4GdiAbilities.use(orc_ab, "allied_cnc4_reload") and orc_ab._cd_timer <= 0.05 and int(orc_ab.weapon.get("burst", 1)) == 5, "奥卡 5 发弹匣与紧急装填冷却重置生效")
+	verify(Cnc4GdiAbilities.use(orc_ab, "allied_cnc4_reload") and orc_ab._cd_timer <= 0.05 and Cnc4GdiAbilities.clip_max(orc_ab) == 5, "奥卡 5 发弹匣与紧急装填冷却重置生效")
 	# 6.6 EA 原版占地面积、MISS/闪避/过射、泰坦蓄力前摇、奥卡逐发装弹与人声防串音专项验证
 	var bd_off: Dictionary = GameData.get_building("C4GDI_CRAWLER")
 	var bd_def: Dictionary = GameData.get_building("C4GDI_CRAWLER_DEF")
@@ -276,28 +276,35 @@ func _ready() -> void:
 	var r_rocket_move: Dictionary = Cnc4GdiAbilities.roll_hit(orc_ab, miss_victim, orc_ab.weapon, 0.90)
 	verify(not bool(r_rocket_move.hit) and float(r_rocket_move.chance) <= 0.15 and str(r_rocket_move.miss_type) == "scatter", "导弹打移动+闪避目标叠加惩罚触发 scatter 偏飞 MISS")
 	verify(float(pierce_end.special.get("cnc4_dodge_debuff_v", 0.0)) <= -0.49 and float(pierce_mid.special.get("cnc4_dodge_debuff_v", 0.0)) <= -0.49, "泰坦双联激光与守护者火炮破闪避减益生效")
-	# Titan PreAttackDelay 0.65s charge-up
+	# Titan PreAttackDelay EA 1.0s charge-up & anti-air laser
 	var tit_pre = ws.spawn_unit("C4GDI_TITAN", "ally", c_sup.global_position + Vector2(-80, 180))
+	verify(bool(tit_pre.weapon.get("ra2_aa", false)), "泰坦 Mk.II 对齐 EA BaseLaserWeapon 支持对空激光 (ra2_aa=true)")
 	tit_pre.attack_target = pierce_end
-	verify(not Cnc4GdiAbilities.prepare_fire(tit_pre, pierce_end) and tit_pre.special.has("cnc4_preattack"), "泰坦首次开火进入 0.65s PreAttackDelay 蓄力前摇")
-	for _pi in range(10):
+	verify(not Cnc4GdiAbilities.prepare_fire(tit_pre, pierce_end) and tit_pre.special.has("cnc4_preattack"), "泰坦首次开火进入 EA 1.0s PreAttackDelay 蓄力前摇")
+	for _pi in range(8):
 		Cnc4GdiAbilities.tick(tit_pre, 0.08)
-	verify(Cnc4GdiAbilities.prepare_fire(tit_pre, pierce_end), "泰坦 0.65s 蓄力完成准许发射激光")
-	# Orca 5-missile ONE_AT_A_TIME reload
+	verify(not Cnc4GdiAbilities.prepare_fire(tit_pre, pierce_end), "泰坦蓄力 0.64s 时仍未达 1.0s 阈值不提前发射")
+	for _pi2 in range(6):
+		Cnc4GdiAbilities.tick(tit_pre, 0.08)
+	verify(Cnc4GdiAbilities.prepare_fire(tit_pre, pierce_end), "泰坦 1.0s 蓄力完成准许发射激光")
+	# Orca 5-missile ONE_AT_A_TIME reload (EA ClipReloadTime=10.0s -> 2.0s/shot)
 	for _oi in range(5):
 		Cnc4GdiAbilities.on_unit_shot(orc_ab)
 	verify(Cnc4GdiAbilities.orca_ammo(orc_ab) == 0 and not Cnc4GdiAbilities.prepare_fire(orc_ab, pierce_end), "奥卡 5 发耗尽后暂停开火进入单发装填")
 	for _ri in range(25):
 		Cnc4GdiAbilities.tick(orc_ab, 0.1)
-	verify(Cnc4GdiAbilities.orca_ammo(orc_ab) >= 1, "奥卡停火后按 ONE_AT_A_TIME 自动逐发装填 (%d/5)" % Cnc4GdiAbilities.orca_ammo(orc_ab))
-	# EA native human voices & zero Nod leak check
+	verify(Cnc4GdiAbilities.orca_ammo(orc_ab) >= 1, "奥卡停火后按 EA 2.0s/发 ONE_AT_A_TIME 自动逐发装填 (%d/5)" % Cnc4GdiAbilities.orca_ammo(orc_ab))
+	# EA native human voices & zero Nod leak check + deploy/ammo_load audio fix
 	for vid in ["CNC4_C4GDI_TROOPER_select", "CNC4_C4GDI_HUNTER_select", "CNC4_C4GDI_TITAN_select", "CNC4_C4GDI_ORCA_select", "CNC4_C4GDI_CRAWLER_select"]:
 		var slist: Array = GameData.ra2_sound_files(vid)
 		verify(not slist.is_empty() and "voi" in str(slist[0]).to_lower(), "EA 原版真声选中语音核验 %s=%s" % [vid, str(slist)])
 	var grd_sel: String = str(GameData.ra2_sound_files("CNC4_C4GDI_GUARDIAN_select")).to_lower()
 	var msl_sel: String = str(GameData.ra2_sound_files("CNC4_C4GDI_MISSILE_select")).to_lower()
 	var sup_fire: String = str(GameData.ra2_sound_files("CNC4_C4GDI_CRAWLER_SUP_fire")).to_lower()
+	var off_dep: String = str(GameData.ra2_sound_files("CNC4_C4GDI_CRAWLER_deploy")).to_lower()
 	verify(not ("nuenlig" in grd_sel) and not ("nudevou" in msl_sel), "守护者与导弹塔选中音彻底清除 Nod 杂音")
+	verify(not ("dieexplo" in off_dep) and not ("nblarge" in off_dep) and "upak" in off_dep, "进攻爬行者 deploy 音已彻底清除 NBLarge 爆炸错音: " + off_dep)
+	verify(not str(GameData.get_unit("C4GDI_ORCA").get("voice", {}).get("ammo_load", "")).is_empty(), "奥卡已补齐单发装弹音槽位 ammo_load")
 	verify("rocket" in sup_fire, "支援爬行者开火音为 EA 原版导弹发射音: " + sup_fire)
 	verify(ConstructionRepack.execute(ws, c_sup), "支援爬行者可收起为悬浮母舰 C4GDI_MCV_SUP")
 	var mcv_s: Array = ws.units.filter(func(u): return u.side == "ally" and u.unit_id == "C4GDI_MCV_SUP")
@@ -385,6 +392,50 @@ func _ready() -> void:
 	verify(not b_crawler.is_cnc4_producing(), "防御爬行者空闲时 is_cnc4_producing == false")
 	wb.request_structure("C4GDI_GUARDIAN", "ally")
 	verify(b_crawler.is_cnc4_producing(), "防御爬行者建造防御塔期间 is_cnc4_producing == true（驱动工坊蓝光与建造焊花）")
+
+	# 7.6 全面对齐回归：全员弹匣体系、战斗克制链、移动射击、三系 MCV 武装、防御爬行者 600 能量护盾与 3D 空降舱/护盾资产
+	verify(FileAccess.file_exists("res://assets/cnc4/gdi/C4GDI_DROPPOD/skin.json") and FileAccess.file_exists("res://assets/cnc4/gdi/C4GDI_DROPPOD/animations.json"), "EA 原版 3D 轨道空降舱模型与 MOVC 动画资产完整")
+	verify(FileAccess.file_exists("res://assets/cnc4/gdi/fx3d/crawler_def_shield.json") and FileAccess.file_exists("res://assets/cnc4/gdi/fx3d/FXShieldBlue.png"), "EA 原版 3D 防御爬行者护盾 FXSHIELDLARGEB 与双层滚动贴图完整")
+	# 导弹防御塔 ClipSize=2 / 4.8s 自动整匣装填
+	placed_msl._process(1.2) # 结束 1.0s BLDA 展开
+	b_dummy.max_hp = 5000.0
+	b_dummy.hp = 5000.0
+	b_dummy.global_position = placed_msl.global_position + Vector2(200, 0)
+	placed_msl.attack_target = b_dummy
+	verify(Cnc4GdiAbilities.clip_max(placed_msl) == 2 and Cnc4GdiAbilities.clip_ammo(placed_msl) == 2, "导弹防御塔配置 EA 2 发弹匣")
+	verify(placed_msl._fire() and placed_msl._fire(), "导弹防御塔连续发射 2 发导弹清空弹匣")
+	verify(Cnc4GdiAbilities.clip_ammo(placed_msl) == 0 and not placed_msl._fire(), "导弹防御塔弹匣清空后暂停开火进入 4.8s 装填")
+	placed_msl.attack_target = null
+	b_dummy.global_position = placed_msl.global_position + Vector2(900, 0)
+	placed_msl._process(4.9)
+	b_dummy.global_position = placed_msl.global_position + Vector2(200, 0)
+	placed_msl.attack_target = b_dummy
+	verify(Cnc4GdiAbilities.clip_ammo(placed_msl) == 2 and placed_msl._fire(), "导弹防御塔 4.8s 装填完毕恢复满弹开火")
+	# 防御爬行者 3000 HP + 600 能量护盾（吸收伤害 + 脱战回充）& ANTI_GROUND
+	verify(is_equal_approx(b_crawler.max_hp, 3000.0) and not bool(b_crawler.weapon.get("ra2_aa", true)), "防御爬行者对齐 EA 3000 HP 与 ANTI_GROUND 爆破重炮")
+	var c_hp0: float = b_crawler.hp
+	verify(is_equal_approx(Cnc4GdiAbilities.shield_current(b_crawler), 600.0), "防御爬行者自带 600 点 EA 能量护盾")
+	b_crawler.receive_hit(250.0, "cannon", {}, b_dummy, "AP")
+	verify(is_equal_approx(b_crawler.hp, c_hp0) and Cnc4GdiAbilities.shield_current(b_crawler) < 599.0, "防御爬行者能量护盾优先吸收伤害保护本体满血 (shield=%.0f)" % Cnc4GdiAbilities.shield_current(b_crawler))
+	var sh_low: float = Cnc4GdiAbilities.shield_current(b_crawler)
+	for _si in range(60):
+		b_crawler._process(0.1)
+	verify(Cnc4GdiAbilities.shield_current(b_crawler) > sh_low, "防御爬行者脱战 4 秒后能量护盾自动充能回升 (%.0f -> %.0f)" % [sh_low, Cnc4GdiAbilities.shield_current(b_crawler)])
+	# 三系 MCV 均自带原版自卫武器与 CanFireWhileMoving
+	for mcv_id in ["C4GDI_MCV", "C4GDI_MCV_DEF", "C4GDI_MCV_SUP"]:
+		var md: Dictionary = GameData.get_unit(mcv_id)
+		verify(not md.get("weapon", {}).is_empty() and bool(md.get("weapon", {}).get("can_fire_while_moving", false)), "移动爬行者 %s 补齐 EA 原版自卫武器与移动射击" % mcv_id)
+	# 区域装甲兵 & 猎手移动射击放行 + 战斗克制链 CombatChain
+	var trp_m = wb.spawn_unit("C4GDI_TROOPER", "ally", b_crawler.global_position + Vector2(-60, -90))
+	var hnt_m = wb.spawn_unit("C4GDI_HUNTER", "ally", b_crawler.global_position + Vector2(60, -90))
+	var orc_e = wb.spawn_unit("C4GDI_ORCA", "enemy", b_crawler.global_position + Vector2(180, -90))
+	trp_m.velocity = Vector2(0, 60)
+	trp_m.hull_angle = PI * 0.5
+	verify(trp_m._weapon_aligned(b_dummy), "区域装甲兵 CanFireWhileMoving 移动中允许边跑边开火")
+	verify(Cnc4GdiAbilities.combat_chain(hnt_m.weapon, b_dummy) == "STRONG" and is_equal_approx(Cnc4GdiAbilities.combat_chain_mult(hnt_m.weapon, b_dummy), 1.25), "C&C4 克制链：加农强克重甲载具 (STRONG 1.25x)")
+	verify(Cnc4GdiAbilities.combat_chain(hnt_m.weapon, trp_m) == "WEAK" and is_equal_approx(Cnc4GdiAbilities.combat_chain_mult(hnt_m.weapon, trp_m), 0.80), "C&C4 克制链：加农弱于步兵 (WEAK 0.80x)")
+	verify(Cnc4GdiAbilities.combat_chain(placed_msl.weapon, orc_e) == "STRONG", "C&C4 克制链：导弹强克空军 (STRONG 1.25x)")
+	verify(Cnc4GdiAbilities.combat_chain(b_crawler.weapon, b_guard) == "STRONG", "C&C4 克制链：爆破重炮强克建筑 (STRONG 1.25x)")
 	scr_bld.queue_free()
 	await get_tree().process_frame
 

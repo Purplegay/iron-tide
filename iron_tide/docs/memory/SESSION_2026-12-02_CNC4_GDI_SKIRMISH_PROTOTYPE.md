@@ -202,3 +202,14 @@
   - Godot 4.7.2 无头 `--headless --import` **`IMPORT_EXIT=0`** 零报错；
   - 隔离 `APPDATA` 无头运行 [cnc4_gdi_skirmish_regression.tscn](../../tests/cnc4_gdi_skirmish_regression.tscn) **435 / 435 全绿（`FAIL=0`, `ENGINE_ERRS=0`, `EXIT=0`）**（新增第 7.5 节 7 项建造/展开/防偷跑开火/生产态断言）；
   - RTX 5060 Ti 私有隔离桌面真机 GPU 截屏 [godot.log](../../../refs/cnc4-gdi/visual-check-3dfx/godot.log) **0 ERROR / 0 WARNING**，目检新增 [gdi_base_build_anim.png](../../../refs/cnc4-gdi/visual-check-3dfx/gdi_base_build_anim.png) 确认进攻爬行者高空轨道空降中段、防御爬行者 `UT1` 展开与双构建光束、守护者/导弹塔 `BLDA` 破土半截地下裁切及支援爬行者造兵蓝光/开门全部实机生效；有头完整对局手感待玩家试玩确认。
+
+## 16. 第十五轮全面 EA 源码对账补齐：3D 轨道空降舱、3D 防御护盾、全员弹匣体系、战斗克制链与移动射击/MCV 武装（2026-12-02）
+- **查实并一次性补齐的全部未对齐项**：
+  1. **音频错绑与缺槽**：`extract_gdi_prototype.mjs` 过滤 `deploy` 中的 `dieExplo|NBLarge`，使 `C4GDI_CRAWLER`/`C4GDI_MCV` 恢复 EA 原版 `GUmcv_upak*` 机械展开音；为奥卡补齐 `ammo_load` 单发装弹音槽位（指向原版 `AudioFile_GUOrca_ammoLoada.wav`）。
+  2. **EA 原版 3D 轨道空降舱 & 3D 防御爬行者护盾**：从 `StaticStream.big` 直提 `C4GDI_DROPPOD`（`GDI_CRAWLER_DP_SKN` 9,856 面 + `MOVC` 107 帧降落花瓣爆开动画 + 3 张 PBR 贴图）并新建 [cnc4_droppod_3d.gd](../../scripts/units/cnc4_droppod_3d.gd)；直提 `fx3d/crawler_def_shield.json`（`FXSHIELDLARGEB` 960 面 + `FXAbaloneEnv3.png` × `FXShieldBlue.png` 双层反向滚动贴图）并新建 [cnc4_shield_3d.gdshader](../../shaders/cnc4_shield_3d.gdshader)，在 [cnc4_building_model.gd](../../scripts/buildings/cnc4_building_model.gd) 共享深度缓冲渲染并接入 600 点可吸收伤害、脱战 4s 回充、收放继承的能量护盾。
+  3. **全员统一 C&C4 弹匣填装体系 & 战斗克制链（`CombatChain`）**：[cnc4_gdi_abilities.gd](../../scripts/units/cnc4_gdi_abilities.gd) 抽象通用 `cnc4_clip`（`one_at_a_time` 与 `auto`）同时驱动单位与建筑并在头顶绘制弹匣格+装填进度条+护盾条——奥卡对齐 `ClipSize=5, ClipReloadTime=10.0s`（2.0s/发）并取消多余 2.8s 冷却；导弹塔对齐 `2发/4.8s`；进攻/防御/支援三系爬行者（含基地与 MCV）分别对齐 `2发/2.5s`、`2发/3.5s`（仅对地 `ra2_aa=false`）、`4发/4.0s`；接入 `combat_chain()`（`STRONG` ×1.25 自动切换 EA 原版强化紫蓝 3D 弹体与激光、`WEAK` ×0.80）。
+  4. **移动射击、三系 MCV 自卫武装与泰坦 1.0s 对空激光**：[unit.gd](../../scripts/units/unit.gd) 对 `can_fire_while_moving` 放行行进间射击；泰坦对齐 `PreAttackDelay=1.0s` 与 `ra2_aa=true` 对空激光；三系爬行者 HP 对齐 EA `3000 / 3000(+600盾) / 2000` 并补齐 3 辆 MCV 移动自卫武器与炮口骨骼；[unit_status.gd](../../scripts/ui/unit_status.gd) 展示弹匣、护盾、破闪避与固有被动状态。
+- **验证方法与结果**：
+  - Godot 4.7.2 无头 `--headless --import` **`IMPORT2_EXIT=0`** 零报错（全部新增贴图开启 Mipmap）；
+  - 隔离 `APPDATA` 无头运行 [cnc4_gdi_skirmish_regression.tscn](../../tests/cnc4_gdi_skirmish_regression.tscn) **477 / 477 全绿（`FAIL=0`, `EXIT=0`）**（新增第 7.6 节全员弹匣、战斗克制链、移动射击、MCV 武装、600 点能量护盾与 3D 空降舱/护盾资产断言）；
+  - RTX 5060 Ti 私有隔离桌面真机 GPU 截屏 [godot.log](../../../refs/cnc4-gdi/visual-check-3dfx/godot.log) **0 ERROR / 0 WARNING**（`droppod3d=1 shield_vis=true`），亲眼目检 [gdi_base_build_anim.png](../../../refs/cnc4-gdi/visual-check-3dfx/gdi_base_build_anim.png) 确认 3D 水晶护盾穹顶、全员弹药条与护盾条、3D 空降舱与建筑展开动画实机生效；有头完整实战手感待试玩确认。

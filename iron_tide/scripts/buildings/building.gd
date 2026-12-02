@@ -2046,6 +2046,9 @@ func _process(delta: float) -> void:
 		_cnc4_unpack_left = maxf(0.0, _cnc4_unpack_left - delta)
 		if _cnc4_unpack_left <= 0.0 and _completion_flash_pending:
 			_start_completion_flash()
+	if data.has("cnc4_model") and not _dead and not under_construction and not battle.paused and not battle.ended and not get_tree().paused:
+		Cnc4GdiAbilities.tick_clip(self, delta)
+		Cnc4GdiAbilities.tick_shield(self, delta)
 	if special.has("cnc4_repacking_left") and not battle.paused and not battle.ended and not get_tree().paused:
 		var rleft: float = float(special.get("cnc4_repacking_left", 0.0)) - delta
 		if rleft <= 0.0:
@@ -2844,6 +2847,8 @@ func _fire() -> bool:
 	# RA2：Powered 防御建筑（磁暴线圈/光棱塔）低电时离线、不再开火
 	if not is_operational() or is_cnc4_unpacking() or not _valid_weapon_target(attack_target):
 		return false
+	if data.has("cnc4_model") and not Cnc4GdiAbilities.prepare_fire(self, attack_target):
+		return false
 	if _turret_turn_speed > 0.0 and not _turret_art.aligned(attack_target.global_position - global_position):
 		return false
 	if battle != null:
@@ -2859,8 +2864,11 @@ func _fire() -> bool:
 	if not prism_type.is_empty():
 		shot_bonus["attack_bonus"] = float(shot_bonus.get("attack_bonus", 1.0)) * _prism_support_chain(attack_target)
 	var dmg := CombatMath.full_damage(weapon, str(attack_target.get("armor")), shot_bonus, null, "" if t_ra2 == null else str(t_ra2), 0.0, attack_target)
+	if weapon.has("cnc4_category"):
+		dmg *= Cnc4GdiAbilities.combat_chain_mult(weapon, attack_target)
 	var muzzle := _weapon_muzzle()
 	if weapon.has("cnc4_fx"):
+		Cnc4GdiAbilities.on_actor_shot(self)
 		Cnc4GdiFx.fire_building(self, attack_target, muzzle)
 	else:
 		_spawn_muzzle_fx(muzzle, attack_target.global_position - global_position)
@@ -3012,6 +3020,8 @@ func receive_hit(damage: float, attack_type: String = "bullet", attacker_bonus: 
 	# AKM/AKME do chip damage to concrete barrels; do not round a positive hit to zero.
 	if defended > 0.0 and final_dmg == 0.0 and warhead_id == "YR_SOV_BORISWH" and is_explosive_barrel(): final_dmg = 1.0
 	if damage > 0.0 and WallArt.is_wall(data) and WallArt.destroys_wall(warhead_id): final_dmg = hp
+	if final_dmg > 0.0 and data.has("cnc4_shield_max"):
+		final_dmg = Cnc4GdiAbilities.absorb_shield(self, final_dmg)
 	if final_dmg > 0:
 		if side=="enemy" and special.get("head_grinder")=="sw":
 			var attacker=source.shooter() if source is Projectile else source
@@ -3246,6 +3256,7 @@ func _draw() -> void:
 		if _outline_active: SelectionOutline.begin_known(self, _has_atk_ol, _has_fr_ol)
 		_cnc4_model.draw_on()
 		if _outline_active: SelectionOutline.end(self)
+		Cnc4GdiAbilities.draw_ammo_bar(self)
 	else:
 		# 地基
 		draw_colored_polygon(Iso.ell(Vector2(0, r * 0.5), r * 1.18, r * 1.18), Color(0.16, 0.17, 0.2, 0.9))

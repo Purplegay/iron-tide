@@ -3714,6 +3714,7 @@ func deploy_construction_vehicle(unit, immediate := false) -> bool:
 	if building.data.has("cnc4_model") and not building.is_cnc4_unpacking():
 		building.start_cnc4_unpack(false)
 	building.hp = building.max_hp * fraction
+	Cnc4GdiAbilities.transfer_shield(unit, building)
 	if unit.side == "ally":
 		var growth_defense: float = preload("res://scripts/expedition/growth.gd").actor_factor(unit, "def")
 		building.bonuses["defense_bonus"] = float(building.bonuses.get("defense_bonus", 1.0)) * growth_defense

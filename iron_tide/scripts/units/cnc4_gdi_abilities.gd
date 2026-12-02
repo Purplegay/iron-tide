@@ -65,8 +65,8 @@ const SPECS := {
 }
 
 const ORCA_CLIP_MAX := 5
-const ORCA_SINGLE_RELOAD := 1.85
-const TITAN_PREATTACK := 0.65
+const ORCA_SINGLE_RELOAD := 2.00
+const TITAN_PREATTACK := 1.00
 
 static func handles_id(skill_id: String) -> bool:
 	return SPECS.has(skill_id)
@@ -200,6 +200,9 @@ static func use(unit, id: String, point := Vector2.INF) -> bool:
 		"allied_cnc4_reload":
 			st["cd_" + id] = float(s.cooldown)
 			st["act_" + id] = float(s.duration)
+			st["clip_ammo"] = clip_max(unit)
+			st["clip_reload_acc"] = 0.0
+			st["clip_reloading"] = false
 			st["orca_ammo"] = ORCA_CLIP_MAX
 			st["orca_reload_acc"] = 0.0
 			unit._cd_timer = 0.0
@@ -237,7 +240,7 @@ static func tick(unit, delta: float) -> void:
 		else:
 			unit.special["cnc4_dodge_debuff_t"] = dt_left
 
-	# Titan Mk.II EA PreAttackDelay (0.65s muzzle charge-up before laser discharge)
+	# Titan Mk.II EA PreAttackDelay (1.0s muzzle charge-up before laser discharge)
 	if unit.unit_id == "C4GDI_TITAN" and unit.special.has("cnc4_preattack"):
 		var pre_t := float(unit.special["cnc4_preattack"]) - delta
 		if pre_t <= 0.0:
@@ -249,24 +252,8 @@ static func tick(unit, delta: float) -> void:
 			unit.special.erase("cnc4_preattack")
 			unit.special.erase("cnc4_preattack_ready")
 
-	# Orca EA ONE_AT_A_TIME 5-missile clip reload + ammo bar sync
-	if unit.unit_id == "C4GDI_ORCA":
-		var ammo := int(st.get("orca_ammo", ORCA_CLIP_MAX))
-		if ammo < ORCA_CLIP_MAX and unit._burst_left <= 0:
-			var r_rate := 2.2 if is_active(unit, "allied_cnc4_reload") else 1.0
-			var racc := float(st.get("orca_reload_acc", 0.0)) + delta * r_rate
-			if racc >= ORCA_SINGLE_RELOAD:
-				racc -= ORCA_SINGLE_RELOAD
-				ammo = mini(ORCA_CLIP_MAX, ammo + 1)
-				st["orca_ammo"] = ammo
-				if ammo >= ORCA_CLIP_MAX:
-					Ra2Sfx.play_voice(unit.data, "ammo_reloaded", unit.global_position, 180)
-				else:
-					Ra2Sfx.play_voice(unit.data, "ammo_load", unit.global_position, 180)
-				unit.queue_redraw()
-			st["orca_reload_acc"] = racc
-		else:
-			st["orca_ammo"] = ammo
+	# Unified EA C&C4 Clip / Reload system (Orca ONE_AT_A_TIME + Crawlers/Turrets AUTO clip reload)
+	tick_clip(unit, delta)
 
 	# Track time since last HP loss without relying on private Unit internals
 	var prev_hp := float(st.get("last_hp", unit.hp))
@@ -275,6 +262,9 @@ static func tick(unit, delta: float) -> void:
 		hurt_age = 0.0
 	st["last_hp"] = unit.hp
 	st["hurt_age"] = hurt_age
+
+	# Defense Crawler MCV Energy Shield regen
+	tick_shield(unit, delta)
 
 	# Zone Trooper EA passive: Medkits out-of-combat auto-heal (+12 HP/s)
 	if unit.unit_id == "C4GDI_TROOPER" and unit.hp < unit.max_hp:
@@ -347,40 +337,246 @@ static func _tick_auto(unit, delta: float) -> void:
 						away = Vector2.RIGHT
 					unit.order_move(unit.global_position + away * 190.0)
 
+static func clip_spec(actor) -> Dictionary:
+	if not is_instance_valid(actor):
+		return {}
+	var w = actor.get("weapon")
+	if w is Dictionary:
+		var cs = (w as Dictionary).get("cnc4_clip", null)
+		if cs is Dictionary and int((cs as Dictionary).get("size", 0)) > 0:
+			return cs
+	return {}
+
+static func clip_max(actor) -> int:
+	var cs := clip_spec(actor)
+	if not cs.is_empty():
+		return int(cs.get("size", 1))
+	if is_instance_valid(actor) and actor is Unit and (actor as Unit).unit_id == "C4GDI_ORCA":
+		return ORCA_CLIP_MAX
+	return 0
+
+static func clip_ammo(actor) -> int:
+	var cmax := clip_max(actor)
+	if cmax <= 0:
+		return 0
+	var st := _state(actor)
+	if st.has("clip_ammo"):
+		return int(st["clip_ammo"])
+	if st.has("orca_ammo"):
+		return int(st["orca_ammo"])
+	return cmax
+
+static func clip_reload_frac(actor) -> float:
+	var cs := clip_spec(actor)
+	if cs.is_empty():
+		return 0.0
+	var st := _state(actor)
+	var mode := str(cs.get("reload_mode", "auto"))
+	var reload_t := maxf(0.1, float(cs.get("clip_reload_time", 4.0)))
+	if mode == "one_at_a_time":
+		var cmax := maxi(1, int(cs.get("size", 5)))
+		if clip_ammo(actor) >= cmax:
+			return 0.0
+		var single_t := reload_t / float(cmax)
+		return clampf(float(st.get("clip_reload_acc", 0.0)) / single_t, 0.0, 1.0)
+	if not bool(st.get("clip_reloading", false)):
+		return 0.0
+	return clampf(float(st.get("clip_reload_acc", 0.0)) / reload_t, 0.0, 1.0)
+
+static func tick_clip(actor, delta: float) -> void:
+	var cs := clip_spec(actor)
+	if cs.is_empty():
+		return
+	var st := _state(actor)
+	var cmax := maxi(1, int(cs.get("size", 1)))
+	var ammo := int(st.get("clip_ammo", cmax))
+	var mode := str(cs.get("reload_mode", "auto"))
+	var reload_t := maxf(0.1, float(cs.get("clip_reload_time", 4.0)))
+	var rate := 2.2 if (actor is Unit and is_active(actor, "allied_cnc4_reload")) else 1.0
+	if mode == "one_at_a_time":
+		if ammo < cmax:
+			var single_t := reload_t / float(cmax)
+			var racc := float(st.get("clip_reload_acc", 0.0)) + delta * rate
+			if racc >= single_t:
+				racc -= single_t
+				ammo = mini(cmax, ammo + 1)
+				st["clip_ammo"] = ammo
+				st["orca_ammo"] = ammo
+				if ammo >= cmax:
+					Ra2Sfx.play_voice(actor.data, "ammo_reloaded", actor.global_position, 180)
+				else:
+					Ra2Sfx.play_voice(actor.data, "ammo_load", actor.global_position, 180)
+				actor.queue_redraw()
+			st["clip_reload_acc"] = racc
+		else:
+			st["clip_ammo"] = ammo
+			st["orca_ammo"] = ammo
+			st["clip_reload_acc"] = 0.0
+	else:
+		if bool(st.get("clip_reloading", false)) or ammo <= 0:
+			st["clip_reloading"] = true
+			var racc := float(st.get("clip_reload_acc", 0.0)) + delta * rate
+			if racc >= reload_t:
+				st["clip_ammo"] = cmax
+				st["clip_reload_acc"] = 0.0
+				st["clip_reloading"] = false
+				actor.queue_redraw()
+			else:
+				st["clip_reload_acc"] = racc
+				actor.queue_redraw()
+
 static func orca_ammo(unit) -> int:
 	if not is_instance_valid(unit) or unit.unit_id != "C4GDI_ORCA":
 		return ORCA_CLIP_MAX
-	return int(_state(unit).get("orca_ammo", ORCA_CLIP_MAX))
+	return clip_ammo(unit)
+
+static func on_actor_shot(actor) -> void:
+	if not is_instance_valid(actor):
+		return
+	var cs := clip_spec(actor)
+	if not cs.is_empty():
+		var st := _state(actor)
+		var cmax := maxi(1, int(cs.get("size", 1)))
+		var ammo := maxi(0, int(st.get("clip_ammo", cmax)) - 1)
+		st["clip_ammo"] = ammo
+		if actor is Unit and (actor as Unit).unit_id == "C4GDI_ORCA":
+			st["orca_ammo"] = ammo
+		st["clip_reload_acc"] = 0.0
+		if ammo <= 0 and str(cs.get("reload_mode", "auto")) != "one_at_a_time":
+			st["clip_reloading"] = true
+		actor.queue_redraw()
+	if actor is Unit and (actor as Unit).unit_id == "C4GDI_TITAN":
+		actor.special.erase("cnc4_preattack")
+		actor.special.erase("cnc4_preattack_ready")
 
 static func on_unit_shot(unit) -> void:
-	if not is_instance_valid(unit):
-		return
-	if unit.unit_id == "C4GDI_ORCA":
-		var st := _state(unit)
-		var ammo := maxi(0, int(st.get("orca_ammo", ORCA_CLIP_MAX)) - 1)
-		st["orca_ammo"] = ammo
-		st["orca_reload_acc"] = 0.0
-		unit.queue_redraw()
-	elif unit.unit_id == "C4GDI_TITAN":
-		unit.special.erase("cnc4_preattack")
-		unit.special.erase("cnc4_preattack_ready")
+	on_actor_shot(unit)
 
-## Gate called from Unit._try_fire_ready() for Titan PreAttackDelay & Orca 5-shot clip
-static func prepare_fire(unit, _target) -> bool:
-	if not is_instance_valid(unit) or not unit.data.has("cnc4_model"):
+## Gate called from Unit._try_fire_ready() and Building._fire() for PreAttackDelay & unified C&C4 clip reload
+static func prepare_fire(actor, _target) -> bool:
+	if not is_instance_valid(actor) or not actor.data.has("cnc4_model"):
 		return true
-	if unit.unit_id == "C4GDI_ORCA":
-		return orca_ammo(unit) > 0
-	if unit.unit_id == "C4GDI_TITAN":
-		if unit.special.get("cnc4_preattack_ready", false):
-			unit.special.erase("cnc4_preattack_ready")
-			unit.special.erase("cnc4_preattack")
+	var cs := clip_spec(actor)
+	if not cs.is_empty():
+		var st := _state(actor)
+		if bool(st.get("clip_reloading", false)) or clip_ammo(actor) <= 0:
+			return false
+	if actor is Unit and (actor as Unit).unit_id == "C4GDI_TITAN":
+		var pre_dur := float((actor as Unit).weapon.get("pre_attack_delay", TITAN_PREATTACK))
+		if actor.special.get("cnc4_preattack_ready", false):
+			actor.special.erase("cnc4_preattack_ready")
+			actor.special.erase("cnc4_preattack")
 			return true
-		if not unit.special.has("cnc4_preattack"):
-			unit.special["cnc4_preattack"] = TITAN_PREATTACK
-			unit.special["cnc4_preattack_total"] = TITAN_PREATTACK
+		if not actor.special.has("cnc4_preattack"):
+			actor.special["cnc4_preattack"] = pre_dur
+			actor.special["cnc4_preattack_total"] = pre_dur
 		return false
 	return true
+
+## EA C&C4 CombatChain (WeaponCategory vs Armor): STRONG (+25% dmg + purple-blue Veteran FX), WEAK (-20%), EQUAL (1.0)
+static func combat_chain(weapon: Dictionary, target) -> String:
+	var cat := str(weapon.get("cnc4_category", "")).to_upper()
+	if cat.is_empty() or not is_instance_valid(target):
+		return "EQUAL"
+	var is_bldg := target is Building
+	var is_air := (target is Unit) and (target as Unit).is_air_target()
+	var armor := str(target.get("armor")).to_lower()
+	var is_inf := (target is Unit) and str((target as Unit).data.get("role", "")) == "infantry"
+	match cat:
+		"CANNON":
+			if not is_bldg and not is_air and not is_inf and armor in ["heavy", "medium"]:
+				return "STRONG"
+			if is_inf:
+				return "WEAK"
+		"MISSILE":
+			if is_air or (not is_bldg and armor in ["light", "flak", "none"]):
+				return "STRONG"
+			if is_bldg:
+				return "WEAK"
+		"LASER":
+			if is_bldg or armor in ["heavy", "steel", "structure"]:
+				return "STRONG"
+			if is_inf:
+				return "WEAK"
+		"BLAST":
+			if is_bldg or is_inf:
+				return "STRONG"
+			if is_air:
+				return "WEAK"
+	return "EQUAL"
+
+static func combat_chain_mult(weapon: Dictionary, target) -> float:
+	match combat_chain(weapon, target):
+		"STRONG": return 1.25
+		"WEAK": return 0.80
+	return 1.0
+
+static func is_strong_counter(weapon: Dictionary, target) -> bool:
+	return combat_chain(weapon, target) == "STRONG"
+
+## EA Defense Crawler Energy Shield (GDICrawlerA: 600 shield, regens after 4s out of combat)
+static func shield_max(actor) -> float:
+	if not is_instance_valid(actor):
+		return 0.0
+	return float(actor.data.get("cnc4_shield_max", 0.0))
+
+static func shield_current(actor) -> float:
+	var smax := shield_max(actor)
+	if smax <= 0.0:
+		return 0.0
+	var st := _state(actor)
+	if not st.has("shield_hp"):
+		st["shield_hp"] = smax
+	return clampf(float(st["shield_hp"]), 0.0, smax)
+
+static func shield_frac(actor) -> float:
+	var smax := shield_max(actor)
+	return clampf(shield_current(actor) / smax, 0.0, 1.0) if smax > 0.0 else 0.0
+
+static func absorb_shield(actor, damage: float) -> float:
+	if damage <= 0.0:
+		return 0.0
+	var smax := shield_max(actor)
+	if smax <= 0.0:
+		return damage
+	var st := _state(actor)
+	var cur := shield_current(actor)
+	st["shield_hit_age"] = 0.0
+	if cur <= 0.0:
+		return damage
+	var absorbed := minf(cur, damage)
+	st["shield_hp"] = cur - absorbed
+	st["shield_flash"] = 0.35
+	if actor.has_method("queue_redraw"):
+		actor.queue_redraw()
+	return maxf(0.0, damage - absorbed)
+
+static func tick_shield(actor, delta: float) -> void:
+	var smax := shield_max(actor)
+	if smax <= 0.0:
+		return
+	var st := _state(actor)
+	if not st.has("shield_hp"):
+		st["shield_hp"] = smax
+	var hit_age := float(st.get("shield_hit_age", 99.0)) + delta
+	st["shield_hit_age"] = hit_age
+	var flash := maxf(0.0, float(st.get("shield_flash", 0.0)) - delta)
+	st["shield_flash"] = flash
+	var cur := float(st["shield_hp"])
+	if cur < smax and hit_age >= 4.0:
+		var regen := float(actor.data.get("cnc4_shield_regen", 30.0))
+		st["shield_hp"] = minf(smax, cur + regen * delta)
+		if actor.has_method("queue_redraw"):
+			actor.queue_redraw()
+
+static func transfer_shield(from_actor, to_actor) -> void:
+	if not is_instance_valid(from_actor) or not is_instance_valid(to_actor):
+		return
+	if shield_max(from_actor) > 0.0 and shield_max(to_actor) > 0.0:
+		var frac := shield_frac(from_actor)
+		var st := _state(to_actor)
+		st["shield_hp"] = shield_max(to_actor) * frac
+		st["shield_hit_age"] = float(_state(from_actor).get("shield_hit_age", 99.0))
 
 ## EA C&C4 Dodge percentage (Sprint +50%, Titan laser -25%/-50%, Guardian cannon -50%)
 static func dodge_chance(target) -> float:
@@ -444,22 +640,40 @@ static func roll_hit(shooter, target, weapon: Dictionary, forced_roll := -1.0) -
 			miss_pt = target.global_position + dir * randf_range(64.0, 98.0) + side_vec * (sign_f * randf_range(14.0, 28.0))
 	return {"hit": false, "chance": chance, "miss_point": miss_pt, "miss_type": miss_type}
 
-## Draw EA GDIAircraftA DRAW_AMMO_BAR (5 cyan missile cells above Orca)
-static func draw_ammo_bar(unit) -> void:
-	if not is_instance_valid(unit) or unit.unit_id != "C4GDI_ORCA" or unit._dead:
+## Draw EA C&C4 DRAW_AMMO_BAR (unified for Orca 5-shot, Missile Turret 2-shot, Crawlers/MCVs 2/4-shot) + Defense Shield bar
+static func draw_ammo_bar(actor) -> void:
+	if not is_instance_valid(actor) or actor._dead:
 		return
-	var ammo := orca_ammo(unit)
-	var total := ORCA_CLIP_MAX
-	var cell_w := 6.0
+	var lift := -float(actor._visual_lift()) if (actor is Unit and actor.has_method("_visual_lift")) else 0.0
+	var is_bldg := actor is Building
+	var y_base := -float(actor.radius) * 1.15 - 12.0 if is_bldg else (-34.0 + lift)
+	# Defense Crawler energy shield gauge (blue translucent bar)
+	var smax := shield_max(actor)
+	if smax > 0.0:
+		var sf := shield_frac(actor)
+		var sw := 58.0 if is_bldg else 44.0
+		var sy := y_base - 9.0
+		actor.draw_rect(Rect2(-sw * 0.5 - 1.5, sy - 1.5, sw + 3.0, 6.0), Color(0.03, 0.08, 0.16, 0.78))
+		actor.draw_rect(Rect2(-sw * 0.5, sy, sw * sf, 3.0), Color(0.32, 0.78, 1.0, 0.96))
+	var cs := clip_spec(actor)
+	if cs.is_empty() or not bool(cs.get("draw_bar", true)):
+		return
+	var total := maxi(1, int(cs.get("size", 1)))
+	var ammo := clip_ammo(actor)
+	var rfrac := clip_reload_frac(actor)
+	var cell_w := 7.0 if total <= 4 else 6.0
 	var gap := 2.0
 	var total_w := float(total) * cell_w + float(total - 1) * gap
-	var lift: float = -float(unit._visual_lift()) if unit.has_method("_visual_lift") else 0.0
 	var x0 := -total_w * 0.5
-	var y0: float = -34.0 + lift
-	unit.draw_rect(Rect2(x0 - 2.0, y0 - 2.0, total_w + 4.0, 7.0), Color(0.04, 0.07, 0.12, 0.78))
+	actor.draw_rect(Rect2(x0 - 2.0, y_base - 2.0, total_w + 4.0, 7.0), Color(0.04, 0.07, 0.12, 0.78))
 	for i in total:
-		var col := Color(0.28, 0.85, 1.0, 0.96) if i < ammo else Color(0.20, 0.28, 0.36, 0.55)
-		unit.draw_rect(Rect2(x0 + float(i) * (cell_w + gap), y0, cell_w, 3.5), col)
+		var cx := x0 + float(i) * (cell_w + gap)
+		if i < ammo:
+			actor.draw_rect(Rect2(cx, y_base, cell_w, 3.5), Color(0.28, 0.85, 1.0, 0.96))
+		else:
+			actor.draw_rect(Rect2(cx, y_base, cell_w, 3.5), Color(0.20, 0.28, 0.36, 0.55))
+			if rfrac > 0.01 and (str(cs.get("reload_mode", "auto")) != "one_at_a_time" or i == ammo):
+				actor.draw_rect(Rect2(cx, y_base, cell_w * rfrac, 3.5), Color(0.95, 0.75, 0.28, 0.90))
 
 ## EA GDIVehicleAELaser LineDamageNugget (line pierce) + AttributeModifier_GDIVehicleAELaserSlowdown (2s 25% slow, -25%/-50% dodge)
 static func on_titan_laser_fire(unit, primary_target, muzzle: Vector2, end: Vector2, twin_active: bool) -> void:

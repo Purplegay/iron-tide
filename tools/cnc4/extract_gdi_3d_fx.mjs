@@ -15,6 +15,7 @@ const CONTAINERS = [
   { id: 'rocket_medium_vet', container: 'GDIROCKETMEDIUM_VETERAN', kind: 'projectile' },
   { id: 'cannon_bolt', meshOnly: 'FXGDICANNON', kind: 'projectile' },
   { id: 'cannon_bolt_vet', meshOnly: 'FXGDICANNON_VETERAN', kind: 'projectile' },
+  { id: 'crawler_def_shield', meshOnly: 'FXSHIELDLARGEB', kind: 'shield' },
 ];
 
 function unpack(data) {

@@ -3585,6 +3585,9 @@ func _weapon_aligned(target) -> bool:
 	var tolerance := Ra3Mirage.aim_tolerance(self) if Ra3Mirage.handles(self) else deg_to_rad(2.0)
 	if unit_id == "SUB": return NavalContact.torpedo_aligned(self, target)
 	if data.has("soviet_ra3"):tolerance=deg_to_rad(1.0 if unit_id=="R3APOC" and special.get("soviet_mode",false) else float(data.soviet_ra3.aim_degrees))
+	if data.has("cnc4_model") and bool(weapon.get("can_fire_while_moving", false)):
+		if not _has_turret or velocity.length_squared() > 16.0:
+			tolerance = PI if not _has_turret else deg_to_rad(28.0)
 	return not direction.is_zero_approx() and absf(angle_difference(heading, direction.angle())) <= tolerance
 
 func _sprite_facing(art: Dictionary, heading: float) -> int:
@@ -3820,8 +3823,8 @@ func _try_fire_ready() -> bool:
 	if data.has("cnc4_model") and not Cnc4GdiAbilities.prepare_fire(self, t): return false
 	logistics.consume_volley(t)
 	_burst_left = max(1, int(weapon.get("burst", 1)))
-	if unit_id == "C4GDI_ORCA":
-		_burst_left = mini(_burst_left, Cnc4GdiAbilities.orca_ammo(self))
+	if data.has("cnc4_model") and Cnc4GdiAbilities.clip_max(self) > 0:
+		_burst_left = mini(_burst_left, Cnc4GdiAbilities.clip_ammo(self))
 		if _burst_left <= 0: return false
 	if unit_id in MISSILE_CARRIERS:
 		_burst_left = mini(_burst_left, SovietWeapons.ready_racks(self))
@@ -4058,6 +4061,8 @@ func _fire_shot(target,first_in_volley:=false) -> void:
 		shot_bonus["attack_bonus"] = float(shot_bonus.get("attack_bonus", 1.0)) * 1.6
 		Effects.spawn_text(Effects.hit_position(target) + Vector2(0, -radius - 24), "暴击", Color(1.0, 0.55, 0.35))
 	var dmg := CombatMath.full_damage(weapon, target.armor, shot_bonus, null, "" if t_ra2 == null else str(t_ra2), 0.0, target)
+	if weapon.has("cnc4_category"):
+		dmg *= Cnc4GdiAbilities.combat_chain_mult(weapon, target)
 	var pspd := float(weapon.get("projectile_speed", 0.0))
 	var muzzle := MagneticWave.muzzle(self) if magnetic else _weapon_muzzle(barrel_index)
 	if elite_flash: _spawn_elite_cannon_fx(muzzle, barrel_index)
@@ -4999,6 +5004,8 @@ func receive_hit(damage: float, attack_type: String = "bullet", attacker_bonus: 
 	defended=CombatMath.FinalDamage.apply(defended,hit_reference*defended/offense_damage if offense_damage>0 else 0.0,self,attacker_bonus,source)
 	# Cross-game PRISM ratios retain fractions; Yuri warheads keep their rounding.
 	var final_dmg := defended if warhead_id in ["RA3_PRISM", "RA3_EXPANSION"] else Ra2Damage.quantize(defended)
+	if final_dmg > 0.0 and data.has("cnc4_shield_max"):
+		final_dmg = Cnc4GdiAbilities.absorb_shield(self, final_dmg)
 	var water_saved:=preload("res://scripts/units/water_relay.gd").reduction(water_packet,defended,warhead_id) if not water_packet.is_empty() else 0.0
 	# Parasite infantry culling is not an ordinary 30-damage bite. Keep immunity
 	# and god-mode checks above, and award the kill through the normal death path.

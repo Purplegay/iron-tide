@@ -58,6 +58,7 @@ static func execute(world, building, immediate := false) -> bool:
 			Ra2Sfx.play_voice(building.data, "undeploy", status.position, 150)
 		mcv.special["cnc4_repack_anim"] = true
 	mcv.hp = mcv.max_hp * fraction
+	Cnc4GdiAbilities.transfer_shield(building, mcv)
 	if building.special.has(Ra3Clearance.KEY):
 		mcv.special[Ra3Clearance.KEY] = building.special[Ra3Clearance.KEY].duplicate(true)
 	preload("res://scripts/world/construction_transition.gd").repacking(mcv, building)

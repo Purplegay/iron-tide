@@ -5,6 +5,7 @@ extends Node
 ## (BLDA deploy/rise, UT1_DOPN door open, ATKA recoil, AIDA radar/idle, turret tracking, muzzle bones & flash lights).
 
 const CNC4_SHADER = preload("res://shaders/cnc4_object_gdi.gdshader")
+const CNC4_SHIELD_SHADER = preload("res://shaders/cnc4_shield_3d.gdshader")
 const GDI_ENV_CUBE = preload("res://assets/cnc4/gdi/GDI_ENV_cube.dds")
 const GDI_SCROLL = preload("res://assets/cnc4/gdi/GDI_Scroll.png")
 const RESOLUTION := Vector2i(512, 512)
@@ -12,6 +13,7 @@ const RESOLUTION := Vector2i(512, 512)
 static var resources: Dictionary = {}
 static var _mip_textures: Dictionary = {}
 static var _preview_cache: Dictionary = {}
+static var _shield_mesh: ArrayMesh = null
 
 static func preview_texture(bd: Dictionary, host: Node) -> Texture2D:
 	if DisplayServer.get_name() == "headless" or not bd.has("cnc4_model") or host == null:
@@ -180,6 +182,8 @@ var bone_indices: Dictionary = {}
 var fire_light: OmniLight3D
 var dmg_light: OmniLight3D
 var build_light: OmniLight3D
+var shield_mesh_node: MeshInstance3D
+var shield_mat: ShaderMaterial
 var surface_lighting: Node3D
 var frame_size := Vector2(164, 164)
 var model_scale := 1.15
@@ -349,6 +353,9 @@ func _build(play_deploy := false) -> void:
 	build_light.position = Vector3(0.0, 26.0, 0.0)
 	hull.add_child(build_light)
 
+	if float(actor.data.get("cnc4_shield_max", 0.0)) > 0.0:
+		_attach_shield_dome()
+
 	surface_lighting = preload("res://scripts/units/ra3_lighting.gd").install(world)
 	if surface_lighting != null and not surface_lighting.lights.is_empty():
 		var sun: DirectionalLight3D = surface_lighting.lights[0]
@@ -375,6 +382,50 @@ func _build(play_deploy := false) -> void:
 
 func _is_crawler() -> bool:
 	return actor != null and actor.building_id in ["C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF", "C4GDI_CRAWLER_SUP"]
+
+func _attach_shield_dome() -> void:
+	var shield_json := "res://assets/cnc4/gdi/fx3d/crawler_def_shield.json"
+	if not FileAccess.file_exists(shield_json):
+		return
+	if _shield_mesh == null:
+		var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(shield_json))
+		var pieces: Array = doc.get("pieces", [])
+		if pieces.is_empty():
+			return
+		var part: Dictionary = pieces[0]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		var verts := PackedVector3Array()
+		var norms := PackedVector3Array()
+		var uv := PackedVector2Array()
+		for j in range(0, part.vertices.size(), 3):
+			verts.append(Vector3(part.vertices[j], part.vertices[j + 1], part.vertices[j + 2]))
+			norms.append(Vector3(part.normals[j], part.normals[j + 1], part.normals[j + 2]).normalized())
+		for j in range(0, part.uv.size(), 2):
+			uv.append(Vector2(part.uv[j], part.uv[j + 1]))
+		var indices := PackedInt32Array()
+		for j in range(0, part.indices.size(), 3):
+			indices.append_array([int(part.indices[j]), int(part.indices[j + 2]), int(part.indices[j + 1])])
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_NORMAL] = norms
+		arrays[Mesh.ARRAY_TEX_UV] = uv
+		arrays[Mesh.ARRAY_INDEX] = indices
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		_shield_mesh = am
+	shield_mat = ShaderMaterial.new()
+	shield_mat.shader = CNC4_SHIELD_SHADER
+	shield_mat.set_shader_parameter("env_tex", load_mip_texture("res://assets/cnc4/gdi/fx3d/FXAbaloneEnv3.png"))
+	shield_mat.set_shader_parameter("shield_tex", load_mip_texture("res://assets/cnc4/gdi/fx3d/FXShieldBlue.png"))
+	shield_mat.set_shader_parameter("tint", Color(0.32, 0.78, 1.0, 1.0))
+	shield_mat.set_shader_parameter("ground_clip_y", -0.5)
+	shield_mesh_node = MeshInstance3D.new()
+	shield_mesh_node.mesh = _shield_mesh
+	shield_mesh_node.material_override = shield_mat
+	shield_mesh_node.scale = Vector3(0.38, 0.34, 0.38)
+	shield_mesh_node.position = Vector3(0.0, 14.0, 0.0)
+	shield_mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hull.add_child(shield_mesh_node)
 
 func is_transitioning() -> bool:
 	return _drop_left > 0.0 or _buildup_left > 0.0 or _repack_left > 0.0
@@ -702,6 +753,16 @@ func _process(delta: float) -> void:
 	sync_pose()
 	for mat in materials:
 		mat.set_shader_parameter("flow_time", _flow_time)
+	if shield_mesh_node != null and shield_mat != null:
+		var sf := Cnc4GdiAbilities.shield_frac(actor)
+		var show_sh := sf > 0.01 and _drop_left <= 0.0 and _buildup_left <= 0.0 and _repack_left <= 0.0 and not actor.under_construction
+		shield_mesh_node.visible = show_sh
+		if show_sh:
+			var st_ab: Dictionary = actor.special.get("cnc4_ab", {})
+			var hf := clampf(float(st_ab.get("shield_flash", 0.0)) / 0.35, 0.0, 1.0)
+			shield_mat.set_shader_parameter("flow_time", _flow_time)
+			shield_mat.set_shader_parameter("shield_alpha", lerpf(0.38, 0.78, sf))
+			shield_mat.set_shader_parameter("hit_flash", hf)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	actor.queue_redraw()
 
