@@ -47,7 +47,21 @@ COLOR = vec4(rgb, clamp(key * alpha_fade, 0.0, 1.0));
 - 导弹塔标定：`FXObeliskLaser (VTile=0.5)` × `FXLaserOverlay (VTile=0.18)`
 - 切记不可加程序化白线盖掉 `FXGDILaser` 的深电钴蓝外晕。
 
-## 3. 历史高频故障对照表
+## 3. C&C4 子弹与弹匣填装体系字段速查
+
+| EA XML 字段 / 标志 | 语义与典型单位 | Iron Tide 接入要点 |
+| :--- | :--- | :--- |
+| `AutoReloadsClip="AUTO"` | 整匣装填（斗牛犬 `10`、锤头鲨 `100`、隐形坦克 `4`、爬行者） | 打空或停火触发 `ClipReloadTime` 后一次性补满 `ClipSize` |
+| `AutoReloadsClip="ONE_AT_A_TIME"` | 逐发独立装填（奥卡 `5` 发 / `10s`，每 `2s` 装 `1` 发） | 停火时按 `ClipReloadTime / ClipSize` 递增弹药并可中途开火 |
+| `AutoReloadsClip="RETURN_TO_BASE"` | 返航补弹（火鹰战机、眩晕轰炸机） | 弹空触发自动回爬行者/机场停靠装弹 |
+| `RELOAD_WHEN_ATTACK_STOPS` + `AutoReloadWhenIdleSeconds` | 停火闲置 `2.0s` 自动换弹（`BaseGunWeapon` 全系） | 记录距上次开火时间，未满弹且闲置超时自动装填 |
+| `DRAW_AMMO_BAR` / `ShowsAmmoPips` / `SEPERATE_AMMO_BAR` | 单位头顶可视化分段弹药条 | 在 `Iso.begin(self)` 空间绘制紧凑分段格（见 `Cnc4GdiAbilities.draw_ammo_bar`） |
+| `SpecialPower_GDIManualReload` | 手动换弹技能（奥卡、飓风、锤头鲨、斗牛犬、执法者） | 接入 Q/E 原生槽，提前换弹/补满弹匣并播放 `ClipReloadedSound` |
+| `SingleAmmoReloadedNotFullSound` / `ClipReloadedSound` | 单发装填音与满匣提示音 | 拆包时单独加入提取列表，勿遗漏 |
+| `UseKitingBehavior` + `Activate/DeactivateKitingAmmoPercentage` | 残弹 `≤10%` 停火风筝拉开，装回 `≥50%` 再接战 | 在 AI `_tick_auto()` 中按弹药百分比控制拉扯与返场 |
+| `BaseSpinUpGunWeapon` + `FiringLoopSoundContinuesDuringReload="false"` | 机炮预热三段（`WEAPON_SPINUP_STAGE1..3`）与换弹停音 | 换弹期间暂停连射循环音并按 `SpinDownDuration` 降速 |
+
+## 4. 历史高频故障对照表
 
 | 现象 | 实锤根因 | 修复位置 |
 | :--- | :--- | :--- |

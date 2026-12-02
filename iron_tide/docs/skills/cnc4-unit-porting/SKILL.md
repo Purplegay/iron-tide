@@ -65,7 +65,26 @@ description: 在 Iron Tide 中拆解、移植、续作或验收《命令与征�
 - **MCV 3D 展开预览**：
   - 选中 MCV 按 `E`、悬停「展开基地」按钮或按 `J` 受阻自动进入 `mcv_site`；`battle.gd:_draw_build_ghost()` 对 `cnc4_model` 清除 RA2 房色材质后绘 `Cnc4BuildingModel.preview_texture()` + `foundation` 内部格网 + 建造/维修光环圈。
 
-### 2.5 Multisound 真声语音提取铁律
+### 2.5 C&C4 子弹与弹匣填装体系（EA `Weapon.xml` 完整语义）
+C&C4 的机枪、散弹、导弹、轰炸机与空军核心手感都建立在显式弹匣装填之上，移植任何新单位必须逐条核对以下 5 组字段：
+1. **4 种 `AutoReloadsClip` 装填模式**：
+   - `AUTO`：打空整匣（或触发停火自动换弹）后按 `ClipReloadTime` 整匣装填（如斗牛犬 `ClipSize=10`、锤头鲨 `ClipSize=100`、隐形坦克 `ClipSize=4`、防御/支援爬行者）；
+   - `ONE_AT_A_TIME`：逐发独立装填（如奥卡 `ClipSize=5, ClipReloadTime=10s`，每 `ClipReloadTime/ClipSize` 装填 1 发，未装满也可中途直接开火）；
+   - `RETURN_TO_BASE`：打空必须返航回己方爬行者/机场装弹（如火鹰 `GDIAircraftH`、眩晕轰炸机 `NODAircraftC`）；
+   - `NONE`：一次性或由技能触发补弹（如空袭支援机）。
+2. **停火自动换弹与手动换弹**：
+   - `RELOAD_WHEN_ATTACK_STOPS` / `AutoReloadWhenIdleSeconds`（`BaseGunWeapon` 默认 `2.0s`）：停火闲置达阈值自动开始换弹，不必等打空最后一发；
+   - `SpecialPower_GDIManualReload`（`Command_GDIManualReload`）：供奥卡、飓风、锤头鲨、斗牛犬、区域执法者等在接战间隙由玩家主动按技能键提前装填/补满弹匣；
+   - `FORCE_EMPTY_ENTIRE_CLIP`（一次开火倾泻整匣）、`RELOAD_RESETS_BARREL_COUNTER`（换弹重置多炮管轮射序号）、`PreloadClip` / `InstantLoadClipOnActivate`（出厂/激活是否预装满弹）。
+3. **头顶弹药格 UI（`DRAW_AMMO_BAR` / `ShowsAmmoPips`）**：
+   - 凡带 `DRAW_AMMO_BAR` 或 `ShowsAmmoPips="true"` 的有限弹匣单位，必须在血条旁绘制清晰的分段弹药格（如奥卡 5 格天蓝弹药条），双独立弹仓按 `SEPERATE_AMMO_BAR` 分条显示。
+4. **装弹音效与机炮预热联动**：
+   - 逐发装填须分别接通 `SingleAmmoReloadedNotFullSound`（如 `GDI_Orca_AirA_AmmoLoadOne`）与 `ClipReloadedSound`（`GDI_Orca_AirA_AmmoReloaded`）；
+   - `BaseSpinUpGunWeapon`（加特林/机炮）须同步 `SpinUpDuration` / `SpinDownDuration`、`WEAPON_SPINUP_STAGE1..3` 骨骼/粒子状态，并在 `FiringLoopSoundContinuesDuringReload="false"` 时于换弹期中断连射循环音。
+5. **AI 弹药风筝联动（`WeaponAiHintInfo`）**：
+   - 读取 `UseKitingBehavior="true"`、`HoldFireWhileKiting="true"`、`ActivateKitingAmmoPercentage`（如 `10%`）与 `DeactivateKitingAmmoPercentage`（如 `50%`）：AI 残弹跌破下限时停火风筝拉开距离，装回阈值以上再重新俯冲接战。
+
+### 2.6 Multisound 真声语音提取铁律
 - EA 的 `VoiceSelectMS` 等 Multisound 中，`ref[0]` 是真人语音、`ref[1]` 是机械伺服伴音。
 - 提取器遍历 Multisound 引用树必须使用 **BFS（`queue.shift()` 先进先出）**，绝不能用 `queue.pop()`（否则先弹完机械伴音凑满上限直接丢光人声！）；对语音槽（`select/move/attack/created`）优先筛选含 `voi` 的 `AudioFile`，并对防御塔过滤混入的 Nod 杂音（`NUEnlig`/`NUDevou`）。
 
