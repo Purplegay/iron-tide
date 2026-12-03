@@ -1,0 +1,1180 @@
+{
+  "map_id": "ra3_last_resort",
+  "source_map": "map_mp_4_feasel4",
+  "source_big": "MapsMultiplayer.big",
+  "scale_3d_per_sage": 0.1,
+  "sage_per_cell": 50.0,
+  "cell_px": 55.0,
+  "world_px_per_3d_unit": 11.0,
+  "side": 164,
+  "full_tiles_x": 600,
+  "full_tiles_z": 600,
+  "border_tiles": 20,
+  "play_tiles_x": 560,
+  "play_tiles_z": 560,
+  "span_x_3d": 599.0,
+  "span_z_3d": 599.0,
+  "water_y_3d": -1.0,
+  "height_grid_w": 600,
+  "height_grid_h": 600,
+  "height_enc_min": -12,
+  "height_enc_max": 6,
+  "atlas_grid": 7,
+  "atlas_cols": 7,
+  "atlas_rows": 6,
+  "slot_stride": 6,
+  "has_extra_splat": true,
+  "directional_splat": true,
+  "texture_period_cells": 8,
+  "atlas_slots": [
+    {
+      "slot": 0,
+      "name": "Mud_Havana02",
+      "tga": "art\\terrain\\mud_havana02.tga"
+    },
+    {
+      "slot": 1,
+      "name": "Pavement_Heidel01",
+      "tga": "art\\terrain\\tpave_heidel01.tga"
+    },
+    {
+      "slot": 2,
+      "name": "Pavement_Heidelberg10",
+      "tga": "art\\terrain\\pavement_heidelberg10.tga"
+    },
+    {
+      "slot": 3,
+      "name": "Dirt_Yucatan01",
+      "tga": "art\\terrain\\tdirt_yucatan01.tga"
+    },
+    {
+      "slot": 4,
+      "name": "Reef_Havana02",
+      "tga": "art\\terrain\\reef_havana02.tga"
+    },
+    {
+      "slot": 5,
+      "name": "Dirt_Yucatan02",
+      "tga": "art\\terrain\\tdirt_yucatan02.tga"
+    },
+    {
+      "slot": 6,
+      "name": "Grass_Heidelberg02",
+      "tga": "art\\terrain\\grass_heidelberg02.tga"
+    },
+    {
+      "slot": 7,
+      "name": "Dirt_Yucatan04",
+      "tga": "art\\terrain\\tdirt_yucatan04.tga"
+    },
+    {
+      "slot": 8,
+      "name": "Pavement_Heidel04",
+      "tga": "art\\terrain\\tpave_heidel04.tga"
+    },
+    {
+      "slot": 9,
+      "name": "Pavement_Heidelberg11",
+      "tga": "art\\terrain\\pavement_heidelberg11.tga"
+    },
+    {
+      "slot": 10,
+      "name": "Pavement_Heidel09",
+      "tga": "art\\terrain\\tpave_heidel09.tga"
+    },
+    {
+      "slot": 11,
+      "name": "Gravel_Heidelberg01",
+      "tga": "art\\terrain\\gravel_heidelberg01.tga"
+    },
+    {
+      "slot": 12,
+      "name": "Grass_Heidelberg09",
+      "tga": "art\\terrain\\grass_heidelberg09.tga"
+    },
+    {
+      "slot": 13,
+      "name": "Grass_Heidelberg08",
+      "tga": "art\\terrain\\grass_heidelberg08.tga"
+    },
+    {
+      "slot": 14,
+      "name": "Grass_Heidelberg07",
+      "tga": "art\\terrain\\grass_heidelberg07.tga"
+    },
+    {
+      "slot": 15,
+      "name": "Grass_CapeCod12",
+      "tga": "art\\terrain\\tgrass_capecod12.tga"
+    },
+    {
+      "slot": 16,
+      "name": "Grass_Heidelberg04",
+      "tga": "art\\terrain\\grass_heidelberg04.tga"
+    },
+    {
+      "slot": 17,
+      "name": "Rock_Yucatan01",
+      "tga": "art\\terrain\\trock_yucatan01.tga"
+    },
+    {
+      "slot": 18,
+      "name": "Grass_Heidelberg03",
+      "tga": "art\\terrain\\grass_heidelberg03.tga"
+    },
+    {
+      "slot": 19,
+      "name": "Grass_Heidelberg06",
+      "tga": "art\\terrain\\grass_heidelberg06.tga"
+    },
+    {
+      "slot": 20,
+      "name": "Transition_Heidelberg07",
+      "tga": "art\\terrain\\transition_heidelberg07.tga"
+    },
+    {
+      "slot": 21,
+      "name": "Transition_Heidelberg06",
+      "tga": "art\\terrain\\transition_heidelberg06.tga"
+    },
+    {
+      "slot": 22,
+      "name": "Transition_Heidelberg05",
+      "tga": "art\\terrain\\transition_heidelberg05.tga"
+    },
+    {
+      "slot": 23,
+      "name": "Grass_Heidelberg05",
+      "tga": "art\\terrain\\grass_heidelberg05.tga"
+    },
+    {
+      "slot": 24,
+      "name": "Dirt_Heidelberg01",
+      "tga": "art\\terrain\\dirt_heidelberg01.tga"
+    },
+    {
+      "slot": 25,
+      "name": "Transition_Heidelberg08",
+      "tga": "art\\terrain\\transition_heidelberg08.tga"
+    },
+    {
+      "slot": 26,
+      "name": "Reef_Yucatan02",
+      "tga": "art\\terrain\\treef_yucatan02.tga"
+    }
+  ],
+  "lighting": {
+    "ambient": [
+      0.141,
+      0.133,
+      0.125
+    ],
+    "sun_color": [
+      1.247,
+      1.208,
+      1.043
+    ],
+    "sun_dir_sage": [
+      -0.629,
+      0.349,
+      -0.695
+    ]
+  },
+  "post_effects": [
+    {
+      "name": "Distortion",
+      "parameters": {}
+    },
+    {
+      "name": "LookupTable",
+      "parameters": {
+        "BlendFactor": [
+          0.49000000953674316,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "LookupTexture": "LUSaturateColors_Vol"
+      }
+    },
+    {
+      "name": "Bloom",
+      "parameters": {
+        "Intensity": 0.2199999988079071
+      }
+    }
+  ],
+  "standing_water": [
+    {
+      "id": 1,
+      "name": "New Water Area",
+      "layer": "",
+      "uv_speed": 0.06000000238418579,
+      "additive": 0,
+      "bump": "WaterRippleBump",
+      "sky": "SkyEnv",
+      "points": [
+        [
+          -136.0,
+          5697.0
+        ],
+        [
+          5714.0,
+          5700.0
+        ],
+        [
+          5704.0,
+          -131.0
+        ],
+        [
+          -133.0,
+          -96.0
+        ]
+      ],
+      "height": 200,
+      "shader": "FXOceanRA3",
+      "tint": "LUTDepthTint.tga"
+    }
+  ],
+  "color_grade": {
+    "texture": "ea_fx/map_lookup_strip.png",
+    "asset": "Texture:LUSaturateColors_Vol",
+    "size": 32,
+    "blend": 0.49000000953674316
+  },
+  "skipped_templates": [],
+  "prop_catalog": [
+    {
+      "prop_id": "st_treegrate",
+      "template": "ST_TREEGRATE",
+      "aabb_min": [
+        -0.7,
+        0.0,
+        -0.7
+      ],
+      "aabb_max": [
+        0.7,
+        0.092,
+        0.7
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_tree05",
+      "template": "HB_Tree05",
+      "aabb_min": [
+        -0.916,
+        -0.027,
+        -0.904
+      ],
+      "aabb_max": [
+        0.922,
+        5.412,
+        0.934
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_plant09",
+      "template": "ST_PLANT09",
+      "aabb_min": [
+        -0.569,
+        -0.131,
+        -0.52
+      ],
+      "aabb_max": [
+        0.615,
+        0.897,
+        0.562
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_tree04",
+      "template": "HB_Tree04",
+      "aabb_min": [
+        -2.298,
+        -0.022,
+        -2.548
+      ],
+      "aabb_max": [
+        2.182,
+        10.506,
+        2.309
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_auto01",
+      "template": "ST_Auto01",
+      "aabb_min": [
+        -0.652,
+        0.005,
+        -1.573
+      ],
+      "aabb_max": [
+        0.652,
+        0.919,
+        1.657
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_auto04",
+      "template": "ST_AUTO04",
+      "aabb_min": [
+        -0.542,
+        0.002,
+        -1.11
+      ],
+      "aabb_max": [
+        0.542,
+        0.861,
+        1.11
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_plant04",
+      "template": "ST_PLANT04",
+      "aabb_min": [
+        -0.714,
+        -0.074,
+        -0.504
+      ],
+      "aabb_max": [
+        0.506,
+        1.109,
+        0.449
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "yu_bush05",
+      "template": "YU_BUSH05",
+      "aabb_min": [
+        -1.507,
+        -0.041,
+        -0.872
+      ],
+      "aabb_max": [
+        1.523,
+        0.706,
+        0.829
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_grass02",
+      "template": "HB_GRASS02",
+      "aabb_min": [
+        -2.046,
+        -0.869,
+        -2.115
+      ],
+      "aabb_max": [
+        2.036,
+        1.745,
+        2.115
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_auto02",
+      "template": "ST_AUTO02",
+      "aabb_min": [
+        -0.576,
+        -0.001,
+        -1.401
+      ],
+      "aabb_max": [
+        0.576,
+        1.069,
+        1.401
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_streetsegment29",
+      "template": "HB_STREETSEGMENT29",
+      "aabb_min": [
+        -1.219,
+        -0.132,
+        -5.0
+      ],
+      "aabb_max": [
+        0.9,
+        0.122,
+        5.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hv_streetsegment15",
+      "template": "HV_STREETSEGMENT15",
+      "aabb_min": [
+        -5.0,
+        -0.132,
+        -5.0
+      ],
+      "aabb_max": [
+        5.0,
+        0.066,
+        4.275
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_tree02",
+      "template": "HB_Tree02",
+      "aabb_min": [
+        -2.36,
+        0.0,
+        -2.615
+      ],
+      "aabb_max": [
+        2.727,
+        6.002,
+        2.874
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_tree07",
+      "template": "HB_Tree07",
+      "aabb_min": [
+        -2.432,
+        -0.021,
+        -2.747
+      ],
+      "aabb_max": [
+        2.216,
+        6.023,
+        2.265
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_light01",
+      "template": "HB_LIGHT01",
+      "aabb_min": [
+        -0.544,
+        0.0,
+        -0.256
+      ],
+      "aabb_max": [
+        0.581,
+        3.736,
+        0.256
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hv_streetsegment09",
+      "template": "HV_STREETSEGMENT09",
+      "aabb_min": [
+        -5.0,
+        -0.132,
+        -4.273
+      ],
+      "aabb_max": [
+        5.0,
+        0.066,
+        4.275
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_trash",
+      "template": "HB_TRASH",
+      "aabb_min": [
+        -0.301,
+        0.0,
+        -0.316
+      ],
+      "aabb_max": [
+        0.32,
+        1.084,
+        0.316
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_bench01",
+      "template": "HB_BENCH01",
+      "aabb_min": [
+        -1.238,
+        -0.033,
+        -0.487
+      ],
+      "aabb_max": [
+        1.238,
+        1.114,
+        0.489
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ap_miragetree01",
+      "template": "AP_MIRAGETREE01",
+      "aabb_min": [
+        -2.36,
+        -0.109,
+        -2.615
+      ],
+      "aabb_max": [
+        2.727,
+        4.545,
+        2.874
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_statue01",
+      "template": "HB_Statue01",
+      "aabb_min": [
+        -1.313,
+        0.0,
+        -1.313
+      ],
+      "aabb_max": [
+        1.313,
+        5.155,
+        1.313
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "yu_bush04",
+      "template": "YU_Bush04",
+      "aabb_min": [
+        -0.782,
+        -0.044,
+        -0.971
+      ],
+      "aabb_max": [
+        1.009,
+        1.866,
+        1.086
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_plant01",
+      "template": "ST_PLANT01",
+      "aabb_min": [
+        -0.792,
+        -0.045,
+        -0.66
+      ],
+      "aabb_max": [
+        0.662,
+        0.683,
+        0.545
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_streetsegment13",
+      "template": "HB_STREETSEGMENT13",
+      "aabb_min": [
+        -8.548,
+        -0.089,
+        -6.406
+      ],
+      "aabb_max": [
+        13.498,
+        0.066,
+        3.574
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hv_streetsegment17",
+      "template": "HV_STREETSEGMENT17",
+      "aabb_min": [
+        0.0,
+        -0.132,
+        -4.273
+      ],
+      "aabb_max": [
+        5.0,
+        0.066,
+        4.275
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_sign05",
+      "template": "HB_SIGN05",
+      "aabb_min": [
+        -2.038,
+        -0.006,
+        -0.248
+      ],
+      "aabb_max": [
+        0.494,
+        4.52,
+        0.248
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_sign06",
+      "template": "HB_SIGN06",
+      "aabb_min": [
+        -2.038,
+        -0.006,
+        -0.248
+      ],
+      "aabb_max": [
+        0.494,
+        4.52,
+        0.248
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_sign03",
+      "template": "HB_SIGN03",
+      "aabb_min": [
+        -0.256,
+        0.0,
+        -0.304
+      ],
+      "aabb_max": [
+        0.286,
+        2.5,
+        0.171
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_sign02",
+      "template": "HB_SIGN02",
+      "aabb_min": [
+        -0.04,
+        0.0,
+        -0.058
+      ],
+      "aabb_max": [
+        0.484,
+        2.049,
+        0.058
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_fence01",
+      "template": "HB_FENCE01",
+      "aabb_min": [
+        -0.238,
+        0.0,
+        -0.228
+      ],
+      "aabb_max": [
+        0.24,
+        0.88,
+        1.31
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_fence07",
+      "template": "HB_FENCE07",
+      "aabb_min": [
+        -0.27,
+        -0.052,
+        -0.252
+      ],
+      "aabb_max": [
+        0.27,
+        1.519,
+        0.252
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_busstop",
+      "template": "ST_BUSSTOP",
+      "aabb_min": [
+        -0.689,
+        -0.0,
+        -1.683
+      ],
+      "aabb_max": [
+        0.685,
+        2.915,
+        1.683
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_sign01",
+      "template": "HB_SIGN01",
+      "aabb_min": [
+        -3.655,
+        -0.006,
+        -0.248
+      ],
+      "aabb_max": [
+        0.494,
+        4.482,
+        0.248
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_table02",
+      "template": "HB_TABLE02",
+      "aabb_min": [
+        -0.786,
+        -0.005,
+        -1.017
+      ],
+      "aabb_max": [
+        0.857,
+        1.97,
+        1.04
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_table01",
+      "template": "HB_TABLE01",
+      "aabb_min": [
+        -1.032,
+        -0.005,
+        -1.017
+      ],
+      "aabb_max": [
+        0.693,
+        0.973,
+        0.95
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_tree03",
+      "template": "HB_Tree03",
+      "aabb_min": [
+        -2.514,
+        -0.018,
+        -2.133
+      ],
+      "aabb_max": [
+        2.301,
+        6.634,
+        2.922
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_tree08",
+      "template": "HB_TREE08",
+      "aabb_min": [
+        -2.432,
+        -0.021,
+        -2.747
+      ],
+      "aabb_max": [
+        2.216,
+        6.023,
+        2.265
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hv_streetsegment04",
+      "template": "HV_STREETSEGMENT04",
+      "aabb_min": [
+        -8.636,
+        -0.132,
+        -5.0
+      ],
+      "aabb_max": [
+        8.634,
+        0.132,
+        5.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hv_streetsegment10",
+      "template": "HV_STREETSEGMENT10",
+      "aabb_min": [
+        -5.004,
+        -0.132,
+        -5.0
+      ],
+      "aabb_max": [
+        4.275,
+        0.066,
+        4.275
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_wall02",
+      "template": "HB_Wall02",
+      "aabb_min": [
+        -5.062,
+        -8.648,
+        -0.91
+      ],
+      "aabb_max": [
+        5.076,
+        1.557,
+        4.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_wall03",
+      "template": "HB_WALL03",
+      "aabb_min": [
+        -2.562,
+        -8.648,
+        -2.584
+      ],
+      "aabb_max": [
+        5.5,
+        1.557,
+        5.5
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_wall04",
+      "template": "HB_WALL04",
+      "aabb_min": [
+        -7.609,
+        -8.648,
+        -2.41
+      ],
+      "aabb_max": [
+        7.574,
+        1.557,
+        6.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_wall05",
+      "template": "HB_WALL05",
+      "aabb_min": [
+        -7.574,
+        -8.648,
+        -2.41
+      ],
+      "aabb_max": [
+        7.609,
+        1.557,
+        6.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_wall07",
+      "template": "HB_WALL07",
+      "aabb_min": [
+        -4.41,
+        -8.648,
+        -4.41
+      ],
+      "aabb_max": [
+        10.076,
+        1.557,
+        10.066
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_wall06",
+      "template": "HB_WALL06",
+      "aabb_min": [
+        -8.0,
+        -8.648,
+        -7.573
+      ],
+      "aabb_max": [
+        7.576,
+        1.557,
+        8.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_streetsegment16",
+      "template": "HB_STREETSEGMENT16",
+      "aabb_min": [
+        -10.0,
+        -0.132,
+        -4.273
+      ],
+      "aabb_max": [
+        10.005,
+        0.132,
+        10.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_wall08",
+      "template": "HB_WALL08",
+      "aabb_min": [
+        -5.148,
+        -5.067,
+        -0.91
+      ],
+      "aabb_max": [
+        5.076,
+        1.271,
+        3.787
+      ],
+      "part_count": 2
+    },
+    {
+      "prop_id": "hb_streetsegment18",
+      "template": "HB_STREETSEGMENT18",
+      "aabb_min": [
+        -10.0,
+        -0.132,
+        -10.0
+      ],
+      "aabb_max": [
+        10.0,
+        0.132,
+        10.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_streetsegment15",
+      "template": "HB_STREETSEGMENT15",
+      "aabb_min": [
+        0.0,
+        -0.132,
+        -4.273
+      ],
+      "aabb_max": [
+        20.0,
+        5.066,
+        4.275
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_streetsegment22",
+      "template": "HB_STREETSEGMENT22",
+      "aabb_min": [
+        -7.283,
+        -0.089,
+        -5.639
+      ],
+      "aabb_max": [
+        7.278,
+        0.076,
+        16.994
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_streetsegment17",
+      "template": "HB_STREETSEGMENT17",
+      "aabb_min": [
+        -10.0,
+        -0.132,
+        -10.0
+      ],
+      "aabb_max": [
+        8.634,
+        0.132,
+        10.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hv_streetsegment14",
+      "template": "HV_STREETSEGMENT14",
+      "aabb_min": [
+        -7.5,
+        -0.133,
+        -6.773
+      ],
+      "aabb_max": [
+        7.5,
+        0.066,
+        6.775
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_wall13",
+      "template": "HB_WALL13",
+      "aabb_min": [
+        -2.5,
+        -5.067,
+        -0.903
+      ],
+      "aabb_max": [
+        2.626,
+        1.271,
+        3.787
+      ],
+      "part_count": 2
+    },
+    {
+      "prop_id": "hb_wall16",
+      "template": "HB_WALL16",
+      "aabb_min": [
+        -2.648,
+        -5.067,
+        -2.576
+      ],
+      "aabb_max": [
+        3.317,
+        1.271,
+        3.325
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_wall09",
+      "template": "HB_WALL09",
+      "aabb_min": [
+        -2.764,
+        -5.067,
+        -2.576
+      ],
+      "aabb_max": [
+        5.287,
+        1.271,
+        5.287
+      ],
+      "part_count": 2
+    },
+    {
+      "prop_id": "hv_streetsegment13",
+      "template": "HV_STREETSEGMENT13",
+      "aabb_min": [
+        -7.5,
+        -0.132,
+        -6.773
+      ],
+      "aabb_max": [
+        7.5,
+        0.066,
+        6.775
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_wall11",
+      "template": "HB_WALL11",
+      "aabb_min": [
+        -10.077,
+        -5.067,
+        -1.91
+      ],
+      "aabb_max": [
+        10.076,
+        1.271,
+        7.787
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_wall10",
+      "template": "HB_WALL10",
+      "aabb_min": [
+        -10.076,
+        -5.067,
+        -1.91
+      ],
+      "aabb_max": [
+        10.077,
+        1.271,
+        7.787
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hv_streetsegment03",
+      "template": "HV_STREETSEGMENT03",
+      "aabb_min": [
+        -8.649,
+        -0.149,
+        -15.0
+      ],
+      "aabb_max": [
+        13.624,
+        0.132,
+        5.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hv_streetsegment02",
+      "template": "HV_STREETSEGMENT02",
+      "aabb_min": [
+        -13.639,
+        -0.149,
+        -15.0
+      ],
+      "aabb_max": [
+        8.634,
+        0.132,
+        5.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hv_streetsegment01",
+      "template": "HV_StreetSegment01",
+      "aabb_min": [
+        -8.636,
+        -0.132,
+        -5.0
+      ],
+      "aabb_max": [
+        8.634,
+        0.132,
+        5.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "yu_smallrocks01",
+      "template": "YU_SMALLROCKS01",
+      "aabb_min": [
+        -2.365,
+        -0.108,
+        -2.419
+      ],
+      "aabb_max": [
+        2.719,
+        0.673,
+        3.229
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "orenode",
+      "template": "OreNode",
+      "aabb_min": [
+        -6.346,
+        -0.067,
+        -4.207
+      ],
+      "aabb_max": [
+        6.355,
+        6.987,
+        4.206
+      ],
+      "part_count": 3
+    }
+  ],
+  "prop_instance_count": 3620,
+  "road_segment_count": 1670
+}

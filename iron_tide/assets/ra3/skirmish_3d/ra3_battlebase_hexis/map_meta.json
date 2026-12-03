@@ -1,0 +1,885 @@
+{
+  "map_id": "ra3_battlebase_hexis",
+  "source_map": "map_mp_6_feasel2_ep1",
+  "source_big": "MapsMultiplayer.big",
+  "scale_3d_per_sage": 0.1,
+  "sage_per_cell": 50.0,
+  "cell_px": 55.0,
+  "world_px_per_3d_unit": 11.0,
+  "side": 188,
+  "full_tiles_x": 670,
+  "full_tiles_z": 670,
+  "border_tiles": 10,
+  "play_tiles_x": 650,
+  "play_tiles_z": 650,
+  "span_x_3d": 669.0,
+  "span_z_3d": 669.0,
+  "water_y_3d": -1.5,
+  "height_grid_w": 670,
+  "height_grid_h": 670,
+  "height_enc_min": -21,
+  "height_enc_max": 14,
+  "atlas_grid": 7,
+  "atlas_cols": 7,
+  "atlas_rows": 6,
+  "slot_stride": 6,
+  "has_extra_splat": true,
+  "directional_splat": true,
+  "texture_period_cells": 8,
+  "atlas_slots": [
+    {
+      "slot": 0,
+      "name": "Dirt_Yucatan03",
+      "tga": "art\\terrain\\tdirt_yucatan03.tga"
+    },
+    {
+      "slot": 1,
+      "name": "Dirt_Yucatan04",
+      "tga": "art\\terrain\\tdirt_yucatan04.tga"
+    },
+    {
+      "slot": 2,
+      "name": "SteelDeck02",
+      "tga": "art\\terrain\\tmisc_steeldeck02.tga"
+    },
+    {
+      "slot": 3,
+      "name": "SteelDeck04",
+      "tga": "art\\terrain\\tmisc_steeldeck04.tga"
+    },
+    {
+      "slot": 4,
+      "name": "Cliff_CapeCod05",
+      "tga": "art\\terrain\\tcliff_capecod05.tga"
+    },
+    {
+      "slot": 5,
+      "name": "Asphalt01",
+      "tga": "art\\terrain\\tmisc_asphalt01.tga"
+    },
+    {
+      "slot": 6,
+      "name": "SteelDeck05",
+      "tga": "art\\terrain\\tmisc_steeldeck05.tga"
+    },
+    {
+      "slot": 7,
+      "name": "SteelDeck01",
+      "tga": "art\\terrain\\tmisc_steeldeck01.tga"
+    },
+    {
+      "slot": 8,
+      "name": "SteelDeck03",
+      "tga": "art\\terrain\\tmisc_steeldeck03.tga"
+    },
+    {
+      "slot": 9,
+      "name": "Asphalt04",
+      "tga": "art\\terrain\\tmisc_asphalt04.tga"
+    },
+    {
+      "slot": 10,
+      "name": "Pavement_CapeCod01",
+      "tga": "art\\terrain\\tpave_capecod01.tga"
+    },
+    {
+      "slot": 11,
+      "name": "Asphalt05",
+      "tga": "art\\terrain\\tmisc_asphalt05.tga"
+    },
+    {
+      "slot": 12,
+      "name": "SteelDeck06",
+      "tga": "art\\terrain\\tmisc_steeldeck06.tga"
+    },
+    {
+      "slot": 13,
+      "name": "RA3_ShallowSeaFloor",
+      "tga": "art\\terrain\\ra3_shallowseafloor.tga"
+    },
+    {
+      "slot": 14,
+      "name": "RA3_DeepOcean",
+      "tga": "art\\terrain\\ra3_deepocean.tga"
+    },
+    {
+      "slot": 15,
+      "name": "RA3_Elevation1",
+      "tga": "art\\terrain\\ra3_elevation1.tga"
+    },
+    {
+      "slot": 16,
+      "name": "Asphalt02",
+      "tga": "art\\terrain\\tmisc_asphalt02.tga"
+    },
+    {
+      "slot": 17,
+      "name": "Asphalt03",
+      "tga": "art\\terrain\\tmisc_asphalt03.tga"
+    },
+    {
+      "slot": 18,
+      "name": "Sand_Cannes04",
+      "tga": "art\\terrain\\tsand_cannes04.tga"
+    },
+    {
+      "slot": 19,
+      "name": "RA3_Elevation0",
+      "tga": "art\\terrain\\ra3_elevation0.tga"
+    },
+    {
+      "slot": 20,
+      "name": "Transition_Yucatan11",
+      "tga": "art\\terrain\\ttransition_yucatan11.tga"
+    },
+    {
+      "slot": 21,
+      "name": "Grass_CapeCod06",
+      "tga": "art\\terrain\\tgrass_capecod06.tga"
+    }
+  ],
+  "lighting": {
+    "ambient": [
+      0.141,
+      0.133,
+      0.125
+    ],
+    "sun_color": [
+      1.247,
+      1.208,
+      1.043
+    ],
+    "sun_dir_sage": [
+      -0.629,
+      0.349,
+      -0.695
+    ]
+  },
+  "post_effects": [
+    {
+      "name": "Distortion",
+      "parameters": {}
+    },
+    {
+      "name": "LookupTable",
+      "parameters": {
+        "BlendFactor": [
+          0.1720000058412552,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "LookupTexture": "LUSaturateColors_Vol"
+      }
+    },
+    {
+      "name": "Bloom",
+      "parameters": {
+        "Intensity": 0.26999998092651367
+      }
+    }
+  ],
+  "standing_water": [
+    {
+      "id": 1,
+      "name": "New Water Area",
+      "layer": "",
+      "uv_speed": 0.06000000238418579,
+      "additive": 0,
+      "bump": "WaterRippleBump",
+      "sky": "SkyEnv",
+      "points": [
+        [
+          6538.0,
+          -35.0
+        ],
+        [
+          -10.0,
+          -62.0
+        ],
+        [
+          -51.0,
+          6536.0
+        ],
+        [
+          6540.0,
+          6549.0
+        ]
+      ],
+      "height": 195,
+      "shader": "FXOceanRA3",
+      "tint": "LUTDepthTint.tga"
+    }
+  ],
+  "color_grade": {
+    "texture": "ea_fx/map_lookup_strip.png",
+    "asset": "Texture:LUSaturateColors_Vol",
+    "size": 32,
+    "blend": 0.1720000058412552
+  },
+  "skipped_templates": [],
+  "prop_catalog": [
+    {
+      "prop_id": "fi_deckprop07",
+      "template": "FI_DECKPROP07",
+      "aabb_min": [
+        -0.195,
+        0.0,
+        -0.205
+      ],
+      "aabb_max": [
+        0.208,
+        0.305,
+        0.205
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_construct01",
+      "template": "FI_CONSTRUCT01",
+      "aabb_min": [
+        -4.502,
+        -0.028,
+        -5.046
+      ],
+      "aabb_max": [
+        4.646,
+        6.711,
+        5.513
+      ],
+      "part_count": 2
+    },
+    {
+      "prop_id": "fi_decklightsmall",
+      "template": "FI_DECKLIGHTSMALL",
+      "aabb_min": [
+        -1.208,
+        -0.003,
+        -1.022
+      ],
+      "aabb_max": [
+        1.121,
+        2.401,
+        1.022
+      ],
+      "part_count": 2
+    },
+    {
+      "prop_id": "fi_decklighttarmac",
+      "template": "FI_DECKLIGHTTARMAC",
+      "aabb_min": [
+        -4.949,
+        -0.01,
+        -4.973
+      ],
+      "aabb_max": [
+        4.982,
+        8.543,
+        4.98
+      ],
+      "part_count": 2
+    },
+    {
+      "prop_id": "fi_deckventmedium",
+      "template": "FI_DECKVENTMEDIUM",
+      "aabb_min": [
+        -1.493,
+        -0.008,
+        -1.412
+      ],
+      "aabb_max": [
+        1.317,
+        0.127,
+        1.412
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_deckprop03",
+      "template": "FI_DECKPROP03",
+      "aabb_min": [
+        -2.555,
+        -0.316,
+        -2.708
+      ],
+      "aabb_max": [
+        2.7,
+        0.108,
+        2.541
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "yu_sunkenship01",
+      "template": "YU_SunkenShip01",
+      "aabb_min": [
+        -12.841,
+        -1.357,
+        -6.638
+      ],
+      "aabb_max": [
+        12.841,
+        5.19,
+        6.638
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "yu_sunkenplatform01",
+      "template": "YU_SunkenPlatform01",
+      "aabb_min": [
+        -10.387,
+        -3.977,
+        -11.003
+      ],
+      "aabb_max": [
+        10.387,
+        7.256,
+        11.003
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "yu_sunkenship05",
+      "template": "YU_SUNKENSHIP05",
+      "aabb_min": [
+        -11.861,
+        -0.107,
+        -14.452
+      ],
+      "aabb_max": [
+        1.607,
+        8.672,
+        17.157
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_deckprop01",
+      "template": "FI_DECKPROP01",
+      "aabb_min": [
+        -1.722,
+        -0.343,
+        -8.61
+      ],
+      "aabb_max": [
+        1.722,
+        1.329,
+        1.722
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_deckprop05",
+      "template": "FI_DECKPROP05",
+      "aabb_min": [
+        -0.849,
+        0.0,
+        -0.316
+      ],
+      "aabb_max": [
+        0.849,
+        0.07,
+        0.316
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "if_streetsegment09",
+      "template": "IF_STREETSEGMENT09",
+      "aabb_min": [
+        -4.5,
+        -0.132,
+        -4.622
+      ],
+      "aabb_max": [
+        4.5,
+        0.066,
+        4.622
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "if_streetsegment07",
+      "template": "IF_STREETSEGMENT07",
+      "aabb_min": [
+        -1.5,
+        -0.132,
+        -4.622
+      ],
+      "aabb_max": [
+        1.5,
+        0.066,
+        4.622
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "if_streetsegment03",
+      "template": "IF_STREETSEGMENT03",
+      "aabb_min": [
+        -6.0,
+        -0.132,
+        -6.0
+      ],
+      "aabb_max": [
+        6.0,
+        0.066,
+        4.624
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "if_streetsegment11",
+      "template": "IF_STREETSEGMENT11",
+      "aabb_min": [
+        -9.291,
+        -0.148,
+        -9.0
+      ],
+      "aabb_max": [
+        14.476,
+        0.09,
+        3.868
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_decklightmedium",
+      "template": "FI_DECKLIGHTMEDIUM",
+      "aabb_min": [
+        -0.153,
+        -0.003,
+        -0.639
+      ],
+      "aabb_max": [
+        1.987,
+        6.333,
+        0.672
+      ],
+      "part_count": 2
+    },
+    {
+      "prop_id": "ap_miragetruck01",
+      "template": "AP_MIRAGETRUCK01",
+      "aabb_min": [
+        -1.913,
+        -0.004,
+        -0.723
+      ],
+      "aabb_max": [
+        1.913,
+        1.526,
+        0.727
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_edgepiece13",
+      "template": "FI_EDGEPIECE13",
+      "aabb_min": [
+        -6.0,
+        -15.0,
+        -4.546
+      ],
+      "aabb_max": [
+        6.058,
+        0.838,
+        3.568
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_propssvent",
+      "template": "FI_PROPSSVENT",
+      "aabb_min": [
+        -0.941,
+        -0.0,
+        -1.892
+      ],
+      "aabb_max": [
+        0.659,
+        0.477,
+        1.901
+      ],
+      "part_count": 2
+    },
+    {
+      "prop_id": "fi_deckprop08",
+      "template": "FI_DECKPROP08",
+      "aabb_min": [
+        -0.197,
+        0.0,
+        -0.206
+      ],
+      "aabb_max": [
+        0.21,
+        0.308,
+        0.206
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_props2_fans",
+      "template": "FI_PROPS2_FANS",
+      "aabb_min": [
+        -1.26,
+        0.0,
+        -1.892
+      ],
+      "aabb_max": [
+        1.114,
+        0.78,
+        2.084
+      ],
+      "part_count": 3
+    },
+    {
+      "prop_id": "fi_deckprop06",
+      "template": "FI_DECKPROP06",
+      "aabb_min": [
+        -1.0,
+        0.0,
+        -0.876
+      ],
+      "aabb_max": [
+        1.001,
+        0.137,
+        1.527
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_deckventpipe",
+      "template": "FI_DeckVentPipe",
+      "aabb_min": [
+        -2.3,
+        -0.018,
+        -0.925
+      ],
+      "aabb_max": [
+        2.313,
+        2.777,
+        3.127
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_deckgrating01",
+      "template": "FI_DECKGRATING01",
+      "aabb_min": [
+        -5.857,
+        -5.534,
+        -8.193
+      ],
+      "aabb_max": [
+        5.681,
+        0.021,
+        7.035
+      ],
+      "part_count": 2
+    },
+    {
+      "prop_id": "fi_deckgrating02",
+      "template": "FI_DECKGRATING02",
+      "aabb_min": [
+        -5.682,
+        -5.62,
+        -8.193
+      ],
+      "aabb_max": [
+        5.682,
+        0.055,
+        7.035
+      ],
+      "part_count": 2
+    },
+    {
+      "prop_id": "fi_deckprop02",
+      "template": "FI_DECKPROP02",
+      "aabb_min": [
+        -9.774,
+        -0.429,
+        -9.828
+      ],
+      "aabb_max": [
+        9.86,
+        0.95,
+        16.663
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_deckventlarge",
+      "template": "FI_DeckVentLarge",
+      "aabb_min": [
+        -2.61,
+        -0.034,
+        -3.027
+      ],
+      "aabb_max": [
+        2.61,
+        2.497,
+        3.027
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "if_streetsegment02",
+      "template": "IF_STREETSEGMENT02",
+      "aabb_min": [
+        -6.0,
+        -0.132,
+        -6.0
+      ],
+      "aabb_max": [
+        4.622,
+        0.066,
+        4.622
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "if_streetsegment10",
+      "template": "IF_STREETSEGMENT10",
+      "aabb_min": [
+        -14.476,
+        -0.148,
+        -9.0
+      ],
+      "aabb_max": [
+        9.291,
+        0.09,
+        3.868
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "if_streetsegment01",
+      "template": "IF_StreetSegment01",
+      "aabb_min": [
+        -6.0,
+        -0.132,
+        -4.622
+      ],
+      "aabb_max": [
+        6.0,
+        0.066,
+        4.622
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_deckprop09",
+      "template": "FI_DECKPROP09",
+      "aabb_min": [
+        -0.609,
+        -0.003,
+        -0.786
+      ],
+      "aabb_max": [
+        0.609,
+        0.734,
+        0.908
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_deckventsmall",
+      "template": "FI_DECKVENTSMALL",
+      "aabb_min": [
+        -1.761,
+        -0.012,
+        -0.786
+      ],
+      "aabb_max": [
+        1.761,
+        0.056,
+        0.786
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_propspvent",
+      "template": "FI_PropsPVent",
+      "aabb_min": [
+        -1.118,
+        -0.005,
+        -1.079
+      ],
+      "aabb_max": [
+        1.095,
+        1.282,
+        1.068
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "if_streetsegment12",
+      "template": "IF_STREETSEGMENT12",
+      "aabb_min": [
+        -1.647,
+        -0.171,
+        -4.999
+      ],
+      "aabb_max": [
+        3.328,
+        0.157,
+        5.006
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_edgepiece06",
+      "template": "FI_EDGEPIECE06",
+      "aabb_min": [
+        -6.0,
+        -15.016,
+        -4.546
+      ],
+      "aabb_max": [
+        4.546,
+        0.838,
+        6.058
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_edgepiece28",
+      "template": "FI_EDGEPIECE28",
+      "aabb_min": [
+        -1.5,
+        -7.594,
+        -7.0
+      ],
+      "aabb_max": [
+        1.5,
+        7.838,
+        4.204
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_edgepiece16",
+      "template": "FI_EDGEPIECE16",
+      "aabb_min": [
+        -6.058,
+        -7.594,
+        -7.0
+      ],
+      "aabb_max": [
+        6.058,
+        7.838,
+        4.204
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_edgepiece21",
+      "template": "FI_EDGEPIECE21",
+      "aabb_min": [
+        -6.058,
+        -7.629,
+        -7.0
+      ],
+      "aabb_max": [
+        6.058,
+        7.838,
+        4.204
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_edgepiece26",
+      "template": "FI_EDGEPIECE26",
+      "aabb_min": [
+        -9.0,
+        -7.594,
+        -9.058
+      ],
+      "aabb_max": [
+        4.219,
+        7.838,
+        4.219
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_edgepiece25",
+      "template": "FI_EDGEPIECE25",
+      "aabb_min": [
+        -6.058,
+        -7.594,
+        -7.0
+      ],
+      "aabb_max": [
+        7.0,
+        7.838,
+        6.058
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_edgepiece20",
+      "template": "FI_EDGEPIECE20",
+      "aabb_min": [
+        -6.0,
+        -15.0,
+        -5.759
+      ],
+      "aabb_max": [
+        6.058,
+        0.838,
+        3.568
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_edgepiece14",
+      "template": "FI_EDGEPIECE14",
+      "aabb_min": [
+        -3.568,
+        -15.0,
+        -6.0
+      ],
+      "aabb_max": [
+        6.015,
+        0.838,
+        3.568
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "fi_ramp01",
+      "template": "FI_Ramp01",
+      "aabb_min": [
+        -18.779,
+        -15.33,
+        -14.265
+      ],
+      "aabb_max": [
+        18.83,
+        0.838,
+        35.225
+      ],
+      "part_count": 4
+    },
+    {
+      "prop_id": "orenode",
+      "template": "OreNode",
+      "aabb_min": [
+        -6.346,
+        -0.067,
+        -4.207
+      ],
+      "aabb_max": [
+        6.355,
+        6.987,
+        4.206
+      ],
+      "part_count": 3
+    }
+  ],
+  "prop_instance_count": 1955,
+  "road_segment_count": 1553
+}

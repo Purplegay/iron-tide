@@ -1,0 +1,1225 @@
+{
+  "map_id": "ra3_shoguns_alley",
+  "source_map": "map_mp_4_feasel10_ep1",
+  "source_big": "MapsMultiplayer.big",
+  "scale_3d_per_sage": 0.1,
+  "sage_per_cell": 50.0,
+  "cell_px": 55.0,
+  "world_px_per_3d_unit": 11.0,
+  "side": 146,
+  "full_tiles_x": 520,
+  "full_tiles_z": 520,
+  "border_tiles": 10,
+  "play_tiles_x": 500,
+  "play_tiles_z": 500,
+  "span_x_3d": 519.0,
+  "span_z_3d": 519.0,
+  "water_y_3d": -1.0,
+  "height_grid_w": 520,
+  "height_grid_h": 520,
+  "height_enc_min": -13,
+  "height_enc_max": 14,
+  "atlas_grid": 7,
+  "atlas_cols": 7,
+  "atlas_rows": 6,
+  "slot_stride": 6,
+  "has_extra_splat": true,
+  "directional_splat": true,
+  "texture_period_cells": 8,
+  "atlas_slots": [
+    {
+      "slot": 0,
+      "name": "Grass_Gibraltar2",
+      "tga": "art\\terrain\\grass_gibraltar02.tga"
+    },
+    {
+      "slot": 1,
+      "name": "Gravel_Yucatan01",
+      "tga": "art\\terrain\\tgravel_yucatan01.tga"
+    },
+    {
+      "slot": 2,
+      "name": "Grass_Yucatan05",
+      "tga": "art\\terrain\\tgrass_yucatan05.tga"
+    },
+    {
+      "slot": 3,
+      "name": "Grass_MtRush07",
+      "tga": "art\\terrain\\grass_mtrush07.tga"
+    },
+    {
+      "slot": 4,
+      "name": "Grass_Heidelberg01",
+      "tga": "art\\terrain\\grass_heidelberg01.tga"
+    },
+    {
+      "slot": 5,
+      "name": "Pavement_CapeCod02",
+      "tga": "art\\terrain\\tpave_capecod02.tga"
+    },
+    {
+      "slot": 6,
+      "name": "Grass_Yucatan03",
+      "tga": "art\\terrain\\tgrass_yucatan03.tga"
+    },
+    {
+      "slot": 7,
+      "name": "Dirt_CapeCod08",
+      "tga": "art\\terrain\\tdirt_capecod08.tga"
+    },
+    {
+      "slot": 8,
+      "name": "Dirt_Yucatan01",
+      "tga": "art\\terrain\\tdirt_yucatan01.tga"
+    },
+    {
+      "slot": 9,
+      "name": "Dirt_CapeCod03",
+      "tga": "art\\terrain\\tdirt_capecod03.tga"
+    },
+    {
+      "slot": 10,
+      "name": "Dirt_CapeCod02",
+      "tga": "art\\terrain\\tdirt_capecod02.tga"
+    },
+    {
+      "slot": 11,
+      "name": "Dirt_Yucatan02",
+      "tga": "art\\terrain\\tdirt_yucatan02.tga"
+    },
+    {
+      "slot": 12,
+      "name": "Sand_Cannes04",
+      "tga": "art\\terrain\\tsand_cannes04.tga"
+    },
+    {
+      "slot": 13,
+      "name": "Pavement_Yucatan01",
+      "tga": "art\\terrain\\tpavement_yucatan01.tga"
+    },
+    {
+      "slot": 14,
+      "name": "Grass_Heidelberg05",
+      "tga": "art\\terrain\\grass_heidelberg05.tga"
+    },
+    {
+      "slot": 15,
+      "name": "Grass_Hawaii03",
+      "tga": "art\\terrain\\grass_hawaii03.tga"
+    },
+    {
+      "slot": 16,
+      "name": "Grass_MtRush06",
+      "tga": "art\\terrain\\grass_mtrush06.tga"
+    },
+    {
+      "slot": 17,
+      "name": "Reef_Yucatan01",
+      "tga": "art\\terrain\\treef_yucatan01.tga"
+    },
+    {
+      "slot": 18,
+      "name": "Dirt_Yucatan04",
+      "tga": "art\\terrain\\tdirt_yucatan04.tga"
+    },
+    {
+      "slot": 19,
+      "name": "Transition_Yucatan10",
+      "tga": "art\\terrain\\ttransition_yucatan10.tga"
+    },
+    {
+      "slot": 20,
+      "name": "Grass_CapeCod20",
+      "tga": "art\\terrain\\tgrass_capecod20.tga"
+    },
+    {
+      "slot": 21,
+      "name": "Transition_Yucatan09",
+      "tga": "art\\terrain\\ttransition_yucatan09.tga"
+    },
+    {
+      "slot": 22,
+      "name": "Transition_Yucatan12",
+      "tga": "art\\terrain\\ttransition_yucatan12.tga"
+    },
+    {
+      "slot": 23,
+      "name": "Transition_Yucatan11",
+      "tga": "art\\terrain\\ttransition_yucatan11.tga"
+    },
+    {
+      "slot": 24,
+      "name": "Grass_Yucatan07",
+      "tga": "art\\terrain\\tgrass_yucatan07.tga"
+    },
+    {
+      "slot": 25,
+      "name": "Cliff_CapeCod01",
+      "tga": "art\\terrain\\tcliff_capecod01.tga"
+    },
+    {
+      "slot": 26,
+      "name": "Grass_Mykonos02",
+      "tga": "art\\terrain\\tgrass_mykonos02.tga"
+    },
+    {
+      "slot": 27,
+      "name": "Grass_Mykonos01",
+      "tga": "art\\terrain\\tgrass_mykonos01.tga"
+    },
+    {
+      "slot": 28,
+      "name": "Grass_Yucatan06",
+      "tga": "art\\terrain\\tgrass_yucatan06.tga"
+    },
+    {
+      "slot": 29,
+      "name": "Pavement_Geneva01",
+      "tga": "art\\terrain\\tpave_geneva01.tga"
+    }
+  ],
+  "lighting": {
+    "ambient": [
+      0.17,
+      0.17,
+      0.17
+    ],
+    "sun_color": [
+      1.2,
+      1.03,
+      1.03
+    ],
+    "sun_dir_sage": [
+      -0.906,
+      0.226,
+      -0.358
+    ]
+  },
+  "post_effects": [
+    {
+      "name": "Distortion",
+      "parameters": {}
+    },
+    {
+      "name": "LookupTable",
+      "parameters": {
+        "BlendFactor": [
+          0.46300002932548523,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "LookupTexture": "LUSaturateColors_Vol"
+      }
+    },
+    {
+      "name": "Bloom",
+      "parameters": {
+        "Intensity": 0.2199999988079071
+      }
+    }
+  ],
+  "standing_water": [
+    {
+      "id": 1,
+      "name": "New Water Area",
+      "layer": "",
+      "uv_speed": 0.06000000238418579,
+      "additive": 0,
+      "bump": "WaterRippleBump",
+      "sky": "SkyEnv",
+      "points": [
+        [
+          -65.0,
+          5046.0
+        ],
+        [
+          5039.0,
+          5020.0
+        ],
+        [
+          5058.0,
+          -65.0
+        ],
+        [
+          -78.0,
+          -52.0
+        ]
+      ],
+      "height": 200,
+      "shader": "FXOceanRA3",
+      "tint": "LUTDepthTint.tga"
+    }
+  ],
+  "color_grade": {
+    "texture": "ea_fx/map_lookup_strip.png",
+    "asset": "Texture:LUSaturateColors_Vol",
+    "size": 32,
+    "blend": 0.46300002932548523
+  },
+  "skipped_templates": [],
+  "prop_catalog": [
+    {
+      "prop_id": "mj_ninjawall02",
+      "template": "MJ_NINJAWALL02",
+      "aabb_min": [
+        -6.664,
+        -14.001,
+        -3.739
+      ],
+      "aabb_max": [
+        7.391,
+        4.455,
+        5.379
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ok_tree02",
+      "template": "OK_Tree02",
+      "aabb_min": [
+        -2.877,
+        -0.661,
+        -2.333
+      ],
+      "aabb_max": [
+        4.193,
+        3.127,
+        2.223
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "gc_bush01",
+      "template": "GC_Bush01",
+      "aabb_min": [
+        -0.996,
+        -0.017,
+        -1.061
+      ],
+      "aabb_max": [
+        1.007,
+        1.196,
+        0.931
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "mj_grass01",
+      "template": "MJ_GRASS01",
+      "aabb_min": [
+        -2.046,
+        -0.847,
+        -2.115
+      ],
+      "aabb_max": [
+        2.036,
+        1.767,
+        2.115
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hs_tree05",
+      "template": "HS_Tree05",
+      "aabb_min": [
+        -2.903,
+        -0.055,
+        -1.774
+      ],
+      "aabb_max": [
+        2.552,
+        5.279,
+        1.604
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ok_gardenrock01",
+      "template": "OK_GardenRock01",
+      "aabb_min": [
+        -1.005,
+        -1.456,
+        -1.256
+      ],
+      "aabb_max": [
+        1.82,
+        0.802,
+        1.763
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ok_gardenrock02",
+      "template": "OK_GARDENROCK02",
+      "aabb_min": [
+        -1.005,
+        -1.456,
+        -0.782
+      ],
+      "aabb_max": [
+        1.82,
+        1.033,
+        1.17
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ok_lantern01",
+      "template": "OK_LANTERN01",
+      "aabb_min": [
+        -0.77,
+        -0.054,
+        -0.696
+      ],
+      "aabb_max": [
+        0.77,
+        2.773,
+        0.696
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ha_bonsai01",
+      "template": "HA_Bonsai01",
+      "aabb_min": [
+        -2.767,
+        -0.063,
+        -0.782
+      ],
+      "aabb_max": [
+        4.137,
+        4.521,
+        3.295
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "cc_bush02",
+      "template": "CC_BUSH02",
+      "aabb_min": [
+        -0.996,
+        -0.017,
+        -1.061
+      ],
+      "aabb_max": [
+        1.007,
+        1.196,
+        0.931
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ok_gardenrock03",
+      "template": "OK_GARDENROCK03",
+      "aabb_min": [
+        -0.739,
+        -0.706,
+        -0.945
+      ],
+      "aabb_max": [
+        1.344,
+        1.142,
+        1.153
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_tree07",
+      "template": "HB_Tree07",
+      "aabb_min": [
+        -2.432,
+        -0.021,
+        -2.747
+      ],
+      "aabb_max": [
+        2.216,
+        6.023,
+        2.265
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "il_bush01",
+      "template": "IL_BUSH01",
+      "aabb_min": [
+        -1.665,
+        -0.598,
+        -1.758
+      ],
+      "aabb_max": [
+        1.665,
+        1.686,
+        1.758
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ok_arch01",
+      "template": "OK_ARCH01",
+      "aabb_min": [
+        -4.338,
+        0.0,
+        -0.522
+      ],
+      "aabb_max": [
+        4.106,
+        7.615,
+        0.49
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ok_tree01",
+      "template": "OK_Tree01",
+      "aabb_min": [
+        -2.36,
+        0.0,
+        -2.754
+      ],
+      "aabb_max": [
+        2.727,
+        5.397,
+        2.735
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_plant09",
+      "template": "ST_PLANT09",
+      "aabb_min": [
+        -0.569,
+        -0.131,
+        -0.52
+      ],
+      "aabb_max": [
+        0.615,
+        0.897,
+        0.562
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_tree04",
+      "template": "HB_Tree04",
+      "aabb_min": [
+        -2.298,
+        -0.022,
+        -2.548
+      ],
+      "aabb_max": [
+        2.182,
+        10.506,
+        2.309
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_tree03",
+      "template": "HB_Tree03",
+      "aabb_min": [
+        -2.514,
+        -0.018,
+        -2.133
+      ],
+      "aabb_max": [
+        2.301,
+        6.634,
+        2.922
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ok_lantern04",
+      "template": "OK_LANTERN04",
+      "aabb_min": [
+        -1.127,
+        -0.034,
+        -1.247
+      ],
+      "aabb_max": [
+        1.112,
+        2.824,
+        1.247
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "yu_smallrocks02",
+      "template": "YU_SMALLROCKS02",
+      "aabb_min": [
+        -3.126,
+        -0.078,
+        -2.386
+      ],
+      "aabb_max": [
+        3.604,
+        0.868,
+        2.696
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ok_lantern05",
+      "template": "OK_LANTERN05",
+      "aabb_min": [
+        -0.448,
+        0.0,
+        -0.403
+      ],
+      "aabb_max": [
+        0.448,
+        1.521,
+        0.403
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ok_lantern02",
+      "template": "OK_LANTERN02",
+      "aabb_min": [
+        -0.504,
+        0.0,
+        -0.454
+      ],
+      "aabb_max": [
+        0.504,
+        2.101,
+        0.454
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ok_shrub03",
+      "template": "OK_SHRUB03",
+      "aabb_min": [
+        -1.4,
+        -0.356,
+        -1.597
+      ],
+      "aabb_max": [
+        1.727,
+        1.576,
+        1.537
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "mj_buddhastatue01",
+      "template": "MJ_BuddhaStatue01",
+      "aabb_min": [
+        -1.722,
+        0.0,
+        -1.064
+      ],
+      "aabb_max": [
+        1.722,
+        4.815,
+        1.686
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "il_bush04",
+      "template": "IL_BUSH04",
+      "aabb_min": [
+        -1.913,
+        -0.094,
+        -1.963
+      ],
+      "aabb_max": [
+        1.913,
+        1.297,
+        1.963
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "il_bush03",
+      "template": "IL_BUSH03",
+      "aabb_min": [
+        -1.852,
+        -0.269,
+        -1.725
+      ],
+      "aabb_max": [
+        1.852,
+        1.907,
+        1.725
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "il_bush05",
+      "template": "IL_BUSH05",
+      "aabb_min": [
+        -1.586,
+        -0.712,
+        -1.806
+      ],
+      "aabb_max": [
+        1.586,
+        1.899,
+        1.806
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ok_lantern03",
+      "template": "OK_LANTERN03",
+      "aabb_min": [
+        -1.16,
+        0.009,
+        -1.026
+      ],
+      "aabb_max": [
+        1.163,
+        2.597,
+        0.986
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ok_shrub02",
+      "template": "OK_SHRUB02",
+      "aabb_min": [
+        -1.598,
+        -0.111,
+        -1.793
+      ],
+      "aabb_max": [
+        1.922,
+        0.858,
+        1.734
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "th_gate02",
+      "template": "TH_GATE02",
+      "aabb_min": [
+        -4.338,
+        0.0,
+        -0.522
+      ],
+      "aabb_max": [
+        4.106,
+        7.615,
+        0.6
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "th_japanoildrum03",
+      "template": "TH_JAPANOILDRUM03",
+      "aabb_min": [
+        -1.351,
+        0.0,
+        -0.943
+      ],
+      "aabb_max": [
+        1.094,
+        0.886,
+        0.911
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "mj_woodlantern01",
+      "template": "MJ_WOODLANTERN01",
+      "aabb_min": [
+        -0.564,
+        -0.054,
+        -0.564
+      ],
+      "aabb_max": [
+        0.564,
+        3.018,
+        0.564
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "my_rocks01",
+      "template": "MY_ROCKS01",
+      "aabb_min": [
+        -1.144,
+        0.085,
+        -0.756
+      ],
+      "aabb_max": [
+        1.353,
+        0.599,
+        0.858
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "mj_ninjadummy",
+      "template": "MJ_NINJADUMMY",
+      "aabb_min": [
+        -1.226,
+        0.0,
+        -0.587
+      ],
+      "aabb_max": [
+        1.242,
+        3.8,
+        0.538
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_plant03",
+      "template": "ST_PLANT03",
+      "aabb_min": [
+        -0.751,
+        0.0,
+        -0.809
+      ],
+      "aabb_max": [
+        0.783,
+        0.928,
+        0.716
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "mj_fishstatue01",
+      "template": "MJ_FISHSTATUE01",
+      "aabb_min": [
+        -0.895,
+        0.0,
+        -1.216
+      ],
+      "aabb_max": [
+        0.895,
+        3.061,
+        1.241
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "mj_rockidols",
+      "template": "MJ_ROCKIDOLS",
+      "aabb_min": [
+        -1.906,
+        -0.009,
+        -0.649
+      ],
+      "aabb_max": [
+        1.289,
+        2.053,
+        1.98
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ha_lanternpost02",
+      "template": "HA_LANTERNPOST02",
+      "aabb_min": [
+        -0.175,
+        0.013,
+        -0.175
+      ],
+      "aabb_max": [
+        0.175,
+        4.498,
+        0.175
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ha_lanternpost01",
+      "template": "HA_LANTERNPOST01",
+      "aabb_min": [
+        -0.314,
+        0.013,
+        -6.257
+      ],
+      "aabb_max": [
+        0.283,
+        4.498,
+        0.146
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_grass02",
+      "template": "HB_GRASS02",
+      "aabb_min": [
+        -2.046,
+        -0.869,
+        -2.115
+      ],
+      "aabb_max": [
+        2.036,
+        1.745,
+        2.115
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ei_grass01",
+      "template": "EI_Grass01",
+      "aabb_min": [
+        -2.046,
+        -0.869,
+        -2.115
+      ],
+      "aabb_max": [
+        2.036,
+        1.745,
+        2.115
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ei_grass02",
+      "template": "EI_GRASS02",
+      "aabb_min": [
+        -2.046,
+        -0.869,
+        -2.115
+      ],
+      "aabb_max": [
+        2.036,
+        1.745,
+        2.115
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "th_japanfence04",
+      "template": "TH_JAPANFENCE04",
+      "aabb_min": [
+        -0.048,
+        -0.004,
+        -0.107
+      ],
+      "aabb_max": [
+        1.738,
+        1.805,
+        0.271
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_truck03",
+      "template": "SA_TRUCK03",
+      "aabb_min": [
+        -0.616,
+        -0.007,
+        -2.21
+      ],
+      "aabb_max": [
+        0.616,
+        1.517,
+        2.21
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_truck02",
+      "template": "SA_TRUCK02",
+      "aabb_min": [
+        -0.598,
+        -0.005,
+        -1.467
+      ],
+      "aabb_max": [
+        0.598,
+        1.133,
+        1.467
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "th_japancrate02",
+      "template": "TH_JAPANCRATE02",
+      "aabb_min": [
+        -0.704,
+        0.0,
+        -0.576
+      ],
+      "aabb_max": [
+        0.8,
+        1.2,
+        0.367
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "th_japanoildrum01",
+      "template": "TH_JAPANOILDRUM01",
+      "aabb_min": [
+        -0.268,
+        0.0,
+        -0.268
+      ],
+      "aabb_max": [
+        0.268,
+        0.886,
+        0.268
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "th_japancrate01",
+      "template": "TH_JAPANCRATE01",
+      "aabb_min": [
+        -0.308,
+        0.0,
+        -0.303
+      ],
+      "aabb_max": [
+        0.292,
+        0.6,
+        0.297
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ok_stonefence01",
+      "template": "OK_StoneFence01",
+      "aabb_min": [
+        -1.637,
+        -0.029,
+        -0.152
+      ],
+      "aabb_max": [
+        1.546,
+        1.23,
+        0.153
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "th_auto04",
+      "template": "TH_AUTO04",
+      "aabb_min": [
+        -0.95,
+        0.002,
+        -2.042
+      ],
+      "aabb_max": [
+        0.95,
+        1.944,
+        2.042
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hs_tree07",
+      "template": "HS_Tree07",
+      "aabb_min": [
+        -2.884,
+        0.013,
+        -2.485
+      ],
+      "aabb_max": [
+        2.885,
+        5.232,
+        1.696
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "cc_auto03",
+      "template": "CC_Auto03",
+      "aabb_min": [
+        -0.811,
+        -0.02,
+        -1.686
+      ],
+      "aabb_max": [
+        0.811,
+        1.124,
+        1.69
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "cc_auto02",
+      "template": "CC_Auto02",
+      "aabb_min": [
+        -0.811,
+        -0.025,
+        -1.686
+      ],
+      "aabb_max": [
+        0.811,
+        1.119,
+        1.69
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_auto02",
+      "template": "ST_AUTO02",
+      "aabb_min": [
+        -0.576,
+        -0.001,
+        -1.401
+      ],
+      "aabb_max": [
+        0.576,
+        1.069,
+        1.401
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "yu_coral01",
+      "template": "YU_Coral01",
+      "aabb_min": [
+        -1.125,
+        -0.255,
+        -0.652
+      ],
+      "aabb_max": [
+        1.284,
+        1.076,
+        0.919
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "yu_coral02",
+      "template": "YU_CORAL02",
+      "aabb_min": [
+        -1.134,
+        -0.242,
+        -0.753
+      ],
+      "aabb_max": [
+        1.286,
+        0.978,
+        0.852
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "yu_coral04",
+      "template": "YU_CORAL04",
+      "aabb_min": [
+        -1.05,
+        -0.157,
+        -0.971
+      ],
+      "aabb_max": [
+        1.214,
+        0.976,
+        1.243
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "mj_ninjashortwall01",
+      "template": "MJ_NINJASHORTWALL01",
+      "aabb_min": [
+        -4.5,
+        -6.1,
+        -1.968
+      ],
+      "aabb_max": [
+        4.735,
+        0.15,
+        2.93
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "mj_ninjawall01",
+      "template": "MJ_NinjaWall01",
+      "aabb_min": [
+        -8.0,
+        -14.002,
+        -9.949
+      ],
+      "aabb_max": [
+        10.125,
+        4.457,
+        8.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "mj_ninjawall03",
+      "template": "MJ_NINJAWALL03",
+      "aabb_min": [
+        -6.152,
+        -13.995,
+        -4.823
+      ],
+      "aabb_max": [
+        10.65,
+        4.457,
+        13.017
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "mj_ninjaramp",
+      "template": "MJ_NINJARAMP",
+      "aabb_min": [
+        -15.647,
+        -14.56,
+        0.09
+      ],
+      "aabb_max": [
+        15.647,
+        0.996,
+        30.148
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "mj_ninjashortwall04",
+      "template": "MJ_NINJASHORTWALL04",
+      "aabb_min": [
+        -1.5,
+        -6.1,
+        -1.968
+      ],
+      "aabb_max": [
+        1.718,
+        0.15,
+        2.93
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "mj_ninjashortwall02",
+      "template": "MJ_NINJASHORTWALL02",
+      "aabb_min": [
+        -2.928,
+        -6.1,
+        -4.511
+      ],
+      "aabb_max": [
+        4.735,
+        0.15,
+        2.93
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "mj_ninjashortwall03",
+      "template": "MJ_NINJASHORTWALL03",
+      "aabb_min": [
+        -1.968,
+        -6.1,
+        -1.968
+      ],
+      "aabb_max": [
+        4.735,
+        0.15,
+        4.5
+      ],
+      "part_count": 1
+    }
+  ],
+  "prop_instance_count": 2961,
+  "road_segment_count": 1837
+}

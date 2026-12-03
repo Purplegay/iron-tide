@@ -14,8 +14,18 @@
   "play_tiles_z": 380,
   "span_x_3d": 589.0,
   "span_z_3d": 439.0,
-  "water_y_3d": -0.35,
-  "atlas_grid": 6,
+  "water_y_3d": -1.0,
+  "height_grid_w": 590,
+  "height_grid_h": 440,
+  "height_enc_min": -20.0,
+  "height_enc_max": 12.0,
+  "atlas_grid": 7,
+  "atlas_cols": 7,
+  "atlas_rows": 6,
+  "slot_stride": 6,
+  "has_extra_splat": true,
+  "directional_splat": true,
+  "texture_period_cells": 8,
   "atlas_slots": [
     {
       "slot": 0,
@@ -196,6 +206,26 @@
       "slot": 35,
       "name": "Transition_Yucatan05",
       "tga": "art\\terrain\\ttransition_yucatan05.tga"
+    },
+    {
+      "slot": 36,
+      "name": "Transition_Yucatan13",
+      "tga": "art\\terrain\\ttransition_yucatan13.tga"
+    },
+    {
+      "slot": 37,
+      "name": "Transition_Yucatan04",
+      "tga": "art\\terrain\\ttransition_yucatan04.tga"
+    },
+    {
+      "slot": 38,
+      "name": "Transition_Yucatan11",
+      "tga": "art\\terrain\\ttransition_yucatan11.tga"
+    },
+    {
+      "slot": 39,
+      "name": "Transition_Yucatan01",
+      "tga": "art\\terrain\\ttransition_yucatan01.tga"
     }
   ],
   "lighting": {
@@ -277,6 +307,21 @@
       "part_count": 1
     },
     {
+      "prop_id": "cc_grass07",
+      "template": "CC_GRASS07",
+      "aabb_min": [
+        -2.036,
+        -0.993,
+        -2.115
+      ],
+      "aabb_max": [
+        2.046,
+        1.621,
+        2.115
+      ],
+      "part_count": 1
+    },
+    {
       "prop_id": "yu_cliffwall06",
       "template": "YU_CLIFFWALL06",
       "aabb_min": [
@@ -337,6 +382,36 @@
       "part_count": 1
     },
     {
+      "prop_id": "cc_grass06",
+      "template": "CC_GRASS06",
+      "aabb_min": [
+        -2.036,
+        -0.993,
+        -2.115
+      ],
+      "aabb_max": [
+        2.046,
+        1.621,
+        2.115
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "cc_grass04",
+      "template": "CC_Grass04",
+      "aabb_min": [
+        -1.878,
+        -0.094,
+        -1.959
+      ],
+      "aabb_max": [
+        1.921,
+        1.204,
+        1.95
+      ],
+      "part_count": 1
+    },
+    {
       "prop_id": "il_bush03",
       "template": "IL_BUSH03",
       "aabb_min": [
@@ -382,6 +457,21 @@
       "part_count": 1
     },
     {
+      "prop_id": "cc_grass02",
+      "template": "CC_Grass02",
+      "aabb_min": [
+        -2.046,
+        -0.847,
+        -2.115
+      ],
+      "aabb_max": [
+        2.036,
+        1.767,
+        2.115
+      ],
+      "part_count": 1
+    },
+    {
       "prop_id": "il_bush02",
       "template": "IL_BUSH02",
       "aabb_min": [
@@ -392,6 +482,21 @@
       "aabb_max": [
         2.046,
         1.932,
+        2.115
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "cc_grass01",
+      "template": "CC_Grass01",
+      "aabb_min": [
+        -2.046,
+        -0.847,
+        -2.115
+      ],
+      "aabb_max": [
+        2.036,
+        1.767,
         2.115
       ],
       "part_count": 1
@@ -907,6 +1012,68 @@
       "part_count": 3
     }
   ],
-  "prop_instance_count": 989,
-  "road_segment_count": 33
+  "prop_instance_count": 1828,
+  "road_segment_count": 33,
+  "post_effects": [
+    {
+      "name": "Distortion",
+      "parameters": {}
+    },
+    {
+      "name": "LookupTable",
+      "parameters": {
+        "BlendFactor": [
+          0.2720000147819519,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "LookupTexture": "LUSaturateColors_Vol"
+      }
+    },
+    {
+      "name": "Bloom",
+      "parameters": {
+        "Intensity": 0.2199999988079071
+      }
+    }
+  ],
+  "color_grade": {
+    "texture": "ea_fx/map_lookup_strip.png",
+    "asset": "Texture:LUSaturateColors_Vol",
+    "size": 32,
+    "blend": 0.2720000147819519
+  },
+  "standing_water": [
+    {
+      "id": 9,
+      "name": "New Water Area",
+      "layer": "",
+      "uv_speed": 0.06000000238418579,
+      "additive": 0,
+      "bump": "WaterRippleBump",
+      "sky": "SkyEnv",
+      "points": [
+        [
+          -234.0,
+          4034.0
+        ],
+        [
+          5532.0,
+          4029.0
+        ],
+        [
+          5542.0,
+          -258.0
+        ],
+        [
+          -239.0,
+          -223.0
+        ]
+      ],
+      "height": 200,
+      "shader": "FXOceanRA3",
+      "tint": "LUTDepthTint.tga"
+    }
+  ]
 }

@@ -1,0 +1,1547 @@
+{
+  "map_id": "ra3_islandgrad",
+  "source_map": "map_mp_3_feasel1_ep1",
+  "source_big": "MapsMultiplayer.big",
+  "scale_3d_per_sage": 0.1,
+  "sage_per_cell": 50.0,
+  "cell_px": 55.0,
+  "world_px_per_3d_unit": 11.0,
+  "side": 158,
+  "full_tiles_x": 580,
+  "full_tiles_z": 580,
+  "border_tiles": 20,
+  "play_tiles_x": 540,
+  "play_tiles_z": 540,
+  "span_x_3d": 579.0,
+  "span_z_3d": 579.0,
+  "water_y_3d": -1.0,
+  "height_grid_w": 580,
+  "height_grid_h": 580,
+  "height_enc_min": -17,
+  "height_enc_max": 6,
+  "atlas_grid": 7,
+  "atlas_cols": 7,
+  "atlas_rows": 6,
+  "slot_stride": 6,
+  "has_extra_splat": true,
+  "directional_splat": true,
+  "texture_period_cells": 8,
+  "atlas_slots": [
+    {
+      "slot": 0,
+      "name": "Dirt_Yucatan04",
+      "tga": "art\\terrain\\tdirt_yucatan04.tga"
+    },
+    {
+      "slot": 1,
+      "name": "Gravel_Heidelberg01",
+      "tga": "art\\terrain\\gravel_heidelberg01.tga"
+    },
+    {
+      "slot": 2,
+      "name": "Snow_Solvang09",
+      "tga": "art\\terrain\\tsnow_solvang09.tga"
+    },
+    {
+      "slot": 3,
+      "name": "Snow_Iceland02",
+      "tga": "art\\terrain\\tsnow_iceland02.tga"
+    },
+    {
+      "slot": 4,
+      "name": "Pavement_Geneva02",
+      "tga": "art\\terrain\\tpave_geneva02.tga"
+    },
+    {
+      "slot": 5,
+      "name": "Pavement_Vlad05",
+      "tga": "art\\terrain\\pavement_vlad05.tga"
+    },
+    {
+      "slot": 6,
+      "name": "Pavement_Geneva06",
+      "tga": "art\\terrain\\tpave_geneva06.tga"
+    },
+    {
+      "slot": 7,
+      "name": "Snow_Iceland03",
+      "tga": "art\\terrain\\tsnow_iceland03.tga"
+    },
+    {
+      "slot": 8,
+      "name": "Pavement_Kremlin04",
+      "tga": "art\\terrain\\pavement_kremlin04.tga"
+    },
+    {
+      "slot": 9,
+      "name": "Pavement_Vlad07",
+      "tga": "art\\terrain\\pavement_vlad07.tga"
+    },
+    {
+      "slot": 10,
+      "name": "Pavement_SaintPetersburg08",
+      "tga": "art\\terrain\\pavement_saintpetersburg08.tga"
+    },
+    {
+      "slot": 11,
+      "name": "Pavement_Kremlin03",
+      "tga": "art\\terrain\\pavement_kremlin03.tga"
+    },
+    {
+      "slot": 12,
+      "name": "Pavement_Kremlin06",
+      "tga": "art\\terrain\\pavement_kremlin06.tga"
+    },
+    {
+      "slot": 13,
+      "name": "Pavement_Kremlin05",
+      "tga": "art\\terrain\\pavement_kremlin05.tga"
+    },
+    {
+      "slot": 14,
+      "name": "Snow_Solvang07",
+      "tga": "art\\terrain\\tsnow_solvang07.tga"
+    },
+    {
+      "slot": 15,
+      "name": "Pavement_Vlad10",
+      "tga": "art\\terrain\\pavement_vlad10.tga"
+    },
+    {
+      "slot": 16,
+      "name": "Snow_Iceland04",
+      "tga": "art\\terrain\\tsnow_iceland04.tga"
+    },
+    {
+      "slot": 17,
+      "name": "Pavement_Vlad04",
+      "tga": "art\\terrain\\pavement_vlad04.tga"
+    },
+    {
+      "slot": 18,
+      "name": "Dirt_Iceland04",
+      "tga": "art\\terrain\\tdirt_iceland04.tga"
+    },
+    {
+      "slot": 19,
+      "name": "Snow_Solvang08",
+      "tga": "art\\terrain\\tsnow_solvang08.tga"
+    },
+    {
+      "slot": 20,
+      "name": "Pavement_Vlad11",
+      "tga": "art\\terrain\\pavement_vlad11.tga"
+    },
+    {
+      "slot": 21,
+      "name": "Pavement_Vlad12",
+      "tga": "art\\terrain\\pavement_vlad12.tga"
+    },
+    {
+      "slot": 22,
+      "name": "RA3_ShallowSeaFloor",
+      "tga": "art\\terrain\\ra3_shallowseafloor.tga"
+    },
+    {
+      "slot": 23,
+      "name": "Snow_Iceland05",
+      "tga": "art\\terrain\\tsnow_iceland05.tga"
+    },
+    {
+      "slot": 24,
+      "name": "Cliff_CapeCod03",
+      "tga": "art\\terrain\\tcliff_capecod03.tga"
+    },
+    {
+      "slot": 25,
+      "name": "Pavement_Solvang01",
+      "tga": "art\\terrain\\tpave_solvang01.tga"
+    },
+    {
+      "slot": 26,
+      "name": "Pavement_CapeCod01",
+      "tga": "art\\terrain\\tpave_capecod01.tga"
+    },
+    {
+      "slot": 27,
+      "name": "Snow_Solvang04",
+      "tga": "art\\terrain\\tsnow_solvang04.tga"
+    },
+    {
+      "slot": 28,
+      "name": "Snow_Solvang03",
+      "tga": "art\\terrain\\tsnow_solvang03.tga"
+    },
+    {
+      "slot": 29,
+      "name": "RA3_DeepOcean",
+      "tga": "art\\terrain\\ra3_deepocean.tga"
+    },
+    {
+      "slot": 30,
+      "name": "Snow_Solvang05",
+      "tga": "art\\terrain\\tsnow_solvang05.tga"
+    },
+    {
+      "slot": 31,
+      "name": "Pavement_Vlad08",
+      "tga": "art\\terrain\\pavement_vlad08.tga"
+    },
+    {
+      "slot": 32,
+      "name": "Snow_Solvang06",
+      "tga": "art\\terrain\\tsnow_solvang06.tga"
+    },
+    {
+      "slot": 33,
+      "name": "Pavement_Geneva05",
+      "tga": "art\\terrain\\tpave_geneva05.tga"
+    },
+    {
+      "slot": 34,
+      "name": "Snow_Solvang02",
+      "tga": "art\\terrain\\tsnow_solvang02.tga"
+    },
+    {
+      "slot": 35,
+      "name": "RA3Grid1",
+      "tga": "art\\terrain\\ra3grid1.tga"
+    },
+    {
+      "slot": 36,
+      "name": "Pavement_Mykonos03",
+      "tga": "art\\terrain\\tpave_mykonos03.tga"
+    }
+  ],
+  "lighting": {
+    "ambient": [
+      0.05,
+      0.05,
+      0.05
+    ],
+    "sun_color": [
+      0.9,
+      0.9,
+      1.1
+    ],
+    "sun_dir_sage": [
+      0.792,
+      0.304,
+      -0.53
+    ]
+  },
+  "post_effects": [
+    {
+      "name": "Distortion",
+      "parameters": {}
+    },
+    {
+      "name": "LookupTable",
+      "parameters": {
+        "BlendFactor": [
+          0.89000004529953,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "LookupTexture": "LUSaturateColors_Vol"
+      }
+    },
+    {
+      "name": "Bloom",
+      "parameters": {
+        "Intensity": 0.08999999612569809
+      }
+    }
+  ],
+  "standing_water": [
+    {
+      "id": 1,
+      "name": "New Water Area",
+      "layer": "",
+      "uv_speed": 0.06000000238418579,
+      "additive": 0,
+      "bump": "WaterRippleBump",
+      "sky": "SkyEnv",
+      "points": [
+        [
+          -130.0,
+          5537.0
+        ],
+        [
+          5515.0,
+          5512.0
+        ],
+        [
+          5532.0,
+          -140.0
+        ],
+        [
+          -151.0,
+          -135.0
+        ]
+      ],
+      "height": 200,
+      "shader": "FXOceanRA3",
+      "tint": "LUTDepthTint.tga"
+    }
+  ],
+  "color_grade": {
+    "texture": "ea_fx/map_lookup_strip.png",
+    "asset": "Texture:LUSaturateColors_Vol",
+    "size": 32,
+    "blend": 0.89000004529953
+  },
+  "skipped_templates": [
+    "CAMP_AlliedBomberAircraft_Infantry_1"
+  ],
+  "prop_catalog": [
+    {
+      "prop_id": "camp_powerstore_alliedbomberdrop",
+      "template": "CAMP_PowerStore_AlliedBomberDrop",
+      "aabb_min": [
+        -2.368,
+        0.015,
+        -2.899
+      ],
+      "aabb_max": [
+        2.368,
+        2.087,
+        2.899
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_tree06",
+      "template": "KR_TREE06",
+      "aabb_min": [
+        -2.521,
+        -0.015,
+        -2.525
+      ],
+      "aabb_max": [
+        2.254,
+        5.376,
+        2.263
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_treegrate01",
+      "template": "KR_TREEGRATE01",
+      "aabb_min": [
+        -0.7,
+        0.0,
+        -0.7
+      ],
+      "aabb_max": [
+        0.7,
+        0.092,
+        0.7
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_tree01",
+      "template": "SV_TREE01",
+      "aabb_min": [
+        -1.708,
+        -0.045,
+        -1.279
+      ],
+      "aabb_max": [
+        1.625,
+        5.198,
+        1.569
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sp_snowychainfence04",
+      "template": "SP_SNOWYCHAINFENCE04",
+      "aabb_min": [
+        -1.048,
+        -0.005,
+        -0.387
+      ],
+      "aabb_max": [
+        1.021,
+        2.03,
+        0.045
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_lightpole01",
+      "template": "KR_LIGHTPOLE01",
+      "aabb_min": [
+        -0.988,
+        0.0,
+        -0.334
+      ],
+      "aabb_max": [
+        3.485,
+        8.264,
+        0.337
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_auto03",
+      "template": "KR_AUTO03",
+      "aabb_min": [
+        -0.604,
+        -0.0,
+        -1.314
+      ],
+      "aabb_max": [
+        0.604,
+        0.85,
+        1.314
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_auto01",
+      "template": "KR_Auto01",
+      "aabb_min": [
+        -0.68,
+        -0.0,
+        -1.472
+      ],
+      "aabb_max": [
+        0.68,
+        0.944,
+        1.472
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_auto02",
+      "template": "SV_Auto02",
+      "aabb_min": [
+        -0.649,
+        -0.008,
+        -1.349
+      ],
+      "aabb_max": [
+        0.649,
+        0.908,
+        1.352
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_auto03",
+      "template": "SV_AUTO03",
+      "aabb_min": [
+        -0.509,
+        -0.026,
+        -1.269
+      ],
+      "aabb_max": [
+        0.526,
+        1.004,
+        1.085
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_auto05",
+      "template": "SV_AUTO05",
+      "aabb_min": [
+        -0.59,
+        -0.029,
+        -1.485
+      ],
+      "aabb_max": [
+        0.673,
+        0.882,
+        1.485
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment21",
+      "template": "KR_STREETSEGMENT21",
+      "aabb_min": [
+        -4.271,
+        -0.132,
+        -1.059
+      ],
+      "aabb_max": [
+        4.271,
+        0.122,
+        1.059
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment04",
+      "template": "KR_STREETSEGMENT04",
+      "aabb_min": [
+        -4.5,
+        -0.132,
+        -4.273
+      ],
+      "aabb_max": [
+        4.5,
+        0.066,
+        4.275
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment05",
+      "template": "KR_STREETSEGMENT05",
+      "aabb_min": [
+        -4.5,
+        -0.132,
+        -4.5
+      ],
+      "aabb_max": [
+        4.273,
+        0.066,
+        4.275
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment02",
+      "template": "KR_STREETSEGMENT02",
+      "aabb_min": [
+        -10.5,
+        -0.132,
+        -9.0
+      ],
+      "aabb_max": [
+        8.634,
+        0.132,
+        9.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment16",
+      "template": "KR_STREETSEGMENT16",
+      "aabb_min": [
+        -2.906,
+        -0.089,
+        -13.496
+      ],
+      "aabb_max": [
+        7.074,
+        0.066,
+        8.549
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_chainbarrier01",
+      "template": "KR_CHAINBARRIER01",
+      "aabb_min": [
+        -1.607,
+        -0.014,
+        -0.121
+      ],
+      "aabb_max": [
+        1.536,
+        1.437,
+        0.112
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment01",
+      "template": "KR_StreetSegment01",
+      "aabb_min": [
+        -8.636,
+        -0.132,
+        -4.5
+      ],
+      "aabb_max": [
+        8.634,
+        0.132,
+        4.5
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_auto04",
+      "template": "KR_AUTO04",
+      "aabb_min": [
+        -0.549,
+        0.0,
+        -1.24
+      ],
+      "aabb_max": [
+        0.549,
+        0.857,
+        1.24
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_auto02",
+      "template": "KR_AUTO02",
+      "aabb_min": [
+        -0.557,
+        -0.0,
+        -1.342
+      ],
+      "aabb_max": [
+        0.557,
+        0.833,
+        1.342
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment18",
+      "template": "KR_STREETSEGMENT18",
+      "aabb_min": [
+        -2.902,
+        -0.089,
+        -7.281
+      ],
+      "aabb_max": [
+        19.732,
+        0.076,
+        7.28
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_tree01",
+      "template": "KR_Tree01",
+      "aabb_min": [
+        -2.108,
+        0.0,
+        -1.905
+      ],
+      "aabb_max": [
+        1.813,
+        7.812,
+        2.07
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_tree06",
+      "template": "SV_TREE06",
+      "aabb_min": [
+        -1.832,
+        -0.084,
+        -1.786
+      ],
+      "aabb_max": [
+        1.496,
+        5.267,
+        1.5
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_tree03",
+      "template": "SV_Tree03",
+      "aabb_min": [
+        -1.148,
+        -0.046,
+        -1.716
+      ],
+      "aabb_max": [
+        1.673,
+        6.67,
+        1.34
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_tree02",
+      "template": "SV_Tree02",
+      "aabb_min": [
+        -1.43,
+        -0.045,
+        -1.157
+      ],
+      "aabb_max": [
+        1.329,
+        5.439,
+        1.617
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sp_snowypropanetank01",
+      "template": "SP_SNOWYPROPANETANK01",
+      "aabb_min": [
+        -1.303,
+        -0.001,
+        -0.731
+      ],
+      "aabb_max": [
+        1.314,
+        1.347,
+        0.68
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_tree05",
+      "template": "KR_TREE05",
+      "aabb_min": [
+        -1.532,
+        0.0,
+        -1.621
+      ],
+      "aabb_max": [
+        2.011,
+        4.586,
+        1.668
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_tree03",
+      "template": "KR_Tree03",
+      "aabb_min": [
+        -2.414,
+        -0.04,
+        -1.741
+      ],
+      "aabb_max": [
+        1.847,
+        4.582,
+        1.887
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_tree02",
+      "template": "KR_Tree02",
+      "aabb_min": [
+        -1.78,
+        0.0,
+        -2.023
+      ],
+      "aabb_max": [
+        2.405,
+        6.066,
+        2.273
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_shrub02",
+      "template": "KR_Shrub02",
+      "aabb_min": [
+        -1.7,
+        -0.417,
+        -1.416
+      ],
+      "aabb_max": [
+        1.421,
+        1.569,
+        1.151
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_shrub01",
+      "template": "KR_Shrub01",
+      "aabb_min": [
+        -1.523,
+        -0.331,
+        -1.43
+      ],
+      "aabb_max": [
+        1.388,
+        1.396,
+        1.672
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_tree04",
+      "template": "KR_TREE04",
+      "aabb_min": [
+        -2.642,
+        -0.028,
+        -2.809
+      ],
+      "aabb_max": [
+        3.012,
+        8.55,
+        1.929
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_grass01",
+      "template": "KR_Grass01",
+      "aabb_min": [
+        -2.046,
+        -0.847,
+        -2.115
+      ],
+      "aabb_max": [
+        2.036,
+        1.767,
+        2.115
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment03",
+      "template": "KR_STREETSEGMENT03",
+      "aabb_min": [
+        -8.636,
+        -0.132,
+        -1.5
+      ],
+      "aabb_max": [
+        8.634,
+        0.132,
+        1.5
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment13",
+      "template": "KR_STREETSEGMENT13",
+      "aabb_min": [
+        -8.635,
+        -0.132,
+        -8.634
+      ],
+      "aabb_max": [
+        10.5,
+        0.133,
+        10.5
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_shrub03",
+      "template": "KR_SHRUB03",
+      "aabb_min": [
+        -0.906,
+        -0.064,
+        -0.955
+      ],
+      "aabb_max": [
+        0.848,
+        1.355,
+        0.882
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_headstone01",
+      "template": "KR_HEADSTONE01",
+      "aabb_min": [
+        -1.021,
+        -0.001,
+        -0.834
+      ],
+      "aabb_max": [
+        1.026,
+        3.578,
+        0.835
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment09",
+      "template": "KR_STREETSEGMENT09",
+      "aabb_min": [
+        -4.5,
+        -0.132,
+        -4.5
+      ],
+      "aabb_max": [
+        4.5,
+        0.066,
+        4.275
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment15",
+      "template": "KR_STREETSEGMENT15",
+      "aabb_min": [
+        -8.631,
+        -0.149,
+        -9.0
+      ],
+      "aabb_max": [
+        14.635,
+        0.132,
+        9.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment14",
+      "template": "KR_STREETSEGMENT14",
+      "aabb_min": [
+        -14.635,
+        -0.149,
+        -9.0
+      ],
+      "aabb_max": [
+        8.631,
+        0.132,
+        9.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment08",
+      "template": "KR_STREETSEGMENT08",
+      "aabb_min": [
+        -1.5,
+        -0.132,
+        -4.273
+      ],
+      "aabb_max": [
+        1.5,
+        0.066,
+        4.275
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_riveredge01",
+      "template": "KR_RiverEdge01",
+      "aabb_min": [
+        -4.5,
+        -6.0,
+        -0.21
+      ],
+      "aabb_max": [
+        4.738,
+        1.38,
+        3.578
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_riveredge06",
+      "template": "KR_RIVEREDGE06",
+      "aabb_min": [
+        -7.604,
+        -6.0,
+        -6.21
+      ],
+      "aabb_max": [
+        6.21,
+        1.38,
+        7.757
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_riveredge05",
+      "template": "KR_RIVEREDGE05",
+      "aabb_min": [
+        -6.578,
+        -6.0,
+        -7.552
+      ],
+      "aabb_max": [
+        7.757,
+        1.38,
+        6.578
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_czarcannon01",
+      "template": "KR_CZARCANNON01",
+      "aabb_min": [
+        -2.038,
+        -0.009,
+        -3.232
+      ],
+      "aabb_max": [
+        1.721,
+        3.152,
+        3.22
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_fence02",
+      "template": "KR_FENCE02",
+      "aabb_min": [
+        -0.155,
+        -0.052,
+        -0.131
+      ],
+      "aabb_max": [
+        0.155,
+        1.519,
+        0.137
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_fence01",
+      "template": "KR_FENCE01",
+      "aabb_min": [
+        -0.155,
+        -0.052,
+        -1.202
+      ],
+      "aabb_max": [
+        0.155,
+        1.519,
+        1.147
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_statue01",
+      "template": "KR_STATUE01",
+      "aabb_min": [
+        -0.62,
+        -0.001,
+        -0.595
+      ],
+      "aabb_max": [
+        0.851,
+        4.741,
+        0.622
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "vl_boxcar01",
+      "template": "VL_BOXCAR01",
+      "aabb_min": [
+        -4.158,
+        0.0,
+        -0.892
+      ],
+      "aabb_max": [
+        4.174,
+        2.665,
+        0.903
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "vl_fork01",
+      "template": "VL_FORK01",
+      "aabb_min": [
+        -0.772,
+        -0.026,
+        -0.66
+      ],
+      "aabb_max": [
+        1.669,
+        1.974,
+        0.671
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_riverbottomjunk03",
+      "template": "KR_RIVERBOTTOMJUNK03",
+      "aabb_min": [
+        -1.761,
+        -0.333,
+        -1.405
+      ],
+      "aabb_max": [
+        1.992,
+        1.205,
+        0.631
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_riverbottomjunk02",
+      "template": "KR_RIVERBOTTOMJUNK02",
+      "aabb_min": [
+        -1.476,
+        -0.513,
+        -0.948
+      ],
+      "aabb_max": [
+        0.957,
+        0.831,
+        1.089
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_riverbottomjunk01",
+      "template": "KR_RIVERBOTTOMJUNK01",
+      "aabb_min": [
+        -1.383,
+        -0.376,
+        -1.562
+      ],
+      "aabb_max": [
+        1.732,
+        0.877,
+        1.43
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_busstop01",
+      "template": "KR_BUSSTOP01",
+      "aabb_min": [
+        -0.689,
+        -0.0,
+        -1.683
+      ],
+      "aabb_max": [
+        0.685,
+        2.915,
+        1.683
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sp_snowycargocontainer01",
+      "template": "SP_SNOWYCARGOCONTAINER01",
+      "aabb_min": [
+        -1.952,
+        -0.012,
+        -0.941
+      ],
+      "aabb_max": [
+        1.944,
+        1.777,
+        0.943
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sp_snowysupplies02",
+      "template": "SP_SNOWYSUPPLIES02",
+      "aabb_min": [
+        -0.699,
+        0.004,
+        -0.635
+      ],
+      "aabb_max": [
+        0.745,
+        1.361,
+        0.805
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sp_snowyoildrum01",
+      "template": "SP_SNOWYOILDRUM01",
+      "aabb_min": [
+        -0.268,
+        0.0,
+        -0.268
+      ],
+      "aabb_max": [
+        0.268,
+        0.886,
+        0.268
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sp_snowysupplybox01",
+      "template": "SP_SNOWYSUPPLYBOX01",
+      "aabb_min": [
+        -0.341,
+        0.0,
+        -0.334
+      ],
+      "aabb_max": [
+        0.341,
+        0.674,
+        0.334
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sp_snowysupplies01",
+      "template": "SP_SNOWYSUPPLIES01",
+      "aabb_min": [
+        -1.053,
+        -0.007,
+        -1.522
+      ],
+      "aabb_max": [
+        1.231,
+        1.16,
+        1.446
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sp_snowysupplies03",
+      "template": "SP_SNOWYSUPPLIES03",
+      "aabb_min": [
+        -0.895,
+        -0.007,
+        -1.076
+      ],
+      "aabb_max": [
+        0.885,
+        2.669,
+        1.001
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "vl_crane01",
+      "template": "VL_CRANE01",
+      "aabb_min": [
+        -0.358,
+        -0.005,
+        -1.14
+      ],
+      "aabb_max": [
+        0.362,
+        6.837,
+        3.359
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "vl_oildrum01",
+      "template": "VL_OILDRUM01",
+      "aabb_min": [
+        -0.268,
+        0.0,
+        -0.268
+      ],
+      "aabb_max": [
+        0.268,
+        0.886,
+        0.268
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "vl_flatcar01",
+      "template": "VL_FLATCAR01",
+      "aabb_min": [
+        -4.142,
+        0.0,
+        -0.953
+      ],
+      "aabb_max": [
+        4.077,
+        0.918,
+        0.945
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_czarbell01",
+      "template": "KR_CzarBell01",
+      "aabb_min": [
+        -2.067,
+        -0.013,
+        -2.031
+      ],
+      "aabb_max": [
+        2.711,
+        4.999,
+        2.031
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sp_snowycargocontainer03",
+      "template": "SP_SNOWYCARGOCONTAINER03",
+      "aabb_min": [
+        -2.06,
+        -0.012,
+        -2.966
+      ],
+      "aabb_max": [
+        2.072,
+        5.28,
+        3.169
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sp_snowycargocontainer05",
+      "template": "SP_SNOWYCARGOCONTAINER05",
+      "aabb_min": [
+        -1.973,
+        -0.012,
+        -2.966
+      ],
+      "aabb_max": [
+        2.072,
+        3.536,
+        3.036
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sp_snowycargocontainer04",
+      "template": "SP_SNOWYCARGOCONTAINER04",
+      "aabb_min": [
+        -2.124,
+        -0.012,
+        -3.17
+      ],
+      "aabb_max": [
+        2.072,
+        5.28,
+        2.864
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment17",
+      "template": "KR_STREETSEGMENT17",
+      "aabb_min": [
+        -7.074,
+        -0.089,
+        -13.496
+      ],
+      "aabb_max": [
+        2.906,
+        0.066,
+        8.549
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_riveredge02",
+      "template": "KR_RIVEREDGE02",
+      "aabb_min": [
+        -4.5,
+        -6.0,
+        -4.738
+      ],
+      "aabb_max": [
+        3.578,
+        1.38,
+        3.578
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_riveredge04",
+      "template": "KR_RIVEREDGE04",
+      "aabb_min": [
+        -7.524,
+        -6.0,
+        -3.21
+      ],
+      "aabb_max": [
+        7.743,
+        1.38,
+        6.578
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_riveredge03",
+      "template": "KR_RIVEREDGE03",
+      "aabb_min": [
+        -7.525,
+        -6.0,
+        -3.21
+      ],
+      "aabb_max": [
+        7.715,
+        1.38,
+        6.578
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "orenode",
+      "template": "OreNode",
+      "aabb_min": [
+        -6.346,
+        -0.067,
+        -4.207
+      ],
+      "aabb_max": [
+        6.355,
+        6.987,
+        4.206
+      ],
+      "part_count": 3
+    },
+    {
+      "prop_id": "kr_fence04",
+      "template": "KR_FENCE04",
+      "aabb_min": [
+        -0.469,
+        0.0,
+        -0.469
+      ],
+      "aabb_max": [
+        0.469,
+        2.483,
+        0.469
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_fence03",
+      "template": "KR_FENCE03",
+      "aabb_min": [
+        -1.556,
+        -0.052,
+        -0.243
+      ],
+      "aabb_max": [
+        1.56,
+        1.519,
+        0.243
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment06",
+      "template": "KR_STREETSEGMENT06",
+      "aabb_min": [
+        -1.5,
+        -0.132,
+        -4.273
+      ],
+      "aabb_max": [
+        19.5,
+        6.066,
+        4.275
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment10",
+      "template": "KR_STREETSEGMENT10",
+      "aabb_min": [
+        -3.0,
+        -0.132,
+        -4.273
+      ],
+      "aabb_max": [
+        3.0,
+        0.066,
+        4.275
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment12",
+      "template": "KR_STREETSEGMENT12",
+      "aabb_min": [
+        -5.782,
+        -0.132,
+        -8.62
+      ],
+      "aabb_max": [
+        6.0,
+        0.132,
+        10.493
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_streetsegment11",
+      "template": "KR_STREETSEGMENT11",
+      "aabb_min": [
+        -6.0,
+        -0.132,
+        -8.62
+      ],
+      "aabb_max": [
+        5.782,
+        0.132,
+        10.493
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_retainingwall02",
+      "template": "KR_RETAININGWALL02",
+      "aabb_min": [
+        -3.21,
+        0.0,
+        -3.226
+      ],
+      "aabb_max": [
+        4.504,
+        7.18,
+        4.5
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_retainingwall01",
+      "template": "KR_RETAININGWALL01",
+      "aabb_min": [
+        -4.5,
+        0.0,
+        -3.21
+      ],
+      "aabb_max": [
+        4.504,
+        7.18,
+        1.84
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_retainingwall03",
+      "template": "KR_RETAININGWALL03",
+      "aabb_min": [
+        -1.84,
+        0.0,
+        -4.5
+      ],
+      "aabb_max": [
+        4.5,
+        7.18,
+        1.84
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_retainingwall05",
+      "template": "KR_RETAININGWALL05",
+      "aabb_min": [
+        -1.84,
+        -0.0,
+        -1.84
+      ],
+      "aabb_max": [
+        16.502,
+        7.18,
+        4.5
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "kr_retainingwall04",
+      "template": "KR_RETAININGWALL04",
+      "aabb_min": [
+        -1.84,
+        0.0,
+        -4.5
+      ],
+      "aabb_max": [
+        16.502,
+        7.18,
+        1.84
+      ],
+      "part_count": 1
+    }
+  ],
+  "prop_instance_count": 3030,
+  "road_segment_count": 709
+}

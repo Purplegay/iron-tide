@@ -1,0 +1,590 @@
+{
+  "map_id": "ra3_snow_plow",
+  "source_map": "map_mp_2_feasel5",
+  "source_big": "MapsMultiplayer.big",
+  "scale_3d_per_sage": 0.1,
+  "sage_per_cell": 50.0,
+  "cell_px": 55.0,
+  "world_px_per_3d_unit": 11.0,
+  "side": 158,
+  "full_tiles_x": 580,
+  "full_tiles_z": 580,
+  "border_tiles": 20,
+  "play_tiles_x": 540,
+  "play_tiles_z": 540,
+  "span_x_3d": 579.0,
+  "span_z_3d": 579.0,
+  "water_y_3d": -1.0,
+  "height_grid_w": 580,
+  "height_grid_h": 580,
+  "height_enc_min": -20,
+  "height_enc_max": 8,
+  "atlas_grid": 7,
+  "atlas_cols": 7,
+  "atlas_rows": 6,
+  "slot_stride": 6,
+  "has_extra_splat": true,
+  "directional_splat": true,
+  "texture_period_cells": 8,
+  "atlas_slots": [
+    {
+      "slot": 0,
+      "name": "Sand_Cannes02",
+      "tga": "art\\terrain\\tsand_cannes02.tga"
+    },
+    {
+      "slot": 1,
+      "name": "Dirt_Yucatan04",
+      "tga": "art\\terrain\\tdirt_yucatan04.tga"
+    },
+    {
+      "slot": 2,
+      "name": "Snow_Solvang01",
+      "tga": "art\\terrain\\tsnow_solvang01.tga"
+    },
+    {
+      "slot": 3,
+      "name": "Sand_Cannes03",
+      "tga": "art\\terrain\\tsand_cannes03.tga"
+    },
+    {
+      "slot": 4,
+      "name": "Snow_Iceland04",
+      "tga": "art\\terrain\\tsnow_iceland04.tga"
+    },
+    {
+      "slot": 5,
+      "name": "Gravel_Yucatan01",
+      "tga": "art\\terrain\\tgravel_yucatan01.tga"
+    },
+    {
+      "slot": 6,
+      "name": "Cliff_Iceland03",
+      "tga": "art\\terrain\\tclif_iceland03.tga"
+    },
+    {
+      "slot": 7,
+      "name": "Snow_Solvang04",
+      "tga": "art\\terrain\\tsnow_solvang04.tga"
+    },
+    {
+      "slot": 8,
+      "name": "Dirt_Iceland04",
+      "tga": "art\\terrain\\tdirt_iceland04.tga"
+    },
+    {
+      "slot": 9,
+      "name": "Snow_Solvang07",
+      "tga": "art\\terrain\\tsnow_solvang07.tga"
+    },
+    {
+      "slot": 10,
+      "name": "Snow_Solvang03",
+      "tga": "art\\terrain\\tsnow_solvang03.tga"
+    },
+    {
+      "slot": 11,
+      "name": "Snow_Iceland02",
+      "tga": "art\\terrain\\tsnow_iceland02.tga"
+    },
+    {
+      "slot": 12,
+      "name": "Snow_Iceland03",
+      "tga": "art\\terrain\\tsnow_iceland03.tga"
+    },
+    {
+      "slot": 13,
+      "name": "Snow_Solvang09",
+      "tga": "art\\terrain\\tsnow_solvang09.tga"
+    },
+    {
+      "slot": 14,
+      "name": "Rock_Iceland03",
+      "tga": "art\\terrain\\trock_iceland03.tga"
+    },
+    {
+      "slot": 15,
+      "name": "Snow_Solvang08",
+      "tga": "art\\terrain\\tsnow_solvang08.tga"
+    },
+    {
+      "slot": 16,
+      "name": "Rock_Iceland01",
+      "tga": "art\\terrain\\trock_iceland01.tga"
+    },
+    {
+      "slot": 17,
+      "name": "Snow_Iceland05",
+      "tga": "art\\terrain\\tsnow_iceland05.tga"
+    },
+    {
+      "slot": 18,
+      "name": "Transition_Kremlin03",
+      "tga": "art\\terrain\\transition_kremlin03.tga"
+    },
+    {
+      "slot": 19,
+      "name": "Transition_Kremlin02",
+      "tga": "art\\terrain\\transition_kremlin02.tga"
+    },
+    {
+      "slot": 20,
+      "name": "Cliff_Iceland07",
+      "tga": "art\\terrain\\tclif_iceland07.tga"
+    },
+    {
+      "slot": 21,
+      "name": "Transition_Kremlin01",
+      "tga": "art\\terrain\\transition_kremlin01.tga"
+    },
+    {
+      "slot": 22,
+      "name": "Transition_Kremlin04",
+      "tga": "art\\terrain\\transition_kremlin04.tga"
+    },
+    {
+      "slot": 23,
+      "name": "Snow_Solvang05",
+      "tga": "art\\terrain\\tsnow_solvang05.tga"
+    },
+    {
+      "slot": 24,
+      "name": "Cliff_Iceland04",
+      "tga": "art\\terrain\\tclif_iceland04.tga"
+    },
+    {
+      "slot": 25,
+      "name": "Cliff_Solvang01",
+      "tga": "art\\terrain\\tclif_solvang01.tga"
+    }
+  ],
+  "lighting": {
+    "ambient": [
+      0.141,
+      0.133,
+      0.125
+    ],
+    "sun_color": [
+      1.247,
+      1.208,
+      1.043
+    ],
+    "sun_dir_sage": [
+      -0.629,
+      0.349,
+      -0.695
+    ]
+  },
+  "post_effects": [
+    {
+      "name": "Distortion",
+      "parameters": {}
+    },
+    {
+      "name": "Bloom",
+      "parameters": {
+        "Intensity": 0.12999999523162842
+      }
+    },
+    {
+      "name": "LookupTable",
+      "parameters": {
+        "BlendFactor": [
+          0.08100000023841858,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "LookupTexture": "LUShiftBlue_Vol"
+      }
+    }
+  ],
+  "standing_water": [
+    {
+      "id": 1,
+      "name": "New Water Area",
+      "layer": "",
+      "uv_speed": 0.06000000238418579,
+      "additive": 0,
+      "bump": "WaterRippleBump",
+      "sky": "SkyEnv",
+      "points": [
+        [
+          -132.0,
+          5526.0
+        ],
+        [
+          5489.0,
+          5526.0
+        ],
+        [
+          5489.0,
+          -121.0
+        ],
+        [
+          -119.0,
+          -121.0
+        ]
+      ],
+      "height": 200,
+      "shader": "FXOceanRA3",
+      "tint": "LUTDepthTint.tga"
+    }
+  ],
+  "color_grade": {
+    "texture": "ea_fx/map_lookup_strip.png",
+    "asset": "Texture:LUShiftBlue_Vol",
+    "size": 32,
+    "blend": 0.08100000023841858
+  },
+  "skipped_templates": [],
+  "prop_catalog": [
+    {
+      "prop_id": "il_seacliffwall02",
+      "template": "IL_SEACLIFFWALL02",
+      "aabb_min": [
+        -7.268,
+        -14.49,
+        -1.903
+      ],
+      "aabb_max": [
+        1.94,
+        0.016,
+        6.269
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "il_seacliffwall03",
+      "template": "IL_SEACLIFFWALL03",
+      "aabb_min": [
+        -11.01,
+        -14.807,
+        -0.724
+      ],
+      "aabb_max": [
+        0.749,
+        0.016,
+        11.065
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "il_bush05",
+      "template": "IL_BUSH05",
+      "aabb_min": [
+        -1.586,
+        -0.712,
+        -1.806
+      ],
+      "aabb_max": [
+        1.586,
+        1.899,
+        1.806
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "il_seacliffwall05",
+      "template": "IL_SEACLIFFWALL05",
+      "aabb_min": [
+        -8.061,
+        -15.071,
+        -2.496
+      ],
+      "aabb_max": [
+        7.388,
+        0.303,
+        11.715
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "il_tree01",
+      "template": "IL_Tree01",
+      "aabb_min": [
+        -1.462,
+        -0.01,
+        -1.377
+      ],
+      "aabb_max": [
+        1.107,
+        6.594,
+        1.386
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "il_bush03",
+      "template": "IL_BUSH03",
+      "aabb_min": [
+        -1.852,
+        -0.269,
+        -1.725
+      ],
+      "aabb_max": [
+        1.852,
+        1.907,
+        1.725
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_rocks01",
+      "template": "SV_Rocks01",
+      "aabb_min": [
+        -3.792,
+        -0.007,
+        -3.774
+      ],
+      "aabb_max": [
+        4.396,
+        0.94,
+        5.621
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "il_bush01",
+      "template": "IL_BUSH01",
+      "aabb_min": [
+        -1.665,
+        -0.598,
+        -1.758
+      ],
+      "aabb_max": [
+        1.665,
+        1.686,
+        1.758
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "il_tree02",
+      "template": "IL_TREE02",
+      "aabb_min": [
+        -1.146,
+        -0.089,
+        -1.119
+      ],
+      "aabb_max": [
+        1.146,
+        6.995,
+        2.551
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_woodpile01",
+      "template": "SV_WoodPile01",
+      "aabb_min": [
+        -0.59,
+        -0.106,
+        -0.757
+      ],
+      "aabb_max": [
+        0.59,
+        0.908,
+        0.757
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_fence02",
+      "template": "SV_FENCE02",
+      "aabb_min": [
+        -0.156,
+        0.003,
+        -0.112
+      ],
+      "aabb_max": [
+        0.156,
+        1.461,
+        0.112
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "il_seacliffwall04",
+      "template": "IL_SEACLIFFWALL04",
+      "aabb_min": [
+        -6.939,
+        -14.881,
+        -2.496
+      ],
+      "aabb_max": [
+        8.061,
+        0.303,
+        11.614
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "il_seacliffwall01",
+      "template": "IL_SEACLIFFWALL01",
+      "aabb_min": [
+        -5.0,
+        -14.744,
+        0.451
+      ],
+      "aabb_max": [
+        5.067,
+        0.769,
+        11.339
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_rocks06",
+      "template": "SV_ROCKS06",
+      "aabb_min": [
+        -5.007,
+        -0.292,
+        -3.424
+      ],
+      "aabb_max": [
+        6.161,
+        0.988,
+        3.421
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_rocks04",
+      "template": "SV_ROCKS04",
+      "aabb_min": [
+        -3.629,
+        0.0,
+        -2.8
+      ],
+      "aabb_max": [
+        3.738,
+        2.399,
+        2.618
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_rocks07",
+      "template": "SV_ROCKS07",
+      "aabb_min": [
+        -0.891,
+        -0.004,
+        -1.169
+      ],
+      "aabb_max": [
+        0.577,
+        0.405,
+        0.57
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_rocks05",
+      "template": "SV_ROCKS05",
+      "aabb_min": [
+        -3.75,
+        -0.001,
+        -3.318
+      ],
+      "aabb_max": [
+        3.838,
+        1.336,
+        3.806
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "il_bush04",
+      "template": "IL_BUSH04",
+      "aabb_min": [
+        -1.913,
+        -0.094,
+        -1.963
+      ],
+      "aabb_max": [
+        1.913,
+        1.297,
+        1.963
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_rocks02",
+      "template": "SV_ROCKS02",
+      "aabb_min": [
+        -5.327,
+        0.001,
+        -5.632
+      ],
+      "aabb_max": [
+        8.329,
+        1.456,
+        3.624
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_streetlamp01",
+      "template": "SV_StreetLamp01",
+      "aabb_min": [
+        -0.173,
+        -0.008,
+        -0.204
+      ],
+      "aabb_max": [
+        0.214,
+        3.957,
+        0.203
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_snowman",
+      "template": "SV_Snowman",
+      "aabb_min": [
+        -1.146,
+        -0.135,
+        -0.454
+      ],
+      "aabb_max": [
+        1.133,
+        2.113,
+        0.791
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sv_tree07",
+      "template": "SV_TREE07",
+      "aabb_min": [
+        -0.671,
+        -0.818,
+        -0.422
+      ],
+      "aabb_max": [
+        0.728,
+        3.342,
+        0.941
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sb_bridge_s",
+      "template": "SB_Bridge_S",
+      "aabb_min": [
+        -7.568,
+        -20.053,
+        -8.978
+      ],
+      "aabb_max": [
+        7.531,
+        0.232,
+        9.079
+      ],
+      "part_count": 1
+    }
+  ],
+  "prop_instance_count": 1701,
+  "road_segment_count": 145
+}

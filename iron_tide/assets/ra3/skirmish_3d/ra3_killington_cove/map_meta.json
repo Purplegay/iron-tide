@@ -1,0 +1,1725 @@
+{
+  "map_id": "ra3_killington_cove",
+  "source_map": "map_mp_2_feasel9_ep1",
+  "source_big": "MapsMultiplayer.big",
+  "scale_3d_per_sage": 0.1,
+  "sage_per_cell": 50.0,
+  "cell_px": 55.0,
+  "world_px_per_3d_unit": 11.0,
+  "side": 130,
+  "full_tiles_x": 460,
+  "full_tiles_z": 460,
+  "border_tiles": 10,
+  "play_tiles_x": 440,
+  "play_tiles_z": 440,
+  "span_x_3d": 459.0,
+  "span_z_3d": 459.0,
+  "water_y_3d": -1.0,
+  "height_grid_w": 460,
+  "height_grid_h": 460,
+  "height_enc_min": -21,
+  "height_enc_max": 0,
+  "atlas_grid": 7,
+  "atlas_cols": 7,
+  "atlas_rows": 6,
+  "slot_stride": 6,
+  "has_extra_splat": true,
+  "directional_splat": true,
+  "texture_period_cells": 8,
+  "atlas_slots": [
+    {
+      "slot": 0,
+      "name": "BB_Pavement01",
+      "tga": "art\\terrain\\bb_pavement01.tga"
+    },
+    {
+      "slot": 1,
+      "name": "Grass_Heidelberg01",
+      "tga": "art\\terrain\\grass_heidelberg01.tga"
+    },
+    {
+      "slot": 2,
+      "name": "Asphalt05",
+      "tga": "art\\terrain\\tmisc_asphalt05.tga"
+    },
+    {
+      "slot": 3,
+      "name": "Pavement_SaintPetersburg02",
+      "tga": "art\\terrain\\pavement_saintpetersburg02.tga"
+    },
+    {
+      "slot": 4,
+      "name": "BB_Dirt01",
+      "tga": "art\\terrain\\bb_dirt01.tga"
+    },
+    {
+      "slot": 5,
+      "name": "Pavement_SaintPetersburg01",
+      "tga": "art\\terrain\\pavement_saintpetersburg01.tga"
+    },
+    {
+      "slot": 6,
+      "name": "Dirt_CapeCod05",
+      "tga": "art\\terrain\\tdirt_capecod05.tga"
+    },
+    {
+      "slot": 7,
+      "name": "BB_Gravel02",
+      "tga": "art\\terrain\\bb_gravel02.tga"
+    },
+    {
+      "slot": 8,
+      "name": "BB_Gravel01",
+      "tga": "art\\terrain\\bb_gravel01.tga"
+    },
+    {
+      "slot": 9,
+      "name": "Dirt_Gypsy02",
+      "tga": "art\\terrain\\tdirt_gypsy02.tga"
+    },
+    {
+      "slot": 10,
+      "name": "Pavement_SaintPetersburg07",
+      "tga": "art\\terrain\\pavement_saintpetersburg07.tga"
+    },
+    {
+      "slot": 11,
+      "name": "Dirt_Mykonos01",
+      "tga": "art\\terrain\\tdirt_mykonos01.tga"
+    },
+    {
+      "slot": 12,
+      "name": "Pavement_SaintPetersburg05",
+      "tga": "art\\terrain\\pavement_saintpetersburg05.tga"
+    },
+    {
+      "slot": 13,
+      "name": "Dirt_Mykonos03",
+      "tga": "art\\terrain\\tdirt_mykonos03.tga"
+    },
+    {
+      "slot": 14,
+      "name": "Dirt_Yucatan06",
+      "tga": "art\\terrain\\tdirt_yucatan06.tga"
+    },
+    {
+      "slot": 15,
+      "name": "BB_Pavement02",
+      "tga": "art\\terrain\\bb_pavement02.tga"
+    },
+    {
+      "slot": 16,
+      "name": "Sand_Cannes02",
+      "tga": "art\\terrain\\tsand_cannes02.tga"
+    },
+    {
+      "slot": 17,
+      "name": "Grass_Yucatan04",
+      "tga": "art\\terrain\\tgrass_yucatan04.tga"
+    },
+    {
+      "slot": 18,
+      "name": "Grass_Yucatan07",
+      "tga": "art\\terrain\\tgrass_yucatan07.tga"
+    },
+    {
+      "slot": 19,
+      "name": "BB_Dirt02",
+      "tga": "art\\terrain\\bb_dirt02.tga"
+    },
+    {
+      "slot": 20,
+      "name": "Pavement_SaintPetersburg04",
+      "tga": "art\\terrain\\pavement_saintpetersburg04.tga"
+    },
+    {
+      "slot": 21,
+      "name": "Pavement_Gibraltar6",
+      "tga": "art\\terrain\\pavement_gibraltar04.tga"
+    },
+    {
+      "slot": 22,
+      "name": "Gravel_Yucatan01",
+      "tga": "art\\terrain\\tgravel_yucatan01.tga"
+    },
+    {
+      "slot": 23,
+      "name": "Grass_Yucatan06",
+      "tga": "art\\terrain\\tgrass_yucatan06.tga"
+    },
+    {
+      "slot": 24,
+      "name": "Grass_Heidelberg06",
+      "tga": "art\\terrain\\grass_heidelberg06.tga"
+    },
+    {
+      "slot": 25,
+      "name": "Sand_SantaMonica02",
+      "tga": "art\\terrain\\tsand_santamonica02.tga"
+    },
+    {
+      "slot": 26,
+      "name": "Sand_Cannes03",
+      "tga": "art\\terrain\\tsand_cannes03.tga"
+    },
+    {
+      "slot": 27,
+      "name": "Grass_Hawaii01",
+      "tga": "art\\terrain\\grass_hawaii01.tga"
+    },
+    {
+      "slot": 28,
+      "name": "Pavement_NewYork03",
+      "tga": "art\\terrain\\tpave_newyork03.tga"
+    },
+    {
+      "slot": 29,
+      "name": "Reef_Yucatan01",
+      "tga": "art\\terrain\\treef_yucatan01.tga"
+    },
+    {
+      "slot": 30,
+      "name": "Pave_SantaMonica04",
+      "tga": "art\\terrain\\tpave_santamonica04.tga"
+    },
+    {
+      "slot": 31,
+      "name": "Pavement_SaintPetersburg06",
+      "tga": "art\\terrain\\pavement_saintpetersburg06.tga"
+    },
+    {
+      "slot": 32,
+      "name": "Pave_SantaMonica03",
+      "tga": "art\\terrain\\tpave_santamonica03.tga"
+    },
+    {
+      "slot": 33,
+      "name": "Pave_Golf04",
+      "tga": "art\\terrain\\tpave_golf04.tga"
+    }
+  ],
+  "lighting": {
+    "ambient": [
+      0.141,
+      0.133,
+      0.125
+    ],
+    "sun_color": [
+      1.247,
+      1.208,
+      1.043
+    ],
+    "sun_dir_sage": [
+      -0.629,
+      0.349,
+      -0.695
+    ]
+  },
+  "post_effects": [
+    {
+      "name": "Distortion",
+      "parameters": {}
+    },
+    {
+      "name": "LookupTable",
+      "parameters": {
+        "BlendFactor": [
+          0.581000030040741,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "LookupTexture": "LUSaturateColors_Vol"
+      }
+    },
+    {
+      "name": "Bloom",
+      "parameters": {
+        "Intensity": 0.17999999225139618
+      }
+    }
+  ],
+  "standing_water": [
+    {
+      "id": 3,
+      "name": "New Water Area",
+      "layer": "",
+      "uv_speed": 0.06000000238418579,
+      "additive": 0,
+      "bump": "WaterRippleBump",
+      "sky": "SkyEnv",
+      "points": [
+        [
+          -58.0,
+          4439.0
+        ],
+        [
+          -27.0,
+          -61.0
+        ],
+        [
+          4439.0,
+          -70.0
+        ],
+        [
+          4446.0,
+          4424.0
+        ]
+      ],
+      "height": 200,
+      "shader": "FXOceanRA3",
+      "tint": "LUTDepthTint.tga"
+    }
+  ],
+  "color_grade": {
+    "texture": "ea_fx/map_lookup_strip.png",
+    "asset": "Texture:LUSaturateColors_Vol",
+    "size": 32,
+    "blend": 0.581000030040741
+  },
+  "skipped_templates": [],
+  "prop_catalog": [
+    {
+      "prop_id": "hb_tree09",
+      "template": "HB_Tree09",
+      "aabb_min": [
+        -2.402,
+        0.0,
+        -2.615
+      ],
+      "aabb_max": [
+        2.727,
+        6.121,
+        2.874
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_tree03",
+      "template": "HB_Tree03",
+      "aabb_min": [
+        -2.514,
+        -0.018,
+        -2.133
+      ],
+      "aabb_max": [
+        2.301,
+        6.634,
+        2.922
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_tree04",
+      "template": "HB_Tree04",
+      "aabb_min": [
+        -2.298,
+        -0.022,
+        -2.548
+      ],
+      "aabb_max": [
+        2.182,
+        10.506,
+        2.309
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment26",
+      "template": "CA_STREETSEGMENT26",
+      "aabb_min": [
+        -8.636,
+        -0.132,
+        -5.0
+      ],
+      "aabb_max": [
+        8.634,
+        0.132,
+        5.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_treegrate",
+      "template": "ST_TREEGRATE",
+      "aabb_min": [
+        -0.7,
+        0.0,
+        -0.7
+      ],
+      "aabb_max": [
+        0.7,
+        0.092,
+        0.7
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ha_plant03",
+      "template": "HA_PLANT03",
+      "aabb_min": [
+        -0.968,
+        -0.008,
+        -0.745
+      ],
+      "aabb_max": [
+        0.968,
+        1.175,
+        0.745
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_light01",
+      "template": "ST_LIGHT01",
+      "aabb_min": [
+        -0.171,
+        0.0,
+        -0.781
+      ],
+      "aabb_max": [
+        0.171,
+        5.119,
+        0.781
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_plant09",
+      "template": "ST_PLANT09",
+      "aabb_min": [
+        -0.569,
+        -0.131,
+        -0.52
+      ],
+      "aabb_max": [
+        0.615,
+        0.897,
+        0.562
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_plant04",
+      "template": "ST_PLANT04",
+      "aabb_min": [
+        -0.714,
+        -0.074,
+        -0.504
+      ],
+      "aabb_max": [
+        0.506,
+        1.109,
+        0.449
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_tree02",
+      "template": "HB_Tree02",
+      "aabb_min": [
+        -2.36,
+        0.0,
+        -2.615
+      ],
+      "aabb_max": [
+        2.727,
+        6.002,
+        2.874
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "si_helipad",
+      "template": "SI_Helipad",
+      "aabb_min": [
+        -5.035,
+        -0.036,
+        -5.125
+      ],
+      "aabb_max": [
+        5.229,
+        0.566,
+        5.175
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "th_pylon01",
+      "template": "TH_PYLON01",
+      "aabb_min": [
+        -2.054,
+        -0.098,
+        -0.193
+      ],
+      "aabb_max": [
+        2.01,
+        1.196,
+        0.207
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_tree05",
+      "template": "HB_Tree05",
+      "aabb_min": [
+        -0.916,
+        -0.027,
+        -0.904
+      ],
+      "aabb_max": [
+        0.922,
+        5.412,
+        0.934
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "gi_lightplant02",
+      "template": "GI_LIGHTPLANT02",
+      "aabb_min": [
+        -1.42,
+        0.0,
+        -0.892
+      ],
+      "aabb_max": [
+        1.351,
+        4.185,
+        0.89
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment08",
+      "template": "CA_STREETSEGMENT08",
+      "aabb_min": [
+        -5.0,
+        -0.132,
+        -4.275
+      ],
+      "aabb_max": [
+        5.0,
+        0.066,
+        5.001
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment03",
+      "template": "CA_STREETSEGMENT03",
+      "aabb_min": [
+        -5.075,
+        -0.132,
+        -4.275
+      ],
+      "aabb_max": [
+        5.0,
+        0.066,
+        4.275
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment21",
+      "template": "CA_STREETSEGMENT21",
+      "aabb_min": [
+        -8.636,
+        -0.132,
+        -5.0
+      ],
+      "aabb_max": [
+        8.634,
+        0.132,
+        5.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment04",
+      "template": "CA_STREETSEGMENT04",
+      "aabb_min": [
+        -5.066,
+        -0.132,
+        -4.275
+      ],
+      "aabb_max": [
+        5.0,
+        0.066,
+        4.275
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment36",
+      "template": "CA_STREETSEGMENT36",
+      "aabb_min": [
+        -4.271,
+        -0.132,
+        -1.059
+      ],
+      "aabb_max": [
+        4.271,
+        0.122,
+        1.059
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "my_allypropane01",
+      "template": "MY_ALLYPROPANE01",
+      "aabb_min": [
+        -1.303,
+        -0.001,
+        -0.731
+      ],
+      "aabb_max": [
+        1.314,
+        1.347,
+        0.68
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "my_allyoildrum01",
+      "template": "MY_ALLYOILDRUM01",
+      "aabb_min": [
+        -0.268,
+        0.0,
+        -0.268
+      ],
+      "aabb_max": [
+        0.268,
+        0.886,
+        0.268
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "my_allyoildrum02",
+      "template": "MY_ALLYOILDRUM02",
+      "aabb_min": [
+        -0.606,
+        0.0,
+        -0.567
+      ],
+      "aabb_max": [
+        0.457,
+        0.886,
+        0.586
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "my_allyoildrum03",
+      "template": "MY_ALLYOILDRUM03",
+      "aabb_min": [
+        -1.351,
+        0.0,
+        -0.943
+      ],
+      "aabb_max": [
+        1.094,
+        0.886,
+        0.911
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_table02",
+      "template": "ST_TABLE02",
+      "aabb_min": [
+        -1.199,
+        -0.002,
+        -1.128
+      ],
+      "aabb_max": [
+        1.158,
+        0.916,
+        1.149
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "cc_auto03",
+      "template": "CC_Auto03",
+      "aabb_min": [
+        -0.811,
+        -0.02,
+        -1.686
+      ],
+      "aabb_max": [
+        0.811,
+        1.124,
+        1.69
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "cc_auto01",
+      "template": "CC_Auto01",
+      "aabb_min": [
+        -1.62,
+        -0.021,
+        -0.777
+      ],
+      "aabb_max": [
+        1.621,
+        1.077,
+        0.78
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment20",
+      "template": "CA_STREETSEGMENT20",
+      "aabb_min": [
+        -8.636,
+        -0.132,
+        -5.0
+      ],
+      "aabb_max": [
+        8.634,
+        0.132,
+        5.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment17",
+      "template": "CA_STREETSEGMENT17",
+      "aabb_min": [
+        -8.635,
+        -0.132,
+        -4.275
+      ],
+      "aabb_max": [
+        8.635,
+        0.066,
+        4.275
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_fence01",
+      "template": "SA_FENCE01",
+      "aabb_min": [
+        -0.048,
+        -0.008,
+        -0.045
+      ],
+      "aabb_max": [
+        1.717,
+        3.029,
+        0.045
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ha_bush05",
+      "template": "HA_BUSH05",
+      "aabb_min": [
+        -1.118,
+        -0.234,
+        -1.115
+      ],
+      "aabb_max": [
+        1.507,
+        2.304,
+        1.19
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_planter01",
+      "template": "SA_PLANTER01",
+      "aabb_min": [
+        -0.666,
+        0.007,
+        -0.666
+      ],
+      "aabb_max": [
+        0.666,
+        0.89,
+        0.666
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "my_allyoildrum04",
+      "template": "MY_ALLYOILDRUM04",
+      "aabb_min": [
+        -0.606,
+        -0.027,
+        -0.307
+      ],
+      "aabb_max": [
+        0.556,
+        0.886,
+        1.073
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "my_allycrate02",
+      "template": "MY_ALLYCRATE02",
+      "aabb_min": [
+        -0.704,
+        0.0,
+        -0.576
+      ],
+      "aabb_max": [
+        0.8,
+        1.2,
+        0.367
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_plant02",
+      "template": "ST_PLANT02",
+      "aabb_min": [
+        -0.615,
+        -0.082,
+        -0.562
+      ],
+      "aabb_max": [
+        0.569,
+        0.565,
+        0.52
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_plant01",
+      "template": "ST_PLANT01",
+      "aabb_min": [
+        -0.792,
+        -0.045,
+        -0.66
+      ],
+      "aabb_max": [
+        0.662,
+        0.683,
+        0.545
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_plant06",
+      "template": "ST_PLANT06",
+      "aabb_min": [
+        -0.783,
+        0.0,
+        -0.809
+      ],
+      "aabb_max": [
+        0.751,
+        0.928,
+        0.716
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ha_plant09",
+      "template": "HA_PLANT09",
+      "aabb_min": [
+        -0.929,
+        -0.022,
+        -0.917
+      ],
+      "aabb_max": [
+        0.929,
+        1.281,
+        0.917
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment09",
+      "template": "CA_STREETSEGMENT09",
+      "aabb_min": [
+        -4.279,
+        -0.089,
+        -4.278
+      ],
+      "aabb_max": [
+        4.27,
+        0.133,
+        4.286
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "gukoi_01",
+      "template": "GUKOI_01",
+      "aabb_min": [
+        -1.794,
+        -0.233,
+        -3.074
+      ],
+      "aabb_max": [
+        1.065,
+        -0.072,
+        0.236
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ok_gardenrock01",
+      "template": "OK_GardenRock01",
+      "aabb_min": [
+        -1.005,
+        -1.456,
+        -1.256
+      ],
+      "aabb_max": [
+        1.82,
+        0.802,
+        1.763
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "my_rocks03",
+      "template": "MY_ROCKS03",
+      "aabb_min": [
+        -4.481,
+        -0.722,
+        -4.338
+      ],
+      "aabb_max": [
+        5.147,
+        1.454,
+        2.934
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_umbrella07",
+      "template": "SA_UMBRELLA07",
+      "aabb_min": [
+        -1.375,
+        -0.03,
+        -1.219
+      ],
+      "aabb_max": [
+        1.063,
+        2.27,
+        1.219
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_umbrella12",
+      "template": "SA_UMBRELLA12",
+      "aabb_min": [
+        -1.375,
+        -0.03,
+        -1.219
+      ],
+      "aabb_max": [
+        1.063,
+        2.27,
+        1.219
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_umbrella04",
+      "template": "SA_UMBRELLA04",
+      "aabb_min": [
+        -1.375,
+        -0.03,
+        -1.219
+      ],
+      "aabb_max": [
+        1.063,
+        2.27,
+        1.219
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_umbrella11",
+      "template": "SA_UMBRELLA11",
+      "aabb_min": [
+        -1.375,
+        -0.03,
+        -1.219
+      ],
+      "aabb_max": [
+        1.063,
+        2.27,
+        1.219
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "cs_umbrella03",
+      "template": "CS_UMBRELLA03",
+      "aabb_min": [
+        -1.375,
+        -0.03,
+        -1.219
+      ],
+      "aabb_max": [
+        1.063,
+        2.27,
+        1.219
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_umbrella06",
+      "template": "SA_UMBRELLA06",
+      "aabb_min": [
+        -1.375,
+        -0.03,
+        -1.219
+      ],
+      "aabb_max": [
+        1.063,
+        2.27,
+        1.219
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_vendorcart02",
+      "template": "ST_VENDORCART02",
+      "aabb_min": [
+        -0.498,
+        0.001,
+        -0.686
+      ],
+      "aabb_max": [
+        0.482,
+        1.595,
+        0.686
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "cs_chair01",
+      "template": "CS_CHAIR01",
+      "aabb_min": [
+        -0.318,
+        -0.002,
+        -0.26
+      ],
+      "aabb_max": [
+        0.318,
+        0.914,
+        0.26
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_volleynet",
+      "template": "SA_VOLLEYNET",
+      "aabb_min": [
+        -0.046,
+        -0.0,
+        -2.255
+      ],
+      "aabb_max": [
+        0.046,
+        1.958,
+        2.255
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hv_vendorcart01",
+      "template": "HV_VENDORCART01",
+      "aabb_min": [
+        -0.477,
+        -0.009,
+        -0.748
+      ],
+      "aabb_max": [
+        0.477,
+        1.588,
+        0.457
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_towel10",
+      "template": "SA_TOWEL10",
+      "aabb_min": [
+        -1.215,
+        0.05,
+        -0.68
+      ],
+      "aabb_max": [
+        1.215,
+        0.05,
+        0.68
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_towel08",
+      "template": "SA_TOWEL08",
+      "aabb_min": [
+        -1.215,
+        0.05,
+        -0.68
+      ],
+      "aabb_max": [
+        1.215,
+        0.05,
+        0.68
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_towel07",
+      "template": "SA_TOWEL07",
+      "aabb_min": [
+        -1.215,
+        0.05,
+        -0.68
+      ],
+      "aabb_max": [
+        1.215,
+        0.05,
+        0.68
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "cs_chair03",
+      "template": "CS_CHAIR03",
+      "aabb_min": [
+        -0.872,
+        -0.003,
+        -0.385
+      ],
+      "aabb_max": [
+        0.84,
+        0.354,
+        0.385
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_umbrella09",
+      "template": "SA_UMBRELLA09",
+      "aabb_min": [
+        -1.375,
+        -0.03,
+        -1.219
+      ],
+      "aabb_max": [
+        1.063,
+        2.27,
+        1.219
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "bb_grass01",
+      "template": "BB_GRASS01",
+      "aabb_min": [
+        -2.046,
+        -0.847,
+        -2.115
+      ],
+      "aabb_max": [
+        2.036,
+        1.767,
+        2.115
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_umbrella08",
+      "template": "SA_UMBRELLA08",
+      "aabb_min": [
+        -1.375,
+        -0.03,
+        -1.219
+      ],
+      "aabb_max": [
+        1.063,
+        2.27,
+        1.219
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_towel09",
+      "template": "SA_TOWEL09",
+      "aabb_min": [
+        -1.215,
+        0.05,
+        -0.68
+      ],
+      "aabb_max": [
+        1.215,
+        0.05,
+        0.68
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_towel01",
+      "template": "SA_TOWEL01",
+      "aabb_min": [
+        -1.215,
+        0.05,
+        -0.68
+      ],
+      "aabb_max": [
+        1.215,
+        0.05,
+        0.68
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_plant05",
+      "template": "ST_PLANT05",
+      "aabb_min": [
+        -0.506,
+        -0.074,
+        -0.449
+      ],
+      "aabb_max": [
+        0.714,
+        1.109,
+        0.504
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_plant11",
+      "template": "ST_PLANT11",
+      "aabb_min": [
+        -0.506,
+        -0.074,
+        -0.449
+      ],
+      "aabb_max": [
+        0.714,
+        1.109,
+        0.504
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_tree07",
+      "template": "HB_Tree07",
+      "aabb_min": [
+        -2.432,
+        -0.021,
+        -2.747
+      ],
+      "aabb_max": [
+        2.216,
+        6.023,
+        2.265
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "cc_tree03",
+      "template": "CC_Tree03",
+      "aabb_min": [
+        -2.413,
+        -0.021,
+        -2.714
+      ],
+      "aabb_max": [
+        2.184,
+        6.013,
+        2.234
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_bboard",
+      "template": "SA_BBOARD",
+      "aabb_min": [
+        -0.101,
+        -0.001,
+        -0.693
+      ],
+      "aabb_max": [
+        1.914,
+        3.43,
+        0.693
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_tennisnet",
+      "template": "SA_TENNISNET",
+      "aabb_min": [
+        -0.061,
+        -0.0,
+        -3.006
+      ],
+      "aabb_max": [
+        0.061,
+        0.917,
+        3.006
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_plant07",
+      "template": "ST_PLANT07",
+      "aabb_min": [
+        -1.001,
+        0.0,
+        -1.343
+      ],
+      "aabb_max": [
+        0.961,
+        1.188,
+        1.188
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "cc_auto02",
+      "template": "CC_Auto02",
+      "aabb_min": [
+        -0.811,
+        -0.025,
+        -1.686
+      ],
+      "aabb_max": [
+        0.811,
+        1.119,
+        1.69
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "cc_whitefence01",
+      "template": "CC_WHITEFENCE01",
+      "aabb_min": [
+        -1.335,
+        0.002,
+        -0.056
+      ],
+      "aabb_max": [
+        1.389,
+        1.054,
+        0.021
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_table03",
+      "template": "ST_TABLE03",
+      "aabb_min": [
+        -1.63,
+        -0.002,
+        -1.128
+      ],
+      "aabb_max": [
+        1.582,
+        0.916,
+        1.197
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment33",
+      "template": "CA_STREETSEGMENT33",
+      "aabb_min": [
+        -7.283,
+        -0.089,
+        -5.639
+      ],
+      "aabb_max": [
+        7.278,
+        0.076,
+        16.994
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "st_bush01",
+      "template": "ST_BUSH01",
+      "aabb_min": [
+        -1.514,
+        0.018,
+        -0.757
+      ],
+      "aabb_max": [
+        1.478,
+        0.968,
+        0.758
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hv_fountain01",
+      "template": "HV_FOUNTAIN01",
+      "aabb_min": [
+        -1.613,
+        0.0,
+        -1.609
+      ],
+      "aabb_max": [
+        1.629,
+        3.076,
+        1.632
+      ],
+      "part_count": 2
+    },
+    {
+      "prop_id": "bb_bench",
+      "template": "BB_BENCH",
+      "aabb_min": [
+        -0.774,
+        -0.001,
+        -0.38
+      ],
+      "aabb_max": [
+        0.774,
+        0.96,
+        0.383
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment01",
+      "template": "CA_StreetSegment01",
+      "aabb_min": [
+        -4.464,
+        -0.132,
+        -4.464
+      ],
+      "aabb_max": [
+        4.464,
+        0.066,
+        4.464
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_table02",
+      "template": "HB_TABLE02",
+      "aabb_min": [
+        -0.786,
+        -0.005,
+        -1.017
+      ],
+      "aabb_max": [
+        0.857,
+        1.97,
+        1.04
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment06",
+      "template": "CA_STREETSEGMENT06",
+      "aabb_min": [
+        -7.511,
+        -0.132,
+        -7.5
+      ],
+      "aabb_max": [
+        7.5,
+        0.066,
+        6.049
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment18",
+      "template": "CA_STREETSEGMENT18",
+      "aabb_min": [
+        -8.609,
+        -0.149,
+        -3.55
+      ],
+      "aabb_max": [
+        8.662,
+        0.066,
+        5.0
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment24",
+      "template": "CA_STREETSEGMENT24",
+      "aabb_min": [
+        -9.318,
+        -0.132,
+        -9.317
+      ],
+      "aabb_max": [
+        9.318,
+        0.134,
+        9.317
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_table01",
+      "template": "HB_TABLE01",
+      "aabb_min": [
+        -1.032,
+        -0.005,
+        -1.017
+      ],
+      "aabb_max": [
+        0.693,
+        0.973,
+        0.95
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "hb_tree08",
+      "template": "HB_TREE08",
+      "aabb_min": [
+        -2.432,
+        -0.021,
+        -2.747
+      ],
+      "aabb_max": [
+        2.216,
+        6.023,
+        2.265
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment25",
+      "template": "CA_STREETSEGMENT25",
+      "aabb_min": [
+        -8.848,
+        -0.132,
+        -6.581
+      ],
+      "aabb_max": [
+        8.848,
+        0.134,
+        6.581
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ge_statue01",
+      "template": "GE_STATUE01",
+      "aabb_min": [
+        -0.511,
+        0.0,
+        -2.543
+      ],
+      "aabb_max": [
+        4.613,
+        5.021,
+        2.634
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_table01",
+      "template": "SA_TABLE01",
+      "aabb_min": [
+        -0.78,
+        -0.003,
+        -0.671
+      ],
+      "aabb_max": [
+        0.779,
+        1.644,
+        1.012
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "gc_bush03",
+      "template": "GC_BUSH03",
+      "aabb_min": [
+        -0.996,
+        -0.017,
+        -1.061
+      ],
+      "aabb_max": [
+        1.007,
+        1.196,
+        0.931
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_towel02",
+      "template": "SA_TOWEL02",
+      "aabb_min": [
+        -1.215,
+        0.05,
+        -0.68
+      ],
+      "aabb_max": [
+        1.215,
+        0.05,
+        0.68
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_towel05",
+      "template": "SA_TOWEL05",
+      "aabb_min": [
+        -1.215,
+        0.05,
+        -0.68
+      ],
+      "aabb_max": [
+        1.215,
+        0.05,
+        0.68
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_towel04",
+      "template": "SA_TOWEL04",
+      "aabb_min": [
+        -1.215,
+        0.05,
+        -0.68
+      ],
+      "aabb_max": [
+        1.215,
+        0.05,
+        0.68
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "cc_bush02",
+      "template": "CC_BUSH02",
+      "aabb_min": [
+        -0.996,
+        -0.017,
+        -1.061
+      ],
+      "aabb_max": [
+        1.007,
+        1.196,
+        0.931
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "my_allycontainer01",
+      "template": "MY_ALLYCONTAINER01",
+      "aabb_min": [
+        -1.952,
+        -0.012,
+        -0.941
+      ],
+      "aabb_max": [
+        1.944,
+        1.777,
+        0.943
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "my_allycontainer02",
+      "template": "MY_ALLYCONTAINER02",
+      "aabb_min": [
+        -1.952,
+        -0.012,
+        -0.941
+      ],
+      "aabb_max": [
+        1.944,
+        1.777,
+        0.943
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "my_allyfence04",
+      "template": "MY_ALLYFENCE04",
+      "aabb_min": [
+        -0.048,
+        -0.004,
+        -0.107
+      ],
+      "aabb_max": [
+        1.738,
+        1.805,
+        0.271
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_towel11",
+      "template": "SA_TOWEL11",
+      "aabb_min": [
+        -1.215,
+        0.05,
+        -0.68
+      ],
+      "aabb_max": [
+        1.215,
+        0.05,
+        0.68
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "sa_towel06",
+      "template": "SA_TOWEL06",
+      "aabb_min": [
+        -1.215,
+        0.05,
+        -0.68
+      ],
+      "aabb_max": [
+        1.215,
+        0.05,
+        0.68
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "ca_streetsegment07",
+      "template": "CA_STREETSEGMENT07",
+      "aabb_min": [
+        -7.5,
+        -0.132,
+        -7.5
+      ],
+      "aabb_max": [
+        7.504,
+        0.066,
+        6.049
+      ],
+      "part_count": 1
+    },
+    {
+      "prop_id": "orenode",
+      "template": "OreNode",
+      "aabb_min": [
+        -6.346,
+        -0.067,
+        -4.207
+      ],
+      "aabb_max": [
+        6.355,
+        6.987,
+        4.206
+      ],
+      "part_count": 3
+    }
+  ],
+  "prop_instance_count": 3107,
+  "road_segment_count": 1663
+}
