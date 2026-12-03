@@ -1,6 +1,10 @@
 # 版本与更新内容
 
-游戏版本以 `iron_tide/project.godot` 的 `application/config/version` 为准；更新日志与 README 同步当前版本。此版本与存档格式版本、Godot 引擎版本分别管理。
+游戏版本以 `iron_tide/project.godot` 的 `application/config/version` 为准，自 `1.00.00.00` 起采用四段式两位小版本号 `1.A.B.C`（`A`=新功能、`B`=功能补充、`C`=修 bug，均固定两位零填充；每次修复或版本更新自动递增对应位）。更新日志与 README 同步当前版本。此版本与存档格式版本、Godot 引擎版本分别管理。
+
+## v1.00.00.00 · 2026-12-03
+
+- 正式切换至 `1.0` 里程碑基线并启用四段式两位小版本号规则 `1.A.B.C`（`A` 新功能、`B` 功能补充、`C` 修 bug，起始版本 `1.00.00.00`），同步写入项目记忆（`iron_tide/AGENTS.md`）并更新 `iron_tide/project.godot`、`README.md` 与 `docs/CHANGELOG.md`；不改变任何存档格式或玩法逻辑。
 
 ## v0.38 · 2026-12-03
 

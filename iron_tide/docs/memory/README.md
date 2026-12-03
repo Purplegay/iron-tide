@@ -1,5 +1,7 @@
 # Iron Tide 项目记忆
 
+- v0.38（2026-12-03）Windows 打包验收 tools/package_smoke.gd 改用 has_3d_map、_resolve_asset 和 _resolve_struct_folder，读取无限岛地图 ID 和图集行列（7×6，42 层），取代旧接口、地图私有纹理路径和固定 16 层检查。复用 20261203-223756-c33747 的 EXE、PCK 与存档，后台 --headless --fixed-fps 60 复测 1472/1472 通过，含两项 Mipmap、173 张地图和读档模拟。报告在该构建的 recheck-225454/smoke.json。未重新导出、生成 ZIP 或目检。
+
 - [v0.38 RA3 与 CNC4 单位、建筑、死亡特效分派及混编验证](SESSION_2026-12-03_RENDER_SPLIT.md)
 
 - [英雄与皮肤设计](../skills/hero-skin-design/SKILL.md) · [v0.38 高清模型、贴花、法线、反射与霓虹辉光验收](../skills/hero-skin-design/references/ra3-visuals.md)

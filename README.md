@@ -1,5 +1,7 @@
 # Iron Tide / Godot 开发工程
 
+**v1.00.00.00 · 正式启用 1.0 基线与四段式两位小版本号规则（2026-12-03）**　将 `iron_tide/project.godot` 升级至 `1.00.00.00`，正式启用 `1.A.B.C` 四段式两位零填充小版本号规则（`A`=新功能、`B`=功能补充、`C`=修 bug，后续每次修复或版本交付自动递增并同步 `project.godot`、`docs/CHANGELOG.md` 与 `README.md`），规则已写入 `iron_tide/AGENTS.md`；不改变存档格式与游戏逻辑。
+
 **v0.38 · RA3 苏联建筑默认斜 45° 朝右下与开局 0° 锁死修复（2026-12-03）**　修复 2D 地图下 RA3 苏联开局 3D 建筑锁死在 `0°` 水平显示及默认方位不一致的问题：统一 `Ra3SovietLayers`、建筑放置与选址预览的默认朝向为 `Cnc4BuildingModel.DEFAULT_FACING`（东南 SE，3D 偏航 `-45°` / `315°`，如兵营大门、建造厂斜坡、精炼厂倒矿台均默认朝向屏幕右下方），并关闭 `Cnc4BuildingModel` 子视口物理插值且在入树与插值重置后强制刷新 `hull` 变换。Godot 4.7.2 无头 `--import` 0 报错、`ra3_soviet_t1` **435/435**、`ra3_3d_build_preview_regression` **8/8**、`cnc4_gdi_skirmish_regression` `errors=0`，私有隔离桌面真机 GPU 单帧终验（0 ERROR / 0 WARNING）确认开局 4 座建筑全部对齐 45° 等距格朝向右下；其余建筑逐座摆放与 3D 地图试玩观感待确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-03_RA3_SOVIET_DEFAULT_FACING_FIX.md)
 
 **v0.38 · 远征红警 3 苏联新 NPC 与跨作「同游戏建造 / 不同游戏仅增援」规则（2026-12-03）**　肉鸽远征新增 3 位现代军工画风头像的全新红警 3 苏联联络人 NPC（德米特里·铁锤试车长、斯维特兰娜·双刃调度长、费奥多尔·磁暴工段长），全员配齐独立头像、8 章口述档案、4 篇再会、5 封周目来信与 3 项专属信物支援指令，可在约定关卡于 2D/3D 远征地图部署真实 RA3 苏联独立 AI 基地出战；同步建立跨作权限规则——同游戏联络人允许获得建造权与增援权，不同游戏联络人（如红警 3 苏联、C&C4 GDI）仅开放增援权、禁止跨作建造，并放行友军 AI 生产自身阵营的 `R3S_*` 部队；远征玩家入口保持仅限红警 2，此前接入的 39 张全陆路互通 RA3 3D 地图均已就绪。无头 `--import` 0 报错、`expedition_ra3_soviet_contacts_regression` **212/212**、`expedition_field_operations_regression` **1,480/1,480**、`expedition_keepsake_regression` **1,156/1,156** 零报错通过，有头实机 UI 观感与长局表现待试玩确认。[交接记录](iron_tide/docs/memory/SESSION_2026-12-03_EXPEDITION_RA3_SOVIET_NPC.md)

@@ -88,19 +88,30 @@ func verify_battle_assets() -> void:
 	var BackdropScript = load("res://scripts/world/ra3_skirmish_backdrop_3d.gd")
 	var MapStructScript = load("res://scripts/buildings/ra3_map_structure_3d.gd")
 	var UprisingMapScript = load("res://scripts/chronicles_tps/uprising_map_loader.gd")
-	check(BackdropScript != null and BackdropScript.has_3d_backdrop("ra3_infinity_isle"), "ra3_infinity_isle 3d backdrop metadata packaged")
-	check(MapStructScript != null and MapStructScript.has_map_structures("ra3_infinity_isle"), "ra3_infinity_isle 3d structures packaged")
+	const MAP_ID := "ra3_infinity_isle"
+	const MAP_DIR := "res://assets/ra3/skirmish_3d/" + MAP_ID + "/"
+	var meta = null
+	if BackdropScript != null and BackdropScript.has_3d_map(MAP_ID):
+		meta = JSON.parse_string(FileAccess.get_file_as_string(MAP_DIR + "map_meta.json"))
+	check(meta is Dictionary and meta.get("map_id") == MAP_ID, "ra3_infinity_isle 3d backdrop metadata packaged")
+	var ore_dir: String = MapStructScript._resolve_struct_folder(MAP_ID, "nb_orenode") if MapStructScript != null else ""
+	check(not ore_dir.is_empty(), "ra3_infinity_isle 3d structures packaged")
 	if BackdropScript != null:
 		var bd = BackdropScript.new()
-		var mip_t: Texture2D = bd._load_tex("res://assets/ra3/skirmish_3d/ra3_infinity_isle/ea_fx/octave3_nrm.png", true)
-		var splat_t: Texture2D = bd._load_lossless_tex("res://assets/ra3/skirmish_3d/ra3_infinity_isle/terrain_splat.png")
-		var arr_t: Texture2DArray = bd._load_atlas_as_array("res://assets/ra3/skirmish_3d/ra3_infinity_isle/terrain_albedo_atlas.png", 4)
+		var normal_path: String = BackdropScript._resolve_asset(MAP_DIR, "ea_fx/octave3_nrm.png")
+		var mip_t: Texture2D = bd._load_tex(normal_path, true)
+		var splat_t: Texture2D = bd._load_lossless_tex(MAP_DIR + "terrain_splat.png")
+		var cols := int(meta.get("atlas_cols", meta.get("atlas_grid", 0))) if meta is Dictionary else 0
+		var rows := int(meta.get("atlas_rows", meta.get("atlas_grid", 0))) if meta is Dictionary else 0
+		var arr_t: Texture2DArray = null
+		if cols > 0 and rows > 0:
+			arr_t = bd._load_atlas_as_array(MAP_DIR + "terrain_albedo_atlas.png", cols, rows)
 		check(_tex_has_mipmaps(mip_t), "packaged ra3_infinity_isle forced mipmap texture retains mipmaps")
 		check(splat_t != null, "packaged ra3_infinity_isle splat texture loads via ResourceLoader")
-		check(arr_t != null and arr_t.get_layers() == 16, "packaged ra3_infinity_isle terrain albedo array builds cleanly")
+		check(arr_t != null and arr_t.get_layers() == cols * rows, "packaged ra3_infinity_isle terrain albedo array builds cleanly")
 		bd.free()
 	if MapStructScript != null:
-		var ore_t: Texture2D = MapStructScript._load_mip_tex("res://assets/ra3/skirmish_3d/ra3_infinity_isle/structures/nb_orenode/NBOreNode.png")
+		var ore_t: Texture2D = MapStructScript._load_mip_tex(ore_dir + "NBOreNode.png") if not ore_dir.is_empty() else null
 		check(_tex_has_mipmaps(ore_t), "packaged ra3_infinity_isle 3d structure texture retains mipmaps")
 	if UprisingMapScript != null:
 		var up_t: Texture2D = UprisingMapScript._load_tex("res://assets/ra3/uprising_maps/blacksite_base/terrain_albedo_atlas.png", true)
