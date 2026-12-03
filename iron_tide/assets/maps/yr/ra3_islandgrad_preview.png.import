@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cpqhvimeh6kof"
-path="res://.godot/imported/ra3_infinity_isle_terrain.png-c471bd2f190b1fd01842be8e3c06f06f.ctex"
+uid="uid://bqsw7qujlaeg7"
+path="res://.godot/imported/ra3_islandgrad_preview.png-02df8bcd14c726d1834c51dc6b95a679.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/maps/yr/ra3_infinity_isle_terrain.png"
-dest_files=["res://.godot/imported/ra3_infinity_isle_terrain.png-c471bd2f190b1fd01842be8e3c06f06f.ctex"]
+source_file="res://assets/maps/yr/ra3_islandgrad_preview.png"
+dest_files=["res://.godot/imported/ra3_islandgrad_preview.png-02df8bcd14c726d1834c51dc6b95a679.ctex"]
 
 [params]
 
