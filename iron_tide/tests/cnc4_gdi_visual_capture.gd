@@ -12,7 +12,7 @@ func _ready() -> void:
 	BattleRequest.configure_skirmish("iron_tide", {
 		"country": "GDI (C&C4)",
 		"enemy_country": "GDI (C&C4)",
-		"map_layout": "coast",
+		"map_layout": "ra3_infinity_isle" if OS.get_environment("IRON_CAPTURE_MODE")=="mining_ra3" else "coast",
 		"map_size": 3200,
 		"starting_funds": 25000,
 		"opening": "prebuilt",
@@ -26,6 +26,137 @@ func _ready() -> void:
 
 	var w = screen.battle
 	var hud = screen.hud
+	if OS.get_environment("IRON_CAPTURE_MODE") == "materials":
+		var chooser = screen.overlay_layer.get_node_or_null("Cnc4CrawlerSelector")
+		if chooser != null: chooser._choose("offense")
+		elif w.needs_cnc4_crawler_selection(): w.choose_cnc4_crawler_class("offense")
+		for frame in 5: await get_tree().process_frame
+		var home = w.buildings.filter(func(b): return b.side == "ally" and b.building_id == "C4GDI_CRAWLER")[0]
+		var center: Vector2 = home.global_position + Vector2(310, 310)
+		var group := []
+		for id in ["ARCHANGEL", "KODIAK", "ORCA", "ARMADILLO", "RHINO", "REFRACTOR", "MASTODON", "MCV_DEF", "HAMMERHEAD"]:
+			var pos := Vector2(group.size() % 3 - 1, floori(group.size() / 3.0) - 1) * Vector2(155, 130)
+			var unit = w.spawn_unit("C4GDI_" + id, "ally", center + pos.rotated(PI / 4.0))
+			unit.order_stop()
+			group.append(unit)
+		w.center_on(center)
+		w.camera.zoom = Iso.cam_zoom(1.65)
+		for frame in 18: await get_tree().process_frame
+		var errors := 0
+		for phase in 3:
+			var upgrades: Dictionary = Cnc4Progression.Commander.side_state(w, "ally").get_or_add("upgrades", {})
+			for key in ["Upgrade_GDIDefenseDozerBlades", "Upgrade_RefractionArmor"]:
+				if phase == 1: upgrades[key] = true
+				else: upgrades.erase(key)
+			for u in group:
+				Cnc4Progression.apply_to_unit(u)
+				u.hp = u.max_hp * (0.32 if phase == 1 else 1.0)
+			for frame in 22: await get_tree().process_frame
+			for i in [3, 4, 5]:
+				var key := "REFRACTION_ARMOR" if i == 5 else "UPG_SHIELD_FX"
+				if group[i]._ra3_model.parts[key].visible != (phase == 1): errors += 1
+			for i in [6, 7, 8]:
+				if group[i]._ra3_model._cnc4_dmg_active != (phase == 1): errors += 1
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(out_dir + "/materials%d.png" % phase)
+		var kodiak = group[1]._ra3_model
+		if kodiak.turret_bones.size() != 6: errors += 1
+		var builds := []
+		var yard: Vector2 = home.global_position + Vector2(120, -200)
+		for bid in ["C4GDI_BUNKER", "C4GDI_TUNNEL", "C4GDI_SKYSTRIKE"]:
+			var b = w._place_building(bid, "ally", yard + Vector2(120, 120) * builds.size(), false, false, true)
+			b.build_total = 900.0
+			b.build_elapsed = 450.0
+			builds.append(b)
+		w.center_on(yard + Vector2(120, 120))
+		for phase in 2:
+			for b in builds:
+				b.under_construction = phase == 0
+				b.build_elapsed = 450.0 if phase == 0 else 900.0
+			for frame in 12: await get_tree().process_frame
+			for b in builds:
+				var model = b._cnc4_model
+				if not model.source.has("has_build_layer"): errors += 1
+				for part in model._mesh_entries:
+					var expected := str(part.name).begins_with("BUILD.") == (phase == 0) and int(part.tier) <= int(model._tech_tier)
+					if part.node.visible != expected: errors += 1
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(out_dir + "/build%d.png" % phase)
+		var death = load("res://scripts/units/cnc4_unit_model.gd").new()
+		death.actor = group[0]
+		death._build("death_")
+		if not str(death.source.meshes[0].name).begins_with("GUAIRCRAFTD_R."): errors += 1
+		death.free()
+		print("MATERIAL_TRANSITIONS FAIL=", errors)
+		get_tree().quit(int(errors > 0))
+		return
+
+	if OS.get_environment("IRON_CAPTURE_MODE") in ["mining","mining_ra3"]:
+		var selector = screen.overlay_layer.get_node_or_null("Cnc4CrawlerSelector")
+		if selector != null: selector._choose("offense")
+		elif w.needs_cnc4_crawler_selection(): w.choose_cnc4_crawler_class("offense")
+		var mining = Cnc4Progression.Mining
+		var site: Vector2 = mining.expansion_site({"battle":w,"house_id":"ally","base_center":w.player_start()})
+		if not site.is_finite():
+			get_tree().quit(1)
+			return
+		var b = w._place_building(mining.STATION,"ally",site,true,true)
+		w.center_on(site.lerp(mining.target(w,site).global_position,0.5))
+		w.camera.zoom = Iso.cam_zoom(1.65)
+		hud.select_prod_tab("building")
+		for frame in 14: await get_tree().process_frame
+		b.special.erase("cnc4_mining")
+		mining.tick_station(b,2.82)
+		b.set_process(false)
+		for frame in 8: await get_tree().process_frame
+		var drone = b.get_node_or_null("MiningDrone")
+		print("MINING_VIEW ",site," ",b.special.cnc4_mining," drone ",drone," visible ",drone.model.visible if drone else false)
+		get_viewport().get_texture().get_image().save_png(out_dir+"/"+OS.get_environment("IRON_CAPTURE_MODE")+".png")
+		get_tree().quit(0)
+		return
+	if OS.get_environment("IRON_CAPTURE_MODE") == "supplies_death":
+		var selector = screen.overlay_layer.get_node_or_null("Cnc4CrawlerSelector")
+		if selector != null: selector._choose("offense")
+		elif w.needs_cnc4_crawler_selection(): w.choose_cnc4_crawler_class("offense")
+		var origin := Vector2(1580,1580)
+		w.center_on(origin)
+		w.camera.zoom = Iso.cam_zoom(1.6)
+		var mast = w.spawn_unit("C4GDI_MASTODON","ally",origin+Vector2(80,-80))
+		var state := Cnc4Progression._root(w)
+		var supply = preload("res://scripts/rules/cnc4_supplies.gd")
+		supply.tick(w,state,0.25)
+		var idx := 0
+		for kind in ["green","blue","equipment","veterancy"]:
+			state.supply_ground.drops.append({"kind":kind,"pos":origin+Vector2.ONE*(idx*68.0-128.0)+Vector2(-50,50)})
+			idx += 1
+		supply.tick(w,state,0.25)
+		for frame in 8: await get_tree().process_frame
+		mast._die()
+		for frame in 10: await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(out_dir+"/supplies_death.png")
+		print("CNC4_SUPPLY_VIEWS ",w.get_node("Cnc4SupplyDisplay").views.keys())
+		get_tree().quit(0)
+		return
+	if OS.get_environment("IRON_CAPTURE_MODE") == "talon_rocket":
+		await _capture_talon_rocket(screen, w, out_dir)
+		get_tree().quit(0)
+		return
+	if OS.get_environment("IRON_CAPTURE_MODE") == "refract_q_fx":
+		await _capture_refract_q_fx(screen, w, out_dir)
+		get_tree().quit(0)
+		return
+	if OS.get_environment("IRON_CAPTURE_MODE") == "commando_dual":
+		await _capture_commando_dual(screen, w, out_dir)
+		get_tree().quit(0)
+		return
+	if OS.get_environment("IRON_CAPTURE_MODE") == "sonic_and_muzzles":
+		await _capture_sonic_and_muzzles(screen, w, out_dir)
+		get_tree().quit(0)
+		return
+	if OS.get_environment("IRON_CAPTURE_MODE") == "crawler_turrets":
+		await _capture_crawler_turrets(screen, w, out_dir)
+		get_tree().quit(0)
+		return
 
 	# 截屏 1：开局 C&C4 三系爬行者选择覆盖层面板（验证有头自动弹出、图标、中文说明与按钮排版）
 	var selector = screen.overlay_layer.get_node_or_null("Cnc4CrawlerSelector")
@@ -183,6 +314,7 @@ func _ready() -> void:
 	preview_mcv.selected = true
 	w.preview_override = preview_site
 	w.arm_command("mcv_site")
+	w.rotate_build_facing(1) # 演示按 R 旋转 90° 后 3D 预览、格网与正面出兵箭头联动
 	w.center_on(preview_site)
 	Cnc4GdiFx.spawn_miss_popup(preview_site + Vector2(120, -40))
 	for p0 in range(10):
@@ -196,10 +328,10 @@ func _ready() -> void:
 	w.arm_command("")
 	w.preview_override = Vector2.INF
 	var stage_center := origin + Vector2(-560, -180)
-	var b_drop = w._place_building("C4GDI_CRAWLER", "ally", stage_center + Vector2(-190, -40), true)
-	var b_unpack = w._place_building("C4GDI_CRAWLER_DEF", "ally", stage_center + Vector2(0, 20), true)
-	var b_shield = w._place_building("C4GDI_CRAWLER_DEF", "ally", stage_center + Vector2(-210, 125), true)
-	var b_prod = w._place_building("C4GDI_CRAWLER_SUP", "ally", stage_center + Vector2(210, -30), true)
+	var b_drop = w._place_building("C4GDI_CRAWLER", "ally", stage_center + Vector2(-190, -40), true, false, false, 0)
+	var b_unpack = w._place_building("C4GDI_CRAWLER_DEF", "ally", stage_center + Vector2(0, 20), true, false, false, 1)
+	var b_shield = w._place_building("C4GDI_CRAWLER_DEF", "ally", stage_center + Vector2(-210, 125), true, false, false, 2)
+	var b_prod = w._place_building("C4GDI_CRAWLER_SUP", "ally", stage_center + Vector2(210, -30), true, false, false, 3)
 	var t_guard = w._place_building("C4GDI_GUARDIAN", "ally", stage_center + Vector2(-70, 145), true)
 	var t_msl = w._place_building("C4GDI_MISSILE", "ally", stage_center + Vector2(115, 140), true)
 	b_drop.start_cnc4_orbital_drop("offense")
@@ -229,3 +361,319 @@ func _ready() -> void:
 
 	print("CNC4_GDI_COMBAT_SAVED ", out_dir)
 	get_tree().quit(0)
+
+func _capture_talon_rocket(screen, w, out_dir: String) -> void:
+	var selector = screen.overlay_layer.get_node_or_null("Cnc4CrawlerSelector")
+	if selector != null:
+		selector._choose("offense")
+	elif w.needs_cnc4_crawler_selection():
+		w.choose_cnc4_crawler_class("offense")
+	for _i in 3:
+		await get_tree().process_frame
+	var crawler = w.buildings.filter(func(b): return b.side == "ally" and b.building_id == "C4GDI_CRAWLER")[0]
+	var base: Vector2 = crawler.global_position + Vector2(-40, 180)
+	var up_world := Vector2(1.0, -1.0).normalized()
+	var right_world := Vector2(1.0, 1.0).normalized()
+	var tal1 = w.spawn_unit("C4GDI_TALON", "ally", base - right_world * 60.0)
+	var tal2 = w.spawn_unit("C4GDI_TALON", "ally", base + right_world * 60.0)
+	tal2.veteran_level = 2
+	var enemy = w.spawn_unit("C4GDI_MAMMOTH", "enemy", base + up_world * 240.0)
+	enemy.max_hp = 9999.0
+	enemy.hp = 9999.0
+	enemy.order_stop()
+	var away_ang := (-up_world).angle()
+	tal1.hull_angle = away_ang
+	tal1.turret_angle = away_ang
+	tal2.hull_angle = away_ang
+	tal2.turret_angle = away_ang
+	tal1.selected = true
+	tal2.selected = true
+	tal1.order_target(enemy, false, false)
+	tal2.order_target(enemy, false, false)
+	w.center_on(base + up_world * 105.0)
+	if w.get("camera") != null:
+		w.camera.zoom = Iso.cam_zoom(2.0)
+	var captured := false
+	for frame in range(220):
+		await get_tree().physics_frame
+		await get_tree().process_frame
+		var rockets := []
+		for p in w.projectiles_root.get_children():
+			if is_instance_valid(p) and str(p.get("cnc4_fx")) == "orca_rocket":
+				var d: float = minf(p.global_position.distance_to(tal1.global_position), p.global_position.distance_to(tal2.global_position))
+				if d >= 60.0 and d <= 175.0:
+					rockets.append(p)
+		if rockets.size() >= 2:
+			var err1 := rad_to_deg(absf(angle_difference(tal1.hull_angle, (enemy.global_position - tal1.global_position).angle())))
+			var err2 := rad_to_deg(absf(angle_difference(tal2.hull_angle, (enemy.global_position - tal2.global_position).angle())))
+			print("TALON_CAPTURED frame=%d rockets=%d err1=%.1fdeg err2=%.1fdeg" % [frame, rockets.size(), err1, err2])
+			for _k in 2:
+				await get_tree().process_frame
+			var img: Image = get_viewport().get_texture().get_image()
+			var rect := Rect2i(int(img.get_width() * 0.24), int(img.get_height() * 0.08), int(img.get_width() * 0.52), int(img.get_height() * 0.78))
+			img.get_region(rect).save_png(out_dir + "/talon_missile_closeup.png")
+			captured = true
+			break
+	if not captured:
+		var err1 := rad_to_deg(absf(angle_difference(tal1.hull_angle, (enemy.global_position - tal1.global_position).angle())))
+		print("TALON_TIMEOUT err1=%.1fdeg" % err1)
+		get_viewport().get_texture().get_image().save_png(out_dir + "/talon_missile_closeup.png")
+
+func _capture_refract_q_fx(screen, w, out_dir: String) -> void:
+	var selector = screen.overlay_layer.get_node_or_null("Cnc4CrawlerSelector")
+	if selector != null:
+		selector._choose("offense")
+	elif w.needs_cnc4_crawler_selection():
+		w.choose_cnc4_crawler_class("offense")
+	for _i in 4:
+		await get_tree().process_frame
+	var crawler = w.buildings.filter(func(b): return b.side == "ally" and b.building_id == "C4GDI_CRAWLER")[0]
+	var base: Vector2 = crawler.global_position + Vector2(120, 220)
+	var right_w := Vector2(1.0, 1.0).normalized()
+	var up_w := Vector2(1.0, -1.0).normalized()
+	var ref_u = w.spawn_unit("C4GDI_REFRACTOR", "ally", base - right_w * 95.0)
+	var mam_u = w.spawn_unit("C4GDI_MAMMOTH", "ally", base + right_w * 95.0)
+	var enemy_u = w.spawn_unit("C4GDI_HUNTER", "enemy", base + up_w * 155.0 - right_w * 40.0)
+	enemy_u.max_hp = 5000.0
+	enemy_u.hp = 5000.0
+	enemy_u.order_stop()
+	ref_u.hull_angle = 0.0
+	mam_u.hull_angle = 0.0
+	ref_u.selected = true
+	w.center_on(base + up_w * 35.0)
+	if w.get("camera") != null:
+		w.camera.zoom = Iso.cam_zoom(2.0)
+	for _f in 10:
+		await get_tree().process_frame
+	BattleRequest.skirmish_config["cnc4_legacy_commands"] = false
+	Cnc4Progression.Commander.side_state(w,"ally").get_or_add("upgrades", {})["Upgrade_RefractionArmor"] = true
+	ref_u.hull_angle = ref_u.global_position.angle_to_point(enemy_u.global_position)
+	Cnc4Progression.apply_to_unit(ref_u)
+	if not Cnc4GdiAbilities.use(ref_u, "allied_cnc4_refract_shield"):
+		push_error("Native refraction activation failed")
+	for _f2 in 24:
+		await get_tree().process_frame
+	ref_u.hull_angle = ref_u.global_position.angle_to_point(enemy_u.global_position)
+	ref_u._cd_timer = 0.0
+	ref_u.special.erase("cnc4_preattack")
+	ref_u.receive_hit(110.0, "cannon", {}, enemy_u, "AP")
+	for _f3 in 3:
+		await get_tree().process_frame
+	var img: Image = get_viewport().get_texture().get_image()
+	var rect := Rect2i(int(img.get_width() * 0.08), int(img.get_height() * 0.10), int(img.get_width() * 0.84), int(img.get_height() * 0.74))
+	img.get_region(rect).save_png(out_dir + "/refract_q_shield_closeup.png")
+	print("REFRACT_Q_CAPTURED shield_ref=", ref_u._ra3_model._cnc4_shield_mesh.visible if (ref_u._ra3_model != null and ref_u._ra3_model._cnc4_shield_mesh != null) else false,
+		" shield_mam=", mam_u._ra3_model._cnc4_shield_mesh.visible if (mam_u._ra3_model != null and mam_u._ra3_model._cnc4_shield_mesh != null) else false)
+
+func _capture_commando_dual(screen, w, out_dir: String) -> void:
+	var selector = screen.overlay_layer.get_node_or_null("Cnc4CrawlerSelector")
+	if selector != null:
+		selector._choose("offense")
+	elif w.needs_cnc4_crawler_selection():
+		w.choose_cnc4_crawler_class("offense")
+	for _i in 4:
+		await get_tree().process_frame
+	var crawler = w.buildings.filter(func(b): return b.side == "ally" and b.building_id == "C4GDI_CRAWLER")[0]
+	var base: Vector2 = crawler.global_position + Vector2(90, 210)
+	var right_w := Vector2(1.0, 1.0).normalized()
+	var up_w := Vector2(1.0, -1.0).normalized()
+	var t1 = w.spawn_unit("C4GDI_TROOPER", "ally", base - right_w * 115.0)
+	var t2 = w.spawn_unit("C4GDI_TROOPER", "ally", base - right_w * 45.0)
+	var c1 = w.spawn_unit("C4GDI_COMMANDO", "ally", base + right_w * 35.0)
+	var c2 = w.spawn_unit("C4GDI_COMMANDO", "ally", base + right_w * 110.0)
+	var enemy_t = w.spawn_unit("C4GDI_MAMMOTH", "enemy", base - up_w * 200.0 + right_w * 55.0)
+	enemy_t.max_hp = 9999.0
+	enemy_t.hp = 9999.0
+	enemy_t.order_stop()
+	for u in [t1, t2, c1, c2]:
+		var ang: float = (enemy_t.global_position - u.global_position).angle()
+		u.hull_angle = ang
+		u.turret_angle = ang
+		u.selected = true
+		u.attack_target = enemy_t
+	w.center_on(base - up_w * 85.0 + right_w * 15.0)
+	if w.get("camera") != null:
+		w.camera.zoom = Iso.cam_zoom(2.1)
+	for _f in 12:
+		await get_tree().process_frame
+	# Trigger fire on all 4 units synchronously; advance 3 frames so muzzle flash + 3D rocket + 3D cannon bolts are simultaneously visible in flight
+	t1._fire_shot(enemy_t, true)
+	t2._fire_shot(enemy_t, true)
+	c1._fire_shot(enemy_t, true)
+	c2._fire_shot(enemy_t, true)
+	for _f2 in 4:
+		await get_tree().physics_frame
+		await get_tree().process_frame
+	var img: Image = get_viewport().get_texture().get_image()
+	var rect := Rect2i(int(img.get_width() * 0.16), int(img.get_height() * 0.12), int(img.get_width() * 0.68), int(img.get_height() * 0.72))
+	img.get_region(rect).save_png(out_dir + "/commando_dual_weapons_closeup.png")
+	print("COMMANDO_DUAL_CAPTURED projs=", w.projectiles_root.get_child_count())
+
+func _capture_sonic_and_muzzles(screen, w, out_dir: String) -> void:
+	var selector = screen.overlay_layer.get_node_or_null("Cnc4CrawlerSelector")
+	if selector != null:
+		selector._choose("offense")
+	elif w.needs_cnc4_crawler_selection():
+		w.choose_cnc4_crawler_class("offense")
+	for _i in 4:
+		await get_tree().process_frame
+	var crawler = w.buildings.filter(func(b): return b.side == "ally" and b.building_id == "C4GDI_CRAWLER")[0]
+	var base: Vector2 = crawler.global_position + Vector2(60, 200)
+	var right_w := Vector2(1.0, 1.0).normalized()
+	var up_w := Vector2(1.0, -1.0).normalized()
+	var u_shock = w.spawn_unit("C4GDI_SHOCKWAVE", "ally", base - right_w * 110.0 + up_w * 35.0)
+	var u_mast = w.spawn_unit("C4GDI_MASTODON", "ally", base - right_w * 115.0 - up_w * 65.0)
+	var u_wolf = w.spawn_unit("C4GDI_WOLF", "ally", base - right_w * 10.0 + up_w * 85.0)
+	var u_mcv_def = w.spawn_unit("C4GDI_MCV_DEF", "ally", base - right_w * 15.0 - up_w * 115.0)
+	var enemy_t = w.spawn_unit("C4GDI_MAMMOTH", "enemy", base + right_w * 170.0)
+	enemy_t.max_hp = 9999.0
+	enemy_t.hp = 9999.0
+	enemy_t.order_stop()
+	for u in [u_shock, u_mast, u_wolf, u_mcv_def]:
+		var ang: float = (enemy_t.global_position - u.global_position).angle()
+		u.hull_angle = ang
+		u.turret_angle = ang
+		u.selected = (u == u_shock)
+		u.attack_target = enemy_t
+	w.center_on(base + right_w * 35.0)
+	if w.get("camera") != null:
+		w.camera.zoom = Iso.cam_zoom(1.55)
+	for _f in 12:
+		await get_tree().process_frame
+	for u in [u_shock, u_mast, u_wolf, u_mcv_def]:
+		var m0: Vector2 = u._weapon_muzzle(-1)
+		print("MUZZLE_CHECK ", u.unit_id, " pos=", u.global_position.round(), " muzzle=", m0.round(), " dist=", snappedf(m0.distance_to(u.global_position), 0.1))
+		u._fire_shot(enemy_t, true)
+	for _f2 in 4:
+		await get_tree().physics_frame
+		await get_tree().process_frame
+	var img: Image = get_viewport().get_texture().get_image()
+	var rect := Rect2i(int(img.get_width() * 0.12), int(img.get_height() * 0.10), int(img.get_width() * 0.76), int(img.get_height() * 0.78))
+	img.get_region(rect).save_png(out_dir + "/sonic_and_muzzles_closeup.png")
+	print("SONIC_MUZZLES_CAPTURED projs=", w.projectiles_root.get_child_count())
+
+func _capture_crawler_turrets(screen, w, out_dir: String) -> void:
+	var selector = screen.overlay_layer.get_node_or_null("Cnc4CrawlerSelector")
+	if selector != null:
+		selector._choose("offense")
+	elif w.needs_cnc4_crawler_selection():
+		w.choose_cnc4_crawler_class("offense")
+	for _i in 4:
+		await get_tree().process_frame
+	var crawler = w.buildings.filter(func(b): return b.side == "ally" and b.building_id == "C4GDI_CRAWLER")[0]
+	var base: Vector2 = crawler.global_position
+	# 跳过开局轨道空降舱与 UT1 展开，确保画面干净无遮挡
+	for dp in get_tree().get_nodes_in_group("cnc4_droppods_3d"):
+		if is_instance_valid(dp):
+			dp.queue_free()
+	crawler._process(3.5 * BattleClock.NORMAL_SCALE)
+	if crawler._cnc4_model != null:
+		crawler._cnc4_model._drop_left = 0.0
+		crawler._cnc4_model._clip_name = "IDLA"
+		crawler._cnc4_model._clip_time = 0.0
+	var right_w := Vector2(1.0, 1.0).normalized()
+	var up_w := Vector2(1.0, -1.0).normalized()
+	var mcv_off = w.spawn_unit("C4GDI_MCV", "ally", base - right_w * 260.0 - up_w * 180.0)
+	var ref_u = w.spawn_unit("C4GDI_REFRACTOR", "ally", base - right_w * 150.0 - up_w * 240.0)
+	var crawler_def = w._place_building("C4GDI_CRAWLER_DEF", "ally", base + up_w * 230.0, true)
+	crawler_def._process(3.5 * BattleClock.NORMAL_SCALE)
+	if crawler_def._cnc4_model != null:
+		crawler_def._cnc4_model._drop_left = 0.0
+		crawler_def._cnc4_model._clip_name = "IDLA"
+	var enemy_t = w.spawn_unit("C4GDI_MAMMOTH", "enemy", base + right_w * 220.0)
+	enemy_t.max_hp = 9999.0
+	enemy_t.hp = 9999.0
+	enemy_t.order_stop()
+	var enemy_t2 = w.spawn_unit("C4GDI_MAMMOTH", "enemy", mcv_off.global_position + right_w * 230.0)
+	enemy_t2.max_hp = 9999.0
+	enemy_t2.hp = 9999.0
+	enemy_t2.order_stop()
+	if w.get("camera") != null:
+		w.camera.zoom = Iso.cam_zoom(1.85)
+
+	var crops: Array[Image] = []
+	# 面板 1：T1 进攻爬行者（封闭平顶、无武器绝不开火）
+	Cnc4Progression.set_tech_tier(w, "ally", 1, false)
+	crawler.attack_target = enemy_t
+	var fired_t1: bool = crawler._fire()
+	w.center_on(crawler.global_position + Vector2(0, -10))
+	for _f1 in 12:
+		await get_tree().process_frame
+	var i1: Image = get_viewport().get_texture().get_image()
+	var cw := int(i1.get_width() * 0.44)
+	var ch := int(i1.get_height() * 0.44)
+	var cx := int((i1.get_width() - cw) * 0.5)
+	var cy := int((i1.get_height() - ch) * 0.5)
+	crops.append(i1.get_region(Rect2i(cx, cy, cw, ch)))
+	print("TURRET_CHECK T1 fired=", fired_t1, " weapon_empty=", crawler.weapon.is_empty())
+
+	# 面板 2：T2 进攻爬行者（顶盖升出双联重炮塔并从 T3_Cannon01/02 实弹开火）
+	Cnc4Progression.set_tech_tier(w, "ally", 2, false)
+	if crawler._cnc4_model != null:
+		crawler._cnc4_model.set_tech_tier(2, false)
+	for _f2a in 12:
+		await get_tree().process_frame
+	crawler._cd = 0.0
+	Cnc4GdiAbilities._state(crawler)["clip_ammo"] = 2
+	Cnc4GdiAbilities._state(crawler)["clip_reloading"] = false
+	crawler.attack_target = enemy_t
+	var fired_t2: bool = crawler._fire()
+	var muz_t2: Vector2 = crawler._weapon_muzzle()
+	for _f2b in 2:
+		await get_tree().physics_frame
+		await get_tree().process_frame
+	var i2: Image = get_viewport().get_texture().get_image()
+	crops.append(i2.get_region(Rect2i(cx, cy, cw, ch)))
+	print("TURRET_CHECK T2 fired=", fired_t2, " clip=", crawler._cnc4_model._clip_name if crawler._cnc4_model != null else "", " muz_dist=", snappedf(muz_t2.distance_to(crawler.global_position), 0.1))
+
+	# 面板 3：T3 进攻爬行者（满配主炮+防空副炮塔楼）
+	Cnc4Progression.set_tech_tier(w, "ally", 3, false)
+	if crawler._cnc4_model != null:
+		crawler._cnc4_model.set_tech_tier(3, false)
+	for _f3a in 12:
+		await get_tree().process_frame
+	crawler._cd = 0.0
+	Cnc4GdiAbilities._state(crawler)["clip_ammo"] = 2
+	Cnc4GdiAbilities._state(crawler)["clip_reloading"] = false
+	crawler.attack_target = enemy_t
+	var fired_t3: bool = crawler._fire()
+	for _f3b in 2:
+		await get_tree().physics_frame
+		await get_tree().process_frame
+	var i3: Image = get_viewport().get_texture().get_image()
+	crops.append(i3.get_region(Rect2i(cx, cy, cw, ch)))
+	print("TURRET_CHECK T3_OFF fired=", fired_t3, " clip=", crawler._cnc4_model._clip_name if crawler._cnc4_model != null else "", " off_aa=", bool(crawler.weapon.get("ra2_aa", false)))
+
+	# 面板 4：T3 移动进攻爬行者（炮台升起开火）+ 折射棱镜（ATKA1 开镜蓄力不穿模）
+	mcv_off.hull_angle = (enemy_t2.global_position - mcv_off.global_position).angle()
+	mcv_off.turret_angle = mcv_off.hull_angle
+	mcv_off.attack_target = enemy_t2
+	if mcv_off._ra3_model != null:
+		mcv_off._ra3_model._cnc4_transition_clip = ""
+	ref_u.hull_angle = (enemy_t2.global_position - ref_u.global_position).angle()
+	ref_u.turret_angle = ref_u.hull_angle
+	ref_u.attack_target = enemy_t2
+	ref_u.special["cnc4_preattack"] = 0.50
+	ref_u.special["cnc4_preattack_total"] = 0.90
+	w.center_on((mcv_off.global_position + ref_u.global_position) * 0.5 + right_w * 20.0)
+	if w.get("camera") != null:
+		w.camera.zoom = Iso.cam_zoom(1.75)
+	for _f4a in 16:
+		await get_tree().process_frame
+	mcv_off._cd_timer = 0.0
+	mcv_off._fire_shot(enemy_t2, true)
+	for _f4b in 2:
+		await get_tree().physics_frame
+		await get_tree().process_frame
+	var i4: Image = get_viewport().get_texture().get_image()
+	crops.append(i4.get_region(Rect2i(cx, cy, cw, ch)))
+	print("TURRET_CHECK MCV_CLIP=", mcv_off._ra3_model.clip_name if mcv_off._ra3_model != null else "", " REF_CLIP=", ref_u._ra3_model.clip_name if ref_u._ra3_model != null else "")
+
+	var sheet := Image.create(cw * 2 + 8, ch * 2 + 8, false, Image.FORMAT_RGBA8)
+	sheet.fill(Color(0.08, 0.10, 0.14, 1.0))
+	sheet.blit_rect(crops[0], Rect2i(0, 0, cw, ch), Vector2i(0, 0))
+	sheet.blit_rect(crops[1], Rect2i(0, 0, cw, ch), Vector2i(cw + 8, 0))
+	sheet.blit_rect(crops[2], Rect2i(0, 0, cw, ch), Vector2i(0, ch + 8))
+	sheet.blit_rect(crops[3], Rect2i(0, 0, cw, ch), Vector2i(cw + 8, ch + 8))
+	sheet.save_png(out_dir + "/crawler_turrets_sheet.png")
+	print("CRAWLER_TURRETS_SHEET_SAVED ", out_dir + "/crawler_turrets_sheet.png")

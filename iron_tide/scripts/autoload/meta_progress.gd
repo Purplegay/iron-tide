@@ -19,6 +19,7 @@ var unlocked_tiers: Array[String] = ["t0"]
 var upgrade_levels: Dictionary = {}          # upgrade_id -> level
 var idle: Dictionary = {}                    # last_tick_unix, pending{credits, cores}
 var stats: Dictionary = {"appearance_wins":0}                   # battles_won 等统计
+var cnc4_commander: Dictionary = {}
 var settled_matches: Dictionary = {}        # Match IDs survive loading an earlier battle snapshot.
 var contact_archive: Dictionary = {}        # NPC ID -> chapter ID -> expedition appearance.
 var contact_transcripts: Dictionary = {}    # NPC ID -> field communications, separate from chapter unlocks.
@@ -1092,6 +1093,7 @@ func to_dict() -> Dictionary:
 		"idle": idle,
 		"stats": stats,
 		"settled_matches": settled_matches,
+		"cnc4_commander": cnc4_commander,
 		"contact_archive": contact_archive,
 		"contact_transcripts": contact_transcripts,
 		"driver_portraits": driver_portraits,
@@ -1538,6 +1540,7 @@ func load_save() -> void:
 				total+=int(faction.get("unit",{}).get(id,{}).get("built",0))
 			builds[id]=total
 	settled_matches = parsed.get("settled_matches", {})
+	cnc4_commander = parsed.cnc4_commander if parsed.get("cnc4_commander") is Dictionary else {}
 	owned_cosmetics = parsed.owned_cosmetics if parsed.get("owned_cosmetics") is Dictionary else {}
 	if not stats.has("appearance_wins"):stats.appearance_wins=maxi(0,int(stats.get("battles_won",0)))
 	grant_win_milestones()
@@ -1649,6 +1652,7 @@ func reset_save() -> void:
 	commander_alias=""
 	academy = {"bunker_optics_four_ranks":true,"native_q_cards_removed":true}
 	settled_matches.clear()
+	cnc4_commander.clear()
 	currency = { "credits": 0.0, "cores": 0.0 }
 	current_tier = "t0"
 	unlocked_tiers = ["t0"]

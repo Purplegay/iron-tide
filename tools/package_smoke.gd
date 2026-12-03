@@ -55,6 +55,64 @@ func verify_battle_assets() -> void:
 	for image in images:
 		var path := "res://assets/ra2/%s.png" % image
 		check(ResourceLoader.exists(path) and load(path) is Texture2D, "battle texture available: " + path)
+	for vxl_id: String in ["FV", "HTK", "HTNK", "MGTK", "MTNK", "PDPLANE", "SREF", "TTNK"]:
+		var vpath := "res://assets/ra2/vxl_3d/%s.v3d" % vxl_id
+		var vbytes := FileAccess.get_file_as_bytes(vpath)
+		check(FileAccess.file_exists(vpath) and vbytes.size() >= 12 and vbytes.slice(0, 4).get_string_from_ascii() == "V3D1", "fps 3d vehicle v3d packaged: " + vxl_id)
+	var hero_bins: Array[String] = [
+		"fv/cruise.bin", "fv/gun.bin", "fv/open.bin", "fv/rack.bin", "fv/repair.bin",
+		"harv/empty.bin", "harv/gun.bin", "harv/laden.bin", "harv/press.bin",
+		"htnk/hull.bin", "htnk/turret.bin",
+		"mtnk/hull.bin", "mtnk/turret.bin",
+		"orca/body.bin",
+		"tnkd/braced.bin", "tnkd/mobile.bin",
+		"ttnk/body.bin",
+	]
+	for bin_rel: String in hero_bins:
+		var bpath := "res://assets/ra3/hero_vehicles/" + bin_rel
+		check(FileAccess.file_exists(bpath) and FileAccess.get_file_as_bytes(bpath).size() > 1024, "hero 3d vehicle bin packaged: " + bin_rel)
+	for hero_key: String in ["fv", "harv", "htnk", "mtnk", "orca", "tnkd", "ttnk"]:
+		var vjson := "res://assets/ra3/hero_vehicles/%s/vehicle.json" % hero_key
+		check(FileAccess.file_exists(vjson), "hero 3d vehicle manifest packaged: " + hero_key)
+	for tex_path: String in [
+		"res://assets/ra3/hero_vehicles/tex/heavy_industrial_armor_tex.png",
+		"res://assets/ra3/hero_vehicles/tex/tactical_composite_armor_tex.png",
+		"res://assets/ra3/EVDefault.dds",
+		"res://assets/ra3/FXLenzflareHDR01.dds",
+		"res://assets/cnc4/gdi/GDI_ENV_cube.dds",
+		"res://assets/ra3/yuriko/JapanYurikoTech1.glb",
+		"res://assets/ra2/allied_first/A01_F00E.ogv",
+	]:
+		check(ResourceLoader.exists(tex_path) and load(tex_path) != null, "packaged 3d/cg asset available: " + tex_path)
+	# Verify RA3 3D skirmish backdrop + map structure + uprising texture loaders preserve mipmaps from PCK
+	var BackdropScript = load("res://scripts/world/ra3_skirmish_backdrop_3d.gd")
+	var MapStructScript = load("res://scripts/buildings/ra3_map_structure_3d.gd")
+	var UprisingMapScript = load("res://scripts/chronicles_tps/uprising_map_loader.gd")
+	check(BackdropScript != null and BackdropScript.has_3d_backdrop("ra3_infinity_isle"), "ra3_infinity_isle 3d backdrop metadata packaged")
+	check(MapStructScript != null and MapStructScript.has_map_structures("ra3_infinity_isle"), "ra3_infinity_isle 3d structures packaged")
+	if BackdropScript != null:
+		var bd = BackdropScript.new()
+		var mip_t: Texture2D = bd._load_tex("res://assets/ra3/skirmish_3d/ra3_infinity_isle/ea_fx/octave3_nrm.png", true)
+		var splat_t: Texture2D = bd._load_lossless_tex("res://assets/ra3/skirmish_3d/ra3_infinity_isle/terrain_splat.png")
+		var arr_t: Texture2DArray = bd._load_atlas_as_array("res://assets/ra3/skirmish_3d/ra3_infinity_isle/terrain_albedo_atlas.png", 4)
+		check(_tex_has_mipmaps(mip_t), "packaged ra3_infinity_isle forced mipmap texture retains mipmaps")
+		check(splat_t != null, "packaged ra3_infinity_isle splat texture loads via ResourceLoader")
+		check(arr_t != null and arr_t.get_layers() == 16, "packaged ra3_infinity_isle terrain albedo array builds cleanly")
+		bd.free()
+	if MapStructScript != null:
+		var ore_t: Texture2D = MapStructScript._load_mip_tex("res://assets/ra3/skirmish_3d/ra3_infinity_isle/structures/nb_orenode/NBOreNode.png")
+		check(_tex_has_mipmaps(ore_t), "packaged ra3_infinity_isle 3d structure texture retains mipmaps")
+	if UprisingMapScript != null:
+		var up_t: Texture2D = UprisingMapScript._load_tex("res://assets/ra3/uprising_maps/blacksite_base/terrain_albedo_atlas.png", true)
+		check(_tex_has_mipmaps(up_t), "packaged uprising map texture retains mipmaps")
+
+func _tex_has_mipmaps(tex: Texture2D) -> bool:
+	if tex == null:
+		return false
+	if tex.has_mipmaps():
+		return true
+	var img := tex.get_image()
+	return img != null and not img.is_empty() and img.has_mipmaps()
 
 func disable_autosave(screen: Node) -> void:
 	var autosave := screen.get_node_or_null("BattleAutosave")

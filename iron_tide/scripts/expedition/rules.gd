@@ -50,8 +50,50 @@ static func price_factor(id:String,side:String) -> float:
 	var discount:=0.01 if preload("res://scripts/expedition/research.gd").rank(context(),"factory")>=2 and GameData.unit_production_category(GameData.get_unit(id))=="infantry" else 0.0
 	return maxf(0.5,1.0-value("logistics")-discount)
 
+static func game_of_faction(faction:String) -> String:
+	if faction in ["allied","soviet","yuri"]:return "ra2"
+	if faction=="ra3_soviet" or faction.begins_with("ra3_"):return "ra3"
+	if faction in ["gdi","nod"] or faction.begins_with("cnc4_"):return "cnc4"
+	return ""
+
+static func game_of_country(country:String) -> String:
+	var trimmed:=country.strip_edges()
+	if trimmed.contains("C&C4") or trimmed.to_upper()=="GDI":return "cnc4"
+	if trimmed.contains("RA3"):return "ra3"
+	return game_of_faction(GameData.ra2_country_side(trimmed))
+
+static func game_of_unit(id:String) -> String:
+	if id.begins_with("R3"):return "ra3"
+	if id.begins_with("C4"):return "cnc4"
+	var faction:=str(GameData.get_unit(id).get("faction",""))
+	var g:=game_of_faction(faction)
+	return g if not g.is_empty() else "ra2"
+
+static func game_label(game:String) -> String:
+	return {"ra2":"红警 2","ra3":"红警 3","cnc4":"命令与征服 4"}.get(game,game)
+
+static func same_game_country(country_a:String,country_b:String) -> bool:
+	var ga:=game_of_country(country_a)
+	var gb:=game_of_country(country_b)
+	return not ga.is_empty() and ga==gb
+
+static func same_game_unit(player_country:String,id:String) -> bool:
+	var gp:=game_of_country(player_country)
+	var gu:=game_of_unit(id)
+	return not gp.is_empty() and gp==gu
+
+static func contact_grants_build_rights(player_country:String,contact_country:String) -> bool:
+	return same_game_country(player_country,contact_country)
+
+static func player_country() -> String:
+	var from_ctx:=str(context().get("country",""))
+	if not from_ctx.is_empty():return from_ctx
+	var from_cfg:=str(BattleRequest.skirmish_config.get("country",""))
+	if not from_cfg.is_empty():return from_cfg
+	return "美国"
+
 static func has_training_permit(id:String,side:String) -> bool:
-	return side=="ally" and id in context().get("training_permits",[]) and active()
+	return side=="ally" and active() and same_game_unit(player_country(),id) and id in context().get("training_permits",[])
 
 static func sync_training_permits(building) -> void:
 	var sources: Array = {
@@ -59,6 +101,9 @@ static func sync_training_permits(building) -> void:
 		"NAHAND": ["GAPILE", "YABRCK"],
 		"GAWEAP": ["NAWEAP", "YAWEAP"],
 		"NAWEAP": ["GAWEAP", "YAWEAP"],
+		"R3S_BARR": ["R3S_BARR"],
+		"R3S_FACT": ["R3S_FACT"],
+		"R3S_AIR": ["R3S_AIR"],
 	}.get(building.building_id, [])
 	if sources.is_empty(): return
 	for id: String in context().get("training_permits", []):
@@ -69,12 +114,12 @@ static func sync_training_permits(building) -> void:
 			building.buildable.erase(id)
 
 static func licensed_production(id: String, side: String) -> bool:
-	return side == "ally" and active() and id in context().get("licenses", [])
+	return side == "ally" and active() and same_game_unit(player_country(), id) and id in context().get("licenses", [])
 
 static func block_reason(id:String,side:String) -> String:
 	if not active():return ""
-	if id.begins_with("R3"):return "红警3兵种不参与远征"
 	if side!="ally":return ""
+	if not same_game_unit(player_country(),id):return "不同游戏兵种仅开放增援权，不开放建造权"
 	if not id in context().licenses:return "需在远征奖励或商店获得该兵种许可"
 	# An unlocked/licensed unit may be produced even when it is not in this
 	# battle's expedition roster. active_roster controls carried/automatic forces,

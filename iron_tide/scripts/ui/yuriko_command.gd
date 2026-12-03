@@ -135,7 +135,9 @@ func build() -> void:
 		notice.text=book.RETURN_HINT if book.recruited_before() else "与百合子重逢后，完成她的情报委托并获胜，即可在本轮远征召唤。"
 		summon.disabled=true
 	elif world.allied_state.get("yuriko_summoned",false): notice.text="本战区的召唤次数已用完。"
-	else: notice.text="需要一座完工的己方兵营和畅通的出口。每场可召唤一次，支援 %d 秒。"%Psi.deployment_duration(world)
+	else:
+		var source := "请展开己方爬行者" if world.roster_faction("ally") == "gdi" else "请建好己方兵营"
+		notice.text="%s并保持出口畅通。每场可召唤一次，支援 %d 秒。"%[source,Psi.deployment_duration(world)]
 	summon.disabled=summon.disabled or u!=null or world.allied_state.get("yuriko_summoned",false)
 	points=UiKit.make_label("",16,UiKit.COL_GOLD)
 	content.add_child(points)
@@ -171,8 +173,10 @@ func _dress(index:int) -> void:
 func _summon() -> void:
 	if Psi.summon(world):
 		popup.hide()
-		Events.emit_message("百合子已从兵营出发。",Psi.COLOR)
-	else: notice.text="召唤未成功，请检查己方兵营、出口和战场暂停状态。"
+		Events.emit_message("百合子已抵达战场。",Psi.COLOR)
+	elif world.paused: notice.text="请解除暂停后再召唤。"
+	elif world.roster_faction("ally") == "gdi": notice.text="召唤未成功，请确认己方爬行者已展开、可运作且出口畅通。"
+	else: notice.text="召唤未成功，请检查己方兵营和出口。"
 
 func _demo() -> void:
 	var demo = preload("res://scripts/ui/yuriko_demo.gd").new()

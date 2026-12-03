@@ -1,6 +1,12 @@
 ﻿param([switch]$PrepareOnly)
 
 $ErrorActionPreference = 'Stop'
+try {
+    $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+    [Console]::OutputEncoding = $utf8NoBom
+    $OutputEncoding = $utf8NoBom
+} catch {
+}
 $taskLogRoot = Join-Path $env:LOCALAPPDATA 'IronTide/startup-logs'
 $taskStamp = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
 $taskImportLog = Join-Path $taskLogRoot ($taskStamp + '-import.log')
@@ -210,6 +216,17 @@ function Show-StartupCheck([string]$Step) {
     Write-StartupProgress (Format-StartupProgress 5 '核对启动' -1 $elapsed -Status $Step) $startupInteractive -Finish
 }
 
+function Read-GodotVersion([string]$Executable) {
+    $log = [IO.Path]::GetTempFileName()
+    try {
+        $process = Start-Process -FilePath $Executable -ArgumentList '--version' -RedirectStandardOutput $log -WindowStyle Hidden -Wait -PassThru
+        if ($process.ExitCode -ne 0) { throw "Cannot read version: $Executable" }
+        return ([IO.File]::ReadAllText($log)).Trim()
+    } finally {
+        Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
+    }
+}
+
 try {
     $taskEngine = $env:IRON_TIDE_GODOT
     if ([string]::IsNullOrWhiteSpace($taskEngine)) {
@@ -220,8 +237,8 @@ try {
     New-Item -ItemType Directory -Path $taskLogRoot -Force | Out-Null
     # A normal Godot game process does not discover new class_name scripts.
     # Import in a separate process, then start the game with the refreshed registry.
-    $taskImporter = $taskEngine -replace '\.exe$', '_console.exe'
-    if (-not (Test-Path -LiteralPath $taskImporter)) { $taskImporter = $taskEngine }
+    $taskImporter = $taskEngine -replace '(?<!_console)\.exe$', '_console.exe'
+    if (-not (Test-Path -LiteralPath $taskImporter -PathType Leaf)) { $taskImporter = $taskEngine }
     Write-Host '正在准备游戏：总进度按已处理阶段计数；当前有进度数据时才显示百分比。'
     $taskClock = [Diagnostics.Stopwatch]::StartNew()
     $taskImportExit = Invoke-StartupImport $taskImporter $PSScriptRoot $taskImportLog $taskClock
@@ -252,9 +269,11 @@ try {
     }
     if (-not (Test-Path -LiteralPath $taskRuntime -PathType Leaf)) { throw "Runtime not found: $taskRuntime" }
     if ($taskRuntime -ne $taskEngine) {
-        $taskEditorVersion = ((& $taskEngine --version) | Out-String).Trim()
-        $taskRuntimeVersion = ((& $taskRuntime --version) | Out-String).Trim()
-        if ($taskEditorVersion -ne $taskRuntimeVersion) { throw 'Editor and play runtime versions differ. Refresh the local release runtime.' }
+        $taskEditorVersion = Read-GodotVersion $taskImporter
+        $taskRuntimeVersion = Read-GodotVersion $taskRuntime
+        if (-not $taskEditorVersion -or -not $taskRuntimeVersion -or $taskEditorVersion -ne $taskRuntimeVersion) {
+            throw "Editor and play runtime versions differ ($taskEditorVersion / $taskRuntimeVersion). Refresh the local release runtime."
+        }
     }
     Write-StartupProgress (Format-StartupProgress 6 '核对启动' 100 ([int][Math]::Floor($taskClock.Elapsed.TotalSeconds))) $false -Finish
     Write-Host '启动准备完成。'

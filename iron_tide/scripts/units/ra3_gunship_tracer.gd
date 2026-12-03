@@ -48,7 +48,7 @@ func setup(point: Vector2, actor=null) -> void:
 
 func _process(delta: float) -> void:
 	if is_instance_valid(world) and world.paused:return
-	age+=delta
+	age+=BattleClock.native_visual_delta(delta)
 	if age>=lifetime:queue_free();return
 	for streak in streaks:
 		if not streak.hit and (age-float(streak.start))*float(streak.speed)>=(streak.end as Vector2).length():

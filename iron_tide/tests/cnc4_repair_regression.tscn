@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/cnc4_repair_regression.gd" id="1_full"]
+
+[node name="Cnc4RepairRegression" type="Node"]
+script = ExtResource("1_full")
+

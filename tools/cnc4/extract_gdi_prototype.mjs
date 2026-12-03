@@ -19,8 +19,8 @@ const TARGETS = [
     animPrefix: 'GSX_CRAWLERB_',
     icon: 'Btn_GDI_Crawler_B_str_tech1',
     dmgTexture: 'GUX_CrawlerB_DMG',
-    skipSubmeshes: [/\.TECH2$/i, /\.TECH3$/i],
-    keepAnims: [/T1_BLDA$/i, /UT1_IDLA$/i, /UT1_DOPN$/i, /UT1$/i],
+    skipSubmeshes: [],
+    keepAnims: [/T[123]_BLDA$/i, /UT[123]_IDLA$/i, /UT[123]_DOPN$/i, /UT[123]$/i, /UT1-UT2$/i, /UT2-UT3$/i],
     audio: {
       select: ['GDI_CrawlerBOffense_VoiceSelect', 'GDI_CrawlerBOffense_VoiceSelectMS', 'GDI_CrawlerBOffense_VoiceDeploy'],
       attack: ['GDI_CrawlerBOffense_VoiceAttack'],
@@ -40,8 +40,8 @@ const TARGETS = [
     animPrefix: 'GUX_CRAWLERB_',
     icon: 'Btn_GDI_Crawler_B_vhcl_tech1',
     dmgTexture: 'GUX_CrawlerB_DMG',
-    skipSubmeshes: [/\.TECH2$/i, /\.TECH3$/i, /_UPG$/i],
-    keepAnims: [/_IDLA$/i, /_MOVA$/i, /_MOVD$/i, /_DPLY$/i, /_TRNL$/i, /_TRNR$/i, /_DIEA$/i, /_DIEB$/i],
+    skipSubmeshes: [/_UPG$/i],
+    keepAnims: [/_IDLA$/i, /_IDLA_T2$/i, /_IDLA_T3$/i, /_MOVA$/i, /_MOVA_T2$/i, /_MOVA_T3$/i, /_MOVD$/i, /_MOVD_T2$/i, /_MOVD_T3$/i, /_DPLY$/i, /_TRNL$/i, /_TRNR$/i, /_DIEA$/i, /_DIEB$/i],
     audio: {
       select: ['GDI_CrawlerBOffense_VoiceSelect', 'GDI_CrawlerBOffense_VoiceSelectMS'],
       move: ['GDI_CrawlerBOffense_VoiceMove'],
@@ -60,8 +60,8 @@ const TARGETS = [
     skeleton: 'GSX_CRAWLERA_SKL',
     animPrefix: 'GSX_CRAWLERA_',
     icon: 'Btn_GDI_Crawler_A_str_tech1',
-    skipSubmeshes: [/\.TECH2$/i, /\.TECH3$/i],
-    keepAnims: [/T1_BLDA$/i, /UT1_IDLA$/i, /UT1_DOPN$/i, /UT1$/i],
+    skipSubmeshes: [],
+    keepAnims: [/T[123]_BLDA$/i, /UT[123]_IDLA$/i, /UT[123]_DOPN$/i, /UT[123]$/i, /UT1-UT2$/i, /UT2-UT3$/i],
     audio: {
       select: ['GDI_CrawlerADefense_VoiceSelect', 'GDI_CrawlerADefense_VoiceSelectMS'],
       attack: ['GDI_CrawlerADefense_VoiceAttack'],
@@ -80,8 +80,8 @@ const TARGETS = [
     skeleton: 'GUX_CRAWLERA_SKL',
     animPrefix: 'GUX_CRAWLERA_',
     icon: 'Btn_GDI_Crawler_A_vhcl_tech1',
-    skipSubmeshes: [/\.TECH2$/i, /\.TECH3$/i, /_UPG$/i],
-    keepAnims: [/_IDLA$/i, /_MOVA$/i, /_DPLY$/i, /_TRNL$/i, /_TRNR$/i],
+    skipSubmeshes: [/_UPG$/i],
+    keepAnims: [/_IDLA$/i, /_IDLA_T2$/i, /_MOVA$/i, /_MOVA_T2$/i, /_DPLY$/i, /_DPLY_T2$/i, /_TRNL$/i, /_TRNL_T2$/i, /_TRNR$/i, /_TRNR_T2$/i],
     audio: {
       select: ['GDI_CrawlerADefense_VoiceSelect', 'GDI_CrawlerADefense_VoiceSelectMS'],
       move: ['GDI_CrawlerADefense_VoiceMove'],
@@ -100,8 +100,8 @@ const TARGETS = [
     skeleton: 'GSX_CRAWLERC_SKL',
     animPrefix: 'GSX_CRAWLERC_',
     icon: 'Btn_GDI_Crawler_C_str_tech1',
-    skipSubmeshes: [/\.TECH2$/i, /\.TECH3$/i],
-    keepAnims: [/T1_BLDA$/i, /UT1_AIDA$/i, /UT1_DOPN$/i, /UT1$/i],
+    skipSubmeshes: [],
+    keepAnims: [/T[123]_BLDA$/i, /UT[123]_AIDA$/i, /UT[123]_DOPN$/i, /UT[123]$/i, /UT1-UT2$/i, /UT2-UT3$/i],
     audio: {
       select: ['GDI_CrawlerCSupport_VoiceSelect', 'GDI_CrawlerCSupport_VoiceSelectMS'],
       attack: ['GDI_CrawlerCSupport_VoiceAttack'],
@@ -120,7 +120,7 @@ const TARGETS = [
     skeleton: 'GUX_CRAWLERC_SKL',
     animPrefix: 'GUX_CRAWLERC_',
     icon: 'Btn_GDI_Crawler_C_vhcl_tech1',
-    skipSubmeshes: [/\.TECH2$/i, /\.TECH3$/i, /_UPG$/i],
+    skipSubmeshes: [/_UPG$/i],
     keepAnims: [/_AIDA$/i, /_AIDD$/i, /_DPLY$/i],
     audio: {
       select: ['GDI_CrawlerCSupport_VoiceSelect', 'GDI_CrawlerCSupport_VoiceSelectMS'],
@@ -141,7 +141,7 @@ const TARGETS = [
     animPrefix: 'GSL_STRUCTUREC_',
     icon: 'Btn_GDI_Structure_C_tech1',
     dmgTexture: 'GSL_StructureC_DMG',
-    skipSubmeshes: [/_UPG$/i],
+    skipSubmeshes: [],
     keepAnims: [/_AIDA$/i, /_ATKA$/i, /_BLDA$/i],
     audio: {
       select: ['GDI_GuardianCannon_StrC_Select', 'GDI_GuardianCannon_StrC_SelectMS'],
@@ -159,7 +159,7 @@ const TARGETS = [
     animPrefix: 'GSL_STRUCTURED_',
     icon: 'Btn_GDI_Structure_D_tech1',
     dmgTexture: 'GSL_StructureD_DMG',
-    skipSubmeshes: [/_UPG$/i],
+    skipSubmeshes: [],
     keepAnims: [/_AIDA$/i, /_AIDU$/i, /_BLDA$/i],
     audio: {
       select: ['GDI_MissileTurret_StrD_Select', 'GDI_MissileTurret_StrD_SelectMS'],
@@ -216,8 +216,8 @@ const TARGETS = [
     animPrefix: 'GUVEHICLEAE_',
     icon: 'Btn_GDI_Vehicle_AE_tech1',
     dmgTexture: 'GUVehicleAE_DMG',
-    skipSubmeshes: [/_UPG$/i],
-    keepAnims: [/_BIDA$/i, /_AIDA$/i, /_AIDB$/i, /_BIFA$/i, /_BIFB$/i, /_AIFA$/i, /_AIFB$/i, /_AIFC$/i, /_ATKA$/i, /_BLDA$/i, /_RUNA$/i, /_RUNB$/i, /_RUNC$/i, /_RUND$/i, /_TRNL$/i, /_TRNR$/i, /_BATA$/i, /_BATB$/i, /_ABTA$/i, /_DSEL$/i, /_DSELB$/i, /_EMPA$/i, /_DIEA$/i, /_DIEB$/i, /_DIEC$/i],
+    skipSubmeshes: [],
+    keepAnims: [/_BIDA$/i, /_AIDA$/i, /_AIDB$/i, /_BIFA$/i, /_BIFB$/i, /_AIFA$/i, /_AIFB$/i, /_AIFC$/i, /_ATKA$/i, /_ATKB$/i, /_ATKC$/i, /_BLDA$/i, /_RUNA$/i, /_RUNB$/i, /_RUNC$/i, /_RUND$/i, /_TRNL$/i, /_TRNR$/i, /_BATA$/i, /_BATB$/i, /_ABTA$/i, /_DSEL$/i, /_DSELB$/i, /_EMPA$/i, /_DIEA$/i, /_DIEB$/i, /_DIEC$/i],
     audio: {
       select: ['GDI_VehAETitan_VoiceSelect', 'GDI_VehAETitan_VoiceSelectMS'],
       move: ['GDI_VehAETitan_VoiceMove'],
@@ -249,6 +249,210 @@ const TARGETS = [
       impact: ['GDI_MissileTurret_StrD_RocketWeaponImpactExplosion'],
       ammo_load: ['GDI_Orca_AirA_AmmoLoadOne', 'GDI_Orca_AmmoLoadOne'],
       ammo_reloaded: ['GDI_Orca_AirA_AmmoReloaded'],
+    },
+  },
+  {
+    id: 'C4GDI_BULLDOG',
+    xml: path.join(XML_ROOT, 'Units/GDIVehicleA.xml'),
+    container: 'GUVEHICLEA_SKN',
+    skeleton: 'GUVEHICLEA_SKL',
+    animPrefix: 'GUVEHICLEA_',
+    icon: 'Btn_GDI_Vehicle_A_tech1',
+    dmgTexture: 'GUVehicleA_DMG',
+    skipSubmeshes: [/\.FXMUZZLE/i],
+    keepAnims: [/_IDLA$/i, /_RUNA$/i, /_MOVA$/i, /_ATKA$/i, /_DIEA$/i],
+    audio: {
+      select: ['GDI_VehABulldog_VoiceSelect', 'GDI_VehABulldog_VoiceSelectMS'],
+      move: ['GDI_VehABulldog_VoiceMove'],
+      attack: ['GDI_VehABulldog_VoiceAttack', 'GDI_VehABulldog_VoiceMoveAttack'],
+      created: ['GDI_VehABulldog_VoiceCreate'],
+      die: ['VehicleSmall_DieExplosion', 'VehicleMedium_DieExplosion'],
+      move_start: ['GDI_Bulldog_VehA_MoveStart'],
+      fire: ['GDI_Bulldog_VehA_AutoShotgunWeaponFire'],
+    },
+  },
+  {
+    id: 'C4GDI_TALON',
+    xml: path.join(XML_ROOT, 'Units/GDIVehicleAC.xml'),
+    container: 'GUS_VEHICLEAC_SKN',
+    skeleton: 'GUS_VEHICLEAC_SKL',
+    animPrefix: 'GUS_VEHICLEAC_',
+    icon: 'Btn_GDI_Vehicle_AC_tech1',
+    dmgTexture: 'GUS_VehicleAC_DMG',
+    skipSubmeshes: [/\.FXMUZZLE/i],
+    keepAnims: [/_AIDA$/i, /_BIDA$/i, /_MOVA$/i, /_MOVD$/i, /_RVRS$/i, /_ATKA$/i, /_BATA$/i, /_DSEL$/i, /_AIDD$/i, /_JMP1$/i, /_JMP2$/i, /_JMP3$/i, /_DIEA$/i],
+    audio: {
+      select: ['GDI_VehACTalon_VoiceSelect', 'GDI_VehACTalon_VoiceSelectMS'],
+      move: ['GDI_VehACTalon_VoiceMove'],
+      attack: ['GDI_VehACTalon_VoiceAttack', 'GDI_VehACTalon_VoiceMoveAttack'],
+      created: ['GDI_VehACTalon_VoiceCreate'],
+      die: ['VehicleSmall_DieExplosion', 'VehicleMedium_DieExplosion'],
+      move_start: ['GDI_Talon_VehAC_MoveStart'],
+      fire: ['GDI_Talon_VehAC_RocketFire'],
+      impact: ['GDI_MissileTurret_StrD_RocketWeaponImpactExplosion'],
+    },
+  },
+  {
+    id: 'C4GDI_STRIKER',
+    xml: path.join(XML_ROOT, 'Units/GDIVehicleAD.xml'),
+    container: 'GUS_VEHICLEAD_SKN',
+    skeleton: 'GUS_VEHICLEAD_SKL',
+    animPrefix: 'GUS_VEHICLEAD_',
+    icon: 'Btn_GDI_Vehicle_AD_tech1',
+    dmgTexture: 'GUS_VehicleAD_DMG',
+    skipSubmeshes: [/\.FXMUZZLE/i],
+    keepAnims: [/_AIDA$/i, /_BIDA$/i, /_AIFA$/i, /_AIFB$/i, /_BIFA$/i, /_BIFB$/i, /_MOVA$/i, /_MOVD$/i, /_TRNL$/i, /_TRNR$/i, /_ATKA$/i, /_ATKB$/i, /_BATA$/i, /_DSEL$/i, /_EMPA$/i, /_JMP1$/i, /_JMP2$/i, /_JMP3$/i, /_DIEA$/i, /_DIEB$/i],
+    audio: {
+      select: ['GDI_VehADStriker_VoiceSelect', 'GDI_VehADStriker_VoiceSelectMS'],
+      move: ['GDI_VehADStriker_VoiceMove'],
+      attack: ['GDI_VehADStriker_VoiceAttack', 'GDI_VehADStriker_VoiceMoveAttack'],
+      created: ['GDI_VehADStriker_VoiceCreate'],
+      die: ['VehicleSmall_DieExplosion', 'VehicleMedium_DieExplosion'],
+      move_start: ['GDI_VehicleAD_MoveStart'],
+      fire: ['GDI_Striker_VehAD_LaserWeaponFire', 'GDI_Medium_LaserMS'],
+    },
+  },
+  {
+    id: 'C4GDI_WOLF',
+    xml: path.join(XML_ROOT, 'Units/GDIVehicleAB.xml'),
+    container: 'GUM_VEHICLEAB_SKN',
+    skeleton: 'GUM_VEHICLEAB_SKL',
+    animPrefix: 'GUM_VEHICLEAB_',
+    icon: 'Btn_GDI_Vehicle_AB_tech1',
+    dmgTexture: 'GUM_VehicleAB_DMG',
+    skipSubmeshes: [/\.FXMUZZLE/i],
+    keepAnims: [/_IDLA$/i, /_MOVA$/i, /_ATKA$/i, /_DIEA$/i],
+    audio: {
+      select: ['GDI_VehABWolf_VoiceSelect', 'GDI_VehABWolf_VoiceSelectMS'],
+      move: ['GDI_VehABWolf_VoiceMove'],
+      attack: ['GDI_VehABWolf_VoiceAttack', 'GDI_VehABWolf_VoiceMoveAttack'],
+      created: ['GDI_VehABWolf_VoiceCreate'],
+      die: ['VehicleMedium_DieExplosion'],
+      move_start: ['GDI_VehicleAB_MoveStart'],
+      fire: ['GDI_Wolf_VehAB_MachineGunFire', 'GDI_Bulldog_VehA_AutoShotgunWeaponFire'],
+    },
+  },
+  {
+    id: 'C4GDI_COMMANDO',
+    xml: path.join(XML_ROOT, 'Units/GDICommandoA.xml'),
+    container: 'GUS_COMMANDOA_SKN',
+    skeleton: 'GUS_COMMANDOA_SKL',
+    animPrefix: 'GUS_COMMANDOA_',
+    icon: 'Btn_GDI_Commando_A',
+    dmgTexture: '',
+    skipSubmeshes: [/\.FXMUZZLE/i],
+    keepAnims: [/_AIDA$/i, /_BIDA$/i, /_AIFA$/i, /_AIFB$/i, /_BIFA$/i, /_BIFB$/i, /_RUNA$/i, /_ATKA$/i, /_ATKB$/i, /_ATKC$/i, /_ATKD$/i, /_ATKE$/i, /_ATKF$/i, /_ATKG$/i, /_BATA$/i, /_DSEL$/i, /_EMPA$/i, /_JMP1$/i, /_JMP2$/i, /_JMP3$/i, /_DIEA$/i, /_DIEB$/i, /_DIEC$/i, /_DIED$/i],
+    audio: {
+      select: ['GDI_Commando_VoiceSelect', 'GDI_Commando_VoiceSelectMS'],
+      move: ['GDI_Commando_VoiceMove'],
+      attack: ['GDI_Commando_VoiceAttack', 'GDI_Commando_VoiceMoveAttack'],
+      created: ['GDI_Commando_VoiceCreate'],
+      die: ['GDI_InfRZoneTrooper_VoiceDie'],
+      fire: ['GDI_CommmandoA_LaserWeaponFire', 'GDI_ZoneTrooper_InfR_CannonFire'],
+    },
+  },
+  {
+    id: 'C4GDI_SHOCKWAVE',
+    xml: path.join(XML_ROOT, 'Units/GDIVehicleP.xml'),
+    container: 'GUM_VEHICLEP_SKN',
+    skeleton: 'GUM_VEHICLEP_SKL',
+    animPrefix: 'GUM_VEHICLEP_',
+    icon: 'Btn_GDI_Vehicle_P_tech1',
+    dmgTexture: 'GUM_VehicleP_DMG',
+    skipSubmeshes: [/\.FXMUZZLE/i],
+    keepAnims: [/_AIDA$/i, /_BIDA$/i, /_AIDD$/i, /_MOVA$/i, /_MOVD$/i, /_ATKA$/i, /_BATA$/i, /_DSEL$/i, /_JMP1$/i, /_JMP2$/i, /_JMP3$/i, /_DIEA$/i],
+    audio: {
+      select: ['GDI_VehPShockwave_VoiceSelect', 'GDI_VehPShockwave_VoiceSelectMS'],
+      move: ['GDI_VehPShockwave_VoiceMove'],
+      attack: ['GDI_VehPShockwave_VoiceAttack', 'GDI_VehPShockwave_VoiceMoveAttack'],
+      created: ['GDI_VehPShockwave_VoiceCreate'],
+      die: ['VehicleMedium_DieExplosion'],
+      move_start: ['GDI_Shockwave_VehP_MoveStart'],
+      fire: ['GDI_Shockwave_VehP_SonicBlastWeaponFireMS', 'GDI_Shockwave_VehP_SonicBlastWeaponFire'],
+      impact: ['GDI_GuardianCannon_StrC_CannonWeaponImpactExplosion'],
+    },
+  },
+  {
+    id: 'C4GDI_SANDSTORM',
+    xml: path.join(XML_ROOT, 'Units/GDIVehicleH.xml'),
+    container: 'GUVEHICLEH_SKN',
+    skeleton: 'GUVEHICLEH_SKL',
+    animPrefix: 'GUVEHICLEH_',
+    icon: 'Btn_GDI_Vehicle_H',
+    dmgTexture: 'GUVehicleH_DMG',
+    skipSubmeshes: [/\.FXMUZZLE/i],
+    keepAnims: [/_AIDA$/i, /_BIDA$/i, /_BIFA$/i, /_ATKA$/i, /_BATA$/i, /_ABTA$/i, /_DSEL$/i, /_JMP1$/i, /_JMP2$/i, /_JMP3$/i, /_DIEA$/i],
+    audio: {
+      select: ['GDI_VehHSandstorm_VoiceSelect', 'GDI_VehHSandstorm_VoiceSelectMS'],
+      move: ['GDI_VehHSandstorm_VoiceMove'],
+      attack: ['GDI_VehHSandstorm_VoiceAttack', 'GDI_VehHSandstorm_VoiceMoveAttack'],
+      created: ['GDI_VehHSandstorm_VoiceCreate'],
+      die: ['VehicleMedium_DieExplosion'],
+      move_start: ['GDI_VehicleH_MoveStart'],
+      fire: ['GDI_Sandstorm_VehH_RocketFire'],
+      impact: ['GDI_MissileTurret_StrD_RocketWeaponImpactExplosion'],
+    },
+  },
+  {
+    id: 'C4GDI_MAMMOTH',
+    xml: path.join(XML_ROOT, 'Units/GDIVehicleD.xml'),
+    container: 'GUL_VEHICLED_SKN',
+    skeleton: 'GUL_VEHICLED_SKL',
+    animPrefix: 'GUL_VEHICLED_',
+    icon: 'Btn_GDI_Vehicle_D_tech1',
+    dmgTexture: 'GUL_VehicleD_DMG',
+    skipSubmeshes: [/\.FXMUZZLE/i],
+    keepAnims: [/_IDLA$/i, /_MOVA$/i, /_ATKA$/i, /_DIEA$/i],
+    audio: {
+      select: ['GDI_VehDMammothTank_VoiceSelect', 'GDI_VehDMammothTank_VoiceSelectMS'],
+      move: ['GDI_VehDMammothTank_VoiceMove'],
+      attack: ['GDI_VehDMammothTank_VoiceAttack', 'GDI_VehDMammothTank_VoiceMoveAttack'],
+      created: ['GDI_VehDMammothTank_VoiceCreate'],
+      die: ['VehicleLarge_DieExplosion', 'VehicleMedium_DieExplosion'],
+      move_start: ['MammothMoveStart', 'GDI_VehicleV_MoveStart'],
+      fire: ['GDI_MammothTank_CannonFireMS', 'GDI_Hunter_VehV_CannonFire'],
+      impact: ['GDI_CrawlerBOffense_CannonImpactExplosion'],
+    },
+  },
+  {
+    id: 'C4GDI_MASTODON',
+    xml: path.join(XML_ROOT, 'Units/GDIVehicleL.xml'),
+    container: 'GUVEHICLEL_SKN',
+    skeleton: 'GUVEHICLEL_SKL',
+    animPrefix: 'GUVEHICLEL_',
+    icon: 'Btn_GDI_Vehicle_L',
+    dmgTexture: 'GUVehicleL_DMG',
+    skipSubmeshes: [/\.FXMUZZLE/i],
+    keepAnims: [/_AIDA$/i, /_BIDA$/i, /_BLDA$/i, /_MOVA$/i, /_MOVD$/i, /_MOVD2$/i, /_TRNL$/i, /_TRNR$/i, /_ATKA$/i, /_BATA$/i, /_ABTA$/i, /_DSEL$/i, /_DIEA$/i],
+    audio: {
+      select: ['GDI_VehLMastodon_VoiceSelect', 'GDI_VehLMastodon_VoiceSelectMS'],
+      move: ['GDI_VehLMastodon_VoiceMove'],
+      attack: ['GDI_VehLMastodon_VoiceAttack', 'GDI_VehLMastodon_VoiceMoveAttack'],
+      created: ['GDI_VehLMastodon_VoiceCreate'],
+      die: ['VehicleLarge_DieExplosion', 'GDI_CrawlerBVehicle_DieExplosionMS'],
+      move_start: ['GDI_VehicleL_MoveStart'],
+      fire: ['GDI_CrawlerBOffense_CannonFire', 'GDI_MammothTank_CannonFireMS'],
+      impact: ['GDI_CrawlerBOffense_CannonImpactExplosion'],
+    },
+  },
+  {
+    id: 'C4GDI_REFRACTOR',
+    xml: path.join(XML_ROOT, 'Units/GDIVehicleAF.xml'),
+    container: 'GUL_VEHICLEAF_SKN',
+    skeleton: 'GUL_VEHICLEAF_SKL',
+    animPrefix: 'GUL_VEHICLEAF_',
+    icon: 'Btn_GDI_Vehicle_AF',
+    dmgTexture: 'GUL_VehicleAF_DMG',
+    skipSubmeshes: [/\.FXMUZZLE/i],
+    keepAnims: [/_IDLA$/i, /_MOVA$/i, /_ATKA1$/i, /_ATKA2$/i, /_ATKA3$/i, /_DIEA$/i],
+    audio: {
+      select: ['GDI_VehAFRefractor_VoiceSelect', 'GDI_VehAFRefractor_VoiceSelectMS'],
+      move: ['GDI_VehAFRefractor_VoiceMove'],
+      attack: ['GDI_VehAFRefractor_VoiceAttack', 'GDI_VehAFRefractor_VoiceMoveAttack'],
+      created: ['GDI_VehAFRefractor_VoiceCreate'],
+      die: ['VehicleLarge_DieExplosion', 'VehicleMedium_DieExplosion'],
+      move_start: ['GDI_Refractor_VehAF_MoveStart'],
+      fire: ['GDI_Refractor_VehAF_LaserWeaponFire', 'GDI_Medium_LaserMS'],
     },
   },
   {
@@ -519,6 +723,15 @@ const streams = {
 const allRows = [...streams.static.rows, ...streams.global.rows, ...streams.audio.rows];
 const byName = new Map(allRows.map(r => [r.name.toLowerCase(), r]));
 const byId = new Map(allRows.map(r => [`${r.type}:${r.inst}`, r]));
+if (process.argv.includes('--list-assets')) {
+  const needle = process.argv[process.argv.indexOf('--list-assets') + 1];
+  if (!needle || needle.startsWith('--')) throw new Error('--list-assets requires a name');
+  for (const row of allRows.filter(r => r.name.toLowerCase().includes(needle.toLowerCase()))) {
+    console.log(row.name, row.references.map(([type, inst]) => byId.get(type + ':' + inst)?.name).filter(Boolean).join(', '));
+  }
+  staticBig.close(); globalBig.close(); audioBig.close();
+  process.exit(0);
+}
 const rawBin = r => streams[r.stream].bin.subarray(r.offset, r.offset + r.sz);
 const cdataBuf = r => {
   const key = `data\\${r.stream}\\cdata\\${r.type.toString(16).padStart(8, '0')}.${r.typeHash.toString(16).padStart(8, '0')}.${r.inst.toString(16).padStart(8, '0')}.${r.instHash.toString(16).padStart(8, '0')}.cdata`;
@@ -553,7 +766,20 @@ function extractIcon(iconName, outPath) {
   fs.writeFileSync(outPath, encodePng(w, h, cropRgba(getTextureRgba(atlas), x, y, w, h)));
 }
 
-extractIcon('AiSlotIconGDI', path.join(ASSET_OUT, 'gdi_emblem.png'));
+const miningOnly = process.argv.includes('--mining-only');
+const miningTargets = [
+  {
+    id: 'C4GDI_MINING_STATION', xml: path.join(XML_ROOT, '../Neutral/Structures/ResourceStructure.xml'),
+    container: 'TB_PRSTRUCTURE_SKN', skeleton: 'TB_PRSTRUCTURE_SKL', animPrefix: 'TB_PRSTRUCTURE_',
+    icon: 'Portrait_ResourceStructure', skipSubmeshes: [/\.PLANE/i], keepAnims: [], audio: {},
+  },
+  {
+    id: 'C4GDI_MINING_DRONE', xml: path.join(XML_ROOT, 'PlayerPowers/Units/GDIScoutDrone.xml'),
+    container: 'GDIAIRCRAFTZ', skeleton: 'GDIAIRCRAFTZ', animPrefix: 'GDIAIRCRAFTZ_',
+    skipSubmeshes: [], keepAnims: [], audio: {},
+  },
+];
+if (!miningOnly) extractIcon('AiSlotIconGDI', path.join(ASSET_OUT, 'gdi_emblem.png'));
 
 // Rich bone-name dictionary from XMLs + explicit common suffixes
 const boneNames = new Map();
@@ -568,6 +794,7 @@ for (const common of [
   'FX_CON01', 'FX_CON02', 'FX_LFAN', 'FX_RFAN', 'FXMG01', 'FXMG02', 'FXAA01', 'FXAA02',
   'B_WEAPONA_FX', 'BARREL', 'BARREL01', 'BARREL02', 'GH_PITCH', 'PITCH', 'PITCH01', 'PITCH02',
   'TIRE01', 'TIRE02', 'TIRE03', 'TIRE04', 'TIRE05', 'TIRE06', 'TIRE07', 'TIRE08',
+  'GP_TYRE_01', 'GP_TYRE_02', 'GP_TYRE_03', 'GP_TYRE_04',
   'VF_CANN3', 'VF_CANN5', 'CHASSIS', 'BODY', 'HEAD', 'TORSO', 'PELVIS',
 ]) addWord(common);
 
@@ -589,7 +816,108 @@ scanXmlWords(XML_ROOT);
 const audioCatalog = { specs: {}, entries: {} };
 const summary = [];
 
-for (const t of TARGETS) {
+function collectAnimations(t) {
+  const xml = fs.readFileSync(t.xml, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const referenced = new Set(Array.from(xml.matchAll(/\bAnimationName\s*=\s*"([^"]+)"/gi), m => m[1].toUpperCase()));
+  const clips = {};
+  for (const row of streams.static.rows) {
+    if (!row.name.startsWith('W3DAnimation:')) continue;
+    const animName = row.name.split(':')[1];
+    if (!animName.toUpperCase().startsWith(t.animPrefix.toUpperCase())) continue;
+    if (t.id === 'C4GDI_MINING_STATION' && /_FX_/i.test(animName)) continue;
+    if (!referenced.has(animName.toUpperCase()) && !t.keepAnims.some(re => re.test(animName))) continue;
+    const ab = rawBin(row);
+    const hierIdx = ab.readUInt32LE(4), nframes = ab.readUInt32LE(8), fps = ab.readUInt32LE(12), chCnt = ab.readUInt32LE(16), chPtr = ab.readUInt32LE(20);
+    const hierRef = byId.get(`${row.references[hierIdx - 1][0]}:${row.references[hierIdx - 1][1]}`);
+    if (!hierRef || hierRef.name.split(':')[1].toUpperCase() !== t.skeleton.toUpperCase()) continue;
+    const channels = [];
+    const typeNames = ['XTranslation', 'YTranslation', 'ZTranslation', 'Orientation', 'Visibility'];
+    for (let ci = 0; ci < chCnt; ci++) {
+      const p = chCnt > 1 ? ab.readUInt32LE(chPtr + ci * 4) : ab.readUInt32LE(chPtr);
+      const typ = ab.readUInt32LE(p), kind = ab.readUInt32LE(p + 4), padded = ab.readUInt32LE(p + 8), vecLen = ab.readUInt32LE(p + 12), pivot = ab.readUInt32LE(p + 16);
+      if (kind > 4) continue;
+      let framesArr = null;
+      if (typ === 0x77f97305) {
+        const scale = ab.readFloatLE(p + 20);
+        const initCnt = ab.readUInt32LE(p + 24), initPtr = ab.readUInt32LE(p + 28);
+        const bits = ab.readUInt32LE(p + 32), compCnt = ab.readUInt32LE(p + 36), compPtr = ab.readUInt32LE(p + 40);
+        const initial = [];
+        for (let k = 0; k < initCnt; k++) initial.push(ab.readFloatLE(initPtr + k * 4));
+        framesArr = decodeDelta({ num_frames: padded, vector_length: vecLen, scale, initial, num_bits: bits, compressed_values: ab.subarray(compPtr, compPtr + compCnt) }, nframes);
+      } else if (typ === 0x60d8cf69) {
+        // AnimationChannelTimecoded (AssetTypeW3D.xsd): FrameAndBinaryFlag (bit15 = BinaryMove step) + Values
+        const kc = ab.readUInt32LE(p + 20), kp = ab.readUInt32LE(p + 24), vc = ab.readUInt32LE(p + 28), vp = ab.readUInt32LE(p + 32);
+        const keys = [], vals = [];
+        for (let k = 0; k < kc; k++) keys.push(ab.readUInt16LE(kp + k * 2));
+        for (let k = 0; k < vc; k++) vals.push(ab.readFloatLE(vp + k * 4));
+        const slerpQuat = (a, b, t) => {
+          let bx = b[0], by = b[1], bz = b[2], bw = b[3];
+          let dot = a[0] * bx + a[1] * by + a[2] * bz + a[3] * bw;
+          if (dot < 0) { dot = -dot; bx = -bx; by = -by; bz = -bz; bw = -bw; }
+          let s0, s1;
+          if (dot > 0.9995) { s0 = 1 - t; s1 = t; }
+          else { const th = Math.acos(Math.min(1, dot)), sn = Math.sin(th); s0 = Math.sin((1 - t) * th) / sn; s1 = Math.sin(t * th) / sn; }
+          const out = [s0 * a[0] + s1 * bx, s0 * a[1] + s1 * by, s0 * a[2] + s1 * bz, s0 * a[3] + s1 * bw];
+          const nrm = Math.hypot(out[0], out[1], out[2], out[3]) || 1;
+          return out.map(v => v / nrm);
+        };
+        framesArr = [];
+        for (let f = 0; f < nframes; f++) {
+          let ki = 0;
+          for (let j = keys.length - 1; j >= 0; j--) { if ((keys[j] & 0x7fff) <= f) { ki = j; break; } }
+          const f0 = keys[ki] & 0x7fff;
+          const v0 = vals.slice(ki * vecLen, (ki + 1) * vecLen);
+          if (ki + 1 < keys.length) {
+            const rawNext = keys[ki + 1];
+            const binaryMove = (rawNext & 0x8000) !== 0;
+            const f1 = rawNext & 0x7fff;
+            if (!binaryMove && f1 > f0 && f > f0) {
+              const t = (f - f0) / (f1 - f0);
+              const v1 = vals.slice((ki + 1) * vecLen, (ki + 2) * vecLen);
+              if (vecLen === 4) framesArr.push(slerpQuat(v0, v1, t));
+              else framesArr.push(v0.map((a, idx) => a + (v1[idx] - a) * t));
+              continue;
+            }
+          }
+          framesArr.push(v0);
+        }
+      }
+      if (!framesArr) continue;
+      channels.push({
+        bone: pivot,
+        type: typeNames[kind],
+        frames: vecLen > 1 ? framesArr.map(v => v.map(x => Number(x.toFixed(5)))) : framesArr.map(v => Number(v[0].toFixed(5))),
+      });
+    }
+    let key = animName.toUpperCase().replace(t.animPrefix.toUpperCase(), '');
+    if (key === 'UT1_IDLA' || key === 'UT1_AIDA') key = 'IDLA';
+    if (key === 'UT2_AIDA') key = 'UT2_IDLA';
+    if (key === 'UT3_AIDA') key = 'UT3_IDLA';
+    if (key === 'T1_BLDA') key = 'BLDA';
+    clips[key] = { fps, frames: nframes, channels };
+  }
+  return clips;
+}
+
+if (process.argv.includes('--animations-only')) {
+  for (const target of TARGETS) {
+    const dest = path.join(ASSET_OUT, target.id, 'animations.json');
+    const updated = JSON.stringify(collectAnimations(target));
+    if (fs.readFileSync(dest, 'utf8') !== updated) {
+      fs.writeFileSync(dest, updated);
+      console.log('Updated animations:', target.id);
+    }
+  }
+  staticBig.close();
+  globalBig.close();
+  audioBig.close();
+  process.exit(0);
+}
+
+const mastodon = TARGETS.find(t => t.id === 'C4GDI_MASTODON');
+const deathRig = { ...mastodon, container: 'GUVEHICLEL_DIEA', skeleton: 'GUVEHICLEL_DIEA', dmgTexture: '', filePrefix: 'death_' };
+const deathOnly = process.argv.includes('--death-rig-only');
+for (const t of miningOnly ? miningTargets : deathOnly ? [deathRig] : [...TARGETS, ...miningTargets, deathRig]) {
   const unitOut = path.join(ASSET_OUT, t.id);
   fs.mkdirSync(unitOut, { recursive: true });
 
@@ -722,96 +1050,27 @@ for (const t of TARGETS) {
       } else if (typ === 0x89181982) constants[key] = mb.readInt32LE(ptr + 12);
       else if (typ === 0xa3f84c3d) constants[key] = Boolean(mb[ptr + 12]);
     }
-    meshes.push({ name: meshId, vertices: verts, normals, uv, uv2, colors, bones: joints, weights, indices, material, native_material: { shader, technique, constants } });
+    const tech_tier = /\.TECH3$/i.test(meshId) ? 3 : ((/\.TECH2$/i.test(meshId) || /_UPG$/i.test(meshId) || /\.UPGRADE$/i.test(meshId) || /_UPGRADE$/i.test(meshId)) ? 2 : 1);
+    meshes.push({ name: meshId, tech_tier, vertices: verts, normals, uv, uv2, colors, bones: joints, weights, indices, material, native_material: { shader, technique, constants } });
   }
 
-  // 3. Animations
-  const clips = {};
-  for (const row of streams.static.rows) {
-    if (!row.name.startsWith('W3DAnimation:')) continue;
-    const animName = row.name.split(':')[1];
-    if (!animName.toUpperCase().startsWith(t.animPrefix.toUpperCase())) continue;
-    if (!t.keepAnims.some(re => re.test(animName))) continue;
-    const ab = rawBin(row);
-    const hierIdx = ab.readUInt32LE(4), nframes = ab.readUInt32LE(8), fps = ab.readUInt32LE(12), chCnt = ab.readUInt32LE(16), chPtr = ab.readUInt32LE(20);
-    const hierRef = byId.get(`${row.references[hierIdx - 1][0]}:${row.references[hierIdx - 1][1]}`);
-    if (!hierRef || hierRef.name.split(':')[1].toUpperCase() !== t.skeleton.toUpperCase()) continue;
-    const channels = [];
-    const typeNames = ['XTranslation', 'YTranslation', 'ZTranslation', 'Orientation', 'Visibility'];
-    for (let ci = 0; ci < chCnt; ci++) {
-      const p = chCnt > 1 ? ab.readUInt32LE(chPtr + ci * 4) : ab.readUInt32LE(chPtr);
-      const typ = ab.readUInt32LE(p), kind = ab.readUInt32LE(p + 4), padded = ab.readUInt32LE(p + 8), vecLen = ab.readUInt32LE(p + 12), pivot = ab.readUInt32LE(p + 16);
-      if (kind > 4) continue;
-      let framesArr = null;
-      if (typ === 0x77f97305) {
-        const scale = ab.readFloatLE(p + 20);
-        const initCnt = ab.readUInt32LE(p + 24), initPtr = ab.readUInt32LE(p + 28);
-        const bits = ab.readUInt32LE(p + 32), compCnt = ab.readUInt32LE(p + 36), compPtr = ab.readUInt32LE(p + 40);
-        const initial = [];
-        for (let k = 0; k < initCnt; k++) initial.push(ab.readFloatLE(initPtr + k * 4));
-        framesArr = decodeDelta({ num_frames: padded, vector_length: vecLen, scale, initial, num_bits: bits, compressed_values: ab.subarray(compPtr, compPtr + compCnt) }, nframes);
-      } else if (typ === 0x60d8cf69) {
-        // AnimationChannelTimecoded (AssetTypeW3D.xsd): FrameAndBinaryFlag (bit15 = BinaryMove step) + Values
-        const kc = ab.readUInt32LE(p + 20), kp = ab.readUInt32LE(p + 24), vc = ab.readUInt32LE(p + 28), vp = ab.readUInt32LE(p + 32);
-        const keys = [], vals = [];
-        for (let k = 0; k < kc; k++) keys.push(ab.readUInt16LE(kp + k * 2));
-        for (let k = 0; k < vc; k++) vals.push(ab.readFloatLE(vp + k * 4));
-        const slerpQuat = (a, b, t) => {
-          let bx = b[0], by = b[1], bz = b[2], bw = b[3];
-          let dot = a[0] * bx + a[1] * by + a[2] * bz + a[3] * bw;
-          if (dot < 0) { dot = -dot; bx = -bx; by = -by; bz = -bz; bw = -bw; }
-          let s0, s1;
-          if (dot > 0.9995) { s0 = 1 - t; s1 = t; }
-          else { const th = Math.acos(Math.min(1, dot)), sn = Math.sin(th); s0 = Math.sin((1 - t) * th) / sn; s1 = Math.sin(t * th) / sn; }
-          const out = [s0 * a[0] + s1 * bx, s0 * a[1] + s1 * by, s0 * a[2] + s1 * bz, s0 * a[3] + s1 * bw];
-          const nrm = Math.hypot(out[0], out[1], out[2], out[3]) || 1;
-          return out.map(v => v / nrm);
-        };
-        framesArr = [];
-        for (let f = 0; f < nframes; f++) {
-          let ki = 0;
-          for (let j = keys.length - 1; j >= 0; j--) { if ((keys[j] & 0x7fff) <= f) { ki = j; break; } }
-          const f0 = keys[ki] & 0x7fff;
-          const v0 = vals.slice(ki * vecLen, (ki + 1) * vecLen);
-          if (ki + 1 < keys.length) {
-            const rawNext = keys[ki + 1];
-            const binaryMove = (rawNext & 0x8000) !== 0;
-            const f1 = rawNext & 0x7fff;
-            if (!binaryMove && f1 > f0 && f > f0) {
-              const t = (f - f0) / (f1 - f0);
-              const v1 = vals.slice((ki + 1) * vecLen, (ki + 2) * vecLen);
-              if (vecLen === 4) framesArr.push(slerpQuat(v0, v1, t));
-              else framesArr.push(v0.map((a, idx) => a + (v1[idx] - a) * t));
-              continue;
-            }
-          }
-          framesArr.push(v0);
-        }
-      }
-      if (!framesArr) continue;
-      channels.push({
-        bone: pivot,
-        type: typeNames[kind],
-        frames: vecLen > 1 ? framesArr.map(v => v.map(x => Number(x.toFixed(5)))) : framesArr.map(v => Number(v[0].toFixed(5))),
-      });
-    }
-    let key = animName.toUpperCase().replace(t.animPrefix.toUpperCase(), '');
-    if (key === 'UT1_IDLA' || key === 'UT1_AIDA') key = 'IDLA';
-    if (key === 'T1_BLDA') key = 'BLDA';
-    clips[key] = { fps, frames: nframes, channels };
-  }
+  const clips = collectAnimations(t);
 
   let damage_texture = '';
   if (t.dmgTexture) {
-    const dmgObj = byName.get(('Texture:' + t.dmgTexture).toLowerCase());
+    let dmgObj = byName.get(('Texture:' + t.dmgTexture).toLowerCase());
+    if (!dmgObj && t.dmgTexture.endsWith('_DMG')) {
+      dmgObj = byName.get(('Texture:' + t.dmgTexture.replace(/_DMG$/, '_D')).toLowerCase());
+    }
     if (dmgObj) {
       const dmgFile = dmgObj.name.split(':')[1] + '.png';
       saveTexturePng(dmgObj, path.join(unitOut, dmgFile));
       damage_texture = dmgFile;
     }
   }
-  fs.writeFileSync(path.join(unitOut, 'skin.json'), JSON.stringify({ bones, meshes, damage_texture }));
-  fs.writeFileSync(path.join(unitOut, 'animations.json'), JSON.stringify(clips));
+  fs.writeFileSync(path.join(unitOut, (t.filePrefix || '') + 'skin.json'), JSON.stringify({ bones, meshes, damage_texture }));
+  fs.writeFileSync(path.join(unitOut, (t.filePrefix || '') + 'animations.json'), JSON.stringify(clips));
+  if (t.filePrefix) continue;
 
   // 4. Icon
   if (t.icon) {
@@ -819,6 +1078,10 @@ for (const t of TARGETS) {
     fs.copyFileSync(path.join(unitOut, 'button.png'), path.join(unitOut, 'portrait.png'));
   }
 
+  if (miningTargets.includes(t)) {
+    console.log(t.id, meshes.length, 'meshes', Object.keys(clips));
+    continue;
+  }
   // 5. Full Audio Suite
   const snrDir = path.join(REF_OUT, 'snr', t.id);
   fs.mkdirSync(snrDir, { recursive: true });
@@ -902,6 +1165,81 @@ for (const t of TARGETS) {
     namedBones: bones.map(b => b.name).filter(n => !n.startsWith('bone_')),
   });
   console.log(`[OK] ${t.id}: clips=[${Object.keys(clips).join(',')}] voices=[${Object.keys(unitVoices).join(',')}] bones_named=${bones.filter(b=>!b.name.startsWith('bone_')).length}`);
+}
+
+// 6. Global Tech Tier icons & upgrade audio
+if (deathOnly || miningOnly) {
+  staticBig.close(); globalBig.close(); audioBig.close();
+  process.exit(0);
+}
+const uiOut = path.join(ASSET_OUT, 'ui');
+fs.mkdirSync(uiOut, { recursive: true });
+for (const [iconName, outName] of [
+  ['Button_UpgradeGDITechTier1', 'tech_t1.png'],
+  ['Button_UpgradeGDITechTier2', 'tech_t2.png'],
+  ['Button_UpgradeGDITechTier3', 'tech_t3.png'],
+]) {
+  try {
+    extractIcon(iconName, path.join(uiOut, outName));
+    console.log(`[OK] UI icon: ${iconName} -> ${outName}`);
+  } catch (e) {
+    console.log(`[WARN] UI icon missing: ${iconName}`);
+  }
+}
+const uiAudioSpecs = {
+  CNC4_TECH_UPGRADE: ['GDI_Generic_VehicleUpgrade', 'Upgrade_CompositeArmor'],
+  CNC4_TECH_T2_EVA: ['UpgradeEngineer_UOTier2Tech', 'GDI_Generic_VehicleUpgrade'],
+  CNC4_TECH_T3_EVA: ['UpgradeEngineer_UOTier3Tech', 'GDI_Generic_VehicleUpgrade'],
+};
+const uiSnrDir = path.join(REF_OUT, 'snr', 'ui');
+fs.mkdirSync(uiSnrDir, { recursive: true });
+for (const [specName, candidates] of Object.entries(uiAudioSpecs)) {
+  const audioFiles = [];
+  for (const evName of candidates) {
+    const startRow = byName.get(('AudioEvent:' + evName).toLowerCase()) || byName.get(('Multisound:' + evName).toLowerCase());
+    if (!startRow) continue;
+    const queue = [startRow], seen = new Set();
+    while (queue.length && audioFiles.length < 2) {
+      const cur = queue.shift();
+      if (!cur || seen.has(cur.name)) continue;
+      seen.add(cur.name);
+      if (cur.name.startsWith('AudioFile:')) audioFiles.push(cur);
+      else for (const ref of cur.references) { const nxt = byId.get(`${ref[0]}:${ref[1]}`); if (nxt) queue.push(nxt); }
+    }
+    if (audioFiles.length) break;
+  }
+  const soundKeys = [];
+  for (const af of audioFiles) {
+    const afName = af.name.split(':')[1];
+    const safe = 'AudioFile_' + afName.replace(/[^\w.-]/g, '_');
+    const soundKey = ('cnc4_' + afName).toLowerCase();
+    const wavPath = path.join(uiOut, safe + '.wav');
+    if (!fs.existsSync(wavPath)) {
+      const hdr = rawBin(af), cd = cdataBuf(af);
+      const hp = hdr.readUInt32LE(20), hl = hdr.readUInt32LE(24);
+      let snrBuf = cd;
+      if (hl > 0 && hp + hl <= hdr.length) {
+        if (cd) fs.writeFileSync(path.join(uiSnrDir, safe + '.sns'), cd);
+        snrBuf = hdr.subarray(hp, hp + hl);
+      }
+      if (!snrBuf) continue;
+      const snrPath = path.join(uiSnrDir, safe + '.snr');
+      fs.writeFileSync(snrPath, snrBuf);
+      execFileSync(VGMSTREAM, ['-i', '-o', wavPath, snrPath], { stdio: 'pipe' });
+    }
+    const winfo = parseWavInfo(fs.readFileSync(wavPath));
+    audioCatalog.entries[soundKey] = {
+      file: `res://assets/cnc4/gdi/ui/${safe}.wav`,
+      sampleRate: winfo.sampleRate,
+      channels: winfo.channels,
+      durMs: winfo.durMs,
+    };
+    soundKeys.push(soundKey);
+  }
+  if (soundKeys.length) {
+    audioCatalog.specs[specName] = { sounds: soundKeys, volume: 90, priority: 10, loop: false };
+    console.log(`[OK] UI audio: ${specName} -> [${soundKeys.join(',')}]`);
+  }
 }
 
 fs.writeFileSync(path.join(REF_OUT, 'extract_summary.json'), JSON.stringify({ summary, audioCatalog }, null, 2));

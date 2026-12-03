@@ -98,7 +98,11 @@ func overlay_key(tile: Array, broken_cells: Dictionary) -> String:
 	if name == "BRIDGE1" or name == "BRIDGE2" or name == "BRIDGEB1" or name == "BRIDGEB2":
 		var before:bool=broken_cells.has(cell-direction)
 		var after:bool=broken_cells.has(cell+direction)
-		return name+":"+str(7 if before else 8) if before!=after else original
+		if before != after:
+			return name + ":" + str(7 if before else 8)
+		if int(tile[3]) in [7, 8, 16, 17]:
+			return name + ":0"
+		return original
 	var replacement := damaged_name(name, broken_cells.has(cell - direction), broken_cells.has(cell + direction))
 	if replacement == name: return original
 	var cached_key = _prefix_key_cache.get(replacement)
@@ -115,16 +119,22 @@ static func _span_matches_baked(span: Rect2, broken: Array, prebroken_spans: Dic
 		current_count += 1
 	return current_count == baked.size()
 
-func rebuild(id: String, broken: Array) -> void:
+func rebuild(id: String, broken: Array, draw_low_only := false) -> void:
 	patches.clear()
 	if not Maps.has(id): return
 	var row := Maps.data(id)
 	var prebroken_spans: Dictionary = row.prebroken_bridge_spans
-	if broken.is_empty() and prebroken_spans.is_empty(): return
+	if not draw_low_only and broken.is_empty() and prebroken_spans.is_empty(): return
 	var dirty_spans: Array = []
-	for span: Rect2 in row.bridge_decks:
-		if not _span_matches_baked(span, broken, prebroken_spans):
-			dirty_spans.append(span)
+	if draw_low_only:
+		var low_decks: Dictionary = row.get("low_bridge_decks", {})
+		for span: Rect2 in row.bridge_decks:
+			if low_decks.has(span):
+				dirty_spans.append(span)
+	else:
+		for span: Rect2 in row.bridge_decks:
+			if not _span_matches_baked(span, broken, prebroken_spans):
+				dirty_spans.append(span)
 	if dirty_spans.is_empty(): return
 	prepare(id)
 	var broken_cells := {}
@@ -135,6 +145,8 @@ func rebuild(id: String, broken: Array) -> void:
 	for span: Rect2 in dirty_spans:
 		var watch_list: Array = _span_watch_cells.get(span, [])
 		var sig := PackedInt32Array()
+		if draw_low_only:
+			sig.append(-1)
 		for wi in watch_list.size():
 			if broken_cells.has(watch_list[wi]):
 				sig.append(wi)
@@ -147,6 +159,7 @@ func rebuild(id: String, broken: Array) -> void:
 		# Same order and projection as native_maps.py. Include nearby bridges if bounds overlap.
 		var tiles: Array = _span_tiles.get(span, row.bridges)
 		for tile: Array in tiles:
+			if draw_low_only and not str(tile[2]).begins_with("LOBRDG"): continue
 			var key := overlay_key(tile, broken_cells)
 			if key.is_empty(): continue
 			var origin := Vector2i((float(tile[0]) - 3.5) * 24, (float(tile[1]) - 3.5) * 24)

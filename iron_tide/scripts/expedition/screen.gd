@@ -1009,8 +1009,14 @@ func build_routes() -> void:
 		kpi_box.add_child(label("敌军 %d 家（%s） · 我方 %d 家 · 多线额外 +%d 补给"%[route.get("enemy_count",1),enemy_label,1+route.get("support_contacts",[]).size(),route.get("front_bonus",0)],14,Style.GOLD))
 		kpi_box.add_child(label("难度 %s · 开局资金 %d · 基础胜利补给 +%d（装备/藏品另计）"%[GameData.DIFFICULTY_NAMES[Campaign.difficulty(run.stage)],Campaign.funds(run.stage) + Campaign.EXTRA_FUNDS,Campaign.victory_supplies(run.stage,is_elite)],13,Style.TEXT))
 		kpi_box.add_child(label("额外胜利收益：军需券 +%d · 战略核心 +%d"%[income.credits,income.cores],13,Style.GOLD))
+		var patrol=preload("res://scripts/expedition/gdi_patrol.gd")
+		var pledge:Dictionary=patrol.due(run)
+		if not pledge.is_empty():
+			kpi_box.add_child(label("开局支援 · "+patrol.name_of(pledge)+" · 绿色友军自主行动",13,Style.OK))
 		for contact:Dictionary in route.get("support_contacts",[]):
-			kpi_box.add_child(label("友军参战："+str(contact.name)+" · 独立基地与生产",13,Style.OK))
+			var same_game:bool=preload("res://scripts/expedition/rules.gd").contact_grants_build_rights(str(run.get("country","")),str(contact.get("country","")))
+			var tag:="" if same_game else " · 跨作增援"
+			kpi_box.add_child(label("友军参战：%s（%s） · 独立基地与生产%s"%[str(contact.name),str(contact.get("country","")),tag],13,Style.OK))
 
 		# 主线任务与词条盒
 		var mission_box:=panel(box,Color("#0f1e2b"),Style.BORDER_SOFT,0,0,10,8)
@@ -1397,7 +1403,9 @@ func build_history() -> void:
 		var cbox:=panel(body,Style.BG_PANEL,Style.BORDER,0,0,14,10)
 		cbox.add_child(label("战区联络人 · 约定支援",18,Style.GOLD))
 		for contact:Dictionary in contacts:
-			cbox.add_child(label("%s\n%s\n约定第 %d 关独立友军参战 · %s"%[contact.name,contact.bio,contact.stage,"待赴约" if int(contact.stage)>=int(Expedition.state.stage) else "已赴约"],13,Style.CYAN))
+			var same_game:bool=preload("res://scripts/expedition/rules.gd").contact_grants_build_rights(str(Expedition.state.get("country","")),str(contact.get("country","")))
+			var right_text:="同游戏：增援权 + 建造权" if same_game else "不同游戏：仅增援权"
+			cbox.add_child(label("%s（%s）\n%s\n约定第 %d 关独立友军参战 · %s · %s"%[contact.name,str(contact.get("country","")),contact.bio,contact.stage,right_text,"待赴约" if int(contact.stage)>=int(Expedition.state.stage) else "已赴约"],13,Style.CYAN))
 	var econ_box:=panel(body,Color("#112332"),Style.CYAN_DIM,0,0,14,10)
 	econ_box.add_child(label(Insights.economy_text(Expedition.state),14,Style.GOLD))
 	for report:Dictionary in Expedition.state.get("battle_reports",[]):

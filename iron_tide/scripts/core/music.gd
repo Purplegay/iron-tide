@@ -26,6 +26,7 @@ var _mix := 1.0
 var _gain := 0.0
 var _requested_stage := "battle"
 var combat_id := ""
+var gdi_phase := "battle"
 var _segment := Vector2.ZERO
 var _outgoing_end := 0.0
 var _music_random := RandomNumberGenerator.new()
@@ -82,11 +83,12 @@ func load_tracks() -> void:
 		if not item is Dictionary: continue
 		var track_faction: String = item.get("faction", "allied")
 		var yuri_win: bool = faction == "yuri" and track_faction == "japan" and item.get("stage") == "match_win"
+		if faction == "gdi" and track_faction == "shared" and item.stage in ["explore", "threat"]: continue
 		if track_faction not in [faction, "shared"] and not yuri_win: continue
 		if _expected_title.is_empty(): _expected_title = str(item.get("title", ""))
 		if ResourceLoader.exists(str(item.get("file", ""))): tracks.append(item)
 
-func set_context(next: String, player_faction := "", start_exploring := false, map_track := "", saved_combat := "", mood := "battle", yuriko_quiet := false, start_threatened := false) -> void:
+func set_context(next: String, player_faction := "", start_exploring := false, map_track := "", saved_combat := "", mood := "battle", yuriko_quiet := false, start_threatened := false, saved_phase := "battle") -> void:
 	var reset := context != "battle" or (not player_faction.is_empty() and faction != player_faction)
 	if not player_faction.is_empty() and faction != player_faction:
 		_halt()
@@ -99,6 +101,7 @@ func set_context(next: String, player_faction := "", start_exploring := false, m
 	if next == "battle":
 		if reset:
 			_requested_stage = mood if COMBAT_SEGMENTS.has(mood) else "battle"
+			gdi_phase = saved_phase
 			combat_id = _choose_combat(saved_combat)
 			uprising_triggered = false
 			_red_alert = false
@@ -137,6 +140,9 @@ func set_battle_stage(next_stage: String) -> void:
 
 func _base_stage() -> String:
 	if _yuriko_quiet and _requested_stage == "battle": return "yuriko_tension"
+	if faction == "gdi":
+		if exploring and gdi_phase == "post_combat": return "post_combat"
+		if not exploring and _requested_stage == "battle": return gdi_phase
 	if exploring: return "threat" if threatened else "explore"
 	return _requested_stage
 
@@ -161,9 +167,20 @@ func set_contact_stage(contact: String) -> void:
 	threatened = next_threatened
 	if cue.is_empty(): _apply_stage(_base_stage())
 
+func set_gdi_phase(phase: String, contact: String) -> void:
+	if faction != "gdi" or context != "battle" or _results: return
+	gdi_phase = phase
+	exploring = contact != "combat"
+	threatened = contact == "threat"
+	if cue.is_empty(): _apply_stage(_base_stage())
+
 func play_cue(kind: String) -> void:
 	if context != "battle" or _results: return
-	if kind not in SUPERWEAPON_CUES and kind not in ["yuriko","yuriko_tension","uprising"]: return
+	if faction == "gdi":
+		# CNC4 has crawler stingers but no RA3 uprising or superweapon event.
+		if kind in SUPERWEAPON_CUES or kind == "uprising": return
+		if kind not in ["small_enemy", "big_enemy", "big_player", "disadvantage", "yuriko", "yuriko_tension"]: return
+	elif kind not in SUPERWEAPON_CUES and kind not in ["yuriko","yuriko_tension","uprising"]: return
 	if cue in SUPERWEAPON_CUES:
 		if kind in SUPERWEAPON_CUES and kind != cue: _pending_superweapon = kind
 		return
@@ -202,7 +219,7 @@ func _desired_index() -> int:
 		for index in tracks.size():
 			if tracks[index].get("combat_id") == combat_id and tracks[index].stage == wanted:
 				return index
-	if COMBAT_SEGMENTS.has(stage) and not _results:
+	if faction != "gdi" and COMBAT_SEGMENTS.has(stage) and not _results:
 		for index in tracks.size():
 			if tracks[index].id == combat_id: return index
 		return -1
@@ -223,7 +240,7 @@ func next_track() -> void:
 	if not enabled or context not in ["battle","camp"]: return
 	var index := _desired_index()
 	if index < 0: return
-	var segment: Vector2 = COMBAT_SEGMENTS[stage] if tracks[index].stage == "battle" else Vector2.ZERO
+	var segment: Vector2 = COMBAT_SEGMENTS[stage] if faction != "gdi" and tracks[index].stage == "battle" else Vector2.ZERO
 	if current_index == index and _segment == segment and player.playing: return
 	var stream := load(str(tracks[index].file)) as AudioStreamMP3
 	if stream == null or stream.get_length() <= 0.0: return
@@ -339,6 +356,8 @@ func _process(_delta: float) -> void:
 	var target := _target_mix_gain()
 	_gain = move_toward(_gain, target, elapsed * (2.0 if target < _gain else 0.4))
 	_mix = minf(1.0, _mix + elapsed / CROSSFADE)
-	player.volume_linear = _gain * _mix
-	outgoing.volume_linear = _gain * (1.0 - _mix)
+	# Bus effects capture before the fader. Silence both inputs at zero volume.
+	var mix_gain := 0.0 if volume == 0.0 else _gain
+	player.volume_linear = mix_gain * _mix
+	outgoing.volume_linear = mix_gain * (1.0 - _mix)
 	if _mix >= 1.0 and outgoing.playing: outgoing.stop()

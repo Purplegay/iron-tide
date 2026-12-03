@@ -158,11 +158,24 @@ static func review_text(report:Dictionary) -> String:
 	if int(report.get("labs_secured",0))>0:lines.append("接管实验室：%d 座"%int(report.labs_secured))
 	if report.get("wave_intel",false):lines.append("带回黑匣子 · 下一关路线开放首波敌军情报")
 	if report.has("engineer_map"):lines.append("救出桥梁工兵 · 下一关可前往"+preload("res://scripts/expedition/campaign.gd").map_name(report.engineer_map)+"抢修侧桥")
+	if report.has("cnc4_xp"):lines.append("GDI 支线 · 指挥官经验 +%d"%int(report.cnc4_xp))
+	if report.has("gdi_chapter"):
+		var story=preload("res://scripts/expedition/gdi_stories.gd")
+		var book:Dictionary=story.BOOK[report.gdi_patrol.index]
+		lines.append("GDI 档案 · %s · 第%d章《%s》"%[book.name,report.gdi_chapter+1,book.chapters[report.gdi_chapter][0]])
+	if report.has("gdi_patrol"):
+		lines.append("支援已批准 · 第%d关开局 · %s"%[report.gdi_patrol.due,preload("res://scripts/expedition/gdi_patrol.gd").name_of(report.gdi_patrol)])
 	if int(report.get("field_kits",0))>0:lines.append("支线回收 · 维修包 +%d"%report.field_kits)
-	for contact:Dictionary in report.get("field_contacts",[]):lines.append("救援联络员：%s · 约定第 %d 关参战"%[contact.name,contact.stage])
+	for contact:Dictionary in report.get("field_contacts",[]):
+		var cross := false
+		for entry:Dictionary in report.get("cross_game_contacts",[]):
+			if str(entry.get("id","")) == str(contact.get("id","")) and int(entry.get("stage",-1)) == int(contact.get("stage",-2)):
+				cross = true
+				break
+		lines.append("救援联络员：%s · 约定第 %d 关参战%s"%[contact.name,contact.stage,"（不同游戏 · 仅增援权，不开放建造权）" if cross else ""])
 	for unit_id:String in report.get("training_permits",[]):
 		var unit:=GameData.get_unit(unit_id)
-		var facility:String={"GAPILE":"兵营","NAHAND":"兵营","GAWEAP":"战车工厂","NAWEAP":"战车工厂","GAAIRC":"空指部"}.get(unit.built_at,"生产设施")
+		var facility:String={"GAPILE":"兵营","NAHAND":"兵营","YABRCK":"兵营","R3S_BARR":"兵营","GAWEAP":"战车工厂","NAWEAP":"战车工厂","YAWEAP":"战车工厂","R3S_FACT":"战车工厂","GAAIRC":"空指部","R3S_AIR":"机场"}.get(unit.built_at,"生产设施")
 		lines.append("获赠本轮生产许可：%s · 己方%s生产，需雷达设施"%[unit.name,facility])
 	if report.has("auto_sale"):lines.append("战后自动出售 %d 个 · 返还 %d 补给"%[report.auto_sale.count,report.auto_sale.supplies])
 	return "\n".join(lines)

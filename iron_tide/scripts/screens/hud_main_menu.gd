@@ -6,6 +6,7 @@ const MenuYurikoHover = preload("res://scripts/ui/menu_yuriko_hover.gd")
 const MenuUnitParade = preload("res://scripts/ui/menu_unit_parade.gd")
 const MenuBriefings = preload("res://scripts/ui/menu_briefings.gd")
 const Upgrade = preload("res://scripts/ui/progression_upgrade.gd")
+const Cnc4Catalog = preload("res://scripts/rules/cnc4_commander_catalog.gd")
 
 const COL_CANVAS := Color(0.035, 0.051, 0.078)
 const COL_BAR := Color(0.051, 0.075, 0.114, 0.94)
@@ -636,6 +637,7 @@ func _build_terminal_column(idle_badge_state: String) -> VBoxContainer:
 	_skill_draw_btn.tree_exiting.connect(Events.meta_changed.disconnect.bind(on_meta_changed), CONNECT_ONE_SHOT)
 	_refresh_daily_draw_dot()
 	_add_terminal_tile(prog_grid, "涂 装", "单位外观 · 整套皮肤与独立挂件", get_tree().change_scene_to_file.bind("res://scenes/paint.tscn"))
+	col.add_child(_build_cnc4_commander_bar())
 
 	# 分区 2：档案与收藏（3 等分纯文字按钮，0 小图标）
 	var arch_spacer := Control.new()
@@ -824,6 +826,85 @@ func _add_terminal_tile(parent: Node, title: String, subtitle: String, cb: Calla
 	vb.add_child(s)
 
 	MenuSvg.attach_hover_sheen(btn, Color(0.54, 0.80, 1.0), 5.0, 0.82)
+	return btn
+
+func _build_cnc4_commander_bar() -> Button:
+	var btn := Button.new()
+	btn.name = "Cnc4CommanderMenuButton"
+	btn.text = "指挥官养成"
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.custom_minimum_size = Vector2(0, 52)
+	_apply_card_button_style(btn, Color(0.067, 0.100, 0.148, 0.96), Color(0.240, 0.420, 0.620, 0.92), 5)
+	btn.pressed.connect(func():
+		if get_tree().has_meta("cnc4_commander_return"):
+			get_tree().remove_meta("cnc4_commander_return")
+		get_tree().change_scene_to_file("res://scenes/cnc4_commander.tscn"))
+
+	var pad := MarginContainer.new()
+	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_theme_constant_override("margin_left", 14)
+	pad.add_theme_constant_override("margin_right", 14)
+	pad.add_theme_constant_override("margin_top", 6)
+	pad.add_theme_constant_override("margin_bottom", 6)
+	btn.add_child(pad)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 10)
+	pad.add_child(row)
+
+	var ic := TextureRect.new()
+	ic.name = "CommanderMenuIcon"
+	ic.texture = Cnc4Catalog.class_icon("ALL")
+	ic.custom_minimum_size = Vector2(26, 26)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(ic)
+
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 1)
+	row.add_child(vb)
+
+	var t := kit.make_label("指挥官养成", 15, COL_TEXT_BRIGHT)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(t)
+	var s := kit.make_label("C&C4 GDI 等级 · 兵种、防御建筑与研发授权", 11, COL_TEXT_SUB)
+	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	vb.add_child(s)
+
+	var pill := PanelContainer.new()
+	pill.name = "CommanderStatusPill"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(pill)
+
+	var pill_lbl := kit.make_label("", 11, Color(0.569, 0.961, 0.718))
+	pill_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(pill_lbl)
+
+	var refresh_pill := func():
+		if not is_instance_valid(pill) or not is_instance_valid(pill_lbl):
+			return
+		var st := Cnc4Catalog.stats("GDI")
+		var lv := int(st.level)
+		pill_lbl.text = "Lv.%d · 已激活 %d/%d" % [lv, int(st.active), int(st.total)]
+		pill_lbl.add_theme_color_override("font_color", Color(0.569, 0.961, 0.718))
+		pill.add_theme_stylebox_override("panel", kit.panel_style(Color(0.063, 0.165, 0.125, 0.94), Color(0.240, 0.620, 0.440), 4, 1, 5))
+	refresh_pill.call()
+	Events.meta_changed.connect(refresh_pill)
+	btn.tree_exiting.connect(func():
+		if Events.meta_changed.is_connected(refresh_pill):
+			Events.meta_changed.disconnect(refresh_pill), CONNECT_ONE_SHOT)
+
+	MenuSvg.attach_hover_sheen(btn, Color(0.95, 0.78, 0.34), 5.0, 0.85)
 	return btn
 
 func _add_archive_tile(parent: Node, title: String, subtitle: String, cb: Callable, locked: bool = false) -> Button:

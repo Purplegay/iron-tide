@@ -60,8 +60,12 @@
 
 每次新增或重烘单位、建筑及其动画层，同批完成高光优化并在实际战场加载验证。体素模型核对原版 VPL 法线高光、朝向和双倍贴图，SHP 素材保留原画明暗并核对双倍细节页。交付说明具体覆盖与验证范围。
 
-新增英雄或重制英雄/专属皮肤外观前，先读 [新英雄与皮肤美术及交付复盘手册](docs/memory/HERO_ART_AND_DELIVERY_LESSONS.md) 与 [硬表面 PBR 迁移手册](docs/memory/HARD_SURFACE_PBR_MODEL_PORTING_GUIDE.md)。凡制作 3D 模型（含英雄载具/战机/步兵及扩展单位）与 3D 特效，直接复刻仓库 RA3 扩展单位同款 **真 3D 实时 `SubViewport`（`MSAA_4X` + 动态超采样 + 实时自阴影 + 写实冷轧实钢/骨骼 PBR）与共享深度缓冲真 3D 特效/动态 3D 光源管线**，不再离线拍扁为 2D 图集或用 2D 纸片强画特效（既有 2D 图集仅作无头回退与经典像素风皮肤兼容）；逐零件还原已批准概念图细节，英雄头像统一为 `300×240` 圆角带中文名牌的电影级特写，载具/空军/舰船英雄必须同步制作 `*-driver.png` 驾驶员 NPC 人车同框头像并登记 `hero_portraits.gd` 的 `DRIVER_IDS` 与 `manifest.json`。交付前须完成零报错 `--import` 与私有隔离桌面真实 GPU 截屏目检。
+新增、重制或复核英雄外观、单位皮肤、英雄材质与局部辉光时，先加载 [英雄与皮肤设计 Skill](docs/skills/hero-skin-design/SKILL.md)。环境未安装时直接读取项目源文件。纯数值平衡、剧情或地图移植按各自流程处理。开工前先读 [新英雄与皮肤美术及交付复盘手册](docs/memory/HERO_ART_AND_DELIVERY_LESSONS.md) 与 [硬表面 PBR 迁移手册](docs/memory/HARD_SURFACE_PBR_MODEL_PORTING_GUIDE.md)。制作 3D 模型和特效时沿用 RA3 扩展单位的实时三维、写实硬表面或骨骼 PBR、共享深度及动态光源。展示页与普通地图沿用 `SubViewport`、`MSAA_4X`、动态超采样与实时自阴影。RA3 三维战场直接绘制英雄模型并接入地图光照和遮挡，保留姿态、骨骼与特效更新，停用重复的英雄预览绘制。高清模型不再离线拍扁为 2D 图集或用 2D 纸片强画特效（既有 2D 图集仅作无头回退与经典像素风皮肤兼容）；逐零件还原已批准概念图细节，英雄头像统一为 `300×240` 圆角带中文名牌的电影级特写，载具/空军/舰船英雄必须同步制作 `*-driver.png` 驾驶员 NPC 人车同框头像并登记 `hero_portraits.gd` 的 `DRIVER_IDS` 与 `manifest.json`。交付前须完成零报错 `--import` 与私有隔离桌面真实 GPU 截屏目检。
 
 用户已明确允许通过正版 Steam 库与官方 `CnC_Modding_Support` 下载并提取《命令与征服3：泰伯利亚战争》（C&C3，AppID `24790`）、《命令与征服3：凯恩之怒》（C&C3: KW，AppID `24810`）及《命令与征服4：泰伯利亚黄昏》（C&C4，AppID `47700`）的游戏素材（模型、贴图、特效、音频与 XML/Schema/Shader 元数据），供 Iron Tide 开发与烘焙使用；官方元数据统一位于 `../refs/ea-modding-support`，提取产物与中间缓存统一归档在 `../refs/` 下对应子目录，不污染游戏仓库源码目录。
 
 拆解、移植、续作或验收《命令与征服4：泰伯利亚黄昏》（C&C4）阵营、爬行者基地、单位、防御建筑、武器、3D 特效、技能与语音时，先加载 `cnc4-unit-porting`；未安装则直接读[仓库技能源文件](docs/skills/cnc4-unit-porting/SKILL.md)及其[踩坑与着色器速查](docs/skills/cnc4-unit-porting/references/pitfalls_and_shaders.md)。
+
+新增或移植 RA2、RA3、C&C4 单位时，保留同作战斗规则，同时检查跨作造价、实际生产时间和同预算战力。按 [混战造价校准记录](docs/memory/SESSION_2026-12-03_CROSS_ECONOMY.md) 登记来源、定位、参考血量与造价或有依据的特殊例外，执行仓库根 node tools/check-cross-economy.mjs 和隔离 cross_economy_regression，补该单位与同定位目标的实发及经济对照。
+
+涉及 RA3 的提问、排查、实现和验收，先加载 [ra3-uprising-reverse](docs/skills/ra3-uprising-reverse/SKILL.md)，以《红色警戒 3：起义时刻》零售版为第一对照来源。技能未安装时直接读仓库版本。区分资源绑定与实际触发，未证实的表现不得凭印象定案。

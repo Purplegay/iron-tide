@@ -22,34 +22,34 @@
           900
         ],
         "max_speed_damaged": 0.75,
-        "vision_native": 200.0,
+        "vision_native": 200,
         "armor": {
-          "MELEE": 0.0,
-          "SNIPER": 0.0,
+          "MELEE": 0,
+          "SNIPER": 0,
           "GUN": 0.5,
           "AUTO_CANNON": 0.5,
           "IMPACT": 0.75,
-          "FLAK": 1.0,
-          "ROCKET": 1.0,
-          "CANNON": 1.0,
-          "PRISM": 1.0,
-          "TESLA": 1.0,
-          "EXPLOSIVE": 1.0,
-          "CONCUSSIVE": 1.0,
+          "FLAK": 1,
+          "ROCKET": 1,
+          "CANNON": 1,
+          "PRISM": 1,
+          "TESLA": 1,
+          "EXPLOSIVE": 1,
+          "CONCUSSIVE": 1,
           "RADIATION": 0.05
         },
-        "aim_degrees": 20.0
+        "aim_degrees": 20
       },
       "cost": 2200,
-      "build_time": 22.0,
+      "build_time": 22,
       "production_seconds_native": true,
-      "hp": 750.0,
+      "hp": 750,
       "armor": "heavy",
       "ra2_armor": "heavy",
       "ra3_armor": "SovietAntiVehicleVehicleTech2Armor",
       "speed": 93.75,
       "radius": 22,
-      "sight": 750.0,
+      "sight": 750,
       "tags": [
         "vehicle"
       ],
@@ -59,7 +59,7 @@
       ],
       "move": {
         "speed": 93.75,
-        "rot": 90.0,
+        "rot": 90,
         "accel_time": 0.3,
         "accelerates": true,
         "turret": true,
@@ -73,9 +73,9 @@
       },
       "desc": "双门磁暴炮打击敌军。切换短路模式后，坦克停在原地，使周围的敌方地面载具瘫痪。",
       "weapon": {
-        "damage": 100.0,
-        "cooldown": 2.0,
-        "range": 225.0,
+        "damage": 100,
+        "cooldown": 2,
+        "range": 225,
         "min_range": 0,
         "projectile_speed": 0,
         "attack_type": "cannon",
@@ -87,9 +87,11 @@
       },
       "deployed_prone": false,
       "charge_weapon": {
-        "range": 75.0,
+        "range": 75,
         "cooldown": 0.5
-      }
+      },
+      "cnc4_scale": 1,
+      "cross_radius": 16
     },
     {
       "id": "R3APOC",
@@ -113,34 +115,34 @@
           8000
         ],
         "max_speed_damaged": 0.75,
-        "vision_native": 200.0,
+        "vision_native": 200,
         "armor": {
-          "MELEE": 0.0,
-          "SNIPER": 0.0,
+          "MELEE": 0,
+          "SNIPER": 0,
           "GUN": 0.5,
           "AUTO_CANNON": 0.25,
           "IMPACT": 0.75,
-          "ROCKET": 1.0,
+          "ROCKET": 1,
           "FLAK": 1.5,
-          "CANNON": 1.0,
-          "PRISM": 1.0,
-          "TESLA": 1.0,
+          "CANNON": 1,
+          "PRISM": 1,
+          "TESLA": 1,
           "EXPLOSIVE": 2.5,
           "CONCUSSIVE": 0.5,
           "RADIATION": 0.05
         },
-        "aim_degrees": 2.0
+        "aim_degrees": 2
       },
       "cost": 2000,
-      "build_time": 20.0,
+      "build_time": 20,
       "production_seconds_native": true,
-      "hp": 3000.0,
+      "hp": 3000,
       "armor": "heavy",
       "ra2_armor": "heavy",
       "ra3_armor": "SovietAntiVehicleVehicleTech3Armor",
-      "speed": 75.0,
+      "speed": 75,
       "radius": 30,
-      "sight": 750.0,
+      "sight": 750,
       "tags": [
         "vehicle"
       ],
@@ -149,8 +151,8 @@
         "NAWEAP"
       ],
       "move": {
-        "speed": 75.0,
-        "rot": 60.0,
+        "speed": 75,
+        "rot": 60,
         "accel_time": 0.2,
         "accelerates": true,
         "turret": true,
@@ -164,9 +166,9 @@
       },
       "desc": "双联主炮对付地面目标，履带能碾过步兵、普通载具和围墙。切换磁力鱼叉可将载具拉近碾碎，也能贴住建筑持续研磨。",
       "weapon": {
-        "damage": 100.0,
-        "cooldown": 2.0,
-        "range": 225.0,
+        "damage": 100,
+        "cooldown": 2,
+        "range": 225,
         "min_range": 0,
         "projectile_speed": 0,
         "attack_type": "cannon",
@@ -176,7 +178,9 @@
         "burst": 2,
         "burst_delay": 0.3
       },
-      "deployed_prone": false
+      "deployed_prone": false,
+      "cnc4_scale": 0.82,
+      "cross_radius": 19
     },
     {
       "id": "R3REAPER",
@@ -200,33 +204,33 @@
           4800
         ],
         "max_speed_damaged": 0.75,
-        "vision_native": 250.0,
+        "vision_native": 250,
         "armor": {
-          "MELEE": 0.0,
-          "SNIPER": 0.0,
+          "MELEE": 0,
+          "SNIPER": 0,
           "GUN": 0.25,
-          "AUTO_CANNON": 1.0,
+          "AUTO_CANNON": 1,
           "IMPACT": 0.75,
           "ROCKET": 0.75,
-          "FLAK": 1.0,
+          "FLAK": 1,
           "CANNON": 1.7,
           "PRISM": 1.7,
           "TESLA": 1.7,
-          "EXPLOSIVE": 1.0,
+          "EXPLOSIVE": 1,
           "RADIATION": 0.05
         },
-        "aim_degrees": 10.0
+        "aim_degrees": 10
       },
       "cost": 1200,
-      "build_time": 10.0,
+      "build_time": 10,
       "production_seconds_native": true,
-      "hp": 600.0,
+      "hp": 600,
       "armor": "heavy",
       "ra2_armor": "heavy",
       "ra3_armor": "SovietHeavyWalkerVehicleArmor",
-      "speed": 120.0,
+      "speed": 120,
       "radius": 22,
-      "sight": 750.0,
+      "sight": 750,
       "tags": [
         "vehicle"
       ],
@@ -235,8 +239,8 @@
         "NAWEAP"
       ],
       "move": {
-        "speed": 120.0,
-        "rot": 180.0,
+        "speed": 120,
+        "rot": 180,
         "accel_time": 0.01,
         "accelerates": true,
         "turret": true,
@@ -250,7 +254,7 @@
       },
       "desc": "用三门榴弹炮压制地面，火箭也能拦截飞机。指定地点后，它会跃过去并永久展开为固定炮塔，请先选好阵地。",
       "weapon": {
-        "damage": 15.0,
+        "damage": 15,
         "cooldown": 2.5,
         "range": 337.5,
         "min_range": 0,
@@ -262,7 +266,9 @@
         "burst": 3,
         "burst_delay": 0.2
       },
-      "deployed_prone": false
+      "deployed_prone": false,
+      "cnc4_scale": 1,
+      "cross_radius": 16
     }
   ],
   "art": {
@@ -1246,15 +1252,15 @@
     "faction": "soviet",
     "cost": 1200,
     "build_time": 0,
-    "hp": 900.0,
+    "hp": 900,
     "armor": "structure",
     "radius": 22,
-    "sight": 750.0,
+    "sight": 750,
     "tags": [
       "defense"
     ],
     "weapon": {
-      "damage": 15.0,
+      "damage": 15,
       "cooldown": 2.5,
       "range": 337.5,
       "min_range": 0,
@@ -1273,9 +1279,18 @@
     "power": 0
   },
   "production_prerequisites": {
-    "R3TESLA": ["NAWEAP", "NANRCT"],
-    "R3APOC": ["NAWEAP", "NATECH"],
-    "R3REAPER": ["NAWEAP", "NANRCT"]
+    "R3TESLA": [
+      "NAWEAP",
+      "NANRCT"
+    ],
+    "R3APOC": [
+      "NAWEAP",
+      "NATECH"
+    ],
+    "R3REAPER": [
+      "NAWEAP",
+      "NANRCT"
+    ]
   },
   "source": "RA3 SDK Soviet units and EA Uprising EP1 Reaper; Steam Uprising 1.1 media."
 }

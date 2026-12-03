@@ -73,7 +73,12 @@ func exercise(mode: String) -> void:
 		# Recreate the exact previous catalog independently, including envelope checksum.
 		var previous_units: Dictionary = GameData.unit_index.duplicate(true)
 		var previous_buildings: Dictionary = GameData.building_index.duplicate()
-		# The four-second miner predates the Soviet roster.
+		# The four-second miner predates both the studio expansion and Soviet roster.
+		for id in MetaProgress.Academy.Stars.IDS:
+			previous_units.erase(id)
+			previous_buildings.erase(id)
+		previous_units.erase(MetaProgress.Academy.Stars.STUDIO)
+		previous_buildings.erase(MetaProgress.Academy.Stars.STUDIO)
 		for row in GameData.raw_docs["yr_soviet.json"].units: previous_units.erase(row.id)
 		for row in GameData.raw_docs["yr_soviet.json"].buildings: previous_buildings.erase(row.id)
 		previous_units.CMIN.harvester.unload_time = 4.0

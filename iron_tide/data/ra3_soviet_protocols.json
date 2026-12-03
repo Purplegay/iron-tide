@@ -1,0 +1,196 @@
+{
+  "nodes": [
+    {
+      "id": "PlayerTech_Soviet_CrushPuppies",
+      "icon": "Button_PlayerPower_CrushPuppies",
+      "level": 1,
+      "prev": -1,
+      "cost": 1,
+      "power": "SpecialPowerCrushPuppies",
+      "target": "NONE",
+      "cooldown": 0.0,
+      "radius": 0.0
+    },
+    {
+      "id": "PlayerTech_Soviet_TerrorDroneEggs",
+      "icon": "Button_PlayerPower_TerrorDroneEggs",
+      "level": 1,
+      "prev": -1,
+      "cost": 1,
+      "power": "SpecialPowerTerrorDroneEggs",
+      "target": "NONE",
+      "cooldown": 0.0,
+      "radius": 0.0
+    },
+    {
+      "id": "PlayerTech_Soviet_ProductionKickbacks",
+      "icon": "Button_PlayerPower_ProductionKickback",
+      "level": 1,
+      "prev": -1,
+      "cost": 1,
+      "power": "SpecialPower_ProductionKickbacks",
+      "target": "LOCATION",
+      "cooldown": 120.0,
+      "radius": 150.0
+    },
+    {
+      "id": "PlayerTech_Soviet_IrradiateTarget",
+      "icon": "Button_PlayerPower_IrradiateTarget",
+      "level": 2,
+      "prev": 0,
+      "cost": 1,
+      "power": "SpecialPower_IrradiateTarget",
+      "target": "OBJECT",
+      "cooldown": 150.0,
+      "radius": 0.0
+    },
+    {
+      "id": "PlayerTech_Soviet_OrbitalRefuse_Rank1",
+      "icon": "Button_PlayerPower_OrbitalRefuse1",
+      "level": 2,
+      "prev": 1,
+      "cost": 1,
+      "power": "SpecialPowerOrbitalRefuse_Rank1",
+      "target": "LOCATION",
+      "cooldown": 180.0,
+      "radius": 112.5
+    },
+    {
+      "id": "PlayerTech_Soviet_DesolatorBomb_Rank1",
+      "icon": "Button_PlayerPower_DesolatorBomb1",
+      "level": 2,
+      "prev": 2,
+      "cost": 1,
+      "power": "SpecialPower_DesolatorBomb_Level1",
+      "target": "LOCATION",
+      "cooldown": 180.0,
+      "radius": 225.0
+    },
+    {
+      "id": "PlayerTech_Soviet_MagneticSatellite_Rank_1",
+      "icon": "Button_PlayerPower_MagneticSatellite1",
+      "level": 3,
+      "prev": 3,
+      "cost": 1,
+      "power": "SpecialPowerMagneticSatelliteLvl1",
+      "target": "LOCATION",
+      "cooldown": 120.0,
+      "radius": 75.0
+    },
+    {
+      "id": "PlayerTech_Soviet_OrbitalRefuse_Rank2",
+      "icon": "Button_PlayerPower_OrbitalRefuse2",
+      "level": 3,
+      "prev": 4,
+      "cost": 1,
+      "power": "SpecialPowerOrbitalRefuse_Rank2",
+      "target": "LOCATION",
+      "cooldown": 240.0,
+      "radius": 187.5
+    },
+    {
+      "id": "PlayerTech_Soviet_DesolatorBomb_Rank2",
+      "icon": "Button_PlayerPower_DesolatorBomb2",
+      "level": 3,
+      "prev": 5,
+      "cost": 1,
+      "power": "SpecialPower_DesolatorBomb_Level2",
+      "target": "LOCATION",
+      "cooldown": 180.0,
+      "radius": 225.0
+    },
+    {
+      "id": "PlayerTech_Soviet_MagneticSatellite_Rank_2",
+      "icon": "Button_PlayerPower_MagneticSatellite2",
+      "level": 4,
+      "prev": 6,
+      "cost": 1,
+      "power": "SpecialPowerMagneticSatelliteLvl2",
+      "target": "LOCATION",
+      "cooldown": 150.0,
+      "radius": 75.0
+    },
+    {
+      "id": "PlayerTech_Soviet_OrbitalRefuse_Rank3",
+      "icon": "Button_PlayerPower_OrbitalRefuse3",
+      "level": 4,
+      "prev": 7,
+      "cost": 1,
+      "power": "SpecialPowerOrbitalRefuse_Rank3",
+      "target": "LOCATION",
+      "cooldown": 300.0,
+      "radius": 262.5
+    },
+    {
+      "id": "PlayerTech_Soviet_DesolatorBomb_Rank3",
+      "icon": "Button_PlayerPower_DesolatorBomb3",
+      "level": 4,
+      "prev": 8,
+      "cost": 1,
+      "power": "SpecialPower_DesolatorBomb_Level3",
+      "target": "LOCATION",
+      "cooldown": 180.0,
+      "radius": 225.0
+    },
+    {
+      "id": "PlayerTech_Soviet_MagneticSatellite_Rank_3",
+      "icon": "Button_PlayerPower_MagneticSatellite3",
+      "level": 5,
+      "prev": 9,
+      "cost": 1,
+      "power": "SpecialPowerMagneticSatelliteLvl3",
+      "target": "LOCATION",
+      "cooldown": 180.0,
+      "radius": 75.0
+    },
+    {
+      "id": "PlayerTech_ProductionBonus_Soviet",
+      "icon": "Button_PlayerPower_MassProduction",
+      "level": 5,
+      "prev": 10,
+      "cost": 1,
+      "power": "SpecialPowerSovietMassProduction",
+      "target": "NONE",
+      "cooldown": 0.0,
+      "radius": 0.0
+    },
+    {
+      "id": "PlayerTech_Soviet_MagneticSingularity",
+      "icon": "Button_PlayerPower_MagneticSingularity",
+      "level": 5,
+      "prev": 11,
+      "cost": 1,
+      "power": "SpecialPowerMagneticSingularity",
+      "target": "LOCATION",
+      "cooldown": 120.0,
+      "radius": 300.0
+    }
+  ],
+  "initial": 1,
+  "rate": 1.0,
+  "threat": {
+    "orange": 12500.0,
+    "red": 37500.0,
+    "max": 50000.0,
+    "kill_mult": 0.75,
+    "death_mult": 3.0,
+    "decay_yellow": 50.0,
+    "decay_orange": 150.0,
+    "decay_red": 300.0,
+    "xp_mult_yellow": 1.0,
+    "xp_mult_orange": 1.5,
+    "xp_mult_red": 2.0
+  },
+  "ranks": [
+    360,
+    360,
+    360,
+    360,
+    360,
+    360,
+    360,
+    360,
+    360,
+    0
+  ]
+}

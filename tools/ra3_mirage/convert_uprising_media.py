@@ -104,7 +104,7 @@ def main():
     for name in rows:
         if not name.startswith('W3DAnimation:'):continue
         b=raw(name);hierarchy_index,nframes,fps,count,ptr=uint(b,4,5);channels=[]
-        pointers=uint(b,ptr,count) if count>1 else [uint(b,ptr)]
+        pointers=uint(b,ptr,count) if count>1 else ([uint(b,ptr)] if count else [])
         for p in pointers:
             typ,kind,padded,vector,pivot=uint(b,p,5)
             ch=dict(type_hash=f'{typ:08x}',channel_type=kind,channel_type_name=['XTranslation','YTranslation','ZTranslation','Orientation','Visibility'][kind],num_frames=padded,vector_length=vector,pivot=pivot)

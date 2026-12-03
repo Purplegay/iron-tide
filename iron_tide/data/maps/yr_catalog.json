@@ -270,5 +270,717 @@
     "sha256": "0857085b6874f54b0af7891794f50a1d5713454cdc6bccc921142e19051d9bba",
     "theater": "TEMPERATE",
     "side": 177
+  },
+  {
+    "id": "yr_sinkswim",
+    "title": "Sink or Swim",
+    "archive": "SinkSwim.yro",
+    "sha256": "23afcf5fca5b5359a6058c9fb35977ef52c274a41e7868c4d07d406bcfa3d010",
+    "theater": "DESERT",
+    "side": 61
+  },
+  {
+    "id": "yr_xmp29u2",
+    "title": "The Alamo (2)",
+    "archive": "XMP29U2.map",
+    "sha256": "f72fb392f0c7ffda02fd5a3db157c079598a204a66df70e125be772c112d23fd",
+    "theater": "URBAN",
+    "side": 106
+  },
+  {
+    "id": "yr_xmp21s2",
+    "title": "Alaskan Oil Spill (2)",
+    "archive": "XMP21S2.map",
+    "sha256": "f22f8cdd20eef1cf1239168e3c696ce3c6cbcbadb11c8b913e80e80d5b55bdc7",
+    "theater": "SNOW",
+    "side": 177
+  },
+  {
+    "id": "yr_bldfeud",
+    "title": "Blood Feud (2)",
+    "archive": "BldFeud.map",
+    "sha256": "bf66f8ea4ca023cc53361adfb8af2a86d3c3875e4a0675a1b675e88c45ccf8f0",
+    "theater": "TEMPERATE",
+    "side": 98
+  },
+  {
+    "id": "yr_xdeadman",
+    "title": "Deadman's Ridge (2)",
+    "archive": "XDeadman.map",
+    "sha256": "054179d2a6f783b1e2d74f9ea904420e75fcabfba61ea5cf1ae592332f200aa3",
+    "theater": "TEMPERATE",
+    "side": 120
+  },
+  {
+    "id": "yr_xmp14t2",
+    "title": "El Dorado (2)",
+    "archive": "XMP14T2.map",
+    "sha256": "7da404b0a959788f282ab1ce9166a2fbbedc234c312e38ba6745352e5c4b3009",
+    "theater": "TEMPERATE",
+    "side": 126
+  },
+  {
+    "id": "yr_xxmas",
+    "title": "Happy Trails (2)",
+    "archive": "XXmas.map",
+    "sha256": "b3a92a32b33f4ad57f4f57ec006d50bd08bb66708270f02bac09c2cf706fb28e",
+    "theater": "SNOW",
+    "side": 139
+  },
+  {
+    "id": "yr_hillbtwn",
+    "title": "A Hill Between (2)",
+    "archive": "HillBtwn.map",
+    "sha256": "b7a2742909ffb7c1d1091f2b0807afe37c06c5fbabfa486a8fbe3a15ef108783",
+    "theater": "URBAN",
+    "side": 113
+  },
+  {
+    "id": "yr_xmp02t2",
+    "title": "Isle of War (2)",
+    "archive": "XMP02T2.map",
+    "sha256": "24ada1d0becf1b4f355254d60de7ba4286187f2f86496a04e27a6ffab3dc50c7",
+    "theater": "TEMPERATE",
+    "side": 179
+  },
+  {
+    "id": "yr_fight",
+    "title": "Let There Be Fight (2)",
+    "archive": "Fight.map",
+    "sha256": "d751dce7cd3611077e9228c33235f39c71681fff6ac08ca1f716d963ad6ce070",
+    "theater": "NEWURBAN",
+    "side": 117
+  },
+  {
+    "id": "yr_xmp08t2",
+    "title": "Little Big Lake (2)",
+    "archive": "XMP08T2.map",
+    "sha256": "208cd7fa71dc827cf58a5d7a8bb27b7da24e5a1cbca195290e317f8bd4c072ce",
+    "theater": "TEMPERATE",
+    "side": 103
+  },
+  {
+    "id": "yr_pcofdune",
+    "title": "Little Piece of Dune (2)",
+    "archive": "PcOfDune.map",
+    "sha256": "47f9f309c1377930e9d4a8d5d274e916b851ae37a261de4bea2f592f2fc9d1e3",
+    "theater": "DESERT",
+    "side": 113
+  },
+  {
+    "id": "yr_xbarrel",
+    "title": "Loaded Barrel (2)",
+    "archive": "XBarrel.map",
+    "sha256": "0ab512c89ab06f92c84304299037e7a20ef7d7f7e9ddb0dcd14d7af47f0791c3",
+    "theater": "URBAN",
+    "side": 129
+  },
+  {
+    "id": "yr_xmp31s2",
+    "title": "May Day (2)",
+    "archive": "XMP31S2.map",
+    "sha256": "825966e77d9d4ace16be95cf8f1e88250b6391e604a4847a0887589cd68c49b1",
+    "theater": "SNOW",
+    "side": 134
+  },
+  {
+    "id": "yr_xmp11t2",
+    "title": "Pinch Point (2)",
+    "archive": "XMP11T2.map",
+    "sha256": "aa35eb974b1befe5bbbc5958c491f3915ee06052b1da7e06bb157cd616c380c5",
+    "theater": "TEMPERATE",
+    "side": 166
+  },
+  {
+    "id": "yr_saharami",
+    "title": "Sahara Mirage (2)",
+    "archive": "SaharaMi.map",
+    "sha256": "09c148c7820a5f989297aedc1df6c36b2541a51bfb389ebd968fbd9279a1bc4e",
+    "theater": "DESERT",
+    "side": 145
+  },
+  {
+    "id": "yr_xeb3",
+    "title": "Sovereign Land (2)",
+    "archive": "XEB3.map",
+    "sha256": "9304de0513a3a67f89515a2c1c301e34ff2fdbe55d9ecef7c8c420d472596654",
+    "theater": "SNOW",
+    "side": 166
+  },
+  {
+    "id": "yr_2peaks",
+    "title": "Twin Peaks (2)",
+    "archive": "2Peaks.map",
+    "sha256": "dd64cb8b10d44e489bd21cf62914af4706386f9ee161bf53875fef186c571e6d",
+    "theater": "TEMPERATE",
+    "side": 166
+  },
+  {
+    "id": "yr_xmp06t2",
+    "title": "Urban Rush (2)",
+    "archive": "XMP06T2.map",
+    "sha256": "fda257a6b0cdf0a91260aaf251127efc75ad626cfa84eed0d9a898b228b7249f",
+    "theater": "TEMPERATE",
+    "side": 89
+  },
+  {
+    "id": "yr_xbreak",
+    "title": "Breakaway (2-3)",
+    "archive": "XBreak.map",
+    "sha256": "7f2432ad0c072fdac77a76cabbe32512c3b54094ebd7934c4c099a61dba9d109",
+    "theater": "SNOW",
+    "side": 174
+  },
+  {
+    "id": "yr_xmp09t3",
+    "title": "Canyon Fodder (2-3)",
+    "archive": "XMP09T3.map",
+    "sha256": "c2f9a8a94b67924863ebd810e30e9ec9141f6a219404678dd0c0171c8f46622e",
+    "theater": "TEMPERATE",
+    "side": 153
+  },
+  {
+    "id": "yr_xmp18s3",
+    "title": "Cold War (2-3)",
+    "archive": "XMP18S3.map",
+    "sha256": "9132e035dbb9f35c8d139a640437ebfca38f07bc308f17e404927707bf9fc45d",
+    "theater": "SNOW",
+    "side": 161
+  },
+  {
+    "id": "yr_xkiller",
+    "title": "Killer Instinct (2-3)",
+    "archive": "XKiller.map",
+    "sha256": "e3323edf56c644002dc1a2199ccc8c58513a2229cd072b1916ee6f057bf2b383",
+    "theater": "TEMPERATE",
+    "side": 176
+  },
+  {
+    "id": "yr_xyuriplot",
+    "title": "Yuri's Plot (2-3)",
+    "archive": "XYuriPlot.map",
+    "sha256": "48bf8cc7b9430adf37e39342c959c81ea07c2276302b2a4f6aa80dcb80047208",
+    "theater": "TEMPERATE",
+    "side": 206
+  },
+  {
+    "id": "yr_xmp03t4",
+    "title": "Anytown, Amerika (2-4)",
+    "archive": "XMP03T4.map",
+    "sha256": "7a390de363f79743dd54897a49302869a795f839f3387ff03e8c0b70a519e17e",
+    "theater": "TEMPERATE",
+    "side": 143
+  },
+  {
+    "id": "yr_xdisaster",
+    "title": "Brink of Disaster (2-4)",
+    "archive": "XDisaster.map",
+    "sha256": "ed9a5504605ad3abf32f0f10a40ff4236a265e9a0cbc9cdd3d61040d55d3d33a",
+    "theater": "SNOW",
+    "side": 172
+  },
+  {
+    "id": "yr_xcarville",
+    "title": "Carville's Convoy (2-4)",
+    "archive": "XCarville.map",
+    "sha256": "b6d82831cbc79bd77f43ef6d73f1cda243d6d6c4259d1645688d1cd237927689",
+    "theater": "SNOW",
+    "side": 144
+  },
+  {
+    "id": "yr_xeb1",
+    "title": "City Under Siege (2-4)",
+    "archive": "XEB1.map",
+    "sha256": "8483ac8211ffb1f90410cb8cf2df58aa893f548cbc8f5f470aaf1abb3089ea87",
+    "theater": "URBAN",
+    "side": 108
+  },
+  {
+    "id": "yr_xeb4",
+    "title": "Country Swing (2-4)",
+    "archive": "XEB4.map",
+    "sha256": "1138bdd70605ebd8b4aea804caaf56fc17c435e151b872b98c767758e122f6e3",
+    "theater": "TEMPERATE",
+    "side": 162
+  },
+  {
+    "id": "yr_xmp34u4",
+    "title": "DC Uprising (2-4)",
+    "archive": "XMP34U4.map",
+    "sha256": "bc7b1aaf30527b88a05553c2c581770b7d12564391a1c6cf15096af8c8fddb99",
+    "theater": "URBAN",
+    "side": 190
+  },
+  {
+    "id": "yr_xmp10s4",
+    "title": "Depth Charge (2-4)",
+    "archive": "XMP10S4.map",
+    "sha256": "6843c6d136f1f785b66b956ad2cfda65217d3656e776f65949febb75e8cef461",
+    "theater": "SNOW",
+    "side": 150
+  },
+  {
+    "id": "yr_doubletrouble",
+    "title": "Double Trouble (2-4)",
+    "archive": "DoubleTrouble.map",
+    "sha256": "bfeae37bb9a58697b53418b861c2f4e804d5c2134ee35b99db620c2ca3cd0dd1",
+    "theater": "TEMPERATE",
+    "side": 136
+  },
+  {
+    "id": "yr_downtown",
+    "title": "Downtown, Cityville (2-4)",
+    "archive": "downtown.map",
+    "sha256": "427bf97cbecdc4c79a69c06344f25c7c2e57257948c3e5fd28549f5eceaf0e8d",
+    "theater": "NEWURBAN",
+    "side": 158
+  },
+  {
+    "id": "yr_facedown",
+    "title": "Face Down (2-4)",
+    "archive": "FaceDown.map",
+    "sha256": "bb454fce8deed227750f8c17f2a28a6db76eefa91e5e2317747f27c0d2e4aa6c",
+    "theater": "SNOW",
+    "side": 169
+  },
+  {
+    "id": "yr_frstbite",
+    "title": "Frostbite (2-4)",
+    "archive": "Frstbite.map",
+    "sha256": "48f67ff9ae3b78555d67fb94bcee781c764501ad7c32a4a657a2c3c53e6a110b",
+    "theater": "SNOW",
+    "side": 182
+  },
+  {
+    "id": "yr_xmp19t4",
+    "title": "Golden State Fwy (2-4)",
+    "archive": "XMP19T4.map",
+    "sha256": "d8eaa221467ebe932c1508f60dfadb17b2660f51ec7527c7d53865a0151f5bad",
+    "theater": "TEMPERATE",
+    "side": 190
+  },
+  {
+    "id": "yr_xmp23t4",
+    "title": "Hammer and Sickle (2-4)",
+    "archive": "XMP23T4.map",
+    "sha256": "9cf291427903b1567328168da6a641e01382dd8e18d2e6820490881da437149e",
+    "theater": "TEMPERATE",
+    "side": 185
+  },
+  {
+    "id": "yr_xmp05t4",
+    "title": "Heartland (2-4)",
+    "archive": "XMP05T4.map",
+    "sha256": "bec1d1a95628f0ad265f099ff9a36de8224ac28ab74c7785d3c156686f8397f0",
+    "theater": "TEMPERATE",
+    "side": 148
+  },
+  {
+    "id": "yr_xinvasion",
+    "title": "Invasion Confirmed (2-4)",
+    "archive": "XInvasion.map",
+    "sha256": "d23834792db1d065cb9c49239a11c49c1db611d1f53f862a1fd853f12c31355d",
+    "theater": "URBAN",
+    "side": 146
+  },
+  {
+    "id": "yr_isleofoades",
+    "title": "Isle Of Oades (2-4)",
+    "archive": "IsleOfOades.map",
+    "sha256": "f1e2cf8b7cc0d823e46ab70bd379d1f757eac1b37d1d19e00ed2dc53839b4d93",
+    "theater": "TEMPERATE",
+    "side": 169
+  },
+  {
+    "id": "yr_xmp12s4",
+    "title": "Lake Blitzen (2-4)",
+    "archive": "XMP12S4.map",
+    "sha256": "cb5bb3790d843f85a1df24533ebef06e804bf6e21fc98c83c327fad8b0ad14d5",
+    "theater": "SNOW",
+    "side": 173
+  },
+  {
+    "id": "yr_manhatta",
+    "title": "Manhattan Mayhem (2-4)",
+    "archive": "Manhatta.map",
+    "sha256": "3016a9b96fc0df087f8f3487db2a5da023ee545906ae553eface0f83d77ddd8c",
+    "theater": "NEWURBAN",
+    "side": 176
+  },
+  {
+    "id": "yr_xmp13s4",
+    "title": "Montana DMZ (2-4)",
+    "archive": "XMP13S4.map",
+    "sha256": "fcf4cd9fdc2f91da069b9ac1b5ffa55f507c7a85557541ce7cf2a3203896ce66",
+    "theater": "SNOW",
+    "side": 156
+  },
+  {
+    "id": "yr_xeb5",
+    "title": "Mount Olympus (2-4)",
+    "archive": "XEB5.map",
+    "sha256": "4c6fddfb48fe707f1be3adc7022032403ee520e881745f42081d350d09f53e93",
+    "theater": "TEMPERATE",
+    "side": 117
+  },
+  {
+    "id": "yr_xnorest",
+    "title": "No Rest for the Wicked (2-4)",
+    "archive": "XNoRest.map",
+    "sha256": "335c34f606804ede2bac551d20eefa3e5d1f004a66dfebb4658d64c3054d2152",
+    "theater": "TEMPERATE",
+    "side": 184
+  },
+  {
+    "id": "yr_nowimps",
+    "title": "No Wimps (2-4)",
+    "archive": "NoWimps.map",
+    "sha256": "3273f9e5b5bd2012aed16894a51568f2d70e75c8f407e38224aaaa23162636c1",
+    "theater": "TEMPERATE",
+    "side": 162
+  },
+  {
+    "id": "yr_offensedefense",
+    "title": "Offense Defense (2-4)",
+    "archive": "OffenseDefense.map",
+    "sha256": "0197d1cd66a3cf23462f3d709a505b9c97b6fa7a7912809ed23ba4013f9354a6",
+    "theater": "TEMPERATE",
+    "side": 118
+  },
+  {
+    "id": "yr_ottersrevenge",
+    "title": "Otters Revenge (2-4)",
+    "archive": "OttersRevenge.map",
+    "sha256": "4ff9d55c6233d960ab4a5428cb96a254b96e516be1e1c679a2b39e871e3e6959",
+    "theater": "TEMPERATE",
+    "side": 148
+  },
+  {
+    "id": "yr_xmp33u4",
+    "title": "Paris Revisited (2-4)",
+    "archive": "XMP33U4.map",
+    "sha256": "060776ff577a44297822225076a8e7b5d91dceb004e917cc79a13d9dca9d0be3",
+    "theater": "URBAN",
+    "side": 146
+  },
+  {
+    "id": "yr_xrockets",
+    "title": "Rockets Red Glare (2-4)",
+    "archive": "XRockets.map",
+    "sha256": "fd6ed2ef65bfabcfb3bd47b10c3cf03ad7ca2e7b122343d3eca21c6f68555c99",
+    "theater": "URBAN",
+    "side": 185
+  },
+  {
+    "id": "yr_xround",
+    "title": "Roundhouse Kick (2-4)",
+    "archive": "XRound.map",
+    "sha256": "64c4b9157c7b4116cd58bf7e6f7d4bb2ae4d98f55e7fc0cc2b0ce15e1fc1548b",
+    "theater": "SNOW",
+    "side": 132
+  },
+  {
+    "id": "yr_rushhr",
+    "title": "Rush Hour (2-4)",
+    "archive": "RushHr.map",
+    "sha256": "db2e6bb52109f3307129e335efe0aec8b1453cf58ced05472928aa46c9a0014a",
+    "theater": "NEWURBAN",
+    "side": 173
+  },
+  {
+    "id": "yr_xeb2",
+    "title": "Sinkhole (2-4)",
+    "archive": "XEB2.map",
+    "sha256": "da567f634b46c15dc4690c8f2bce793168cc4e6295d463506bf695a3debaf379",
+    "theater": "TEMPERATE",
+    "side": 183
+  },
+  {
+    "id": "yr_xmp15s4",
+    "title": "Snow Valley (2-4)",
+    "archive": "XMP15S4.map",
+    "sha256": "66235941e3bf43db65e736459af90166c30871d3af87ed47ca23207c6b3d13bd",
+    "theater": "SNOW",
+    "side": 177
+  },
+  {
+    "id": "yr_xmp16s4",
+    "title": "Snowball's Chance (2-4)",
+    "archive": "XMP16S4.map",
+    "sha256": "fe1c862530f5b343ceb0ae2927518cef9b775fb80adb9901e78d1229818f958a",
+    "theater": "SNOW",
+    "side": 165
+  },
+  {
+    "id": "yr_xmp01t4",
+    "title": "South Pacific (2-4)",
+    "archive": "XMP01T4.map",
+    "sha256": "cbb2fbbde638b611bcf22b3d6a3367d1fb1083be340500454afe6dc018817e9f",
+    "theater": "TEMPERATE",
+    "side": 180
+  },
+  {
+    "id": "yr_xtanyas",
+    "title": "Tanya's Training Grounds (2-4)",
+    "archive": "XTanyas.map",
+    "sha256": "c548ed759dc624cd7fbe0de3142ca330b6152b143b99fe9e3d1be6313830f26f",
+    "theater": "TEMPERATE",
+    "side": 146
+  },
+  {
+    "id": "yr_xtower",
+    "title": "Tower of Power (2-4)",
+    "archive": "XTOWER.map",
+    "sha256": "f3c09c61bd75ebf83d2fbddb0e28273b267c4168b0a9b6778a55e93f1c72f74e",
+    "theater": "SNOW",
+    "side": 179
+  },
+  {
+    "id": "yr_arena33forever",
+    "title": "Arena 33 Forever (2-6)",
+    "archive": "Arena33Forever.map",
+    "sha256": "fe2edb4cc36d82c9dbe1b1bb19e3eb6bf0b32fa1c693299fe6ea9d2634842f3f",
+    "theater": "TEMPERATE",
+    "side": 112
+  },
+  {
+    "id": "yr_xmp26s6",
+    "title": "Bering Strait (2-6)",
+    "archive": "XMP26S6.map",
+    "sha256": "263094c17a0940b2d08b46d3f9346f23a37a166df181c80bca0d88713bbe95e2",
+    "theater": "SNOW",
+    "side": 205
+  },
+  {
+    "id": "yr_bridgegap",
+    "title": "Bridging the Gap (2-6)",
+    "archive": "BridgeGap.map",
+    "sha256": "5aad21fc3475438cb342c23f02a18209b2afba4079f9d46bb8ed9d762dad0304",
+    "theater": "TEMPERATE",
+    "side": 129
+  },
+  {
+    "id": "yr_xmp25t6",
+    "title": "DEFCON 6 (2-6)",
+    "archive": "XMP25T6.map",
+    "sha256": "346f1755e0bbe7399b544fc55bea2ff91f63cf2746c3cd4b3476ebd1cb04797e",
+    "theater": "TEMPERATE",
+    "side": 204
+  },
+  {
+    "id": "yr_eastvsbest",
+    "title": "East vs Best (2-6)",
+    "archive": "EastVsBest.map",
+    "sha256": "b60857f3bcc00f20f16c7247bc36a73fad559c2c08e5a06e1bfe86f5f44e9905",
+    "theater": "TEMPERATE",
+    "side": 161
+  },
+  {
+    "id": "yr_xkaliforn",
+    "title": "Kalifornia (2-6)",
+    "archive": "XKaliforn.map",
+    "sha256": "4c134dab5952cac76640f4d223ccbca25a4493c5b110345035f09e47db691457",
+    "theater": "URBAN",
+    "side": 148
+  },
+  {
+    "id": "yr_xmp17t6",
+    "title": "Malibu Cliffs (2-6)",
+    "archive": "XMP17T6.map",
+    "sha256": "762aac41f76e5cdfb5417d2c23c2ff6d9dcac1940b9ce30881caf11365297a53",
+    "theater": "TEMPERATE",
+    "side": 215
+  },
+  {
+    "id": "yr_monumentvalley",
+    "title": "Monument Valley (2-6)",
+    "archive": "MonumentValley.map",
+    "sha256": "21dbcf0fd3e1985b43830cd8c5ec546a61e27c8e86473f3e3d79b09149d67a99",
+    "theater": "DESERT",
+    "side": 206
+  },
+  {
+    "id": "yr_sedonapass",
+    "title": "Sedona Pass (2-6)",
+    "archive": "SedonaPass.map",
+    "sha256": "7e83e619ac7f2868e2e2224cc06f5da44cb4932388b9c7de507c99cd944b6a1a",
+    "theater": "DESERT",
+    "side": 208
+  },
+  {
+    "id": "yr_xmp30s6",
+    "title": "Siberian Wastes (2-6)",
+    "archive": "XMP30S6.map",
+    "sha256": "78b212107ff9da5153b0feffeb761d4b2d354abb745318743db1079162eb0194",
+    "theater": "SNOW",
+    "side": 204
+  },
+  {
+    "id": "yr_xgoldst",
+    "title": "Streets of Gold (2-6)",
+    "archive": "XGoldSt.map",
+    "sha256": "41bbff0502711b83929b49c06fd398f56a9b22f4abecc47886085e329017f869",
+    "theater": "URBAN",
+    "side": 171
+  },
+  {
+    "id": "yr_xmp20t6",
+    "title": "Wild Animal Park (2-6)",
+    "archive": "XMP20T6.map",
+    "sha256": "fab895fc23202fc7b4edc5a0bb404fcf062714dd7ca6cbfba1f069f440a97c6e",
+    "theater": "TEMPERATE",
+    "side": 259
+  },
+  {
+    "id": "yr_xdeath",
+    "title": "Death trap (2-8)",
+    "archive": "XDeath.map",
+    "sha256": "2ba0e1f93bce36c624b9509b9a5072d01d2d5e304875aae86a5a17d22ba925b2",
+    "theater": "TEMPERATE",
+    "side": 240
+  },
+  {
+    "id": "yr_xmp32s8",
+    "title": "Heck Freezes Over (2-8)",
+    "archive": "XMP32S8.map",
+    "sha256": "1098b6556114e5a6da206efc9090852cca4c96c2b683a399cd05aae75a416fa7",
+    "theater": "SNOW",
+    "side": 174
+  },
+  {
+    "id": "yr_xmp27t8",
+    "title": "A Path Beyond II (2-8)",
+    "archive": "XMP27T8.map",
+    "sha256": "75b4de164c19e39a040285ff0dd0db983ae88f7f750da02e2a2b407832f33146",
+    "theater": "TEMPERATE",
+    "side": 246
+  },
+  {
+    "id": "yr_xpowdrkeg",
+    "title": "Powder Keg (2-8)",
+    "archive": "XPowdrKeg.map",
+    "sha256": "4f6957b487f674b65f37fb5d9d54be2da5ea71f4b3796d794b1011577696421d",
+    "theater": "URBAN",
+    "side": 225
+  },
+  {
+    "id": "yr_xroulette",
+    "title": "Russian Roulette (2-8)",
+    "archive": "Xroulette.map",
+    "sha256": "09a4c7e3df89bf20e4fb94da6bf7a91176e4c555ae45b7abee515b64e174b3ab",
+    "theater": "SNOW",
+    "side": 225
+  },
+  {
+    "id": "yr_trailerpark",
+    "title": "Trailer Park (2-8)",
+    "archive": "TrailerPark.map",
+    "sha256": "1f9bd80381002fd9e923debfd2f185ac4b1efce2a86d08516d7f17530eb924cd",
+    "theater": "TEMPERATE",
+    "side": 142
+  },
+  {
+    "id": "yr_topothehill",
+    "title": "Top o'the Hill (2-3)",
+    "archive": "TopOTheHill.map",
+    "sha256": "5dcc9109d2475a73f49622ca76c1fc429bd7552ab67a92ad759a36ac077efbe3",
+    "theater": "TEMPERATE",
+    "side": 119
+  },
+  {
+    "id": "yr_austintx",
+    "title": "Austin, TX (2-4)",
+    "archive": "AustinTX.map",
+    "sha256": "71fbd8bb35271b6fc7cab455cecd347693d92d422051cb029db64c17e9e939e7",
+    "theater": "NEWURBAN",
+    "side": 133
+  },
+  {
+    "id": "yr_deathvalleygirl",
+    "title": "Death Valley Girl (2-4)",
+    "archive": "DeathValleyGirl.map",
+    "sha256": "47bdd8695aa6a73e40595d7df46d132c9f7136067d4768d10418ea4e917bbc73",
+    "theater": "DESERT",
+    "side": 138
+  },
+  {
+    "id": "yr_turfwar",
+    "title": "Turfwar (2-4)",
+    "archive": "TurfWar.map",
+    "sha256": "dedf2001a7da999ae78e8f9ba29c94a1cdd6413660596233693fd6bc359cac71",
+    "theater": "NEWURBAN",
+    "side": 139
+  },
+  {
+    "id": "yr_mountmoras",
+    "title": "Mount Rush More (2-5)",
+    "archive": "MountMoras.map",
+    "sha256": "0be4fb1da47d0ac566e6a38b4d97b4ab5c416b7cb191431ecc90282934f5cf34",
+    "theater": "TEMPERATE",
+    "side": 134
+  },
+  {
+    "id": "yr_xbermuda",
+    "title": "Bermuda Triangle (2-6)",
+    "archive": "XBermuda.map",
+    "sha256": "684d7ddb5d3ae7cb82351ad2d97b22b2a0bf824e872ebfdb357e68cf5e6f92d1",
+    "theater": "URBAN",
+    "side": 149
+  },
+  {
+    "id": "yr_triplecrossed",
+    "title": "Triple Crossed (3-6)",
+    "archive": "TripleCrossed.map",
+    "sha256": "f70b4aae01efd3ab3cc0b39c442fadd07ba369dd5403398497cf139d7c04e9d2",
+    "theater": "SNOW",
+    "side": 172
+  },
+  {
+    "id": "yr_xmp22s8",
+    "title": "Arctic Circle (2-8)",
+    "archive": "XMP22S8.map",
+    "sha256": "aa6c1300fc1eeec7e4e39157d7f064a59b7e209955125fe4045d1674f305f98e",
+    "theater": "SNOW",
+    "side": 221
+  },
+  {
+    "id": "yr_nearoref",
+    "title": "Near Ore Far (2-8)",
+    "archive": "NearOreF.map",
+    "sha256": "d35a49d858e49bb31f63bbfe5d17e3cfcc2734fbfa4d4708c1b355ab6270d424",
+    "theater": "TEMPERATE",
+    "side": 124
+  },
+  {
+    "id": "yr_xterritor",
+    "title": "Territorial Imperative (2-8)",
+    "archive": "XTerritor.map",
+    "sha256": "e9d4ba081972c0e8d75dfccd598577cf174b4707b0567ce8ff5c3f676dcc9a64",
+    "theater": "TEMPERATE",
+    "side": 183
+  },
+  {
+    "id": "yr_xtn02s4",
+    "title": "Official Tournament Map (4)",
+    "archive": "XTN02s4.map",
+    "sha256": "3a29c189ca46dc1077b7b6392f4ea05f58fb4409b0f11956ad2f8dfcc585d317",
+    "theater": "SNOW",
+    "side": 163
+  },
+  {
+    "id": "yr_xtn01t2",
+    "title": "Official Tournament Map A (2)",
+    "archive": "XTN01T2.map",
+    "sha256": "de62149d17519e711a50b08c28cc40881c391d73f838e623e46a4d6a7eb0bc1a",
+    "theater": "TEMPERATE",
+    "side": 139
+  },
+  {
+    "id": "yr_xtn04t2",
+    "title": "Official Tournament Map B (2)",
+    "archive": "XTN04T2.map",
+    "sha256": "b3f2c481a80c23926906ffcd734b10e0f06820975664c4b29a1f4bcdbb51c9ca",
+    "theater": "TEMPERATE",
+    "side": 161
   }
 ]

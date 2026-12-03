@@ -41,7 +41,7 @@ func _process(delta: float) -> void:
 	var shot=shot_ref.get_ref()
 	# A live beam follows its damage clock, including suspension/save restore.
 	# Only residual particles advance independently once the payload is gone.
-	var next_age:=float(shot.splinters.age) if is_instance_valid(shot) else age+delta
+	var next_age:=float(shot.splinters.age) if is_instance_valid(shot) else age+BattleClock.native_visual_delta(delta)
 	var elapsed:=maxf(0.0,next_age-age)
 	age=next_age
 	if age>=2.0:queue_free();return

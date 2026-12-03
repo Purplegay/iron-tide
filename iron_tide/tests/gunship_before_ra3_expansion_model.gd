@@ -46,8 +46,8 @@ func _build() -> void:
 	folder = "res://assets/ra3/expansion/" + ("future/" if actor.unit_id == "R3FUTURE" else "harbinger/")
 	if actor.data.has("soviet_ra3"): folder = "res://assets/ra3/soviet/" + actor.unit_id + "/"
 	if not resources.has(folder):
-		resources[folder] = {"skin": JSON.parse_string(FileAccess.get_file_as_string(folder + "skin.json")),
-			"clips": JSON.parse_string(FileAccess.get_file_as_string(folder + "animations.json")), "meshes": []}
+		resources[folder] = {"skin": AssetIO.load_json(folder + "skin.json", {}),
+			"clips": AssetIO.load_json(folder + "animations.json", {}), "meshes": []}
 	source = resources[folder].skin
 	clips = resources[folder].clips
 	frame_size = Vector2(120,120) if actor.unit_id == "R3FUTURE" else Vector2(192,192)

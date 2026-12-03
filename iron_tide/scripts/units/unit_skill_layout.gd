@@ -11,6 +11,8 @@ static var _w_slot_cache: Dictionary = {}
 const _EMPTY_DICT: Dictionary = {}
 
 static func primary_id(id: String) -> String:
+	if id.begins_with("R3S_"): return "t1_"+id
+	if id.begins_with("C4GDI_"): return Cnc4GdiAbilities.primary_for(id)
 	var cached = _primary_cache.get(id)
 	if cached != null: return cached
 	var result := ""
@@ -127,6 +129,7 @@ static func info(unit, slot: int) -> Dictionary:
 		"desc": "该单位暂无此操作。" if slot != 1 else "在养成的单位改造界面装配一个主动技能；仅扩展模式启用。", "ready": false}
 
 static func ensure(unit) -> void:
+	if unit.unit_id.begins_with("R3S_"): unit.T1.install(unit)
 	# Old snapshots contain the injected Q Ability. Keep it only if this match
 	# explicitly equipped that card in W; retain the real W object and cooldown.
 	var old_primary:=str(GameData.skill_defaults.get(unit.unit_id,{}).get("primary",""))

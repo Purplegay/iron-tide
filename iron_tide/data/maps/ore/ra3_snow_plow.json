@@ -1,0 +1,1 @@
+{"variants":[10,5,12,11,6,1,12,7,2,1,8,3,2,9,4,3,10,5],"drills":[[98,51,"TIBTRE02",0.0035],[61,109,"TIBTRE02",0.0035]],"grows":true,"spreads":true,"growth_frames":1800,"spread_frames":2000,"growth_chance":0.08,"spread_chance":0.06,"near_scan":6,"far_scan":48,"ra3_ore_sites":{"98,51":[5375.286,2817.786,-45.0],"61,109":[3329.286,5985.786,135.0]}}

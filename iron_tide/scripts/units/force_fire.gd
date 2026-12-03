@@ -125,6 +125,9 @@ static func impact_candidates(shot) -> Array:
 	else:
 		groups = ["ally_targets" if shot.owner_side == "ally" else "enemy_targets"]
 	result = _near_impact_groups(shot, groups)
+	if is_instance_valid(shot.target) and shot.target.has_meta("repair_helper") and not shot.target._dead:
+		result=result.duplicate()
+		result.append(shot.target)
 	if _COUNTERS.owner != 0: _COUNTERS.iterations(59, result.size())
 	# A projectile can outlive its target. Use its last known layer in that case.
 	var ground_only: bool = sp.get("bomb_drop", false) or (is_instance_valid(shot.target) and shot.target is ForceFirePoint)

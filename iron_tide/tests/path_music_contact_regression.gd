@@ -74,6 +74,7 @@ func _ready() -> void:
 	Music.finish_battle(true)
 	check(Music.stage == "victory" and Music.player.playing, "match victory still takes priority")
 	screen.free()
+	exercise_gdi()
 	print("PATH MUSIC: ", total - failed, "/", total)
 	get_tree().quit(0 if failed == 0 else 1)
 
@@ -89,3 +90,51 @@ func exchange(world, a: Array, b: Array) -> void:
 	for i in 3:
 		world.reveal_attack(a[i], b[i])
 		world.reveal_attack(b[i], a[i])
+
+func check_gdi(track: String) -> void:
+	check(Music.player.playing and Music.player.stream.resource_path == "res://assets/music/gdi-" + track + ".mp3" and Music._segment == Vector2.ZERO, "GDI recording " + track)
+
+func exercise_gdi() -> void:
+	BattleRequest.configure_skirmish("iron_tide", {"country":"GDI (C&C4)", "enemy_country":"GDI (C&C4)", "map_layout":"coast", "map_size":3200, "opening":"prebuilt", "cnc4_crawler_class":"offense"})
+	var screen = open_battle()
+	var world = screen.battle
+	check_gdi("explore")
+	var ally = world.spawn_unit("E1", "ally", Vector2(500, 500))
+	var enemies := []
+	for i in 6:
+		enemies.append(world.spawn_unit("E2", "enemy", Vector2(580, 500 + i * 35)))
+	Director.tick(world, 0.5)
+	check_gdi("threat")
+	Director.exchange(world, enemies[0], ally)
+	Director.tick(world, 0.5)
+	check_gdi("first_fight")
+	Director.tick(world, 19.0)
+	for enemy in enemies: Director.exchange(world, enemy, ally)
+	Director.tick(world, 1.0)
+	check_gdi("big_fight")
+	Music.stop()
+	Director.begin(world, true)
+	check_gdi("big_fight")
+	Music.set_enabled(false)
+	Music.set_enabled(true)
+	check_gdi("big_fight")
+	for building in world.buildings:
+		if building.building_id in Cnc4Progression.CRAWLER_BUILDINGS and building.side == "enemy":
+			Director.death(world, building, ally)
+			break
+	check_gdi("big_enemy")
+	Music._on_finished()
+	check_gdi("big_fight")
+	Director.tick(world, 21.0)
+	check_gdi("post_combat")
+	Director.exchange(world, ally, enemies[0])
+	Director.tick(world, 0.5)
+	check_gdi("battle")
+	Music.set_battle_stage("disadvantage")
+	check_gdi("disadvantage")
+	Music.set_battle_stage("victory")
+	check_gdi("victory")
+	Music.finish_battle(true)
+	check_gdi("match_win")
+	screen.free()
+	check(not Music.player.playing, "leaving GDI battle stops playback")

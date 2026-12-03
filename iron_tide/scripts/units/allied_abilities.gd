@@ -9,7 +9,7 @@ const TRAINING_SITES := {"GAPILE":"GAPILE", "NAHAND":"GAPILE", "GAWEAP":"GAWEAP"
 const STATUS_TIMERS := ["blackout", "reveal", "chrono_left"]
 const SPY_REFINERIES := ["GAREFN", "NAREFN", "YAREFN"]
 const SPY_POWER := ["GAPOWR", "NAPOWR", "NANRCT", "YAPOWR"]
-const NON_COMBAT_UNITS := {"SPY": true, "ENGINEER": true, "SENGINEER": true, "YENGINEER": true}
+const NON_COMBAT_UNITS := {"SPY": true, "ENGINEER": true, "R3S_ENG": true, "SENGINEER": true, "YENGINEER": true}
 const ANTI_INFANTRY_ONLY_UNITS := {"DOG": true, "SOV_DOG": true, "SNIPE": true}
 const HEAD_GAMES_UNITS := {"VIRUS": true, "TELE": true, "CAOS": true}
 const ChronoFx = preload("res://scripts/world/chrono_miner_fx.gd")
@@ -122,6 +122,9 @@ static func install(unit) -> void:
 	if unit.data.has("soviet_ra3"):
 		definitions.append(["soviet_"+unit.unit_id.to_lower(),preload("res://scripts/units/ra3_soviet.gd").LABELS[unit.unit_id],unit.data.desc,unit.unit_id=="R3REAPER"])
 	if unit.data.has("cnc4_model"):
+		# Snapshot skills may have been installed with a different command set.
+		var allowed := [Cnc4GdiAbilities.primary_for(unit.unit_id),Cnc4GdiAbilities.special_for(unit.unit_id)]
+		unit.skills = unit.skills.filter(func(skill): return not Cnc4GdiAbilities.handles_id(skill.id) or skill.id in allowed)
 		for crow in Cnc4GdiAbilities.definitions_for(unit):
 			definitions.append(crow)
 	if Ra3Mirage.handles(unit): definitions.append(["ra3_field", "幻影场", "开启后停火，隐藏附近友方地面部队。", false])
@@ -129,7 +132,7 @@ static func install(unit) -> void:
 	if unit.unit_id == Ra3Expansion.HARBINGER: definitions.append(["ra3_gunship", "切换武器", "切换对撞炮与前部机炮。", false])
 	match unit.unit_id:
 		"E1": definitions = [["deploy", "卧倒据守", "部署机枪，固定射击；再次点击起身。", false]]
-		"ENGINEER", "SENGINEER", "YENGINEER": definitions = [["engineer", "工程作业", "选择敌方可占领建筑、己方受损建筑，或断桥的维修小屋。到达后占领或完全修复，消耗工程师。可拆除己方目标上的 C4。"+("右键己方游隼迫降机体，连续维修 5 秒提前救起，此项不消耗工程师。" if BattleRequest.extensions_enabled() else ""), true]]
+		"ENGINEER", "SENGINEER", "YENGINEER", "R3S_ENG": definitions = [["engineer", "工程作业", "选择敌方可占领建筑、己方受损建筑，或断桥的维修小屋。到达后占领或完全修复，消耗工程师。可拆除己方目标上的 C4。"+("右键己方游隼迫降机体，连续维修 5 秒提前救起，此项不消耗工程师。" if BattleRequest.extensions_enabled() else ""), true]]
 		"SPY": definitions = [["disguise", "伪装", "选择敌方步兵复制外观；警犬和识破伪装单位能发现间谍。", true], ["infiltrate", "渗透", "进入敌方矿场窃款、电厂断电、兵营或战车工厂获得训练；渗透作战实验室窃取对应阵营科技，空指部清除敌方地图探索，超武建筑重置充能。", true]]
 		"FV": definitions = [["unload", "卸下乘员", "卸下乘员并恢复导弹。步兵右键登车，按乘员类型切换武器；工程师变为维修车。", false]]
 	if infantry_teleporter(unit):
@@ -149,7 +152,7 @@ static func install(unit) -> void:
 		ability.setup({"id": id, "name": row[1], "desc": row[2], "effect": id, "radius": 1.0 if row[3] else 0.0, "target": "enemies"})
 		if id==Ra3Expansion.BEAM: ability.radius=preload("res://scripts/units/ra3_riot.gd").range_limit()
 		if id=="allied_soviet_r3reaper":ability.radius=300.0
-		if Cnc4GdiAbilities.handles_id(id): Cnc4GdiAbilities.setup_ability(ability)
+		if Cnc4GdiAbilities.handles_id(id): Cnc4GdiAbilities.setup_ability(ability,unit)
 		native.append(ability)
 	unit.skills = native + unit.skills
 	unit._has_active_skills = not unit.skills.is_empty()
@@ -226,7 +229,7 @@ static func use(unit, id: String, target = null, point := Vector2.INF) -> bool:
 	return true
 
 static func is_engineer(unit) -> bool:
-	return unit is Unit and unit.unit_id in ["ENGINEER", "SENGINEER", "YENGINEER"]
+	return unit is Unit and unit.unit_id in ["ENGINEER", "SENGINEER", "YENGINEER", "R3S_ENG", "C4GDI_ENGINEER"]
 
 static func can_use_fog_engineer(unit) -> bool:
 	return alive(unit) and is_engineer(unit) and unit.embarked_in == null and unit._stun_timer <= 0.0 and not frozen(unit)
@@ -297,12 +300,16 @@ static func _action_allowed(unit, target, id: String) -> bool:
 		"allied_disguise":
 			return unit.unit_id == "SPY" and unit.embarked_in == null and unit._stun_timer <= 0.0 and not frozen(unit) \
 				and infantry(target) and not BattleRequest.friendly(target.side,unit.side) and target.embarked_in == null
+		"cnc4_tunnel_enter":
+			return Cnc4DefenseSystems.can_enter_tunnel(unit, target)
 		"allied_engineer":
-			if unit.unit_id not in ["ENGINEER", "SENGINEER", "YENGINEER"]: return false
+			if unit.unit_id not in ["ENGINEER", "SENGINEER", "YENGINEER", "R3S_ENG", "C4GDI_ENGINEER"]: return false
 			if preload("res://scripts/units/peregrine_service.gd").engineer_allowed(unit,target):return true
 			if preload("res://scripts/units/civilian_orders.gd").can_repair(unit,target): return true
 			if BattleRequest.friendly(target.side,unit.side) and (target.special.has("c4_left") or target.special.has("ivan_bomb")): return true
 			if not target is Building or target.under_construction: return false
+			if unit.unit_id == "C4GDI_ENGINEER":
+				return not BattleRequest.friendly(target.side,unit.side) and building_capturable(target)
 			if preload("res://scripts/units/civilian_orders.gd").civilian_garrison(target) and target.side in [unit.side, "neutral"]: return target.hp < target.max_hp
 			if BattleRequest.friendly(target.side,unit.side): return target.hp < target.max_hp
 			return building_capturable(target)
@@ -311,12 +318,14 @@ static func _action_allowed(unit, target, id: String) -> bool:
 		"allied_infiltrate":
 			return unit.unit_id == "SPY" and target is Building and not BattleRequest.friendly(target.side,unit.side) and not target.under_construction and (target.special.has("hollywood_plant") or target.building_id in SPY_POWER or target.building_id in SPY_REFINERIES or TRAINING_SITES.has(target.building_id) or STOLEN_LABS.has(target.building_id) or preload("res://scripts/units/spy_operations.gd").supported(target))
 		"allied_repair":
+			if unit.data.get("cnc4_healer", false):
+				return Cnc4GdiAbilities.can_repair(unit, target)
 			return is_repair_ifv(unit) and target is Unit and not infantry(target) and not target.is_air and BattleRequest.friendly(target.side,unit.side) and target.hp < target.max_hp and target.embarked_in == null
 	return false
 
 static func default_order(unit, target) -> String:
 	if not _valid_order_pair(unit, target): return ""
-	for action in ["yuri_recycle", "ivan_bridge", "tesla_charge", "allied_garrison", "allied_bridge", "allied_engineer", "allied_infiltrate", "allied_repair"]:
+	for action in ["yuri_recycle", "cnc4_tunnel_enter", "ivan_bridge", "tesla_charge", "allied_garrison", "allied_bridge", "allied_engineer", "allied_infiltrate", "allied_repair"]:
 		if _action_allowed(unit, target, action): return action
 	return ""
 
@@ -558,6 +567,9 @@ static func tick_action(unit, delta: float) -> bool:
 		return true
 	var destination := approach(unit, target)
 	var reach: float = unit.attack_range if action == "allied_repair" else unit.radius + 24.0
+	var cnc4_repair: bool = action == "allied_repair" and unit.data.get("cnc4_healer", false)
+	if cnc4_repair:
+		reach = Cnc4GdiAbilities.repair_range(unit, target)
 	var distance: float = unit.global_position.distance_to(target.global_position) if action == "allied_repair" else unit.global_position.distance_to(destination)
 	if distance > reach:
 		# The navigation grid can end outside the exact building approach point.
@@ -582,6 +594,9 @@ static func tick_action(unit, delta: float) -> bool:
 		preload("res://scripts/world/yuri_support.gd").play_building_fx(target.battle, "grinder", target.art_center(), target.position, salvage)
 		consume(unit)
 		return true
+	if action == "cnc4_tunnel_enter":
+		Cnc4DefenseSystems.enter_tunnel(unit, target)
+		return true
 	if action == "allied_garrison":
 		preload("res://scripts/units/civilian_orders.gd").enter(unit, target)
 		return true
@@ -591,6 +606,8 @@ static func tick_action(unit, delta: float) -> bool:
 		consume(unit)
 		return true
 	if action == "allied_repair":
+		if cnc4_repair:
+			return true # 与自动维修共用计时器。
 		unit.special.repair_left = float(unit.special.get("repair_left", 0.0)) - delta
 		if unit.special.repair_left <= 0.0:
 			var w: Dictionary = unit._active_weapon()
@@ -635,6 +652,11 @@ static func tick_action(unit, delta: float) -> bool:
 				Ra2Sfx.play_player_eva(target.battle, "EVA_TechBuildingCaptured" if previous_side == "neutral" else "EVA_BuildingCaptured")
 	elif action == "allied_infiltrate":
 		resolve_infiltration(unit, target)
+		return true
+	if unit.unit_id == "C4GDI_ENGINEER":
+		cancel(unit)
+		Cnc4GdiFx.spawn_ability_cast_burst(target.global_position, Color(0.45, 0.92, 1.0, 0.92), 46.0)
+		Ra2Sfx.play_voice(unit.data, "attack", unit.global_position, 200)
 		return true
 	consume(unit)
 	return true
@@ -716,8 +738,8 @@ static func tick_actor(actor, delta: float, live_checked := false) -> bool:
 		if unit._is_allied_special_uid or not Ra3Mirage._source_ids.is_empty() or not Ra3Mirage.CloakVisual._active_ids.is_empty():
 			var uid: String = unit.unit_id
 			if uid == Ra3Mirage.ID or Ra3Mirage.CloakVisual.has_visual(unit) or Ra3Mirage.has_sources(unit.get_tree()):
-				Ra3Mirage.tick(unit, delta)
-			if uid == Ra3Expansion.FUTURE or uid == Ra3Expansion.HARBINGER: Ra3Expansion.tick(unit, delta)
+				Ra3Mirage.tick(unit, BattleClock.native_delta(delta))
+			if uid == Ra3Expansion.FUTURE or uid == Ra3Expansion.HARBINGER: Ra3Expansion.tick(unit, BattleClock.native_delta(delta))
 	if not live_checked:
 		if not is_instance_valid(actor) or actor.is_queued_for_deletion() or actor.hp <= 0.0 or actor._dead: return false
 	elif actor._dead or actor.hp <= 0.0:
@@ -838,6 +860,20 @@ static func teleport(unit, point: Vector2) -> bool:
 	Ra2Sfx.play_voice(unit.data, "move", point, 250)
 	return true
 
+const MASTERMIND_SAFE_LINKS := 3
+
+static func active_mind_links_count(unit) -> int:
+	if not is_instance_valid(unit) or not unit.special.has("mind_links"): return 0
+	var count := 0
+	for link in unit.special.mind_links:
+		if alive(link) and link.special.get("controller") == unit:
+			count += 1
+	return count
+
+static func mastermind_auto_capped(unit) -> bool:
+	return is_instance_valid(unit) and unit.unit_id == "MIND" \
+		and active_mind_links_count(unit) >= MASTERMIND_SAFE_LINKS
+
 static func valid_weapon_target(unit: Unit, target, w: Dictionary, ordinary_visibility := false, live_checked := false) -> bool:
 	var awf: int = unit._allied_weapon_flags
 	if (awf & 1) != 0 and Ra3Mirage.field_active(unit): return false
@@ -863,7 +899,9 @@ static func valid_weapon_target(unit: Unit, target, w: Dictionary, ordinary_visi
 		if not (target_is_unit or uid == "YURIPR" and target is Building): return false
 		if ts.get("expedition_mission_unit", false) or str(ts.get("expedition_objective", "")) == "defense": return false
 		if target_is_unit and (target as Unit).is_air or flag(target, "ImmuneToPsionics") or ts.has("controller"): return false
-		if uid != "MIND" and alive(unit.special.get("controlled")): return false
+		if uid == "MIND":
+			if not unit._is_ally and active_mind_links_count(unit) >= MASTERMIND_SAFE_LINKS: return false
+		elif alive(unit.special.get("controlled")): return false
 	if (wh_sf & 2) != 0:
 		if target_is_unit and ((target as Unit).is_air or GameData.unit_blocks_warp((target as Unit).unit_id)): return false
 	if not ordinary_visibility and target_is_unit and concealed(target, unit.side) and not (unit.attack_ordered and unit.attack_target == target): return false
@@ -1057,6 +1095,9 @@ static func draw_disguise(unit) -> bool:
 	var visual := disguise_visual(unit)
 	if visual.is_empty(): return false
 	var rect := RA2Art.draw_rect(visual.art, unit.radius, visual.anchors, 0.0, unit.RA2_SPRITE_SCALE)
+	if unit.unit_id == "SPY" and unit._trained_swimmer():
+		unit._draw_trained_swimmer(visual.art,rect,RA2Art.src_rect(visual.art,visual.frame),Color(1,1,1,Ra3Mirage.CloakVisual.opacity(unit)))
+		return true
 	unit.draw_body_sprite(visual.art, rect, RA2Art.src_rect(visual.art, visual.frame), Color(1, 1, 1, Ra3Mirage.CloakVisual.opacity(unit)))
 	return true
 

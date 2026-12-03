@@ -71,6 +71,31 @@ func make_support_button() -> Button:
 	charge.offset_bottom = -3
 	return item
 
+# 同阵营控制中心共用 GDI 充能与选点。
+const ION = Cnc4PlayerPowers.ION_SPEC
+
+func activate_ion() -> void:
+	if battle.paused or battle.ended or get_tree().paused: return
+	if battle.cnc4_pending_power == ION.id:
+		battle.cancel_cnc4_power_target()
+	elif Cnc4PlayerPowers.cast_reason(battle, "ally", ION.id).is_empty():
+		battle.begin_cnc4_power_target(ION.id)
+	refresh()
+
+func update_ion_button(item: Button, compact: bool) -> void:
+	var left := Cnc4PlayerPowers.cooldown_left(battle, "ally", ION.id)
+	var aiming: bool = battle.cnc4_pending_power == ION.id
+	var state := "选目标" if aiming else "就绪"
+	if left > 0.05:
+		var seconds := ceili(left)
+		state = "%d:%02d" % [floori(seconds / 60.0), seconds % 60]
+	item.text = ("离子炮\n" if compact else "轨道离子炮 · ") + state
+	item.disabled = left > 0.05 or battle.paused or battle.ended
+	item.tooltip_text = ION.desc + "\n" + state
+	if compact:
+		item.set_pressed_no_signal(aiming)
+		item.get_node("Charge").set_remaining(left / ION.cooldown if left > 0.05 else 0.0)
+
 func refresh() -> void:
 	if battle.command_mode == "superweapon":
 		var source = battle._armed_superweapon
@@ -87,6 +112,7 @@ func refresh() -> void:
 			item = make_support_button()
 			item.toggle_mode = true
 			var path := "res://assets/ra2/cameo/%s.png" % entry[1] if entry[1] != "" else GameData.ra2_cameo_path(source.building_id)
+			if source.building_id in ["R3S_IRON","R3S_VAC"]:path=source.data.cnc4_model+"button.png"
 			if ResourceLoader.exists(path): item.icon = load(path)
 			item.pressed.connect(_activate.bind(source))
 			buttons[id] = item
@@ -105,6 +131,18 @@ func refresh() -> void:
 		item.set_pressed_no_signal(aiming)
 		item.disabled = not ready or battle.paused or battle.ended
 		item.tooltip_text = "%s · %s（%d，%d）\n%s" % [entry[0],source.display_name,roundi(source.position.x),roundi(source.position.y),"点击后在地图选取目标，右键或 Esc 取消" if ready else state]
+	if Cnc4PlayerPowers.has_ion_cannon(battle, "ally"):
+		present[ION.id] = true
+		var ion: Button = buttons.get(ION.id)
+		if ion == null:
+			ion = make_support_button()
+			ion.toggle_mode = true
+			ion.icon = load(ION.icon)
+			ion.pressed.connect(activate_ion)
+			buttons[ION.id] = ion
+		update_ion_button(ion, true)
+	elif battle.cnc4_pending_power == ION.id:
+		battle.cancel_cnc4_power_target()
 	for id in buttons.keys():
 		if not present.has(id):
 			var old: Button = buttons[id]

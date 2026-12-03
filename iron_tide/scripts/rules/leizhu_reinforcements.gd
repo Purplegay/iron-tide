@@ -3,6 +3,7 @@ const L=preload("res://scripts/units/leizhu.gd")
 const KEY="leizhu_reinforcements"
 
 static func produced(world,factory,unit) -> void:
+	if not AlliedAbilities.alive(unit) or unit.side != "ally" or BattleRequest.is_ai_house(unit.side):return
 	if unit.unit_id!="TTNK" or L.R.temporary(unit) or unit.special.has("leizhu_production_counted"):return
 	unit.special.leizhu_production_counted=true
 	if not MetaProgress.Academy.reinforcement_unlocked("TTNK",unit.side):return
@@ -17,6 +18,7 @@ static func tick(world,dt:float) -> void:
 	for side:String in world.allied_state.get(KEY,{}):
 		var row:Dictionary=world.allied_state[KEY][side]
 		if not row.pending:continue
+		if side != "ally" or BattleRequest.is_ai_house(side):row.pending=false;continue
 		if not MetaProgress.Academy.reinforcement_unlocked("TTNK",side):row.pending=false;continue
 		if world.house_defeated(side) or world.allied_state.get("leizhu_deployed",{}).has(side):row.pending=false;continue
 		row.retry=maxf(0,float(row.retry)-dt)

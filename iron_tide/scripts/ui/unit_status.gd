@@ -77,6 +77,17 @@ static func append_native(unit,out:Array,sf:=-1) -> void:
 			out.append(row("cnc4_shield", "能量护盾 %d/%d" % [scur, int(smax)], "EA 防御爬行者 3D 能量护盾，脱战自动充能", "shield"))
 		if unit.special.has("cnc4_dodge_debuff_t"):
 			out.append(row("cnc4_dodge_debuff", "破闪避", "闪避率下降，更易被敌方武器命中", "attack", float(unit.special.get("cnc4_dodge_debuff_t", 0.0)), true))
+		var ac := Cnc4GdiAbilities.armor_class(unit)
+		if not ac.is_empty():
+			var dir_arm := bool(unit.data.get("cnc4_directional_armor", false))
+			var ac_name: String = str({"light": "轻甲", "medium_ground": "中甲", "medium_air": "中甲空军", "heavy": "重甲", "crawler": "爬行者甲", "reinforced": "强化装甲"}.get(ac, ac))
+			var ac_desc := "EA 原版方向性装甲：正面 100% / 侧面 125% / 背面 150% 受击" if dir_arm else "EA 原版全向装甲（无侧背额外脆弱）"
+			out.append(row("cnc4_armor", ac_name + ("·侧背脆弱" if dir_arm else ""), ac_desc, "shield"))
+		var ab_st: Dictionary = unit.special.get("cnc4_ab", {})
+		if bool(ab_st.get("kiting", false)):
+			out.append(row("cnc4_kite", "残弹风筝", "弹匣低于 10%，停火拉开至恢复 50% 后返场", "move"))
+		if bool(ab_st.get("damaged_boost", false)):
+			out.append(row("cnc4_dmg_spd", "残血撤退 +20%", "EA 爬行者受损逃生机制（MaxSpeedDamaged=120%）", "move"))
 		if unit.unit_id == "C4GDI_TROOPER":
 			out.append(row("cnc4_medkit", "战地急救包", "脱战 3 秒后每秒回复 12 生命；支持移动射击", "heart"))
 		elif unit.unit_id == "C4GDI_TITAN":
@@ -130,12 +141,12 @@ static func world_opacity(unit,canvas:CanvasItem,now:int) -> float:
 static func faded(color:Color,opacity:float) -> Color:
 	return Color(color,color.a*opacity)
 
-static func chrono_indicator(unit,origin:Vector2) -> Dictionary:
+static func chrono_indicator(unit,origin:Vector2,projected_bar:Rect2=Rect2()) -> Dictionary:
 	var left:=float(unit.special.get("chrono_left",0.0))
 	if left<=0 or unit._dead:return {}
 	var text:="恢复 %.1fs"%BattleClock.real_seconds(left)
 	var width:=ThemeDB.fallback_font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x+8.0
-	var bar:Rect2=unit.hp_bar_rect()
+	var bar:Rect2=projected_bar if projected_bar.has_area() else unit.hp_bar_rect()
 	# Keep the countdown above the icon row and wholly to the left of health text.
 	var rect:=Rect2(origin+Vector2(bar.position.x-5.0-width,bar.position.y-24.0),Vector2(width,16.0))
 	return {"text":text,"rect":rect}
@@ -197,13 +208,13 @@ static func world_icons(unit,now:int) -> Array:
 		icons.append({"texture":Icons.texture(str(e.icon)),"debuff":e.get("debuff",false),"number":number})
 	return icons
 
-static func draw_world(unit,canvas:CanvasItem,origin:Vector2,now:int=-1) -> void:
+static func draw_world(unit,canvas:CanvasItem,origin:Vector2,now:int=-1,projected_bar:Rect2=Rect2()) -> void:
 	# 战场血条旁不显示 Buff 图标，仅保留超时空恢复倒计时；Buff 详情在左下角 Buff / 状态栏查看。
 	var sp: Dictionary = unit.special
 	if sp.is_empty() or (unit._sk_len == sp.size() and (unit._special_flags & Unit._SF_ALLIED_TICK) == 0):
 		return
 	if float(sp.get("chrono_left", 0.0)) <= 0.0: return
-	var chrono:=chrono_indicator(unit,origin)
+	var chrono:=chrono_indicator(unit,origin,projected_bar)
 	if chrono.is_empty():return
 	var opacity:=world_opacity(unit,canvas,now if now >= 0 else Time.get_ticks_msec())
 	var rect:Rect2=chrono.rect

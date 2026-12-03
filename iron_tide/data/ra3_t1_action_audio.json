@@ -1,0 +1,1550 @@
+{
+  "sounds": {
+    "specs": {
+      "r3sfx_tracks": {
+        "source": "AudioEvent:Tank_Land_MoveLoop",
+        "sounds": [
+          "r3sfx_wtankland_movelpa",
+          "r3sfx_wtankland_movelpb",
+          "r3sfx_wtankland_movelpc",
+          "r3sfx_wtankland_movelpd",
+          "r3sfx_wtankland_movelpe",
+          "r3sfx_wtankland_movelpf",
+          "r3sfx_wtankland_movelpg",
+          "r3sfx_wtankland_movelph",
+          "r3sfx_wtankland_movelpi"
+        ],
+        "volume": 35,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 19.09091
+      },
+      "r3sfx_splash": {
+        "source": "Multisound:SOV_Miner_WaterSplashMS",
+        "sounds": [
+          "r3sfx_wiwater_explosioa",
+          "r3sfx_wiwater_explosiob",
+          "r3sfx_wiwater_explosioc",
+          "r3sfx_wiwater_explosiod",
+          "r3sfx_wiwater_explosioe",
+          "r3sfx_wiwater_explosiof",
+          "r3sfx_wiwater_explosiog",
+          "r3sfx_wiwater_explosioh",
+          "r3sfx_wiwater_explosioi",
+          "r3sfx_wiwater_explosioj",
+          "r3sfx_wiwater_explosiok"
+        ],
+        "volume": 60,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273,
+        "layers": [
+          "r3sfx_splash_layer1"
+        ]
+      },
+      "r3sfx_splash_layer1": {
+        "source": "AudioEvent:SOV_Miner_WaterSplash2",
+        "sounds": [
+          "r3sfx_guinfan_watersplasha",
+          "r3sfx_guinfan_watersplashb",
+          "r3sfx_guinfan_watersplashc",
+          "r3sfx_guinfan_watersplashd",
+          "r3sfx_guinfan_watersplashe",
+          "r3sfx_guinfan_watersplashf",
+          "r3sfx_guinfan_watersplashg",
+          "r3sfx_guinfan_watersplashh",
+          "r3sfx_guinfan_watersplashi",
+          "r3sfx_guinfan_watersplashj",
+          "r3sfx_guinfan_watersplashk",
+          "r3sfx_guinfan_watersplashl",
+          "r3sfx_guinfan_watersplashm",
+          "r3sfx_guinfan_watersplashn",
+          "r3sfx_guinfan_watersplasho",
+          "r3sfx_guinfan_watersplashp",
+          "r3sfx_guinfan_watersplashq",
+          "r3sfx_guinfan_watersplashr",
+          "r3sfx_guinfan_watersplashs",
+          "r3sfx_guinfan_watersplasht",
+          "r3sfx_guinfan_watersplashu",
+          "r3sfx_guinfan_watersplashv",
+          "r3sfx_guinfan_watersplashw",
+          "r3sfx_guinfan_watersplashx"
+        ],
+        "volume": 55,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_mcv_splash": {
+        "source": "Multisound:SOV_MCV_WaterSplashMS",
+        "sounds": [
+          "r3sfx_wiwater_explosioa",
+          "r3sfx_wiwater_explosiob",
+          "r3sfx_wiwater_explosioc",
+          "r3sfx_wiwater_explosiod",
+          "r3sfx_wiwater_explosioe",
+          "r3sfx_wiwater_explosiof",
+          "r3sfx_wiwater_explosiog",
+          "r3sfx_wiwater_explosioh",
+          "r3sfx_wiwater_explosioi",
+          "r3sfx_wiwater_explosioj",
+          "r3sfx_wiwater_explosiok"
+        ],
+        "volume": 60,
+        "priority": 10,
+        "loop": false,
+        "limit": 2,
+        "range": 27.27273,
+        "layers": [
+          "r3sfx_mcv_splash_layer1"
+        ]
+      },
+      "r3sfx_mcv_splash_layer1": {
+        "source": "AudioEvent:SOV_MCV_WaterSplash2",
+        "sounds": [
+          "r3sfx_guinfan_watersplasha",
+          "r3sfx_guinfan_watersplashb",
+          "r3sfx_guinfan_watersplashc",
+          "r3sfx_guinfan_watersplashd",
+          "r3sfx_guinfan_watersplashe",
+          "r3sfx_guinfan_watersplashf",
+          "r3sfx_guinfan_watersplashg",
+          "r3sfx_guinfan_watersplashh",
+          "r3sfx_guinfan_watersplashi",
+          "r3sfx_guinfan_watersplashj",
+          "r3sfx_guinfan_watersplashk",
+          "r3sfx_guinfan_watersplashl",
+          "r3sfx_guinfan_watersplashm",
+          "r3sfx_guinfan_watersplashn",
+          "r3sfx_guinfan_watersplasho",
+          "r3sfx_guinfan_watersplashp",
+          "r3sfx_guinfan_watersplashq",
+          "r3sfx_guinfan_watersplashr",
+          "r3sfx_guinfan_watersplashs",
+          "r3sfx_guinfan_watersplasht",
+          "r3sfx_guinfan_watersplashu",
+          "r3sfx_guinfan_watersplashv",
+          "r3sfx_guinfan_watersplashw",
+          "r3sfx_guinfan_watersplashx"
+        ],
+        "volume": 55,
+        "priority": 10,
+        "loop": false,
+        "limit": 2,
+        "range": 27.27273
+      },
+      "r3sfx_scrape": {
+        "source": "AudioEvent:AmphibiousWaterUnitToLand_ScrapeTreadsOut",
+        "sounds": [
+          "r3sfx_wutread_h2otolanda",
+          "r3sfx_wutread_h2otolandb",
+          "r3sfx_wutread_h2otolandc",
+          "r3sfx_wutread_h2otolandd"
+        ],
+        "volume": 45,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_bear_splash": {
+        "source": "AudioEvent:Infantry_WaterSplash",
+        "sounds": [
+          "r3sfx_guinfan_watersplasha",
+          "r3sfx_guinfan_watersplashb",
+          "r3sfx_guinfan_watersplashc",
+          "r3sfx_guinfan_watersplashd",
+          "r3sfx_guinfan_watersplashe",
+          "r3sfx_guinfan_watersplashf",
+          "r3sfx_guinfan_watersplashg",
+          "r3sfx_guinfan_watersplashh",
+          "r3sfx_guinfan_watersplashi",
+          "r3sfx_guinfan_watersplashj",
+          "r3sfx_guinfan_watersplashk",
+          "r3sfx_guinfan_watersplashl",
+          "r3sfx_guinfan_watersplashm",
+          "r3sfx_guinfan_watersplashn",
+          "r3sfx_guinfan_watersplasho",
+          "r3sfx_guinfan_watersplashp",
+          "r3sfx_guinfan_watersplashq",
+          "r3sfx_guinfan_watersplashr",
+          "r3sfx_guinfan_watersplashs",
+          "r3sfx_guinfan_watersplasht",
+          "r3sfx_guinfan_watersplashu",
+          "r3sfx_guinfan_watersplashv",
+          "r3sfx_guinfan_watersplashw",
+          "r3sfx_guinfan_watersplashx"
+        ],
+        "volume": 50,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_drone_splash": {
+        "source": "AudioEvent:SOV_Commando_WaterSplash",
+        "sounds": [
+          "r3sfx_guinfan_watersplasha",
+          "r3sfx_guinfan_watersplashb",
+          "r3sfx_guinfan_watersplashc",
+          "r3sfx_guinfan_watersplashd",
+          "r3sfx_guinfan_watersplashe",
+          "r3sfx_guinfan_watersplashf",
+          "r3sfx_guinfan_watersplashg",
+          "r3sfx_guinfan_watersplashh",
+          "r3sfx_guinfan_watersplashi",
+          "r3sfx_guinfan_watersplashj",
+          "r3sfx_guinfan_watersplashk",
+          "r3sfx_guinfan_watersplashl",
+          "r3sfx_guinfan_watersplashm",
+          "r3sfx_guinfan_watersplashn",
+          "r3sfx_guinfan_watersplasho",
+          "r3sfx_guinfan_watersplashp",
+          "r3sfx_guinfan_watersplashq",
+          "r3sfx_guinfan_watersplashr",
+          "r3sfx_guinfan_watersplashs",
+          "r3sfx_guinfan_watersplasht",
+          "r3sfx_guinfan_watersplashu",
+          "r3sfx_guinfan_watersplashv",
+          "r3sfx_guinfan_watersplashw",
+          "r3sfx_guinfan_watersplashx"
+        ],
+        "volume": 40,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_build": {
+        "source": "AudioEvent:BuildingUnderConstructionLoop",
+        "sounds": [
+          "r3sfx_wbstructure_builda",
+          "r3sfx_wbstructure_buildb",
+          "r3sfx_wbstructure_buildc",
+          "r3sfx_wbstructure_buildd",
+          "r3sfx_wbstructure_builde"
+        ],
+        "volume": 90,
+        "priority": 10,
+        "loop": false,
+        "limit": 1,
+        "range": 12.27273
+      },
+      "r3sfx_wall": {
+        "source": "AudioEvent:SOV_Wall_Placed",
+        "sounds": [
+          "r3sfx_abwall_placeda"
+        ],
+        "volume": 70,
+        "priority": 10,
+        "loop": false,
+        "limit": 1,
+        "range": 27.27273
+      },
+      "r3sfx_yard_land": {
+        "source": "AudioEvent:SOV_MCV_PackLand",
+        "sounds": [
+          "r3sfx_sbconyd_packlanda"
+        ],
+        "volume": 75,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_yard_water": {
+        "source": "AudioEvent:SOV_MCV_PackWater",
+        "sounds": [
+          "r3sfx_sbconyd_packwatera"
+        ],
+        "volume": 75,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_yard_land1": {
+        "source": "AudioEvent:SOV_MCV_Animation_Unpack1",
+        "sounds": [
+          "r3sfx_sumcv_animwtrtoland1a",
+          "r3sfx_sumcv_animwtrtowater1a"
+        ],
+        "volume": 75,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_yard_land2": {
+        "source": "AudioEvent:SOV_MCV_Animation_Unpack2",
+        "sounds": [
+          "r3sfx_sumcv_animwtrtoland2a",
+          "r3sfx_sumcv_animwtrtowater2a"
+        ],
+        "volume": 75,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_yard_water1": {
+        "source": "Multisound:SOV_MCV_Animation_UnpackWater1MS",
+        "sounds": [
+          "r3sfx_sumcv_animwtrtoland1a",
+          "r3sfx_sumcv_animwtrtowater1a"
+        ],
+        "volume": 75,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273,
+        "layers": [
+          "r3sfx_yard_water1_layer1"
+        ]
+      },
+      "r3sfx_yard_water1_layer1": {
+        "source": "AudioEvent:SOV_MCV_WaterSplash1",
+        "sounds": [
+          "r3sfx_wiwater_explosioa",
+          "r3sfx_wiwater_explosiob",
+          "r3sfx_wiwater_explosioc",
+          "r3sfx_wiwater_explosiod",
+          "r3sfx_wiwater_explosioe",
+          "r3sfx_wiwater_explosiof",
+          "r3sfx_wiwater_explosiog",
+          "r3sfx_wiwater_explosioh",
+          "r3sfx_wiwater_explosioi",
+          "r3sfx_wiwater_explosioj",
+          "r3sfx_wiwater_explosiok"
+        ],
+        "volume": 60,
+        "priority": 10,
+        "loop": false,
+        "limit": 2,
+        "range": 27.27273
+      },
+      "r3sfx_yard_water2": {
+        "source": "Multisound:SOV_MCV_Animation_UnpackWater2MS",
+        "sounds": [
+          "r3sfx_sumcv_animwtrtoland2a",
+          "r3sfx_sumcv_animwtrtowater2a"
+        ],
+        "volume": 75,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273,
+        "layers": [
+          "r3sfx_yard_water2_layer1"
+        ]
+      },
+      "r3sfx_yard_water2_layer1": {
+        "source": "AudioEvent:SOV_MCV_WaterSplash2",
+        "sounds": [
+          "r3sfx_guinfan_watersplasha",
+          "r3sfx_guinfan_watersplashb",
+          "r3sfx_guinfan_watersplashc",
+          "r3sfx_guinfan_watersplashd",
+          "r3sfx_guinfan_watersplashe",
+          "r3sfx_guinfan_watersplashf",
+          "r3sfx_guinfan_watersplashg",
+          "r3sfx_guinfan_watersplashh",
+          "r3sfx_guinfan_watersplashi",
+          "r3sfx_guinfan_watersplashj",
+          "r3sfx_guinfan_watersplashk",
+          "r3sfx_guinfan_watersplashl",
+          "r3sfx_guinfan_watersplashm",
+          "r3sfx_guinfan_watersplashn",
+          "r3sfx_guinfan_watersplasho",
+          "r3sfx_guinfan_watersplashp",
+          "r3sfx_guinfan_watersplashq",
+          "r3sfx_guinfan_watersplashr",
+          "r3sfx_guinfan_watersplashs",
+          "r3sfx_guinfan_watersplasht",
+          "r3sfx_guinfan_watersplashu",
+          "r3sfx_guinfan_watersplashv",
+          "r3sfx_guinfan_watersplashw",
+          "r3sfx_guinfan_watersplashx"
+        ],
+        "volume": 55,
+        "priority": 10,
+        "loop": false,
+        "limit": 2,
+        "range": 27.27273
+      },
+      "r3sfx_post_land": {
+        "source": "AudioEvent:SOV_Outpost_Deploy",
+        "sounds": [
+          "r3sfx_auprosp_deploya",
+          "r3sfx_auprosp_deployb"
+        ],
+        "volume": 55,
+        "priority": 10,
+        "loop": false,
+        "limit": 2,
+        "range": 27.27273
+      },
+      "r3sfx_post_water": {
+        "source": "Multisound:SOV_Outpost_DeployWaterMS",
+        "sounds": [
+          "r3sfx_auprosp_deploya",
+          "r3sfx_auprosp_deployb"
+        ],
+        "volume": 55,
+        "priority": 10,
+        "loop": false,
+        "limit": 2,
+        "range": 27.27273,
+        "layers": [
+          "r3sfx_post_water_layer1",
+          "r3sfx_post_water_layer2"
+        ]
+      },
+      "r3sfx_post_water_layer1": {
+        "source": "AudioEvent:BuildingPlacedWater2",
+        "sounds": [
+          "r3sfx_wiwater_explosioa",
+          "r3sfx_wiwater_explosiob",
+          "r3sfx_wiwater_explosioc",
+          "r3sfx_wiwater_explosiod",
+          "r3sfx_wiwater_explosioe",
+          "r3sfx_wiwater_explosiof",
+          "r3sfx_wiwater_explosiog",
+          "r3sfx_wiwater_explosioh",
+          "r3sfx_wiwater_explosioi",
+          "r3sfx_wiwater_explosioj",
+          "r3sfx_wiwater_explosiok"
+        ],
+        "volume": 70,
+        "priority": 10,
+        "loop": false,
+        "limit": 2,
+        "range": 27.27273
+      },
+      "r3sfx_post_water_layer2": {
+        "source": "AudioEvent:BuildingPlacedWater3",
+        "sounds": [
+          "r3sfx_guinfan_watersplasha",
+          "r3sfx_guinfan_watersplashb",
+          "r3sfx_guinfan_watersplashc",
+          "r3sfx_guinfan_watersplashd",
+          "r3sfx_guinfan_watersplashe",
+          "r3sfx_guinfan_watersplashf",
+          "r3sfx_guinfan_watersplashg",
+          "r3sfx_guinfan_watersplashh",
+          "r3sfx_guinfan_watersplashi",
+          "r3sfx_guinfan_watersplashj",
+          "r3sfx_guinfan_watersplashk",
+          "r3sfx_guinfan_watersplashl",
+          "r3sfx_guinfan_watersplashm",
+          "r3sfx_guinfan_watersplashn",
+          "r3sfx_guinfan_watersplasho",
+          "r3sfx_guinfan_watersplashp",
+          "r3sfx_guinfan_watersplashq",
+          "r3sfx_guinfan_watersplashr",
+          "r3sfx_guinfan_watersplashs",
+          "r3sfx_guinfan_watersplasht",
+          "r3sfx_guinfan_watersplashu",
+          "r3sfx_guinfan_watersplashv",
+          "r3sfx_guinfan_watersplashw",
+          "r3sfx_guinfan_watersplashx"
+        ],
+        "volume": 65,
+        "priority": 10,
+        "loop": false,
+        "limit": 2,
+        "range": 27.27273
+      },
+      "r3sfx_grab": {
+        "source": "AudioEvent:SOV_Refinery_LoadGrab",
+        "sounds": [
+          "r3sfx_sbrefin_loadgraba",
+          "r3sfx_sbrefin_loadgrabb",
+          "r3sfx_sbrefin_loadgrabc",
+          "r3sfx_sbrefin_loadgrabd",
+          "r3sfx_sbrefin_loadgrabe",
+          "r3sfx_sbrefin_loadgrabf",
+          "r3sfx_sbrefin_loadgrabg"
+        ],
+        "volume": 50,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 16.36364
+      },
+      "r3sfx_lift": {
+        "source": "AudioEvent:SOV_Refinery_CraneMoveCCW",
+        "sounds": [
+          "r3sfx_sbrefin_crane1a"
+        ],
+        "volume": 45,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 16.36364
+      },
+      "r3sfx_drop": {
+        "source": "AudioEvent:SOV_Refinery_LoadDrop",
+        "sounds": [
+          "r3sfx_sbrefin_loaddropa",
+          "r3sfx_sbrefin_loaddropb",
+          "r3sfx_sbrefin_loaddropc",
+          "r3sfx_sbrefin_loaddropd"
+        ],
+        "volume": 60,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 19.09091
+      },
+      "r3sfx_back": {
+        "source": "AudioEvent:SOV_Refinery_CraneMoveCW",
+        "sounds": [
+          "r3sfx_sbrefin_crane2a"
+        ],
+        "volume": 45,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 16.36364
+      },
+      "r3sfx_table": {
+        "source": "AudioEvent:ALL_Refinery_Platform_Rotate",
+        "sounds": [
+          "r3sfx_abrefin_platformrotatea",
+          "r3sfx_abrefin_platformrotateb",
+          "r3sfx_abrefin_platformrotatec",
+          "r3sfx_abrefin_platformrotated"
+        ],
+        "volume": 80,
+        "priority": 10,
+        "loop": false,
+        "limit": 2,
+        "range": 16.36364
+      },
+      "r3sfx_mcv_land": {
+        "source": "AudioEvent:SOV_MCV_MoveByLandLoop",
+        "sounds": [
+          "r3sfx_sumcv_movbylana",
+          "r3sfx_sumcv_movbylanb",
+          "r3sfx_sumcv_movbylanc",
+          "r3sfx_sumcv_movbyland",
+          "r3sfx_sumcv_movbylane",
+          "r3sfx_sumcv_movbylanf"
+        ],
+        "volume": 80,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_mcv_water": {
+        "source": "AudioEvent:SOV_MCV_MoveByWaterLoop",
+        "sounds": [
+          "r3sfx_sumcv_movbywata",
+          "r3sfx_sumcv_movbywatb",
+          "r3sfx_sumcv_movbywatc",
+          "r3sfx_sumcv_movbywatd",
+          "r3sfx_sumcv_movbywate",
+          "r3sfx_sumcv_movbywatf"
+        ],
+        "volume": 75,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_frog_water": {
+        "source": "Multisound:SOV_Bullfrog_MoveLoopWaterMS",
+        "sounds": [
+          "r3sfx_subullf_movbyloopwatera",
+          "r3sfx_subullf_movbyloopwaterb",
+          "r3sfx_subullf_movbyloopwaterc",
+          "r3sfx_subullf_movbyloopwaterd",
+          "r3sfx_subullf_movbyloopwatere",
+          "r3sfx_subullf_movbyloopwaterf"
+        ],
+        "volume": 30,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273,
+        "layers": [
+          "r3sfx_frog_water_layer1"
+        ]
+      },
+      "r3sfx_frog_water_layer1": {
+        "source": "AudioEvent:Ship_Small_MoveLoopWater",
+        "sounds": [
+          "r3sfx_wshipsmall_movloopa",
+          "r3sfx_wshipsmall_movloopb",
+          "r3sfx_wshipsmall_movloopc",
+          "r3sfx_wshipsmall_movloopd",
+          "r3sfx_wshipsmall_movloope",
+          "r3sfx_wshipsmall_movloopf",
+          "r3sfx_wshipsmall_movloopg",
+          "r3sfx_wshipsmall_movlooph",
+          "r3sfx_wshipsmall_movloopi"
+        ],
+        "volume": 25,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_ray_water": {
+        "source": "Multisound:SOV_Stingray_MoveLoopWaterMS",
+        "sounds": [
+          "r3sfx_susting_movbyloopa",
+          "r3sfx_susting_movbyloopb",
+          "r3sfx_susting_movbyloopc",
+          "r3sfx_susting_movbyloopd",
+          "r3sfx_susting_movbyloope",
+          "r3sfx_susting_movbyloopf",
+          "r3sfx_susting_movbyloopg"
+        ],
+        "volume": 35,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273,
+        "layers": [
+          "r3sfx_ray_water_layer1"
+        ]
+      },
+      "r3sfx_ray_water_layer1": {
+        "source": "AudioEvent:Ship_Small_MoveLoopWater",
+        "sounds": [
+          "r3sfx_wshipsmall_movloopa",
+          "r3sfx_wshipsmall_movloopb",
+          "r3sfx_wshipsmall_movloopc",
+          "r3sfx_wshipsmall_movloopd",
+          "r3sfx_wshipsmall_movloope",
+          "r3sfx_wshipsmall_movloopf",
+          "r3sfx_wshipsmall_movloopg",
+          "r3sfx_wshipsmall_movlooph",
+          "r3sfx_wshipsmall_movloopi"
+        ],
+        "volume": 25,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_eng_water": {
+        "source": "Multisound:SOV_Engineer_MoveLoopWaterMS",
+        "sounds": [
+          "r3sfx_suengin_movbyloopwatera",
+          "r3sfx_suengin_movbyloopwaterb",
+          "r3sfx_suengin_movbyloopwaterc",
+          "r3sfx_suengin_movbyloopwaterd"
+        ],
+        "volume": 35,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_bear_water": {
+        "source": "AudioEvent:Scout_MoveLoopWater",
+        "sounds": [
+          "r3sfx_winfantry_swima",
+          "r3sfx_winfantry_swimb",
+          "r3sfx_winfantry_swimc",
+          "r3sfx_winfantry_swimd",
+          "r3sfx_winfantry_swime",
+          "r3sfx_winfantry_swimf",
+          "r3sfx_winfantry_swimg",
+          "r3sfx_winfantry_swimh",
+          "r3sfx_winfantry_swimi",
+          "r3sfx_winfantry_swimj",
+          "r3sfx_winfantry_swimk",
+          "r3sfx_winfantry_swiml",
+          "r3sfx_winfantry_swimm",
+          "r3sfx_winfantry_swimn",
+          "r3sfx_winfantry_swimo"
+        ],
+        "volume": 25,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_ship_water": {
+        "source": "AudioEvent:Ship_Small_MoveLoopWater",
+        "sounds": [
+          "r3sfx_wshipsmall_movloopa",
+          "r3sfx_wshipsmall_movloopb",
+          "r3sfx_wshipsmall_movloopc",
+          "r3sfx_wshipsmall_movloopd",
+          "r3sfx_wshipsmall_movloope",
+          "r3sfx_wshipsmall_movloopf",
+          "r3sfx_wshipsmall_movloopg",
+          "r3sfx_wshipsmall_movlooph",
+          "r3sfx_wshipsmall_movloopi"
+        ],
+        "volume": 25,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_drone_land": {
+        "source": "AudioEvent:SOV_TerrorDrone_MoveLoop",
+        "sounds": [
+          "r3sfx_temp_ra2_suterro_movloop1a",
+          "r3sfx_temp_ra2_suterro_movloop1b",
+          "r3sfx_temp_ra2_suterro_movloop1c",
+          "r3sfx_temp_ra2_suterro_movloop2a",
+          "r3sfx_temp_ra2_suterro_movloop2b",
+          "r3sfx_temp_ra2_suterro_movloop2c",
+          "r3sfx_temp_ra2_suterro_movloop2d"
+        ],
+        "volume": 25,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      }
+    },
+    "entries": {
+      "r3sfx_wtankland_movelpi": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WTankLand_moveLpI.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1018
+      },
+      "r3sfx_wtankland_movelph": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WTankLand_moveLpH.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 748
+      },
+      "r3sfx_wtankland_movelpg": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WTankLand_moveLpG.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 871
+      },
+      "r3sfx_wtankland_movelpf": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WTankLand_moveLpF.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 866
+      },
+      "r3sfx_wtankland_movelpe": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WTankLand_moveLpE.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1071
+      },
+      "r3sfx_wtankland_movelpd": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WTankLand_moveLpD.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 988
+      },
+      "r3sfx_wtankland_movelpc": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WTankLand_moveLpC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 704
+      },
+      "r3sfx_wtankland_movelpb": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WTankLand_moveLpB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 965
+      },
+      "r3sfx_wtankland_movelpa": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WTankLand_moveLpA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1028
+      },
+      "r3sfx_guinfan_watersplashx": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashx.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2505
+      },
+      "r3sfx_guinfan_watersplashw": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashw.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2587
+      },
+      "r3sfx_guinfan_watersplashv": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashv.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2893
+      },
+      "r3sfx_guinfan_watersplashu": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashu.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2470
+      },
+      "r3sfx_guinfan_watersplasht": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplasht.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2929
+      },
+      "r3sfx_guinfan_watersplashs": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashs.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2454
+      },
+      "r3sfx_guinfan_watersplashr": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashr.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2842
+      },
+      "r3sfx_guinfan_watersplashq": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashq.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2451
+      },
+      "r3sfx_guinfan_watersplashp": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashp.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2881
+      },
+      "r3sfx_guinfan_watersplasho": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplasho.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2483
+      },
+      "r3sfx_guinfan_watersplashn": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashn.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2014
+      },
+      "r3sfx_guinfan_watersplashm": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashm.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2919
+      },
+      "r3sfx_guinfan_watersplashl": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashl.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3068
+      },
+      "r3sfx_guinfan_watersplashk": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashk.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2652
+      },
+      "r3sfx_guinfan_watersplashj": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashj.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2602
+      },
+      "r3sfx_guinfan_watersplashi": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashi.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3215
+      },
+      "r3sfx_guinfan_watersplashh": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2765
+      },
+      "r3sfx_guinfan_watersplashg": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2777
+      },
+      "r3sfx_guinfan_watersplashf": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2950
+      },
+      "r3sfx_guinfan_watersplashe": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashe.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2857
+      },
+      "r3sfx_guinfan_watersplashd": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2886
+      },
+      "r3sfx_guinfan_watersplashc": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2301
+      },
+      "r3sfx_guinfan_watersplashb": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplashb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2338
+      },
+      "r3sfx_guinfan_watersplasha": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_GUInfan_waterSplasha.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2966
+      },
+      "r3sfx_wiwater_explosiok": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WIWater_explosiok.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3080
+      },
+      "r3sfx_wiwater_explosioj": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WIWater_explosioj.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3584
+      },
+      "r3sfx_wiwater_explosioi": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WIWater_explosioi.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3343
+      },
+      "r3sfx_wiwater_explosioh": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WIWater_explosioh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2682
+      },
+      "r3sfx_wiwater_explosiog": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WIWater_explosiog.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3044
+      },
+      "r3sfx_wiwater_explosiof": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WIWater_explosiof.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2602
+      },
+      "r3sfx_wiwater_explosioe": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WIWater_explosioe.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2598
+      },
+      "r3sfx_wiwater_explosiod": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WIWater_explosiod.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3573
+      },
+      "r3sfx_wiwater_explosioc": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WIWater_explosioc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2933
+      },
+      "r3sfx_wiwater_explosiob": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WIWater_explosiob.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2484
+      },
+      "r3sfx_wiwater_explosioa": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WIWater_explosioa.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2874
+      },
+      "r3sfx_wutread_h2otolandd": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WUTread_h2oToLandd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1518
+      },
+      "r3sfx_wutread_h2otolandc": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WUTread_h2oToLandc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1828
+      },
+      "r3sfx_wutread_h2otolandb": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WUTread_h2oToLandb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1910
+      },
+      "r3sfx_wutread_h2otolanda": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WUTread_h2oToLanda.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1935
+      },
+      "r3sfx_wbstructure_builde": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WBStructure_buildE.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1744
+      },
+      "r3sfx_wbstructure_buildd": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WBStructure_buildD.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2482
+      },
+      "r3sfx_wbstructure_buildc": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WBStructure_buildC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2034
+      },
+      "r3sfx_wbstructure_buildb": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WBStructure_buildB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1966
+      },
+      "r3sfx_wbstructure_builda": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WBStructure_buildA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2026
+      },
+      "r3sfx_abwall_placeda": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_ABWall_placeda.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1398
+      },
+      "r3sfx_sbconyd_packlanda": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SBConYd_packLandA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2416
+      },
+      "r3sfx_sbconyd_packwatera": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SBConYd_packWaterA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2416
+      },
+      "r3sfx_sumcv_animwtrtoland1a": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_animWTRtoLand1a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1803
+      },
+      "r3sfx_sumcv_animwtrtowater1a": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_animWTRtoWater1a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2152
+      },
+      "r3sfx_sumcv_animwtrtoland2a": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_animWTRtoLand2a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 850
+      },
+      "r3sfx_sumcv_animwtrtowater2a": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_animWTRtoWater2a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 560
+      },
+      "r3sfx_auprosp_deployb": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_AUProsp_deployB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4502
+      },
+      "r3sfx_auprosp_deploya": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_AUProsp_deployA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4443
+      },
+      "r3sfx_sbrefin_loadgrabg": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SBRefin_loadGrabG.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 716
+      },
+      "r3sfx_sbrefin_loadgrabf": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SBRefin_loadGrabF.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 692
+      },
+      "r3sfx_sbrefin_loadgrabe": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SBRefin_loadGrabE.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 870
+      },
+      "r3sfx_sbrefin_loadgrabd": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SBRefin_loadGrabD.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 760
+      },
+      "r3sfx_sbrefin_loadgrabc": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SBRefin_loadGrabC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 758
+      },
+      "r3sfx_sbrefin_loadgrabb": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SBRefin_loadGrabB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 799
+      },
+      "r3sfx_sbrefin_loadgraba": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SBRefin_loadGrabA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 875
+      },
+      "r3sfx_sbrefin_crane1a": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SBRefin_crane1A.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1378
+      },
+      "r3sfx_sbrefin_loaddropd": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SBRefin_loadDropD.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2145
+      },
+      "r3sfx_sbrefin_loaddropc": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SBRefin_loadDropC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2507
+      },
+      "r3sfx_sbrefin_loaddropb": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SBRefin_loadDropB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2252
+      },
+      "r3sfx_sbrefin_loaddropa": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SBRefin_loadDropA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1818
+      },
+      "r3sfx_sbrefin_crane2a": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SBRefin_crane2A.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1389
+      },
+      "r3sfx_abrefin_platformrotated": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_ABRefin_platformRotateD.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2978
+      },
+      "r3sfx_abrefin_platformrotatec": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_ABRefin_platformRotateC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2612
+      },
+      "r3sfx_abrefin_platformrotateb": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_ABRefin_platformRotateB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3306
+      },
+      "r3sfx_abrefin_platformrotatea": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_ABRefin_platformRotateA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3245
+      },
+      "r3sfx_sumcv_movbylanf": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_movByLanf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4621
+      },
+      "r3sfx_sumcv_movbylane": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_movByLane.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4779
+      },
+      "r3sfx_sumcv_movbyland": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_movByLand.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4855
+      },
+      "r3sfx_sumcv_movbylanc": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_movByLanc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4888
+      },
+      "r3sfx_sumcv_movbylanb": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_movByLanb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4893
+      },
+      "r3sfx_sumcv_movbylana": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_movByLana.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4841
+      },
+      "r3sfx_sumcv_movbywatf": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_movByWatf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4743
+      },
+      "r3sfx_sumcv_movbywate": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_movByWate.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4709
+      },
+      "r3sfx_sumcv_movbywatd": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_movByWatd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4793
+      },
+      "r3sfx_sumcv_movbywatc": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_movByWatc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4835
+      },
+      "r3sfx_sumcv_movbywatb": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_movByWatb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4875
+      },
+      "r3sfx_sumcv_movbywata": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUMCV_movByWata.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4946
+      },
+      "r3sfx_wshipsmall_movloopi": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WShipSmall_movLoopI.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1036
+      },
+      "r3sfx_wshipsmall_movlooph": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WShipSmall_movLoopH.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 996
+      },
+      "r3sfx_wshipsmall_movloopg": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WShipSmall_movLoopG.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 996
+      },
+      "r3sfx_wshipsmall_movloopf": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WShipSmall_movLoopF.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1004
+      },
+      "r3sfx_wshipsmall_movloope": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WShipSmall_movLoopE.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 995
+      },
+      "r3sfx_wshipsmall_movloopd": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WShipSmall_movLoopD.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1004
+      },
+      "r3sfx_wshipsmall_movloopc": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WShipSmall_movLoopC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 996
+      },
+      "r3sfx_wshipsmall_movloopb": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WShipSmall_movLoopB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1013
+      },
+      "r3sfx_wshipsmall_movloopa": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WShipSmall_movLoopA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 999
+      },
+      "r3sfx_subullf_movbyloopwaterf": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUBullf_movByLoopWaterf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5000
+      },
+      "r3sfx_subullf_movbyloopwatere": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUBullf_movByLoopWatere.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5000
+      },
+      "r3sfx_subullf_movbyloopwaterd": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUBullf_movByLoopWaterd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5000
+      },
+      "r3sfx_subullf_movbyloopwaterc": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUBullf_movByLoopWaterc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5000
+      },
+      "r3sfx_subullf_movbyloopwaterb": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUBullf_movByLoopWaterb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5000
+      },
+      "r3sfx_subullf_movbyloopwatera": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUBullf_movByLoopWatera.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5000
+      },
+      "r3sfx_susting_movbyloopg": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUSting_movByLoopg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 7007
+      },
+      "r3sfx_susting_movbyloopf": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUSting_movByLoopf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 7007
+      },
+      "r3sfx_susting_movbyloope": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUSting_movByLoope.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 7009
+      },
+      "r3sfx_susting_movbyloopd": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUSting_movByLoopd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 7005
+      },
+      "r3sfx_susting_movbyloopc": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUSting_movByLoopc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 7007
+      },
+      "r3sfx_susting_movbyloopb": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUSting_movByLoopb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 7007
+      },
+      "r3sfx_susting_movbyloopa": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUSting_movByLoopa.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 7007
+      },
+      "r3sfx_suengin_movbyloopwaterd": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUEngin_movByLoopWaterd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5739
+      },
+      "r3sfx_suengin_movbyloopwaterc": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUEngin_movByLoopWaterc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5269
+      },
+      "r3sfx_suengin_movbyloopwaterb": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUEngin_movByLoopWaterb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5248
+      },
+      "r3sfx_suengin_movbyloopwatera": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_SUEngin_movByLoopWatera.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5355
+      },
+      "r3sfx_winfantry_swimo": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WInfantry_swimO.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 945
+      },
+      "r3sfx_winfantry_swimn": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WInfantry_swimN.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 931
+      },
+      "r3sfx_winfantry_swimm": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WInfantry_swimM.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 923
+      },
+      "r3sfx_winfantry_swiml": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WInfantry_swimL.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 839
+      },
+      "r3sfx_winfantry_swimk": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WInfantry_swimK.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1099
+      },
+      "r3sfx_winfantry_swimj": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WInfantry_swimJ.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 926
+      },
+      "r3sfx_winfantry_swimi": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WInfantry_swimI.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 797
+      },
+      "r3sfx_winfantry_swimh": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WInfantry_swimH.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 952
+      },
+      "r3sfx_winfantry_swimg": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WInfantry_swimG.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 900
+      },
+      "r3sfx_winfantry_swimf": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WInfantry_swimF.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1004
+      },
+      "r3sfx_winfantry_swime": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WInfantry_swimE.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1135
+      },
+      "r3sfx_winfantry_swimd": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WInfantry_swimD.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 745
+      },
+      "r3sfx_winfantry_swimc": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WInfantry_swimC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 690
+      },
+      "r3sfx_winfantry_swimb": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WInfantry_swimB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 737
+      },
+      "r3sfx_winfantry_swima": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_WInfantry_swimA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 675
+      },
+      "r3sfx_temp_ra2_suterro_movloop2d": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_TEMP_RA2_SUTerro_movLoop2d.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 500
+      },
+      "r3sfx_temp_ra2_suterro_movloop2c": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_TEMP_RA2_SUTerro_movLoop2c.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 392
+      },
+      "r3sfx_temp_ra2_suterro_movloop2b": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_TEMP_RA2_SUTerro_movLoop2b.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 330
+      },
+      "r3sfx_temp_ra2_suterro_movloop2a": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_TEMP_RA2_SUTerro_movLoop2a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 339
+      },
+      "r3sfx_temp_ra2_suterro_movloop1c": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_TEMP_RA2_SUTerro_movLoop1c.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 333
+      },
+      "r3sfx_temp_ra2_suterro_movloop1b": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_TEMP_RA2_SUTerro_movLoop1b.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 338
+      },
+      "r3sfx_temp_ra2_suterro_movloop1a": {
+        "file": "res://assets/ra3/t1_soviet/action_audio/AudioFile_TEMP_RA2_SUTerro_movLoop1a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 347
+      }
+    }
+  }
+}

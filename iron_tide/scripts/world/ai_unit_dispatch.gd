@@ -25,7 +25,7 @@ func _init() -> void:
 
 func _sync_waiting_tracking(waiting: Dictionary) -> void:
 	_tracked_waiting = waiting
-	for unit in waiting:
+	for unit in waiting.keys():
 		if is_instance_valid(unit) and unit is Unit:
 			var u: Unit = unit
 			u._dispatch_wait_seq = _wait_seq
@@ -62,11 +62,11 @@ func _begin(world) -> void:
 	var gen := _admit_gen
 	if not congested:
 		var stale: Array = []
-		for unit in waiting:
-			var entry: Dictionary = waiting[unit]
+		for unit in waiting.keys():
 			if not is_instance_valid(unit) or not unit is Unit:
 				stale.append(unit)
 				continue
+			var entry: Dictionary = waiting[unit]
 			var u: Unit = unit
 			var sl := u._side_slot
 			if u._dead or u.hp <= 0.0 or u.is_queued_for_deletion() or u._is_ally or u.side != entry["owner"] or (sl != enemy_slot and not (sl >= 0 and sl < tbs_len and tbs[sl] >= 0) and not (sl >= tbs_len and teams.has(u.side))):
@@ -96,14 +96,15 @@ func _begin(world) -> void:
 	var stale_c: Array = []
 	var c_len := 0
 	if not _combat_watch.is_empty():
-		var cw_drop: Array = []
-		for unit in _combat_watch:
+		# Freed object keys can compare equal during Dictionary iteration. Walk
+		# a bounded snapshot and rebuild the watch in its original order.
+		var watched := _combat_watch.keys()
+		_combat_watch.clear()
+		for unit in watched:
 			if not is_instance_valid(unit) or not (unit is Unit):
-				cw_drop.append(unit)
 				continue
 			var u: Unit = unit
 			if u._dead or u.hp <= 0.0 or u.is_queued_for_deletion() or u._is_ally:
-				cw_drop.append(unit)
 				if waiting.has(unit): stale_c.append(unit)
 				continue
 			var in_c: bool = u._return_timer > 0.0 or u._hp_flash > 0.0 or u._muzzle > 0.0
@@ -120,8 +121,8 @@ func _begin(world) -> void:
 					var since: float = u._anim - ex
 					in_c = since >= 0.0 and since < COMBAT_WINDOW
 			if not in_c:
-				cw_drop.append(unit)
 				continue
+			_combat_watch[u] = true
 			var e_raw = waiting.get(u)
 			if e_raw == null: continue
 			var e: Dictionary = e_raw
@@ -158,11 +159,10 @@ func _begin(world) -> void:
 					j -= 1
 				combat_seqs[j] = s_val
 				combat[j] = u
-		for u in cw_drop: _combat_watch.erase(u)
 	var n_cap := maxi(normal_quota, lim - c_len)
 	var normal: Array = []
 	var n_len := 0
-	for unit in waiting:
+	for unit in waiting.keys():
 		if not combat_set.is_empty() and combat_set.has(unit): continue
 		if not is_instance_valid(unit) or not unit is Unit:
 			stale_c.append(unit)

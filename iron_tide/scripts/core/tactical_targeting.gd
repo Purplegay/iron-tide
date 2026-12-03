@@ -10,10 +10,43 @@ const OUTSIDE_RANGE_SCORE_CEILING := 10.0 - OUTSIDE_RANGE_PENALTY
 static func score(shooter, target, weapon: Dictionary, current) -> float:
 	return score_at_distance(shooter, target, weapon, current, shooter.global_position.distance_to(target.global_position))
 
+# Score a mind-control victim for Mastermind: prioritize expensive, healthy,
+# armed, armored/veteran units over cheap cannon fodder or near-dead targets.
+# Returns a value in [0.0, 9.2] so in-range scores stay <= 10.0 and preserve
+# OUTSIDE_RANGE_SCORE_CEILING pruning invariants.
+static func mastermind_target_value(target) -> float:
+	if not (target is Unit):
+		return 0.0
+	var tu: Unit = target
+	var cost: float = float(tu.data.get("cost", 0.0))
+	if cost <= 0.0:
+		cost = float(tu.max_hp) * 2.0
+	var cost_score := clampf(cost / 1800.0, 0.0, 1.0) * 4.2
+	var chassis_score := 0.0 if tu.is_infantry else 1.8
+	var thp := float(tu.hp)
+	var hp_ratio := clampf(thp / maxf(1.0, float(tu.max_hp)), 0.0, 1.0)
+	var hp_bulk := clampf(thp / 800.0, 0.0, 1.0)
+	var health_score := 0.9 * hp_ratio + 0.9 * hp_bulk
+	var armed: bool = (not tu.is_harvester) and (not tu.weapon.is_empty() or not tu.data.get("anti_air_weapon", {}).is_empty())
+	var combat_score := (0.8 if armed else 0.0) + clampf(float(tu.veteran_level), 0.0, 2.0) * 0.3
+	return cost_score + chassis_score + health_score + combat_score
+
+static func _score_mastermind_at_distance(shooter, target, current, distance: float) -> float:
+	var s_range := maxf(1.0, float(shooter.attack_range))
+	var result := mastermind_target_value(target)
+	result -= 0.4 * clampf(distance / s_range, 0.0, 2.0)
+	if distance > s_range:
+		result -= OUTSIDE_RANGE_PENALTY
+	if target == current:
+		result += 0.35
+	return result
+
 # Keep the measured distance query-local; no per-actor cache or invalidation.
 static func score_at_distance(shooter, target, weapon: Dictionary, current, distance: float) -> float:
 	if distance < float(weapon.get("min_range", 0.0)):
 		return -INF
+	if shooter is Unit and (shooter as Unit).unit_id == "MIND" and target is Unit:
+		return _score_mastermind_at_distance(shooter, target, current, distance)
 	var t_armor: String
 	var t_ra2: String
 	var t_bonuses

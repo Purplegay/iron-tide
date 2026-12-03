@@ -88,7 +88,7 @@ static func page_texture(page: Dictionary, loaded: Texture2D = null) -> Texture2
 	_bytes += bytes
 	return texture
 
-static func draw(canvas: CanvasItem, art: Dictionary, target: Rect2, source: Rect2, tint: Color, waterline := INF, known_detail = null) -> bool:
+static func draw(canvas: CanvasItem, art: Dictionary, target: Rect2, source: Rect2, tint: Color, waterline := INF, known_detail = null, hide_submerged := false) -> bool:
 	var detail_raw = known_detail if known_detail != null else art.get("detail")
 	if detail_raw == null: return false
 	var detail: Dictionary = detail_raw
@@ -181,10 +181,16 @@ static func draw(canvas: CanvasItem, art: Dictionary, target: Rect2, source: Rec
 			Outline.capture_active(texture, destination, uv_rect, tint.a)
 		canvas.draw_texture_rect_region(texture, destination, uv_rect, tint)
 		return true
-	draw_region(canvas, texture, destination, uv_rect, tint, waterline)
+	draw_region(canvas, texture, destination, uv_rect, tint, waterline, hide_submerged)
 	return true
 
-static func draw_region(canvas:CanvasItem,texture:Texture2D,dest:Rect2,uv:Rect2,tint:Color,waterline:float) -> void:
+static func draw_region(canvas:CanvasItem,texture:Texture2D,dest:Rect2,uv:Rect2,tint:Color,waterline:float,hide_submerged := false) -> void:
+	if hide_submerged and waterline < dest.end.y:
+		var fraction := clampf((waterline-dest.position.y)/dest.size.y,0.0,1.0)
+		if fraction <= 0.0: return
+		dest.size.y *= fraction
+		uv.size.y *= fraction
+		waterline = INF
 	if not TemporalVisual._active_ids.is_empty() and canvas.has_meta(META_FRACTURE) and tint.r>0.1:
 		SignatureFx.ghosts(canvas,texture,dest,uv,canvas.get_meta(META_FRACTURE))
 	if is_same(Outline._active_actor, canvas) and tint.r+tint.g+tint.b>0.01:

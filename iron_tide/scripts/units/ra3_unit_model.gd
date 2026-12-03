@@ -150,7 +150,8 @@ func _build() -> void:
 	camera.rotation_degrees.x = -30.0
 	draw_rect = Rect2(-project(Vector3.ZERO) + Vector2(0, actor.radius * 0.35), SIZE)
 	_build_native_disguise()
-	ground_shadow = load("res://scripts/units/ra3_ground_shadow.gd").attach(self)
+	if DisplayServer.get_name() != "headless":
+		ground_shadow = load("res://scripts/units/ra3_ground_shadow.gd").attach(self)
 	damage_visual = load("res://scripts/units/ra3_mirage_damage_visual.gd").new()
 	actor.add_child(damage_visual)
 	damage_visual.setup(self)
@@ -197,7 +198,9 @@ func update_model_resolution(logical_width: float, on_screen: bool) -> void:
 		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_image_frame = -1
 		_render_requested = true
-		if body_mask != null: body_mask.size = target_size
+		if body_mask != null:
+			body_mask.size = target_size
+			body_mask.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if prop_viewport != null:
 		var prop_size := target_size if on_screen and disguise_blend > 0.0 else Vector2i(192, 192)
 		if prop_viewport.size != prop_size:
@@ -222,31 +225,36 @@ func body_opacity() -> float:
 	return lerpf(1.0,float(Ra3WeaponFx.sdk.owner_disguise_opacity) if actor.side == "ally" else 0.0,disguise_weight())
 
 func _process(delta: float) -> void:
-	if is_instance_valid(actor): advance_disguise(delta)
+	var nd := BattleClock.native_visual_delta(delta)
+	if is_instance_valid(actor): advance_disguise(nd)
 	if prop_viewport != null:
 		prop_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
-		_prop_accum+=delta
+		_prop_accum+=nd
 		if is_instance_valid(actor) and actor.is_visible_in_tree() and disguise_blend>0.0 and _prop_accum>=0.1:
 			prop_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 			_prop_accum=0.0
-	if not is_instance_valid(actor) or not actor.is_visible_in_tree() or actor.embarked_in != null:
+	var on_3d_stage := Ra3World3DStage.stage_active_for_actor(actor)
+	if not is_instance_valid(actor) or actor.embarked_in != null or not Ra3World3DStage.actor_visible_for_3d_subviewport(actor):
 		update_model_resolution(SIZE.x, false)
 		if damage_visual != null: damage_visual.clear_particles()
 		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		if body_mask != null: body_mask.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		_suspended = true
 		return
-	var screen_point := actor.get_global_transform_with_canvas().origin
-	if not actor.get_viewport_rect().grow(160).has_point(screen_point):
-		update_model_resolution(SIZE.x, false)
-		if damage_visual != null: damage_visual.clear_particles()
-		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		_suspended = true
-		return
+	if not on_3d_stage:
+		var screen_point := actor.get_global_transform_with_canvas().origin
+		if not actor.get_viewport_rect().grow(160).has_point(screen_point):
+			update_model_resolution(SIZE.x, false)
+			if damage_visual != null: damage_visual.clear_particles()
+			viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			if body_mask != null: body_mask.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			_suspended = true
+			return
 	update_model_resolution(SIZE.x, true)
 	sync_pose(_suspended)
 	_suspended = false
 	if not get_tree().paused and not AlliedAbilities.frozen(actor):
-		_animation_delta += delta
+		_animation_delta += nd
 		if _animation_delta >= 1.0 / 30.0:
 			animation.advance(_animation_delta, actor.velocity.length() > 0.1,Ra3Mirage.field_active(actor),actor.selected)
 			native_extras.tick(_animation_delta)
@@ -306,7 +314,14 @@ func include_body_mesh(instance: MeshInstance3D) -> void:
 	var box: AABB = instance.transform * instance.get_aabb()
 	hull_bounds = hull_bounds.merge(box) if hull_bounds.size != Vector3.ZERO else box
 
+var _bar_transform := Transform3D.IDENTITY
+var _bar_rect := Rect2()
+var _bar_box := AABB()
+var _bar_bounds := Rect2()
+
 func projected_body_bounds() -> Rect2:
+	if prop_mesh == null and _bar_rect == draw_rect and _bar_transform == hull.transform and _bar_box == hull_bounds:
+		return _bar_bounds
 	var bounds := Rect2(draw_rect.position + project(hull.transform * hull_bounds.get_endpoint(0)), Vector2.ZERO)
 	for i in range(1, 8):
 		bounds = bounds.expand(draw_rect.position + project(hull.transform * hull_bounds.get_endpoint(i)))
@@ -314,7 +329,13 @@ func projected_body_bounds() -> Rect2:
 		var prop_box := prop_mesh.get_aabb()
 		for i in 8:
 			bounds = bounds.expand(draw_rect.position + project(prop_mesh.global_transform * prop_box.get_endpoint(i)))
-	return bounds.intersection(draw_rect)
+	bounds = bounds.intersection(draw_rect)
+	if prop_mesh == null:
+		_bar_transform = hull.transform
+		_bar_rect = draw_rect
+		_bar_box = hull_bounds
+		_bar_bounds = bounds
+	return bounds
 
 func center() -> Vector2:
 	return actor.global_position + RA2Art.art_dir(draw_rect.position + project(Vector3(0, 8, 0)))

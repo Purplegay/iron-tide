@@ -60,6 +60,17 @@ static func available(ai, unit, product: String) -> bool:
 		and not unit.special.get("ai_transport_reserved",false) and not unit.attack_ordered \
 		and not ai.battle.actor_alive(unit.attack_target) and not unit.special.has("ai_air_relief")
 
+# Keep population available for at least one complete scripted formation.
+static var largest_formation := 0
+static func can_train_reserves(ai) -> bool:
+	if ai.difficulty < 3: return false
+	if largest_formation == 0:
+		for parts in RULES.data.formations.values():
+			var size := 0
+			for part in parts: size += int(part.count)
+			largest_formation = maxi(largest_formation,size)
+	return ai.battle.ai_living_count(ai.house_id) + int(ai.battle._queued_by_house.get(ai.house_id,0)) < Battle.AI_UNIT_LIMIT - largest_formation
+
 static func tick(ai, elapsed: float) -> void:
 	if not ai.battle.skirmish or ai.enemy_base not in ["allied","soviet","yuri"]: return
 	var state:Dictionary=ai.ai_state.get_or_add(Planner.STATE,{"jobs":{},"weights":{},"serial":0,"left":8.0})
@@ -89,6 +100,7 @@ static func tick_priority(ai,elapsed:float,state:Dictionary) -> void:
 	if left > 0.0: return
 	# Team planning uses the house clock. No unit independently polls the map.
 	ai.ai_state.yr_team_check = 8.0
+	if ai.difficulty < 3 and ai.uses_yr_strategy(): return
 	var roles: Array = ["hunter"] if ai.enemy_base == "allied" else ["flak","patrol_soviet","patrol_allied"]
 	var threats := {}
 	if ai.enemy_base == "soviet":

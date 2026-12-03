@@ -25,7 +25,7 @@ func _ready() -> void:
 	first._die()
 	check(not board("ally").special.has("academy_hero"),"death does not release quota")
 	var other=board("enemy")
-	check(other.special.get("academy_hero")=="FV","enemy has independent quota")
+	check(not other.special.has("academy_hero") and not other.special.has("convoy"),"enemy AI boarding IFV never triggers hero")
 	var snapshotter=BattleSaves.Snapshot.new()
 	var snapshot:Dictionary=snapshotter.capture(battle)
 	check(snapshotter.error.is_empty(),"capture used quota")

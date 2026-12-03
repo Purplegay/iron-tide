@@ -11,3 +11,5 @@
 - 全仓 31 张含坡零售遭遇战/远征图（覆盖 `TEMPERATE`/`SNOW`/`URBAN`/`NEWURBAN`/`DESERT`/`LUNAR` 六大剧场，共 32,012 个坡格 + 道路斜坡邻接路缘，共 42 张 PNG）以“纯斜坡 + 道路路缘 + 带桥 11 图逐像素保桥”模式完成原版四角高度重投影（不触碰已清晰的原版垂直悬崖岩壁，避免亚阈值竖向拉丝；3 张零坡图 `yr_dustbowl`/`yr_isleland`/`yr_lostlake` 保持原样）；
 - 全仓 39 张零售图 / 54 张地形与桥底 PNG 经 `check_native_terrain.py` 均 0 review / 0 regression，`all_map_slope_audit.tscn` 50 图 / 39 原图 0 失败，并在有头真实战场抽检 6 个剧场代表图确认斜坡、悬崖与高桥衔接清晰无拉丝；
 - 运行时同步在 `NativeMaps`、`PathService`、`Unit` 对全仓 39 张零售图自动启用 21 型四角高度斜坡通行边规则、载具爬坡视觉俯仰与 2 级高差峭壁直射通视阻断。
+
+2026-12-03 更新：补齐《尤里的复仇》剩余全部 **89 张**官方独立遭遇战地图（尤复遭遇战总数达 **123 张**，100% 覆盖 `missionsmd.pkt` 独立遭遇战与根目录 13 张 `.yro`），共完成 **80,477 个原版 21 型斜坡格**及路缘重投影（纯斜坡+路缘模式、45 张带桥图逐像素保桥），134 张新增地形/桥底 PNG 经 `check_native_terrain.py` 全部 0 review / 0 regression，`all_map_slope_audit.tscn` 全仓 190 图 / 179 原生图 0 失败。详见 [尤复全量遭遇战地图移植交接](SESSION_2026-12-03_YR_ALL_SKIRMISH_MAPS.md)。

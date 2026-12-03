@@ -369,7 +369,7 @@ const pack = {
       role: 'hq',
       crawler_class: 'defense',
       cnc4_model: 'res://assets/cnc4/gdi/C4GDI_CRAWLER_DEF/',
-      cnc4_frame_size: 272,
+      cnc4_frame_size: 296,
       cnc4_scale: 1.02,
       cost: 3000,
       build_time: 22.0,
@@ -549,5 +549,12 @@ const pack = {
   sounds: summaryDoc.audioCatalog,
 };
 
-fs.writeFileSync(path.join(ROOT, 'iron_tide/data/cnc4_gdi.json'), JSON.stringify(pack, null, 2), 'utf8');
+const destination = path.join(ROOT, 'iron_tide/data/cnc4_gdi.json');
+if (fs.existsSync(destination)) {
+  const live = JSON.parse(fs.readFileSync(destination, 'utf8'));
+  const nextIds = new Set([...pack.units, ...pack.buildings].map(row => row.id));
+  const lost = [...live.units, ...live.buildings].filter(row => !nextIds.has(row.id));
+  if (lost.length) throw new Error('Prototype generator would drop installed objects: ' + lost.map(row => row.id).join(', '));
+}
+fs.writeFileSync(destination, JSON.stringify(pack, null, 2), 'utf8');
 console.log('Generated iron_tide/data/cnc4_gdi.json:', pack.units.length, 'units,', pack.buildings.length, 'buildings,', Object.keys(pack.sounds.entries).length, 'audio files');

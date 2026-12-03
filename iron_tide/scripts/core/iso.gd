@@ -64,6 +64,17 @@ static func dir(v: Vector2) -> Vector2:
 static func begin(ci: CanvasItem) -> void:
 	ci.draw_set_transform(Vector2.ZERO, eff_angle(), up())
 
+static func lift_world_offset(lift_px: float) -> Vector2:
+	if absf(lift_px) <= 0.001:
+		return Vector2.ZERO
+	return Vector2(0.0, -lift_px * inv_k()).rotated(eff_angle())
+
+static func begin_lifted(ci: CanvasItem, lift_px: float) -> void:
+	if absf(lift_px) <= 0.001:
+		ci.draw_set_transform(Vector2.ZERO, eff_angle(), up())
+		return
+	ci.draw_set_transform(lift_world_offset(lift_px), eff_angle(), up())
+
 static func up() -> Vector2:
 	return Vector2(1.0, inv_k())
 

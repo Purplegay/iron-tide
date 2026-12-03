@@ -2,11 +2,34 @@ extends RefCounted
 const Tech = preload("res://scripts/rules/joint_ra2_production.gd")
 const KEY := "parallel_production"
 
+static func is_cnc4_crawler(b) -> bool:
+	return b != null and str(b.building_id) in GameData.CNC4_CRAWLER_BUILDINGS
+
 static func enabled(b) -> bool:
+	if b == null: return false
+	if is_cnc4_crawler(b): return true
 	return b.building_id in Tech.FACTORIES and Tech.active(b.side)
 
 static func lane(uid: String) -> String:
-	return "air" if GameData.get_unit(uid).get("tags",[]).has("air") else "vehicle"
+	var ud := GameData.get_unit(uid)
+	if ud.is_empty(): return "vehicle"
+	var cat := GameData.unit_production_category(ud)
+	return "vehicle" if cat == "support" else cat
+
+static func heads(b) -> Array[String]:
+	var result: Array[String] = []
+	if b.production.is_empty(): return result
+	if not enabled(b):
+		result.append(str(b.production[0]))
+		return result
+	var seen: Dictionary = {}
+	for uid in b.production:
+		var id := str(uid)
+		var lane_name := lane(id)
+		if not seen.has(lane_name):
+			seen[lane_name] = true
+			result.append(id)
+	return result
 
 static func empty_state() -> Dictionary:
 	return {"progress":0.0,"paid":0.0,"paused":false,"blocked":false}
@@ -31,7 +54,8 @@ static func head(b, uid := "") -> int:
 
 static func category_head(b, category: String) -> String:
 	for uid in b.production:
-		if not enabled(b) or category not in ["air","vehicle"] or lane(str(uid)) == category: return str(uid)
+		if not enabled(b) or category not in ["infantry", "vehicle", "air", "naval"] or lane(str(uid)) == category:
+			return str(uid)
 	return ""
 
 static func state(b, uid := "") -> Dictionary:

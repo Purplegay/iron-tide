@@ -9,6 +9,7 @@ extends Node
 ## Renders native RA3 skeletal animations + 1024px full-body PBR UV maps (Diffuse + Normal + SPM)
 ## + custom beveled, UV-textured, normal-mapped 3D bone-attached gear meshes (zero flat primitive blocks).
 
+const GEAR_PATCHES := ["sentinel_wing_frames", "ember_twin_furnaces", "boris_radio_pack", "sparkcore_pack_armor", "tanya_cyber_pauldrons"]
 const INFANTRY_SHADER := preload("res://shaders/ra3_hero_infantry.gdshader")
 const ENV_DEFAULT := preload("res://assets/ra3/EVDefault.dds")
 const Density := preload("res://scripts/units/ra3_fx_resolution.gd")
@@ -110,8 +111,8 @@ static func _build_array_mesh(part: Dictionary, skinned: bool) -> ArrayMesh:
 static func _load_resources(path_dir: String) -> Dictionary:
 	if _cache.has(path_dir):
 		return _cache[path_dir]
-	var skin_dict: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path_dir + "skin.json"))
-	var anim_dict: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path_dir + "animations.json"))
+	var skin_dict: Dictionary = AssetIO.load_json(path_dir + "skin.json", {})
+	var anim_dict: Dictionary = AssetIO.load_json(path_dir + "animations.json", {})
 	var meshes: Array[ArrayMesh] = []
 	for part: Dictionary in skin_dict.meshes:
 		meshes.append(_build_array_mesh(part, true))
@@ -311,6 +312,16 @@ func _attach_custom_gear(gear_list: Array, init_col: Color, rim_vec: Vector3) ->
 		else:
 			var smat := _setup_pbr_material(folder, mdef, init_col, rim_vec)
 			materials.append(smat)
+			var surface := HeroVehicle3DModel._load_armor_tex(hero_key + "_surface.res")
+			if surface != null:
+				smat.set_shader_parameter("gear_surface", surface)
+				smat.set_shader_parameter("has_gear_surface", true)
+			var patch := GEAR_PATCHES.find(str(spec.get("name", "")))
+			if patch >= 0:
+				var bounds := mi.mesh.get_aabb()
+				smat.set_shader_parameter("patch_id", patch + 1)
+				smat.set_shader_parameter("patch_center", bounds.get_center())
+				smat.set_shader_parameter("patch_size", bounds.size.max(Vector3.ONE * 0.01))
 			gear_materials.append(smat)
 			if bool(spec.get("pulse_emissive", false)):
 				emissive_gear_mats.append(smat)
@@ -517,18 +528,22 @@ func _sync_hero_fx() -> void:
 
 
 func tick_model(dt: float) -> void:
-	if not is_instance_valid(actor) or not actor.is_visible_in_tree() or actor.get("embarked_in") != null:
+	var on_3d_stage := Ra3World3DStage.stage_active_for_actor(actor)
+	if not is_instance_valid(actor) or actor.get("embarked_in") != null or not Ra3World3DStage.actor_visible_for_3d_subviewport(actor):
 		_update_resolution(false)
 		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		_suspended = true
 		return
-	var sp := actor.get_global_transform_with_canvas().origin
-	if not actor.get_viewport_rect().grow(160).has_point(sp):
-		_update_resolution(false)
+	if not on_3d_stage:
+		var sp := actor.get_global_transform_with_canvas().origin
+		if not actor.get_viewport_rect().grow(160).has_point(sp):
+			_update_resolution(false)
+			viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			_suspended = true
+			return
+		_update_resolution(true)
+	elif viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
 		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		_suspended = true
-		return
-	_update_resolution(true)
 	if _is_any_prone() != _was_prone:
 		_render_needed = true
 	sync_pose(_suspended)
@@ -547,9 +562,14 @@ func tick_model(dt: float) -> void:
 			clip_time = _transition_time if (next_clip == _transition_clip and not _transition_clip.is_empty()) else (clip_time + adv)
 		_sample_clip(clip_name, clip_time)
 		_sync_hero_fx()
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_render_needed = false
-		actor.queue_redraw()
+		if on_3d_stage:
+			# The stage mirrors the animated rig and meshes directly.
+			if viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+				viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		else:
+			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+			actor.queue_redraw()
 
 
 func draw_on(u: Node2D, opacity: float, lift: float) -> void:

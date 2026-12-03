@@ -45,7 +45,7 @@ static func screen_origin(unit, canvas: Node2D) -> Vector2:
 	var zoom: float = camera.zoom.x if camera != null else 1.0
 	var point := canvas.get_global_transform_with_canvas() * canvas.to_local(unit.presentation_position())
 	var bar: Rect2 = unit.hp_bar_rect()
-	return (point + Vector2(bar.position.x, bar.end.y) * zoom + Vector2(0.0, 3.0)).round()
+	return (point + Vector2(bar.position.x, bar.end.y - unit._ground_lift_px()) * zoom + Vector2(0.0, 3.0)).round()
 
 static func paint(unit, canvas: Node2D) -> void:
 	var count := visible_pips(unit)

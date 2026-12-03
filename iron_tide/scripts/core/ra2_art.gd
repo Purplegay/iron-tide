@@ -421,15 +421,15 @@ static func remember_sprite(layers: Array, art_data: Dictionary, target: Rect2, 
 	var density := float(art_data.get("detail_scale", 1.0))
 	layers.append([texture.resource_path, target, Rect2(source.position * density, source.size * density), tint])
 
-static func draw_sprite(canvas: CanvasItem, art_data: Dictionary, target: Rect2, source: Rect2, tint: Color = Color.WHITE, waterline := INF) -> void:
+static func draw_sprite(canvas: CanvasItem, art_data: Dictionary, target: Rect2, source: Rect2, tint: Color = Color.WHITE, waterline := INF, hide_submerged := false) -> void:
 	var detail = art_data.get("detail")
-	if detail != null and ShpDetail.draw(canvas, art_data, target, source, tint, waterline, detail): return
+	if detail != null and ShpDetail.draw(canvas, art_data, target, source, tint, waterline, detail, hide_submerged): return
 	var texture = art_data.get("detail_tex")
 	if texture == null:
 		texture = art_data.get("tex")
 		if texture == null: return
 	var density := float(art_data.get("detail_scale", 1.0))
-	ShpDetail.draw_region(canvas,texture,target,source if density==1.0 else Rect2(source.position*density,source.size*density),tint,waterline)
+	ShpDetail.draw_region(canvas,texture,target,source if density==1.0 else Rect2(source.position*density,source.size*density),tint,waterline,hide_submerged)
 
 ## 帧 i 的源矩形（用于 draw_texture_rect_region）
 static func src_rect(m: Dictionary, frame: int) -> Rect2:
@@ -772,6 +772,11 @@ static func facing_index(world_angle: float, facings: int) -> int:
 	var a_eff := world_angle - (0.0 if not Iso.USE_YAW else (-Iso.ANGLE if Iso.MIRROR else Iso.ANGLE))
 	var sx := cos(a_eff)
 	var sy := sin(a_eff) * Iso.K
+	return screen_facing(sx, sy, facings)
+
+static func screen_facing(sx: float, sy: float, facings: int) -> int:
+	if facings <= 1:
+		return 0
 	if sx * sx + sy * sy < 0.000001:
 		return 0
 	# Undo the baked 2:1 projection to locate the adjacent art facings.

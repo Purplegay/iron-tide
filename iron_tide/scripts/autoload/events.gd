@@ -19,6 +19,7 @@ signal command_mode_changed(mode: String)
 signal view_changed(label: String)
 ## (B3) 战术地图雷达事件：世界坐标 + 类型（attack/ready/alert），供小地图闪烁提示
 signal radar_ping(world_pos: Vector2, kind: String)
+signal cnc4_crawler_selector_requested(mode: String)
 
 # --- 局外养成 ---
 signal meta_changed()

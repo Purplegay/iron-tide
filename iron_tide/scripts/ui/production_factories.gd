@@ -131,7 +131,10 @@ func build(host: Control) -> void:
 func update() -> void:
 	var active = current()
 	if is_instance_valid(caption) and is_instance_valid(active):
-		caption.text = "独立生产 · 当前工厂 %d" % number_for(active)
+		if active.Parallel.is_cnc4_crawler(active):
+			caption.text = "并行生产 · 步兵／载具／空军可同时建造"
+		else:
+			caption.text = "独立生产 · 当前工厂 %d" % number_for(active)
 	for b in candidates():
 		var entry: Dictionary = buttons.get(b.get_instance_id(), {})
 		if entry.is_empty() or not is_instance_valid(entry.button):

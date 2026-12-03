@@ -224,10 +224,11 @@ func _sample() -> void:
 
 func _process(delta: float) -> void:
 	if not preview and is_instance_valid(world) and world.paused:return
-	age+=delta
+	var nd := BattleClock.native_visual_delta(delta)
+	age+=nd
 	if age>=duration:queue_free();return
 	visible=preview or (is_instance_valid(world) and world.position_visible_to("ally",global_position))
-	budget+=delta
+	budget+=nd
 	if budget<1.0/30.0:return
 	budget=0.0
 	if not preview:z_index=DepthLayers.entity_z(global_position,world.map_size)+1

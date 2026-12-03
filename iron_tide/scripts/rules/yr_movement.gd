@@ -4,6 +4,10 @@ const DB = preload("res://data/yr_movement.json")
 const Maps = preload("res://scripts/world/native_maps.gd")
 const LEPTONS_PER_CELL := 256.0
 const LEPTON_PER_TICK := Maps.CELL * BattleClock.RULE_TICKS_PER_SECOND / LEPTONS_PER_CELL
+## Harmonize RA2 ground vehicle and naval ship speeds toward RA3 pacing at Yuri Speed 4 (30 ticks/s):
+## drive/ship/chrono-vehicle use divisor 65 (MTNK 177.7 -> 138.6, HTNK 152.3 -> 118.8, APOC 101.5 -> 79.2,
+## DEST 152.3 -> 118.8 px/s). Infantry (foot), hover (divisor 100), aircraft, and missiles stay unchanged.
+const VEHICLE_NAVAL_PACE_SCALE := 0.78
 const ALIASES := {"DOG":"ADOG", "SOV_DOG":"DOG", "SENGINEER":"ENGINEER", "YENGINEER":"ENGINEER"}
 const LAND := {0:"clear", 5:"tunnel", 6:"railroad", 7:"rock", 8:"rock", 9:"water", 10:"beach", 11:"road", 12:"road", 13:"clear", 14:"rough", 15:"rock"}
 const _WATER_TYPES := {"hover": true, "amphibious": true, "floatbeach": true}
@@ -41,7 +45,10 @@ static func base_speed(row: Dictionary, fallback: float) -> float:
 	if row.is_empty(): return fallback
 	if row.locomotor == "jumpjet": return float(row.jump_speed) * LEPTON_PER_TICK
 	var divisor := 65.0 if row.locomotor in ["drive", "ship", "chrono"] else 100.0
-	return minf(LEPTONS_PER_CELL, LEPTONS_PER_CELL * float(row.speed) / divisor) * LEPTON_PER_TICK
+	var speed := minf(LEPTONS_PER_CELL, LEPTONS_PER_CELL * float(row.speed) / divisor) * LEPTON_PER_TICK
+	if row.locomotor in ["drive", "ship"] or (row.locomotor == "chrono" and str(row.get("type", "")) != "foot"):
+		speed *= VEHICLE_NAVAL_PACE_SCALE
+	return speed
 
 static func terrain_factor(row: Dictionary, land: String) -> float:
 	return float(DB.data.terrain.get(land, {}).get(row.type, 1.0))

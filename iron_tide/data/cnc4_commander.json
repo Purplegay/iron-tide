@@ -1,0 +1,4036 @@
+{
+  "armor": {
+    "light": {
+      "CANNON": 1.0,
+      "GUN": 2.0,
+      "LASER": 0.5,
+      "ROCKET": 1.0,
+      "BLAST": 1.0
+    },
+    "medium_ground": {
+      "CANNON": 2.0,
+      "GUN": 1.0,
+      "LASER": 0.75,
+      "ROCKET": 1.0,
+      "BLAST": 1.0
+    },
+    "medium_air": {
+      "CANNON": 1.0,
+      "GUN": 1.0,
+      "LASER": 0.75,
+      "ROCKET": 2.0,
+      "BLAST": 1.0
+    },
+    "heavy": {
+      "CANNON": 1.0,
+      "GUN": 0.5,
+      "LASER": 2.0,
+      "ROCKET": 0.75,
+      "BLAST": 1.0
+    },
+    "crawler": {
+      "CANNON": 0.75,
+      "GUN": 0.75,
+      "LASER": 1.0,
+      "ROCKET": 0.75,
+      "BLAST": 0.75
+    },
+    "reinforced": {
+      "CANNON": 0.5,
+      "GUN": 0.5,
+      "LASER": 0.5,
+      "ROCKET": 0.5,
+      "BLAST": 2.0
+    }
+  },
+  "particles": {
+    "GDIWheelDustLight": {
+      "source": "GDIWheelDustLight.xml",
+      "texture": "FXArtilleryBlast_4x4",
+      "lifetime": [
+        25.0,
+        35.0
+      ],
+      "size": [
+        45.0,
+        50.0
+      ],
+      "growth": [
+        1.0,
+        1.2
+      ],
+      "damping": [
+        0.95,
+        1.0
+      ],
+      "columns": 4,
+      "frames": 16,
+      "colors": [
+        [
+          0.0,
+          0.952941,
+          0.905882,
+          0.862745
+        ],
+        [
+          0.09999999000000001,
+          0.941177,
+          0.905882,
+          0.87451
+        ],
+        [
+          0.5,
+          0.933333,
+          0.890196,
+          0.882353
+        ],
+        [
+          1.0,
+          0.929412,
+          0.894118,
+          0.886275
+        ]
+      ],
+      "alphas": [
+        [
+          0.25,
+          0.15,
+          0.15
+        ],
+        [
+          0.5,
+          0.15,
+          0.15
+        ],
+        [
+          1.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    "GDIMissileMedium_Trail": {
+      "source": "GDIMissileMedium_Trail.xml",
+      "texture": "FXSmoke4x",
+      "lifetime": [
+        12.0,
+        35.0
+      ],
+      "size": [
+        10.0,
+        15.0
+      ],
+      "growth": [
+        0.8,
+        1.0
+      ],
+      "damping": [
+        0.95,
+        0.99
+      ],
+      "columns": 4,
+      "frames": 16,
+      "colors": [
+        [
+          0.0,
+          0.67451,
+          0.67451,
+          0.67451
+        ],
+        [
+          0.09999999000000001,
+          0.678431,
+          0.678431,
+          0.678431
+        ],
+        [
+          1.0,
+          0.137255,
+          0.137255,
+          0.137255
+        ]
+      ],
+      "alphas": [
+        [
+          0.1,
+          0.25,
+          0.25
+        ],
+        [
+          1.0,
+          0.0,
+          0.0
+        ]
+      ]
+    }
+  },
+  "levels": [
+    {
+      "level": 1,
+      "xp": 0
+    },
+    {
+      "level": 2,
+      "xp": 1000
+    },
+    {
+      "level": 3,
+      "xp": 2000
+    },
+    {
+      "level": 4,
+      "xp": 3000
+    },
+    {
+      "level": 5,
+      "xp": 4500
+    },
+    {
+      "level": 6,
+      "xp": 6000
+    },
+    {
+      "level": 7,
+      "xp": 7500
+    },
+    {
+      "level": 8,
+      "xp": 9500
+    },
+    {
+      "level": 9,
+      "xp": 11500
+    },
+    {
+      "level": 10,
+      "xp": 13500
+    },
+    {
+      "level": 11,
+      "xp": 16000
+    },
+    {
+      "level": 12,
+      "xp": 18500
+    },
+    {
+      "level": 13,
+      "xp": 21000
+    },
+    {
+      "level": 14,
+      "xp": 24000
+    },
+    {
+      "level": 15,
+      "xp": 27000
+    },
+    {
+      "level": 16,
+      "xp": 30000
+    },
+    {
+      "level": 17,
+      "xp": 33500
+    },
+    {
+      "level": 18,
+      "xp": 37000
+    },
+    {
+      "level": 19,
+      "xp": 40500
+    },
+    {
+      "level": 20,
+      "xp": 44000
+    }
+  ],
+  "entitlements": {
+    "GDIInfantryJOffenseEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "GDIInfantryJ",
+      "unit": "C4GDI_ENGINEER"
+    },
+    "GDIInfantryJDefenseEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "GDIInfantryJ",
+      "unit": "C4GDI_ENGINEER"
+    },
+    "GDIInfantryJSupportEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "GDIInfantryJ",
+      "unit": "C4GDI_ENGINEER"
+    },
+    "GDIVehicleADEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 2,
+      "kind": "GameObject",
+      "asset": "GDIVehicleAD",
+      "unit": "C4GDI_STRIKER"
+    },
+    "GDIVehicleAEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 3,
+      "kind": "GameObject",
+      "asset": "GDIVehicleA",
+      "unit": "C4GDI_BULLDOG"
+    },
+    "GDIVehicleACEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "GDIVehicleAC",
+      "unit": "C4GDI_TALON"
+    },
+    "GDIVehicleVEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "GDIVehicleV",
+      "unit": "C4GDI_HUNTER"
+    },
+    "GDIVehicleAEEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "GDIVehicleAE",
+      "unit": "C4GDI_TITAN"
+    },
+    "GDIVehicleABEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "GDIVehicleAB",
+      "unit": "C4GDI_WOLF"
+    },
+    "GDICommandoAEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 8,
+      "kind": "GameObject",
+      "asset": "GDICommandoA",
+      "unit": "C4GDI_COMMANDO"
+    },
+    "GDIVehiclePEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 5,
+      "kind": "GameObject",
+      "asset": "GDIVehicleP",
+      "unit": "C4GDI_SHOCKWAVE"
+    },
+    "GDIVehicleHEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 6,
+      "kind": "GameObject",
+      "asset": "GDIVehicleH",
+      "unit": "C4GDI_SANDSTORM"
+    },
+    "GDIVehicleLEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 20,
+      "kind": "GameObject",
+      "asset": "GDIVehicleL",
+      "unit": "C4GDI_MASTODON"
+    },
+    "GDIVehicleDEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 12,
+      "kind": "GameObject",
+      "asset": "GDIVehicleD",
+      "unit": "C4GDI_MAMMOTH"
+    },
+    "GDIVehicleAFEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 16,
+      "kind": "GameObject",
+      "asset": "GDIVehicleAF",
+      "unit": "C4GDI_REFRACTOR"
+    },
+    "GDIInfantryUEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 2,
+      "kind": "GameObject",
+      "asset": "GDIInfantryU",
+      "unit": "C4GDI_DOZER"
+    },
+    "GDIVehicleYEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 5,
+      "kind": "GameObject",
+      "asset": "GDIVehicleY",
+      "unit": "C4GDI_SPARTAN"
+    },
+    "GDIInfantryREntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "GDIInfantryR",
+      "unit": "C4GDI_TROOPER"
+    },
+    "GDIInfantryTEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 3,
+      "kind": "GameObject",
+      "asset": "GDIInfantryT",
+      "unit": "C4GDI_LANCER"
+    },
+    "GDIInfantrySEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "GDIInfantryS",
+      "unit": "C4GDI_ENFORCER"
+    },
+    "GDIInfantryOEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "GDIInfantryO",
+      "unit": "C4GDI_DEFENDER"
+    },
+    "GDIInfantryVEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 6,
+      "kind": "GameObject",
+      "asset": "GDIInfantryV",
+      "unit": "C4GDI_RAIDER"
+    },
+    "GDIVehicleMEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 8,
+      "kind": "GameObject",
+      "asset": "GDIVehicleM",
+      "unit": "C4GDI_ARMADILLO"
+    },
+    "GDIInfantryWEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 12,
+      "kind": "GameObject",
+      "asset": "GDIInfantryW",
+      "unit": "C4GDI_CAPTAIN"
+    },
+    "GDIVehicleAGEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 14,
+      "kind": "GameObject",
+      "asset": "GDIVehicleAG",
+      "unit": "C4GDI_RHINO"
+    },
+    "GDIVehicleGEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 18,
+      "kind": "GameObject",
+      "asset": "GDIVehicleG",
+      "unit": "C4GDI_JUGGERNAUT"
+    },
+    "GDIAircraftAEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "GDIAircraftA",
+      "unit": "C4GDI_ORCA"
+    },
+    "GDIVehicleAHEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "GDIVehicleAH",
+      "unit": "C4GDI_SHEPPARD"
+    },
+    "GDIAircraftCEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "GDIAircraftC",
+      "unit": "C4GDI_HURRICANE"
+    },
+    "GDIAircraftOEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 3,
+      "kind": "GameObject",
+      "asset": "GDIAircraftO",
+      "unit": "C4GDI_SPANNER"
+    },
+    "GDIAircraftPEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 5,
+      "kind": "GameObject",
+      "asset": "GDIAircraftP",
+      "unit": "C4GDI_PALADIN"
+    },
+    "GDIAircraftQEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 6,
+      "kind": "GameObject",
+      "asset": "GDIAircraftQ",
+      "unit": "C4GDI_HAMMERHEAD"
+    },
+    "GDIAircraftHEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 8,
+      "kind": "GameObject",
+      "asset": "GDIAircraftH",
+      "unit": "C4GDI_FIREHAWK"
+    },
+    "GDIVehicleAJEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 9,
+      "kind": "GameObject",
+      "asset": "GDIVehicleAJ",
+      "unit": "C4GDI_CONDUCTOR"
+    },
+    "GDIVehicleAKEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 12,
+      "kind": "GameObject",
+      "asset": "GDIVehicleAK",
+      "unit": "C4GDI_THUNDERHEAD"
+    },
+    "GDIAircraftDEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 15,
+      "kind": "GameObject",
+      "asset": "GDIAircraftD",
+      "unit": "C4GDI_ARCHANGEL"
+    },
+    "GDIAircraftFEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 20,
+      "kind": "GameObject",
+      "asset": "GDIAircraftF",
+      "unit": "C4GDI_KODIAK"
+    },
+    "NODInfantryPOffenseEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "NODInfantryP",
+      "unit": ""
+    },
+    "NODInfantryPDefenseEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "NODInfantryP",
+      "unit": ""
+    },
+    "NODInfantryPSupportEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "NODInfantryP",
+      "unit": ""
+    },
+    "NODVehicleAEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "NODVehicleA",
+      "unit": ""
+    },
+    "NODVehicleBEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "NODVehicleB",
+      "unit": ""
+    },
+    "NODVehicleWEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "NODVehicleW",
+      "unit": ""
+    },
+    "NODVehicleTEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "NODVehicleT",
+      "unit": ""
+    },
+    "NODVehicleCEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 2,
+      "kind": "GameObject",
+      "asset": "NODVehicleC",
+      "unit": ""
+    },
+    "NODVehicleABEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 3,
+      "kind": "GameObject",
+      "asset": "NODVehicleAB",
+      "unit": ""
+    },
+    "NODCommandoAEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 8,
+      "kind": "GameObject",
+      "asset": "NODCommandoA",
+      "unit": ""
+    },
+    "NODVehicleFEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 5,
+      "kind": "GameObject",
+      "asset": "NODVehicleF",
+      "unit": ""
+    },
+    "NODVehicleEEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 6,
+      "kind": "GameObject",
+      "asset": "NODVehicleE",
+      "unit": ""
+    },
+    "NODVehicleACEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 12,
+      "kind": "GameObject",
+      "asset": "NODVehicleAC",
+      "unit": ""
+    },
+    "NODVehicleLEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 20,
+      "kind": "GameObject",
+      "asset": "NODVehicleL",
+      "unit": ""
+    },
+    "NODVehicleADEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 16,
+      "kind": "GameObject",
+      "asset": "NODVehicleAD",
+      "unit": ""
+    },
+    "NODVehicleAEEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 2,
+      "kind": "GameObject",
+      "asset": "NODVehicleAE",
+      "unit": ""
+    },
+    "NODInfantryTEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "NODInfantryT",
+      "unit": ""
+    },
+    "NODInfantryREntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "NODInfantryR",
+      "unit": ""
+    },
+    "NODInfantrySEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "NODInfantryS",
+      "unit": ""
+    },
+    "NODVehicleVEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 5,
+      "kind": "GameObject",
+      "asset": "NODVehicleV",
+      "unit": ""
+    },
+    "NODInfantryUEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 3,
+      "kind": "GameObject",
+      "asset": "NODInfantryU",
+      "unit": ""
+    },
+    "NODInfantryBEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 6,
+      "kind": "GameObject",
+      "asset": "NODInfantryB",
+      "unit": ""
+    },
+    "NODVehicleMEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 8,
+      "kind": "GameObject",
+      "asset": "NODVehicleM",
+      "unit": ""
+    },
+    "NODInfantryVEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 12,
+      "kind": "GameObject",
+      "asset": "NODInfantryV",
+      "unit": ""
+    },
+    "NODVehicleAFEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 14,
+      "kind": "GameObject",
+      "asset": "NODVehicleAF",
+      "unit": ""
+    },
+    "NODVehicleIEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 18,
+      "kind": "GameObject",
+      "asset": "NODVehicleI",
+      "unit": ""
+    },
+    "NODAircraftLEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "NODAircraftL",
+      "unit": ""
+    },
+    "NODAircraftDEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "NODAircraftD",
+      "unit": ""
+    },
+    "NODVehicleAGEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "NODVehicleAG",
+      "unit": ""
+    },
+    "NODAircrafJEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 3,
+      "kind": "GameObject",
+      "asset": "NODAircraftJ",
+      "unit": ""
+    },
+    "NODVehicleAHEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 5,
+      "kind": "GameObject",
+      "asset": "NODVehicleAH",
+      "unit": ""
+    },
+    "NODAircraftKEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 6,
+      "kind": "GameObject",
+      "asset": "NODAircraftK",
+      "unit": ""
+    },
+    "NODAircraftCEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 8,
+      "kind": "GameObject",
+      "asset": "NODAircraftC",
+      "unit": ""
+    },
+    "NODInfantryCEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 9,
+      "kind": "GameObject",
+      "asset": "NODInfantryC",
+      "unit": ""
+    },
+    "NODAircraftNEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 12,
+      "kind": "GameObject",
+      "asset": "NODAircraftN",
+      "unit": ""
+    },
+    "NODAircraftOEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 15,
+      "kind": "GameObject",
+      "asset": "NODAircraftO",
+      "unit": ""
+    },
+    "NODAircraftMEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 20,
+      "kind": "GameObject",
+      "asset": "NODAircraftM",
+      "unit": ""
+    },
+    "GDIStructureBEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "GDIStructureB",
+      "unit": "C4GDI_BUNKER"
+    },
+    "GDIStructureCEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 3,
+      "kind": "GameObject",
+      "asset": "GDIStructureC",
+      "unit": "C4GDI_GUARDIAN"
+    },
+    "GDIStructureDEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 4,
+      "kind": "GameObject",
+      "asset": "GDIStructureD",
+      "unit": "C4GDI_MISSILE"
+    },
+    "GDIStructureEEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 5,
+      "kind": "GameObject",
+      "asset": "GDIStructureE",
+      "unit": "C4GDI_TUNNEL"
+    },
+    "GDIStructureGEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 7,
+      "kind": "GameObject",
+      "asset": "GDIStructureG",
+      "unit": "C4GDI_FOCUS"
+    },
+    "GDIStructureFEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 10,
+      "kind": "GameObject",
+      "asset": "GDIStructureF",
+      "unit": "C4GDI_FALCON"
+    },
+    "GDIStructureHEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 17,
+      "kind": "GameObject",
+      "asset": "GDIStructureH",
+      "unit": "C4GDI_SKYSTRIKE"
+    },
+    "GDIStructureIEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 16,
+      "kind": "GameObject",
+      "asset": "GDIStructureI",
+      "unit": "C4GDI_CRYSTAL_SHIELD"
+    },
+    "GDIStructureJEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 20,
+      "kind": "GameObject",
+      "asset": "GDIStructureJ",
+      "unit": "C4GDI_ION_CANNON"
+    },
+    "NODStructureBEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 1,
+      "kind": "GameObject",
+      "asset": "NODStructureB",
+      "unit": ""
+    },
+    "NODStructureCEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 3,
+      "kind": "GameObject",
+      "asset": "NODStructureC",
+      "unit": ""
+    },
+    "NODStructureDEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 4,
+      "kind": "GameObject",
+      "asset": "NODStructureD",
+      "unit": ""
+    },
+    "NODStructureEEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 5,
+      "kind": "GameObject",
+      "asset": "NODStructureE",
+      "unit": ""
+    },
+    "NODStructureGEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 7,
+      "kind": "GameObject",
+      "asset": "NODStructureG",
+      "unit": ""
+    },
+    "NODStructureFEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 10,
+      "kind": "GameObject",
+      "asset": "NODStructureF",
+      "unit": ""
+    },
+    "NODStructureHEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 17,
+      "kind": "GameObject",
+      "asset": "NODStructureH",
+      "unit": ""
+    },
+    "NODStructureIEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 16,
+      "kind": "GameObject",
+      "asset": "NODStructureI",
+      "unit": ""
+    },
+    "NODStructureJEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 20,
+      "kind": "GameObject",
+      "asset": "NODStructureJ",
+      "unit": ""
+    },
+    "Tech1GDIOffense_Entitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 1,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Tech_Up_Rank0",
+      "unit": ""
+    },
+    "Tech1GDIDefense_Entitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 1,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Tech_Up_Rank0",
+      "unit": ""
+    },
+    "Tech1GDISupport_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 1,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Tech_Up_Rank0",
+      "unit": ""
+    },
+    "Tech2GDIOffense_Entitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 5,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Tech_Up_Rank1",
+      "unit": ""
+    },
+    "Tech3GDIOffense_Entitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 12,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Tech_Up_Rank2",
+      "unit": ""
+    },
+    "Tech2GDIDefense_Entitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 5,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Tech_Up_Rank1",
+      "unit": ""
+    },
+    "Tech3GDIDefense_Entitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 12,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Tech_Up_Rank2",
+      "unit": ""
+    },
+    "Tech2GDISupport_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 5,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Tech_Up_Rank1",
+      "unit": ""
+    },
+    "Tech3GDISupport_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 12,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Tech_Up_Rank2",
+      "unit": ""
+    },
+    "Tech2NodOffense_Entitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 5,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Tech_Up_Rank1",
+      "unit": ""
+    },
+    "Tech3NodOffense_Entitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 12,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Tech_Up_Rank2",
+      "unit": ""
+    },
+    "Tech2NodDefense_Entitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 5,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Tech_Up_Rank1",
+      "unit": ""
+    },
+    "Tech3NodDefense_Entitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 12,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Tech_Up_Rank2",
+      "unit": ""
+    },
+    "Tech2NodSupport_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 5,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Tech_Up_Rank1",
+      "unit": ""
+    },
+    "Tech3NodSupport_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 12,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Tech_Up_Rank2",
+      "unit": ""
+    },
+    "GDIOffenseCrawlerTech2_Entitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 11,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Offense_CrawlerTech2",
+      "unit": ""
+    },
+    "GDIDefenseCrawlerTech2_Entitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 11,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Defense_CrawlerTech2",
+      "unit": ""
+    },
+    "GDISupportCrawlerTech2_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 11,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Support_CrawlerTech2",
+      "unit": ""
+    },
+    "NodOffenseCrawlerTech2_Entitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 11,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Offense_CrawlerTech2",
+      "unit": ""
+    },
+    "NodDefenseCrawlerTech2_Entitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 11,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Defense_CrawlerTech2",
+      "unit": ""
+    },
+    "NodSupportCrawlerTech2_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 11,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Support_CrawlerTech2",
+      "unit": ""
+    },
+    "GDIOffenseCrawlerTech3_Entitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 19,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Offense_CrawlerTech3",
+      "unit": ""
+    },
+    "GDIDefenseCrawlerTech3_Entitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 20,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Defense_CrawlerTech3",
+      "unit": ""
+    },
+    "GDISupportCrawlerTech3_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 19,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Support_CrawlerTech3",
+      "unit": ""
+    },
+    "NodOffenseCrawlerTech3_Entitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 19,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Offense_CrawlerTech3",
+      "unit": ""
+    },
+    "NodDefenseCrawlerTech3_Entitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 20,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Defense_CrawlerTech3",
+      "unit": ""
+    },
+    "NodSupportCrawlerTech3_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 19,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Support_CrawlerTech3",
+      "unit": ""
+    },
+    "GDIOffense_RangeBoostEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 4,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Offense_Range",
+      "unit": ""
+    },
+    "GDIDefense_RangeBoostEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 2,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Defense_Range",
+      "unit": ""
+    },
+    "GDISupport_RangeBoostEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 1,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Support_Range",
+      "unit": ""
+    },
+    "NodOffense_RangeBoostEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 4,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Offense_Range",
+      "unit": ""
+    },
+    "NodDefense_RangeBoostEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 1,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Defense_Range",
+      "unit": ""
+    },
+    "NodSupport_RangeBoostEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 1,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Support_Range",
+      "unit": ""
+    },
+    "GDIOffense_SpeedBoostEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 3,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Offense_Speed",
+      "unit": ""
+    },
+    "GDIDefense_SpeedBoostEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 5,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Defense_Speed",
+      "unit": ""
+    },
+    "GDISupport_SpeedBoostEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 4,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Support_Speed",
+      "unit": ""
+    },
+    "NodOffense_SpeedBoostEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 5,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Offense_Speed",
+      "unit": ""
+    },
+    "NodDefense_SpeedBoostEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 5,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Defense_Speed",
+      "unit": ""
+    },
+    "NodSupport_SpeedBoostEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 4,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Support_Speed",
+      "unit": ""
+    },
+    "GDIOffense_QuickReloadEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 5,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Offense_Reload",
+      "unit": ""
+    },
+    "GDIDefense_QuickReloadEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 4,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Defense_Reload",
+      "unit": ""
+    },
+    "GDISupport_QuickReloadEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 5,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Support_Reload",
+      "unit": ""
+    },
+    "NodOffense_QuickReloadEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 1,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Offense_Reload",
+      "unit": ""
+    },
+    "NodDefense_QuickReloadEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 4,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Defense_Reload",
+      "unit": ""
+    },
+    "NodSupport_QuickReloadEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 5,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Support_Reload",
+      "unit": ""
+    },
+    "GDIOffense_AccuracyBoostEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 1,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Offense_Accuracy",
+      "unit": ""
+    },
+    "GDIDefense_AccuracyBoostEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 1,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Defense_Accuracy",
+      "unit": ""
+    },
+    "GDISupport_AccuracyBoostEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 3,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDI_Support_Accuracy",
+      "unit": ""
+    },
+    "NodOffense_AccuracyBoostEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 3,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Offense_Accuracy",
+      "unit": ""
+    },
+    "NodDefense_AccuracyBoostEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 2,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Defense_Accuracy",
+      "unit": ""
+    },
+    "NodSupport_AccuracyBoostEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 3,
+      "kind": "Upgrade",
+      "asset": "Upgrade_Nod_Support_Accuracy",
+      "unit": ""
+    },
+    "GDIOffense_MissileStormEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 8,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDIMissileStorm",
+      "unit": ""
+    },
+    "GDIOffense_BackupSystemsEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 14,
+      "kind": "Upgrade",
+      "asset": "Upgrade_BackupSystems",
+      "unit": ""
+    },
+    "GDIOffense_C4ChargeEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 9,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDIOffenseC4Charge",
+      "unit": ""
+    },
+    "GDIOffense_SelfResonatorEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 7,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDIOffenseSelfResonator",
+      "unit": ""
+    },
+    "GDIOffense_RefractionArmorEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 17,
+      "kind": "Upgrade",
+      "asset": "Upgrade_RefractionArmor",
+      "unit": ""
+    },
+    "GDIOffense_DepthChargesEntitlement": {
+      "faction": "GDI",
+      "class": "HEAVY",
+      "level": 20,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDIVehicleLDepthCharges",
+      "unit": ""
+    },
+    "GDIDefense_AssaultJumpEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 7,
+      "kind": "Upgrade",
+      "asset": "Upgrade_AssaultJump",
+      "unit": ""
+    },
+    "GDIDefense_EnhancedRepairEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 10,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDIDefenseEnhancedRepair",
+      "unit": ""
+    },
+    "GDIDefense_InfantryMedkitEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 9,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDIDefenseInfantryMedkit",
+      "unit": ""
+    },
+    "GDIDefense_ReflectiveDozerEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 15,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDIDefenseDozerBlades",
+      "unit": ""
+    },
+    "GDIDefense_AdvancedShieldsEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 13,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDIDefenseAdvancedShields",
+      "unit": ""
+    },
+    "GDIDefense_StickyBombsEntitlement": {
+      "faction": "GDI",
+      "class": "DEFENSE",
+      "level": 19,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDIDefenseStickyBombs",
+      "unit": ""
+    },
+    "GDISupport_BerserkEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 7,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDIAircraftQBerzerkerAbility",
+      "unit": ""
+    },
+    "GDISupport_DampenEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 9,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDIAircraftODampen",
+      "unit": ""
+    },
+    "GDISupport_ElectrolysisEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 10,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDIVehicleAJElectrolysis",
+      "unit": ""
+    },
+    "GDISupport_GravCannonEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 14,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDIVehicleAKGravityLaser",
+      "unit": ""
+    },
+    "GDISupport_MassRepairEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 18,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDIAircraftDMassRepair",
+      "unit": ""
+    },
+    "GDISupport_ArmorUpEntitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 20,
+      "kind": "Upgrade",
+      "asset": "Upgrade_GDIAircraftFArmorUp",
+      "unit": ""
+    },
+    "NodOffense_StealthCommandoEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 8,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODCommandoAStealth",
+      "unit": ""
+    },
+    "NodOffense_TrailOfFlameEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 7,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODOffenseTrailOfFlame",
+      "unit": ""
+    },
+    "NodOffense_ArachnophobiaEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 17,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODSpiderTank_Tech2",
+      "unit": ""
+    },
+    "NodOffense_BackupSystemsEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 14,
+      "kind": "Upgrade",
+      "asset": "Upgrade_BackupSystems",
+      "unit": ""
+    },
+    "NodOffense_StealthFieldEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 9,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODVehicleEImprovedStealth",
+      "unit": ""
+    },
+    "NodOffense_TiberiumCatalystEntitlement": {
+      "faction": "NOD",
+      "class": "HEAVY",
+      "level": 20,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODVehicleLCatalystMissile",
+      "unit": ""
+    },
+    "NodDefense_DarkArmamentEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 7,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODDefenseInfantryEquipment",
+      "unit": ""
+    },
+    "NodDefense_InfantryMedkitEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 9,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODDefenseInfantryMedkit",
+      "unit": ""
+    },
+    "NodDefense_EnhancedRepairEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 10,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODDefenseEnhancedRepair",
+      "unit": ""
+    },
+    "NodDefense_DrilltipEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 13,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODDefenseTransportBurrow",
+      "unit": ""
+    },
+    "NodDefense_ImprovedConcealEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 15,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODDefenseImprovedStealth",
+      "unit": ""
+    },
+    "NodDefense_EnhancedShieldsEntitlement": {
+      "faction": "NOD",
+      "class": "DEFENSE",
+      "level": 19,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODDefenseAdvancedShields",
+      "unit": ""
+    },
+    "NodSupport_ImprovedStealthEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 7,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODSupportImprovedStealth",
+      "unit": ""
+    },
+    "NodSupport_SuperchargeEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 9,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODAircraftJDamageBuff",
+      "unit": ""
+    },
+    "NodSupport_VirusEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 10,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODInfantryCVirus",
+      "unit": ""
+    },
+    "NodSupport_BounceLaserEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 14,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODAircraftNWeaponUpgrade",
+      "unit": ""
+    },
+    "NodSupport_MagnifyEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 18,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODAircraftOEnhancedResearch",
+      "unit": ""
+    },
+    "NodSupport_FighterSquadronEntitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 20,
+      "kind": "Upgrade",
+      "asset": "Upgrade_NODAircraftMDrones",
+      "unit": ""
+    },
+    "SpecialPower_GDI_ScoutDrone_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 1,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_GDI_ScoutDrone",
+      "unit": ""
+    },
+    "SpecialPower_GDI_RapidFire_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 7,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_GDI_RapidFire",
+      "unit": ""
+    },
+    "SpecialPower_GDI_RepairZone_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 2,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_GDI_RepairZone",
+      "unit": ""
+    },
+    "SpecialPower_GDI_Restoration_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 4,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_GDI_Restoration",
+      "unit": ""
+    },
+    "SpecialPower_GDI_EnhanceConstruction_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 5,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_GDI_EnhanceConstruction",
+      "unit": ""
+    },
+    "SpecialPower_GDI_EngineerElite_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 8,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_GDI_EngineerElite",
+      "unit": ""
+    },
+    "SpecialPower_GDI_SupplyDrop_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 12,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_GDI_SupplyDrop",
+      "unit": ""
+    },
+    "SpecialPower_GDI_EMPMineDrop_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 10,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_GDI_EMPMineDrop",
+      "unit": ""
+    },
+    "SpecialPower_GDI_PersonalShields_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 11,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_GDI_PersonalShields",
+      "unit": ""
+    },
+    "SpecialPower_GDI_MirrorCoat_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 13,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_GDI_MirrorCoat",
+      "unit": ""
+    },
+    "SpecialPower_GDI_MassPromotion_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 15,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_GDI_MassPromotion",
+      "unit": ""
+    },
+    "SpecialPower_GDI_SonicArtillery_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 17,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_GDI_SonicArtillery",
+      "unit": ""
+    },
+    "SpecialPower_GDI_SeismicDisturbance_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 20,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_GDI_SeismicDisturbance",
+      "unit": ""
+    },
+    "SpecialPower_GDI_Resonance_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 16,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_GDI_Resonance",
+      "unit": ""
+    },
+    "SpecialPower_GDI_FirehawkStrike_Entitlement": {
+      "faction": "GDI",
+      "class": "SUPPORT",
+      "level": 18,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_GDI_FirehawkStrike",
+      "unit": ""
+    },
+    "SpecialPower_NOD_EyesOfPeople_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 1,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_NOD_EyesOfPeople",
+      "unit": ""
+    },
+    "SpecialPower_NOD_Demoralize_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 4,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_NOD_Demoralize",
+      "unit": ""
+    },
+    "SpecialPower_NOD_ObeliskOfLife_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 7,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_NOD_ObeliskOfLife",
+      "unit": ""
+    },
+    "SpecialPower_NOD_CloakingField_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 8,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_NOD_CloakingField",
+      "unit": ""
+    },
+    "SpecialPower_NOD_BurrowMines_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 2,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_NOD_BurrowMines",
+      "unit": ""
+    },
+    "SpecialPower_NOD_EMPCounterMeasures_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 5,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_NOD_EMPCounterMeasures",
+      "unit": ""
+    },
+    "SpecialPower_NOD_RadarJam_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 12,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_NOD_RadarJam",
+      "unit": ""
+    },
+    "SpecialPower_NOD_DecoyArmy_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 11,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_NOD_DecoyArmy",
+      "unit": ""
+    },
+    "SpecialPower_NOD_FirestormIgnition_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 10,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_NOD_FirestormIgnition",
+      "unit": ""
+    },
+    "SpecialPower_NOD_SubterraneanStrike_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 13,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_NOD_SubterraneanStrike",
+      "unit": ""
+    },
+    "SpecialPower_NOD_HackerElite_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 15,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_NOD_HackerElite",
+      "unit": ""
+    },
+    "SpecialPower_NOD_Megalisk_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 17,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_NOD_Megalisk",
+      "unit": ""
+    },
+    "SpecialPower_NOD_VoiceOfKane_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 20,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_NOD_VoiceOfKane",
+      "unit": ""
+    },
+    "SpecialPower_NOD_VeinDetonation_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 16,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_NOD_VeinDetonation",
+      "unit": ""
+    },
+    "SpecialPower_NOD_MarkOfKane_Entitlement": {
+      "faction": "NOD",
+      "class": "SUPPORT",
+      "level": 18,
+      "kind": "PlayerPower",
+      "asset": "SpecialPower_NOD_MarkOfKane",
+      "unit": ""
+    }
+  },
+  "upgrades": {
+    "Upgrade_Tech_Up_Rank0": {
+      "points": 0.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_Tech_Up_Rank1": {
+      "points": 5.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_Tech_Up_Rank2": {
+      "points": 9.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_GDI_Offense_CrawlerTech2": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_GDI_Defense_CrawlerTech2": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_GDI_Support_CrawlerTech2": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_Nod_Offense_CrawlerTech2": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_Nod_Defense_CrawlerTech2": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_Nod_Support_CrawlerTech2": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_GDI_Offense_CrawlerTech3": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_GDI_Defense_CrawlerTech3": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_GDI_Support_CrawlerTech3": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_Nod_Offense_CrawlerTech3": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_Nod_Defense_CrawlerTech3": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_Nod_Support_CrawlerTech3": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_GDI_Offense_Range": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_GDI_Defense_Range": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_GDI_Support_Range": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_Nod_Offense_Range": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_Nod_Defense_Range": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_Nod_Support_Range": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_GDI_Offense_Speed": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_GDI_Defense_Speed": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_GDI_Support_Speed": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_Nod_Offense_Speed": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_Nod_Defense_Speed": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_Nod_Support_Speed": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_GDI_Offense_Reload": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_GDI_Defense_Reload": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_GDI_Support_Reload": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_Nod_Offense_Reload": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_Nod_Defense_Reload": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_Nod_Support_Reload": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_GDI_Offense_Accuracy": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_GDI_Defense_Accuracy": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_GDI_Support_Accuracy": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_Nod_Offense_Accuracy": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_Nod_Defense_Accuracy": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_Nod_Support_Accuracy": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": []
+    },
+    "Upgrade_GDIMissileStorm": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_BackupSystems": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_GDIOffenseC4Charge": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_GDIOffenseSelfResonator": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_RefractionArmor": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_GDIVehicleLDepthCharges": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_AssaultJump": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_GDIDefenseEnhancedRepair": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_GDIDefenseInfantryMedkit": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_GDIDefenseDozerBlades": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_GDIDefenseAdvancedShields": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_GDIDefenseStickyBombs": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_GDIAircraftQBerzerkerAbility": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_GDIAircraftODampen": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_GDIVehicleAJElectrolysis": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_GDIVehicleAKGravityLaser": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_GDIAircraftDMassRepair": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_GDIAircraftFArmorUp": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_NODCommandoAStealth": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_NODOffenseTrailOfFlame": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_NODSpiderTank_Tech2": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_NODDefenseInfantryEquipment": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_NODDefenseInfantryMedkit": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_NODDefenseEnhancedRepair": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_NODDefenseTransportBurrow": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_NODDefenseImprovedStealth": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_NODDefenseAdvancedShields": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_NODSupportImprovedStealth": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_NODAircraftJDamageBuff": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_NODInfantryCVirus": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank1"
+      ]
+    },
+    "Upgrade_NODAircraftNWeaponUpgrade": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_NODAircraftOEnhancedResearch": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    },
+    "Upgrade_NODAircraftMDrones": {
+      "points": 1.0,
+      "seconds": 0.0,
+      "requires": [
+        "Upgrade_Tech_Up_Rank2"
+      ]
+    }
+  },
+  "units": {
+    "C4GDI_TROOPER": {
+      "ea_id": "GDIInfantryR",
+      "participation": 3.0,
+      "hp": 225.0,
+      "build_time": 10.0,
+      "speed": 80.0,
+      "sight": 500.0,
+      "vision": 300.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIInfantryRCannon",
+          "range": 250.0,
+          "FiringDuration": 1.0,
+          "CoolDownDelayBetweenShots": 2.0,
+          "damage": 18.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_AttackMove",
+        "Command_GDIDefenseInfantrySprint",
+        "Command_GDIDefenseInfantryFireJumpJets"
+      ],
+      "crate_chance": 25,
+      "modifiers": {
+        "Upgrade_GDI_Defense_Accuracy": {
+          "HIT_PERCENTAGE_ADD": 0.5
+        },
+        "Upgrade_GDI_Defense_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Defense_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_HUNTER": {
+      "ea_id": "GDIVehicleV",
+      "participation": 6.0,
+      "hp": 900.0,
+      "build_time": 12.0,
+      "speed": 110.0,
+      "sight": 500.0,
+      "vision": 300.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleVPrimary",
+          "range": 250.0,
+          "FiringDuration": 0.75,
+          "CoolDownDelayBetweenShots": 2.25,
+          "damage": 39.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove"
+      ],
+      "crate_chance": 50,
+      "modifiers": {
+        "Upgrade_Crate_Level1": {
+          "DAMAGE_MULT": 1.25
+        },
+        "Upgrade_GDI_Offense_Accuracy": {
+          "HIT_PERCENTAGE_ADD": 0.5
+        },
+        "Upgrade_GDI_Offense_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Offense_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_TITAN": {
+      "ea_id": "GDIVehicleAE",
+      "participation": 6.0,
+      "hp": 900.0,
+      "build_time": 12.0,
+      "speed": 90.0,
+      "sight": 500.0,
+      "vision": 350.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleAELaser",
+          "range": 300.0,
+          "PreAttackDelay": 1.0,
+          "FiringDuration": 1.0,
+          "CoolDownDelayBetweenShots": 3.0,
+          "damage": 60.0,
+          "aoe": 0.0,
+          "line_width": 10.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove"
+      ],
+      "crate_chance": 50,
+      "modifiers": {
+        "Upgrade_Crate_Level1": {
+          "DAMAGE_MULT": 1.15
+        },
+        "Upgrade_GDI_Offense_Reload": {
+          "PREATTACK_DELAY": 0.5
+        },
+        "Upgrade_GDI_Offense_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Offense_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_ORCA": {
+      "ea_id": "GDIAircraftA",
+      "participation": 6.0,
+      "hp": 600.0,
+      "build_time": 12.0,
+      "speed": 130.0,
+      "sight": 500.0,
+      "vision": 250.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIAircraftARocketWeapon",
+          "range": 200.0,
+          "clip": 5.0,
+          "FiringDuration": 0.2,
+          "ClipReloadTime": 10.0,
+          "damage": 24.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_AttackMove"
+      ],
+      "modifiers": {
+        "Upgrade_GDI_Support_Accuracy": {
+          "HIT_PERCENTAGE_ADD": 0.5
+        },
+        "Upgrade_GDI_Support_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Support_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_MCV": {
+      "ea_id": "GDICrawlerBVehicle",
+      "participation": 20.0,
+      "hp": 3000.0,
+      "speed": 70.0,
+      "sight": 500.0,
+      "vision": 500.0,
+      "weapons": {
+        "primary": {
+          "name": "GDICrawlerBCannonWeapon",
+          "range": 400.0,
+          "clip": 2.0,
+          "FiringDuration": 0.25,
+          "ClipReloadTime": 2.5,
+          "damage": 60.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_CrawlerImmediateUnpack",
+        "Command_CrawlerUnpack",
+        "Command_AttackMove"
+      ]
+    },
+    "C4GDI_MCV_DEF": {
+      "ea_id": "GDICrawlerAVehicle",
+      "participation": 20.0,
+      "hp": 3000.0,
+      "speed": 60.0,
+      "sight": 500.0,
+      "vision": 500.0,
+      "weapons": {
+        "primary": {
+          "name": "GDICrawlerAStructureWeapon",
+          "range": 500.0,
+          "clip": 2.0,
+          "FiringDuration": 0.25,
+          "ClipReloadTime": 3.5,
+          "damage": 20.0,
+          "aoe": 100.0
+        }
+      },
+      "commands": [
+        "Command_CrawlerImmediateUnpack",
+        "Command_CrawlerUnpack",
+        "Command_AttackMove"
+      ]
+    },
+    "C4GDI_MCV_SUP": {
+      "ea_id": "GDICrawlerCVehicle",
+      "participation": 20.0,
+      "hp": 2000.0,
+      "speed": 80.0,
+      "sight": 500.0,
+      "vision": 500.0,
+      "weapons": {
+        "primary": {
+          "name": "GDICrawlerCWeaponAntiAll",
+          "range": 400.0,
+          "clip": 4.0,
+          "FiringDuration": 0.06,
+          "ClipReloadTime": 4.0,
+          "damage": 20.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_CrawlerImmediateUnpack",
+        "Command_CrawlerUnpack",
+        "Command_AttackMove"
+      ],
+      "modifiers": {
+        "Upgrade_GDI_Support_CrawlerTech2": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_BULLDOG": {
+      "ea_id": "GDIVehicleA",
+      "participation": 3.0,
+      "hp": 350.0,
+      "build_time": 10.0,
+      "speed": 180.0,
+      "sight": 500.0,
+      "vision": 250.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleAShotgunMG",
+          "clip": 10.0,
+          "FiringDuration": 0.5,
+          "range": 150.0,
+          "ClipReloadTime": 3.0,
+          "damage": 3.2,
+          "aoe": 175.0
+        },
+        "equipment": {
+          "name": "GDIVehicleAShotgunMGUpgraded",
+          "clip": 22.0,
+          "FiringDuration": 0.5,
+          "range": 150.0,
+          "ClipReloadTime": 3.0,
+          "damage": 3.2,
+          "aoe": 175.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove",
+        "Command_GDIManualReload"
+      ],
+      "crate_chance": 25,
+      "modifiers": {
+        "Upgrade_GDI_Offense_Reload": {
+          "CLIP_RELOAD_TIME": 0.5
+        },
+        "Upgrade_GDI_Offense_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Offense_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_TALON": {
+      "ea_id": "GDIVehicleAC",
+      "participation": 3.0,
+      "hp": 450.0,
+      "build_time": 10.0,
+      "speed": 140.0,
+      "sight": 500.0,
+      "vision": 300.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleACRocketWeapon",
+          "range": 250.0,
+          "clip": 2.0,
+          "FiringDuration": 0.1,
+          "ClipReloadTime": 2.8,
+          "damage": 9.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove"
+      ],
+      "crate_chance": 25,
+      "modifiers": {
+        "Upgrade_Crate_Level1": {
+          "DAMAGE_MULT": 1.25
+        },
+        "Upgrade_GDI_Offense_Accuracy": {
+          "HIT_PERCENTAGE_ADD": 0.5
+        },
+        "Upgrade_GDI_Offense_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Offense_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_STRIKER": {
+      "ea_id": "GDIVehicleAD",
+      "participation": 3.0,
+      "hp": 450.0,
+      "build_time": 10.0,
+      "speed": 140.0,
+      "sight": 500.0,
+      "vision": 300.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleADLaser",
+          "clip": 1.0,
+          "range": 250.0,
+          "FiringDuration": 0.5,
+          "ClipReloadTime": 2.5,
+          "damage": 12.0,
+          "aoe": 0.0,
+          "line_width": 10.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove"
+      ],
+      "crate_chance": 25,
+      "modifiers": {
+        "Upgrade_Crate_Level1": {
+          "DAMAGE_MULT": 1.0
+        },
+        "Upgrade_GDI_Offense_Reload": {
+          "CLIP_RELOAD_TIME": 0.5
+        },
+        "Upgrade_GDI_Offense_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Offense_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_WOLF": {
+      "ea_id": "GDIVehicleAB",
+      "participation": 6.0,
+      "hp": 900.0,
+      "build_time": 12.0,
+      "speed": 100.0,
+      "sight": 500.0,
+      "vision": 300.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleABMachineGun",
+          "clip": 57.0,
+          "FiringDuration": 0.06,
+          "range": 250.0,
+          "ClipReloadTime": 3.0,
+          "damage": 0.88,
+          "aoe": 0.0,
+          "slots": 2
+        },
+        "equipment": {
+          "name": "GDIVehicleABMachineGun_CrateUpgrade",
+          "clip": 72.0,
+          "FiringDuration": 0.06,
+          "range": 250.0,
+          "ClipReloadTime": 3.0,
+          "damage": 0.95,
+          "aoe": 0.0,
+          "slots": 2
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove",
+        "Command_GDIManualReload"
+      ],
+      "crate_chance": 50,
+      "modifiers": {
+        "Upgrade_GDI_Offense_Reload": {
+          "CLIP_RELOAD_TIME": 0.5
+        },
+        "Upgrade_GDI_Offense_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Offense_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_COMMANDO": {
+      "ea_id": "GDICommandoA",
+      "participation": 6.0,
+      "hp": 750.0,
+      "build_time": 12.0,
+      "speed": 100.0,
+      "sight": 500.0,
+      "vision": 300.0,
+      "weapons": {
+        "primary": {
+          "name": "GDICommandoALauncher",
+          "range": 250.0,
+          "clip": 1.0,
+          "PreAttackDelay": 1.0,
+          "FiringDuration": 1.9,
+          "ClipReloadTime": 0.1,
+          "damage": 36.0,
+          "aoe": 0.0
+        },
+        "paired": {
+          "name": "GDICommandoCannonWeapon",
+          "range": 250.0,
+          "FiringDuration": 0.75,
+          "CoolDownDelayBetweenShots": 2.25,
+          "damage": 36.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_CommandoFireJumpJets",
+        "Command_GDICommandoASatchelCharge",
+        "Command_AttackMove"
+      ],
+      "crate_chance": 25,
+      "modifiers": {
+        "Upgrade_Crate_Level1": {
+          "DAMAGE_MULT": 1.25
+        }
+      }
+    },
+    "C4GDI_SHOCKWAVE": {
+      "ea_id": "GDIVehicleP",
+      "participation": 6.0,
+      "hp": 900.0,
+      "build_time": 12.0,
+      "speed": 120.0,
+      "sight": 500.0,
+      "vision": 300.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehiclePSonicCannon",
+          "range": 250.0,
+          "clip": 1.0,
+          "FiringDuration": 0.25,
+          "ClipReloadTime": 2.75,
+          "damage": 0.1,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove"
+      ],
+      "crate_chance": 50,
+      "modifiers": {
+        "Upgrade_GDIOffenseSelfResonator": {
+          "DODGE_PERCENTAGE_ADD": 0.5
+        }
+      }
+    },
+    "C4GDI_SANDSTORM": {
+      "ea_id": "GDIVehicleH",
+      "participation": 6.0,
+      "hp": 825.0,
+      "build_time": 12.0,
+      "speed": 120.0,
+      "sight": 500.0,
+      "vision": 450.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleHMLRSWeapon",
+          "range": 350.0,
+          "clip": 4.0,
+          "FiringDuration": 0.06,
+          "ClipReloadTime": 4.73,
+          "damage": 25.0,
+          "aoe": 10.0
+        },
+        "storm": {
+          "name": "GDIVehicleHMissileStormWeapon",
+          "range": 350.0,
+          "clip": 4.0,
+          "FiringDuration": 0.06,
+          "ClipReloadTime": 4.73,
+          "damage": 25.0,
+          "aoe": 20.0
+        }
+      },
+      "commands": [
+        "Command_AttackMove",
+        "Command_ToggleMissileStormSpecialPower"
+      ],
+      "crate_chance": 50,
+      "modifiers": {
+        "Upgrade_Crate_Level1": {
+          "DAMAGE_MULT": 1.25
+        }
+      }
+    },
+    "C4GDI_MAMMOTH": {
+      "ea_id": "GDIVehicleD",
+      "participation": 10.0,
+      "hp": 2100.0,
+      "build_time": 15.0,
+      "speed": 80.0,
+      "sight": 500.0,
+      "vision": 300.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleDCannon",
+          "range": 250.0,
+          "clip": 2.0,
+          "FiringDuration": 0.25,
+          "ClipReloadTime": 3.5,
+          "damage": 40.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove"
+      ],
+      "crate_chance": 75,
+      "modifiers": {
+        "Upgrade_Crate_Level1": {
+          "DAMAGE_MULT": 1.25,
+          "AREA_OF_EFFECT": 1.0
+        }
+      }
+    },
+    "C4GDI_MASTODON": {
+      "ea_id": "GDIVehicleL",
+      "participation": 12.0,
+      "hp": 1800.0,
+      "build_time": 20.0,
+      "speed": 60.0,
+      "sight": 500.0,
+      "vision": 500.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleLCannonWeapon",
+          "range": 500.0,
+          "clip": 4.0,
+          "FiringDuration": 0.8,
+          "ClipReloadTime": 0.9,
+          "damage": 80.0,
+          "aoe": 60.0
+        }
+      },
+      "commands": [
+        "Command_AttackMove",
+        "Command_Stop",
+        "Command_GDIVehicleLDepthCharges"
+      ],
+      "depth_offsets": [
+        {
+          "x": 40.0,
+          "y": -40.0,
+          "delay": 0.0
+        },
+        {
+          "x": 40.0,
+          "y": 40.0,
+          "delay": 0.0
+        },
+        {
+          "x": -40.0,
+          "y": -40.0,
+          "delay": 0.2
+        },
+        {
+          "x": -40.0,
+          "y": 40.0,
+          "delay": 0.2
+        },
+        {
+          "x": 90.0,
+          "y": -90.0,
+          "delay": 0.4
+        },
+        {
+          "x": 90.0,
+          "y": 90.0,
+          "delay": 0.4
+        },
+        {
+          "x": 0.0,
+          "y": -120.0,
+          "delay": 0.6
+        },
+        {
+          "x": 0.0,
+          "y": 120.0,
+          "delay": 0.6
+        },
+        {
+          "x": -90.0,
+          "y": -90.0,
+          "delay": 0.8
+        },
+        {
+          "x": -90.0,
+          "y": 90.0,
+          "delay": 0.8
+        }
+      ],
+      "crate_chance": 75,
+      "modifiers": {
+        "Upgrade_Crate_Level1": {
+          "DAMAGE_MULT": 1.25,
+          "AREA_OF_EFFECT": 1.0
+        }
+      }
+    },
+    "C4GDI_REFRACTOR": {
+      "ea_id": "GDIVehicleAF",
+      "participation": 10.0,
+      "hp": 1200.0,
+      "build_time": 15.0,
+      "speed": 75.0,
+      "sight": 500.0,
+      "vision": 350.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleAFLaser",
+          "range": 350.0,
+          "PreAttackDelay": 1.0,
+          "FiringDuration": 0.5,
+          "CoolDownDelayBetweenShots": 3.5,
+          "damage": 100.0,
+          "aoe": 0.0,
+          "line_width": 10.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_RefractionArmor",
+        "Command_AttackMove"
+      ],
+      "crate_chance": 75,
+      "modifiers": {
+        "Upgrade_Crate_Level1": {
+          "SPHERE_MODULE_REACT_CHANCE": 0.25,
+          "DAMAGE_MULT": 1.0
+        }
+      }
+    },
+    "C4GDI_ENGINEER": {
+      "ea_id": "GDIInfantryJ",
+      "participation": 3.0,
+      "hp": 150.0,
+      "build_time": 8.0,
+      "speed": 160.0,
+      "sight": 500.0,
+      "vision": 300.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIInfantryJRepairWeapon",
+          "range": 200.0,
+          "FiringDuration": 1.0,
+          "damage": 12.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_AttackMove",
+        "Command_CaptureBuilding",
+        "Command_RepairStructure"
+      ],
+      "crate_chance": 25
+    },
+    "C4GDI_DOZER": {
+      "ea_id": "GDIInfantryU",
+      "participation": 3.0,
+      "hp": 200.0,
+      "build_time": 8.0,
+      "speed": 80.0,
+      "sight": 500.0,
+      "vision": 225.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIInfantryUHealWeapon",
+          "range": 170.0,
+          "FiringDuration": 1.0,
+          "damage": 18.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove",
+        "Command_GDIInfantryU_BuildStructureA",
+        "Command_GDIInfantryU_LayMines",
+        "Command_RepairStructure"
+      ],
+      "crate_chance": 25,
+      "modifiers": {
+        "Upgrade_GDI_Defense_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Defense_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_SPARTAN": {
+      "ea_id": "GDIVehicleY",
+      "participation": 6.0,
+      "hp": 600.0,
+      "build_time": 12.0,
+      "speed": 90.0,
+      "sight": 500.0,
+      "vision": 300.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleYCannon",
+          "range": 250.0,
+          "FiringDuration": 0.75,
+          "CoolDownDelayBetweenShots": 2.25,
+          "damage": 36.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_AttackMove"
+      ],
+      "crate_chance": 0,
+      "modifiers": {
+        "Upgrade_GDI_Defense_Accuracy": {
+          "HIT_PERCENTAGE_ADD": 0.5
+        },
+        "Upgrade_GDI_Defense_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Defense_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_LANCER": {
+      "ea_id": "GDIInfantryT",
+      "participation": 3.0,
+      "hp": 225.0,
+      "build_time": 10.0,
+      "speed": 80.0,
+      "sight": 400.0,
+      "vision": 350.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIInfantryTWeapon",
+          "range": 275.0,
+          "PreAttackDelay": 1.0,
+          "FiringDuration": 1.5,
+          "CoolDownDelayBetweenShots": 1.5,
+          "damage": 24.0,
+          "aoe": 0.0,
+          "line_width": 10.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove",
+        "Command_GDIInfantryTDeploy"
+      ],
+      "crate_chance": 25,
+      "modifiers": {
+        "Upgrade_GDI_Defense_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Defense_Reload": {
+          "PREATTACK_DELAY": 0.5
+        },
+        "Upgrade_GDI_Defense_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_ENFORCER": {
+      "ea_id": "GDIInfantryS",
+      "participation": 3.0,
+      "hp": 225.0,
+      "build_time": 10.0,
+      "speed": 80.0,
+      "sight": 500.0,
+      "vision": 300.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIInfantrySWeaponA",
+          "clip": 30.0,
+          "FiringDuration": 0.06,
+          "range": 250.0,
+          "ClipReloadTime": 3.0,
+          "damage": 0.8,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove",
+        "Command_GDIDefenseInfantrySprint",
+        "Command_GDIDefenseInfantryFireJumpJets",
+        "Command_GDIManualReload"
+      ],
+      "crate_chance": 25,
+      "modifiers": {
+        "Upgrade_GDI_Defense_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Defense_Reload": {
+          "CLIP_RELOAD_TIME": 0.5
+        },
+        "Upgrade_GDI_Defense_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_DEFENDER": {
+      "ea_id": "GDIInfantryO",
+      "participation": 3.0,
+      "hp": 225.0,
+      "build_time": 10.0,
+      "speed": 80.0,
+      "sight": 500.0,
+      "vision": 300.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIInfantryOLauncher",
+          "range": 250.0,
+          "clip": 1.0,
+          "FiringDuration": 0.5,
+          "ClipReloadTime": 1.5,
+          "damage": 6.0,
+          "aoe": 0.0,
+          "slots": 2
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove",
+        "Command_GDIDefenseInfantrySprint",
+        "Command_GDIDefenseInfantryFireJumpJets"
+      ],
+      "crate_chance": 25,
+      "modifiers": {
+        "Upgrade_GDI_Defense_Accuracy": {
+          "HIT_PERCENTAGE_ADD": 0.5
+        },
+        "Upgrade_GDI_Defense_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Defense_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_RAIDER": {
+      "ea_id": "GDIInfantryV",
+      "participation": 6.0,
+      "hp": 500.0,
+      "build_time": 12.0,
+      "speed": 120.0,
+      "sight": 500.0,
+      "vision": 300.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIInfantryVWeapon",
+          "range": 100.0,
+          "FiringDuration": 0.44,
+          "CoolDownDelayBetweenShots": 0.06,
+          "damage": 10.0,
+          "aoe": 0.0,
+          "line_width": 5.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove",
+        "Command_GDIDefenseInfantrySprint",
+        "Command_GDIDefenseInfantryFireJumpJets"
+      ],
+      "crate_chance": 25
+    },
+    "C4GDI_ARMADILLO": {
+      "ea_id": "GDIVehicleM",
+      "participation": 8.0,
+      "hp": 1600.0,
+      "build_time": 15.0,
+      "speed": 80.0,
+      "sight": 500.0,
+      "vision": 350.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleMAutoCannon",
+          "FiringDuration": 0.06,
+          "range": 250.0,
+          "ClipReloadTime": 3.0,
+          "damage": 0.7,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_Evacuate",
+        "Command_AttackMove",
+        "Command_Stop"
+      ],
+      "crate_chance": 75
+    },
+    "C4GDI_CAPTAIN": {
+      "ea_id": "GDIInfantryW",
+      "participation": 10.0,
+      "hp": 750.0,
+      "build_time": 15.0,
+      "speed": 80.0,
+      "sight": 500.0,
+      "vision": 450.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIInfantryWIonCannonTargeter",
+          "range": 400.0,
+          "PreAttackDelay": 1.0,
+          "FiringDuration": 1.0,
+          "CoolDownDelayBetweenShots": 6.0,
+          "damage": 110.0,
+          "aoe": 50.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove",
+        "Command_GDIDefenseInfantrySprint",
+        "Command_GDIInfantryWFireJumpJets"
+      ],
+      "crate_chance": 25
+    },
+    "C4GDI_RHINO": {
+      "ea_id": "GDIVehicleAG",
+      "participation": 12.0,
+      "hp": 2000.0,
+      "build_time": 20.0,
+      "speed": 60.0,
+      "sight": 500.0,
+      "vision": 750.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleAGArtilleryWeapon",
+          "range": 700.0,
+          "FiringDuration": 8.0,
+          "damage": 120.0,
+          "aoe": 100.0
+        }
+      },
+      "commands": [
+        "Command_GDIVehicleAGToggleDeploy"
+      ],
+      "crate_chance": 75
+    },
+    "C4GDI_JUGGERNAUT": {
+      "ea_id": "GDIVehicleG",
+      "participation": 6.0,
+      "hp": 960.0,
+      "build_time": 12.0,
+      "speed": 80.0,
+      "sight": 500.0,
+      "vision": 800.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleGArtillery",
+          "range": 750.0,
+          "FiringDuration": 0.3,
+          "clip": 3.0,
+          "ClipReloadTime": 5.0,
+          "damage": 28.0,
+          "aoe": 80.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove",
+        "Command_GDIVehicleGMinefield"
+      ],
+      "crate_chance": 50
+    },
+    "C4GDI_SHEPPARD": {
+      "ea_id": "GDIVehicleAH",
+      "participation": 6.0,
+      "hp": 660.0,
+      "build_time": 12.0,
+      "speed": 110.0,
+      "sight": 500.0,
+      "vision": 300.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleAHPrimary",
+          "range": 250.0,
+          "FiringDuration": 0.75,
+          "CoolDownDelayBetweenShots": 2.25,
+          "damage": 36.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_AttackMove"
+      ],
+      "crate_chance": 50,
+      "modifiers": {
+        "Upgrade_GDI_Support_Accuracy": {
+          "HIT_PERCENTAGE_ADD": 0.5
+        },
+        "Upgrade_GDI_Support_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Support_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_HURRICANE": {
+      "ea_id": "GDIAircraftC",
+      "participation": 6.0,
+      "hp": 600.0,
+      "build_time": 12.0,
+      "speed": 130.0,
+      "sight": 500.0,
+      "vision": 250.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIAircraftCGattlingMachineGun",
+          "clip": 57.0,
+          "FiringDuration": 0.06,
+          "range": 200.0,
+          "ClipReloadTime": 3.0,
+          "damage": 1.4,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_AttackMove",
+        "Command_GDIManualReload"
+      ],
+      "modifiers": {
+        "Upgrade_GDI_Support_Reload": {
+          "CLIP_RELOAD_TIME": 0.5
+        },
+        "Upgrade_GDI_Support_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Support_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_SPANNER": {
+      "ea_id": "GDIAircraftO",
+      "participation": 3.0,
+      "hp": 120.0,
+      "build_time": 10.0,
+      "speed": 160.0,
+      "sight": 500.0,
+      "vision": 250.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIAircraftOHealWeapon",
+          "range": 200.0,
+          "FiringDuration": 1.0,
+          "damage": 15.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_AttackMove",
+        "Command_GDIAircraftODampenROFDebuff",
+        "Command_GDIAircraftOPurgeBuffs"
+      ],
+      "modifiers": {
+        "Upgrade_GDI_Support_Range": {
+          "SHROUD_CLEARING": 1.25,
+          "VISION": 1.25,
+          "RANGE": 1.25
+        },
+        "Upgrade_GDI_Support_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_PALADIN": {
+      "ea_id": "GDIAircraftP",
+      "participation": 6.0,
+      "hp": 650.0,
+      "build_time": 12.0,
+      "speed": 130.0,
+      "sight": 500.0,
+      "vision": 350.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIAircraftPMainLaser",
+          "range": 275.0,
+          "PreAttackDelay": 1.0,
+          "FiringDuration": 0.5,
+          "CoolDownDelayBetweenShots": 3.5,
+          "damage": 60.0,
+          "aoe": 0.0,
+          "line_width": 30.0
+        }
+      },
+      "commands": [
+        "Command_AttackMove",
+        "Command_ToggleAntiRocketMode"
+      ],
+      "modifiers": {
+        "Upgrade_GDI_Support_Reload": {
+          "PREATTACK_DELAY": 0.5
+        }
+      }
+    },
+    "C4GDI_HAMMERHEAD": {
+      "ea_id": "GDIAircraftQ",
+      "participation": 8.0,
+      "hp": 1000.0,
+      "build_time": 15.0,
+      "speed": 90.0,
+      "sight": 500.0,
+      "vision": 300.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIAircraftQGatlingGunWeapon",
+          "clip": 100.0,
+          "FiringDuration": 0.1,
+          "range": 250.0,
+          "ClipReloadTime": 5.0,
+          "damage": 3.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove",
+        "Command_GDIManualReload",
+        "Command_GDIAircraftQBezerkAbility"
+      ]
+    },
+    "C4GDI_FIREHAWK": {
+      "ea_id": "GDIAircraftH",
+      "participation": 6.0,
+      "hp": 500.0,
+      "build_time": 12.0,
+      "speed": 180.0,
+      "sight": 500.0,
+      "vision": 350.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIAircraftHBomb",
+          "range": 200.0,
+          "clip": 2.0,
+          "FiringDuration": 0.25,
+          "ClipReloadTime": 6.0,
+          "damage": 60.0,
+          "aoe": 50.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove",
+        "Command_GDIAircraftH_ReturnToProducer"
+      ]
+    },
+    "C4GDI_CONDUCTOR": {
+      "ea_id": "GDIVehicleAJ",
+      "participation": 6.0,
+      "hp": 450.0,
+      "build_time": 12.0,
+      "speed": 90.0,
+      "sight": 500.0,
+      "vision": 350.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleAJGrenadeWeapon",
+          "range": 150.0,
+          "clip": 1.0,
+          "FiringDuration": 0.5,
+          "ClipReloadTime": 5.5,
+          "damage": 10.0,
+          "aoe": 100.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove",
+        "Command_GDIVechicleAJ_StaticField",
+        "Command_GDIVechicleAJ_Electrolysis"
+      ],
+      "crate_chance": 50,
+      "modifiers": {
+        "Upgrade_GDI_Support_Speed": {
+          "SPEED": 1.25
+        }
+      }
+    },
+    "C4GDI_THUNDERHEAD": {
+      "ea_id": "GDIVehicleAK",
+      "participation": 10.0,
+      "hp": 1100.0,
+      "build_time": 15.0,
+      "speed": 80.0,
+      "sight": 500.0,
+      "vision": 700.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIVehicleAKLaser",
+          "range": 600.0,
+          "PreAttackDelay": 1.0,
+          "FiringDuration": 1.0,
+          "CoolDownDelayBetweenShots": 4.0,
+          "damage": 120.0,
+          "aoe": 0.0,
+          "line_width": 10.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove",
+        "Command_ToggleLocomotor"
+      ],
+      "crate_chance": 75
+    },
+    "C4GDI_ARCHANGEL": {
+      "ea_id": "GDIAircraftD",
+      "participation": 10.0,
+      "hp": 600.0,
+      "build_time": 15.0,
+      "speed": 90.0,
+      "sight": 500.0,
+      "vision": 400.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIAircraftDHealingWeapon1",
+          "range": 350.0,
+          "FiringDuration": 1.0,
+          "damage": 10.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_AttackMove",
+        "Command_Stop",
+        "Command_GDIAircraftDWeaponDamageBuff",
+        "Command_GDIAircraftDWeaponDamageDebuff",
+        "Command_GDIAircraftDMassRepair"
+      ]
+    },
+    "C4GDI_KODIAK": {
+      "ea_id": "GDIAircraftF",
+      "participation": 12.0,
+      "hp": 1500.0,
+      "build_time": 20.0,
+      "speed": 70.0,
+      "sight": 500.0,
+      "vision": 650.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIAircraftFWeaponA",
+          "range": 600.0,
+          "clip": 3.0,
+          "FiringDuration": 0.75,
+          "CoolDownDelayBetweenShots": 0.25,
+          "ClipReloadTime": 5.0,
+          "damage": 22.0,
+          "aoe": 80.0,
+          "slots": 3
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_AttackMove",
+        "Command_GDIAircraftFArmorUp"
+      ]
+    },
+    "C4GDI_CRAWLER": {
+      "ea_id": "GDICrawlerBStructure",
+      "participation": 20.0,
+      "hp": 3000.0,
+      "sight": 500.0,
+      "vision": 500.0,
+      "weapons": {
+        "primary": {
+          "name": "GDICrawlerBCannonWeapon",
+          "range": 400.0,
+          "clip": 2.0,
+          "FiringDuration": 0.25,
+          "ClipReloadTime": 2.5,
+          "damage": 60.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_CrawlerPack"
+      ]
+    },
+    "C4GDI_CRAWLER_DEF": {
+      "ea_id": "GDICrawlerAStructure",
+      "participation": 20.0,
+      "hp": 3000.0,
+      "sight": 500.0,
+      "vision": 500.0,
+      "weapons": {
+        "primary": {
+          "name": "GDICrawlerAStructureWeapon",
+          "range": 500.0,
+          "clip": 2.0,
+          "FiringDuration": 0.25,
+          "ClipReloadTime": 3.5,
+          "damage": 20.0,
+          "aoe": 100.0
+        }
+      },
+      "commands": [
+        "Command_CrawlerPack"
+      ],
+      "modifiers": {
+        "Upgrade_GDIDefenseEnhancedRepair": {
+          "AUTO_HEAL": 4.0,
+          "AUTO_HEAL_RADIUS": 1.25
+        }
+      }
+    },
+    "C4GDI_CRAWLER_SUP": {
+      "ea_id": "GDICrawlerCStructure",
+      "participation": 20.0,
+      "hp": 2000.0,
+      "sight": 500.0,
+      "vision": 500.0,
+      "weapons": {
+        "primary": {
+          "name": "GDICrawlerCWeaponAntiAll",
+          "range": 400.0,
+          "clip": 4.0,
+          "FiringDuration": 0.06,
+          "ClipReloadTime": 4.0,
+          "damage": 20.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_CrawlerPack"
+      ]
+    },
+    "C4GDI_GUARDIAN": {
+      "ea_id": "GDIStructureC",
+      "participation": 6.0,
+      "hp": 500.0,
+      "build_time": 15.0,
+      "sight": 500.0,
+      "vision": 450.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIStructureCWeapon",
+          "range": 400.0,
+          "FiringDuration": 1.0,
+          "CoolDownDelayBetweenShots": 4.0,
+          "damage": 45.0,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_UpgradeGDIStructureC",
+        "Command_SellSelf"
+      ]
+    },
+    "C4GDI_MISSILE": {
+      "ea_id": "GDIStructureD",
+      "participation": 6.0,
+      "hp": 450.0,
+      "build_time": 15.0,
+      "sight": 500.0,
+      "vision": 400.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIStructureDRocketPacks",
+          "range": 350.0,
+          "clip": 2.0,
+          "PreAttackDelay": 0.1,
+          "FiringDuration": 0.1,
+          "ClipReloadTime": 4.8,
+          "damage": 30.0,
+          "aoe": 10.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_UpgradeGDIStructureD",
+        "Command_SellSelf"
+      ],
+      "modifiers": {
+        "UpgradeGDIStructureD": {
+          "RANGE": 1.25,
+          "VISION": 1.25,
+          "SHROUD_CLEARING": 1.25
+        }
+      }
+    },
+    "C4GDI_BUNKER": {
+      "ea_id": "GDIStructureB",
+      "participation": 6.0,
+      "hp": 700.0,
+      "build_time": 10.0,
+      "sight": 500.0,
+      "vision": 350.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIStructureBMachineGun",
+          "FiringDuration": 0.06,
+          "range": 300.0,
+          "damage": 0.6,
+          "aoe": 0.0
+        }
+      },
+      "commands": [
+        "Command_EvacuateStructure",
+        "Command_UpgradeGDIStructureB",
+        "Command_SellSelf"
+      ]
+    },
+    "C4GDI_TUNNEL": {
+      "ea_id": "GDIStructureE",
+      "participation": 2.0,
+      "hp": 600.0,
+      "build_time": 10.0,
+      "sight": 325.0,
+      "vision": 300.0,
+      "weapons": {},
+      "commands": [
+        "Command_Stop",
+        "Command_GDIStructureEUpgrade",
+        "Command_SellSelf"
+      ],
+      "modifiers": {
+        "UpgradeGDIStructureE": {
+          "ARMOR": 1.0
+        }
+      }
+    },
+    "C4GDI_FALCON": {
+      "ea_id": "GDIStructureF",
+      "participation": 10.0,
+      "hp": 750.0,
+      "build_time": 20.0,
+      "sight": 500.0,
+      "vision": 475.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIStructureFRocketPacks",
+          "range": 425.0,
+          "clip": 4.0,
+          "FiringDuration": 0.1,
+          "ClipReloadTime": 9.0,
+          "damage": 36.0,
+          "aoe": 10.0
+        }
+      },
+      "commands": [
+        "Command_Stop",
+        "Command_GDIStructureFRocketBarrage",
+        "Command_UpgradeGDIStructureF",
+        "Command_SellSelf"
+      ],
+      "modifiers": {
+        "UpgradeGDIStructureF": {
+          "ARMOR": 1.0
+        }
+      }
+    },
+    "C4GDI_FOCUS": {
+      "ea_id": "GDIStructureG",
+      "participation": 10.0,
+      "hp": 850.0,
+      "build_time": 20.0,
+      "sight": 500.0,
+      "vision": 500.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIStructureGLaserWeapon",
+          "range": 450.0,
+          "PreAttackDelay": 1.0,
+          "FiringDuration": 0.5,
+          "damage": 9.0,
+          "aoe": 0.0,
+          "line_width": 5.0
+        }
+      },
+      "commands": [
+        "Command_GDIStructureGToggleEMP",
+        "Command_UpgradeGDIStructureG",
+        "Command_SellSelf"
+      ],
+      "modifiers": {
+        "UpgradeGDIStructureG": {
+          "ARMOR": 1.0
+        }
+      }
+    },
+    "C4GDI_SKYSTRIKE": {
+      "ea_id": "GDIStructureH",
+      "participation": 12.0,
+      "hp": 900.0,
+      "build_time": 25.0,
+      "sight": 500.0,
+      "vision": 850.0,
+      "weapons": {
+        "primary": {
+          "name": "GDIStructureHCannon",
+          "range": 800.0,
+          "clip": 1.0,
+          "PreAttackDelay": 0.1,
+          "FiringDuration": 0.4,
+          "ClipReloadTime": 9.0,
+          "damage": 180.0,
+          "aoe": 100.0
+        }
+      },
+      "commands": [
+        "Command_SellSelf"
+      ]
+    },
+    "C4GDI_CRYSTAL_SHIELD": {
+      "ea_id": "GDIStructureI",
+      "participation": 10.0,
+      "hp": 500.0,
+      "build_time": 20.0,
+      "sight": 500.0,
+      "vision": 400.0,
+      "weapons": {},
+      "commands": [
+        "Command_StatisField",
+        "Command_SellSelf"
+      ]
+    },
+    "C4GDI_ION_CANNON": {
+      "ea_id": "GDIStructureJ",
+      "participation": 15.0,
+      "hp": 1125.0,
+      "build_time": 30.0,
+      "sight": 500.0,
+      "vision": 400.0,
+      "weapons": {},
+      "commands": [
+        "Command_GDIStructureJ_Superweapon",
+        "Command_SellSelf"
+      ]
+    }
+  },
+  "awards": {
+    "ExperienceAwards": {
+      "MaxAllowedAward": "0",
+      "CapturedObjectAward": "0",
+      "ExpDelayOnStructureCapture": "20s",
+      "KilledObjectExperienceMultiplier": "0.0",
+      "BuffContributedToKillExpMultiplier": "0.0",
+      "DeBuffContributedToDeathExpMultiplier": "0.0",
+      "MonumentDamageExperienceThreshold": "0.0",
+      "MonumentDamageAward": "0",
+      "DamageObjectThreshold": "2000.0",
+      "DamagedObjectAward": "5",
+      "HealObjectThreshold": "2000.0",
+      "HealObjectAward": "5",
+      "ShieldDamageAbsorbedThreshold": "1000.0",
+      "DamagedShielAbsorbedAward": "5",
+      "CrystalCaptureTeamExpPercentage": "0.0",
+      "CrystalCaptureAward": "10.0",
+      "CrystalCarrierKillBonusAward": "10.0"
+    },
+    "EndGameAwards": {
+      "ExpPerOpponent": "125",
+      "ExpPerEasyAI": "25",
+      "ExpPerMedAI": "50",
+      "ExpPerHardAI": "75",
+      "ExpPerBrutalAI": "100"
+    },
+    "WinGameAwards": {
+      "ExpPerOpponent": "100",
+      "ExpPerEasyAI": "60",
+      "ExpPerMedAI": "70",
+      "ExpPerHardAI": "80",
+      "ExpPerBrutalAI": "90"
+    }
+  },
+  "supplies": {
+    "crystals": {
+      "green": {
+        "GiveUpgradePointsDie": 1,
+        "GiveTeamPointsDie": 10,
+        "first": 30.0,
+        "repeat": 60.0
+      },
+      "blue": {
+        "GiveUpgradePointsDie": 2,
+        "GiveTeamPointsDie": 20,
+        "first": 60.0,
+        "repeat": 120.0
+      },
+      "instant": {
+        "GiveUpgradePointsDie": 5
+      }
+    },
+    "crate_units": [
+      "C4GDI_BULLDOG",
+      "C4GDI_WOLF",
+      "C4GDI_TALON",
+      "C4GDI_STRIKER",
+      "C4GDI_TITAN",
+      "C4GDI_REFRACTOR",
+      "C4GDI_MAMMOTH",
+      "C4GDI_SANDSTORM",
+      "C4GDI_MASTODON",
+      "C4GDI_SHOCKWAVE",
+      "C4GDI_HUNTER",
+      "C4GDI_COMMANDO"
+    ],
+    "heal": 10,
+    "equipment_percent": 35
+  }
+}

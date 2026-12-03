@@ -75,6 +75,8 @@ v0.29.10“仍在免费体验”是历史，后续README记录v0.29.31结束体�
 - 全单位Buff／Debuff／倒计时／叠层统一小图标与状态格、悬停说明。每种效果稳定唯一id，多选不合并不同单位叠层。
 - 显示读取真实状态，主副目标分开、有数字不只颜色；不推进计时、不改变伤害／存档，遵守迷雾／死亡／装载边界。
 - 冷却圈按真实独立装填武器／炮位，共用弹匣共享圈，只显示当前模式；不另开UI倒计时，不按外观炮管数推算。
+- 2026-12-03 v0.38，3D 透视战场隐藏旧 2D 节点树，投影层在迷雾、死亡、装载与空投过滤后独立提交冷却圈。2D 与 3D 共用普攻和弹匣读数。CNC4 有弹匣时右侧另加青色装填圈，保留弹药条，逐发按单发进度，手动按剩余时间，军衔排在最右。3D 原简易血条改用 HpBar 分格和三档血色，保留阵营色标。
+- 隔离 Godot 4.7.2 验证通过。attack_cooldown_indicator_regression 78 项、ra3_rank_icon_regression 118 项、cnc4_gdi_skirmish_regression 零错误。cnc4_3d_stage_fx_regression 需隔离桌面 GPU，22 项通过，1280×720 无限岛实拍复核血条和双圈。未逐一目检所有单位与缩放档位，未测性能。
 
 来源：[全单位状态](sources/memories_v2/extensions/ad_hoc/notes/2026-11-12-irontide-unit-status.md)；[叠层展示](sources/memories/extensions/ad_hoc/notes/20261105-183154-irontide-talent-stack-display.md)；[冷却圈](sources/memories/extensions/ad_hoc/notes/20261102-162454-irontide-weapon-cooldown-rings.md)。
 细节：[MODEL_RENDERING](../../../docs/MODEL_RENDERING.md)、[UNIT_STATUS](../../../docs/UNIT_STATUS.md)。

@@ -35,7 +35,7 @@ func _ready() -> void:
 		if Native.has(layout):
 			var bridge_ground := layout in Native.OVERPASS_IDS
 			var suffix := "bridge_ground" if bridge_ground else "terrain"
-			var expected := "res://assets/maps/yr/%s_%s.png" % [layout, suffix]
+			var expected := AssetIO.resolve_texture_path("res://assets/maps/yr/%s_%s.png" % [layout, suffix])
 			ok = ok and surface != null and surface.texture != null and surface.texture.resource_path == expected
 			ok = ok and ((ground.overpass != null) == bridge_ground)
 		else:

@@ -1,5 +1,6 @@
 extends Node2D
 ## Optional objectives live in allied_state so checkpoint reloads cannot award twice.
+const Patrol=preload("res://scripts/expedition/gdi_patrol.gd")
 const SchoolField=preload("res://scripts/expedition/yuriko_field.gd")
 const FutureTechStory=preload("res://scripts/expedition/futuretech_story.gd")
 const Stories=preload("res://scripts/expedition/contact_stories.gd")
@@ -98,6 +99,16 @@ func setup(battle,restored:bool) -> void:
 	if restored: repair_tanker_stations()
 	SchoolField.prepare_finds(self,Expedition.state)
 	FutureTechStory.setup(self,Expedition.state,restored)
+	if not restored:
+		var sites := occupied_points()
+		for mark in markers():
+			sites.append(mark.position)
+		var relay := find_site(world.player_start().lerp(world.enemy_base_center,0.5),sites)
+		if relay.is_finite():
+			data.objectives.append({"id":"gdi_relay","kind":"gdi_relay","position":relay,
+				"progress":0.0,"done":false,"failed":false,"reward":0})
+		Patrol.place(self,Expedition.state)
+		Patrol.deploy(self,Expedition.state)
 	repair_npc_sides(world)
 	for objective:Dictionary in data.objectives:
 		if restored and objective.kind=="fuel" and objective.get("phase","")=="station" and objective.has("outpost") and missions.powered_outpost(objective):
@@ -144,9 +155,15 @@ func safe_rescue_spawn(point:Vector2) -> bool:
 func find_site(preferred:Vector2,occupied:Array,rescue_spawn:=false) -> Vector2:
 	var home:Vector2=world.allied_state.get("expedition_task",{}).get("origin",world.player_start())
 	# A short snap can return home on failure; valid_site explicitly rejects it.
-	for ring in 9:
+	for ring in 18:
 		for step in (1 if ring==0 else 24):
 			var candidate:=preferred+Vector2.RIGHT.rotated(TAU*float(step)/24.0)*float(ring)*180.0
+			var point:Vector2=world.path_service.nearest_reachable(candidate,home,false,4)
+			if point.distance_to(candidate)>180.0:continue
+			if valid_site(point,occupied) and (not rescue_spawn or safe_rescue_spawn(point)):return point
+	for ring in range(3, 18):
+		for step in 24:
+			var candidate:=home+Vector2.RIGHT.rotated(TAU*float(step)/24.0)*float(ring)*180.0
 			var point:Vector2=world.path_service.nearest_reachable(candidate,home,false,4)
 			if point.distance_to(candidate)>180.0:continue
 			if valid_site(point,occupied) and (not rescue_spawn or safe_rescue_spawn(point)):return point
@@ -191,6 +208,7 @@ static func repair_npc_sides(battle) -> void:
 
 func tick(seconds:float) -> void:
 	if data.is_empty() or world.ended:return
+	Patrol.advance(self,seconds)
 	SchoolField.tick(self)
 	FutureTechStory.tick(self,seconds)
 	if data.has("story_followups"):tick_story_followups(seconds)
@@ -206,16 +224,24 @@ func tick(seconds:float) -> void:
 		if objective.done or objective.get("failed",false):continue
 		if objective.get("has_npc",false) and not world.units.any(func(unit):return world.actor_alive(unit) and unit.special.get("expedition_contact","")==objective.id):
 			objective.failed=true
-			Events.emit_message("救援失败："+str(objective.person.name)+" 已阵亡，约定支援取消",UiKit.COL_SIDE_MISSION)
+			var fallen:=title(objective) if objective.kind==Patrol.KIND else str(objective.person.name)
+			Events.emit_message("救援失败："+fallen+" 已阵亡，约定支援取消",UiKit.COL_SIDE_MISSION)
 			continue
 		var crew:=0;var contested:=false
+		var shift:=0
 		for unit in world.units:
 			if not world.actor_alive(unit) or unit.embarked_in!=null or unit.is_air or unit.special.has("expedition_mission_unit") or unit.special.has("expansion_temporary"):continue
 			if unit.position.distance_squared_to(objective.position)>180.0*180.0:continue
-			if BattleRequest.friendly("ally",unit.side):crew+=1
+			if BattleRequest.friendly("ally",unit.side):
+				crew+=1
+				if objective.kind==Patrol.KIND and objective.pledge.index==1 and objective.has("chapter"):
+					if objective.progress<10:unit.special.gdi_first_shift=true
+					if not unit.special.has("gdi_first_shift"):shift=1
 			elif BattleRequest.is_house(unit.side) and not BattleRequest.friendly("ally",unit.side):contested=true
 		objective.control_hint="敌军争夺 · 清敌后继续" if contested else "保持控制" if crew>0 else "派地面部队入圈"
-		if crew>0 and not contested:objective.progress=minf(20.0,float(objective.progress)+seconds*preload("res://scripts/expedition/relics.gd").progress_rate(crew))
+		if objective.kind==Patrol.KIND and objective.has("chapter"):
+			Patrol.Stories.progress(objective,crew,contested,seconds,shift)
+		elif crew>0 and not contested:objective.progress=minf(20.0,float(objective.progress)+seconds*preload("res://scripts/expedition/relics.gd").progress_rate(crew))
 		if float(objective.progress)>=20.0:complete(objective)
 	if not data.get("tracked","").is_empty():
 		for objective:Dictionary in data.objectives:
@@ -226,10 +252,17 @@ func tick(seconds:float) -> void:
 func complete(objective:Dictionary) -> void:
 	if objective.done or objective.get("failed",false) or Missions.NAMES.has(objective.kind):return
 	objective.done=true
-	if objective.kind=="contact":
+	if objective.kind=="gdi_relay":
+		Events.emit_message("GDI 中继站破译完成 · 本关胜利后获得 500 指挥官经验",UiKit.COL_SIDE_MISSION)
+		return
+	if objective.kind in ["contact",Patrol.KIND]:
 		for unit in world.units:
 			if world.actor_alive(unit) and unit.special.get("expedition_contact","")==objective.id:
 				unit.special.erase("expedition_contact");unit._dead=true;unit.hp=0;unit.hide();unit.queue_free()
+	if objective.kind==Patrol.KIND:
+		var pledge:Dictionary=objective.pledge
+		transmission.emit(Patrol.ROSTER[pledge.index][0],"支援已获批准。赢下本关，第%d关开局我们来接应。"%pledge.due,Patrol.Stories.speaker(pledge.index))
+		return
 	data.supplies=int(data.supplies)+int(objective.reward)
 	if objective.kind in ["contact","cache"]:
 		data.kits=int(data.get("kits",0))+1
@@ -244,7 +277,9 @@ func complete(objective:Dictionary) -> void:
 			MetaProgress.save()
 		transmission.emit(person.name,line,person.id)
 		meet_contact(person.id)
-		Events.emit_message("救援成功：%s。胜利后带回 1 个维修包，第 %d 关带队支援。"%[objective.person.name,objective.person.stage],UiKit.COL_SIDE_MISSION)
+		var same_game:bool=preload("res://scripts/expedition/rules.gd").contact_grants_build_rights(str(Expedition.state.get("country","")),str(person.get("country","")))
+		var rights_hint:="" if same_game else "（跨作仅增援，不开放建造权）"
+		Events.emit_message("救援成功：%s。胜利后带回 1 个维修包，第 %d 关带队支援%s。"%[objective.person.name,objective.person.stage,rights_hint],UiKit.COL_SIDE_MISSION)
 		if str(person.get("country",""))=="尤里":
 			world.allied_state["expedition_yuri_encountered"]=true
 			if MetaProgress.unlock_yuri_refit("expedition_contact"):
@@ -284,6 +319,7 @@ func deploy_support_squads() -> void:
 			if deployed == squad.size(): break
 
 func greet_from_support() -> void:
+	Patrol.greet(self,Expedition.state)
 	var seats:Array=BattleRequest.skirmish_config.get("houses",[])
 	var contacts:Array=BattleRequest.combat_context.get("expedition",{}).get("support_contacts",[])
 	for i in contacts.size():
@@ -343,6 +379,10 @@ func tick_story_followups(seconds:float) -> void:
 	if pending.is_empty():data.erase("story_followups")
 
 func title(objective:Dictionary) -> String:
+	if objective.kind==Patrol.KIND:
+		if objective.has("chapter"):return "%s · %s"%[Patrol.ROSTER[objective.pledge.index][0],Patrol.Stories.chapter_name(objective)]
+		return "GDI 求援 · "+Patrol.name_of(objective.pledge)
+	if objective.kind=="gdi_relay":return "GDI 加密中继站"
 	var label_:String=Missions.NAMES.get(objective.kind,Missions.BASIC_NAMES.get(objective.kind,str(objective.kind)))
 	if objective.kind=="contact":label_="救援："+str(objective.person.name)
 	return label_+" · 附带遗物" if objective.has("school_gift") else label_
@@ -364,6 +404,12 @@ func compact_summary() -> String:
 			lines.append("支线 · %s：%s"%[Missions.NAMES[objective.kind],missions.hint(objective)]);continue
 		var name:String="救援" if objective.kind=="contact" else "军需" if objective.kind=="cache" else "情报"
 		var progress:String="失败" if objective.get("failed",false) else "完成" if objective.done else "%d / 20 秒"%int(objective.progress)
+		if objective.kind=="gdi_relay":
+			lines.append("GDI 加密中继站 · %s · 胜利 +500 经验"%progress)
+			continue
+		if objective.kind==Patrol.KIND:
+			lines.append(title(objective)+" · "+str(objective.get("control_hint",""))+" · "+progress+(" · 第%d关支援"%objective.pledge.due if not objective.failed else ""))
+			continue
 		var person_name:String=str(objective.person.name).get_slice(" · ",0)+" · " if objective.kind=="contact" else ""
 		lines.append("支线 · %s%s：%s"%[person_name,name,progress])
 	return "\n".join(lines) if not lines.is_empty() else "支线：暂无"
@@ -386,17 +432,25 @@ func summary() -> String:
 		var failed:bool=objective.get("failed",false)
 		var mark:="✗" if failed else "✓" if objective.done else "○"
 		text.append("%s %s"%[mark,title(objective)])
+		if objective.kind==Patrol.KIND:
+			var hint:String=Patrol.Stories.BOOK[objective.pledge.index].hint if objective.has("chapter") else "地面部队守住联络点"
+			text.append("联络中断，支援取消" if failed else "%s · %d/20 秒 · 胜利 +500 GDI 经验，第%d关开局友军到场"%[hint,int(objective.progress),objective.pledge.due])
+			continue
 		if failed:
 			text.append("任务失败，无法领取补给")
 		else:
 			var progress:="已完成" if objective.done else "进度 %d/20 秒"%int(objective.progress)
+			if objective.kind=="gdi_relay":
+				text.append("%s · 地面部队控制且无敌军争夺，胜利后 GDI 指挥官经验 +500"%progress)
+				continue
 			var kit := "、1 个维修包" if objective.kind in ["cache","contact"] else ""
 			text.append("%s · 胜利后获得 %d 补给%s"%[progress,objective.reward,kit])
 		if objective.kind=="contact":
 			if failed:
 				text.append("支援已取消")
 			else:
-				text.append("第%d关赴约"%objective.person.stage)
+				var same_game:bool=preload("res://scripts/expedition/rules.gd").contact_grants_build_rights(str(Expedition.state.get("country","")),str(objective.person.get("country","")))
+				text.append("第%d关赴约 · %s"%[objective.person.stage,"同游戏：增援权 + 建造权" if same_game else "不同游戏：仅增援权（不开放建造权）"])
 				text.append(str(objective.person.promise))
 	return "\n".join(text)
 
@@ -434,6 +488,16 @@ func markers() -> Array:
 	for objective:Dictionary in data.get("objectives",[]):
 		var marks:Array=missions.marks(objective) if Missions.NAMES.has(objective.kind) else [{"key":objective.id,"position":objective.position,"title":title(objective),"optional":true,
 			"status":"locked" if objective.get("failed",false) else "done" if objective.done else "active"}]
+		if not Missions.NAMES.has(objective.kind):
+			if objective.kind==Patrol.KIND:
+				marks[0].color=Color("#4ade80")
+				if not objective.done and not objective.failed:marks[0].contact_id=Patrol.Stories.speaker(objective.pledge.index)
+			marks[0].radius=180.0
+			marks[0].meter=clampf(float(objective.get("progress",0.0))/20.0,0.0,1.0)
+			marks[0].detail=str(objective.get("control_hint","派地面部队入圈"))+" · "+countdown_text(objective)
+		else:
+			for mark in marks:
+				mark.radius=Missions.REPAIR_RADIUS if objective.kind=="fuel" and objective.get("phase","")=="station" else Missions.REACH
 		if objective.kind=="contact" and not objective.done and not objective.get("failed",false):
 			marks[0].contact_id=objective.person.id
 		if not objective.done and not objective.get("failed",false):

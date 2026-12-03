@@ -54,6 +54,32 @@ var mission_index: Dictionary = {}    # id -> Dictionary
 var allied_capabilities: Dictionary = {}
 var capability_weapon_cache: Dictionary = {}
 
+static func apply_xml_weapon(weapon: Dictionary, spec: Dictionary) -> void:
+	for key in ["name","damage","range","aoe","line_width","projectile_speed"]:
+		if spec.has(key): weapon[key] = spec[key]
+	if spec.has("line_width"): weapon.projectile_speed = 0.0
+	if spec.has("PreAttackDelay"): weapon.pre_attack_delay = spec.PreAttackDelay
+	if spec.has("FiringDuration"):
+		weapon.cooldown = float(spec.FiringDuration) + float(spec.get("CoolDownDelayBetweenShots",0.0))
+	if int(spec.get("slots",1)) > 1:
+		weapon["cnc4_slots"] = int(spec.slots)
+	else:
+		weapon.erase("cnc4_slots")
+	if spec.has("clip"):
+		var clip: Dictionary = weapon.get("cnc4_clip",{}).duplicate()
+		clip.size = int(spec.clip)
+		clip["clip_reload_time"] = float(spec.get("ClipReloadTime",0))
+		clip["firing_duration"] = weapon.cooldown
+		weapon["cnc4_clip"] = clip
+	elif spec.has("FiringDuration"):
+		weapon.erase("cnc4_clip")
+	if spec.name.begins_with("GDIVehicleAShotgunMG"):
+		weapon.aoe = 0.0
+		weapon["damage_arc"] = 15.0
+		weapon["arc_radius"] = spec.aoe
+	if spec.name == "GDIVehiclePSonicCannon":
+		weapon["sonic_charge"] = true
+
 func _ready() -> void:
 	reload()
 
@@ -137,6 +163,36 @@ func reload() -> void:
 	_load_yr_pack("ra3_tank_sounds.json")
 	_load_yr_pack("ra3_yuriko_sounds.json")
 	_load_yr_pack("cnc4_gdi.json")
+	_load_yr_pack("ra3_soviet_t1.json")
+	_load_yr_pack("ra3_soviet_tech.json")
+	for item in raw_docs["ra3_soviet_tech.json"].units:
+		var line: Array=building_index[item.built_at].builds
+		if not line.has(item.id): line.append(item.id)
+	for shared in RA3_SHARED_FACTORY:
+		if not building_index.R3S_FACT.builds.has(shared): building_index.R3S_FACT.builds.append(shared)
+	_load_yr_pack("ra3_t1_support.json")
+	_load_yr_pack("ra3_t1_skill_audio.json")
+	_load_yr_pack("ra3_t1_action_audio.json")
+	_load_yr_pack("ra3_t1_tech_audio.json")
+	_load_yr_pack("ra3_t1_vacuum_audio.json")
+	_load_yr_pack("ra3_t1_repair_audio.json")
+	_load_yr_pack("ra3_t1_extra_audio.json")
+	_load_yr_pack("ra3_t1_protocol_audio.json")
+	_load_yr_pack("ra3_t1_protocol_ui_audio.json")
+	_load_json("ra3_soviet_protocols.json")
+	_load_yr_pack("cnc4_mining.json")
+	var cnc4_units: Dictionary = _load_json("cnc4_commander.json").units
+	for uid in cnc4_units:
+		var entry: Dictionary = unit_index.get(uid,building_index.get(uid,{}))
+		var weapons: Dictionary = cnc4_units[uid].weapons
+		if weapons.has("primary") and entry.has("weapon"):
+			apply_xml_weapon(entry.weapon,weapons.primary)
+			if weapons.has("paired"): apply_xml_weapon(entry.weapon.cnc4_paired_weapon,weapons.paired)
+		for key in ["hp","build_time","sight","speed"]:
+			if cnc4_units[uid].has(key):
+				entry[key] = cnc4_units[uid][key]
+		if entry.has("move") and cnc4_units[uid].has("speed"):
+			entry.move.speed = cnc4_units[uid].speed
 	# Deployment-only object: registered for placement and saves, outside the construction list.
 	building_index["R3REAPERTURRET"]=raw_docs["ra3_soviet.json"].emplacement
 	ra2_art["R3REAPERTURRET"]=ra2_art.R3REAPER
@@ -532,6 +588,8 @@ func armor_label(a: String) -> String:
 const STOLEN_INFANTRY := ["CCOMAND", "CIVAN", "PTROOP"]
 const FieldCommission = preload("res://scripts/rules/field_commission.gd")
 
+const RA3_SHARED_FACTORY={"R3REAPER":"R3S_REACTOR","R3APOC":"R3S_LAB","R3TESLA":"R3S_REACTOR"}
+
 func units_from_building(faction: String, building_id: String) -> Array[Dictionary]:
 	if building_id == "NEUTRALSTUDIO":
 		var stars:Array[Dictionary]=[]
@@ -552,10 +610,13 @@ func units_from_building(faction: String, building_id: String) -> Array[Dictiona
 	var out: Array[Dictionary] = []
 	for u in units:
 		var current := get_unit(str(u.get("id", "")))
-		if not unit_in_production_catalog(str(current.get("id", ""))):
+		if not unit_in_production_catalog(str(current.get("id", "")),building_id=="R3S_FACT" or BattleRequest.extensions_enabled()):
 			continue
 		var refinery_action: bool = building_id in ["GAREFN", "NAREFN"] and str(current.id) == ra2_source_buildings.get(building_id, {}).get("extra", {}).get("FreeUnit")
 		var shared_barracks: bool = building_id in ["GAPILE", "NAHAND"] and current.id in STOLEN_INFANTRY
+		if building_id=="R3S_FACT" and current.id in RA3_SHARED_FACTORY:
+			out.append(current)
+			continue
 		var any_builder: Array = current.get("built_at_any", [])
 		if shared_barracks or (str(current.get("faction", "")) == faction and (str(current.get("built_at", "")) == building_id or any_builder.has(building_id) or refinery_action)):
 			out.append(current)
@@ -575,16 +636,22 @@ func faction_unit_catalog(faction: String, include_extensions := BattleRequest.e
 			ra2.append(s)
 		else:
 			eng.append(s)
+	if faction=="ra3_soviet":
+		for shared in RA3_SHARED_FACTORY:
+			if unit_in_production_catalog(shared,true): ra2.append(shared)
 	return catalog_sorted(ra2, "unit") + eng
 
 ## Unique hero types are not eligible for autonomous AI production.
 ## Ordinary unit types with a separate player hero promotion are not on this list.
-const UNIQUE_HERO_TYPES := ["TANY", "BORIS", "YURIPR", "CLNT", "ARND", "STLN"]
+const UNIQUE_HERO_TYPES := ["R3S_NAT", "TANY", "BORIS", "YURIPR", "CLNT", "ARND", "STLN", "YURIKO"]
+const CNC4_CRAWLER_BUILDINGS := ["C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF", "C4GDI_CRAWLER_SUP"]
+const CNC4_CRAWLER_MCVS := ["C4GDI_MCV", "C4GDI_MCV_DEF", "C4GDI_MCV_SUP"]
 
 func ai_product_allowed(id: String) -> bool:
-	return not id.begins_with("R3") and id not in UNIQUE_HERO_TYPES
+	return (id.begins_with("R3S_") or not id.begins_with("R3")) and id not in UNIQUE_HERO_TYPES and id not in CNC4_CRAWLER_MCVS
 
 func unit_in_production_catalog(id: String, include_extensions := BattleRequest.extensions_enabled()) -> bool:
+	if id in CNC4_CRAWLER_MCVS: return false
 	if id in FieldCommission.HIDDEN: return false
 	if unit_index.get(id, {}).get("extension_only", false) and not include_extensions: return false
 	if not unit_index.has(id):
@@ -628,6 +695,15 @@ func s07_volunteer_product(id: String) -> bool:
 	return not BattleRequest.skirmish and BattleRequest.mission_id == "yr_head_games" and S07_VOLUNTEER_PRODUCTS.has(id)
 
 func unit_production_block_reason(id: String, battle_state: Dictionary = {}, owner_side: String = "ally") -> String:
+	if id in CNC4_CRAWLER_MCVS:
+		return "C&C4 爬行者每方限 1 座，只能通过轨道空降、换系或损毁重构部署"
+	if id in RA3_SHARED_FACTORY and BattleRequest.skirmish:
+		var houses: Array=BattleRequest.skirmish_config.get("houses",[])
+		if houses.is_empty() and owner_side in ["ally","enemy"]:
+			var key="country" if owner_side=="ally" else "enemy_country"
+			if ra2_country_id(str(BattleRequest.skirmish_config.get(key,"")))=="RA3Soviet":return ""
+		for i in houses.size():
+			if BattleRequest.Houses.id(i)==owner_side and ra2_country_id(houses[i].country)=="RA3Soviet": return ""
 	if s07_volunteer_product(id):
 		return "" if owner_side == "ally" and battle_state.has("head_volunteers") else "需先找到并接管当地志愿军"
 	if not BattleRequest.skirmish and BattleRequest.mission_id == "yr_head_games" and owner_side == "ally" and id in ["ENGINEER", "YENGINEER", "DOG", "ADOG"]:
@@ -695,12 +771,15 @@ func unit_production_category(ud: Dictionary) -> String:
 	return "vehicle"
 
 func building_production_category(id: String) -> String:
+	if id in ["R3S_IRON","R3S_VAC"]: return "defense"
 	var source: Dictionary = ra2_source_buildings.get(id, {})
 	if not str(source.get("build_cat", "")).is_empty():
 		return "defense" if str(source.build_cat).to_lower() == "combat" else "building"
 	return "defense" if get_building(id).get("tags", []).has("defense") else "building"
 
 func building_production_block_reason(id: String) -> String:
+	if id in CNC4_CRAWLER_BUILDINGS:
+		return "C&C4 爬行者每方限 1 座，只能通过轨道空降、换系或损毁重构部署"
 	var mission_reason := mission_tech_block_reason(id)
 	if not mission_reason.is_empty(): return mission_reason
 	if id=="NEUTRALSTUDIO" and BattleRequest.combat_context.get("hollywood_roster",[]).is_empty(): return "尚未招募中立英雄"
@@ -710,6 +789,7 @@ func buildings_for_faction(faction: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not BattleRequest.combat_context.get("hollywood_roster",[]).is_empty(): out.append(get_building("NEUTRALSTUDIO"))
 	for b in buildings:
+		if b.id in ["R3S_YARD","R3S_POST","R3S_BUNKER"]: continue
 		if str(b.get("faction", "")) == faction:
 			out.append(get_building(str(b.get("id", ""))))
 	return out
@@ -810,6 +890,7 @@ const RA2_TOKEN_IDS := {
 	"PROC": ["GAREFN"],
 	"RADAR": ["GAAIRC", "GASPYSAT"],
 	"GACNST": ["GACNST"],
+	"R3S_FACTORY_ANY": ["R3S_FACT", "R3S_NAV"],
 	"C4GDI_ANY_CRAWLER": ["C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF", "C4GDI_CRAWLER_SUP"],
 }
 
@@ -835,6 +916,8 @@ func production_prerequisites(id: String, battle_state: Dictionary = {}, owner_s
 ## 列出尚未满足的前置令牌；空数组表示可建造（供 UI 置灰提示复用）
 func ra2_missing_prereqs(id: String, owned: Array, battle_state: Dictionary = {}, owner_side: String = "ally") -> Array:
 	var out: Array = []
+	if id in RA3_SHARED_FACTORY and "R3S_FACT" in owned and not "NAWEAP" in owned:
+		return [] if RA3_SHARED_FACTORY[id] in owned else [RA3_SHARED_FACTORY[id]]
 	if not ra2_prereq.has(id) and not s07_volunteer_product(id):
 		return out
 	for pre in production_prerequisites(id, battle_state, owner_side):
@@ -871,7 +954,7 @@ func ra2_missing_prereq_names(id: String, owned: Array, battle_state: Dictionary
 
 func ra2_country_id(value: String) -> String:
 	for country in ra2_countries:
-		if country.get("side") in ["allied","soviet","yuri","gdi"] and (str(country.id).to_lower() == value.strip_edges().to_lower()
+		if country.get("side") in ["allied","soviet","yuri","gdi","ra3_soviet"] and (str(country.id).to_lower() == value.strip_edges().to_lower()
 				or str(country.get("display", "")) == value.strip_edges()):
 			return str(country.id)
 	# Fall back to the default Allied opening for unknown legacy labels.
@@ -899,6 +982,7 @@ func _country_names(ids: Array) -> String:
 func ra2_country_block_reason(id: String, country: String, foreign_producer := false) -> String:
 	# SOV07 overrides the retail country restriction with RequiredHouses=Player.
 	if s07_volunteer_product(id): return ""
+	if country=="RA3Soviet" and id in RA3_SHARED_FACTORY: return ""
 	if id == "DESO" and not BattleRequest.skirmish and BattleRequest.mission_id == "yr_head_games": return ""
 	if id == "GTGCAN" and not BattleRequest.skirmish and BattleRequest.mission_id in ["yr_hollywood", "yr_allied_finale"]:
 		return "" if country == "Americans" else "本关只有美国可以建造巨炮"
@@ -982,6 +1066,7 @@ func _load_ra2_rules() -> void:
 	ra2_source_buildings = _load_json("ra2/buildings.json").get("buildings", {})
 	ra2_countries = _load_json("ra2/factions.json").get("countries", []).duplicate()
 	ra2_countries.append({"id":"YuriCountry","display":"尤里","side":"yuri"})
+	ra2_countries.append({"id":"RA3Soviet","display":"苏联 (RA3)","side":"ra3_soviet"})
 	ra2_countries.append({"id":"GDI","display":"GDI (C&C4)","side":"gdi"})
 	_load_ra2_fx()
 	# Spawned aircraft is addressable by the carrier but absent from production catalogs.
@@ -1181,7 +1266,7 @@ func make_skirmish_mission(cfg: Dictionary = {}) -> Dictionary:
 	var diff := clampi(int(c.get("difficulty", 1)), 0, DIFFICULTY_NAMES.size() - 1)
 	var diff_name: String = DIFFICULTY_NAMES[diff]
 	var eb := str(c.get("enemy_base", "allied"))
-	var eb_name := str({"allied":"盟军", "soviet":"苏联", "yuri":"尤里", "gdi":"GDI (C&C4)"}.get(eb, "虫群巢穴"))
+	var eb_name := str({"allied":"盟军", "soviet":"苏联", "yuri":"尤里", "gdi":"GDI (C&C4)", "ra3_soviet":"苏联 (RA3)"}.get(eb, "虫群巢穴"))
 	var layouts := {"coast":"经典海岸", "crossings":"双桥争夺", "strait":"隔海登陆"}
 	layouts.merge({"exp_plain":"钢铁平原","exp_fortress":"中央要塞"})
 	for i in preload("res://scripts/world/skirmish_maps.gd").IDS.size():

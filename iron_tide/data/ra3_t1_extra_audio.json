@@ -1,0 +1,409 @@
+{
+  "sounds": {
+    "specs": {
+      "r3sfx_nat_pilot": {
+        "source": "AudioEvent:SOV_Commando_PilotSnipe",
+        "sounds": [
+          "r3sfx_sunatasha_pilotsnipea",
+          "r3sfx_sunatasha_pilotsnipeb",
+          "r3sfx_sunatasha_pilotsnipec"
+        ],
+        "volume": 95,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_hammer_off": {
+        "source": "Multisound:SOV_HammerTank_LeechBeamUnarmedMS",
+        "sounds": [
+          "r3sfx_suhamme_leechunarma"
+        ],
+        "volume": 70,
+        "priority": 10,
+        "loop": false,
+        "limit": 1,
+        "range": 27.27273
+      },
+      "r3sfx_kirov_on": {
+        "source": "AudioEvent:SOV_Kirov_CastroBurnersOn",
+        "sounds": [
+          "r3sfx_sukirov_burnerona",
+          "r3sfx_sukirov_burneronb",
+          "r3sfx_sukirov_burneronc"
+        ],
+        "volume": 95,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_kirov_off": {
+        "source": "AudioEvent:SOV_Kirov_CastroBurnersOff",
+        "sounds": [
+          "r3sfx_sukirov_burneroffa",
+          "r3sfx_sukirov_burneroffb",
+          "r3sfx_sukirov_burneroffc"
+        ],
+        "volume": 95,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_dread_on": {
+        "source": "AudioEvent:SOV_Dreadnought_Ability_SacrificeLaunchers_Begin",
+        "sounds": [
+          "r3sfx_sudread_sacrlauna"
+        ],
+        "volume": 80,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_dread_off": {
+        "source": "AudioEvent:SOV_Dreadnought_Ability_SacrificeLaunchers_End",
+        "sounds": [
+          "r3sfx_sudread_sacrlaunenda"
+        ],
+        "volume": 80,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_desol_on": {
+        "source": "AudioEvent:SOV_DesolatorTrooper_BlatGunToggle",
+        "sounds": [
+          "r3sfx_sudesal_wpntoggleblatguna"
+        ],
+        "volume": 40,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_desol_off": {
+        "source": "AudioEvent:SOV_DesolatorTrooper_SprayGunToggle",
+        "sounds": [
+          "r3sfx_sudesal_wpntogglesprayguna"
+        ],
+        "volume": 40,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_bike_on": {
+        "source": "Multisound:SOV_MortarCycle_MortarGunToggleOnMS",
+        "sounds": [
+          "r3sfx_sumorcycle_weaptogglemortara"
+        ],
+        "volume": 55,
+        "priority": 10,
+        "loop": false,
+        "limit": 2,
+        "range": 27.27273
+      },
+      "r3sfx_bike_off": {
+        "source": "Multisound:SOV_MortarCycle_MortarGunToggleOffMS",
+        "sounds": [
+          "r3sfx_sumorcycle_weaptogglemga"
+        ],
+        "volume": 70,
+        "priority": 10,
+        "loop": false,
+        "limit": 2,
+        "range": 27.27273
+      },
+      "r3sfx_akula_launch": {
+        "source": "Multisound:SOV_AkulaSub_WeaponFire_UltraTorpedoMS",
+        "sounds": [
+          "r3sfx_suakula_fireultra",
+          "r3sfx_suakula_fireultrb",
+          "r3sfx_suakula_fireultrc",
+          "r3sfx_suakula_fireultrd",
+          "r3sfx_suakula_fireultre",
+          "r3sfx_suakula_fireultrf",
+          "r3sfx_suakula_fireultrg",
+          "r3sfx_suakula_fireultrh",
+          "r3sfx_suakula_fireultri",
+          "r3sfx_suakula_fireultrj"
+        ],
+        "volume": 70,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_akula_hit": {
+        "source": "AudioEvent:SOV_AkulaSub_WeaponImpact_UltraTorpedo",
+        "sounds": [
+          "r3sfx_suakula_impaultra",
+          "r3sfx_suakula_impaultrb",
+          "r3sfx_suakula_impaultrc",
+          "r3sfx_suakula_impaultrd",
+          "r3sfx_suakula_impaultre",
+          "r3sfx_suakula_impaultrf",
+          "r3sfx_suakula_impaultrg",
+          "r3sfx_suakula_impaultrh",
+          "r3sfx_suakula_impaultri"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      },
+      "r3sfx_grind_boost": {
+        "source": "Multisound:SOV_Grinder_NitroBoostPlayerMS",
+        "sounds": [
+          "r3sfx_sugrinder_nitroboosta",
+          "r3sfx_sugrinder_nitroboostb"
+        ],
+        "volume": 60,
+        "priority": 10,
+        "loop": false,
+        "limit": 1,
+        "range": 27.27273
+      },
+      "r3sfx_grind_other": {
+        "source": "Multisound:SOV_Grinder_NitroBoostOthersMS",
+        "sounds": [
+          "r3sfx_sugrinder_nitroboosta",
+          "r3sfx_sugrinder_nitroboostb"
+        ],
+        "volume": 65,
+        "priority": 10,
+        "loop": false,
+        "limit": 2,
+        "range": 27.27273
+      }
+    },
+    "entries": {
+      "r3sfx_sunatasha_pilotsnipec": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUNatasha_pilotSnipeC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2199
+      },
+      "r3sfx_sunatasha_pilotsnipeb": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUNatasha_pilotSnipeB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2118
+      },
+      "r3sfx_sunatasha_pilotsnipea": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUNatasha_pilotSnipeA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1883
+      },
+      "r3sfx_suhamme_leechunarma": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUHamme_leechUnarma.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1453
+      },
+      "r3sfx_sukirov_burneronc": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUKirov_burnerOnC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2682
+      },
+      "r3sfx_sukirov_burneronb": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUKirov_burnerOnB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2605
+      },
+      "r3sfx_sukirov_burnerona": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUKirov_burnerOnA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2573
+      },
+      "r3sfx_sukirov_burneroffc": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUKirov_burnerOffC.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 1802
+      },
+      "r3sfx_sukirov_burneroffb": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUKirov_burnerOffB.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 1783
+      },
+      "r3sfx_sukirov_burneroffa": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUKirov_burnerOffA.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 1496
+      },
+      "r3sfx_sudread_sacrlauna": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUDread_sacrLauna.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 6424
+      },
+      "r3sfx_sudread_sacrlaunenda": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUDread_sacrLaunEnda.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4007
+      },
+      "r3sfx_sudesal_wpntoggleblatguna": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUDesal_wpnToggleBlatGunA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2206
+      },
+      "r3sfx_sudesal_wpntogglesprayguna": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUDesal_wpnToggleSprayGunA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2452
+      },
+      "r3sfx_sumorcycle_weaptogglemortara": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUMorCycle_weapToggleMortarA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1096
+      },
+      "r3sfx_sumorcycle_weaptogglemga": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUMorCycle_weapToggleMgA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 877
+      },
+      "r3sfx_suakula_fireultrj": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_fireUltrj.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3925
+      },
+      "r3sfx_suakula_fireultri": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_fireUltri.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3687
+      },
+      "r3sfx_suakula_fireultrh": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_fireUltrh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3709
+      },
+      "r3sfx_suakula_fireultrg": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_fireUltrg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3234
+      },
+      "r3sfx_suakula_fireultrf": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_fireUltrf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3932
+      },
+      "r3sfx_suakula_fireultre": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_fireUltre.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3626
+      },
+      "r3sfx_suakula_fireultrd": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_fireUltrd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3997
+      },
+      "r3sfx_suakula_fireultrc": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_fireUltrc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3999
+      },
+      "r3sfx_suakula_fireultrb": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_fireUltrb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3995
+      },
+      "r3sfx_suakula_fireultra": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_fireUltra.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3687
+      },
+      "r3sfx_suakula_impaultri": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_impaUltri.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5753
+      },
+      "r3sfx_suakula_impaultrh": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_impaUltrh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5355
+      },
+      "r3sfx_suakula_impaultrg": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_impaUltrg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5419
+      },
+      "r3sfx_suakula_impaultrf": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_impaUltrf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5006
+      },
+      "r3sfx_suakula_impaultre": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_impaUltre.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5601
+      },
+      "r3sfx_suakula_impaultrd": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_impaUltrd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5681
+      },
+      "r3sfx_suakula_impaultrc": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_impaUltrc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5890
+      },
+      "r3sfx_suakula_impaultrb": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_impaUltrb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5999
+      },
+      "r3sfx_suakula_impaultra": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUAkula_impaUltra.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5809
+      },
+      "r3sfx_sugrinder_nitroboostb": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUGrinder_nitroBoostB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3986
+      },
+      "r3sfx_sugrinder_nitroboosta": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SUGrinder_nitroBoostA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3737
+      }
+    }
+  }
+}

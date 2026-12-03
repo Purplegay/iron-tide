@@ -146,7 +146,7 @@ func setup(p_spec: Dictionary, pos: Vector3, initial_dir: Vector3 = Vector3(0.0,
 
 	if not is_default_structure:
 		if struct_3d != null:
-			struct_3d.start_build_animation(BUILD_ANIM_DURATION, Color(1.0, 0.68, 0.24))
+			struct_3d.start_build_animation(BUILD_ANIM_DURATION, ChroniclesCatalog.ally_house_color())
 		Ra2Sfx.play("PlaceBuilding", Vector2.INF)
 
 func refresh_house_color() -> void:
@@ -210,19 +210,20 @@ func step_tower(dt: float, enemies: Array, enemy_structures: Array, _camera_pos:
 				var c_h := float(cfx.get("height", model_height))
 				var c_prog := float(cfx.get("progress", build_progress()))
 				var c_center: Vector3 = cfx.get("center", global_position)
+				var ally_fx_col := ChroniclesCatalog.ally_house_color()
 				if not _build_fx_started:
 					_build_fx_started = true
 					_build_fx_timer = 0.16
-					fx_pool.spawn_construction_site_fx(c_center, c_span, c_h, c_prog, Color(1.0, 0.68, 0.24), "start")
+					fx_pool.spawn_construction_site_fx(c_center, c_span, c_h, c_prog, ally_fx_col, "start")
 				else:
 					_build_fx_timer -= dt
 					if _build_fx_timer <= 0.0:
 						_build_fx_timer = 0.20
-						fx_pool.spawn_construction_site_fx(c_center, c_span, c_h, c_prog, Color(1.0, 0.68, 0.24), "loop")
+						fx_pool.spawn_construction_site_fx(c_center, c_span, c_h, c_prog, ally_fx_col, "loop")
 		if not is_constructing():
 			fire_cooldown = minf(fire_cooldown, 0.08)
 			if fx_pool != null and struct_3d != null:
-				fx_pool.spawn_construction_site_fx(global_position + Vector3(0.0, 0.18, 0.0), struct_3d._model_span, model_height, 1.0, Color(1.0, 0.72, 0.28), "finish")
+				fx_pool.spawn_construction_site_fx(global_position + Vector3(0.0, 0.18, 0.0), struct_3d._model_span, model_height, 1.0, ChroniclesCatalog.ally_house_color(), "finish")
 			construction_finished.emit(self, tower_id)
 		return true
 

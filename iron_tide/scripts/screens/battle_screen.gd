@@ -37,11 +37,19 @@ func _ready() -> void:
 	hud.setup(battle)
 	crash_trace.mark("setup.begin")
 	battle.setup(BattleRequest.mission_id, hud)
+	if battle.roster_faction() == "ra3_soviet": hud._refresh_production()
+	if DisplayServer.get_name() != "headless" and Ra3World3DStage.has_3d_map(battle.map_layout()):
+		var stage := Ra3World3DStage.new()
+		stage.name = "Ra3World3DStage"
+		add_child(stage)
+		if not stage.setup(battle, self):
+			stage.queue_free()
 	hud.refresh_speed_button()
 	crash_trace.mark("setup.end", {"map": battle.map_layout()})
 	var restored_expedition:=not BattleSaves.pending.is_empty()
 	crash_trace.mark("restore.begin", {"pending": restored_expedition})
 	BattleSaves.restore_pending(battle)
+	hud.setup_protocols()
 	if restored_expedition and battle.mission.get("id")==battle.AlliedFinale.ID:
 		battle.AlliedFinale.resume_media.call_deferred(battle)
 	if restored_expedition and battle.mission.get("id")==battle.AlliedFirst.ID:
@@ -49,18 +57,10 @@ func _ready() -> void:
 	if restored_expedition and battle.mission.get("id")==battle.DejaVu.ID:
 		battle.DejaVu.resume_media.call_deferred(battle)
 	crash_trace.mark("restore.end")
+	if not Events.cnc4_crawler_selector_requested.is_connected(_open_cnc4_crawler_selector):
+		Events.cnc4_crawler_selector_requested.connect(_open_cnc4_crawler_selector)
 	if not restored_expedition and battle.has_method("needs_cnc4_crawler_selection") and battle.needs_cnc4_crawler_selection():
-		var selector := Cnc4CrawlerSelector.new()
-		selector.setup(battle)
-		battle.paused = true
-		get_tree().paused = true
-		selector.crawler_selected.connect(func(_cls: String):
-			battle.paused = false
-			get_tree().paused = false
-			hud._refresh_top()
-			hud._refresh_selection()
-			hud._refresh_build_menu())
-		overlay_layer.add_child(selector)
+		_open_cnc4_crawler_selector("opening")
 	preload("res://scripts/world/battle_music_director.gd").begin(battle, restored_expedition)
 	var expedition_active := preload("res://scripts/expedition/rules.gd").active()
 	if expedition_active:
@@ -80,6 +80,8 @@ func _ready() -> void:
 		else:
 			hud.expedition_save_and_leave=expedition_runtime.save_and_leave
 			hud.minimap.objectives=expedition_runtime.tasks
+			if is_instance_valid(battle.stage_3d):
+				battle.stage_3d.expedition_tasks=expedition_runtime.tasks
 			expedition_runtime.install_hud(overlay_layer)
 			if not restored_expedition and not Expedition.checkpoint(battle):expedition_runtime.show_error(Expedition.error)
 	elif preload("res://scripts/warzone/grand_sector_runtime.gd").is_active():
@@ -125,7 +127,30 @@ func _on_wave_started(_index: int, _wave_name: String) -> void:
 	if not battle.ended and Music.context != "battle":
 		Music.set_context("battle", battle.roster_faction("ally"), true)
 
+func _open_cnc4_crawler_selector(mode: String = "opening") -> void:
+	if battle == null or not is_instance_valid(battle) or battle.ended:
+		return
+	if overlay_layer.get_node_or_null("Cnc4CrawlerSelector") != null:
+		return
+	var selector := Cnc4CrawlerSelector.new()
+	selector.setup(battle, mode)
+	battle.paused = true
+	get_tree().paused = true
+	var resume := func():
+		if is_instance_valid(battle):
+			battle.paused = false
+		get_tree().paused = false
+		if is_instance_valid(hud):
+			hud._refresh_top()
+			hud._refresh_selection()
+			hud._refresh_build_menu()
+	selector.crawler_selected.connect(func(_cls: String): resume.call())
+	selector.selector_cancelled.connect(func(): resume.call())
+	overlay_layer.add_child(selector)
+
 func _exit_tree() -> void:
+	if Events.cnc4_crawler_selector_requested.is_connected(_open_cnc4_crawler_selector):
+		Events.cnc4_crawler_selector_requested.disconnect(_open_cnc4_crawler_selector)
 	if is_instance_valid(grand_sector_runtime) and grand_sector_runtime.is_suspended():
 		return
 	BattleClock.leave_battle()
@@ -228,6 +253,12 @@ func _show_result(result: Dictionary) -> void:
 	var title := kit.make_label("平  局" if draw else ("胜  利" if win else "败  北"), 34, kit.COL_OK if win else kit.COL_WARN)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(title)
+	if result.has("cnc4_breakdown"):
+		vb.add_child(kit.make_label("GDI 指挥官 +%d 经验　Lv.%d → Lv.%d" % [result.cnc4_xp,result.cnc4_before,result.cnc4_after],18,kit.COL_GOLD))
+		var parts := PackedStringArray()
+		for key in result.cnc4_breakdown:
+			parts.append("%s +%d" % [key,result.cnc4_breakdown[key]])
+		vb.add_child(kit.make_label(" · ".join(parts),14,kit.COL_DIM))
 	for skin in result.get("cosmetic_rewards",[]):
 		vb.add_child(kit.make_label("胜利解锁 · "+MetaProgress.Cosmetics.display_name(skin),16,kit.COL_GOLD))
 

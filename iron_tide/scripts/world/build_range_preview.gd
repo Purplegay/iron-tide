@@ -19,7 +19,8 @@ static var _ally_eligible_cache: Dictionary = {}
 static var _adj_dist_cache: Dictionary = {}
 
 static func _compute_provides_range(data: Dictionary, id: String) -> bool:
-	if data.get("tags", []).has("civilian"):
+	var tags = data.get("tags")
+	if tags is Array and (tags as Array).has("civilian"):
 		# Ownership is checked by placement_zones; this also covers older saved derricks.
 		return id == "CAOILD" or (id == "CALA05" and data.get("base_normal", false))
 	var rule: Dictionary = GameData.yr_baseline.get("entities", {}).get(id, {})
@@ -36,7 +37,18 @@ static func _ally_eligible_id(building_id: String) -> bool:
 
 static func provides_range(data: Dictionary) -> bool:
 	var id: String = str(data.get("id", ""))
-	if not id.is_empty() and is_same(data, GameData.building_index.get(id)):
+	if not id.is_empty() and not data.has("base_normal"):
+		var tags = data.get("tags")
+		if tags is Array and (tags as Array).has("civilian"):
+			return id == "CAOILD"
+		var cached = _provides_cache.get(id)
+		if cached != null: return cached
+		var base_entry = GameData.building_index.get(id)
+		if base_entry is Dictionary and not (base_entry as Dictionary).has("base_normal"):
+			var res := _compute_provides_range(data, id)
+			_provides_cache[id] = res
+			return res
+	elif not id.is_empty() and is_same(data, GameData.building_index.get(id)):
 		var cached = _provides_cache.get(id)
 		if cached != null: return cached
 		var res := _compute_provides_range(data, id)
@@ -85,13 +97,15 @@ static func adjacency_sources(world, side: String = "ally") -> Array[Rect2]:
 
 static func adjacency_distance(_world, data: Dictionary) -> float:
 	var id: String = str(data.get("id", ""))
-	if not id.is_empty() and is_same(data, GameData.building_index.get(id)):
-		var cached = _adj_dist_cache.get(id)
-		if cached != null: return cached
-		var rule: Dictionary = GameData.yr_baseline.get("entities", {}).get(id, {})
-		var dist := Ra2Damage.PX_PER_CELL * float(rule.get("adjacent", data.get("adjacent", 2.0)))
-		_adj_dist_cache[id] = dist
-		return dist
+	if not id.is_empty():
+		var base_entry = GameData.building_index.get(id)
+		if is_same(data, base_entry) or (base_entry is Dictionary and data.get("adjacent") == (base_entry as Dictionary).get("adjacent")):
+			var cached = _adj_dist_cache.get(id)
+			if cached != null: return cached
+			var rule: Dictionary = GameData.yr_baseline.get("entities", {}).get(id, {})
+			var dist := Ra2Damage.PX_PER_CELL * float(rule.get("adjacent", data.get("adjacent", 2.0)))
+			_adj_dist_cache[id] = dist
+			return dist
 	var rule: Dictionary = GameData.yr_baseline.get("entities", {}).get(id, {})
 	return Ra2Damage.PX_PER_CELL * float(rule.get("adjacent", data.get("adjacent", 2.0)))
 
@@ -199,9 +213,11 @@ func update_expansion(world, data: Dictionary, local: Rect2, distance: float) ->
 	if world.armed_build.is_empty() or data.is_empty() or not provides_range(data):
 		clear_expansion()
 		return
-	var position: Vector2 = world.snap_build_pos(world.preview_override if world.preview_override != Vector2.INF else world.get_global_mouse_position())
+	var raw_pos: Vector2 = world.world_mouse_pos() if world.has_method("world_mouse_pos") else world.get_global_mouse_position()
+	var position: Vector2 = world.build_preview_world_pos(raw_pos) if world.has_method("build_preview_world_pos") else world.snap_build_pos(world.preview_override if world.preview_override != Vector2.INF else raw_pos)
 	# Recheck live blockers even when the cursor stays in the same grid cell.
-	var allowed: bool = world.build_spot_ok(position, data, int(world.struct_ready.get(world.armed_build, 0)) > 0).ok
+	var bfacing: int = world._build_facing if data.has("cnc4_model") else -1
+	var allowed: bool = world.build_spot_ok(position, data, int(world.struct_ready.get(world.armed_build, 0)) > 0, "ally", null, false, null, false, bfacing).ok
 	if not allowed:
 		clear_expansion()
 		return

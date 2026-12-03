@@ -37,7 +37,7 @@ static func tick(unit,dt:float) -> void:
 		return
 	if s.has("convoy_left"):
 		var elapsed:=minf(dt,float(s.convoy_left))
-		unit.hp=minf(unit.max_hp,unit.hp+unit.max_hp*R.value(unit,CARD,"heal")*elapsed)
+		unit.restore_hp_direct(unit.max_hp*R.value(unit,CARD,"heal")*elapsed)
 		s.convoy_left-=elapsed
 		if s.convoy_left<=.000001:s.erase("convoy_left");s.convoy_age=0.0
 		unit.queue_redraw()

@@ -21,12 +21,37 @@ var guide_highlight := false:
 			guide_highlight = value
 			queue_redraw()
 
+var counter_highlight := false:
+	set(value):
+		if counter_highlight != value:
+			counter_highlight = value
+			queue_redraw()
+
+var role_badge_color := Color.TRANSPARENT:
+	set(value):
+		if role_badge_color != value:
+			role_badge_color = value
+			queue_redraw()
+
 func _draw() -> void:
+	if counter_highlight and not disabled:
+		var green := Color(0.18, 0.84, 0.45, 0.95)
+		draw_rect(Rect2(Vector2.ONE, size - Vector2(2, 2)), green, false, 2.0)
+		var tri := PackedVector2Array([
+			Vector2(size.x - 8.0, 4.0),
+			Vector2(size.x - 4.0, 11.0),
+			Vector2(size.x - 12.0, 11.0),
+		])
+		draw_colored_polygon(tri, green)
 	if detail_highlight:
 		var color := Color(1.0, 0.65, 0.35) if disabled else Color(0.35, 0.9, 1.0)
 		draw_rect(Rect2(Vector2.ONE, size - Vector2(2, 2)), color, false, 1.0)
 	if guide_highlight:
 		draw_rect(Rect2(Vector2.ONE, size - Vector2(2, 2)), Color(0.35, 0.9, 1.0), false, 2.0)
+	if role_badge_color.a > 0.05:
+		var center := Vector2(size.x - 7.5, size.y - 7.5)
+		draw_circle(center, 4.5, Color(0.04, 0.07, 0.10, 0.88))
+		draw_circle(center, 3.2, role_badge_color)
 
 func _make_custom_tooltip(for_text: String) -> Object:
 	# Godot can call this even when _get_tooltip returned an empty string.

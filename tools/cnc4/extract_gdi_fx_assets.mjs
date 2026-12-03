@@ -7,6 +7,7 @@ const OUT_DIR = 'C:/Users/admin/IronTide/iron_tide/assets/cnc4/gdi/fx';
 
 const WANTED_TEXTURES = [
   // Laser.fx dual textures (GDIVehicleAE, GDIStructureD)
+  'FXGDIHealingBeam', 'FXCloudCR01',
   'FXGDILaser',
   'FXEnergyBeam',
   'FXGDILaser_Secondary',
@@ -14,7 +15,13 @@ const WANTED_TEXTURES = [
   'FXGDILaser_Veteran_Secondary',
   'FXRailDistort02',
   'FXObeliskLaser',
+  'FXObeliskLaserHeroic',
   'FXLaserOverlay',
+  'FXGravityLaser',
+  'FXSightLaser',
+  'FXAlienAABeam02',
+  'FXGDIShellTrail',
+  'FXGradientCookie',
   // Native C&C4 projectiles, tracers & missile trails (GDICannonProjectiles, GDIAircraftAProps, GDIStructureDProps)
   'FXGDICannon',
   'FXGDICannon_Veteran',
@@ -214,7 +221,9 @@ const cdataBuf = r => {
 };
 
 let ok = 0;
-for (const name of WANTED_TEXTURES) {
+const selected = process.argv.length > 2 ? process.argv.slice(2) : WANTED_TEXTURES;
+for (const name of selected) {
+  if (!WANTED_TEXTURES.includes(name)) throw new Error('Unknown FX texture: ' + name);
   const row = byName.get(('texture:' + name).toLowerCase());
   if (!row) { console.log('[MISS]', name); continue; }
   let b = rawBin(row);
@@ -229,4 +238,5 @@ for (const name of WANTED_TEXTURES) {
   ok++;
 }
 staticBig.close(); globalBig.close();
-console.log('Extracted', ok, '/', WANTED_TEXTURES.length, 'native C&C4 FX textures.');
+console.log('Extracted', ok, '/', selected.length, 'native C&C4 FX textures.');
+if (ok !== selected.length) process.exitCode = 1;

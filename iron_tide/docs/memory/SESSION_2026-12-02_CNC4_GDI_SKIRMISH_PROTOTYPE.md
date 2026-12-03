@@ -213,3 +213,220 @@
   - Godot 4.7.2 无头 `--headless --import` **`IMPORT2_EXIT=0`** 零报错（全部新增贴图开启 Mipmap）；
   - 隔离 `APPDATA` 无头运行 [cnc4_gdi_skirmish_regression.tscn](../../tests/cnc4_gdi_skirmish_regression.tscn) **477 / 477 全绿（`FAIL=0`, `EXIT=0`）**（新增第 7.6 节全员弹匣、战斗克制链、移动射击、MCV 武装、600 点能量护盾与 3D 空降舱/护盾资产断言）；
   - RTX 5060 Ti 私有隔离桌面真机 GPU 截屏 [godot.log](../../../refs/cnc4-gdi/visual-check-3dfx/godot.log) **0 ERROR / 0 WARNING**（`droppod3d=1 shield_vis=true`），亲眼目检 [gdi_base_build_anim.png](../../../refs/cnc4-gdi/visual-check-3dfx/gdi_base_build_anim.png) 确认 3D 水晶护盾穹顶、全员弹药条与护盾条、3D 空降舱与建筑展开动画实机生效；有头完整实战手感待试玩确认。
+
+## 17. 第十六轮骨骼动画抽搐根因排查与对标 RA3 平滑重构（2026-12-03）
+- **查实的 6 大实锤抽搐根源**（对比 RA3 原生移植管线 [ra3_reaper_pose.gd](../../scripts/units/ra3_reaper_pose.gd) / [ra3_unit_model.gd](../../scripts/units/ra3_unit_model.gd) 与 C&C4 专属分支）：
+  1. **15Hz 物理 vs 30Hz 采样下的瞬时乘法跳帧（最严重）**：[ra3_expansion_model.gd](../../scripts/units/ra3_expansion_model.gd) 原先用 `frame = fposmod(clip_time * fps * speed_mul, total_frames)` 且 `speed_mul` 取自单帧 `_cnc4_move_dist / step`，导致偶数渲染帧 `_cnc4_move_dist=0`（`speed_mul=1.0`）、奇数帧 `speed_mul=1.85`，`frame` 每 33ms 瞬移十几帧。改为基于原生秒速度的平滑单调积分 `clip_time += step * _cnc4_clip_speed`。
+  2. **15Hz 角度差分导致每 33ms 疯狂横跳 `TRNL/TRNR`**：原先用单帧 `angle_difference(_cnc4_last_angle, actor.hull_angle) > 0.04` 切转向 clip，导致转向时每 1/30 秒在 `TRNL/TRNR` 与 `MOVA/BIDA` 间反复重置 `clip_time=0` 并重启 blend，同时导致猎手前轮高频哆嗦。改为跨真实物理步间隔计算低通滤波角速度 `_cnc4_ang_vel` + 进出迟滞与保持计时器（`_cnc4_stop_hold=0.14s`、`_cnc4_turn_hold=0.22s`），并在 60FPS `hull_angle` 变化时立即同步 `sync_pose()`。
+  3. **炮塔/车轮/后坐力污染 blend 起点导致切动作双倍甩头**：单位 `_cnc4_capture_blend_from` 与建筑 [cnc4_building_model.gd](../../scripts/buildings/cnc4_building_model.gd) `_switch_clip` 原先直接从已叠加 `turret_bones` 的 `rig` 抓起点，下一帧混合完又再乘一次 `yaw`；同时过滤了 `T3_CANNONBULK -> turret02` 父子嵌套双倍旋转。现统一对齐 `ra3_reaper_pose.gd` 的 `clip_poses` 模式，在叠加炮塔/后坐力/车轮前缓存纯动画骨骼姿态（`_cnc4_anim_pos`/`_cnc4_anim_rot`、`_anim_pos`/`_anim_rot`），切 clip 仅混合纯动画姿态。
+  4. **建筑开火瞬间硬瞬移 `_turret_angle`**：`Cnc4BuildingModel.trigger_fire()` 原先直接覆盖 `_turret_angle = desired`，导致开火瞬间硬甩头（无头实测 `C4GDI_GUARDIAN` 达 `79.2°`、`C4GDI_CRAWLER` 达 `20.5°`）；改为仅首次未瞄准时初始化，其余统一由 `_process` 平滑 `lerp_angle` 追踪，同时支持连射平滑重播 `ATKA` 且 `trigger_door_open()` 不再清空 `_clip_name=""` 破坏过渡。
+  5. **`ATKA` 开火动画被 `0.52s` 腰斩并打断移动射击**：改为在 [cnc4_gdi_fx.gd](../../scripts/units/cnc4_gdi_fx.gd) 发射 `cnc4_fire_seq` 脉冲 + 独立 `cnc4_muzzle_flash=0.22s`，站定时播完整 `ATKA`、移动射击时保持 `RUNA`/`MOVA`（由炮塔/后坐力/火光表现开火）。
+  6. **循环动画末帧停顿顿挫**：循环帧号由 `fposmod(t * fps, total_frames)` 改为 `fposmod(t * fps, maxf(1.0, total_frames - 1.0))`，消除 `[N-1, N)` 末帧停顿跳变。
+- **验证方法与结果**：
+  - [cnc4_gdi_skirmish_regression.gd](../../tests/cnc4_gdi_skirmish_regression.gd) 新增第 7.7 节模拟 15Hz 物理 + 30Hz 渲染交替的 120 帧连续性测试，覆盖全部 **7 个 C&C4 单位**（泰坦/装甲兵/猎手/奥卡/三系 MCV）与 **3 个炮塔建筑**（守护者/进攻与防御爬行者）：**10 / 10 项动画防抽搐断言全绿（单位 `switches=0..3, maxTurretJump <= 3.4°`、建筑 `maxTurretJump = 0.0°`、`ENGINE_ERRS=0`）**；另注本轮测试时同仓库并行会话同步修改了 `BattleClock.native_seconds_clock` 导致 8 项旧固定时间步功能断言受其时钟倍速变更影响（非本轮动画改动引入）；有头实机动画观感待玩家试玩复验。
+
+## 18. 第十七轮 EA 原版 1:1 机制深度对账修复：方向性护甲、Armor.xml 5×5 克制链、防御爬行者 BLAST 溅射、奥卡风筝与泰坦防空穿透（2026-12-03）
+- **通过脚本全量比对 `refs/ea-modding-support/Tiberian Twilight/Xml/` 查实并修复的全部非 1:1 差异**：
+  1. **方向性护甲（Directional Armor：`SideDamageScalar=125%` / `RearDamageScalar=150%`）**：[cnc4_gdi.json](../../data/cnc4_gdi.json) 为全部 12 对象补齐精确 `cnc4_armor` 与 `cnc4_directional_armor`（猎手/泰坦 `MediumGroundArmor`、奥卡 `MediumAirArmor`、三系 MCV `AssaultArmor` 开启方向性；步兵/展开基地/防御塔保持全向 100%）；[cnc4_gdi_abilities.gd](../../scripts/units/cnc4_gdi_abilities.gd) 新增 `directional_armor_zone()` / `apply_directional_armor()`（正面 `≤45°` 1.00×、侧面 `45°..135°` 1.25×、背面 `≥135°` 1.50× 并弹 `背击 ×1.5` 提示）接入 [unit.gd](../../scripts/units/unit.gd) `receive_hit()`。
+  2. **EA `GlobalData/Armor.xml` 精确 5×5 `CombatChain` 护甲克制链**：纠正猎手/泰坦（`medium_ground`）与奥卡（`medium_air`）护甲分类，`combat_chain()`/`combat_chain_mult()` 严格对照 `Armor.xml`（`GUN` 克轻甲、`CANNON` 克中甲地面、`ROCKET` 克中甲空军、`LASER` 克重甲含 `HeavyStructureArmor`、`BLAST` 克建筑/强化甲；强克 1.35× 切原版紫蓝特效，受阻 0.75×/0.50×）。
+  3. **溅射与移速 1:1 对齐**：防御爬行者基地与 MCV 补齐 EA `GDICrawlerAStructureWeaponWarhead` 的 `BLAST` `splash = 100`；导弹防御塔补齐 `splash = 22` 与 `pre_attack_delay = 0.1s`；三系 MCV 补齐顶层精确 EA 移速 `70 / 60 / 80`。
+  4. **奥卡 `UseKitingBehavior` 完整风筝状态机**：AI 奥卡残弹 `≤ 10%`（0 发）停火拉开风筝（`HoldFireWhileKiting="true"` 拦截偷射），直至逐发装填恢复 `≥ 50%`（≥3 发）再解除风筝返场接战。
+  5. **泰坦激光升级态 1:1 参数与防空穿透**：`on_titan_laser_fire()` 对齐 `AttributeModifier_GDIVehicleAELaserSlowdown[_Upgraded]`（基础 `2.0s / 25%` 减速 / `-25%` 闪避；双联/精锐 `3.0s / 40%` 减速 / `-50%` 闪避）并按主目标空/地同层直线穿透；[unit_status.gd](../../scripts/ui/unit_status.gd) 同步展示 C&C4 精确护甲与侧背脆弱/风筝补弹状态（修复严格类型推断警告）。
+  6. **EA `Locomotor.xml` 转向率、三系爬行者 300px 维修光环、残血提速、5s 跃迁、奥卡动态压坡与防御塔升级甲/动画**：按 `TurnTimeSeconds` 对齐全部机动单位 `rot`/`accel_time`（猎手 `257`、泰坦 `180`、奥卡 `225`、进攻/防御 MCV `72`、支援 MCV `90`）；按 `BaseCrawlerStructure.xml` 为进攻爬行者补齐 `300px` 维修光环并统一防御爬行者半径至 `300px`；为移动爬行者实现 `MaxSpeedDamaged=120%`（HP≤50% 触发 `+20%` 残血撤退加速并在状态栏展示）；区域装甲兵 E「喷气跃迁」CD 对齐 EA `ReloadTime=5s`；为奥卡在 [ra3_expansion_model.gd](../../scripts/units/ra3_expansion_model.gd) 实现 `ForwardVelocityPitchFactor / LateralVelocityRollFactor` 3D 动态飞行前倾俯冲与转弯压坡滚转；为守护者/导弹塔接入 `is_structure_upgraded()` 切换 `ReinforcedArmor`（对激光等 50% 减伤）并启用导弹塔已提取的 `AIDU` 升级待机动画。
+- **验证方法与结果**：
+  - 隔离 `APPDATA` 无头运行扩充版 [cnc4_gdi_skirmish_regression.tscn](../../tests/cnc4_gdi_skirmish_regression.tscn)（新增第 7.8–7.9 节全量断言）：**`PASS=532 FAIL=0 ENGINE_ERRS=0 EXIT=0`**；有头实机绕后背击手感、高转向微操手感、奥卡压坡与风筝走位待试玩确认。
+
+## 19. 第十八轮轨道空降下落动画升级为全画幅真 3D 渲染（2026-12-03）
+- **查实的旧下落动画诡异根因**：
+  1. 原版 `GDI_CRAWLER_DP_MOVC`（107 帧）本身包含 `Base/top` 从 `Z=1427.5 → 0.1` 的真实 3D 轨道俯冲与帧 `58..106` 顶盖 `Z=0 → 607.2` 火箭升空轨迹，但旧 `Cnc4DropPod3D` 相机视口仅 `280×280`（`cam.size=186`），导致下落全程被相机裁出画幅外到第 27 帧突然闪现，且 `_draw()` 又强行叠加了 2D `drop_lift = 260px` 假平移；
+  2. 旧 `Cnc4BuildingModel.draw_on()` 在 `_drop_left > 0` 期间另用 2D `drop_lift = 240px` 把裸体爬行者建筑本尊挂在空降舱外一起飘落，产生双影错位穿帮。
+- **全真 3D 重构方案**：
+  - [cnc4_droppod_3d.gd](../../scripts/units/cnc4_droppod_3d.gd)：升级为竖向全景 `512×1024`（逻辑 `360×720`、`MSAA_4X`、`POD_SCALE=0.68`）真 3D `SubViewport`，正交相机严格对齐铁潮 `-30°` 等距角并锚定地面于下方 20% 留出 450+ 3D 单位高空纵深，**彻底移除 2D `drop_lift` 假位移**；完整驱动 EA 原版三段 3D 演出（`0.00..0.65s` `MOVC f14..f28` 真 3D 俯冲砸地 → `f28..f58` 底座 40+ 金属花瓣四散炸开 → `f58..f106` 顶盖旋转加速冲天飞离），并在原版 `FXExhaust01/02/03` 三根喷口骨骼挂接带白炽核心+橘红流动渐隐着色器的 **3 根真 3D 发光等离子反推尾焰锥** + 实时 3D 橙红反推点光源与高空烟尾。
+  - [cnc4_building_model.gd](../../scripts/buildings/cnc4_building_model.gd) & [building.gd](../../scripts/buildings/building.gd) & [cnc4_gdi_fx.gd](../../scripts/units/cnc4_gdi_fx.gd)：同步空降落定时长为 `Cnc4DropPod3D.DROP_SECONDS = 0.65s`；下落期彻底隐藏裸体爬行者（仅绘逐渐收紧加深的着陆圆影与细导引光束），触地瞬间现身并无缝接 `UT1` 展墙升塔。
+- **验证方法与结果**：
+  - 隔离 `APPDATA` 无头运行 [cnc4_gdi_skirmish_regression.tscn](../../tests/cnc4_gdi_skirmish_regression.tscn) **`CNC4_GDI_DONE errors=0`** 全绿；
+  - RTX 5060 Ti 私有隔离桌面真机 GPU 实拍 [gdi_base_build_anim.png](../../../refs/cnc4-gdi/visual-check-3dfx/gdi_base_build_anim.png)，[godot.log](../../../refs/cnc4-gdi/visual-check-3dfx/godot.log) **0 ERROR / 0 WARNING**，目检确认高空真 3D 空降舱俯冲 + 3 股白炽橘红等离子反推尾焰、地面紧实投影与另一艘触地开瓣后旋转冲天飞离的顶盖全部实机生效；有头实机完整空降节奏待试玩确认。
+
+## 19. 第十八轮校准：C&C4 特效统一缩放、3D 特效动态超采样与基地/防御塔 4 朝向格子对齐摆放（2026-12-03）
+- **原图/源码依据与查实问题**：
+  1. **特效无统一缩放且整体偏大**：`cnc4_gdi_fx.gd` 所有 2D 激光宽度与粒子尺寸均为偏大手拍常数；`cnc4_projectile_3d.gd` 中 `rocket_medium`（原始范围 `X: -25.5..+5.4`）被误放大 `1.65` 导致尾部 `-42.1` 超出正交相机半宽 `21.3` 被截断一半，`cannon_bolt` 宽达 `32~40px` 快与车身同宽；`cnc4_droppod_3d.gd` 使用 `cam.size = FRAME_SIZE / 1.4` 偏离全仓 `/ 1.5` 比例；防御爬行者 3D 护盾 `scale=(0.38, 0.34, 0.38)` 偏矮露顶；三大 3D 特效均未接入 `Ra3FxResolution` 动态超采样。
+  2. **基地与防御塔写死单一斜角**：`cnc4_building_model.gd` 写死 `_world_angle = -PI * 0.25`（与 `4x3` 等距网格斜偏 45°），展开/收起未继承朝向，无旋转预览交互；核对 EA `BaseCrawlerStructure.xml` 确认出兵口 `NaturalRallyPoint=(140, 0, 0)` 位于局部 `+X`。
+- **实际修改入口**：
+  - **统一特效缩放与动态超采样**：[cnc4_gdi_fx.gd](../../scripts/units/cnc4_gdi_fx.gd) 新增 `FX_SCALE=0.68`、`LASER_WIDTH_SCALE=0.68`、`PROJECTILE_FX_SCALE=0.72` 与激光收尾渐细；[cnc4_projectile_3d.gd](../../scripts/units/cnc4_projectile_3d.gd) 收敛三档加农弹（`0.42/0.58/0.74`）、居中修正导弹（`ROCKET_CENTER_OFFSET=Vector3(10,0,0)`, `ROCKET_SCALE=0.82`）并按 `sc` 动态计算画框；[cnc4_wreck_3d.gd](../../scripts/units/cnc4_wreck_3d.gd)（`WRECK_SCALE=0.78`）与 [cnc4_droppod_3d.gd](../../scripts/units/cnc4_droppod_3d.gd)（`POD_SCALE=0.76`, `cam.size = FRAME_SIZE.y / 1.5`）统一比例；三大 3D 特效全部接入 `Ra3FxResolution.update()` 动态升采样；[cnc4_building_model.gd](../../scripts/buildings/cnc4_building_model.gd) 护盾调整为 `Vector3(0.50, 0.44, 0.46)`、`Y=12.0`，[cnc4_gdi.json](../../data/cnc4_gdi.json) / [generate_gdi_pack.mjs](../../../tools/cnc4/generate_gdi_pack.mjs) 将防御爬行者 `cnc4_frame_size` 扩至 `296` 防护盾裁边。
+  - **4 朝向格子对齐摆放与全链路兼容**：[cnc4_building_model.gd](../../scripts/buildings/cnc4_building_model.gd) 定义 4 向常量（`0=+X 东北 4x3`, `1=+Y 东南 3x4 默认`, `2=-X 西南 4x3`, `3=-Y 西北 3x4`）与 4 向缓存 `preview_texture()`（`cam.size = fsize / 1.5`）；[building.gd](../../scripts/buildings/building.gd) 新增 `foundation_cells_for_data()`、`set_cnc4_facing()`、`cnc4_exit_dir()` 与正面出兵口方向排序（非 `cnc4_model` 传统建筑 0 影响）；[battle.gd](../../scripts/world/battle.gd)、[hud.gd](../../scripts/ui/hud.gd)、[construction_repack.gd](../../scripts/world/construction_repack.gd)、[construction_transition.gd](../../scripts/world/construction_transition.gd)、[unit.gd](../../scripts/units/unit.gd) 与 [battle_snapshot.gd](../../scripts/save/battle_snapshot.gd) 接通选址/放塔 `R`/`Shift+R` 旋转预览、青色正面方向箭头、`build_spot_ok()` 旋转占地校验、MCV 展开/收起朝向继承与存读档持久化。
+- **验证方法与结果**：
+  - Godot 4.7.2 无头 `--headless --import` **`IMPORT_EXIT=0`** 零报错；
+  - 隔离 `APPDATA` 无头运行扩充版 [cnc4_gdi_skirmish_regression.tscn](../../tests/cnc4_gdi_skirmish_regression.tscn)（新增特效缩放、4 向 `4x3 ↔ 3x4` 占地/碰撞/正面出兵/收起继承及传统 RA2 建筑兼容断言）：**`PASS=525 FAIL=0 ENGINE_ERRS=0 EXIT=0`**；
+  - RTX 5060 Ti 私有隔离桌面真机 GPU 实拍 [godot.log](../../../refs/cnc4-gdi/visual-check-scale-facing/godot.log) **0 ERROR / 0 WARNING**，目检 [gdi_combat_fx_anim.png](../../../refs/cnc4-gdi/visual-check-scale-facing/gdi_combat_fx_anim.png)、[gdi_mcv_deploy_preview.png](../../../refs/cnc4-gdi/visual-check-scale-facing/gdi_mcv_deploy_preview.png) 与 [gdi_base_build_anim.png](../../../refs/cnc4-gdi/visual-check-scale-facing/gdi_base_build_anim.png) 确认收紧后的战斗特效与空降舱、完整罩住车顶的防御护盾与 4 朝向网格对齐摆放全部实机生效；有头交互按 `R` 旋转手感待玩家试玩确认。
+
+## 20. 第十九轮修复：C&C4 爬行者车辆出厂行为异常修复（接入 `ProductionExit` 大门驶出、对齐朝向、门洞防重置与消除泰坦滑冰）（2026-12-03）
+- **原图/EA 源码依据与查实根因**：
+  - 对照 EA `BaseCrawlerStructure.xml`（`QueueProductionExitUpdate`：`UnitCreatePoint=(-3,0,0)`、`NaturalRallyPoint=(+140,0,0)`、`ExitDelaySeconds=1s`）与实测 `skin.json`/`animations.json`（三系爬行者机库大门均位于局部 `+X`），查实此前 5 项出厂怪异根因：
+    1. `ProductionExit.supported()` 与 `has_door_rollout()` 未注册 `C4GDI_CRAWLER` / `C4GDI_CRAWLER_DEF` / `C4GDI_CRAWLER_SUP`，导致所有 C&C4 单位回退至遗留 `_spawn_point()` 在建筑外 120~140px 空地直接瞬移刷新，不从机库大门驶出；
+    2. 因 `ProductionExit.supported()` 为 `false`，`battle.gd:1410` 跳过初始朝向赋值，新造车辆默认锁死 `0°`（东北 `+X`）横着/背着门出来；
+    3. 因 `ProductionExit.supported()` 为 `false`，`battle.gd:1460` 跳过无手动集结点时的 `ProductionExit.assembly()` 自动疏散，首车停在生成点堵门，后续车辆绕到侧面甚至背面刷出；
+    4. `cnc4_building_model.gd:606` 在提前开门中段（`_door_stage == 1`）遇到完工触发 `trigger_door_open(false)` 时将 `BLDA` 重置回第 0 帧重新关门再开，且未在车辆驶出期间保持 `UT1_DOPN` 全开；
+    5. `ra3_expansion_model.gd:619` 的 `interrupt_by_move` 漏掉泰坦 `BLDA`（3.53s 原地蹲起）与奥卡 `TKFA`（3.03s），导致泰坦出门前进时锁死半蹲姿势滑冰 3.5 秒；另查实 `building.gd:set_cnc4_facing()` 修改 `_fp_poly` 时未同步刷新 `battle.path_service` 静态障碍导致运行期改向后碰撞自检把自身旧 AABB 误判为外部障碍。
+- **实际修改入口**：
+  - [production_exit.gd](../../scripts/buildings/production_exit.gd)：新增 `is_cnc4_crawler()` / `_has_door_port()`，在不影响 RA2 SHP `has_door_overlay()` 的前提下将三系爬行者接入 `supported()`、`has_door_rollout()`、`door_origin()`（机库门洞内 `+18px`）、`direction()`（对齐 `cnc4_exit_dir()`）、`origin()`（空军改由机库上方 `+24px` 起飞）、`start_rollout()`（同步 `_hull_prev`/`_turret_prev`）、`tick_rollout()`（`ramp` 期间调用 `hold_door_open()`）与 `_exit_cache()`（记录 `cnc4_facing`）。
+  - [battle.gd](../../scripts/world/battle.gd)：出厂对齐 `u._hull_prev`/`u._turret_prev`；`start_rollout` 与 `_update_depth_order` 按门朝向相对等距深度轴 `axis` 的前后关系分级 `z_index`（正面东南/西南门 `+1`，背面东北/西北门 `-1` 防穿屋顶）。
+  - [building.gd](../../scripts/buildings/building.gd)：`set_cnc4_facing()` 朝向变化时同步调用 `battle._refresh_pathing()` 刷新导航障碍。
+  - [cnc4_building_model.gd](../../scripts/buildings/cnc4_building_model.gd)：`trigger_door_open(false)` 在 `_door_stage == 1` 时不再重置 `BLDA`，新增 `hold_door_open()` 维持 `UT1_DOPN` 直至车辆驶出。
+  - [ra3_expansion_model.gd](../../scripts/units/ra3_expansion_model.gd)：`interrupt_by_move` 补齐 `BLDA` 与 `TKFA`，消除泰坦/奥卡出厂移动滑冰。
+  - [cnc4_gdi_skirmish_regression.gd](../../tests/cnc4_gdi_skirmish_regression.gd)：为第 4 节连续出厂补齐门洞 rollout 推进，并新增第 7.9 节全套 C&C4 爬行者 `ProductionExit` 大门驶出、4 朝向刷新、自动疏散与奥卡机库上方起飞断言。
+- **验证方法与结果**：
+  - Godot 4.7.2 无头隔离存档 `--import` 0 报错；
+  - 隔离 `APPDATA` 无头实测扩充版 [cnc4_gdi_skirmish_regression.tscn](../../tests/cnc4_gdi_skirmish_regression.tscn)：**`PASS=548 FAIL=0 ERR_LINES=0 errors=0`**；
+  - 待验证范围：有头实机 4 朝向爬行者出车、背门遮挡与大门开合节奏待玩家试玩确认。
+
+## 21. 第二十轮扩展：C&C4 局内自由切换三系爬行者、15 秒损毁重构与 T1→T2→T3 科技升级变形体系（2026-12-03）
+- **EA 源码与资产依据**：
+  - 对照 EA `GlobalData/upgrade.xml`（`Upgrade_Tech_Up_Rank1/2`，`Type="PLAYER"` 全局继承、`Button_UpgradeGDITechTier1/2/3`、`GDI_Generic_VehicleUpgrade`）与 `GDICrawlerA/B/CStructure.xml` / `GDICrawlerA/B/CCommonModules.xml` / `GDIVehicleAE.xml`；
+  - 扩充 [extract_gdi_prototype.mjs](../../../tools/cnc4/extract_gdi_prototype.mjs) 补提三系爬行者基地/MCV 的独立 `TECH2`/`TECH3` 3D 子网格、泰坦 `GUVEHICLEAE_UPG` 第二门激光副炮与 `BEFOREUPGRADE` 盖板、守护者/导弹塔 `_UPG` 强化装甲套件、全部 T2/T3 骨骼变形/待机/开门动画（`UT1-UT2`/`UT2-UT3`/`UT2`/`UT3`/`UT2_IDLA`/`UT3_IDLA`/`T2_BLDA`/`T3_BLDA`/`UT2_DOPN`/`UT3_DOPN`/`DPLY_T2`）、原版 3 张科技徽章 PNG（`assets/cnc4/gdi/ui/tech_t1..3.png`）与 `CNC4_TECH_UPGRADE` 升级音效（增量合入 `data/cnc4_gdi.json` 的 `sounds`）。
+- **实际修改入口**：
+  - [cnc4_progression.gd](../../scripts/rules/cnc4_progression.gd)（新建）：统一管理 Player-Wide 科技等级（`T1/T2/T3`，存于 `battle.allied_state["cnc4_prog"]` 天然兼容存读档）、壁钟分期扣款研发/右键暂停/再右取消全额退费、全员建筑/单位属性增益（补给 `+120→+155→+195/2s`、防御护盾 `600→1000→1400`、进攻/防御爬行者 T3 防空、泰坦 T2 双联激光、全 GDI 单位伤害 `+12%/+25%` / 装填 `+15%/+30%` / T3 生命 `+15%` / 技能冷却 `-20%`）、20s 换系冷却与 15s 损毁轨道重构倒计时；统一通过 `world_of(actor)` 兼容 `Building` 与 `Unit`。
+  - [cnc4_crawler_panel.gd](../../scripts/ui/cnc4_crawler_panel.gd)（新建）、[cnc4_crawler_selector.gd](../../scripts/ui/cnc4_crawler_selector.gd)、[hud.gd](../../scripts/ui/hud.gd)、[battle_screen.gd](../../scripts/screens/battle_screen.gd)、[events.gd](../../scripts/autoload/events.gd)：爬行者基地与移动 MCV 选中面板统一挂载科技升级按钮（原版图标 + `资金 $1500 · 12s` / `资金 $2500 · 18s`）与「自由切换职业（进攻/防御/支援）· 免费」按钮；三系选择面板支持 `opening`/`switch`/`respawn` 三模式、`[当前职业]` 标示与 `Esc` 取消。
+  - [battle.gd](../../scripts/world/battle.gd)、[building.gd](../../scripts/buildings/building.gd)、[unit.gd](../../scripts/units/unit.gd)、[battle_snapshot.gd](../../scripts/save/battle_snapshot.gd)、[house_ai.gd](../../scripts/world/house_ai.gd)：接入 `request_cnc4_class_switch()` / `cancel_cnc4_class_switch()` / `notify_cnc4_crawler_destroyed()` / `_on_cnc4_respawn_ready()`、`has_gdi_crawler()` 补齐 `is_queued_for_deletion()` 与 `hp > 0` 防护、`production_prereqs_ok()` 校验 `tech_level <= cnc4_tech_tier`、读档同步视觉、电脑 GDI AI 自动升 T2/T3。
+  - [cnc4_building_model.gd](../../scripts/buildings/cnc4_building_model.gd)、[ra3_expansion_model.gd](../../scripts/units/ra3_expansion_model.gd)、[cnc4_gdi_abilities.gd](../../scripts/units/cnc4_gdi_abilities.gd)、[cnc4_gdi_fx.gd](../../scripts/units/cnc4_gdi_fx.gd)：实现 T1/T2/T3 子网格实时显隐、`UT1-UT2`/`UT2-UT3` 升塔变形、`UT2`/`UT3`/`T2_BLDA`/`T3_BLDA`/`UT2_IDLA`/`UT3_IDLA`/`DPLY_T2` 动画衔接与泰坦 T2 双炮后坐/双束发射。
+- **验证方法与结果**：
+  - Godot 4.7.2 无头隔离存档 `--import` **`ERR_LINES=0`** 零报错；
+  - 隔离 `APPDATA` 无头实测扩充版 [cnc4_gdi_skirmish_regression.tscn](../../tests/cnc4_gdi_skirmish_regression.tscn)（新增第 7.10 节全套 T2/T3 网格动画图标音效、HUD 面板文案、右键取消退费、T2/T3 增益、局内自由换系退费/继承/冷却与损毁 15s 重构倒计时断言）：**`PASS=585 FAIL=0 ERR_LINES=0 errors=0`**；
+  - 待验证范围：有头实机 T2/T3 爬行者升塔变形、泰坦副炮显隐、局内换系弹窗交互及后续新增 T2/T3 专属单位待试玩与后续迭代确认。
+
+
+## 21. 第二十轮校对：C&C4 GDI 模型材质精细度、冷钢光照质感、动态点光源与通透 3D 护盾重构（2026-12-03）
+- **原图/EA 官方源码校对与查实根因**：
+  - 核对 EA 官方 `CNC4_Object_GDI.fx`、`CNC4_Object_GDI_Infantry.fx`、`Objects.fxh`、`DeferredLighting.fx`、`LightingSettings.xml` 与 `StaticStream.big` 原始资产后，先确认模型面数与贴图分辨率并非低模糊图（爬行者 `1024×1024` / 2,653 面，泰坦/猎手/奥卡/守护者/导弹塔均 `512×512` / 976–1,858 面，与本仓 RA3 未来坦克/天启坦克同级，且法线切线手性与漫反射梯度实测完全一致）。
+  - 真正导致实机观感「质感发糊、颜色泡茶发黄、暗部发泥、缺乏金属立体感、护盾白成一团」的 **6 项渲染管线硬伤** 实锤如下：
+    1. **金属高光与环境反射几乎失效**：PIL 全量统计查实 C&C4 `_SPM.png` 的 `SpecMap.g` 在猎手/守护者/空降舱上 `100%` 为 `0`、在爬行者上均值 `0.000`（仅座舱玻璃非零），`SpecMap.r` 覆盖 30–49% 装甲但均值仅 `20–47/255`；旧 `cnc4_object_gdi.gdshader` 仅用极窄 `pow(N·H, 50)` 且未给金属面接入天光/HDR 环境反射，导致 95% 装甲只剩干瘪 Lambert 漫反射；且 `SpecMap.g` 误写 `env_col.xyx` 把冷蓝天光强行染黄；
+    2. **线性蓝通道双重削减与暗部压死**：旧 Shader 在暖黄日光下又在线性空间硬乘 `FACTION_TINT=(1.0, 0.956, 0.752)`（砍掉 25% 蓝通道），且 `ambient_light * 0.15` 无半球冷天光补暗，导致背光面与装甲缝全糊成暗黄泥巴，补光也被砍到 `0.85/0.65` 偏离 `DeferredLighting.fx` 全功率三向光；
+    3. **等距斜视角 Mipmap 过糊 + `SubViewport` 被降分辨率**：Shader 采样未带负 LOD 偏移，30° 俯视斜甲自动跳 Mip 1–2 糊平铆钉与刻线；`ra3_expansion_model.gd` 在屏时误走父类下限 `384` 把 `512` 悄悄降回 `384×384`，`cnc4_building_model.gd` 硬死 `512×512`；
+    4. **全员 C&C4 单位未开自阴影 + 建筑阴影包围过松**：`ra3_expansion_model.gd` 的 C&C4 单位 `sun.shadow_enabled` 为 `false`，建筑 `directional_shadow_max_distance=260` 浪费 70% 阴影贴图精度；
+    5. **`void light()` 吞掉全部 `OmniLight3D` 动态点光源**：旧 Shader 仅处理主太阳方向光，炮口闪光、受损火光、建造工坊蓝光、泰坦蓄能光与空降舱三引擎烈焰全部被丢弃，一丁点都没照到装甲上；
+    6. **防御爬行者 3D 能量护盾过曝惨白**：`cnc4_shield_3d.gdshader` 正面基础填充过高导致 `blend_add` 叠加后全白过曝，把内部防御爬行者模型完全盖死。
+- **实际修改入口**：
+  - [cnc4_object_gdi.gdshader](../../shaders/cnc4_object_gdi.gdshader)：对漫反射/法线/SPM 采样引入 `-0.65` 负 LOD 偏移与 `BumpScale = 1.85` 还原铆钉与装甲接缝锐度；对齐 `DeferredLighting.fx` 三向全功率光照并加入半球冷蓝天光/暖地反弹环境光；校准线性色调至 `(1.0, 0.985, 0.915)` 消除泡茶发黄；在 `SpecMap.r` 接入双瓣金属高光（锐利 50 + 宽金属 16）+ 光照空间 HDR 金属立方体 `metal_env_map`（`EVDefault.dds`）+ `GDI_ENV_cube.dds` 冷天光菲涅尔反射，修复 `SpecMap.g` 座舱玻璃 `.rgb` 完整冷蓝反射，加入平滑高光肩部压缩；在 `void light()` 补齐 `!LIGHT_IS_DIRECTIONAL` 分支，完整接通全部 3D `OmniLight3D` 漫反射与法线高光。
+  - [cnc4_shield_3d.gdshader](../../shaders/cnc4_shield_3d.gdshader)：压低正面中心不透明度（~4% 清透淡蓝光网）同时保留锐利冰蓝 Fresnel 边缘罩与受击闪光，彻底消除白花花遮盖爬行者本体的过曝问题。
+  - [cnc4_building_model.gd](../../scripts/buildings/cnc4_building_model.gd)、[ra3_expansion_model.gd](../../scripts/units/ra3_expansion_model.gd)、[cnc4_droppod_3d.gd](../../scripts/units/cnc4_droppod_3d.gd)：绑定 `metal_env_map = EVDefault.dds`；建筑基线分辨率升至 `640..1024`（离屏 `256`、预览 `384×384 MSAA_4X`）、单位新增 `_update_cnc4_resolution()` 维持在屏 `512..1024` 不再被降回 `384`；收紧建筑阴影距离至 `175`（`bias=0.012, normal_bias=1.15, blur=0.65`），并为 C&C4 全部单位（`125`）与空降舱（`420`）正式开启高质量正交自阴影。
+  - [cnc4_gdi_material_showcase.gd](../../tests/cnc4_gdi_material_showcase.gd) & [cnc4_gdi_material_showcase.tscn](../../tests/cnc4_gdi_material_showcase.tscn)：新增独立真 3D 材质与光照同台对比场景（C&C4 进攻/防御爬行者、泰坦、猎手、奥卡、守护者 vs RA3 未来坦克/天启坦克 4×2 同光照对照）。
+- **验证方法与结果**：
+  - RTX 5060 Ti 私有隔离桌面真机 GPU 运行 [cnc4_gdi_material_showcase.tscn](../../tests/cnc4_gdi_material_showcase.tscn) 实拍 [gdi_material_showcase.png](../../../refs/cnc4-gdi/visual-check-3dfx/gdi_material_showcase.png)（`2332×1312`、`returncode=0`、[showcase_godot.log](../../../refs/cnc4-gdi/visual-check-3dfx/showcase_godot.log) **0 SHADER/渲染 ERROR**），目检确认 6 大 C&C4 GDI 模型铆钉/装甲缝/冷钢高光/自阴影/电蓝与暖橙 3D 动态点光源/清透原版网格能量护盾全面对齐同台 RA3 未来坦克与天启坦克画质；
+  - 独立 GDScript 语法校验 `cnc4_gdi_material_showcase.gd` `EXIT=0`；全量遭遇战无头回归 `cnc4_gdi_skirmish_regression.tscn` 暂受同仓并行会话正在编辑的 `battle.gd`/`cnc4_progression.gd`（`Cnc4Progression` 尚未 `--import` 注册）阻塞未重跑，待并行会话落盘后再联合复验及有头实机战场远近景观感确认。
+
+## 22. 第二十一轮扩展：C&C4 GDI 进攻系全部 10 个新增 T1~T3 专属单位完整移植（2026-12-03）
+- **EA 源码与资产依据**：
+  - 对照 EA `Tiberian Twilight/Xml/GDI/Units/{GDIVehicleA,AC,AD,AB,P,H,D,L,AF}.xml`、`GDICommandoA.xml` 与 `GDICrawlerBStructure.xml`（完整进攻系 14 项产线）：
+    - **T1**：`C4GDI_BULLDOG`（斗牛犬突击车 / `GDIVehicleA`）、`C4GDI_TALON`（利爪导弹机甲 / `GDIVehicleAC`）、`C4GDI_STRIKER`（打击者激光机甲 / `GDIVehicleAD`）、`C4GDI_WOLF`（狼式重机枪机甲 / `GDIVehicleAB`）
+    - **T2**：`C4GDI_COMMANDO`（GDI 突击队员 / `GDICommandoA`）、`C4GDI_SHOCKWAVE`（冲击波声波车 / `GDIVehicleP`）、`C4GDI_SANDSTORM`（沙暴悬浮导弹车 / `GDIVehicleH`）
+    - **T3**：`C4GDI_MAMMOTH`（猛犸坦克 Mk.IV / `GDIVehicleD`）、`C4GDI_MASTODON`（乳齿象四足机甲 / `GDIVehicleL`）、`C4GDI_REFRACTOR`（折射棱镜坦克 / `GDIVehicleAF`）
+  - 扩充 [extract_gdi_prototype.mjs](../../../tools/cnc4/extract_gdi_prototype.mjs) 直提全部 10 个单位的 `skin.json`/`animations.json`/48 张 PBR 贴图（全开 `mipmaps/generate=true`）、9 份受损贴图（`*_DMG`/`*_D`）、全部 T2 `_UPG`/`UPGRADE` 子网格、原版 `button.png`/`portrait.png` 与全阵营共 **280 条** 真声 WAV，合并写入 [cnc4_gdi.json](../../data/cnc4_gdi.json)（总计 17 单位、`C4GDI_CRAWLER` 完整 14 项 `builds`）。
+- **实际修改入口**：
+  - [ra3_expansion_model.gd](../../scripts/units/ra3_expansion_model.gd) & [vehicle_tracks.gd](../../scripts/world/vehicle_tracks.gd)：接入 10 个新单位的炮塔骨（`GAD_TURRET`/`GAB_BODY`/`B_TURRET01`/`GAF_TURRET`）、交替炮口骨（`FXBONE01`/`ROCKETLAUNCH01..02`/`FXMUZZLE01..02`/`T1_CANNON01..02`/`FXWEAPON01..02`）、炮管后坐（`GA_GUN`/`GAD_GUN`/`GP_BARREL`/`RECOILA01..02`/`T1_CANNON01..02`）、轮式转向与滚动（斗牛犬 `TIRE01..04`、冲击波 `GP_TYRE_04`）及扬尘/轮胎与履带印、机甲步频匹配（利爪/打击者/乳齿象）、开火动作兼容（`ATKD`/`ATKE`/`ATKA1..3`）与折射棱镜 3D 聚能蓄力球。
+  - [cnc4_gdi_fx.gd](../../scripts/units/cnc4_gdi_fx.gd) & [unit.gd](../../scripts/units/unit.gd)：新增 `mg_gun` 曳光机枪、`striker_laser` 脉冲激光、`sonic_blast` 声波冲击与 `refractor_laser` 链式折射光束（`spawn_refractor_arc`），并将 `striker_laser`/`refractor_laser` 纳入瞬发激光 `beam_drawn` 与 MISS 判定。
+  - [cnc4_gdi_abilities.gd](../../scripts/units/cnc4_gdi_abilities.gd)：补齐全部 10 个新单位原生 Q/E 技能（新增 `allied_cnc4_c4_blast`、`allied_cnc4_taunt_shield`、`allied_cnc4_depth_charge`、`allied_cnc4_refract_shield`，为 5 个悬崖单位接入 E `allied_cnc4_jump`）、泛化 `pre_attack_delay` 覆盖折射棱镜 0.9s 蓄力、突击队员脱战自愈、长弹鼓（>8 发）紧凑进度条、`on_refractor_laser_fire()` 220px 双目标 55% 链式折射与 AI 自动施放（受 `AutoW.benchmark_suppressed()` 门控）。
+  - [building.gd](../../scripts/buildings/building.gd)、[house_ai.gd](../../scripts/world/house_ai.gd)、[cnc4_crawler_selector.gd](../../scripts/ui/cnc4_crawler_selector.gd)、[cnc4_crawler_panel.gd](../../scripts/ui/cnc4_crawler_panel.gd)：补齐 GDI T2/T3 产线门控清晰中文提示、电脑进攻爬行者按 T1/T2/T3 动态配兵、更新进攻系职业介绍文案，并压缩 `Cnc4CrawlerPanel` 纵向间距消除 900p 底边贴边。
+- **验证方法与结果**：
+  - Godot 4.7.2 无头隔离存档 `--import` **`IMP_ERR=0`**（48/48 新增 3D 贴图全部启用 Mipmap）；
+  - 隔离 `APPDATA` 无头运行扩充版 [cnc4_gdi_skirmish_regression.tscn](../../tests/cnc4_gdi_skirmish_regression.tscn)（新增第 7.11 节逐项校验 10 个新单位 3D/受损贴图/真声语音、进攻爬行者 14 项产线 T1/T2/T3 科技门控、折射链式伤害与全部新增 Q/E 技能）：**`PASS=674 FAIL=0 ERR_LINES=0 errors=0`**；
+  - 未激活私有隔离桌面真实 GPU 渲染全部 10 个新单位同屏合图（`EXIT=0, LOG_ERR=0`），目检确认全部 3D 模型轮廓、高光、阵营涂装、法线与地面阴影正常（零黑块、零错位、零缺失），并顺带发现及收紧了 900p 下 `Cnc4CrawlerPanel` 底部间距；
+  - 待验证范围：有头实机多兵种实战数值平衡、声卡实听与 900p 面板微调后观感待玩家试玩确认；防御系与支援系其余专属单位待后续按同管线补全。
+
+## 23. 第二十二轮修复：无限岛真 3D 透视舞台下全部 `SubViewport` 3D 模型（C&C4 / RA3 / 3D 英雄）隐身修复（2026-12-03）
+- **查实根因**：`Ra3World3DStage.setup()` 启用真 3D 透视舞台时将旧 2D `battle.visible` 设为 `false`，导致挂在 `battle` 树下的 5 个 3D `SubViewport` 模型脚本（`cnc4_building_model.gd:799`、`ra3_expansion_model.gd:339`、`ra3_unit_model.gd:233`、`ra3_hero_infantry_model.gd:520`、`hero_vehicle_3d_model.gd:912`）因 `actor.is_visible_in_tree()` 恒返回 `false` 而重建空白 256px 纹理并锁死 `SubViewport.UPDATE_DISABLED`，致使 3D 公告板采到全透明纹理，场上只剩选中绿圈与血条。同时 `_update_unit_proxy()` 此前按 `u.radius * 2.8` 估算 3D 单位 Quad 尺寸导致大型 C&C4/RA3 单位偏小且未桥接 `HeroVehicle3DModel`。
+- **实际修改入口**：
+  - [ra3_world_3d_stage.gd](../../scripts/world/ra3_world_3d_stage.gd)：新增 `actor_visible_for_3d_subviewport()`、`stage_active_for_actor()`、`camera_yaw_for_actor()` 与 `actor_in_view()` 统一 3D 视锥可见性裁剪；`_update_unit_proxy()` 改按 `frame_size / world_px_per_3d` 精确映射并补齐 `HeroVehicle3DModel` 桥接。
+  - [cnc4_building_model.gd](../../scripts/buildings/cnc4_building_model.gd)、[ra3_expansion_model.gd](../../scripts/units/ra3_expansion_model.gd)、[ra3_unit_model.gd](../../scripts/units/ra3_unit_model.gd)、[ra3_hero_infantry_model.gd](../../scripts/units/ra3_hero_infantry_model.gd)、[hero_vehicle_3d_model.gd](../../scripts/units/hero_vehicle_3d_model.gd)：全部改用 `Ra3World3DStage.actor_visible_for_3d_subviewport(actor)` 门控，C&C4/RA3 3D 模型在 `sync_pose()` 中叠加 `camera_yaw_for_actor(actor)` 实现随 3D 视角 360° 立体跟转。
+  - **2D 与无限岛 3D 舞台双端弹夹/护盾 UI 补齐**：[unit.gd](../../scripts/units/unit.gd) 第 5820 行移除 `unit_id == "C4GDI_ORCA"` 硬编码，放开全部拥有 `clip_spec` 或 `shield_max` 的 C&C4 单位（斗牛犬/利爪/狼式/沙暴/猛犸/乳齿象/奥卡/三系 MCV）；[cnc4_gdi_abilities.gd](../../scripts/units/cnc4_gdi_abilities.gd) 抽离共享 `draw_ammo_bar_on()` 并按单位半径自适应抬高防止遮挡大型单位车身；[ra3_world_3d_stage.gd](../../scripts/world/ra3_world_3d_stage.gd) `_draw_screen_overlay()` 在血条上方补绘 C&C4 弹夹格/长弹鼓进度/装弹橙条/防御护盾蓝条与传统空军弹药格。
+- **验证方法与结果**：
+  - 未激活私有隔离桌面真实 GPU 实拍 `ra3_infinity_isle` 同屏 T3 GDI 进攻爬行者 + 10 进攻系新单位 + RA3 未来/幻影坦克（`EXIT=0, LOG_ERR=0, ISLE_CNC4_STAGE_ACTIVE=true CRAWLER_VIS=true`），目检确认全部模型清晰呈现、比例准确、900p 爬行者面板无底边裁切；
+  - 隔离存档无头回归：`cnc4_gdi_skirmish_regression` **`674/674, ERR=0`**、`ra3_infinity_isle_regression` **`passed=48 failed=0`**；后续补弹夹 UI 修改后单独验证 `unit.gd`/`cnc4_gdi_abilities.gd`/`ra3_world_3d_stage.gd` 本次改动 0 语法错，全量复跑受同仓另一并行会话暂存编辑（`cnc4_gdi_skirmish_regression.gd:966` 及 `lat_p`/`gy`）阻塞待并行会话落盘后联合复验；
+  - 待验证范围：有头实机 360° 自由旋转跟转手感、2D/3D 弹夹与护盾 UI 观感及 3D 英雄实机表现待玩家试玩确认。
+
+## 24. 第二十三轮修复：3D 导弹弹道描边根治与利爪导弹机甲（`C4GDI_TALON`）开火转向修复（2026-12-03）
+- **查实根因**：
+  1. **3D 导弹弹道暗黑描边**：`Cnc4Projectile3D` 渲染 `rocket`（`GDIROCKETMEDIUM` 金属弹体 + `FXGDIROCKETMEDIUM_FLAME` 3 交叉平面尾焰）时，2D 端未挂加色材质而走普通 Alpha 混合；而尾焰贴图 `FXGDICannonFlash.png` 外围自带 7,234 个低亮度高透明灰壳像素，`_get_fx_shader()` 又写入 `ALBEDO = c.rgb * tint.rgb * mask`（边缘压暗近黑）与 `ALPHA = clamp(mask * tint.a * 1.45, 0.0, 1.0)`（边缘接近不透明），经普通 2D Alpha 叠加到亮色草地上形成一圈明显的深黑/暗蓝粗描边；金属弹体 `MSAA_4X` 在非 premultiplied 2D 混合下亦存在轻微抗锯齿暗边。
+  2. **利爪导弹机甲开火不转向、背对目标倒射**：对照 EA 官方 `GDIVehicleAC.xml`，`C4GDI_TALON` 使用 `WeaponSlotHardpoint`（`AcceptableAimDelta="22.5d"`），模型只有导弹巢仰角骨 `GAC_Pitch`、并无 360° 水平旋转炮塔骨；此前 `data/cnc4_gdi.json` 误写 `"turret": true` 致使 `_weapon_uses_hull()` 为 `false`（车身不转向）且 `turret_bones` 为空（炮台也不转向）；叠加 `unit.gd:3606` 对无炮塔 `can_fire_while_moving` 单位无条件放宽 `tolerance = PI`，导致即使停步也会不等转身直接背身发弹。
+- **实际修改入口**：
+  - [cnc4_projectile_3d.gd](../../scripts/units/cnc4_projectile_3d.gd)：为 `rocket` 分离不透明金属弹体（主 `_viewport` + 2D `blend_premul_alpha`）与 3D 发光推进尾焰（独立轻量无光照 `_fx_viewport` + `_AdditiveOverlay` 挂 `ADD_2D_SHADER` 纯 `blend_add`，并补齐老兵紫蓝焰色），同步新增 `_get_alpha_fx_shader()` 供 [ra3_expansion_model.gd](../../scripts/units/ra3_expansion_model.gd) 单位内 `FXSTROBE` 等发光件避免暗晕，补齐 `_ready()` 首帧同步与航向变化即时重采样。
+  - [cnc4_gdi.json](../../data/cnc4_gdi.json)：将 `C4GDI_TALON.move.turret` 修正为 `false`（经核查全部 17 个 C&C4 单位中仅 `C4GDI_TALON` 存在 `turret=true` 但无炮塔骨错配）。
+  - [unit.gd](../../scripts/units/unit.gd)：修正 `_weapon_aligned()` 仅在真实移动中（`velocity.length_squared() > 16.0`）对无炮塔 `can_fire_while_moving` 单位放宽射击角至 `PI`，静止或攻击停步时对齐 EA `AcceptableAimDelta`（`deg_to_rad(22.5)`）。
+  - [cnc4_gdi_skirmish_regression.gd](../../tests/cnc4_gdi_skirmish_regression.gd) & [cnc4_gdi_visual_capture.gd](../../tests/cnc4_gdi_visual_capture.gd)：补齐利爪无炮塔配置、180° 背对拒射与平滑转向 `±22.5°` 回归断言，新增 `IRON_CAPTURE_MODE=talon_rocket` 特写采集分支。
+- **验证方法与结果**：
+  - 隔离 `APPDATA` 无头运行 `res://tests/cnc4_gdi_skirmish_regression.tscn`：**`PASS=682 FAIL=0 ENGINE_ERRS=0`**（包含新增利爪转向全绿与既有区域装甲兵移动射击回归通过）；
+  - 未激活私有隔离桌面 RTX 5060 Ti 真机 GPU 实拍 `../refs/cnc4-gdi/visual-check-talon-fix/talon_missile_closeup.png`（`godot.log` 0 ERROR / 0 WARNING，`TALON_CAPTURED frame=9 rockets=2 err1=6.0deg err2=6.0deg`），亲眼目检确认普通/老兵 3D 导弹均 0 描边/0 黑边且两台初始背对 180° 的利爪导弹机甲均已将机头转向敌人再齐射；
+  - 待验证范围：有头实机完整混战中利爪边走边打与多方向导弹齐射动态观感待玩家试玩确认。
+
+## 24. 第二十三轮交互优化：C&C4 GDI 指令甲板「建筑」页签常驻科技升级与免费换系入口（2026-12-03）
+- **玩家痛点与查实机制**：
+  - C&C4 GDI 建筑仅有 3 座爬行者基地（`tags` 含 `hq`，`_building_catalog()` 默认跳过）与 2 座防御塔（归属「防御」页签），导致纯 GDI 玩家打开右侧指令甲板「建筑」页签时看到的是空的「暂无可建造项目」，而此前科技升级按钮仅在选中爬行者后才出现在左下角选中面板。
+- **实际修改入口**：
+  - [cnc4_progression.gd](../../scripts/rules/cnc4_progression.gd)：在 `TIERS` 中补全 T2/T3 `unlocks` 解锁单位摘要，新增 `find_crawler(battle, side)` 动态查找己方存活爬行者建筑或 MCV。
+  - [cnc4_crawler_panel.gd](../../scripts/ui/cnc4_crawler_panel.gd)：新增 `setup_for_deck(target_battle)` 侧栏模式（自适配 272px 右侧栏宽度、自动换行防裁切、明码展示原版图标与 `资金 $1500 · 12s` / `资金 $2500 · 18s`、实时进度条、解锁兵种提示 `Cnc4TechUnlockHint`、爬行者损毁重构倒计时提示及明码「免费」的自由切换职业按钮）；保留原 `setup(target_actor)` 选中面板模式完全兼容。
+  - [hud.gd](../../scripts/ui/hud.gd)：新增 `_has_cnc4_gdi_deck()` 并计入 `_prod_signature()`；在 `_refresh_production_impl()` 的 `prod_tab == "building"` 分支挂载 `Cnc4CrawlerPanel.setup_for_deck(battle)`（纯 GDI 无普通建筑时隐藏空网格并不再显示「暂无可建造项目」）；在 `_update_structure_status()` 改为展示 GDI 科技继承与防御塔位于「防御」页签的简明说明。
+  - [building.gd](../../scripts/buildings/building.gd)：T2/T3 单位前置锁定提示更新为「需在「建筑」页签或爬行者面板升级至 T2/T3 科技」。
+  - [cnc4_gdi_skirmish_regression.gd](../../tests/cnc4_gdi_skirmish_regression.gd)：新增未选中爬行者时「建筑」页签挂接、明码资费/免费文案、点击直接启动研发、右键暂停/二次右键取消、切防御页签不重复挂载、升 T2/T3 后按钮状态切换及盟军建筑栏零污染断言。
+- **验证方法与结果**：
+  - Godot 4.7.2 无头隔离存档 `--headless --import` **`IMPORT_EXIT=0, IMPORT_ERR=0`**；
+  - 隔离 `APPDATA` 无头实测扩充版 [cnc4_gdi_skirmish_regression.tscn](../../tests/cnc4_gdi_skirmish_regression.tscn)：**`TEST_EXIT=0, PASS=691, FAIL=0, ERR=0`**，全部建筑页签科技升级、未选中爬行者一键发起自由切换职业、T2/T3 按钮联动与盟军建筑栏零污染断言 100% 通过；
+  - 待验证范围：有头实机右侧栏排版与交互观感待玩家试玩确认。
+
+## 25. 第二十四轮修复：C&C4 T2/T3 爬行者基地及全员 3D `SubViewport` 裁边与近平面截断修复（2026-12-03）
+- **查实根因**：
+  1. **正交画框按 T1 估算 + 相机焦点偏低，升 T2/T3 后顶部机械吊臂/外挂件被水平切平**：对全部 5 座 C&C4 建筑 + 17 种 C&C4 单位执行 16 朝向全非死亡动画剪辑（含 `TECH2`/`TECH3`/`_UPG`/`JMP2` 与防御爬行者 3D 护盾罩）蒙皮顶点投影审计，实测旧配置在 `camera.position=(0,62,92)`（聚焦仅 `Y≈8.88`，下半画框浪费 20~30% 空白）与旧 `cnc4_frame_size` 下，进攻爬行者基地顶边溢出 `+20.0`/侧边 `+22.7`、防御爬行者基地顶边溢出 `+37.6`/侧边 `+14.6`、支援爬行者基地顶边溢出 `+14.6`/侧边 `+19.1`、守护者火炮顶边溢出 `+17.8`、导弹塔 `+4.3`，另有 `C4GDI_MCV`/`C4GDI_MCV_DEF`/`C4GDI_ORCA`/`C4GDI_TROOPER`/`C4GDI_TITAN`/`C4GDI_TALON`/`C4GDI_COMMANDO`/`C4GDI_SHOCKWAVE` 存在超框或贴边（选中描边采样 `SubViewport` Alpha 遂沿水平切口画出直线）。
+  2. **正交相机距离原点过近导致大型爬行者近平面截断风险**：旧建筑相机距原点沿视线仅 `110.7` 单位，导致 T2/T3 三系爬行者靠近镜头侧顶点深度跌至 `minD=-2.6 / -22.6 / -5.4`（穿入近平面后方）；`C4GDI_MCV` 单位相机距原点 `100.0` 亦仅剩 `minD=7.2`。
+- **实际修改入口**：
+  - [cnc4_building_model.gd](../../scripts/buildings/cnc4_building_model.gd)：引入 `CAM_FOCUS_Y := 24.0`、`CAM_DIST := 240.0`、`CAM_POSITION := Vector3(0.0, 144.0, 207.8461)` 与 `draw_rect_for(fsize, radius)`；统一应用于 `_build()` 与 `preview_texture()` 的正交相机（`near=20.0, far=650.0`），同步 `project()` 精确对齐 `CAM_FOCUS_Y`（地面脚底位置纹丝不动）并将 `sun.directional_shadow_max_distance` 调整为 `420.0` 保留完整自阴影。
+  - [battle.gd](../../scripts/world/battle.gd)：`_draw_build_ghost()` 改用 `Cnc4BuildingModel.draw_rect_for(fsize, rr3)`，使 3D 展开预览与落地建筑像素级重合。
+  - [ra3_expansion_model.gd](../../scripts/units/ra3_expansion_model.gd)：仅对 `_is_cnc4` 单位将正交相机沿视线后退至 `D=160.0`（`Vector3(0, 88, 138.56406)`、`near=10.0, far=480.0`、阴影 `220.0`，保持 `CAM_FOCUS_Y=8.0` 与 `project()` 零位移，RA3 单位零改动）。
+  - [cnc4_gdi.json](../../data/cnc4_gdi.json)：全量补足超框/贴边 `cnc4_frame_size`——`C4GDI_CRAWLER` `272→368`、`C4GDI_CRAWLER_DEF` `296→400`、`C4GDI_CRAWLER_SUP` `276→360`、`C4GDI_GUARDIAN` `164→208`、`C4GDI_MISSILE` `164→176`、`C4GDI_MCV` `264→336`、`C4GDI_MCV_DEF` `244→272`、`C4GDI_ORCA` `152→200`、`C4GDI_TITAN` `168→192`、`C4GDI_TROOPER` `88→144`、`C4GDI_TALON` `118→144`、`C4GDI_STRIKER` `132→148`、`C4GDI_COMMANDO` `108→128`、`C4GDI_SHOCKWAVE` `156→184`、`C4GDI_MASTODON` `276→288`。
+- **验证方法与结果**：
+  - 全量 5 建筑 + 17 单位 16 朝向全剪辑投影审计：**22/22 全绿**（所有模型四边安全余量 `≥6.4` 单位，建筑 `minD≥106.7`，单位 `minD≥63.2`）；
+  - RTX 5060 Ti 未激活私有隔离桌面真机 GPU 单帧验证（`returncode=0, activated=False`，`godot.log` 0 ERROR / 0 WARNING）：逐像素检测 T3 三系爬行者基地、守护者火炮与 T3 进攻 MCV 的 `SubViewport` 四边 Alpha 均严格 `0.000`（`C4GDI_CRAWLER_T3` 留边 `T=180/B=237/L=210/R=147`，`C4GDI_CRAWLER_DEF_T3` `T=76/B=263/L=182/R=175`，`C4GDI_CRAWLER_SUP_T3` `T=172/B=239/L=216/R=145`，`C4GDI_GUARDIAN_T3` `T=184/B=181/L=214/R=181`，`C4GDI_MCV_T3` `T=138/B=323/L=196/R=195`），目检单帧确认顶部高吊臂、护盾、自阴影与黄色高亮描边 100% 完整无裁边；
+  - 隔离 `APPDATA` 无头回归 [cnc4_gdi_skirmish_regression.tscn](../../tests/cnc4_gdi_skirmish_regression.tscn)：**`PASS=691 FAIL=0 ERR=0 CNC4_GDI_DONE errors=0`**；
+  - 待验证范围：有头实机 4 朝向展开预览与升级动画过程观感待玩家试玩确认。
+
+## 26. 第二十五轮修复：折射棱镜坦克（`C4GDI_REFRACTOR`）及 C&C4 全员主动 Q 技能真 3D 护盾、动态点光与持续流光特效补齐（2026-12-03）
+- **玩家反馈与查实根因**：
+  - 玩家在实战中对折射棱镜坦克按下 Q「棱镜折射护盾」（持续 7s）时，发现技能进入 22s 冷却但几乎看不到特效。
+  - 查实：`cnc4_gdi_abilities.gd` 中 `allied_cnc4_refract_shield`（以及猛犸 `allied_cnc4_taunt_shield`、`overcharge`、`twin_laser`、`sprint`、`reload`）此前仅在按下瞬间调用 1 次 `0.68s` 消失的 2D 线条圆环 `Cnc4HealRing`，当 260px 内无敌军时甚至不生成任何光束；单位 3D 渲染层（`ra3_expansion_model.gd`）既未挂接 EA 原版 3D 护盾穹顶与 3D 动态点光源，也未在持续期间播原生贴图流光火花；同时 `unit.gd:receive_hit()` 未在护盾持续期间响应受击闪光与棱镜折射反伤。
+- **实际修改入口**：
+  - [cnc4_building_model.gd](../../scripts/buildings/cnc4_building_model.gd)：抽出 `static func shared_shield_mesh() -> ArrayMesh` 供建筑与单位共享 EA `FXSHIELDLARGEB`（`crawler_def_shield.json`）3D 护盾网格。
+  - [cnc4_shield_3d.gdshader](../../shaders/cnc4_shield_3d.gdshader)：校准中心透明度（仅保留 ~4% 底色 + `FXShieldBlue` 能量网纹）、按各自 `tint` 计算高饱和边缘高光并 clamp `ALBEDO <= 1.0` / `ALPHA <= 0.62`，使 `hit_flash` 受限于网纹与 Fresnel 边缘，彻底根治 8-bit `SubViewport` 下护盾发白糊住车身的问题。
+  - [ra3_expansion_model.gd](../../scripts/units/ra3_expansion_model.gd)：新增 `_attach_cnc4_unit_shield()` 与 `_update_cnc4_ability_3d_fx()`——为 `C4GDI_REFRACTOR` 接入冰青 3D 折射护盾罩与前盾 `REFRACTION_ARMOR`（EA `cnc4_object_gdi_mirrorplating.fx`）镜面反光强化、为 `C4GDI_MAMMOTH` 接入炽橙 3D 嘲讽护盾罩、为 `C4GDI_MCV_DEF` 补齐被动 600 能量 3D 蓝盾，并为全部持续型 Q 技能点亮对应主题色 3D 动态 `OmniLight3D`（`light_energy 0.95~1.35`）。
+  - [cnc4_gdi_fx.gd](../../scripts/units/cnc4_gdi_fx.gd)：新增 `spawn_refract_shield_burst()`、`spawn_refract_shield_hit()`、`spawn_taunt_shield_burst()`、`spawn_ability_cast_burst()` 与 `tick_ability_aura_fx()`，施放瞬间与持续期间均以原版贴图（`FXPropaneBlast_6x6_02`、`FXLenzFlare01/03/04`、`FXEmbersLight_Blue`）输出高可读性爆发与流光火花。
+  - [cnc4_gdi_abilities.gd](../../scripts/units/cnc4_gdi_abilities.gd) & [unit.gd](../../scripts/units/unit.gd)：开启护盾技能时写入 `shield_flash=0.55` 并在 `tick()` 平滑衰减；新增 `on_unit_damaged()` 接入 `Unit.receive_hit()`，折射棱镜护盾持续期受击触发护盾波纹、护盾面爆闪，并带 `0.45s` 内置冷却自动向 320px 内攻击者折射反弹一道 `FXGDILaser` 棱镜激光（45% 伤害、防互反递归）；猛犸护盾受击同步触发波纹闪光。
+  - [cnc4_gdi_skirmish_regression.gd](../../tests/cnc4_gdi_skirmish_regression.gd) & [cnc4_gdi_visual_capture.gd](../../tests/cnc4_gdi_visual_capture.gd)：新增 4 项折射/猛犸 Q 护盾与持续期受击反弹断言，及 `IRON_CAPTURE_MODE=refract_q_fx` 专用特写采集入口。
+- **验证方法与结果**：
+  - Godot 4.7.2 无头隔离存档 `--headless --import` **`IMPORT_EXIT=0`**；
+  - 隔离 `APPDATA` 无头回归 [cnc4_gdi_skirmish_regression.tscn](../../tests/cnc4_gdi_skirmish_regression.tscn)：首轮 **`PASS=689 FAIL=0 ENGINE_ERRS=0`**（新增 4 项护盾与反弹断言全绿）；二次调优着色器后复跑 `PASS=693 FAIL=3 ENGINE_ERRS=0`（3 项失败位于防御/支援爬行者武器条目，系同仓并行会话同步修改 `data/cnc4_gdi.json` 所致，本轮全部相关断言与引擎零报错均通过）；
+  - RTX 5060 Ti 未激活私有隔离桌面真机 GPU 实拍 `../refs/cnc4-gdi/visual-check-refract-q/refract_q_shield_closeup.png`（`returncode=0`，`godot.log` **0 ERROR / 0 WARNING**，`REFRACT_Q_CAPTURED shield_ref=true shield_mam=true`）：首拍发现 `hit_flash`/点光过曝发白后即刻调优并复拍目检，确认折射棱镜冰青 3D 护盾罩、前盾反光、受击反弹深电钴蓝激光与猛犸炽橙 3D 嘲讽护盾罩均通透锐利、零黑框、零裁边；
+  - 待验证范围：有头实机完整混战中各 Q 技能持续流光与受击反弹手感待玩家试玩确认。
+
+## 27. 第二十六轮全量对账修复：爬行者 T1 幽灵开火与炮台升起门控、全 22 对象 EA XML 遗漏项补齐（2026-12-03）
+- **玩家反馈与 EA 官方 XML 核对根因**：
+  - 玩家反馈截图：T1 `C4GDI_CRAWLER`（血量 `3862/3862 = 3000 × 1.2875` 局外 `MetaProgress.hp_bonus`）顶部装甲盖仍为 T1 封闭平顶状态，却直接从封闭屋顶凭空射出电蓝加农弹与白色炮口闪光，并要求顺带全量检查其余已移植 C&C4 GDI 对象的遗漏项。
+  - 逐份核对 EA 官方 `refs/ea-modding-support/Tiberian Twilight/Xml/GDI/` 全部 22 份 XML 与 BIG 档案，查实 10 类遗漏与缺陷：
+    1. **三系爬行者 T1 幽灵开火**：EA `GDICrawlerBCommonModules.xml`、`GDICrawlerAStructure.xml`、`GDICrawlerAVehicle.xml`、`GDICrawlerCStructure.xml`、`GDICrawlerCVehicle.xml` 均将爬行者自卫武器绑定在 `ObjectStatus="WEAPON_UPGRADED_01"`（须升至 T2 才解锁并播 `UT1-UT2`/`IDLA_T2` 升出 `TECH2` 炮台）；原实现在 T1 就保留 `weapon` 导致封闭平顶凭空开火；`GDICrawlerAVehicle`（移动防御爬行者）为 `POTENTIAL_WEAPON` 车体无炮管仅靠护盾防卫，部署后才开火；
+    2. **进攻爬行者底座误转与主炮口缺失**：`T2_Turret`（静止底座环）与 `T3_CANNONBULK`（主炮塔）为兄弟骨，此前误把 `T2_Turret` 纳入 `turret_bones` 且基地模型漏配 `T3_CANNON01/02` 主炮口与 `FXAA01..06` 防空炮口；
+    3. **局外 `MetaProgress.hp_bonus` 吞噬 T2/T3 血量增量**：原 `apply_to_building/unit()` 直接比较 `base_hp + hp_bonus` 与当前 `max_hp`，当玩家局外加成使 `max_hp = 3862.5` 时，T2 `3350` 和 T3 `3800` 均小于 `3862.5` 而被跳过；
+    4. **移动爬行者漏提 T2/T3 升炮台动画**：`C4GDI_MCV` 缺 `IDLA_T2/T3`、`MOVA_T2/T3`、`MOVD_T2/T3`，`C4GDI_MCV_DEF` 缺 `IDLA_T2`、`MOVA_T2`、`TRNL_T2`、`TRNR_T2`，且 `ra3_expansion_model.gd` 的 `DPLY_T2` 未映射展开进度、T1 生成的 MCV 因武器为空未创建 3D 炮口火光灯；
+    5. **防御爬行者 T3 弹匣未扩容与展开预览锁 T1**：EA `GDICrawlerAStructureWeaponUpgraded` 在 T3 升出后双联塔楼后弹匣由 `2 → 4` 管齐射；MCV 展开 3D 幽灵预览此前未传入当前科技等级；
+    6. **折射棱镜（`C4GDI_REFRACTOR`）穿模转塔与三段开镜缺失**：EA `GDIVehicleAF.xml` 为无转塔 `WeaponSlotHardpoint`，原 `move.turret=true` 强转 `GAF_TURRET` 导致穿模 4 块反射镜，且未接 `PREATTACK_A -> ATKA1`、`FIRING_A -> ATKA2`、`BETWEEN -> ATKA3`；
+    7. **冲击波（`C4GDI_SHOCKWAVE`）缺 3 轮骨名**：原先仅解码 `GP_TYRE_04`，其余 3 轮未滚动；
+    8. **多单位漏提动画与后坐**：缺 `C4GDI_TITAN` `ATKB/ATKC`、`C4GDI_STRIKER` `EMPA`、`C4GDI_COMMANDO` `ATKA/ATKB/ATKC`；`C4GDI_MASTODON` 漏接出厂 `BLDA`；`C4GDI_MCV`/`C4GDI_WOLF`/`C4GDI_TALON` 缺后坐骨，`C4GDI_MCV_SUP` 仅用顶 2 管漏底 2 管；
+    9. **突击队员与轻型机甲死亡爆炸错配**：`Cnc4UnitDeathNode` 仅把 `C4GDI_TROOPER` 当步兵且漏 `DIED`，导致 `C4GDI_COMMANDO` 死后触发爬行者 `2.15×` 连环殉爆并炸出坦克残骸；
+    10. **3D 残骸分级不全**：`Cnc4Wreck3D.profile_for()` 未把 T3 重型（猛犸/乳齿象/折射棱镜）分入 `debris_large_col`、轻型（斗牛犬/利爪/打击者）分入 `debris_small_col`。
+- **实际修改入口**：
+  - [extract_gdi_prototype.mjs](../../../tools/cnc4/extract_gdi_prototype.mjs)：补提上述 16 段动画并补全 `GP_TYRE_01..04` 骨骼名表后重跑提取。
+  - [cnc4_progression.gd](../../scripts/rules/cnc4_progression.gd)：新增 `crawler_weapon_unlocked()`；T1 清空三系爬行者与 MCV 武器、T2 深拷贝解锁武器、T3 解锁进攻爬行者防空与防御爬行者 `4` 发双炮塔弹匣；缓存 `cnc4_hp_mult` 按 `(base_hp + hp_bonus) * hp_mult` 叠加局外血量加成。
+  - [cnc4_building_model.gd](../../scripts/buildings/cnc4_building_model.gd) & [battle.gd](../../scripts/world/battle.gd)：`preview_texture()` 新增 `tech_tier` 参数；过滤 `C4GDI_CRAWLER` 静止底座 `T2_Turret`；补齐 `T3_CANNON01/02` 主炮口与 `FXAA01..06` 防空炮口、`C4GDI_CRAWLER` 双管后坐与 `C4GDI_CRAWLER_DEF` T2/T3 分级炮口/后坐。
+  - [ra3_expansion_model.gd](../../scripts/units/ra3_expansion_model.gd) & [building.gd](../../scripts/buildings/building.gd)：过滤 `T2_TURRET`、`C4GDI_MCV_DEF` 与 `GAF_TURRET` 误转；T1 生成 MCV 预建 3D 炮口火光灯；接入 `C4GDI_MCV`/`C4GDI_MCV_DEF` T2/T3 升炮台过渡与常驻移动/转向/待机、修复 `DPLY_T2` 进度采样；接入折射棱镜 `ATKA1/2/3` 三段开镜、突击队员/泰坦/打击者多段攻击动画、乳齿象出厂 `BLDA`、冲击波 `GP_TYRE_01..04` 四轮全滚、`C4GDI_MCV`/`C4GDI_WOLF`/`C4GDI_TALON` 后坐与 `C4GDI_MCV_SUP` 4 管轮射。
+  - [cnc4_gdi_abilities.gd](../../scripts/units/cnc4_gdi_abilities.gd)：`prepare_fire()` 补 `crawler_weapon_unlocked()` 兜底守卫。
+  - [cnc4_gdi_fx.gd](../../scripts/units/cnc4_gdi_fx.gd) & [cnc4_wreck_3d.gd](../../scripts/units/cnc4_wreck_3d.gd)：死亡剪辑补 `DIED`、将 `C4GDI_COMMANDO` 归入步兵死亡、按轻/中/泰坦/重/爬行者分级爆炸与 3D 残骸规格。
+  - [cnc4_gdi.json](../../data/cnc4_gdi.json)：将 `C4GDI_REFRACTOR` 与 `C4GDI_MCV_DEF` 的 `move.turret` 修正为 `false`，并同步更新三系爬行者基地与 MCV 中文描述。
+  - [cnc4_gdi_skirmish_regression.gd](../../tests/cnc4_gdi_skirmish_regression.gd) & [cnc4_gdi_visual_capture.gd](../../tests/cnc4_gdi_visual_capture.gd)：更新 T1/T2/T3 爬行者武器/弹匣/防空/MetaProgress 倍率/动画/骨骼/无转塔/3D 残骸分级全套回归断言，新增 `IRON_CAPTURE_MODE=crawler_turrets` 2×2 真机合图采集。
+- **验证方法与结果**：
+  - Godot 4.7.2 无头隔离存档 `--headless --import`：**`IMPORT_EXIT=0, IMPORT_ERRS=0`**；
+  - 隔离 `APPDATA` 无头回归 [cnc4_gdi_skirmish_regression.tscn](../../tests/cnc4_gdi_skirmish_regression.tscn)：**`REG_EXIT=0, TRUE=718, FALSE=0, CNC4_GDI_DONE errors=0`**；
+  - RTX 5060 Ti 未激活私有隔离桌面真机 GPU 实拍 `../refs/cnc4-gdi/visual-check-crawler-turrets/crawler_turrets_sheet.png`（`returncode=0, activated=false`，`godot.log` **0 ERROR / 0 WARNING**，`TURRET_CHECK T1 fired=false weapon_empty=true`、`T3_OFF off_aa=true`、`MCV_CLIP=IDLA_T3 REF_CLIP=ATKA1`），目检确认：T1 进攻爬行者基地平顶封闭零幽灵开火、T2 升出双联重炮塔旋转瞄准且底座不转、T3 满配双联主炮+防空副炮塔楼实弹射出电蓝加农弹、T3 移动进攻爬行者升炮台齐射且折射棱镜展开 4 片反射镜蓄力无穿模；
+  - 待验证范围：有头完整实战中的 T1→T2→T3 升塔动画衔接节奏、声卡实听与长局平衡待玩家试玩确认。

@@ -11,7 +11,7 @@ static func active(unit) -> bool:
 	return is_instance_valid(unit) and unit is Unit and unit.unit_id=="TTNK" and unit.special.get("academy_hero")=="TTNK" and unit.special.has(KEY) and R.active(unit)
 
 static func promote(_meta,world,unit) -> void:
-	if not BattleRequest.extensions_enabled() or not AlliedAbilities.alive(unit) or unit.unit_id!="TTNK" or R.temporary(unit):return
+	if not BattleRequest.extensions_enabled() or not AlliedAbilities.alive(unit) or unit.side != "ally" or BattleRequest.is_ai_house(unit.side) or unit.unit_id!="TTNK" or R.temporary(unit):return
 	var deployed:Dictionary=world.allied_state.get_or_add("leizhu_deployed",{})
 	if deployed.has(unit.side):return
 	deployed[unit.side]=true

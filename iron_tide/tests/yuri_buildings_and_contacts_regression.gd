@@ -153,8 +153,8 @@ func test_yuri_contacts_and_permits() -> void:
 	# Expedition still rejects Yuri as player starting faction
 	check(not Expedition.start("尤里", "", 101), "Expedition does not allow Yuri as starting player faction")
 	# All 16 contacts parity
-	check(Contacts.PEOPLE.size() == 16 and Gifts.ITEMS.size() == 16, "16 total expedition contacts and keepsakes")
-	check(Gifts.ICON_SHEET.get_size() == Vector2(1024, 64), "keepsakes.svg expanded to 16 tiles (1024x64)")
+	check(Contacts.PEOPLE.size() == 19 and Gifts.ITEMS.size() == 19, "19 total expedition contacts and keepsakes")
+	check(Gifts.ICON_SHEET.get_size() == Vector2(1216, 64), "keepsakes.svg expanded to 19 tiles (1216x64)")
 	for id in ["marta", "karlo", "elias"]:
 		var p: Dictionary = Contacts.PEOPLE[id]
 		check(p.country == "尤里", id + " belongs to Yuri faction")

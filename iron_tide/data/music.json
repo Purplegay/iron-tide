@@ -1,5 +1,17 @@
 {
   "tracks": [
+    {"id":"gdi_explore","faction":"gdi","stage":"explore","title":"GDI · 探索","file":"res://assets/music/gdi-explore.mp3"},
+    {"id":"gdi_threat","faction":"gdi","stage":"threat","title":"GDI · 接近敌军","file":"res://assets/music/gdi-threat.mp3"},
+    {"id":"gdi_first_fight","faction":"gdi","stage":"first_fight","title":"GDI · 首次交火","file":"res://assets/music/gdi-first_fight.mp3"},
+    {"id":"gdi_battle","faction":"gdi","stage":"battle","title":"GDI · 小规模交战","file":"res://assets/music/gdi-battle.mp3"},
+    {"id":"gdi_big_fight","faction":"gdi","stage":"big_fight","title":"GDI · 大规模交战","file":"res://assets/music/gdi-big_fight.mp3"},
+    {"id":"gdi_post_combat","faction":"gdi","stage":"post_combat","title":"GDI · 交火结束","file":"res://assets/music/gdi-post_combat.mp3"},
+    {"id":"gdi_disadvantage","faction":"gdi","stage":"disadvantage","title":"GDI · 我方受挫","file":"res://assets/music/gdi-disadvantage.mp3"},
+    {"id":"gdi_victory","faction":"gdi","stage":"victory","title":"GDI · 胜势","file":"res://assets/music/gdi-victory.mp3"},
+    {"id":"gdi_match_win","faction":"gdi","stage":"match_win","title":"GDI · 胜利结算","file":"res://assets/music/gdi-match_win.mp3"},
+    {"id":"gdi_small_enemy","faction":"gdi","stage":"small_enemy","title":"GDI · 摧毁敌方爬行者","file":"res://assets/music/gdi-small_enemy.mp3"},
+    {"id":"gdi_big_enemy","faction":"gdi","stage":"big_enemy","title":"GDI · 激战中摧毁敌方爬行者","file":"res://assets/music/gdi-big_enemy.mp3"},
+    {"id":"gdi_big_player","faction":"gdi","stage":"big_player","title":"GDI · 激战中失去爬行者","file":"res://assets/music/gdi-big_player.mp3"},
     {"id":"allied_combat_1","faction":"allied","stage":"battle","title":"Rock and Awe","file":"res://assets/music/rock-and-awe.mp3","artist":"Tim Wynn"},
     {"id":"allied_combat_2","faction":"allied","stage":"battle","title":"Bring it!","file":"res://assets/music/bring-it.mp3","artist":"Tim Wynn"},
     {"id":"allied_uprising","faction":"allied","stage":"uprising","title":"Allied Combat Uprising","file":"res://assets/music/allied-combat-uprising.mp3","artist":"Tim Wynn"},

@@ -1,0 +1,165 @@
+{
+  "sounds": {
+    "specs": {
+      "r3sfx_repair_sparks": {
+        "source": "AudioEvent:Global_RepairDrone_Sparks_DelayedLoop",
+        "sounds": [
+          "r3sfx_wbrepair_dronesparka",
+          "r3sfx_wbrepair_dronesparkb",
+          "r3sfx_wbrepair_dronesparkc",
+          "r3sfx_wbrepair_dronesparkd",
+          "r3sfx_wbrepair_dronesparke",
+          "r3sfx_wbrepair_dronesparkf",
+          "r3sfx_wbrepair_dronesparkg",
+          "r3sfx_wbrepair_dronesparkh",
+          "r3sfx_wbrepair_dronesparki",
+          "r3sfx_wbrepair_dronesparkj",
+          "r3sfx_wbrepair_dronesparkk",
+          "r3sfx_wbrepair_dronesparkl",
+          "r3sfx_wbrepair_dronesparkm",
+          "r3sfx_wbrepair_dronesparkn",
+          "r3sfx_wbrepair_dronesparko",
+          "r3sfx_wbrepair_dronesparkp",
+          "r3sfx_wbrepair_dronesparkq",
+          "r3sfx_wbrepair_dronesparkr",
+          "r3sfx_wbrepair_dronesparks",
+          "r3sfx_wbrepair_dronesparkt",
+          "r3sfx_wbrepair_dronesparku"
+        ],
+        "volume": 30,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
+      }
+    },
+    "entries": {
+      "r3sfx_wbrepair_dronesparku": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkU.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 932
+      },
+      "r3sfx_wbrepair_dronesparkt": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkT.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1000
+      },
+      "r3sfx_wbrepair_dronesparks": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkS.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1068
+      },
+      "r3sfx_wbrepair_dronesparkr": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkR.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 872
+      },
+      "r3sfx_wbrepair_dronesparkq": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkQ.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 814
+      },
+      "r3sfx_wbrepair_dronesparkp": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkP.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 916
+      },
+      "r3sfx_wbrepair_dronesparko": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkO.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 841
+      },
+      "r3sfx_wbrepair_dronesparkn": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkN.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 902
+      },
+      "r3sfx_wbrepair_dronesparkm": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkM.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 874
+      },
+      "r3sfx_wbrepair_dronesparkl": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkL.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 692
+      },
+      "r3sfx_wbrepair_dronesparkk": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkK.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 867
+      },
+      "r3sfx_wbrepair_dronesparkj": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkJ.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 908
+      },
+      "r3sfx_wbrepair_dronesparki": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkI.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 999
+      },
+      "r3sfx_wbrepair_dronesparkh": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkH.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 870
+      },
+      "r3sfx_wbrepair_dronesparkg": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkG.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 917
+      },
+      "r3sfx_wbrepair_dronesparkf": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkF.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 979
+      },
+      "r3sfx_wbrepair_dronesparke": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkE.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 901
+      },
+      "r3sfx_wbrepair_dronesparkd": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkD.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 903
+      },
+      "r3sfx_wbrepair_dronesparkc": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 988
+      },
+      "r3sfx_wbrepair_dronesparkb": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 976
+      },
+      "r3sfx_wbrepair_dronesparka": {
+        "file": "res://assets/ra3/t1_soviet/repair_audio/AudioFile_WBRepair_droneSparkA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 706
+      }
+    }
+  }
+}

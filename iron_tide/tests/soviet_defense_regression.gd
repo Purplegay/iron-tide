@@ -7,6 +7,73 @@ func ready_building(id: String, point: Vector2):
 	b._buildup_play = -1
 	return b
 
+class ProjectionFixture extends RefCounted:
+	var _building_proxies := {}
+	var _unit_proxies := {}
+	func _proxy_billboard_rect(rec): return rec.rect
+	func world_2d_to_3d(p, _water, lift): return Vector3(p.x, lift, p.y)
+	func world_3d_to_screen(p): return Vector2(p.x * 0.6, p.z * 0.4 - p.y)
+	func unit_visual_turret(unit): return unit.turret_angle
+	func _projected_facing(_origin, _angle, _art, _count): return 0
+
+func check_projected_charge(coil, trooper, supply, shot) -> void:
+	const Feedback = preload("res://scripts/world/ra3_stage_feedback.gd")
+	var stage := ProjectionFixture.new()
+	var body := Rect2(100, 40, 320, 252)
+	var hand := Rect2(Vector2(15, 310), RA2Art.frame_size(trooper._ra2))
+	stage._building_proxies[coil.get_instance_id()] = {"rect":body, "body_art":coil._ra2, "body_frame":1}
+	stage._unit_proxies[trooper.get_instance_id()] = {"rect":hand, "body_art":trooper._ra2, "root":{"position":Vector3.ZERO}}
+	var socket: Array = trooper._weapon_art.muzzles[0]
+	var muzzle := hand.position + Vector2(socket[0], socket[1])
+	var sphere := Vector2(284, 72)
+	var incoming := Feedback.projected_strands(stage, supply)
+	var outgoing := Feedback.projected_strands(stage, shot)
+	check(incoming.size() == 3 and outgoing.size() == 3, "three projected coil strands")
+	for strand in incoming:
+		check(strand[0].distance_to(muzzle) < 0.01 and strand[-1].distance_to(sphere) < 0.01, "projected charge connects hand and damaged sphere")
+	for strand in outgoing:
+		check(strand[0].distance_to(sphere) < 0.01, "projected discharge starts at damaged sphere")
+	stage._building_proxies.clear()
+	stage._unit_proxies.clear()
+	var fallback := Feedback.projected_strands(stage, supply)
+	check(fallback[0][-1].is_equal_approx(Feedback.surface(stage, supply.to, 1.6)), "missing proxies preserve ordinary projection")
+
+class RaisedGround extends Node2D:
+	func ground_lift_px(_point: Vector2) -> float:
+		return 42.0
+
+func check_raised_coil(coil) -> void:
+	var terrain := RaisedGround.new()
+	var raised := Building.new()
+	terrain.add_child(raised)
+	raised.building_id = coil.building_id
+	raised._ra2 = coil._ra2
+	raised.radius = coil.radius
+	raised.position = coil.position
+	raised.max_hp = coil.max_hp
+	raised.hp = coil.hp
+	var shift := Iso.dir(Support.tip(raised) - Support.tip(coil))
+	check(shift.distance_to(Vector2.UP * 42.0) < 0.01, "coil electrode follows terrain height")
+	terrain.free()
+
+func check_electrode(coil) -> void:
+	var original_hp: float = coil.hp
+	var mirror := Iso.MIRROR
+	for health in [1.0, 0.5, 0.2]:
+		coil.hp = coil.max_hp * health
+		coil._build_fog_pose()
+		# NATSLA 本体、常态与放电图层的球心，按实际绘制的画布原点对照。
+		var center := Vector2(79.5, 13.0) if health == 1.0 else Vector2(92, 16)
+		var drawn: Vector2 = coil._ra2_cached_base + center + Vector2.UP * coil._ground_lift_px()
+		for mirrored in [false, true]:
+			Iso.MIRROR = mirrored
+			for zoom in [0.75, 1.75]:
+				var projected: Vector2 = Iso.dir(Support.tip(coil) - coil.global_position) * zoom
+				check(projected.distance_to(drawn * zoom) < 0.01, "coil electrode hp=%s mirror=%s zoom=%s" % [health, mirrored, zoom])
+	Iso.MIRROR = mirror
+	coil.hp = original_hp
+	coil._build_fog_pose()
+
 func scene_checks() -> void:
 	start_soviet("苏俄","allied","prebuilt")
 	screen.hud.prod_tab = "defense"
@@ -59,6 +126,8 @@ func scene_checks() -> void:
 	trooper.order_stop()
 	check(AlliedAbilities.default_order(trooper,coil)=="tesla_charge" and AlliedAbilities.use(trooper,"tesla_charge",coil),"friendly context command")
 	trooper._cd_timer = 0
+	check_electrode(coil)
+	check_raised_coil(coil)
 	var coil_hp: float = coil.hp
 	AlliedAbilities.tick_action(trooper,0.1)
 	Support.update_weapon(coil)
@@ -91,6 +160,7 @@ func scene_checks() -> void:
 	if bolts.size() >= 2:
 		var shot: Effects.ElectricBolt = bolts.back()
 		var supply: Effects.ElectricBolt = bolts[bolts.size() - 2]
+		check_projected_charge(coil, trooper, supply, shot)
 		check(supply.color == Color8(252,252,84) and supply.to == shot.from and shot.from == Support.tip(coil), "charge arrives and discharge starts on same electrode")
 		check(shot.to == ground.art_center() and shot.color == Color8(252,252,84), "overcharged bolt hits target with alternate palette")
 		if DisplayServer.get_name() != "headless":

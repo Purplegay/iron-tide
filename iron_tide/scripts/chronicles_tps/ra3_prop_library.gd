@@ -105,7 +105,8 @@ static func spawn_vehicle(
 	yaw_deg: float = 0.0,
 	holo_mode: bool = false,
 	p_name: String = "",
-	house_hex: String = ""
+	house_hex: String = "",
+	house_side: String = "ally"
 ) -> Node3D:
 	var entry := _load_vehicle_entry(vehicle_id)
 	if entry.is_empty():
@@ -146,7 +147,9 @@ static func spawn_vehicle(
 		skin.add_bind(i, g_rest.affine_inverse())
 	rig.reset_bone_poses()
 
-	var resolved_hex := house_hex if not house_hex.is_empty() else ChroniclesCatalog.ally_house_hex()
+	var resolved_hex := house_hex
+	if resolved_hex.is_empty():
+		resolved_hex = ChroniclesCatalog.enemy_house_hex() if house_side == "enemy" else ChroniclesCatalog.ally_house_hex()
 	var house_col := Color(resolved_hex)
 	var holo_mat: StandardMaterial3D = _make_holo_mat() if holo_mode else null
 	var is_burnt := bool(entry.get("burnt", false))
@@ -175,6 +178,7 @@ static func spawn_vehicle(
 	if not house_shader_mats.is_empty():
 		holder.set_meta("ra3_house_mats", house_shader_mats)
 		holder.set_meta("ra3_house_color", house_col)
+		holder.set_meta("ra3_house_side", house_side)
 
 	model_root.scale = Vector3.ONE * sc
 	model_root.position = Vector3(
@@ -184,20 +188,30 @@ static func spawn_vehicle(
 	)
 	return holder
 
-## 递归刷新场景树内所有由 ChroniclesRa3Props 生成的 RA3 3D 载具/建筑阵营色
-static func refresh_tree_house_color(root: Node, house_col: Color) -> void:
+## 递归刷新场景树内所有由 ChroniclesRa3Props 与动态阵营材质生成的 3D 载具/建筑/物件阵营色
+static func refresh_tree_house_color(root: Node, house_col: Color, enemy_col: Color = Color(-1.0, -1.0, -1.0)) -> void:
 	if root == null:
 		return
+	var side := str(root.get_meta("ra3_house_side", "ally"))
+	var target_col := enemy_col if (side == "enemy" and enemy_col.r >= 0.0) else house_col
 	if root.has_meta("ra3_house_mats"):
 		var mats = root.get_meta("ra3_house_mats")
 		if mats is Array:
 			for m_raw in mats:
 				var sm := m_raw as ShaderMaterial
 				if sm != null:
-					sm.set_shader_parameter("house_color", house_col)
-		root.set_meta("ra3_house_color", house_col)
+					sm.set_shader_parameter("house_color", target_col)
+		root.set_meta("ra3_house_color", target_col)
+	if root.has_meta("house_std_mats"):
+		var std_mats = root.get_meta("house_std_mats")
+		if std_mats is Array:
+			for sm_raw in std_mats:
+				var std_m := sm_raw as StandardMaterial3D
+				if std_m != null:
+					std_m.albedo_color = target_col
+		root.set_meta("ra3_house_color", target_col)
 	for child in root.get_children():
-		refresh_tree_house_color(child, house_col)
+		refresh_tree_house_color(child, house_col, enemy_col)
 
 ## 生成一个按真实身高归一化、脚底严格贴地 y=0、正面朝向 -Z、支持独立受击闪白的真 3D 步兵/建筑实体
 ## 返回 {root: Node3D, mats: Array[StandardMaterial3D], height: float, span: float}
@@ -325,9 +339,9 @@ static func _load_static_entry(prop_id: String) -> Dictionary:
 	if not STATIC_PROPS.has(prop_id):
 		return {}
 	var path := DISGUISE_ROOT + str(STATIC_PROPS[prop_id])
-	if not FileAccess.file_exists(path):
+	if not AssetIO.has_json(path):
 		return {}
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var parsed = AssetIO.load_json(path, null)
 	if not (parsed is Dictionary):
 		return {}
 	var row: Dictionary = parsed
@@ -429,9 +443,9 @@ static func _load_vehicle_entry(vehicle_id: String) -> Dictionary:
 	var spec: Dictionary = VEHICLE_SPECS[vehicle_id]
 	var folder := str(spec.folder)
 	var path := folder + str(spec.file)
-	if not FileAccess.file_exists(path):
+	if not AssetIO.has_json(path):
 		return {}
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var parsed = AssetIO.load_json(path, null)
 	if not (parsed is Dictionary):
 		return {}
 	var source: Dictionary = parsed

@@ -40,7 +40,8 @@ func exercise_mode(mode: String) -> void:
 			remove_actor(friendly); remove_actor(hostile)
 		check(ifv.logistics.request_unload(), tag + "unload command accepted")
 		ifv.logistics.tick(0.5)
-		check(passenger.embarked_in == null and ifv._active_weapon() == original, tag + "unload restores original missile weapon")
+		var expected_missile: Dictionary = ifv._vet_elite_weapon if ifv.veteran_level >= 2 and not ifv._vet_elite_weapon.is_empty() else original
+		check(passenger.embarked_in == null and ifv._active_weapon() == expected_missile, tag + "unload restores original missile weapon")
 		remove_actor(passenger)
 	var tank = actor("MTNK", "ally", Vector2(1700, 1600))
 	check(not tank.logistics.request_board(ifv), tag + "vehicles cannot enter IFV")
@@ -340,10 +341,10 @@ func stealth_and_swimming(tag: String) -> void:
 		stage.get_texture().get_image().save_png(output_dir.path_join(tag.trim_suffix(": ") + "-abilities.png"))
 	check(battle.request_ability(0) == 1, tag + "IFV real skill entry unloads passenger")
 	ifv.logistics.tick(0.5)
-	check(ifv.logistics.passengers.is_empty() and ifv._ra2_tur.get("key") == "FV_tur", tag + "native unload restores original model")
+	check(ifv.logistics.passengers.is_empty() and ifv._ra2_tur.get("key") == "FV_tur" and ifv.veteran_level == 0 and ifv._active_weapon() == ifv.weapon, tag + "native unload restores original model")
 
 func resolve_ra3_hits(delta: float = 0.1) -> void:
 	# Advance the real serialized impact path, only in fixtures that freeze physics.
 	for shot in battle.projectiles_root.get_children():
 		if shot is Projectile and shot.splinters.has("ra3_hit_delay"):
-			shot._physics_process(delta)
+			shot._physics_process(delta * BattleClock.NORMAL_SCALE)

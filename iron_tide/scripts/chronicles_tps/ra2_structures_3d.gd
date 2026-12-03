@@ -429,9 +429,9 @@ static func _load_pack(folder_id: String) -> Dictionary:
 		return _cache[folder_id]
 	var dir_path := ASSET_ROOT + folder_id + "/"
 	var skin_path := dir_path + "skin.json"
-	if not FileAccess.file_exists(skin_path):
+	if not AssetIO.has_json(skin_path):
 		return {}
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(skin_path))
+	var parsed = AssetIO.load_json(skin_path, null)
 	if not (parsed is Dictionary):
 		return {}
 	var src: Dictionary = parsed
@@ -447,8 +447,8 @@ static func _load_pack(folder_id: String) -> Dictionary:
 	var anim_slots: Dictionary = {}
 	var anim_clips: Dictionary = {}
 	var anim_path := dir_path + "animations.json"
-	if FileAccess.file_exists(anim_path):
-		var aparsed = JSON.parse_string(FileAccess.get_file_as_string(anim_path))
+	if AssetIO.has_json(anim_path):
+		var aparsed = AssetIO.load_json(anim_path, null)
 		if aparsed is Dictionary:
 			anim_slots = aparsed.get("slots", {})
 			anim_clips = aparsed.get("clips", {})
@@ -739,8 +739,8 @@ static func _load_pack(folder_id: String) -> Dictionary:
 	# 读取独立动态子件（extras.json：door / gag / arm / charge）
 	var extras_pack: Dictionary = {}
 	var epath := dir_path + "extras.json"
-	if FileAccess.file_exists(epath):
-		var eparsed = JSON.parse_string(FileAccess.get_file_as_string(epath))
+	if AssetIO.has_json(epath):
+		var eparsed = AssetIO.load_json(epath, null)
 		if eparsed is Dictionary:
 			for slot_key in eparsed.keys():
 				var edata: Dictionary = eparsed[slot_key]
@@ -1252,6 +1252,10 @@ func set_damage_ratio(ratio: float) -> void:
 		var sm := m_raw as ShaderMaterial
 		if sm != null:
 			sm.set_shader_parameter("damage_ratio", _damage_ratio)
+	for m_raw in _ext_build_mats:
+		var sm := m_raw as ShaderMaterial
+		if sm != null:
+			sm.set_shader_parameter("damage_ratio", _damage_ratio)
 
 func get_damage_ratio() -> float:
 	return _damage_ratio
@@ -1635,6 +1639,10 @@ func _apply_build_shader_state(shader_prog: float, clip_below: bool = false) -> 
 			sm.set_shader_parameter("clip_below_base", clip_below)
 			sm.set_shader_parameter("build_glow_color", glow_v)
 
+func finish_build_animation() -> void:
+	if _build_active:
+		_finish_build_animation()
+
 func _finish_build_animation() -> void:
 	_build_active = false
 	_build_manual_mode = false
@@ -1740,19 +1748,25 @@ func get_muzzle_world_pos() -> Vector3:
 
 func set_house_color(col: Color) -> void:
 	house_color = col
+	_build_glow_color = col
 	if _is_holo:
 		return
 	for m_raw in _shader_mats:
 		var sm := m_raw as ShaderMaterial
 		if sm != null:
 			sm.set_shader_parameter("house_color", house_color)
+			sm.set_shader_parameter("build_glow_color", Vector3(col.r, col.g, col.b))
 	for m_raw in _ext_build_mats:
 		var sm := m_raw as ShaderMaterial
 		if sm != null:
 			sm.set_shader_parameter("house_color", house_color)
+			sm.set_shader_parameter("build_glow_color", Vector3(col.r, col.g, col.b))
 	for smat in _scaffold_mats:
 		if smat != null:
 			smat.set_shader_parameter("house_color", house_color)
+	if _build_scan_mat != null:
+		_build_scan_mat.albedo_color = Color(col.r, col.g, col.b, 0.52)
+		_build_scan_mat.emission = col
 
 func get_house_color() -> Color:
 	return house_color
@@ -1914,8 +1928,16 @@ func update_pose(dt: float, aim_dir: Vector3 = Vector3(0, 0, -1), pitch_rad: flo
 			var sm := m_raw as ShaderMaterial
 			if sm != null:
 				sm.set_shader_parameter("hit_flash", f)
+		for m_raw in _ext_build_mats:
+			var sm := m_raw as ShaderMaterial
+			if sm != null:
+				sm.set_shader_parameter("hit_flash", f)
 	elif not _is_holo:
 		for m_raw in _shader_mats:
+			var sm := m_raw as ShaderMaterial
+			if sm != null and float(sm.get_shader_parameter("hit_flash")) > 0.0:
+				sm.set_shader_parameter("hit_flash", 0.0)
+		for m_raw in _ext_build_mats:
 			var sm := m_raw as ShaderMaterial
 			if sm != null and float(sm.get_shader_parameter("hit_flash")) > 0.0:
 				sm.set_shader_parameter("hit_flash", 0.0)

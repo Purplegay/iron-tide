@@ -51,8 +51,8 @@ func exercise(mode: String) -> void:
 	var rocket: Unit = world.spawn_unit("CMISL", "ally", p)
 	close(tanya.base_speed, 49.5, mode + " Tanya retail base before terrain")
 	close(tanya.base_speed * tanya.terrain_move_factor(), 39.6, mode + " Tanya clear cruise")
-	close(tank.base_speed, 825.0 * 7 / 65, mode + " retail drive pace")
-	close(ship.base_speed, 825.0 * 6 / 65, mode + " retail naval pace")
+	close(tank.base_speed, 825.0 * 7 / 65 * Rules.VEHICLE_NAVAL_PACE_SCALE, mode + " harmonized vehicle drive pace")
+	close(ship.base_speed, 825.0 * 6 / 65 * Rules.VEHICLE_NAVAL_PACE_SCALE, mode + " harmonized naval pace")
 	close(jet.flight.max_speed(), jet.move_speed, mode + " aircraft uses base derived speed")
 	close(jet.base_speed, 115.5, mode + " retail aircraft pace")
 	var eagle: Unit = world.spawn_unit("BEAG", "ally", p)
@@ -87,7 +87,7 @@ func exercise(mode: String) -> void:
 		checked_catalog += 1
 	check(checked_catalog > 100, mode + " full populated catalog")
 	print("Movement catalog ", mode, ": ", checked_catalog)
-	close(Rules.base_speed(Rules.profile({"id":"CBLC","ra2":true}, "yr_sov01"), 0), 825.0 * 3 / 65, mode + " mission overrides inherit stock locomotor")
+	close(Rules.base_speed(Rules.profile({"id":"CBLC","ra2":true}, "yr_sov01"), 0), 825.0 * 3 / 65 * Rules.VEHICLE_NAVAL_PACE_SCALE, mode + " mission overrides inherit stock locomotor")
 	check(Rules.profile({"id":"MTNK","ra2":false}, "").is_empty(), mode + " extension definitions not overridden")
 	close(Rules.terrain_factor({"type":"wheel"}, "railroad"), 0.5, mode + " wheel railroad factor")
 	close(tanya.terrain_move_factor(), 0.8, mode + " Tanya clear factor")
@@ -130,7 +130,7 @@ func exercise(mode: String) -> void:
 			tank._move_water_safe()
 			await get_tree().process_frame
 		print("YR movement straight tank: ", mode, " ", tank.position.x - straight_from.x, " world units in 15 physics steps")
-		close(tank.position.x - straight_from.x, 1650.0 * 7.0 / 65.0, mode + " 30 rule ticks in 15 physics steps")
+		close(tank.position.x - straight_from.x, 1650.0 * 7.0 / 65.0 * Rules.VEHICLE_NAVAL_PACE_SCALE, mode + " 30 rule ticks harmonized tank in 15 physics steps")
 		tank.global_position = straight_from
 		tank.velocity = Vector2.ZERO
 		BattleClock.set_speed(2.0)
@@ -139,7 +139,7 @@ func exercise(mode: String) -> void:
 			tank._move_toward(straight_from + Vector2(420,0), tank.get_physics_process_delta_time(), false)
 			tank._move_water_safe()
 			await get_tree().process_frame
-		close(tank.position.x - straight_from.x, 3300.0 * 7.0 / 65.0, mode + " 2x moves twice the 1x distance")
+		close(tank.position.x - straight_from.x, 3300.0 * 7.0 / 65.0 * Rules.VEHICLE_NAVAL_PACE_SCALE, mode + " 2x moves twice the 1x distance")
 		BattleClock.set_speed(1.0)
 		tank.process_mode = Node.PROCESS_MODE_DISABLED
 	var ore = preload("res://scripts/world/native_ore.gd").spawn(world, Vector2i((p/55.0).floor()), "ore", 4)

@@ -238,9 +238,14 @@ var warzone_editor_draw_cb: Callable
 var warzone_editor_overlay_cb: Callable
 var _countries: Dictionary = {}
 var cnc4_crawler_class: String = ""
+var cnc4_pending_power: String = ""
 var _cnc4_drop_pending: bool = false
 var _cnc4_drop_pos: Vector2 = Vector2.ZERO
 var _cnc4_drop_as_mcv: bool = false
+var _cnc4_switch_source: Node = null
+var _cnc4_redeploy_mode: bool = false
+var _cnc4_redeploy_hp_ratio: float = 1.0
+var _cnc4_redeploy_facing: int = -1
 const GDI_CRAWLER_BUILDINGS := ["C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF", "C4GDI_CRAWLER_SUP"]
 const GDI_CRAWLER_MCVS := ["C4GDI_MCV", "C4GDI_MCV_DEF", "C4GDI_MCV_SUP"]
 var production_technology = preload("res://scripts/rules/production_technology.gd").new()
@@ -268,6 +273,7 @@ var neighborhood = simulation.neighborhood
 var bridge_traffic := preload("res://scripts/world/bridge_traffic.gd").new()
 var camera: Camera2D
 var ground: Node2D
+var stage_3d = null
 var _overpass = null
 var enemy_root: Node2D
 var projectiles_root: Node2D
@@ -300,7 +306,145 @@ var ended: bool = false
 var paused: bool = false
 
 # 建造
+const BuildFeedback = preload("res://scripts/ui/ra3_build_feedback.gd")
+var build_feedback_ms := 0
 var armed_build: String = ""
+var _build_facing: int = Cnc4BuildingModel.DEFAULT_FACING
+var _build_rotate_held: bool = false
+var _build_pad_locked := false
+var _build_rotate_mode: String = ""
+var _build_rotate_anchor: Vector2 = Vector2.INF
+var _build_rotate_press_screen: Vector2 = Vector2.ZERO
+var _build_rotate_cursor_world: Vector2 = Vector2.INF
+var _build_rotate_dragged: bool = false
+const BUILD_ROTATE_DRAG_SLOP := 14.0
+
+func _active_rotatable_building_data() -> Dictionary:
+	if command_mode == "mcv_site":
+		var u = selected_mcv()
+		if u != null:
+			var bd := GameData.get_building(u.deploy_building_id())
+			return bd if bd.has("cnc4_model") else {}
+	if not armed_build.is_empty():
+		var bd := GameData.get_building(armed_build)
+		return bd if bd.has("cnc4_model") else {}
+	return {}
+
+func can_rotate_build_preview() -> bool:
+	return not _active_rotatable_building_data().is_empty()
+
+func is_build_rotating() -> bool:
+	return _build_rotate_held and _build_rotate_anchor.is_finite() and can_rotate_build_preview()
+
+const OreSites = preload("res://scripts/world/isle_ore.gd")
+# OreNode.xml 沿局部 +X 偏移 180 SAGE 单位，烘焙地图每逻辑格 50 单位。
+const ORE_PAD_OFFSET := 180.0 * OreSites.CELL / 50.0
+const ORE_SNAP_RADIUS := 2.5 * OreSites.CELL
+
+func refinery_pad(bid: String, cursor: Vector2, opening_owner := "") -> Dictionary:
+	if bid not in ["GAREFN", "NAREFN", "R3S_REF"] or not map_layout().begins_with("ra3_"):
+		return {}
+	var rules: Dictionary = NativeMaps.data(map_layout()).get("ore_rules", {})
+	var bd := GameData.get_building(bid)
+	var best := {}
+	var distance := INF if not opening_owner.is_empty() else ORE_SNAP_RADIUS
+	for drill in rules.get("drills", []):
+		var site := OreSites.site_info(rules, Vector2i(drill[0], drill[1]))
+		if site.is_empty(): continue
+		var front := Vector2.from_angle(deg_to_rad(45.0 - float(site.yaw_deg)))
+		var pad: Vector2 = site.pos + front * ORE_PAD_OFFSET
+		var d := cursor.distance_to(pad)
+		if opening_owner.is_empty():
+			d = minf(d, cursor.distance_to(site.pos))
+		if d >= distance: continue
+		var facing := Cnc4BuildingModel.facing_for_world_dir(bd, -front * ORE_PAD_OFFSET) if bd.has("cnc4_model") else -1
+		if not opening_owner.is_empty():
+			if not build_spot_ok(pad, bd, true, opening_owner, null, true, "", false, facing).ok: continue
+		best = {"pos": pad, "facing": facing}
+		distance = d
+	return best
+
+func _build_cursor_pos(cursor: Vector2) -> Vector2:
+	var pad := refinery_pad(armed_build, cursor)
+	if pad.is_empty(): return snap_build_pos(cursor)
+	if pad.facing >= 0: _build_facing = pad.facing
+	return pad.pos
+
+func build_preview_world_pos(fallback_world: Vector2) -> Vector2:
+	if preview_override != Vector2.INF:
+		return _build_cursor_pos(preview_override)
+	if is_build_rotating():
+		return _build_rotate_anchor
+	return _build_cursor_pos(fallback_world)
+
+func begin_build_rotate(world_pos: Vector2, screen_pos: Vector2) -> bool:
+	if not can_rotate_build_preview():
+		return false
+	_build_rotate_held = true
+	_build_rotate_mode = "mcv_site" if (command_mode == "mcv_site" and selected_mcv() != null) else "armed_build"
+	_build_rotate_anchor = _build_cursor_pos(world_pos)
+	_build_pad_locked = not refinery_pad(armed_build, world_pos).is_empty()
+	_build_rotate_press_screen = screen_pos
+	_build_rotate_cursor_world = world_pos
+	_build_rotate_dragged = false
+	queue_redraw()
+	if is_instance_valid(hp_overlay):
+		hp_overlay.queue_redraw()
+	return true
+
+func update_build_rotate(world_pos: Vector2, screen_pos: Vector2) -> void:
+	if not _build_rotate_held:
+		return
+	var bd := _active_rotatable_building_data()
+	if bd.is_empty():
+		cancel_build_rotate()
+		return
+	_build_rotate_cursor_world = world_pos
+	if not _build_rotate_dragged and screen_pos.distance_to(_build_rotate_press_screen) >= BUILD_ROTATE_DRAG_SLOP:
+		_build_rotate_dragged = true
+	if _build_rotate_dragged and not _build_pad_locked:
+		var dir := world_pos - _build_rotate_anchor
+		if dir.length_squared() >= 16.0:
+			var next_f := Cnc4BuildingModel.facing_for_world_dir(bd, dir, _build_facing)
+			if next_f != _build_facing:
+				_build_facing = next_f
+	queue_redraw()
+	if is_instance_valid(hp_overlay):
+		hp_overlay.queue_redraw()
+
+func finish_build_rotate(shift_pressed: bool = false) -> bool:
+	if not _build_rotate_held:
+		return false
+	var anchor := _build_rotate_anchor
+	var mode := _build_rotate_mode
+	cancel_build_rotate()
+	if mode == "mcv_site" and command_mode == "mcv_site":
+		_issue_command_at(anchor, shift_pressed)
+	elif mode == "armed_build" and not armed_build.is_empty():
+		_try_place_building(anchor, true)
+	queue_redraw()
+	if is_instance_valid(hp_overlay):
+		hp_overlay.queue_redraw()
+	return true
+
+func cancel_build_rotate() -> void:
+	_build_pad_locked = false
+	_build_rotate_held = false
+	_build_rotate_mode = ""
+	_build_rotate_anchor = Vector2.INF
+	_build_rotate_cursor_world = Vector2.INF
+	_build_rotate_dragged = false
+
+func rotate_build_facing(step: int = 1) -> bool:
+	if _build_pad_locked or not can_rotate_build_preview():
+		return false
+	_build_facing = Cnc4BuildingModel.normalize_facing(_build_facing + step)
+	var bd := _active_rotatable_building_data()
+	var cells := Building.foundation_cells_for_data(bd, _build_facing)
+	var cell_txt := ("（%dx%d）" % [cells.x, cells.y]) if (cells.x > 0 and cells.y > 0) else ""
+	Events.emit_message("朝向：%s%s" % [Cnc4BuildingModel.facing_label(_build_facing), cell_txt], Color(0.55, 0.92, 1.0))
+	queue_redraw()
+	return true
 
 # —— 电力（RA2）——
 # 事实源：rules.ini 建筑 Power=（正=发电/负=耗电）+ [General] Min/MaxLowPowerProductionSpeed
@@ -375,9 +519,15 @@ var view_zoom: float = DEFAULT_VIEW_ZOOM
 # 交互：悬停高亮 / 指令模式 / 点击反馈
 var hover_entity = null
 var command_cursor = null
-var command_mode: String = ""
+var command_mode: String = "":
+	set(value):
+		if command_mode == "ra3_protocol" and value != command_mode:
+			Ra2Sfx.drop_queued_eva(Ra2Sfx.PROTOCOL_TARGET)
+		command_mode = value
 ## 已武装的超级武器建筑（等待地图点击目标）。
 var _armed_superweapon = null
+## 已武装的 RA3 苏联指挥官机密协议槽位（等待地图选点或目标）。
+var _armed_protocol_slot: String = ""
 var _chrono_source_point := Vector2.INF
 var _order_marks: Array = []
 var _last_click_ms: int = 0
@@ -490,6 +640,7 @@ func cancel_pointer_gestures() -> void:
 	_edge_from_world=false
 	_edge_from_right_panel=false
 	formation_gesture.reset()
+	cancel_build_rotate()
 	if is_instance_valid(move_order_overlay): move_order_overlay.queue_redraw()
 	dragging = false
 	_rmb_panning = false
@@ -759,6 +910,10 @@ func _build_world() -> void:
 			if NativeMaps.has(map_layout()):
 				for row in [["GAPOWR",Vector2(-170,40)],["GAPILE",Vector2(170,30)],["GAREFN",Vector2(-190,190)]]:
 					var bid:String=roster_id(row[0],"ally")
+					var pad := refinery_pad(bid, hq_pos, "ally")
+					if not pad.is_empty():
+						starting_refinery = _place_building(bid, "ally", pad.pos, true, false, false, pad.facing)
+						continue
 					var anchor: Vector2 = hq_pos + row[1]
 					var site := Vector2.INF
 					if preload("res://scripts/expedition/rules.gd").active():
@@ -863,7 +1018,7 @@ func _build_world() -> void:
 	if mission.get("id")==HeadGames.ID: HeadGames.arrive(self)
 	# Initial miners use the same collision-checked exit as manufactured miners.
 	# Fixed offsets next to the HQ can place their bodies inside its footprint.
-	for i in range(2):
+	for i in range(1 if map_layout().begins_with("ra3_") else 2):
 		if starting_refinery == null or starting_refinery.building_id == "YAREFN":
 			break
 		var exit_pos: Vector2 = starting_refinery._spawn_point(roster_id("CMIN"))
@@ -935,61 +1090,197 @@ func needs_cnc4_crawler_selection() -> bool:
 
 func has_gdi_crawler(owner_side: String = "ally") -> bool:
 	for b in _buildings_for_side(owner_side):
-		if is_instance_valid(b) and not b._dead and b.building_id in GDI_CRAWLER_BUILDINGS:
+		if is_instance_valid(b) and not b.is_queued_for_deletion() and not b._dead and b.hp > 0.0 and b.building_id in GDI_CRAWLER_BUILDINGS:
 			return true
 	for u in units:
-		if is_instance_valid(u) and not u._dead and u.side == owner_side and u.unit_id in GDI_CRAWLER_MCVS:
+		if is_instance_valid(u) and not u.is_queued_for_deletion() and not u._dead and u.hp > 0.0 and u.side == owner_side and u.unit_id in GDI_CRAWLER_MCVS:
 			return true
 	return false
+
+func cnc4_tech_tier(owner_side: String = "ally") -> int:
+	return Cnc4Progression.tech_tier(self, owner_side)
+
+func request_cnc4_class_switch(source: Node) -> bool:
+	var reason := Cnc4Progression.switch_reason(self, source)
+	if not reason.is_empty():
+		Events.emit_message(reason, Color(1.0, 0.72, 0.42))
+		return false
+	_cnc4_switch_source = source
+	_cnc4_drop_pos = source.global_position
+	_cnc4_drop_as_mcv = source is Unit
+	_cnc4_redeploy_mode = true
+	_cnc4_redeploy_hp_ratio = clampf(float(source.hp) / maxf(1.0, float(source.max_hp)), 0.40, 1.0)
+	_cnc4_redeploy_facing = source.cnc4_facing if source is Building else Cnc4BuildingModel.facing_from_angle(float(source.hull_angle))
+	if DisplayServer.get_name() != "headless":
+		Events.cnc4_crawler_selector_requested.emit("switch")
+	return true
+
+func cancel_cnc4_class_switch() -> void:
+	_cnc4_switch_source = null
+	_cnc4_redeploy_mode = false
+	_cnc4_redeploy_hp_ratio = 1.0
+	_cnc4_redeploy_facing = -1
+	_cnc4_drop_pending = false
+
+func _has_any_ally_forces() -> bool:
+	for b in _buildings_for_side("ally"):
+		if is_instance_valid(b) and not b._dead and b.hp > 0.0:
+			return true
+	for u in units:
+		if is_instance_valid(u) and not u._dead and u.side == "ally" and u.hp > 0.0:
+			return true
+	return false
+
+func notify_cnc4_crawler_destroyed(owner_side: String, _pos: Vector2) -> void:
+	if ended or owner_side != "ally" or roster_faction("ally") != "gdi":
+		return
+	if _cnc4_switch_source != null or _cnc4_drop_pending:
+		return
+	if has_gdi_crawler("ally"):
+		return
+	if not _has_any_ally_forces():
+		return
+	_cnc4_drop_pos = player_start()
+	_cnc4_drop_as_mcv = false
+	Cnc4Progression.start_respawn(self, "ally", Cnc4Progression.RESPAWN_DELAY)
+	Events.emit_message("GDI 爬行者损毁！轨道重构倒计时 %d 秒后可重选三系空降（现有部队与 T%d 科技保留）" % [int(Cnc4Progression.RESPAWN_DELAY), cnc4_tech_tier("ally")], Color(1.0, 0.78, 0.35))
+
+func _on_cnc4_respawn_ready() -> void:
+	if ended or has_gdi_crawler("ally"):
+		return
+	if not _has_any_ally_forces():
+		return
+	_cnc4_drop_pending = true
+	_cnc4_redeploy_mode = true
+	_cnc4_redeploy_hp_ratio = 1.0
+	_cnc4_redeploy_facing = Cnc4BuildingModel.DEFAULT_FACING
+	if DisplayServer.get_name() == "headless":
+		choose_cnc4_crawler_class(cnc4_crawler_class if not cnc4_crawler_class.is_empty() else "offense", true)
+	else:
+		Events.cnc4_crawler_selector_requested.emit("respawn")
+
+func _retire_cnc4_switch_source() -> void:
+	var src := _cnc4_switch_source
+	_cnc4_switch_source = null
+	if src == null or not is_instance_valid(src):
+		return
+	if src is Building:
+		var b: Building = src
+		var refund: float = b.total_production_paid()
+		if refund > 0.0:
+			credit_income("ally", refund)
+		_clear_rally(b)
+		if selected_building == b:
+			selected_building = null
+		b._dead = true
+		b.hp = 0.0
+		buildings.erase(b)
+		b.queue_free()
+		_refresh_pathing()
+	elif src is Unit:
+		var u: Unit = src
+		selected_units.erase(u)
+		u._dead = true
+		u.hp = 0.0
+		units.erase(u)
+		u.queue_free()
 
 func choose_cnc4_crawler_class(crawler_class: String, deploy_now := true) -> Node:
 	var cls := crawler_class.strip_edges().to_lower()
 	if not (cls in ["offense", "defense", "support"]):
 		cls = "offense"
+	var is_redeploy := _cnc4_redeploy_mode or (_cnc4_switch_source != null and is_instance_valid(_cnc4_switch_source))
+	var keep_hp_ratio := _cnc4_redeploy_hp_ratio if is_redeploy else 1.0
+	var keep_facing := _cnc4_redeploy_facing if (is_redeploy and _cnc4_redeploy_facing >= 0) else Cnc4BuildingModel.DEFAULT_FACING
+	var was_switch := _cnc4_switch_source != null and is_instance_valid(_cnc4_switch_source)
+	if not was_switch and has_gdi_crawler("ally"):
+		_cnc4_drop_pending = false
+		_cnc4_redeploy_mode = false
+		_cnc4_redeploy_hp_ratio = 1.0
+		_cnc4_redeploy_facing = -1
+		Cnc4Progression.clear_respawn(self, "ally")
+		return Cnc4Progression.find_crawler(self, "ally")
+	if was_switch:
+		_retire_cnc4_switch_source()
+		Cnc4Progression.set_switch_cooldown(self, "ally", Cnc4Progression.SWITCH_COOLDOWN)
 	cnc4_crawler_class = cls
+	allied_state["cnc4_crawler_class"] = cls
 	_cnc4_drop_pending = false
+	_cnc4_redeploy_mode = false
+	_cnc4_redeploy_hp_ratio = 1.0
+	_cnc4_redeploy_facing = -1
+	Cnc4Progression.clear_respawn(self, "ally")
 	var drop_pos := _cnc4_drop_pos if _cnc4_drop_pos != Vector2.ZERO else player_start()
 	var use_mcv := _cnc4_drop_as_mcv or not deploy_now
 	var b_id := "C4GDI_CRAWLER" if cls == "offense" else ("C4GDI_CRAWLER_DEF" if cls == "defense" else "C4GDI_CRAWLER_SUP")
 	var u_id := "C4GDI_MCV" if cls == "offense" else ("C4GDI_MCV_DEF" if cls == "defense" else "C4GDI_MCV_SUP")
 	var created: Node = null
 	if use_mcv:
-		Cnc4GdiFx.spawn_crawler_drop_pod(drop_pos, cls, false)
+		var world_ang := Cnc4BuildingModel.angle_for_facing(keep_facing)
+		var visual_drop := DisplayServer.get_name() != "headless"
+		Cnc4GdiFx.spawn_crawler_drop_pod(drop_pos, cls, visual_drop, world_ang)
 		var mcv = spawn_unit(u_id, "ally", drop_pos)
 		created = mcv
 		if mcv != null:
-			Ra2Sfx.play_voice(mcv.data, "created", drop_pos, 150)
+			mcv.hull_angle = world_ang
+			mcv.turret_angle = world_ang
+			mcv._hull_prev = world_ang
+			mcv._turret_prev = world_ang
+			if is_redeploy and keep_hp_ratio < 0.999:
+				mcv.hp = maxf(1.0, mcv.max_hp * keep_hp_ratio)
+			if visual_drop:
+				mcv.special["cnc4_drop_left"] = Cnc4DropPod3D.DROP_SECONDS
+				mcv.special["cnc4_drop_class"] = cls
+			else:
+				Ra2Sfx.play_voice(mcv.data, "created", drop_pos, 150)
 			select_unit(mcv, false)
 	else:
-		# 先拉起高空轨道空降光束（不糊住机身），基地执行 0.55s 垂直降落触地 -> 触地冲击波 -> EA 原版 1.5~2.0s UT1 展墙升塔动画
-		Cnc4GdiFx.spawn_crawler_drop_pod(drop_pos, cls, true)
-		var b = _place_building(b_id, "ally", drop_pos, true)
+		var place_pos := snap_build_pos(drop_pos) if is_redeploy else drop_pos
+		if is_redeploy and not bool(build_spot_ok(place_pos, GameData.get_building(b_id), true, "ally", null, false, null, true, keep_facing).get("ok", false)):
+			if NativeMaps.has(map_layout()):
+				var alt := NativeMaps.find_base_site(self, drop_pos, b_id)
+				if alt.is_finite():
+					place_pos = alt
+		var world_ang := Cnc4BuildingModel.angle_for_facing(keep_facing)
+		# 先拉起高空轨道空降光束（不糊住机身），基地在空降仓触地前隐藏，触地瞬间展开冲击波 -> EA 原版 1.5~2.0s UT1/UT2/UT3 展墙升塔动画
+		Cnc4GdiFx.spawn_crawler_drop_pod(place_pos, cls, true, world_ang)
+		var b = _place_building(b_id, "ally", place_pos, true, false, false, keep_facing)
 		created = b
 		if b != null:
+			if is_redeploy and keep_hp_ratio < 0.999:
+				b.hp = maxf(1.0, b.max_hp * keep_hp_ratio)
 			b.start_cnc4_orbital_drop(cls)
 			select_building(b)
-			if cls == "offense":
-				spawn_unit("C4GDI_TROOPER", "ally", drop_pos + Vector2(-95, 110))
-				spawn_unit("C4GDI_TROOPER", "ally", drop_pos + Vector2(-55, 125))
-			elif cls == "defense":
-				var g_anchor := drop_pos + Vector2(150, 90)
-				var g_site := NativeMaps.find_base_site(self, g_anchor, "C4GDI_GUARDIAN") if NativeMaps.has(map_layout()) else g_anchor
-				if g_site.is_finite():
-					var g_b = _place_building("C4GDI_GUARDIAN", "ally", g_site, true)
-					if g_b != null:
-						g_b.start_cnc4_unpack(false)
-						Cnc4GdiFx.spawn_build_beam(drop_pos, g_site)
-				spawn_unit("C4GDI_TROOPER", "ally", drop_pos + Vector2(-85, 115))
-			elif cls == "support":
-				spawn_unit("C4GDI_ORCA", "ally", drop_pos + Vector2(110, -70))
-				spawn_unit("C4GDI_TROOPER", "ally", drop_pos + Vector2(-85, 115))
+			if not is_redeploy:
+				if b.is_cnc4_orbital_dropping():
+					b.special["cnc4_opening_escort"] = cls
+				else:
+					_spawn_cnc4_opening_escort(cls, place_pos)
 	center_on(drop_pos)
 	_update_power()
 	_emit_selection()
 	Events.production_queue_changed.emit()
 	var label := "进攻爬行者（Offense · 泰坦机甲产线）" if cls == "offense" else ("防御爬行者（Defense · 守护者/导弹防御工事 + 维修光环）" if cls == "defense" else "支援爬行者（Support · 奥卡空军 + 悬浮母舰 + 强力维修光环）")
-	Events.emit_message("轨道空降完成：已部署 GDI %s！" % label, Color(0.55, 0.92, 1.0))
+	var prefix := "轨道换系完成（保留部队与 T%d 科技）：已切换为 GDI %s！" % [cnc4_tech_tier("ally"), label] if was_switch else ("轨道重构完成：已重新部署 GDI %s！" % label if is_redeploy else "轨道空降完成：已部署 GDI %s！" % label)
+	Events.emit_message(prefix, Color(0.55, 0.92, 1.0))
 	return created
+
+func _spawn_cnc4_opening_escort(cls: String, place_pos: Vector2) -> void:
+	if cls == "offense":
+		spawn_unit("C4GDI_TROOPER", "ally", place_pos + Vector2(-95, 110))
+		spawn_unit("C4GDI_TROOPER", "ally", place_pos + Vector2(-55, 125))
+	elif cls == "defense":
+		var g_anchor := place_pos + Vector2(150, 90)
+		var g_site := NativeMaps.find_base_site(self, g_anchor, "C4GDI_GUARDIAN") if NativeMaps.has(map_layout()) else g_anchor
+		if g_site.is_finite():
+			var g_b = _place_building("C4GDI_GUARDIAN", "ally", g_site, true)
+			if g_b != null:
+				g_b.start_cnc4_unpack(false)
+				Cnc4GdiFx.spawn_build_beam(place_pos, g_site)
+		spawn_unit("C4GDI_TROOPER", "ally", place_pos + Vector2(-85, 115))
+	elif cls == "support":
+		spawn_unit("C4GDI_ORCA", "ally", place_pos + Vector2(110, -70))
+		spawn_unit("C4GDI_TROOPER", "ally", place_pos + Vector2(-85, 115))
 
 func _build_house_base(center: Vector2, owner: String) -> void:
 	var cx := center.x
@@ -1028,6 +1319,10 @@ func _build_house_base(center: Vector2, owner: String) -> void:
 	]
 	for row in layout:
 		var bid := roster_id(row[0], owner)
+		var pad := refinery_pad(bid, Vector2(cx, cy), owner)
+		if not pad.is_empty():
+			_place_building(bid, owner, pad.pos, true, false, false, pad.facing)
+			continue
 		var pos: Vector2 = Vector2(cx, cy) + (row[1] as Vector2)
 		if map_layout() != "coast": pos.x = cx - row[1].x
 		if Maps.custom(map_layout()) and row[0]=="GAREFN":pos=Vector2(cx,cy+440)
@@ -1195,14 +1490,19 @@ func _path_blockers() -> Array:
 			blockers.append(b)
 	return blockers
 
-func _place_building(bid: String, side: String, pos: Vector2, instant: bool = false, placement_sound: bool = false, force_construction := false):
+func _place_building(bid: String, side: String, pos: Vector2, instant: bool = false, placement_sound: bool = false, force_construction := false, facing: int = -1):
 	if house_defeated(side): return null
 	var bd := GameData.get_building(bid)
+	if bd.get("ra3_water",false) and in_water_world(pos):
+		bd=bd.duplicate()
+		bd.water_bound=true
 	if bd.is_empty():
 		push_warning("Battle: 未知建筑 " + bid)
 		return null
 	var parent: Node = self if side == "ally" else enemy_root
 	var b = BuildingScript.new()
+	if facing >= 0 and bd.has("cnc4_model"):
+		b.special["cnc4_facing"] = Cnc4BuildingModel.normalize_facing(facing)
 	b.setup(bd, side, pos, self, instant, force_construction)
 	preload("res://scripts/world/american_paradrop.gd").configure(b)
 	parent.add_child(b)
@@ -1227,8 +1527,13 @@ func _place_building(bid: String, side: String, pos: Vector2, instant: bool = fa
 	if placement_sound and actor_visible_to("ally", b):
 		Ra2Sfx.play("PlaceBuilding", Vector2.INF if side == "ally" else pos)
 	if side == "ally" and not instant:
-		Ra2Sfx.play_player_eva(self, "EVA_Building", 1000)
+		if SovietBuild.handles(bid):
+			Ra2Sfx.play_build_eva("Seva_Building")
+		else:
+			Ra2Sfx.play_player_eva(self, "EVA_Building", 1000)
 	Events.building_placed.emit(b)
+	if b.data.has("cnc4_model"):
+		Cnc4Progression.apply_to_building(b)
 	if not b.under_construction:
 		strategic_site_completed(b, placement_sound)
 	return b
@@ -1313,11 +1618,21 @@ func ai_living_count(side: String) -> int:
 			queued[bs] = int(queued.get(bs, 0)) + psize
 	return int(_living_by_house.get(side,0))
 
+func uses_yr_strategy(side: String) -> bool:
+	if not skirmish or not BattleRequest.is_ai_house(side): return false
+	if house_faction(side) not in ["allied","soviet","yuri"]: return false
+	return not preload("res://scripts/expedition/rules.gd").active() and not preload("res://scripts/warzone/rules.gd").active() and not preload("res://scripts/warzone/rules.gd").editor_active()
+
+func uses_yr_economy(side: String) -> bool:
+	return BattleRequest.house_difficulty(side) < 3 and uses_yr_strategy(side)
+
 func update_ai_strength(side: String, living: int) -> void:
 	var state := ai_decisions(side)
-	if living>=32 and not state.get("campaign_started",false): state.campaign_due=true
+	var scripted := uses_yr_strategy(side)
+	if scripted and BattleRequest.house_difficulty(side)<3: return
+	if not scripted and living>=32 and not state.get("campaign_started",false): state.campaign_due=true
 	if living >= AI_UNIT_LIMIT:
-		if not state.get("mobilized",false): state.full_sortie_due = true
+		if not scripted and not state.get("mobilized",false): state.full_sortie_due = true
 		state.mobilized = true
 		state.erase("replenishing")
 	elif living * 2 <= AI_UNIT_LIMIT and state.erase("mobilized"):
@@ -1331,10 +1646,11 @@ func ai_unit_build_factor(owner: String) -> float:
 
 func ai_replenishment_factor(owner: String) -> float:
 	if skirmish and BattleRequest.is_ai_house(owner) and ai_decisions(owner).get("replenishing", false):
+		if uses_yr_economy(owner): return 1.0
 		return 1.0 + float(REPLENISHMENT_BONUS[BattleRequest.house_difficulty(owner)])
 	return 1.0
 
-func spawn_unit(uid: String, side: String, pos: Vector2, producer = null, from_queue := false, auto_order := true, allow_rollout := true):
+func spawn_unit(uid: String, side: String, pos: Vector2, producer = null, from_queue := false, auto_order := true, allow_rollout := true, departure_start := Vector2.INF):
 	if house_defeated(side): return null
 	if uid not in SUPPORT_FLIGHTS and ai_production_full(side,uid,producer,not from_queue): return null
 	var ud := GameData.get_unit(uid)
@@ -1348,10 +1664,10 @@ func spawn_unit(uid: String, side: String, pos: Vector2, producer = null, from_q
 		data["_hp_mult"] = pow(float(sc.get("hp_mult_per_loop", 1.18)), endless_loop)
 		data["_attack_mult"] = pow(float(sc.get("damage_mult_per_loop", 1.08)), endless_loop)
 	var u = UnitScript.new()
+	u._combat_world = self
 	u.setup(data, side, pos, map_layout())
 	if from_queue and side == "ally" and preload("res://scripts/expedition/rules.gd").active():
 		u.special[preload("res://scripts/expedition/reinforcement_plan.gd").LOCAL_PRODUCTION] = true
-	u._combat_world = self
 	if side != "ally": u.refresh_house_color()
 	var parent: Node = self if side == "ally" else enemy_root
 	parent.add_child(u)
@@ -1388,6 +1704,8 @@ func spawn_unit(uid: String, side: String, pos: Vector2, producer = null, from_q
 				departure = outward
 		u.hull_angle = departure.angle()
 		u.turret_angle = u.hull_angle
+		u._hull_prev = u.hull_angle
+		u._turret_prev = u.turret_angle
 		u.aim_dir = departure
 	if uid in ["V3ROCKET", "DMISL", "CMISL", "BPLN", "SPYP", "PDPLANE"]:
 		# MissileSpawn belongs to the air target group but cannot receive army orders.
@@ -1396,13 +1714,20 @@ func spawn_unit(uid: String, side: String, pos: Vector2, producer = null, from_q
 	u.logistics.assign_producer(producer)
 	if mission.get("id") == HeadGames.ID and producer is Building and producer.special.has("head_games_wing"):
 		HeadGames.assign_wing(u,int(producer.special.head_games_wing))
-	if uid in MetaProgress.Academy.Stars.IDS and producer is Building and producer.building_id=="NEUTRALSTUDIO":
+	if uid in MetaProgress.Academy.Stars.IDS and side == "ally" and not BattleRequest.is_ai_house(side) and producer is Building and producer.building_id=="NEUTRALSTUDIO":
 		MetaProgress.Academy.Stars.promote(u)
 	if uid==Ra3Expansion.FUTURE and is_instance_valid(producer) and producer is Building:
 		u.special.ra3_just_built=2.5 # AlliedFutureTank.JustBuiltTime, not generic spawn/restore.
 	if is_instance_valid(producer) and producer is Building:
 		if allied_state.get("training_" + side + "_" + str(AlliedAbilities.TRAINING_SITES.get(producer.building_id, producer.building_id)), false):
 			u.credit_kill(u._vet_need, "enemy" if side == "ally" else "ally")
+		if u.can_gain_veterancy():
+			var vet_academies := 0
+			for site in buildings:
+				if actor_alive(site) and site.building_id == "RA3_VETERANCY" and site.is_operational() and BattleRequest.friendly(site.side, side):
+					vet_academies += 1
+			if vet_academies > 0 and u.veteran_level < vet_academies:
+				u._grant_veteran(vet_academies, false)
 	if u.is_harvester and is_instance_valid(producer) and buildings.has(producer) \
 			and producer.side == side and producer.is_refinery():
 		u.home_base = producer
@@ -1441,9 +1766,12 @@ func spawn_unit(uid: String, side: String, pos: Vector2, producer = null, from_q
 		AlliedFirst.GlobalAI.produced(self,u,producer)
 	if producer is Building and producer.special.has("s07_building_unit"):
 		HeadGames.Orders.produced(self,u,producer)
-	if use_rollout:
-		ProductionExit.start_rollout(producer, u, pos)
-		u.z_index = producer.z_index + 1
+	if use_rollout or departure_start.is_finite():
+		ProductionExit.start_rollout(producer, u, pos, departure_start)
+		var exit_front := not ProductionExit.is_cnc4_crawler(producer) or ProductionExit.direction(producer).dot(Vector2.DOWN.rotated(Iso.eff_angle())) >= 0.0
+		u.z_index = producer.z_index + (1 if exit_front else -1)
+	if u.data.has("cnc4_model"):
+		Cnc4Progression.apply_to_unit(u)
 	Events.unit_spawned.emit(u)
 	return u
 
@@ -1539,7 +1867,8 @@ func _update_depth_order() -> void:
 		if s_has and str(s.get("production_exit_stage", "")) == "ramp":
 			var rollout_factory = s.get("production_exit_factory")
 			if is_instance_valid(rollout_factory):
-				target_z = rollout_factory.z_index + 1
+				var exit_front := not ProductionExit.is_cnc4_crawler(rollout_factory) or ProductionExit.direction(rollout_factory).dot(axis) >= 0.0
+				target_z = rollout_factory.z_index + (1 if exit_front else -1)
 				if u._depth_z != target_z:
 					u._depth_z = target_z
 					u.z_index = target_z
@@ -1650,24 +1979,28 @@ func funds_for(owner_side: String) -> float:
 		return float(allied_state.house_ai[owner_side].funds)
 	return funds if owner_side == "ally" else enemy_funds
 
-func aircraft_capacity(owner_side: String) -> int:
+func aircraft_capacity(owner_side: String, uid := "") -> int:
 	var count := 0
 	for b in _buildings_for_side(owner_side):
 		if is_instance_valid(b) and b.side == owner_side and b.hp > 0.0 and not b.under_construction:
 			var raw: Dictionary = GameData.ra2_source_buildings.get(b.building_id, {}).get("extra", {})
+			if uid == "R3S_MIG":
+				if b.building_id == "R3S_AIR": count += int(raw.get("NumberOfDocks", 0))
+				continue
 			if str(raw.get("UnitReload", "")).to_lower() == "yes" and str(raw.get("Helipad", "")).to_lower() == "yes":
 				count += int(raw.get("NumberOfDocks", 0))
 	return count
 
-func aircraft_population(owner_side: String) -> int:
+func aircraft_population(owner_side: String, aircraft := "") -> int:
+	var pool := ["R3S_MIG"] if aircraft == "R3S_MIG" else ["ORCA", "BEAG"]
 	var count := 0
 	for u in _units_for_side(owner_side):
-		if is_instance_valid(u) and u.is_air and (u.unit_id == "ORCA" or u.unit_id == "BEAG") and u.side == owner_side and u.hp > 0.0 and not preload("res://scripts/units/peregrine.gd").active(u):
+		if is_instance_valid(u) and u.is_air and u.unit_id in pool and u.side == owner_side and u.hp > 0.0 and not preload("res://scripts/units/peregrine.gd").active(u):
 			count += 1
 	for b in _buildings_for_side(owner_side):
 		if is_instance_valid(b) and b.side == owner_side and b.hp > 0.0 and not b.production.is_empty():
 			for uid in b.production:
-				if uid == "ORCA" or uid == "BEAG":
+				if uid in pool:
 					count += 1
 	return count
 
@@ -1679,12 +2012,14 @@ func credit_income(owner_side:String, amount:float, silent:=false, ore:=false) -
 		var level: int = mini(difficulty, 3)
 		multiplier = [1.0, 1.0, 2.0, 4.0][level] if ore else [1.0, 1.0, 1.5, 2.0][level]
 		if difficulty == 6: multiplier *= 2.0
+		if difficulty < 3 and uses_yr_strategy(owner_side): multiplier = 1.0
 	credit_side(owner_side, amount * multiplier, silent)
 	if ore and owner_side == "ally" and amount > 0 and allied_state.has("expedition_tally"):
 		allied_state.expedition_tally.ore += amount
 
 func house_starting_funds(owner_side:String) -> float:
 	var level:=BattleRequest.house_difficulty(owner_side)
+	if level < 3 and uses_yr_strategy(owner_side): return funds
 	return funds*[1.0,2.0,3.0,6.0][mini(level,3)]*(1.0+float(BattleRequest.enemy_logistics(owner_side).deploy_bonus))
 
 func ai_build_factor(owner_side: String) -> float:
@@ -2072,7 +2407,7 @@ var _opening_order_poll := 0.0
 var yuriko_support:Unit
 
 func _process(delta: float) -> void:
-	if is_instance_valid(yuriko_support):preload("res://scripts/units/yuriko.gd").tick_deployment(self,delta)
+	if is_instance_valid(yuriko_support):preload("res://scripts/units/yuriko.gd").tick_deployment(self,BattleClock.native_delta(delta))
 	if allied_state.has("opening_orders_pending") and not allied_state.get("opening_orders_paused", false) and not paused and not ended and not get_tree().paused:
 		_opening_order_poll -= delta
 		if _opening_order_poll <= 0:
@@ -2106,6 +2441,7 @@ func _process(delta: float) -> void:
 	if command_mode==ReaperSplit.ID and (not is_instance_valid(split_gunner) or not ReaperSplit.engaged(split_gunner)):arm_command("")
 	formation_gesture.refresh(self)
 	_update_camera(BattleClock.control_delta(delta))
+	_sync_cam_view_rev()
 	_update_order_marks(delta)
 	_update_cast_flashes(delta)
 	_ensure_visual_layers()
@@ -2152,6 +2488,9 @@ func _process(delta: float) -> void:
 	preload("res://scripts/core/yr_death_combat.gd").tick(self)
 	_tick_structure_queue(delta)
 	EconomyCycle.tick(self, delta)
+	Cnc4Progression.tick(self, delta)
+	preload("res://scripts/rules/ra3_soviet_protocols.gd").tick(self, delta)
+	if allied_state.has("ra3_torpedoes"): Unit.T1.Tech.tick_torpedoes(self,BattleClock.native_delta(delta))
 	for side in ["ally", "enemy"]:
 		var key: String = "blackout_" + side
 		if allied_state.has(key): allied_state[key] = maxf(0.0, float(allied_state[key]) - delta)
@@ -2312,14 +2651,17 @@ static func outside_window_direction(pixel:Vector2i, window_size:Vector2i) -> Ve
 	return Vector2(-1 if pixel.x<0 else (1 if pixel.x>=window_size.x else 0),
 		-1 if pixel.y<0 else (1 if pixel.y>=window_size.y else 0))
 
-func _update_camera(delta: float) -> void:
-	edge_panning=false
-	if camera == null or not is_instance_valid(camera):
-		return
+func world_mouse_pos() -> Vector2:
+	if stage_3d != null and stage_3d.ready_ok:
+		return stage_3d.screen_to_world_2d(get_viewport().get_mouse_position())
+	return get_global_mouse_position()
+
+func camera_pan_input(allow_edge := true) -> Vector2:
+	edge_panning = false
 	if not world_input_enabled():
-		_edge_from_world=false
-		_edge_from_right_panel=false
-		return
+		_edge_from_world = false
+		_edge_from_right_panel = false
+		return Vector2.ZERO
 	var dir := Vector2.ZERO
 	var focus := get_viewport().gui_get_focus_owner()
 	if not (focus is LineEdit or focus is TextEdit):
@@ -2332,7 +2674,7 @@ func _update_camera(delta: float) -> void:
 		if Input.is_action_pressed("ui_down"):
 			dir.y += 1.0
 	# 贴边滚屏（拖拽平移进行中不触发；无头模式下鼠标恒为 (0,0)，跳过以免相机漂移）
-	if edge_scroll_enabled and not formation_gesture.held and not _rmb_panning and DisplayServer.get_name() != "headless":
+	if allow_edge and edge_scroll_enabled and not formation_gesture.held and not _rmb_panning and DisplayServer.get_name() != "headless":
 		var outside:=Vector2.ZERO
 		var window:=get_window()
 		if get_viewport()==window and window.mode in [Window.MODE_WINDOWED,Window.MODE_MAXIMIZED] and not window.is_embedded():
@@ -2344,6 +2686,37 @@ func _update_camera(delta: float) -> void:
 	else:
 		_edge_from_world=false
 		_edge_from_right_panel=false
+	return dir
+
+var _cam_view_rev: int = 1
+var _cam_view_pos: Vector2 = Vector2.INF
+var _cam_view_zoom: Vector2 = Vector2.INF
+var _cam_view_vp: Vector2 = Vector2.INF
+var _cam_view_ang: float = NAN
+var _cam_view_k: float = NAN
+
+func _sync_cam_view_rev() -> void:
+	var cpos := camera.position if is_instance_valid(camera) else Vector2.ZERO
+	var czoom := camera.zoom if is_instance_valid(camera) else Vector2.ONE
+	var vp_sz := get_viewport_rect().size
+	var ang := Iso.eff_angle()
+	if cpos != _cam_view_pos or czoom != _cam_view_zoom or vp_sz != _cam_view_vp or ang != _cam_view_ang or Iso.K != _cam_view_k:
+		_cam_view_pos = cpos
+		_cam_view_zoom = czoom
+		_cam_view_vp = vp_sz
+		_cam_view_ang = ang
+		_cam_view_k = Iso.K
+		_cam_view_rev += 1
+
+func _update_camera(delta: float) -> void:
+	if stage_3d != null and stage_3d.ready_ok:
+		return
+	if camera == null or not is_instance_valid(camera):
+		edge_panning = false
+		return
+	var dir := camera_pan_input()
+	if not world_input_enabled():
+		return
 	if dir != Vector2.ZERO:
 		var pan_delta:=minf(delta,0.2) if edge_panning else delta
 		pan_screen(dir.normalized() * cam_speed * pan_delta)
@@ -2388,6 +2761,10 @@ func reset_camera_zoom() -> void:
 	camera.force_update_scroll()
 
 func center_on(p: Vector2) -> void:
+	if is_instance_valid(stage_3d) and stage_3d.ready_ok and is_instance_valid(stage_3d.expedition_tasks):
+		follow_target = null
+		stage_3d.focus_world_2d(p)
+		return
 	if camera != null:
 		follow_target = null
 		camera.position = p - camera_focus_offset()
@@ -2397,6 +2774,8 @@ func center_on(p: Vector2) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not world_input_enabled():
+		return
+	if stage_3d != null and stage_3d.ready_ok and (event is InputEventMouseButton or event is InputEventMouseMotion):
 		return
 	if event is InputEventMouseButton:
 		_handle_mouse_button(event)
@@ -2412,6 +2791,9 @@ func _handle_right_click(event: InputEventMouseButton) -> void:
 		return
 	if cast_slot >= 0:
 		cancel_cast()
+		return
+	if not cnc4_pending_power.is_empty():
+		cancel_cnc4_power_target()
 		return
 	if armed_build != "":
 		armed_build = ""
@@ -2441,9 +2823,36 @@ func _begin_pan(button: InputEventMouseButton) -> void:
 func _input(event: InputEvent) -> void:
 	if not world_input_enabled():
 		return
+	if stage_3d != null and stage_3d.ready_ok and (event is InputEventMouseButton or event is InputEventMouseMotion):
+		return
 	if formation_gesture.handle(self,event):
 		get_viewport().set_input_as_handled()
 		return
+	if is_build_rotating():
+		if event is InputEventMouseMotion:
+			var mm_rot := event as InputEventMouseMotion
+			if (mm_rot.button_mask & MOUSE_BUTTON_MASK_LEFT) == 0:
+				finish_build_rotate(mm_rot.shift_pressed)
+			else:
+				update_build_rotate(get_global_mouse_position(), mm_rot.position)
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventMouseButton:
+			var mb_rot := event as InputEventMouseButton
+			if mb_rot.button_index == MOUSE_BUTTON_LEFT and not mb_rot.pressed:
+				finish_build_rotate(mb_rot.shift_pressed)
+				get_viewport().set_input_as_handled()
+				return
+			if mb_rot.button_index == MOUSE_BUTTON_RIGHT and mb_rot.pressed:
+				cancel_build_rotate()
+				if not armed_build.is_empty():
+					armed_build = ""
+					Events.emit_message("已取消放置", Color(0.8, 0.8, 0.8))
+				elif command_mode == "mcv_site":
+					arm_command("")
+				queue_redraw()
+				get_viewport().set_input_as_handled()
+				return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if _rmb_panning and mb.button_index != _pan_button:
@@ -2479,11 +2888,11 @@ func _input(event: InputEvent) -> void:
 			if mb.pressed:
 				if _pointer_over_ui():
 					return
-				if cast_slot >= 0 and not right_click_scroll:
+				if (cast_slot >= 0 or not cnc4_pending_power.is_empty()) and not right_click_scroll:
 					cancel_cast()
 					get_viewport().set_input_as_handled()
 					return
-				if right_click_scroll or (not selected_units.is_empty() and command_mode.is_empty() and armed_build.is_empty()):
+				if right_click_scroll or (not selected_units.is_empty() and command_mode.is_empty() and armed_build.is_empty() and cnc4_pending_power.is_empty()):
 					_begin_pan(mb)
 				else:
 					_handle_right_click(mb)
@@ -2492,7 +2901,7 @@ func _input(event: InputEvent) -> void:
 				_rmb_panning = false
 				_rmb_moved = false
 				_pan_button = MOUSE_BUTTON_NONE
-				if not moved and (right_click_move or not right_click_scroll or cast_slot >= 0 or not armed_build.is_empty() or not command_mode.is_empty() or warzone_defense_editor) and not _pointer_over_ui():
+				if not moved and (right_click_move or not right_click_scroll or cast_slot >= 0 or not cnc4_pending_power.is_empty() or not armed_build.is_empty() or not command_mode.is_empty() or warzone_defense_editor) and not _pointer_over_ui():
 					_handle_right_click(mb)
 			else:
 				return
@@ -2524,11 +2933,20 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 		if cast_slot >= 0:
 			confirm_cast(get_canvas_transform().affine_inverse()*event.position)
 			return
+		if not cnc4_pending_power.is_empty():
+			confirm_cnc4_power_target(world)
+			return
 		if armed_build != "":
-			_try_place_building(world)
+			if can_rotate_build_preview():
+				begin_build_rotate(world, event.position)
+			else:
+				_try_place_building(world)
 			return
 		if command_mode != "":
-			_issue_command_at(world, event.shift_pressed)
+			if command_mode == "mcv_site" and can_rotate_build_preview():
+				begin_build_rotate(world, event.position)
+			else:
+				_issue_command_at(world, event.shift_pressed)
 			return
 		if event.ctrl_pressed:
 			ForceFire.issue(self, world, event.shift_pressed)
@@ -2687,9 +3105,17 @@ func _refresh_inspected_drones() -> void:
 		changed = true
 	if changed: _emit_selection()
 
+func ground_lift_px(pos: Vector2) -> float:
+	if ground != null and ground.backdrop_3d != null:
+		return ground.backdrop_3d.ground_lift_px_at(pos)
+	return 0.0
+
 func _pick_at(p: Vector2, ally_only: bool = true):
+	if stage_3d != null and stage_3d.ready_ok:
+		return stage_3d.pick_actor_at_screen(stage_3d.resolve_pick_screen_pos(p), ally_only, false)
 	var best = null
 	var bd := INF
+	var has_3d_lift := ground != null and ground.backdrop_3d != null
 	var unit_candidates: Array = neighborhood.nearby(p, neighborhood.max_unit_radius + 640.0, true) if units.size() >= 64 else units
 	for u in unit_candidates:
 		if not is_instance_valid(u):
@@ -2697,9 +3123,10 @@ func _pick_at(p: Vector2, ally_only: bool = true):
 		if ally_only and (u.side != "ally" or u.unit_id == "PDPLANE"):
 			continue
 		# WYSIWYG：命中判定 = 可见像素（与绘制同源）；就近用「可见像素中心」
-		if not u.hit_test(p) or not actor_visible_to("ally", u):
+		var up_test := p - Iso.lift_world_offset(ground.backdrop_3d.ground_lift_px_at(u.global_position)) if has_3d_lift else p
+		if not u.hit_test(up_test) or not actor_visible_to("ally", u):
 			continue
-		var d: float = p.distance_to(u.art_center())
+		var d: float = up_test.distance_to(u.art_center())
 		if d < bd:
 			bd = d
 			best = u
@@ -2713,9 +3140,10 @@ func _pick_at(p: Vector2, ally_only: bool = true):
 			continue
 		if ally_only and bld.side != "ally":
 			continue
-		if not bld.hit_test(p) or not actor_visible_to("ally", bld):
+		var bp_test := p - Iso.lift_world_offset(ground.backdrop_3d.ground_lift_px_at(bld.global_position)) if has_3d_lift else p
+		if not bld.hit_test(bp_test) or not actor_visible_to("ally", bld):
 			continue
-		var d2: float = p.distance_to(bld.art_center())
+		var d2: float = bp_test.distance_to(bld.art_center())
 		if d2 < bbd:
 			bbd = d2
 			bbest = bld
@@ -2723,11 +3151,15 @@ func _pick_at(p: Vector2, ally_only: bool = true):
 
 ## 拾取敌方目标（单位优先，其次建筑；同样按可见像素命中）
 func _pick_enemy_at(p: Vector2):
+	var helper=SovietCommand.pick(self,p)
+	if helper!=null:return helper
 	if selected_units.any(func(u):return actor_alive(u) and u.unit_id=="DLPH"):
 		var friendly=_pick_at(p)
 		if friendly is Unit:
 			var squid=friendly.special.get("squid")
 			if actor_alive(squid) and squid.side!="ally" and NavalContact.grip_host(squid)==friendly:return squid
+	if stage_3d != null and stage_3d.ready_ok:
+		return stage_3d.pick_actor_at_screen(stage_3d.resolve_pick_screen_pos(p), false, true)
 	var best = null
 	var bd := INF
 	for u in get_tree().get_nodes_in_group(BattleRequest.foes_group("ally")):
@@ -2752,9 +3184,11 @@ func _pick_enemy_at(p: Vector2):
 func _pick_node_at(p: Vector2, group: String):
 	var best = null
 	var bd := INF
-	for n in get_tree().get_nodes_in_group(group):
-		if not is_instance_valid(n) or not position_visible_to("ally", n.global_position):
+	var candidates := ore_neighborhood.nearby(p, ore_neighborhood.max_unit_radius + 26.0) if group == "resource_nodes" else get_tree().get_nodes_in_group(group)
+	for n in candidates:
+		if not is_instance_valid(n) or not is_ancestor_of(n) or n.is_queued_for_deletion() or not position_visible_to("ally", n.global_position):
 			continue
+		if group == "resource_nodes" and n.is_empty(): continue
 		var d: float = p.distance_to(n.global_position)
 		if d < float(n.get("radius")) + 26.0 and d < bd:
 			bd = d
@@ -2884,7 +3318,7 @@ func _emit_selection() -> void:
 	selected_units = selected_units.filter(func(u): return is_instance_valid(u) and u.hp > 0.0 and (u.embarked_in == null or NavalContact.grip_host(u)!=null))
 	if command_mode == Unit.ReverseAttack.ID and not selected_units.any(func(u): return Unit.ReverseAttack.ready(u)):
 		arm_command("")
-	if selected_units.is_empty() and command_mode != "" and command_mode not in ["repair", "sell", "superweapon", ReaperSplit.ID]:
+	if selected_units.is_empty() and command_mode != "" and command_mode not in ["repair", "sell", "superweapon", "ra3_protocol", ReaperSplit.ID]:
 		command_mode = ""
 		Events.command_mode_changed.emit("")
 	if selected_units.is_empty():
@@ -2943,6 +3377,8 @@ func _maybe_select_voice() -> void:
 
 ## (A4) 命中指定阵营的建筑（供右键维修厂判定）
 func _pick_building_at(p: Vector2, want_side := "ally"):
+	if stage_3d != null and stage_3d.ready_ok:
+		return stage_3d.pick_actor_at_screen(stage_3d.resolve_pick_screen_pos(p), false, false, true, want_side)
 	var best = null
 	var bd := INF
 	for bld in buildings:
@@ -3079,6 +3515,17 @@ func _issue_order(p: Vector2, p_queue: bool = false, p_attack_move: bool = false
 		force_attack(_pick_enemy_at(p))
 		return
 	if selected_units.is_empty():
+		var mine := Cnc4Progression.Mining.pointer(self, p)
+		if not mine.is_empty():
+			if not mine.reason.is_empty():
+				Events.emit_message(mine.reason)
+				return
+			var state: Dictionary = selected_building.special.get_or_add("cnc4_mining", {})
+			state.priority = mine.pos
+			state.retry = 0.0
+			_add_order_mark(mine.pos, "harvest")
+			Events.emit_message("已指定优先矿点，下趟生效")
+			return
 		# 未选单位：若选中的是建筑，右键设定集结点
 		if is_instance_valid(selected_building):
 			if p.distance_to(selected_building.global_position) <= selected_building.radius or selected_building.hit_test(p):
@@ -3087,6 +3534,9 @@ func _issue_order(p: Vector2, p_queue: bool = false, p_attack_move: bool = false
 				_set_rally(selected_building, p)
 		return
 	var target = _pick_enemy_at(p)
+	if is_instance_valid(target) and target.has_meta("repair_helper"):
+		force_attack(target,p_queue)
+		return
 	if peregrine_air_order(target):
 		force_attack(target, p_queue)
 		return
@@ -3135,9 +3585,21 @@ func _issue_order(p: Vector2, p_queue: bool = false, p_attack_move: bool = false
 	if hero_miner_attack_order(target):
 		force_attack(target, p_queue)
 		return
-	# 采集车：右键矿点指派采集
-	if _try_harvest_at(p):
-		return
+	# 采矿指令优先，水晶经常与矿点重叠。
+	if _try_harvest_at(p): return
+	if target == null:
+		var supply := supply_pointer(p)
+		if not supply.is_empty():
+			var courier = supply.unit
+			if p_queue:
+				courier.queue_waypoint(supply.pos)
+			else:
+				courier.cancel_stance()
+				courier.clear_queue()
+				courier.order_move(supply.pos)
+			_add_order_mark(supply.pos, "harvest")
+			_play_group_voice([courier], "move")
+			return
 	# (A4) 右键己方维修厂：受损载具进驻修理
 	if _try_repair_at(p, p_queue):
 		return
@@ -3210,7 +3672,7 @@ func _issue_move_slots(units: Array, assigned: Dictionary, p: Vector2, p_queue: 
 			var routes := movement_service(u)
 			var snapped := routes.nearest_reachable(slot, u.global_position, wm, 20, u.is_amphibious, u.unit_id=="R3APOC")
 			if snapped.distance_to(u.global_position) > 8.0:
-				pts = routes.find_path(u.global_position, snapped, wm, 6000, u.is_amphibious, [], u.unit_id=="R3APOC")
+				pts = routes.find_path(u.global_position, snapped, wm, 6000, u.is_amphibious, [], u.unit_id=="R3APOC", false, Cnc4GdiAbilities.can_climb_cliffs(u))
 				slot = snapped
 			else:
 				slot = u.global_position
@@ -3310,7 +3772,7 @@ func path_for_unit(u, p: Vector2, candidates = null, traffic_blockers: Array = [
 		var passage: PackedVector2Array = u.ground_passage(routes, p, stationary) if u is Unit else routes.passages.route(routes, u.global_position, p, u.radius + 1.0, stationary)
 		if not passage.is_empty(): return passage
 	var army_route := units.size()>=96 and BattleRequest.is_ai_house(u.side)
-	return routes.find_path(u.global_position, p, wm, 6000, u.is_amphibious, stationary, u.unit_id=="R3APOC",army_route)
+	return routes.find_path(u.global_position, p, wm, 6000, u.is_amphibious, stationary, u.unit_id=="R3APOC", army_route, Cnc4GdiAbilities.can_climb_cliffs(u))
 
 func uses_ground_passages(u) -> bool:
 	return not u.is_air and not u.is_naval and (u.is_harvester or u.data.get("role", "") in ["vehicle", "infantry"] or u.data.get("tags", []).has("infantry"))
@@ -3451,15 +3913,36 @@ func _try_refinery_return(building, append := false) -> bool:
 		Events.emit_message("%d 辆矿车暂时无法返回该矿场" % (miners.size() - returning.size()))
 	return true
 
+const OreDock = preload("res://scripts/world/ore_docking.gd")
+
+func supply_pointer(p: Vector2) -> Dictionary:
+	return preload("res://scripts/rules/cnc4_supplies.gd").pointer(self, p)
+
+func _harvest_target(p: Vector2):
+	if not selected_units.any(func(u): return actor_alive(u) and u.is_harvester and u.embarked_in == null): return null
+	if not position_visible_to("ally", p): return null
+	var rig = OreDock.pick(self, p)
+	if rig != null: return rig
+	return _pick_node_at(p, "resource_nodes")
+
 func _try_harvest_at(p: Vector2) -> bool:
-	if not selected_units.any(func(u): return is_instance_valid(u) and u.is_harvester): return false
-	var node = _pick_node_at(p, "resource_nodes")
-	if node == null:
-		return false
+	var node = _harvest_target(p)
+	if node == null: return false
+	var rig = node if node.has_meta(&"ore_yaw_deg") else null
+	if rig != null:
+		var assigned_miners := []
+		for u in selected_units:
+			if actor_alive(u) and u.is_harvester and u.embarked_in == null:
+				OreDock.assign(u, rig)
+				assigned_miners.append(u)
+		if assigned_miners.is_empty(): return false
+		_add_order_mark(OreDock.pad(rig), "harvest")
+		_play_group_voice(assigned_miners, "harvest")
+		return true
 	var assigned := false
 	var harvesters: Array = []
 	for u in selected_units:
-		if is_instance_valid(u) and (u.get("is_harvester") == true):
+		if actor_alive(u) and u.is_harvester and u.embarked_in == null:
 			u.order_harvest(node)
 			assigned = true
 			harvesters.append(u)
@@ -3645,7 +4128,7 @@ func deploy_selected() -> void:
 		Events.emit_message("当前单位无部署能力（部署热键：%s）" % deploy_key, Color(1.0, 0.85, 0.55))
 
 ## 基地车转换不经过死亡或付款路径；校验成功后才消耗原单位。
-func construction_deploy_check(unit, position: Vector2 = Vector2.INF) -> Dictionary:
+func construction_deploy_check(unit, position: Vector2 = Vector2.INF, facing: int = -1) -> Dictionary:
 	if ended or not is_instance_valid(unit) or not units.has(unit) or unit._dead or unit.hp <= 0.0 \
 			or unit.is_queued_for_deletion() or unit.embarked_in != null:
 		return {"ok": false, "reason": "基地车当前无法展开"}
@@ -3656,10 +4139,18 @@ func construction_deploy_check(unit, position: Vector2 = Vector2.INF) -> Diction
 		return {"ok": false, "reason": "该单位不能展开为建筑"}
 	var pos := snap_build_pos(unit.global_position if position == Vector2.INF else position)
 	var data := GameData.get_building(bid)
-	var result := build_spot_ok(pos, data, true, unit.side, unit)
+	var eff_facing := -1
+	if data.has("cnc4_model"):
+		if facing >= 0:
+			eff_facing = Cnc4BuildingModel.normalize_facing(facing)
+		elif unit.special.has("mcv_deploy_facing"):
+			eff_facing = Cnc4BuildingModel.normalize_facing(int(unit.special.get("mcv_deploy_facing", Cnc4BuildingModel.DEFAULT_FACING)))
+		else:
+			eff_facing = Cnc4BuildingModel.facing_from_angle(float(unit.hull_angle))
+	var result := build_spot_ok(pos, data, true, unit.side, unit, false, null, false, eff_facing)
 	# 不能让狭窄水域从地基中间穿过，即使四个角均在陆地上。
-	if result.ok and not data.get("water_bound", false):
-		var poly := Building.placement_poly(data)
+	if result.ok and not data.get("water_bound", false) and not (data.get("ra3_water",false) and in_water_world(pos)):
+		var poly := Building.placement_poly(data, eff_facing)
 		for water in water_rects:
 			var r: Rect2 = water
 			var water_poly := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y),
@@ -3669,6 +4160,8 @@ func construction_deploy_check(unit, position: Vector2 = Vector2.INF) -> Diction
 				break
 	result["position"] = pos
 	result["building"] = bid
+	if eff_facing >= 0:
+		result["facing"] = eff_facing
 	return result
 
 func selected_mcv():
@@ -3679,7 +4172,7 @@ func selected_mcv():
 
 func mcv_site(p: Vector2) -> Dictionary:
 	var unit = selected_mcv()
-	var result := construction_deploy_check(unit,p)
+	var result := construction_deploy_check(unit, p, _build_facing)
 	if result.ok and not bool(unit.get("is_air")) and not path_service.same_zone(unit.position, result.position):
 		result.ok = false
 		result.reason = "基地车无法到达该位置"
@@ -3698,17 +4191,23 @@ func deploy_construction_vehicle(unit, immediate := false) -> bool:
 		var dply_dur := 1.00 if unit.unit_id == "C4GDI_MCV_SUP" else 0.75
 		unit.special["cnc4_deploying_left"] = dply_dur
 		unit.special["cnc4_deploying_total"] = dply_dur
+		if status.has("facing"):
+			var target_facing := int(status["facing"])
+			unit.special["mcv_deploy_facing"] = target_facing
+			unit.hull_angle = Cnc4BuildingModel.angle_for_facing(target_facing)
 		unit.order_stop()
 		Ra2Sfx.play_voice(unit.data, "deploy", unit.global_position, 150)
 		return true
+	var deploy_facing: int = int(status.get("facing", -1))
 	unit.special.erase("cnc4_deploying_left")
 	unit.special.erase("cnc4_deploying_total")
+	unit.special.erase("mcv_deploy_facing")
 	var fraction: float = clampf(unit.hp / unit.max_hp, 0.0, 1.0)
 	var was_selected := selected_units.has(unit)
 	# Placement clears its footprint by pushing units, including this consumed MCV.
 	# Capture the visible start before that collision housekeeping moves it.
 	var vehicle_origin: Vector2 = unit.global_position
-	var building = _place_building(status.building, unit.side, status.position, true, true)
+	var building = _place_building(status.building, unit.side, status.position, true, true, false, deploy_facing)
 	if building == null:
 		return false
 	if building.data.has("cnc4_model") and not building.is_cnc4_unpacking():
@@ -3931,7 +4430,8 @@ func _paint_control_group(actor, projection: Transform2D, zoom: float) -> void:
 	if digits.is_empty(): return
 	var bar: Rect2 = actor.hp_bar_rect()
 	# Below the left edge, clear of the reload and rank indicators on the right.
-	var pos: Vector2 = (projection * actor.global_position + Vector2(bar.position.x,bar.end.y)*zoom + Vector2(0,2)).round()
+	var point: Vector2 = actor.presentation_position() if actor is Unit else actor.global_position
+	var pos: Vector2 = (projection * point + Vector2(bar.position.x,bar.end.y - actor._ground_lift_px())*zoom + Vector2(0,2)).round()
 	var rect := Rect2(pos,Vector2(10,13))
 	var tint := HouseColor.player_color()
 	hp_overlay.draw_set_transform_matrix(hp_overlay.get_global_transform_with_canvas().affine_inverse())
@@ -4110,15 +4610,19 @@ func set_formation(mode: String) -> void:
 
 # ================================================================== 指令模式 / 姿态 / 视角
 
+const SovietBuild=preload("res://scripts/buildings/ra3_construction.gd")
+const SovietCommand=preload("res://scripts/buildings/ra3_soviet_commands.gd")
 func arm_command(mode: String) -> void:
 	split_gunner=null
+	cancel_build_rotate()
 	if mode == "":
 		_armed_superweapon = null
+		_armed_protocol_slot = ""
 		_chrono_source_point = Vector2.INF
 	if mode == "attack" and has_selected_attack_building() and selected_building.data.has("garrison_weapons") and not preload("res://scripts/units/civilian_orders.gd").has_gunner(selected_building):
 		Events.emit_message("需要可开火的驻军，先让步兵进驻", Color(1.0, 0.8, 0.5))
 		return
-	if mode != "" and mode not in ["repair", "sell"] and selected_units.is_empty() and not (mode in ["attack",ReaperSplit.ID] and has_selected_attack_building()):
+	if mode != "" and mode not in ["repair", "sell", SovietCommand.MODE] and selected_units.is_empty() and not (mode in ["attack",ReaperSplit.ID] and has_selected_attack_building()):
 		Events.emit_message("先选中作战单位，再下达该指令", Color(1.0, 0.8, 0.5))
 		return
 	if mode == Unit.ReverseAttack.ID and command_mode != mode and not selected_units.any(func(u): return Unit.ReverseAttack.ready(u)):
@@ -4132,10 +4636,16 @@ func arm_command(mode: String) -> void:
 	if command_mode != "":
 		if armed_build != "":
 			armed_build = ""
+		cnc4_pending_power = ""
 		cast_slot = -1
 		hover_ability = -1
 		_armed_superweapon = null
+		_armed_protocol_slot = ""
 		cancel_pointer_gestures()
+		if command_mode == "mcv_site":
+			var mcv = selected_mcv()
+			if mcv != null:
+				_build_facing = Cnc4BuildingModel.facing_from_angle(float(mcv.hull_angle))
 		Events.emit_message("指令模式：%s（左键点击目标 / Esc 取消）" % _mode_label(mode), Color(0.7, 0.95, 1.0))
 	Events.command_mode_changed.emit(command_mode)
 	queue_redraw()
@@ -4156,6 +4666,7 @@ func arm_superweapon(b) -> void:
 	_chrono_source_point = Vector2.INF
 	command_mode = "superweapon"
 	armed_build = ""
+	cnc4_pending_power = ""
 	cast_slot = -1
 	var instruction := "先选区域再选落点：敌我均受影响，普通步兵及危险落点会致死（Esc 取消）" if b.sw_type().to_lower() == "chronosphere" else "选择 %s 的目标位置（左键确认 / Esc 取消）" % b.sw_label()
 	if b.sw_type() == "SpyPlane": instruction = "点击一处侦察区域，可指定未探索地带；飞机将自动飞越拍照（Esc 取消）。"
@@ -4169,9 +4680,39 @@ func arm_superweapon(b) -> void:
 	Events.command_mode_changed.emit(command_mode)
 	queue_redraw()
 
+## 武装 RA3 苏联指挥官机密协议，等待地图选点或目标。
+func arm_ra3_protocol(slot: String) -> void:
+	const Protos = preload("res://scripts/rules/ra3_soviet_protocols.gd")
+	if ended or paused or get_tree().paused: return
+	if not Protos.can_cast_slot(self, "ally", slot):
+		var left := Protos.slot_cooldown_left(self, "ally", slot)
+		if left > 0.0:
+			Events.emit_message("该机密协议冷却中（剩余 %d 秒）" % ceili(left), Color(1.0, 0.8, 0.5))
+		return
+	var entry: Dictionary = Protos.active_node_for_slot(self, "ally", slot)
+	var m: Dictionary = Protos.meta(str(entry.get("id", "")))
+	_armed_superweapon = null
+	var entering := command_mode != "ra3_protocol" or _armed_protocol_slot != slot
+	_armed_protocol_slot = slot
+	cancel_pointer_gestures()
+	hover_ability = -1
+	_chrono_source_point = Vector2.INF
+	command_mode = "ra3_protocol"
+	if entering:
+		Ra2Sfx.play_protocol_eva(Ra2Sfx.PROTOCOL_TARGET)
+	armed_build = ""
+	cnc4_pending_power = ""
+	cast_slot = -1
+	var target_kind := str(entry.get("target", "LOCATION"))
+	var hint := "点击友军地面载具或舰船施放 %s（右键或 Esc 取消）" % str(m.get("name", slot)) if target_kind == "OBJECT" else "点击地图区域部署 %s（右键或 Esc 取消）" % str(m.get("name", slot))
+	Events.emit_message(hint, Color(0.75, 0.94, 1.0))
+	Events.command_mode_changed.emit(command_mode)
+	queue_redraw()
+
 func _mode_label(mode: String) -> String:
 	if mode==Unit.ReverseAttack.ID:return "倒退攻击"
 	if mode==Unit.YRTalents.REVERSE:return "掩护倒车"
+	if mode==SovietCommand.MODE:return "指定维修"
 	if mode==ReaperSplit.ID:return ReaperSplit.LABEL
 	match mode:
 		"mcv_site": return "基地车展开选址"
@@ -4191,6 +4732,8 @@ func _mode_label(mode: String) -> String:
 			return "采集"
 		"superweapon":
 			return "超级武器"
+		"ra3_protocol":
+			return "机密协议"
 	return "取消"
 
 func _issue_command_at(p: Vector2, p_queue: bool = false) -> void:
@@ -4209,6 +4752,9 @@ func _issue_command_at(p: Vector2, p_queue: bool = false) -> void:
 		if issued:arm_command("")
 		else: Events.emit_message("请选择可直线倒车到达的畅通地面，最多 3 格",Color.ORANGE)
 		return
+	if mode==SovietCommand.MODE:
+		SovietCommand.confirm(self,p)
+		return
 	if mode==ReaperSplit.ID:
 		ReaperSplit.confirm(self,p)
 		return
@@ -4221,6 +4767,8 @@ func _issue_command_at(p: Vector2, p_queue: bool = false) -> void:
 		arm_command("")
 		unit.order_move(result.position)
 		unit.special.mcv_deploy_at = result.position
+		if result.has("facing"):
+			unit.special["mcv_deploy_facing"] = int(result["facing"])
 		return
 	if mode in ["repair", "sell"]:
 		apply_building_action(mode, _pick_building_at(p, ""))
@@ -4243,6 +4791,14 @@ func _issue_command_at(p: Vector2, p_queue: bool = false) -> void:
 			arm_command("")
 		else:
 			Events.emit_message("目标不可用、尚未探索或武器未就绪；请重新选点", Color(1, 0.8, 0.5))
+		return
+	if mode == "ra3_protocol":
+		const Protos = preload("res://scripts/rules/ra3_soviet_protocols.gd")
+		if _armed_protocol_slot.is_empty() or not Protos.can_cast_slot(self, "ally", _armed_protocol_slot):
+			arm_command("")
+			return
+		if Protos.cast_slot(self, "ally", _armed_protocol_slot, p):
+			arm_command("")
 		return
 	if not (p_queue and mode == "attack"): arm_command("")
 	match mode:
@@ -4426,17 +4982,11 @@ func _update_cursor() -> void:
 func _cursor_on_ore(mp: Vector2 = Vector2.INF) -> bool:
 	if mp == Vector2.INF:
 		mp = get_global_mouse_position()
-	if not position_visible_to("ally", mp): return false
-	if command_mode != "harvest" and not selected_units.any(func(u): return is_instance_valid(u) and u.is_harvester):
-		return false
-	for n in get_tree().get_nodes_in_group("resource_nodes"):
-		if not is_instance_valid(n):
-			continue
-		if not n.is_empty() and n.global_position.distance_to(mp) <= 34.0:
-			return true
-	return command_mode == "harvest"
+	return _harvest_target(mp) != null
 
 func _add_order_mark(p: Vector2, kind: String) -> void:
+	if skirmish and roster_faction("ally") == "gdi":
+		Cnc4Progression.Commander.side_state(self,"ally").commanded = true
 	_order_marks.append({ "pos": p, "kind": kind, "t": 0.75 })
 	queue_redraw()
 
@@ -4463,7 +5013,10 @@ func _draw_order_marks() -> void:
 			Iso.outline(self, Iso.ell(pos, rr * 0.55, rr * 0.55), col, 2.0)
 
 func _draw_command_cursor() -> void:
-	if command_mode == "superweapon" and is_instance_valid(_armed_superweapon) and _armed_superweapon.sw_type() in ["IronCurtain","MultiMissile","SpyPlane","AmerParaDrop","ParaDrop","LightningStorm","ChronoSphere","ForceShield","PsychicReveal","PsychicDominator","GeneticConverter"]: return
+	if command_mode==SovietCommand.MODE and is_instance_valid(selected_building):
+		Iso.outline(self,Iso.ground_circle(selected_building.global_position,SovietCommand.RANGE,64),Color(0.25,1.0,0.64,0.9),2.0)
+	if command_mode == "ra3_protocol": return
+	if command_mode == "superweapon" and is_instance_valid(_armed_superweapon) and _armed_superweapon.sw_type() in ["VacuumBomb","IronCurtain","MultiMissile","SpyPlane","AmerParaDrop","ParaDrop","LightningStorm","ChronoSphere","ForceShield","PsychicReveal","PsychicDominator","GeneticConverter"]: return
 	if command_mode in ["repair", "sell"]:
 		return # Original wrench/sell cursor is rendered by battle_cursor.
 	var pos := get_global_mouse_position()
@@ -4499,7 +5052,10 @@ func _draw_command_cursor() -> void:
 func set_build_mode(bid: String) -> void:
 	if not campaign_yard_block_reason(bid).is_empty() or not GameData.building_production_block_reason(bid).is_empty():
 		return
+	cancel_build_rotate()
 	armed_build = bid
+	build_feedback_ms = Time.get_ticks_msec()
+	if GameData.get_building(bid).has("ra3_angle"): _build_facing = Cnc4BuildingModel.DEFAULT_FACING
 	cast_slot = -1
 	hover_ability = -1
 	if command_mode != "":
@@ -4513,6 +5069,12 @@ func set_build_mode(bid: String) -> void:
 ## 已拥有建筑 id 集合（用于前置条件判定）。
 const YURI_EQUIVALENT := {"GACNST":"YACNST", "GAPOWR":"YAPOWR", "GAREFN":"YAREFN", "GAPILE":"YABRCK", "GAWEAP":"YAWEAP", "GAAIRC":"NAPSIS", "GATECH":"YATECH", "GAYARD":"YAYARD", "GAPILL":"YAGGUN", "GADEPT":"YAGRND", "GAWALL":"GAFWLL", "AMCV":"PCV", "CMIN":"SMIN", "MTNK":"LTNK", "E1":"INIT"}
 const GDI_EQUIVALENT := {"GACNST":"C4GDI_CRAWLER", "GAPOWR":"C4GDI_CRAWLER", "GAREFN":"C4GDI_CRAWLER", "GAPILE":"C4GDI_CRAWLER", "GAWEAP":"C4GDI_CRAWLER", "GAAIRC":"C4GDI_CRAWLER", "GAPILL":"C4GDI_GUARDIAN", "NASAM":"C4GDI_MISSILE", "AMCV":"C4GDI_MCV", "MTNK":"C4GDI_HUNTER", "E1":"C4GDI_TROOPER"}
+const RA3_SOVIET_EQUIVALENT := {
+	"GACNST":"R3S_YARD", "GAPOWR":"R3S_POWER", "GAREFN":"R3S_REF", "GAPILE":"R3S_BARR",
+	"GAWEAP":"R3S_FACT", "GAAIRC":"R3S_AIR", "GATECH":"R3S_LAB", "GADEPT":"R3S_CRANE",
+	"GAYARD":"R3S_NAV", "GAWALL":"R3S_WALL", "GAPILL":"R3S_SENTRY",
+	"NASAM":"R3S_AA", "AMCV":"R3S_MCV", "CMIN":"R3S_MINER", "E1":"R3S_CONS", "MTNK":"R3S_SICKLE"
+}
 const SOVIET_EQUIVALENT := {
 	"GACNST":"NACNST", "GAPOWR":"NAPOWR", "GAREFN":"NAREFN", "GAPILE":"NAHAND",
 	"GAWEAP":"NAWEAP", "GAYARD":"NAYARD", "GADEPT":"NADEPT", "GAPILL":"NALASR", "GAWALL":"NAWALL", "AMCV":"SMCV", "CMIN":"HARV"
@@ -4521,6 +5083,7 @@ const SOVIET_EQUIVALENT := {
 func roster_faction(owner_side: String = "ally") -> String:
 	if owner_side == "ally" and mission.get("id") in [HeadGames.ID, TimeShift.ID, DejaVu.ID]: return "soviet"
 	if skirmish and _countries.get(owner_side) == "YuriCountry": return "yuri"
+	if skirmish and _countries.get(owner_side) == "RA3Soviet": return "ra3_soviet"
 	if skirmish and _countries.get(owner_side) == "GDI": return "gdi"
 	return "soviet" if skirmish and _countries.get(owner_side) in ["Russians", "Confederation", "Arabs", "Africans"] else "allied"
 
@@ -4538,6 +5101,8 @@ func house_faction(owner_side: String) -> String:
 	return roster_faction(owner_side)
 
 func roster_id(allied_id: String, owner_side: String = "ally") -> String:
+	if roster_faction(owner_side) == "ra3_soviet":
+		return str(RA3_SOVIET_EQUIVALENT.get(allied_id, allied_id))
 	if roster_faction(owner_side) == "yuri":
 		return str(YURI_EQUIVALENT.get(allied_id,allied_id))
 	if roster_faction(owner_side) == "gdi":
@@ -4564,13 +5129,13 @@ func country_block_reason(id: String, owner_side: String = "ally") -> String:
 	var product: Dictionary = GameData.unit_index.get(id, GameData.building_index.get(id, {}))
 	var foreign_producer := false
 	var faction: String = product.get("faction", "")
-	if faction in ["allied", "soviet", "yuri", "gdi"] and faction != roster_faction(owner_side) and GameData.is_ra2(id):
+	if faction in ["allied", "soviet", "yuri", "gdi", "ra3_soviet"] and faction != roster_faction(owner_side) and GameData.is_ra2(id):
 		var owned_f := owned_building_ids(owner_side)
 		if faction == "gdi" and GameData.is_building(id):
 			foreign_producer = owned_f.any(func(bid): return str(bid) in GDI_CRAWLER_BUILDINGS)
 		else:
 			var factory: String = product.get("built_at", "")
-			if GameData.is_building(id): factory = {"soviet":"NACNST", "yuri":"YACNST", "allied":"GACNST", "gdi":"C4GDI_CRAWLER"}[faction]
+			if GameData.is_building(id): factory = {"ra3_soviet":"R3S_YARD","soviet":"NACNST", "yuri":"YACNST", "allied":"GACNST", "gdi":"C4GDI_CRAWLER"}[faction]
 			var any_b: Array = product.get("built_at_any", [])
 			foreign_producer = (factory in owned_f) or any_b.any(func(ab): return str(ab) in owned_f)
 	var country := str(_countries.get(owner_side, "Americans"))
@@ -4582,12 +5147,13 @@ func country_block_reason(id: String, owner_side: String = "ally") -> String:
 
 func owns_production_yard(bid: String, owner_side: String) -> bool:
 	var yards := owned_building_ids(owner_side)
+	if bid in SovietBuild.PRODUCTS and "R3S_CRANE" in yards:return true
 	if bid=="NEUTRALSTUDIO" or s07_secret_product(bid):
 		return "GACNST" in yards or "NACNST" in yards or "YACNST" in yards or yards.any(func(y): return str(y) in GDI_CRAWLER_BUILDINGS)
 	var faction: String = GameData.building_index.get(bid, {}).get("faction", roster_faction(owner_side))
 	if faction == "gdi":
 		return yards.any(func(y): return str(y) in GDI_CRAWLER_BUILDINGS)
-	return {"soviet":"NACNST","yuri":"YACNST","allied":"GACNST"}.get(faction) in yards
+	return {"ra3_soviet":"R3S_YARD","soviet":"NACNST","yuri":"YACNST","allied":"GACNST"}.get(faction) in yards
 
 func uses_split_campaign_deck() -> bool:
 	return not skirmish and mission.get("id") == AlliedFinale.ID
@@ -4612,7 +5178,7 @@ func has_construction_roster(faction: String, owner_side: String = "ally") -> bo
 	var owned_r := owned_building_ids(owner_side)
 	if faction == "gdi":
 		return owned_r.any(func(y): return str(y) in GDI_CRAWLER_BUILDINGS)
-	return {"allied":"GACNST", "soviet":"NACNST", "yuri":"YACNST"}.get(faction) in owned_r
+	return {"ra3_soviet":"R3S_YARD","allied":"GACNST", "soviet":"NACNST", "yuri":"YACNST"}.get(faction) in owned_r
 
 func owned_building_ids(owner_side: String = "ally") -> Array:
 	if ai_prerequisite_scan and ai_scan_buildings.has(owner_side):
@@ -4638,6 +5204,17 @@ func owned_building_ids(owner_side: String = "ally") -> Array:
 
 # Boolean production gate reads live actors; no cross-frame prerequisite cache.
 func production_prereqs_ok(id: String, owner_side: String) -> bool:
+	if id in SovietBuild.PRODUCTS:
+		var owned:=owned_building_ids(owner_side)
+		if "R3S_CRANE" in owned and not "R3S_YARD" in owned:
+			return GameData.ra2_prereq_ok(id,owned+["R3S_YARD"],allied_state,owner_side)
+	if id in GameData.RA3_SHARED_FACTORY and roster_faction(owner_side)=="ra3_soviet":
+		var sites:=owned_building_ids(owner_side)
+		return "R3S_FACT" in sites and GameData.RA3_SHARED_FACTORY[id] in sites
+	if not Cnc4Progression.Commander.production_reason(self,id,owner_side).is_empty(): return false
+	var prod_data: Dictionary = GameData.building_index.get(id, {}) if GameData.is_building(id) else GameData.unit_index.get(id, {})
+	if str(prod_data.get("faction", "")) == "gdi" and int(prod_data.get("tech_level", 1)) > Cnc4Progression.tech_tier(self, owner_side):
+		return false
 	if ai_prerequisite_scan:
 		return GameData.ra2_prereq_ok(id, owned_building_ids(owner_side), allied_state, owner_side)
 	if not GameData.ra2_prereq.has(id): return true
@@ -4727,6 +5304,9 @@ func single_structure(id: String) -> bool:
 	return int(preload("res://scripts/core/yr_death_rules.gd").type_data(id).get("buildlimit",-1)) == 1
 
 func limit_reason(id: String, owner_side: String, placing_paid := false) -> String:
+	if not placing_paid and (id in GDI_CRAWLER_BUILDINGS or id in GDI_CRAWLER_MCVS):
+		if has_gdi_crawler(owner_side):
+			return "C&C4 爬行者每方限 1 座"
 	if not single_structure(id): return hero_limit_reason(id, owner_side)
 	for b in _buildings_for_side(owner_side):
 		if not actor_alive(b) or b.side != owner_side: continue
@@ -4741,7 +5321,7 @@ func limit_reason(id: String, owner_side: String, placing_paid := false) -> Stri
 
 func production_price(item: Dictionary, owner_side: String) -> float:
 	var id := str(item.get("id", ""))
-	var price := float(item.get("cost", 0)) * preload("res://scripts/expedition/rules.gd").price_factor(id, owner_side)
+	var price := float(item.get("cost", 0)) * preload("res://scripts/expedition/rules.gd").price_factor(id, owner_side) * preload("res://scripts/rules/ra3_soviet_protocols.gd").cost_multiplier(self, owner_side)
 	if grand_sector_mode and owner_side == "ally":
 		if price <= 0.0:
 			return 0.0
@@ -4778,6 +5358,9 @@ func production_price(item: Dictionary, owner_side: String) -> float:
 func structure_queue_block_reason(bid: String, owner_side: String = "ally") -> String:
 	var limit := limit_reason(bid, owner_side)
 	if not limit.is_empty(): return limit
+	if owner_side=="ally" and SovietBuild.handles(bid):
+		var blocked:=SovietBuild.reason(self,bid)
+		if not blocked.is_empty():return blocked
 	var category := structure_category(bid)
 	var faction := structure_lane_faction(bid, owner_side)
 	var jobs := structure_jobs(category, owner_side, faction)
@@ -4800,7 +5383,7 @@ func request_structure(bid: String, owner_side: String = "ally") -> void:
 	var bd := GameData.get_building(bid)
 	if bd.is_empty():
 		return
-	if bid=="NEUTRALSTUDIO" and not owns_production_yard(bid,owner_side):return
+	if bid=="NEUTRALSTUDIO" and (owner_side != "ally" or BattleRequest.is_ai_house(owner_side) or not owns_production_yard(bid,owner_side)):return
 	if bid!="NEUTRALSTUDIO" and skirmish and bd.get("ra2", false) and not has_construction_roster(bd.faction, owner_side): return
 	var country_reason := country_block_reason(bid, owner_side)
 	if not country_reason.is_empty():
@@ -4842,16 +5425,35 @@ func request_structure(bid: String, owner_side: String = "ally") -> void:
 	Ra2Sfx.play_player_eva(self, "EVA_Building", 1000)
 
 func structure_is_paused(bid: String) -> bool:
+	if SovietBuild.handles(bid):
+		var site=SovietBuild.find_site(self,bid)
+		if site!=null:return site.special.get(SovietBuild.PAUSE,false)
 	var job := current_structure_job(structure_category(bid), structure_lane_faction(bid))
 	return not job.is_empty() and str(job.id) == bid and bool(job.get("paused", false))
 
 func resume_structure(bid: String) -> bool:
+	if SovietBuild.handles(bid):
+		var site=SovietBuild.find_site(self,bid)
+		if site != null:
+			if not site.special.erase(SovietBuild.PAUSE): return false
+			Ra2Sfx.play_eva("EVA_Building", "soviet", 0)
+			return true
 	if not structure_is_paused(bid): return false
 	current_structure_job(structure_category(bid), structure_lane_faction(bid)).erase("paused")
 	Ra2Sfx.play_player_eva(self, "EVA_Building", 0)
 	return true
 
 func structure_right_click(bid: String) -> void:
+	if SovietBuild.handles(bid):
+		var site=SovietBuild.find_site(self,bid)
+		if site!=null:
+			if site.special.get(SovietBuild.PAUSE, false):
+				SovietBuild.cancel(site, true)
+				Ra2Sfx.play_eva("EVA_Canceled", "soviet", 500)
+			else:
+				site.special[SovietBuild.PAUSE] = true
+				Ra2Sfx.play_eva("EVA_OnHold", "soviet", 500)
+			return
 	var job := current_structure_job(structure_category(bid), structure_lane_faction(bid))
 	if not job.is_empty() and str(job.id) == bid and not bool(job.get("paused", false)):
 		job["paused"] = true
@@ -4925,6 +5527,7 @@ func structure_work_rate(owner_side: String = "ally", building_id: String = "") 
 	return BattleClock.production_scale(GameData.get_building(building_id)) * power_build_factor(owner_side) * factory_speed_factor(owner_side) * ai_build_factor(owner_side) * preload("res://scripts/expedition/red_alert.gd").production(self,owner_side)
 
 func structure_production_block_reason(bid: String, owner_side: String = "ally") -> String:
+	if bid == Cnc4Progression.Mining.STATION and not Cnc4Progression.Mining.has_mines(self): return "本地图无矿藏"
 	var mission_reason := GameData.building_production_block_reason(bid)
 	if not mission_reason.is_empty(): return mission_reason
 	if not owns_production_yard(bid, owner_side):
@@ -4989,7 +5592,7 @@ func current_structure_job(category: String = "", faction: String = "") -> Dicti
 
 # A yard delivers a structure when its checked footprint is placed. Extra wall
 # segments, map fixtures and an MCV unfolding do not represent new deliveries.
-func deliver_ready_structure(id: String, side: String, point: Vector2):
+func deliver_ready_structure(id: String, side: String, point: Vector2, facing: int = -1):
 	if not campaign_yard_block_reason(id, side).is_empty() or not GameData.mission_tech_block_reason(id).is_empty(): return null
 	var ready: Dictionary = struct_ready if side == "ally" else enemy_struct_ready
 	if int(ready.get(id, 0)) <= 0 or GameData.get_building(id).is_empty(): return null
@@ -4998,7 +5601,7 @@ func deliver_ready_structure(id: String, side: String, point: Vector2):
 	if ready[id] == 0:
 		ready.erase(id)
 		if side == "ally": struct_ready_order.erase(id)
-	var placed = _place_building(id, side, point, true, true)
+	var placed = _place_building(id, side, point, true, true, false, facing)
 	if side=="ally" and placed!=null:preload("res://scripts/world/production_counts.gd").record(self,"building",id)
 	for yard in buildings:
 		if actor_alive(yard) and yard.side == side and yard.is_hq and yard.is_operational():
@@ -5008,7 +5611,7 @@ func deliver_ready_structure(id: String, side: String, point: Vector2):
 			break
 	return placed
 
-func _try_place_building(pos: Vector2) -> void:
+func _try_place_building(pos: Vector2, from_preview := false) -> void:
 	if not campaign_yard_block_reason(armed_build).is_empty() or not GameData.mission_tech_block_reason(armed_build).is_empty():
 		armed_build = ""
 		return
@@ -5016,22 +5619,35 @@ func _try_place_building(pos: Vector2) -> void:
 	if bd.is_empty():
 		armed_build = ""
 		return
-	var snapped := snap_build_pos(pos)
+	var snapped := pos if from_preview else _build_cursor_pos(pos)
 	var ready := int(struct_ready.get(armed_build, 0)) > 0
-	var chk := build_spot_ok(snapped, bd, ready)
+	var builder=null
+	if SovietBuild.handles(armed_build) and not ready:
+		builder=SovietBuild.available(self,armed_build)
+		if builder==null:
+			Events.emit_message(SovietBuild.reason(self,armed_build))
+			return
+	if bd.has("ra3_angle") and not ready:
+		if not owns_production_yard(armed_build,"ally") or not production_prereqs_ok(armed_build,"ally") or not country_block_reason(armed_build).is_empty(): return
+	var bfacing := _build_facing if bd.has("cnc4_model") else -1
+	var chk := build_spot_ok(snapped, bd, ready, "ally", null, false, null, false, bfacing)
 	if not chk["ok"]:
+		if builder != null: Ra2Sfx.play_build_eva("Seva_CantDeploHere")
 		Events.emit_message(str(chk["reason"]), Color(1.0, 0.6, 0.5))
 		return
 	if ready:
 		# RA3：已付费就绪 → 直接成型放置
-		var placed = deliver_ready_structure(armed_build, "ally", snapped)
+		var placed = deliver_ready_structure(armed_build, "ally", snapped, bfacing)
 		if placed == null: return
 		var segments := WallArt.bridge(self, placed)
 		if segments > 0: Events.emit_message("自动连接 %d 段围墙，已逐段扣费" % segments, Color(0.6, 0.9, 1))
 		Events.emit_message("已部署 %s" % bd.get("name", ""), Color(0.6, 0.9, 1.0))
 	else:
-		var placed=_place_building(armed_build, "ally", snapped, false, true)
-		if placed!=null:placed.special.player_build_order=true
+		var placed=_place_building(armed_build, "ally", snapped, false, true, false, bfacing)
+		if placed!=null:
+			placed.special.player_build_order=true
+			if builder != null:
+				placed.special[SovietBuild.SOURCE] = builder
 		Events.emit_message("开始建造 %s" % bd.get("name", ""), Color(0.6, 0.9, 1.0))
 	armed_build = ""
 
@@ -5119,6 +5735,10 @@ func _endless_cycle() -> void:
 func _check_end() -> void:
 	if ended or _cnc4_drop_pending or gm_unit_lab or warzone_defense_editor or grand_sector_mode:
 		return
+	if Cnc4Progression.respawn_left(self, "ally") > 0.0:
+		if _has_any_ally_forces():
+			return
+		Cnc4Progression.clear_respawn(self, "ally")
 	if preload("res://scripts/expedition/rules.gd").active():
 		if allied_state.has("expedition_task") and not has_base_assets("ally"):end_battle(false)
 		return
@@ -5235,6 +5855,12 @@ func actor_visible_to_slot(obs_slot: int, observer: String, actor, viewer = null
 					if s.has("echo_cloaked") and not preload("res://scripts/units/tanya_operations.gd").detects(self,observer,actor):return false
 				if (sf & Unit._SF_PROG_V1) != 0 and not AlliedAbilities._dive_cloak_ids.is_empty():
 					check_dive_cloak = true
+		elif is_bldg and (actor as Building)._b_sk_len == s.size():
+			if ((actor as Building)._b_sflags & Building._BSF_FOG_VIS) != 0:
+				var obs_is_ally_b := (obs_slot == BattleRequest.SLOT_ALLY) if obs_slot >= 0 else (observer == "ally")
+				if obs_is_ally_b and s.has("reed_watch"): return true
+				if s.has("contact_reporters") and Unit.FactionCards.contact_exposes(actor,observer):return true
+				if s.has("echo_cloaked") and not preload("res://scripts/units/tanya_operations.gd").detects(self,observer,actor):return false
 		elif s.size() == 1:
 			if s.has("progression_v1"):
 				if not AlliedAbilities._dive_cloak_ids.is_empty():
@@ -5437,9 +6063,19 @@ func _gm_ready_superweapons() -> int:
 			source._sw_charge = source.sw_recharge()
 			charged[source] = true
 		b._sw_charge = b.sw_recharge()
-	if charged.size() > 0:
-		Events.emit_message("GM：%d 项我方超武／支援已瞬间就绪" % charged.size(), Color(1.0, 0.85, 0.45))
-	return charged.size()
+	const Protos = preload("res://scripts/rules/ra3_soviet_protocols.gd")
+	var proto_ready := 0
+	if Protos.enabled_for(self, "ally"):
+		var st: Dictionary = Protos.side_state(self, "ally", true)
+		var cds: Dictionary = st.get_or_add("cooldowns", {})
+		for slot in cds.keys():
+			if float(cds[slot]) > 0.0:
+				cds[slot] = 0.0
+				proto_ready += 1
+	var total_ready := charged.size() + proto_ready
+	if total_ready > 0:
+		Events.emit_message("GM：%d 项我方超武／支援已瞬间就绪" % total_ready, Color(1.0, 0.85, 0.45))
+	return total_ready
 
 func _gm_heal_allies() -> int:
 	var n := 0
@@ -5514,7 +6150,7 @@ func _draw() -> void:
 	_build_ghosts.clear()
 	if command_mode == "mcv_site" and selected_mcv() != null:
 		var unit = selected_mcv()
-		var site := snap_build_pos(preview_override if preview_override != Vector2.INF else get_global_mouse_position())
+		var site := build_preview_world_pos(get_global_mouse_position())
 		_draw_build_preview(GameData.get_building(unit.deploy_building_id()), mcv_site(site))
 	elif hover_ability >= 0 and selected_mcv() != null:
 		var mcv_u = selected_mcv()
@@ -5566,6 +6202,34 @@ func _ensure_visual_layers() -> void:
 ## 但 overlay 节点变换是 T(0)（实体是 T(p)），不能把世界坐标直接当作绘制坐标，
 ## 否则被映射到 S(z,z)·p 而飞离实体；须用 Iso.dir(p)（与 begin 互逆）作原点。
 func _draw_superweapon_footprint() -> void:
+	if command_mode == "ra3_protocol":
+		const Protos = preload("res://scripts/rules/ra3_soviet_protocols.gd")
+		if _armed_protocol_slot.is_empty() or not Protos.can_cast_slot(self, "ally", _armed_protocol_slot): return
+		if not world_input_enabled() or _pointer_over_ui() or not get_viewport_rect().has_point(get_viewport().get_mouse_position()): return
+		var entry: Dictionary = Protos.active_node_for_slot(self, "ally", _armed_protocol_slot)
+		var id := str(entry.get("id", ""))
+		var m: Dictionary = Protos.meta(id)
+		var color := Color(str(m.get("color", "#73e8ff")))
+		var point := world_mouse_pos()
+		if not Rect2(Vector2.ZERO, Vector2.ONE * map_size).has_point(point): return
+		if str(entry.get("target", "LOCATION")) == "OBJECT":
+			var target = Protos.pick_irradiate_target(self, point)
+			var at: Vector2 = target.global_position if target != null else point
+			var rr := maxf(24.0, float(target.radius) + 10.0) if target != null else 28.0
+			var ring := Iso.ell(Iso.dir(at), rr, rr, 48)
+			hp_overlay.draw_colored_polygon(ring, Color(color, 0.22 if target != null else 0.08))
+			Iso.outline(hp_overlay, ring, Color(0.06, 0.05, 0.04, 0.8), 3.6)
+			Iso.outline(hp_overlay, ring, color if target != null else Color(color, 0.5), 2.2)
+		else:
+			var radius := maxf(30.0, float(m.get("pull_radius",entry.get("radius", 120.0))))
+			var boundary := Iso.ell(Iso.dir(point), radius, radius, 96)
+			hp_overlay.draw_colored_polygon(boundary, Color(color, 0.13))
+			Iso.outline(hp_overlay, boundary, Color(0.06, 0.05, 0.04, 0.78), 4.0)
+			Iso.outline(hp_overlay, boundary, color, 2.2)
+			var c := Iso.dir(point)
+			hp_overlay.draw_line(c - Vector2(9, 0), c + Vector2(9, 0), color, 1.8, true)
+			hp_overlay.draw_line(c - Vector2(0, 9), c + Vector2(0, 9), color, 1.8, true)
+		return
 	if command_mode != "superweapon" or not owns_superweapon(_armed_superweapon) or not _armed_superweapon.sw_ready(): return
 	if not world_input_enabled() or _pointer_over_ui() or not get_viewport_rect().has_point(get_viewport().get_mouse_position()): return
 	var type: String = _armed_superweapon.sw_type()
@@ -5575,23 +6239,32 @@ func _draw_superweapon_footprint() -> void:
 	if type == "LightningStorm":
 		preload("res://scripts/ui/storm_target_preview.gd").draw(hp_overlay,self,get_global_mouse_position())
 		return
-	var radius := preload("res://scripts/units/soviet_specials.gd").target_radius(type)
+	var radius := 150.0 if _armed_superweapon.building_id=="R3S_IRON" else preload("res://scripts/units/soviet_specials.gd").target_radius(type)
+	if type == "SpyPlane":
+		radius = SupportTargetOverlay.SPY_PLANE_PREVIEW_RADIUS
+	elif type in ["AmerParaDrop", "ParaDrop"]:
+		radius = SupportTargetOverlay.PARADROP_PREVIEW_RADIUS
 	if radius <= 0.0: return
 	var point := get_global_mouse_position()
-	if type != "PsychicReveal" and not preload("res://scripts/units/soviet_specials.gd").can_aim_at(_armed_superweapon,point): return
-	if type == "PsychicReveal" and not Rect2(Vector2.ZERO, Vector2.ONE * map_size).has_point(point): return
-	var color := Color("#f64e50") if type == "IronCurtain" else Color("#5ce8ff") if type == "ForceShield" else Color("#d45eff") if type in ["PsychicDominator", "PsychicReveal"] else Color("#5cff7a") if type == "GeneticConverter" else Color("#ffb435")
+	var valid_sw := Rect2(Vector2.ZERO, Vector2.ONE * map_size).has_point(point)
+	if type in ["AmerParaDrop", "ParaDrop"]:
+		valid_sw = valid_sw and preload("res://scripts/world/american_paradrop.gd").valid_zone(self, point)
+	elif type not in ["PsychicReveal", "SpyPlane"]:
+		valid_sw = valid_sw and preload("res://scripts/units/soviet_specials.gd").can_aim_at(_armed_superweapon, point)
+	var color := Color("#f64e50") if type == "IronCurtain" else Color("#5ce8ff") if type in ["ForceShield", "SpyPlane"] else Color("#68f09c") if type in ["AmerParaDrop", "ParaDrop"] else Color("#d45eff") if type in ["PsychicDominator", "PsychicReveal"] else Color("#5cff7a") if type == "GeneticConverter" else Color("#ffb435")
+	if not valid_sw:
+		color = Color(1.0, 0.30, 0.28, 0.92)
 	var boundary := Iso.ell(Iso.dir(point), radius, radius, 96)
 	hp_overlay.draw_colored_polygon(boundary, Color(color, 0.14 if type == "IronCurtain" else 0.09))
 	Iso.outline(hp_overlay,boundary,Color(0.06,0.05,0.04,0.75),4.0)
 	Iso.outline(hp_overlay,boundary,color,2.0)
+	var sw_c := Iso.dir(point)
+	hp_overlay.draw_line(sw_c - Vector2(9, 0), sw_c + Vector2(9, 0), color, 1.8, true)
+	hp_overlay.draw_line(sw_c - Vector2(0, 9), sw_c + Vector2(0, 9), color, 1.8, true)
 	if type == "IronCurtain":
 		var ic_pulse := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.008)
 		var inner_ic := Iso.ell(Iso.dir(point), radius * 0.62, radius * 0.62, 64)
 		Iso.outline(hp_overlay, inner_ic, Color(1.0, 0.36, 0.32, 0.42 + 0.25 * ic_pulse), 1.6)
-		var ic_c := Iso.dir(point)
-		hp_overlay.draw_line(ic_c - Vector2(8, 0), ic_c + Vector2(8, 0), Color(1.0, 0.52, 0.48, 0.85), 1.8, true)
-		hp_overlay.draw_line(ic_c - Vector2(0, 8), ic_c + Vector2(0, 8), Color(1.0, 0.52, 0.48, 0.85), 1.8, true)
 	if type == "PsychicDominator":
 		var inner_r := preload("res://scripts/world/yuri_support.gd").DOMINATOR_MIND_RADIUS
 		var inner := Iso.ell(Iso.dir(point), inner_r, inner_r, 64)
@@ -5644,6 +6317,7 @@ func _draw_hp_overlay() -> void:
 	if allied_state.has("allied_finale"): AlliedFinale.draw_cash_crates(self)
 	if allied_state.has("deja_vu"): DejaVu.draw_cash_crates(self)
 	_draw_superweapon_footprint()
+	SupportTargetOverlay.draw_2d_overlay(hp_overlay, self)
 	_SOVIET_SPECIALS.draw_missiles(hp_overlay, self)
 	var beacons := _PSYCHIC_SUPPORT.active_beacons(self)
 	var has_beacons := not beacons.is_empty()
@@ -5673,24 +6347,53 @@ func _draw_hp_overlay() -> void:
 	var z160 := 160.0 * zoom
 	var z320 := 320.0 * zoom
 	var z5 := 5.0 * zoom
+	var has_3d_lift := ground != null and ground.backdrop_3d != null
+	# Conservative world-space viewport AABB for fast offscreen rejection (exact screen checks still follow).
+	var inv_proj := projection.affine_inverse()
+	var wc0 := inv_proj * Vector2(s_l, s_t)
+	var wc1 := inv_proj * Vector2(s_r, s_t)
+	var wc2 := inv_proj * Vector2(s_l, s_b)
+	var wc3 := inv_proj * Vector2(s_r, s_b)
+	var w_pad := maxf(480.0, 320.0 / maxf(0.1, zoom))
+	var w_l := minf(minf(wc0.x, wc1.x), minf(wc2.x, wc3.x)) - w_pad
+	var w_r := maxf(maxf(wc0.x, wc1.x), maxf(wc2.x, wc3.x)) + w_pad
+	var w_t := minf(minf(wc0.y, wc1.y), minf(wc2.y, wc3.y)) - w_pad
+	var w_b := maxf(maxf(wc0.y, wc1.y), maxf(wc2.y, wc3.y)) + w_pad
 	for candidate in units:
 		if not is_instance_valid(candidate): continue
 		var u: Unit = candidate
-		if u._dead or u.hp <= 0.0 or u.is_queued_for_deletion(): continue
+		if u._dead or u.hp <= 0.0: continue
 		var us: Dictionary = u.special
-		var u_slot := u._side_slot
-		var u_sync := us.is_empty() or u._sk_len == us.size()
-		if not us.is_empty() and ((u._special_flags & Unit._SF_OVERLAY) != 0 or not u_sync):
-			if us.has("controller") or us.has("dominator_source") or (has_beacons and us.has("head_games_wing")):
-				_PSYCHIC_SUPPORT.draw_control(self, hp_overlay, u, beacons)
-			# Bookmarks are drawn on the target even when their owner is offscreen.
-			if us.has(Unit.YRTalents.BOOK) and (u.embarked_in == null and ((u_slot < af_len and ally_friend_slots[u_slot] != 0) or actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", u, null, false, null, ally_cells))):
-				Unit.YRTalents.paint_bookmark(hp_overlay, self, u)
+		var us_empty := us.is_empty()
+		var u_sync := us_empty or u._sk_len == us.size()
+		if not us_empty:
+			if float(us.get("cnc4_drop_left", 0.0)) > 0.0: continue
+			if (u._special_flags & Unit._SF_OVERLAY) != 0 or not u_sync:
+				if u.is_queued_for_deletion(): continue
+				if us.has("controller") or us.has("dominator_source") or (has_beacons and us.has("head_games_wing")):
+					_PSYCHIC_SUPPORT.draw_control(self, hp_overlay, u, beacons)
+				# Bookmarks are drawn on the target even when their owner is offscreen.
+				if us.has(Unit.YRTalents.BOOK) and u.embarked_in == null:
+					var bk_slot := u._side_slot
+					if (bk_slot < af_len and ally_friend_slots[bk_slot] != 0) or actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", u, null, false, null, ally_cells):
+						Unit.YRTalents.paint_bookmark(hp_overlay, self, u)
 		if u.embarked_in != null: continue
+		var u_sel_or_hov: bool = u.selected or u.hovered
+		var up := u.global_position
+		if not u_sel_or_hov and (up.x < w_l or up.x > w_r or up.y < w_t or up.y > w_b):
+			continue
+		var need_behind: bool = u.occluded_by_bridge and u.is_visible_in_tree() and not u.is_air_target()
+		var show_u_val: bool = show_all_hp or is_same(inspect_tgt, u) or (u.selected and single_selected)
+		var need_hp: bool = show_u_val or u.hp < u.max_hp or u.selected or u._hp_flash > 0.0 or u.shield_sprite != null or (not us_empty and (not u_sync or (u._special_flags & Unit._SF_SHIELD) != 0))
+		var need_status: bool = not (now_ms < u.world_status_due and u.world_status_icons.is_empty() and (us_empty or (u_sync and (u._special_flags & Unit._SF_ALLIED_TICK) == 0)))
+		var need_cd: bool = u._is_ally and (u.selected or u._cd_timer > 0.0 or not u.logistics.passengers.is_empty() or not u.logistics.squadron.is_empty() or (u._uid_flags & (Unit._UF_BORIS | Unit._UF_R3REAPER | Unit._UF_R3APOC)) != 0 or u._is_harbinger or u._is_soviet_ra3 or (u.weapon.has("cnc4_clip") and AttackCooldownIndicator.clip_busy(u)))
+		var need_heal: bool = has_heal_active and heal_active.has(u._cached_instance_id)
+		if not (need_behind or need_hp or need_status or need_cd or u.is_air or u.logistics.capacity > 0 or u.veteran_level > 0 or need_heal or u_sel_or_hov):
+			continue
+		if u.is_queued_for_deletion(): continue
 		var u_bar := Rect2()
 		var has_u_bar := false
-		if not (u.selected or u.hovered) or (not u.is_air and u.logistics.capacity == 0):
-			var up := u.global_position
+		if not u_sel_or_hov or (not u.is_air and u.logistics.capacity == 0):
 			var sp_x := up.x * px_x + up.y * py_x + po_x
 			var sp_y := up.x * px_y + up.y * py_y + po_y
 			var rough_margin := maxf(z160, u.radius * z5)
@@ -5700,13 +6403,11 @@ func _draw_hp_overlay() -> void:
 			var b_l := sp_x + u_bar.position.x * zoom
 			var b_t := sp_y + u_bar.position.y * zoom
 			if b_l + u_bar.size.x * zoom <= s_l or b_l >= s_r or b_t + u_bar.size.y * zoom <= s_t or b_t >= s_b: continue
+		var u_slot := u._side_slot
 		if not (u_slot < af_len and ally_friend_slots[u_slot] != 0) and not actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", u, null, false, null, ally_cells): continue
-		var need_behind: bool = u.occluded_by_bridge and u.is_visible_in_tree() and not u.is_air_target()
-		var show_u_val: bool = show_all_hp or is_same(inspect_tgt, u) or (u.selected and single_selected)
-		var need_hp: bool = show_u_val or u.hp < u.max_hp or u.selected or u._hp_flash > 0.0 or u.shield_sprite != null or (not us.is_empty() and (not u_sync or (u._special_flags & Unit._SF_SHIELD) != 0))
-		var need_status: bool = not (now_ms < u.world_status_due and u.world_status_icons.is_empty() and (us.is_empty() or (u_sync and (u._special_flags & Unit._SF_ALLIED_TICK) == 0)))
 		if need_behind or need_hp or need_status:
-			var display_origin := Iso.dir(u.presentation_position())
+			var u_lift: float = float(ground.backdrop_3d.ground_lift_px_at(up)) if has_3d_lift else 0.0
+			var display_origin := Iso.dir(u.presentation_position()) - Vector2(0.0, u_lift)
 			if need_behind:
 				# Retail BEHIND uses frames 1..17 of the 18-frame SHP.
 				var frame := 1 + floori(Engine.get_physics_frames() * (15.0 * 200.0 / 256.0) / Engine.physics_ticks_per_second) % 17
@@ -5718,23 +6419,36 @@ func _draw_hp_overlay() -> void:
 			if need_status:
 				_UNIT_STATUS.draw_world(u, hp_overlay, display_origin, now_ms)
 		var cooldown_edge := Vector2.INF
-		if u._is_ally and (u.selected or u._cd_timer > 0.0 or not u.logistics.passengers.is_empty() or not u.logistics.squadron.is_empty() or (u._uid_flags & (Unit._UF_BORIS | Unit._UF_R3REAPER | Unit._UF_R3APOC)) != 0 or u._is_harbinger or u._is_soviet_ra3):
+		if need_cd:
 			cooldown_edge = AttackCooldownIndicator.paint(u, hp_overlay)
 		if u.is_air: AircraftAmmoIndicator.paint(u, hp_overlay)
 		if u.logistics.capacity > 0: TransportIndicator.paint(u, hp_overlay)
 		if u.veteran_level > 0: VeterancyIndicator.paint(u, hp_overlay, cooldown_edge)
-		if has_heal_active and heal_active.has(u._cached_instance_id): HealingIndicator.paint(u, hp_overlay)
-		if u.selected or u.hovered: _paint_control_group(u, projection, zoom)
+		if need_heal: HealingIndicator.paint(u, hp_overlay)
+		if u_sel_or_hov: _paint_control_group(u, projection, zoom)
 	for candidate in buildings:
 		if not is_instance_valid(candidate): continue
 		var b: Building = candidate
-		if b._dead or b.hp <= 0.0 or b.is_queued_for_deletion(): continue
+		if b._dead or b.hp <= 0.0: continue
 		var bs: Dictionary = b.special
 		var b_sz := bs.size()
+		if (b._cnc4_model != null and b._cnc4_model._drop_left > 0.0) or (b_sz != 0 and float(bs.get("cnc4_drop_left", 0.0)) > 0.0): continue
 		if b_sz != 0 and ((b._b_sflags & Building._BSF_OVERLAY) != 0 or b._b_sk_len != b_sz):
+			if b.is_queued_for_deletion(): continue
 			if bs.has("controller") or bs.has("dominator_source") or (has_beacons and bs.has("head_games_wing")):
 				_PSYCHIC_SUPPORT.draw_control(self, hp_overlay, b, beacons)
+		var b_sel_or_hov: bool = b.selected or b.hovered
 		var bp := b.global_position
+		if not b_sel_or_hov and (bp.x < w_l or bp.x > w_r or bp.y < w_t or bp.y > w_b):
+			continue
+		var show_b_val := show_all_hp or is_same(inspect_tgt, b) or is_same(sel_bld, b)
+		var need_b_hp := show_b_val or b.hp < b.max_hp or b._hp_flash > 0.0 or (b_sz != 0 and (not b._is_ally or bs.has("iron_left") or bs.has("force_shield_left")))
+		var is_reaper_turret := (b._bid_flags & Building._BF_R3REAPERTURRET) != 0
+		var need_b_cd := b._is_ally and (b.selected or b._cd > 0.0 or is_reaper_turret or (b_sz != 0 and bs.has("occupants")) or (b.weapon.has("cnc4_clip") and AttackCooldownIndicator.clip_busy(b)))
+		var need_b_heal: bool = has_heal_active and heal_active.has(b._cached_instance_id)
+		if not (need_b_hp or need_b_heal or is_reaper_turret or need_b_cd or b_sel_or_hov):
+			continue
+		if b.is_queued_for_deletion(): continue
 		var sp_x := bp.x * px_x + bp.y * py_x + po_x
 		var sp_y := bp.x * px_y + bp.y * py_y + po_y
 		var rough_margin := maxf(z320, b.radius * z5)
@@ -5745,20 +6459,21 @@ func _draw_hp_overlay() -> void:
 			var bl := sp_x + b_bar.position.x * zoom
 			var bt := sp_y + b_bar.position.y * zoom
 			on_screen = bl + b_bar.size.x * zoom > s_l and bl < s_r and bt + b_bar.size.y * zoom > s_t and bt < s_b
-		if not on_screen and not (b.selected or b.hovered): continue
+		if not on_screen and not b_sel_or_hov: continue
 		var b_slot := b._side_slot
 		if not (b_slot < af_len and ally_friend_slots[b_slot] != 0) and not actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", b, null, false, null, ally_cells): continue
 		if on_screen:
-			var show_b_val := show_all_hp or is_same(inspect_tgt, b) or is_same(sel_bld, b)
-			if show_b_val or b.hp < b.max_hp or b._hp_flash > 0.0 or (not bs.is_empty() and (not b._is_ally or bs.has("iron_left") or bs.has("force_shield_left"))):
-				b.draw_hp_bar(hp_overlay, Iso.dir(bp), show_b_val, b_bar)
-			if (b._bid_flags & Building._BF_R3REAPERTURRET) != 0:
+			var b_lift: float = float(ground.backdrop_3d.ground_lift_px_at(bp)) if has_3d_lift else 0.0
+			if need_b_heal: HealingIndicator.paint(b, hp_overlay)
+			if need_b_hp:
+				b.draw_hp_bar(hp_overlay, Iso.dir(bp) - Vector2(0.0, b_lift), show_b_val, b_bar)
+			if is_reaper_turret:
 				var mount = b.get_node_or_null(_SN_REAPER_MOUNT)
-				if is_instance_valid(mount): _UNIT_STATUS.draw_world(mount, hp_overlay, Iso.dir(b.global_position), now_ms)
-			if b.selected or b.hovered: _paint_control_group(b, projection, zoom)
-		if b._is_ally and (b.selected or b._cd > 0.0 or (b._bid_flags & Building._BF_R3REAPERTURRET) != 0 or (not bs.is_empty() and bs.has("occupants"))):
+				if is_instance_valid(mount): _UNIT_STATUS.draw_world(mount, hp_overlay, Iso.dir(bp), now_ms)
+			if b_sel_or_hov: _paint_control_group(b, projection, zoom)
+		if need_b_cd:
 			AttackCooldownIndicator.paint(b, hp_overlay)
-		if b.selected or b.hovered: GarrisonIndicator.paint(b, hp_overlay, projection)
+		if b_sel_or_hov: GarrisonIndicator.paint(b, hp_overlay, projection)
 	HpBar.world_batch = null
 	_health_batch.finish()
 	_ring_batch.finish()
@@ -5777,11 +6492,16 @@ func _draw_hp_overlay() -> void:
 		hp_overlay.draw_polyline(ring,Color.AQUAMARINE,2.0,true)
 	_draw_rally_flags()
 	if command_mode == "mcv_site" and selected_mcv() != null:
-		var site := snap_build_pos(preview_override if preview_override != Vector2.INF else get_global_mouse_position())
+		var site := build_preview_world_pos(get_global_mouse_position())
 		var check_site := mcv_site(site)
 		var yard := GameData.get_building(selected_mcv().deploy_building_id())
-		var fp_lbl := (" [%s]" % str(yard.get("foundation", ""))) if not str(yard.get("foundation", "")).is_empty() else ""
-		_draw_build_caption(site, Building.placement_poly(yard), "%s%s · %s" % [str(yard.get("name", "基地车")), fp_lbl, "可在此展开" if check_site.ok else str(check_site.reason)], Color.AQUAMARINE if check_site.ok else Color.SALMON)
+		var pf: int = int(check_site.get("facing", _build_facing if yard.has("cnc4_model") else -1))
+		var pcells := Building.foundation_cells_for_data(yard, pf)
+		var fp_lbl := (" [%dx%d]" % [pcells.x, pcells.y]) if (pcells.x > 0 and pcells.y > 0) else ("" if str(yard.get("foundation", "")).is_empty() else (" [%s]" % str(yard.get("foundation", ""))))
+		var rot_hint := ""
+		if yard.has("cnc4_model") and pf >= 0:
+			rot_hint = (" · 朝向 %s（拖动调向 · 松开左键展开 · 右键取消）" % Cnc4BuildingModel.facing_label(pf)) if is_build_rotating() else (" · 按住左键旋转(%s)" % Cnc4BuildingModel.facing_label(pf))
+		_draw_build_caption(site, Building.placement_poly(yard, pf), "%s%s%s · %s" % [str(yard.get("name", "基地车")), fp_lbl, rot_hint, "可在此展开" if check_site.ok else str(check_site.reason)], Color.AQUAMARINE if check_site.ok else Color.SALMON)
 	elif hover_ability >= 0 and selected_mcv() != null:
 		var mcv_u = selected_mcv()
 		var hab: Ability = mcv_u.ability_at(hover_ability)
@@ -5789,15 +6509,21 @@ func _draw_hp_overlay() -> void:
 			var site_here := snap_build_pos(mcv_u.global_position)
 			var chk_here := construction_deploy_check(mcv_u, site_here)
 			var yard_h := GameData.get_building(mcv_u.deploy_building_id())
-			var fp_h := (" [%s]" % str(yard_h.get("foundation", ""))) if not str(yard_h.get("foundation", "")).is_empty() else ""
-			_draw_build_caption(site_here, Building.placement_poly(yard_h), "%s%s · %s（点击/按 E 可自选展开位置）" % [str(yard_h.get("name", "基地车")), fp_h, "当前位置可展开" if chk_here.ok else str(chk_here.reason)], Color.AQUAMARINE if chk_here.ok else Color.SALMON)
+			var pf_h: int = int(chk_here.get("facing", -1))
+			var hcells := Building.foundation_cells_for_data(yard_h, pf_h)
+			var fp_h := (" [%dx%d]" % [hcells.x, hcells.y]) if (hcells.x > 0 and hcells.y > 0) else ("" if str(yard_h.get("foundation", "")).is_empty() else (" [%s]" % str(yard_h.get("foundation", ""))))
+			_draw_build_caption(site_here, Building.placement_poly(yard_h, pf_h), "%s%s · %s（点击/按 E 可自选展开位置并按住左键旋转）" % [str(yard_h.get("name", "基地车")), fp_h, "当前位置可展开" if chk_here.ok else str(chk_here.reason)], Color.AQUAMARINE if chk_here.ok else Color.SALMON)
 	if armed_build != "":
 		var bd := GameData.get_building(armed_build)
 		if not bd.is_empty():
-			var pos := snap_build_pos(preview_override if preview_override != Vector2.INF else get_global_mouse_position())
-			var chk := build_spot_ok(pos, bd, int(struct_ready.get(armed_build, 0)) > 0)
+			var pos := build_preview_world_pos(get_global_mouse_position())
+			var bfacing := _build_facing if bd.has("cnc4_model") else -1
+			var chk := build_spot_ok(pos, bd, int(struct_ready.get(armed_build, 0)) > 0, "ally", null, false, null, false, bfacing)
 			var col := Color(0.45, 1.0, 0.6) if chk.ok else Color(1.0, 0.42, 0.4)
-			var caption := "%s · %s" % [bd.get("name", armed_build), "可放置" if chk.ok else chk.reason]
+			var rot_lbl := ""
+			if bfacing >= 0:
+				rot_lbl = (" · 朝向 %s（拖动调向 · 松开左键放置 · 右键取消）" % Cnc4BuildingModel.facing_label(bfacing)) if is_build_rotating() else (" · 按住左键旋转(%s)" % Cnc4BuildingModel.facing_label(bfacing))
+			var caption := "%s%s · %s" % [bd.get("name", armed_build), rot_lbl, "可放置" if chk.ok else chk.reason]
 			if not RA2Art.has_art(str(bd.get("id", armed_build))) and not bd.has("cnc4_model"):
 				caption += "（简易预览）"
 			caption += " · 青：当前范围"
@@ -5808,7 +6534,7 @@ func _draw_hp_overlay() -> void:
 				var plan := WallArt.plan(self, armed_build, "ally", pos)
 				caption += " · 共 %d 段 / 补齐费用 %d" % [1 + plan.points.size(), plan.cost]
 				if not plan.reason.is_empty(): caption += " · " + str(plan.reason)
-			_draw_build_caption(pos, Building.placement_poly(bd), caption, col)
+			_draw_build_caption(pos, Building.placement_poly(bd, bfacing), caption, col)
 	if warzone_defense_editor and warzone_editor_overlay_cb.is_valid():
 		warzone_editor_overlay_cb.call()
 
@@ -5837,33 +6563,61 @@ func _draw_build_preview(bd: Dictionary = {}, site: Dictionary = {}) -> void:
 	if bd.is_empty(): bd = GameData.get_building(armed_build)
 	if bd.is_empty():
 		return
-	var pos := snap_build_pos(preview_override if preview_override != Vector2.INF else get_global_mouse_position())
-	var chk := build_spot_ok(pos, bd, int(struct_ready.get(armed_build, 0)) > 0) if site.is_empty() else site
+	var pos := build_preview_world_pos(get_global_mouse_position())
+	var preview_facing: int = int(site.get("facing", _build_facing if bd.has("cnc4_model") else -1))
+	var chk := build_spot_ok(pos, bd, int(struct_ready.get(armed_build, 0)) > 0, "ally", null, false, null, false, preview_facing) if site.is_empty() else site
 	var ok: bool = chk["ok"]
 	var col := Color(0.45, 1.0, 0.6) if ok else Color(1.0, 0.42, 0.4)
 
+	if armed_build == Cnc4Progression.Mining.STATION:
+		draw_arc(pos,Cnc4Progression.Mining.RANGE,0,TAU,96,col,1.8,true)
 	if ok and WallArt.is_wall(bd) and int(struct_ready.get(armed_build, 0)) > 0:
 		WallArt.paint_plan(self, armed_build, pos)
 
 	# 占地 = 建筑真实底盘多边形（与选中角标、碰撞体完全同一份几何，所见即所得）
-	var fpoly := Building.placement_poly(bd)
-	_fill_world_poly(fpoly, pos, Color(col.r, col.g, col.b, 0.24))
-	# 若配置了多格 foundation（如爬行者 4x3 / 防御塔 2x2），绘出内部格子网格清晰展示占地面积
-	var fp_parts := str(bd.get("foundation", "")).split("x")
-	if fp_parts.size() == 2 and fp_parts[0].is_valid_int() and fp_parts[1].is_valid_int():
-		var cx := int(fp_parts[0])
-		var cy := int(fp_parts[1])
-		if cx > 1 or cy > 1:
-			var fhalf := Building.foundation_half_for_data(bd) * Building.FP_ART_SCALE
-			var step_x := (fhalf.x * 2.0) / float(cx)
-			var step_y := (fhalf.y * 2.0) / float(cy)
-			var gcol := Color(col.r, col.g, col.b, 0.42)
-			for ix in range(1, cx):
-				var gx := pos.x - fhalf.x + step_x * float(ix)
-				draw_line(Vector2(gx, pos.y - fhalf.y), Vector2(gx, pos.y + fhalf.y), gcol, 1.2)
-			for iy in range(1, cy):
-				var gy := pos.y - fhalf.y + step_y * float(iy)
-				draw_line(Vector2(pos.x - fhalf.x, gy), Vector2(pos.x + fhalf.x, gy), gcol, 1.2)
+	var fpoly := Building.placement_poly(bd, preview_facing)
+	var soviet := SovietBuild.handles(armed_build)
+	if soviet:
+		col = BuildFeedback.ground(ok, Time.get_ticks_msec() - build_feedback_ms)
+	else:
+		_fill_world_poly(fpoly, pos, Color(col.r, col.g, col.b, 0.24))
+	# 若配置了多格 foundation（如爬行者 4x3/3x4 / 防御塔 2x2），绘出内部格子网格清晰展示占地面积
+	var fcells := Building.foundation_cells_for_data(bd, preview_facing)
+	if soviet:
+		var grid := fcells.max(Vector2i.ONE)
+		var rect := Placement.aabb(fpoly, pos)
+		var cell_size := rect.size / Vector2(grid)
+		for y in grid.y:
+			for x in grid.x:
+				draw_texture_rect(BuildFeedback.GRID, Rect2(rect.position + Vector2(x,y)*cell_size, cell_size), false, Color(col, 0.5))
+	elif fcells.x > 1 or fcells.y > 1:
+		var fhalf := Building.foundation_half_for_data(bd, preview_facing) * Building.FP_ART_SCALE
+		var step_x := (fhalf.x * 2.0) / float(fcells.x)
+		var step_y := (fhalf.y * 2.0) / float(fcells.y)
+		var gcol := Color(col.r, col.g, col.b, 0.42)
+		for ix in range(1, fcells.x):
+			var gx := pos.x - fhalf.x + step_x * float(ix)
+			draw_line(Vector2(gx, pos.y - fhalf.y), Vector2(gx, pos.y + fhalf.y), gcol, 1.2)
+		for iy in range(1, fcells.y):
+			var gy := pos.y - fhalf.y + step_y * float(iy)
+			draw_line(Vector2(pos.x - fhalf.x, gy), Vector2(pos.x + fhalf.x, gy), gcol, 1.2)
+	# C&C4 / RA3 3D 建筑绘制正面/机库出兵方向箭头（4 向网格对齐，按住左键拖动旋转）
+	if bd.has("cnc4_model") and preview_facing >= 0:
+		var fwd := Vector2.from_angle(Cnc4BuildingModel.world_angle_for_building(bd, preview_facing))
+		var side_v := Vector2(-fwd.y, fwd.x)
+		var fhalf_a := Building.foundation_half_for_data(bd, preview_facing) * Building.FP_ART_SCALE
+		var edge_dist := absf(fwd.x) * fhalf_a.x + absf(fwd.y) * fhalf_a.y
+		var rotating := is_build_rotating()
+		var tip := pos + fwd * (edge_dist + (38.0 if rotating else 28.0))
+		var base_c := pos + fwd * (edge_dist + 6.0)
+		var half_w := 18.0 if rotating else 14.0
+		var acol := Color(0.45, 0.95, 1.0, 0.96) if ok else Color(1.0, 0.55, 0.48, 0.88)
+		if rotating:
+			var rot_r := maxf(fhalf_a.x, fhalf_a.y) + 22.0
+			Iso.outline(self, Iso.ground_circle(pos, rot_r), Color(acol.r, acol.g, acol.b, 0.65), 2.0)
+			if _build_rotate_cursor_world.is_finite() and _build_rotate_dragged:
+				draw_line(pos, _build_rotate_cursor_world, Color(acol.r, acol.g, acol.b, 0.72), 2.0)
+		draw_colored_polygon(PackedVector2Array([tip, base_c + side_v * half_w, base_c - side_v * half_w]), acol)
 	# 爬行者展开预览额外展示建造范围圈与战地维修光环圈
 	var heal_r := float(bd.get("crawler_heal_radius", 0.0))
 	if heal_r > 0.0:
@@ -5877,7 +6631,7 @@ func _draw_build_preview(bd: Dictionary = {}, site: Dictionary = {}) -> void:
 		Iso.outline(self, bring, Color(col.r, col.g, col.b, 0.38), 1.4)
 	# 建筑贴图单独走房色材质，放置边界仍用本层的绿/红提示。
 	if not WallArt.is_wall(bd) or int(struct_ready.get(armed_build, 0)) <= 0 or not ok:
-		_queue_build_ghost(bd, pos, ok)
+		_queue_build_ghost(bd, pos, ok, -1, preview_facing)
 	_draw_world_poly(fpoly, pos, col, 2.5)
 	# 四角标（按真实底盘包围盒）
 	var frect := Placement.aabb(fpoly, pos)
@@ -5920,8 +6674,8 @@ var _build_ghost_layer: Node2D
 var _build_ghosts: Array[Dictionary] = []
 var _build_ghost_turrets: Dictionary = {}
 
-func _queue_build_ghost(bd: Dictionary, pos: Vector2, ok: bool, planned_mask: int = -1) -> void:
-	_build_ghosts.append({"data": bd, "pos": pos, "ok": ok, "mask": planned_mask})
+func _queue_build_ghost(bd: Dictionary, pos: Vector2, ok: bool, planned_mask: int = -1, facing: int = -1) -> void:
+	_build_ghosts.append({"data": bd, "pos": pos, "ok": ok, "mask": planned_mask, "facing": facing})
 
 func _draw_build_ghosts() -> void:
 	RA2Art.begin_detail_draw(_build_ghost_layer)
@@ -5936,19 +6690,22 @@ func _draw_build_ghosts() -> void:
 		var house := HouseColor.player_building_preview_color(faction)
 		_build_ghost_layer.material = HouseColor.material_for(house)
 	for ghost in _build_ghosts:
-		_draw_build_ghost(ghost.data, ghost.pos, ghost.ok, ghost.mask)
+		_draw_build_ghost(ghost.data, ghost.pos, ghost.ok, ghost.mask, int(ghost.get("facing", -1)))
 	_build_ghost_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-func _draw_build_ghost(bd: Dictionary, pos: Vector2, ok: bool, planned_mask: int) -> void:
+func _draw_build_ghost(bd: Dictionary, pos: Vector2, ok: bool, planned_mask: int, facing: int = -1) -> void:
 	if bd.has("cnc4_model"):
-		var ctex := Cnc4BuildingModel.preview_texture(bd, _build_ghost_layer)
+		var f_use := facing if facing >= 0 else Cnc4BuildingModel.DEFAULT_FACING
+		if bd.get("ra3_water",false) and in_water_world(pos):
+			bd=bd.duplicate()
+			bd.water_bound=true
+		var ctex := Cnc4BuildingModel.preview_texture(bd, _build_ghost_layer, f_use, Cnc4Progression.tech_tier(self, "ally"))
 		if ctex != null:
 			var fsize := float(bd.get("cnc4_frame_size", 164.0))
-			var sz3 := Vector2(fsize, fsize)
 			var rr3 := float(bd.get("radius", 34.0))
 			var tint3 := Color(0.68, 1.0, 0.78, 0.64) if ok else Color(1.0, 0.42, 0.40, 0.56)
 			_build_ghost_layer.draw_set_transform(pos, Iso.eff_angle(), Iso.up())
-			_build_ghost_layer.draw_texture_rect(ctex, Rect2(Vector2(-sz3.x * 0.5, -sz3.y * 0.54 + rr3 * 0.12), sz3), false, tint3)
+			_build_ghost_layer.draw_texture_rect(ctex, Cnc4BuildingModel.draw_rect_for(fsize, rr3), false, tint3)
 		return
 	var img := str(bd.get("id", armed_build))
 	var art: Dictionary = RA2Art.art(img)
@@ -6042,10 +6799,14 @@ func snap_build_pos(p: Vector2) -> Vector2:
 ##   ③ 水陆不可骑跨（要么整块陆地，要么整块水面做浮动平台）；
 ##   ④ 基地连通：必须与我方已有建筑的底盘接壤（RA2 Adjacent 范围）。
 ## 返回 {"ok": bool, "reason": String}
-func build_spot_ok(pos: Vector2, bd: Dictionary, ignore_funds: bool = false, owner_side: String = "ally", deploying_unit = null, authored_node := false, proven_placement_limit: Variant = null, zones_checked := false) -> Dictionary:
+func build_spot_ok(pos: Vector2, bd: Dictionary, ignore_funds: bool = false, owner_side: String = "ally", deploying_unit = null, authored_node := false, proven_placement_limit: Variant = null, zones_checked := false, facing: int = -1) -> Dictionary:
 	var _call_log_scope = _COUNTERS.enter(13) if _COUNTERS.owner != 0 else null
-	var poly := cached_placement_poly(bd)
-	var local_box := cached_placement_aabb(bd)
+	if bd.get("ra3_water",false) and in_water_world(pos):
+		bd=bd.duplicate()
+		bd.water_bound=true
+	var use_facing := facing >= 0 and bd.has("cnc4_model")
+	var poly := Building.placement_poly(bd, facing) if use_facing else cached_placement_poly(bd)
+	var local_box := Placement.aabb(poly) if use_facing else cached_placement_aabb(bd)
 	var rect := Rect2(local_box.position + pos, local_box.size)
 	var center := rect.get_center()
 	var reach := rect.size.length() * 0.5
@@ -6144,9 +6905,13 @@ func build_spot_ok(pos: Vector2, bd: Dictionary, ignore_funds: bool = false, own
 				dry += 1
 		if (bd.get("water_bound", false) == true):
 			if dry > 0:
-				reason = "船坞必须建在水面"
+				reason = "水上建筑必须完整放在水面" if bd.has("ra3_angle") else "船坞必须建在水面"
 		elif wet > 0:
 			reason = "不能建在水面"
+		if reason=="" and bd.has("ra3_angle"):
+			for x in range(1,5):
+				for y in range(1,5):
+					if path_service.in_water(rect.position+rect.size*Vector2(x,y)/5.0)!=bool(bd.get("water_bound",false)): reason="地基不能跨越海岸"
 
 	# ④ BaseNormal 来源：原版 Adjacent；扩展模式建造场至少提供 12 格范围。
 	# 与范围绘制共用源建筑规则，地形和占用由上方检查。
@@ -6154,6 +6919,8 @@ func build_spot_ok(pos: Vector2, bd: Dictionary, ignore_funds: bool = false, own
 		var zones := cached_placement_zones(bd, owner_side)
 		if not BuildRangePreview.zones_allow(rect, zones):
 			reason = "超出建造范围，请靠近己方建筑或盟友建造场"
+	if reason == "" and bd.get("id","") == Cnc4Progression.Mining.STATION and not authored_node:
+		reason = Cnc4Progression.Mining.site_reason(self,pos,owner_side)
 
 	if reason == "" and not ignore_funds and funds_for(owner_side) <= 0.0:
 		reason = "资金不足"
@@ -6242,22 +7009,22 @@ func confirm_cast(click_point := Vector2.INF) -> void:
 		return
 	var slot := cast_slot
 	cast_slot = -1
+	var aim_pos: Vector2 = click_point if click_point.is_finite() else world_mouse_pos()
 	var primary = selected_skill_unit()
 	if is_instance_valid(primary) and primary.ability_at(slot)!=null and primary.ability_at(slot).id==Unit.Convoy.Cards.PRESS:
-		if not click_point.is_finite():click_point=get_global_mouse_position()
-		if not primary.use_ability(slot,click_point):
+		if not primary.use_ability(slot,aim_pos):
 			Events.emit_message("老秤：请选择能接近的可见敌方地面车辆或建筑。",Color.SALMON)
 		queue_redraw()
 		return
-	if is_instance_valid(primary) and primary.ability_at(slot) != null and primary.ability_at(slot).id in Unit.PoolCards.POINT_CARDS:
+	if is_instance_valid(primary) and primary.ability_at(slot) != null and (primary.ability_at(slot).id in Unit.PoolCards.POINT_CARDS or primary.ability_at(slot).id.begins_with("t1_")):
 		var id: String = primary.ability_at(slot).id
 		var count := 0
 		for actor in selected_units:
-			if actor_alive(actor) and actor.side == "ally" and actor.use_ability(UnitSkillLayout.find(actor, id), get_global_mouse_position()): count += 1
+			if actor_alive(actor) and actor.side == "ally" and actor.use_ability(UnitSkillLayout.find(actor, id), aim_pos): count += 1
 		if count == 0: Events.emit_message("目标无效、超出范围或技能仍在冷却")
 		return
 	if is_instance_valid(primary) and primary.ability_at(slot)!=null and primary.ability_at(slot).id=="ap_leizhu_court":
-		var point:=get_global_mouse_position()
+		var point:=aim_pos
 		var used:=0
 		for actor in selected_units:
 			if actor_alive(actor) and actor.side=="ally" and preload("res://scripts/units/leizhu_court_order.gd").request(actor,point):used+=1
@@ -6265,17 +7032,17 @@ func confirm_cast(click_point := Vector2.INF) -> void:
 		queue_redraw()
 		return
 	if is_instance_valid(primary) and primary.ability_at(slot)!=null and primary.ability_at(slot).id=="ap_peregrine_hunt":
-		var used:=preload("res://scripts/units/peregrine_hunt_order.gd").selected(self,get_global_mouse_position())
+		var used:=preload("res://scripts/units/peregrine_hunt_order.gd").selected(self,aim_pos)
 		if used<=0:Events.emit_message("请选择可见敌地面单位或建筑，并确保至少有2发弹药",Color(1,.7,.4))
 		queue_redraw()
 		return
 	if is_instance_valid(primary) and primary.ability_at(slot)!=null and primary.ability_at(slot).id=="ap_overload_seal":
-		var used:=preload("res://scripts/units/expansion_2_overload.gd").cast_selected(self,get_global_mouse_position())
+		var used:=preload("res://scripts/units/expansion_2_overload.gd").cast_selected(self,aim_pos)
 		if used<=0:Events.emit_message("请选择5格内可见敌战斗载具或武装建筑；已有封条不能叠加",Color(1,.7,.4))
 		queue_redraw()
 		return
 	if is_instance_valid(primary) and primary.ability_at(slot)!=null and primary.ability_at(slot).id=="ap_buoy":
-		var point:=get_global_mouse_position()
+		var point:=aim_pos
 		var used:=0
 		for ship in selected_units:
 			if actor_alive(ship) and ship.use_ability(UnitSkillLayout.find(ship,"ap_buoy"),point):used+=1
@@ -6285,7 +7052,7 @@ func confirm_cast(click_point := Vector2.INF) -> void:
 		return
 	if is_instance_valid(primary) and primary.ability_at(slot) != null and primary.ability_at(slot).id.begins_with("allied_"):
 		var id: String = primary.ability_at(slot).id
-		var point := get_global_mouse_position()
+		var point := aim_pos if Cnc4GdiAbilities.handles_id(id) or primary.unit_id == "R3S_ENG" or primary.unit_id == "C4GDI_ENGINEER" else get_global_mouse_position()
 		var target = support_order_target(point, id in ["allied_engineer", "allied_infiltrate"])
 		var count := 0
 		for actor in selected_units.duplicate():
@@ -6321,8 +7088,56 @@ func confirm_cast(click_point := Vector2.INF) -> void:
 			_add_cast_flash(p, flash_rad, flash_col)
 	queue_redraw()
 
+## 开始瞄准 C&C4 GDI 指挥官支援技能
+func begin_cnc4_power_target(pid: String) -> void:
+	cast_slot = -1
+	armed_build = ""
+	if command_mode != "":
+		arm_command("")
+	cnc4_pending_power = pid
+	var sp := Cnc4PlayerPowers.spec_of(pid)
+	Events.emit_message("左键点击战场释放「%s」（右键或 Esc 取消）" % str(sp.get("name", pid)), Color(0.45, 0.92, 1.0))
+	Events.command_mode_changed.emit(command_mode)
+	queue_redraw()
+	if is_instance_valid(hp_overlay):
+		hp_overlay.queue_redraw()
+
+func confirm_cnc4_power_target(point: Vector2) -> bool:
+	if cnc4_pending_power.is_empty():
+		return false
+	var pid := cnc4_pending_power
+	var reason := Cnc4PlayerPowers.cast_reason(self, "ally", pid)
+	if not reason.is_empty():
+		cnc4_pending_power = ""
+		Events.emit_message(reason, Color(0.96, 0.72, 0.36))
+		Events.command_mode_changed.emit(command_mode)
+		queue_redraw()
+		return false
+	if not Rect2(Vector2.ZERO, Vector2.ONE * map_size).has_point(point):
+		Events.emit_message("请在战场范围内选择释放位置", Color(0.96, 0.72, 0.36))
+		return false
+	cnc4_pending_power = ""
+	var ok := Cnc4PlayerPowers.cast(self, "ally", pid, point)
+	Events.command_mode_changed.emit(command_mode)
+	queue_redraw()
+	if is_instance_valid(hp_overlay):
+		hp_overlay.queue_redraw()
+	return ok
+
+func cancel_cnc4_power_target() -> void:
+	if cnc4_pending_power.is_empty():
+		return
+	cnc4_pending_power = ""
+	Events.emit_message("已取消指挥官支援技能", Color(0.8, 0.8, 0.8))
+	Events.command_mode_changed.emit(command_mode)
+	queue_redraw()
+	if is_instance_valid(hp_overlay):
+		hp_overlay.queue_redraw()
+
 ## 取消瞄准（右键 / Esc）
 func cancel_cast() -> void:
+	if not cnc4_pending_power.is_empty():
+		cancel_cnc4_power_target()
 	if cast_slot < 0:
 		return
 	cast_slot = -1
@@ -6363,7 +7178,7 @@ func _draw_ability_range() -> void:
 		Iso.outline(self,ring,Color(0.62,0.92,1,0.5),1.5)
 		return
 	var ab: Ability = _range_preview_ability()
-	if ab == null or ab.id==Unit.Convoy.Cards.PRESS:
+	if ab == null or ab.id==Unit.Convoy.Cards.PRESS or Cnc4GdiAbilities.handles_id(ab.id):
 		return
 	var u = selected_skill_unit()
 	if u == null or not is_instance_valid(u):

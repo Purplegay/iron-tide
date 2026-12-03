@@ -81,8 +81,8 @@ static func info(actor) -> Dictionary:
 	return {"id":BEAM if future else TOGGLE,"name":"暴乱光束" if future else ("切换对撞炮" if gun else "切换机炮"),
 		"desc":("指定地面位置，准备后双束交叉扫射，冷却%s秒。对建筑伤害降至原来的%d%%。" % [Ability.cooldown_text(RIOT.cooldown() / Unit.Training.timing_scale(actor)), roundi(float(RIOT.balance.structure_damage_multiplier)*100.0)]) if future else "切换两门对地对撞炮与前部机炮；不能防空。",
 		"ready":AlliedAbilities.alive(actor) and not AlliedAbilities.frozen(actor) and actor._stun_timer<=0.0 and actor.embarked_in==null and left<=0.0 and not actor.special.has("ra3_riot_point") and not actor.special.has("ra3_riot_approach"),
-		"cd_left":left,"cooldown":RIOT.cooldown() / Unit.Training.timing_scale(actor) if future else 0.0,"cd_frac":left / (RIOT.cooldown() / Unit.Training.timing_scale(actor)),"toggle":not future,"active":gun,"glyph":"attack",
-		"icon":"res://assets/ra3/expansion/future/ability.png" if future else "res://assets/ra3/expansion/harbinger/button.png"}
+		"cd_left":left,"cooldown":RIOT.cooldown() / Unit.Training.timing_scale(actor) if future else 0.0,"cd_frac":left / (RIOT.cooldown() / Unit.Training.timing_scale(actor)),"native_seconds":true,"toggle":not future,"active":gun,"glyph":"attack",
+		"icon":"res://assets/ra3/expansion/future/ability.png" if future else "res://assets/ra3/expansion/harbinger/"+("ability_cannon.png" if gun else "ability_chaingun.png")}
 
 static func use(actor, point: Vector2) -> bool:
 	if not info(actor).ready:return false
@@ -190,7 +190,7 @@ static func raw_damage(amount: float, kind: String, target) -> float:
 	var id: String=target.building_id if target is Building else target.unit_id
 	var profiles: Dictionary=rules.target_profiles
 	var category: String="building" if target is Building else ("naval" if target.is_naval else ("infantry" if AlliedAbilities.infantry(target) else "vehicle"))
-	var row: Dictionary=profiles.profiles[profiles.mapping.get(id,profiles.fallback[category])]
+	var row: Dictionary=profiles.profiles[Ra3MirageDamage.profile_key(profiles,id,category)]
 	return amount*float(row.multipliers.get(kind,1.0))*float(target.data.get("hp",row.hp))/float(row.hp)
 
 static func hit(shot, target, amount: float, kind: String, reference_amount:float=-1.0) -> void:

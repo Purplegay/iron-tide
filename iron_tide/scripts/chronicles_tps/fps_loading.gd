@@ -529,8 +529,6 @@ func _show_roster_unit(idx: int) -> void:
 
 	var side := str(spec.get("side", "ally"))
 	var house_hex := ChroniclesCatalog.ally_house_hex() if side == "ally" else ChroniclesCatalog.enemy_house_hex()
-	if shown_unit_id == "PRISM_TITAN":
-		house_hex = "#ff6842"
 	var asset_id := str(spec.get("asset_id", ""))
 	var target_span := float(spec.get("span", 3.8))
 
@@ -577,7 +575,8 @@ func _show_roster_unit(idx: int) -> void:
 	if _unit_side_lbl != null:
 		var is_ally := side == "ally"
 		_unit_side_lbl.text = str(spec.get("role", "己方上场" if is_ally else "本幕敌军"))
-		_unit_side_lbl.add_theme_color_override("font_color", Color("ffd98a") if is_ally else Color("ff8c73"))
+		var side_col := (ChroniclesCatalog.ally_house_color() if is_ally else ChroniclesCatalog.enemy_house_color()).lightened(0.32)
+		_unit_side_lbl.add_theme_color_override("font_color", side_col)
 	if _unit_name_lbl != null:
 		_unit_name_lbl.text = str(spec.get("name", shown_unit_id))
 	if _unit_code_lbl != null:

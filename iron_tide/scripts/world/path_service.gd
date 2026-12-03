@@ -97,6 +97,7 @@ var bridge_flags: Dictionary = {}
 # Native deck geometry is built once from the map tiles. A cell stores zero,
 # one candidate (index + 1), or -1 for overlaps that need the original order.
 const DECK_CELL := 128.0
+const _INV_DECK_CELL := 1.0 / DECK_CELL
 const MAX_DECK_MARGIN := 128.0
 var _deck_map_id := ""
 var _native_decks: Array = []
@@ -435,8 +436,8 @@ func bridge_at(p: Vector2, margin := 0.0) -> Rect2:
 		decks = _native_decks
 		if decks.is_empty(): return Rect2()
 		if margin >= 0.0 and margin <= MAX_DECK_MARGIN and p.is_finite():
-			var cell_x := floori(p.x / DECK_CELL) + 1
-			var cell_y := floori(p.y / DECK_CELL) + 1
+			var cell_x := floori(p.x * _INV_DECK_CELL) + 1
+			var cell_y := floori(p.y * _INV_DECK_CELL) + 1
 			if cell_x >= 0 and cell_y >= 0 and cell_x < _deck_columns and cell_y < _deck_columns:
 				candidate = _deck_cells[cell_y * _deck_columns + cell_x]
 				if candidate == 0: return Rect2()
@@ -937,20 +938,21 @@ func _build_window(area: Rect2i, base: PackedFloat32Array) -> AStarGrid2D:
 
 ## 单位路径：返回从 from 到最近可达终点的折线（世界坐标，首点为实际位置）。
 ## water_mode=true 使用海军网格。无法到达时返回 [from]（调用方应视为原地不动）。
-func find_path(from: Vector2, to: Vector2, water_mode: bool = false, max_expand: int = 6000, amphibious: bool = false, temporary_blockers: Array = [], wall_crusher: bool = false, army_route := false) -> PackedVector2Array:
+func find_path(from: Vector2, to: Vector2, water_mode: bool = false, max_expand: int = 6000, amphibious: bool = false, temporary_blockers: Array = [], wall_crusher: bool = false, army_route := false, cliff_climber: bool = false) -> PackedVector2Array:
 	var _call_log_scope = _COUNTERS.enter(23) if _COUNTERS.owner != 0 else null
 	var out := PackedVector2Array()
 	out.append(from)
 	if not enabled or cols <= 1:
 		out.append(to)
 		return out
+	var check_slopes := not water_mode and not cliff_climber
 	var grid: PackedFloat32Array = _movement_grid(water_mode,amphibious,wall_crusher)
 	var zones: PackedInt32Array = _movement_zones(water_mode,amphibious,wall_crusher)
 	stats_paths += 1
 	# The cell padding below is deliberately conservative for A*. Do not let
 	# it close a physically clear infantry gap: prove the entire direct segment
 	# against terrain AND each unit's supplied clearance circle first.
-	if not temporary_blockers.is_empty() and max_expand >= 6000 and line_walkable(from, to, grid) and _segment_clear_of_units(from, to, temporary_blockers):
+	if not temporary_blockers.is_empty() and max_expand >= 6000 and line_walkable(from, to, grid, check_slopes) and _segment_clear_of_units(from, to, temporary_blockers):
 		out.append(to)
 		return out
 	# Unit-size-specific blockers belong to this request only. Never poison the
@@ -998,12 +1000,12 @@ func find_path(from: Vector2, to: Vector2, water_mode: bool = false, max_expand:
 	# A clear segment is already the result of path smoothing. Test against the
 	# request's padded grid so deployed units and diagonal corners still block it.
 	var destination:=to if _cell_of(to)==gc else Vector2(gc.x+0.5,gc.y+0.5)*cell
-	if max_expand>=6000 and line_walkable(from,destination,grid,not water_mode):
+	if max_expand>=6000 and line_walkable(from,destination,grid,check_slopes):
 		out.append(destination)
 		return out
 	var reuse := max_expand == 6000 and temporary_blockers.is_empty()
 	var domain := 3 if wall_crusher else (2 if amphibious else int(water_mode))
-	var key := Vector3i(gc.x,gc.y,domain + (4 if army_route else 0))
+	var key := Vector3i(gc.x,gc.y,domain + (4 if army_route else 0) + (8 if cliff_climber else 0))
 	if reuse:
 		if _route_epoch != epoch:
 			_routes_by_goal.clear()
@@ -1025,22 +1027,22 @@ func find_path(from: Vector2, to: Vector2, water_mode: bool = false, max_expand:
 		var solver: AStarGrid2D = _native_maps[domain]
 		native_path = solver.get_point_path(sc, gc)
 		if not native_path.is_empty(): stats_map_paths += 1
-	if not native_path.is_empty() and not water_mode and not native_map_id.is_empty() and _path_crosses_cliff_seam(native_path):
+	if not native_path.is_empty() and check_slopes and not native_map_id.is_empty() and _path_crosses_cliff_seam(native_path):
 		native_path = PackedVector2Array()
 	if not native_path.is_empty():
 		out=native_path
 		out[0]=from
 		out[-1]=destination
 	else:
-		out=_bounded_grid_path(from,to,sc,gc,grid,max_expand,not temporary_blockers.is_empty(),not water_mode)
+		out=_bounded_grid_path(from,to,sc,gc,grid,max_expand,not temporary_blockers.is_empty(),check_slopes)
 		if out.size()<2:return out
 		complete=out[-1].is_equal_approx(destination)
 	var route_proof := [true] if reuse and complete else []
-	var route := _smooth_path(out, grid, route_proof, not water_mode)
+	var route := _smooth_path(out, grid, route_proof, check_slopes)
 	if reuse and complete and route.size() >= 3 and route.size() <= MAX_CORRIDOR_POINTS:
 		if not route_proof[0]:
 			for i in range(1,route.size()):
-				if not line_walkable(route[i-1],route[i],grid,not water_mode): return route
+				if not line_walkable(route[i-1],route[i],grid,check_slopes): return route
 		if _routes_by_goal.size() >= MAX_ROUTE_GOALS and not _routes_by_goal.has(key):
 			_routes_by_goal.erase(_routes_by_goal.keys()[0])
 		var corridors: Array = _routes_by_goal.get_or_add(key,[])

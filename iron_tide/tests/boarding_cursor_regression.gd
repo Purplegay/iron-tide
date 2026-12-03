@@ -16,6 +16,11 @@ func exercise_mode(mode: String) -> void:
 	get_window().focus_entered.emit()
 	var prefix := mode + ": "
 	var cursor = battle.command_cursor
+	# 首辆载客车会晋升为英雄。先让另一辆车占用名额，保证被测车前后均为普通车。
+	if mode == MatchRules.EXTENDED:
+		var hero = battle.spawn_unit("FV", "ally", Vector2(300, 300))
+		hero.process_mode = Node.PROCESS_MODE_DISABLED
+		check(preload("res://scripts/units/convoy_heroes.gd").promote(hero, battle, MetaProgress), prefix + "reserve hero slot before ordinary IFV test")
 	var ifv = battle.spawn_unit("FV", "ally", Vector2(1600, 1600))
 	var original_weapon: Dictionary = ifv._active_weapon().duplicate(true)
 	var tank = battle.spawn_unit("MTNK", "ally", Vector2(1600, 1750))

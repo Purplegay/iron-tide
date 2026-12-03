@@ -15,6 +15,24 @@ extends Node2D
 ##   with real-time directional sunlight & cast shadows.
 
 const MAPS_3D_ROOT := "res://assets/ra3/skirmish_3d/"
+const SHARED_3D_ROOT := "res://assets/ra3/skirmish_3d/_shared/"
+
+static func _resolve_asset(base_dir: String, rel: String) -> String:
+	var local := base_dir + rel
+	if FileAccess.file_exists(local) or ResourceLoader.exists(local) or (rel.ends_with(".json") and AssetIO.has_json(local)):
+		return local
+	if rel.to_lower().ends_with(".png"):
+		var lw := local.substr(0, local.length() - 4) + ".webp"
+		if FileAccess.file_exists(lw) or ResourceLoader.exists(lw):
+			return lw
+	var shared := SHARED_3D_ROOT + rel
+	if FileAccess.file_exists(shared) or ResourceLoader.exists(shared) or (rel.ends_with(".json") and AssetIO.has_json(shared)):
+		return shared
+	if rel.to_lower().ends_with(".png"):
+		var sw := shared.substr(0, shared.length() - 4) + ".webp"
+		if FileAccess.file_exists(sw) or ResourceLoader.exists(sw):
+			return sw
+	return local
 const TERRAIN_SHADER := preload("res://shaders/ra3_skirmish_terrain_3d.gdshader")
 const OCEAN_SHADER := preload("res://shaders/ra3_tropical_ocean.gdshader")
 
@@ -61,21 +79,47 @@ func setup(p_map_id: String, p_map_size_px: float) -> bool:
 	span_z_3d = float(meta.get("span_z_3d", 439.0))
 	water_y_3d = float(meta.get("water_y_3d", -0.35))
 
-	var hm_parsed = JSON.parse_string(FileAccess.get_file_as_string(base_dir + "heightmap.json"))
+	var hm_parsed = AssetIO.load_json(base_dir + "heightmap.json", null)
 	if not (hm_parsed is Dictionary):
 		return false
 	vw = int(hm_parsed.get("vw", 0))
 	vh = int(hm_parsed.get("vh", 0))
-	var raw_vis: Array = hm_parsed.get("heights_vis", [])
-	var raw_full: Array = hm_parsed.get("heights_raw", [])
-	if vw < 2 or vh < 2 or raw_vis.size() < vw * vh:
+	if vw < 2 or vh < 2:
 		return false
 	heights_vis.resize(vw * vh)
 	var heights_raw := PackedFloat32Array()
 	heights_raw.resize(vw * vh)
-	for i in vw * vh:
-		heights_vis[i] = float(raw_vis[i])
-		heights_raw[i] = float(raw_full[i]) if i < raw_full.size() else float(raw_vis[i])
+	var h_png := str(hm_parsed.get("height_png", ""))
+	if not h_png.is_empty():
+		var abs_hp := ProjectSettings.globalize_path(base_dir + h_png)
+		var himg := Image.load_from_file(abs_hp) if FileAccess.file_exists(abs_hp) else null
+		if himg == null and ResourceLoader.exists(base_dir + h_png):
+			var ht := load(base_dir + h_png) as Texture2D
+			if ht != null:
+				himg = ht.get_image()
+		if himg == null:
+			return false
+		if himg.is_compressed():
+			himg.decompress()
+		var min_y := float(hm_parsed.get("min_y", -20.0))
+		var span_y := float(hm_parsed.get("max_y", 12.0)) - min_y
+		var raw_bytes := himg.get_data()
+		var bpp := raw_bytes.size() / maxi(1, vw * vh)
+		for i in vw * vh:
+			var r_b := int(raw_bytes[i * bpp])
+			var g_b := int(raw_bytes[i * bpp + 1])
+			var q16 := (r_b << 8) | g_b
+			var y_val := min_y + (float(q16) / 65535.0) * span_y
+			heights_vis[i] = y_val
+			heights_raw[i] = y_val
+	else:
+		var raw_vis: Array = hm_parsed.get("heights_vis", [])
+		var raw_full: Array = hm_parsed.get("heights_raw", [])
+		if raw_vis.size() < vw * vh:
+			return false
+		for i in vw * vh:
+			heights_vis[i] = float(raw_vis[i])
+			heights_raw[i] = float(raw_full[i]) if i < raw_full.size() else float(raw_vis[i])
 
 	_build_viewport()
 	_build_environment_and_sun()
@@ -185,6 +229,23 @@ func get_vis_height_at(x: float, z: float) -> float:
 	var h11 := heights_vis[(iz + 1) * vw + ix + 1]
 	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
 
+func world_2d_to_3d_xz(pos_2d: Vector2) -> Vector2:
+	var d := (pos_2d - map_center_2d).rotated(-Iso.ANGLE)
+	return Vector2(d.x / world_px_per_3d, d.y / world_px_per_3d)
+
+## Exact orthographic screen-space vertical lift (px) matching the real 1:1 3D terrain elevation
+## at 2D logical position `pos_2d` (main islands Y=0 => 0 px, central highland Y=+7.0 => ~66.7 px).
+func ground_lift_px_at(pos_2d: Vector2) -> float:
+	if not ready_ok:
+		return 0.0
+	var xz := world_2d_to_3d_xz(pos_2d)
+	var y3d := get_vis_height_at(xz.x, xz.y)
+	if y3d <= 0.01:
+		return 0.0
+	var k_iso := clampf(Iso.K, 0.18, 0.98)
+	var cos_pitch := sqrt(maxf(0.01, 1.0 - k_iso * k_iso))
+	return y3d * cos_pitch * world_px_per_3d
+
 func _build_terrain_mesh(base_dir: String, heights_raw: PackedFloat32Array) -> void:
 	var vcount := vw * vh
 	var verts := PackedVector3Array()
@@ -249,16 +310,23 @@ func _build_terrain_mesh(base_dir: String, heights_raw: PackedFloat32Array) -> v
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
-	var atlas_grid := int(meta.get("atlas_grid", 6))
+	var atlas_cols := int(meta.get("atlas_cols", meta.get("atlas_grid", 6)))
+	var atlas_rows := int(meta.get("atlas_rows", meta.get("atlas_grid", 6)))
+	var slot_stride := float(meta.get("slot_stride", 7))
 	var mat := ShaderMaterial.new()
 	mat.shader = TERRAIN_SHADER
-	mat.set_shader_parameter("albedo_array", _load_atlas_as_array(base_dir + "terrain_albedo_atlas.png", atlas_grid))
-	mat.set_shader_parameter("normal_array", _load_atlas_as_array(base_dir + "terrain_normal_atlas.png", atlas_grid))
+	mat.set_shader_parameter("albedo_array", _load_atlas_as_array(base_dir + "terrain_albedo_atlas.png", atlas_cols, atlas_rows))
+	mat.set_shader_parameter("normal_array", _load_atlas_as_array(base_dir + "terrain_normal_atlas.png", atlas_cols, atlas_rows))
 	mat.set_shader_parameter("splat_map", _load_lossless_tex(base_dir + "terrain_splat.png"))
-	mat.set_shader_parameter("macro_tex", _load_tex(base_dir + "ea_fx/ts_noise_urb.png", true))
-	mat.set_shader_parameter("cloud_tex", _load_tex(base_dir + "ea_fx/ts_cloud_med.png", true))
+	if bool(meta.get("has_extra_splat", false)) and FileAccess.file_exists(base_dir + "terrain_splat_extra.png"):
+		mat.set_shader_parameter("splat_extra_map", _load_lossless_tex(base_dir + "terrain_splat_extra.png"))
+		mat.set_shader_parameter("use_extra_splat", true)
+	mat.set_shader_parameter("shadow_ao_map", _load_lossless_tex(base_dir + "terrain_shadow_ao.png"))
+	mat.set_shader_parameter("macro_tex", _load_tex(_resolve_asset(base_dir, "ea_fx/ts_noise_urb.png"), true))
+	mat.set_shader_parameter("cloud_tex", _load_tex(_resolve_asset(base_dir, "ea_fx/ts_cloud_med.png"), true))
 	mat.set_shader_parameter("map_tiles", Vector2(float(meta.get("full_tiles_x", 590)), float(meta.get("full_tiles_z", 440))))
-	mat.set_shader_parameter("layer_count", float(atlas_grid * atlas_grid))
+	mat.set_shader_parameter("layer_count", float(atlas_cols * atlas_rows))
+	mat.set_shader_parameter("slot_stride", slot_stride)
 	mat.set_shader_parameter("tile_repeat", 0.22)
 	mat.set_shader_parameter("normal_strength", 1.05)
 
@@ -278,10 +346,10 @@ func _build_ocean_planes(base_dir: String) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = OCEAN_SHADER
 	mat.set_shader_parameter("depth_map", _load_lossless_tex(base_dir + "water_depth.png"))
-	mat.set_shader_parameter("lut_depth_tint", _load_lossless_tex(base_dir + "ea_fx/lut_depth_tint.png"))
-	mat.set_shader_parameter("octave_nrm", _load_tex(base_dir + "ea_fx/octave3_nrm.png", true))
-	mat.set_shader_parameter("foam_tex", _load_tex(base_dir + "ea_fx/ocean_foam.png", true))
-	mat.set_shader_parameter("cloud_tex", _load_tex(base_dir + "ea_fx/ts_cloud_med.png", true))
+	mat.set_shader_parameter("lut_depth_tint", _load_lossless_tex(_resolve_asset(base_dir, "ea_fx/lut_depth_tint.png")))
+	mat.set_shader_parameter("octave_nrm", _load_tex(_resolve_asset(base_dir, "ea_fx/octave3_nrm.png"), true))
+	mat.set_shader_parameter("foam_tex", _load_tex(_resolve_asset(base_dir, "ea_fx/ocean_foam.png"), true))
+	mat.set_shader_parameter("cloud_tex", _load_tex(_resolve_asset(base_dir, "ea_fx/ts_cloud_med.png"), true))
 
 	var ocean := MeshInstance3D.new()
 	ocean.name = "Ra3TropicalOcean"
@@ -349,11 +417,36 @@ func _build_roads(base_dir: String) -> void:
 				st.set_normal(Vector3.UP); st.set_uv(Vector2(uv_u1, 0.06)); st.add_vertex(v01)
 				st.set_normal(Vector3.UP); st.set_uv(Vector2(uv_u1, 0.27)); st.add_vertex(v11)
 
+		# Add smooth rounded junction caps at road endpoints/intersections so segments blend organically
+		var junc_done: Dictionary = {}
+		for seg in by_tex[tf]:
+			var half_w := float(seg.get("width", 3.6)) * 0.52
+			for end_arr in [seg.a, seg.b]:
+				var ep := Vector2(float(end_arr[0]), float(end_arr[1]))
+				var key := "%d_%d" % [int(round(ep.x * 2.0)), int(round(ep.y * 2.0))]
+				if junc_done.has(key):
+					continue
+				junc_done[key] = true
+				var cy := get_vis_height_at(ep.x, ep.y) + 0.045
+				var center_v := Vector3(ep.x, cy, ep.y)
+				var segs := 8
+				for k in segs:
+					var a0 := float(k) / float(segs) * TAU
+					var a1 := float(k + 1) / float(segs) * TAU
+					var p0 := ep + Vector2(cos(a0), sin(a0)) * half_w
+					var p1 := ep + Vector2(cos(a1), sin(a1)) * half_w
+					var v_p0 := Vector3(p0.x, get_vis_height_at(p0.x, p0.y) + 0.045, p0.y)
+					var v_p1 := Vector3(p1.x, get_vis_height_at(p1.x, p1.y) + 0.045, p1.y)
+					# CW winding from +Y: center -> v_p0 -> v_p1 (in XZ where +Z is down, angle increases CW!)
+					st.set_normal(Vector3.UP); st.set_uv(Vector2(0.5, 0.165)); st.add_vertex(center_v)
+					st.set_normal(Vector3.UP); st.set_uv(Vector2(0.5 + cos(a0) * 0.14, 0.165 + sin(a0) * 0.105)); st.add_vertex(v_p0)
+					st.set_normal(Vector3.UP); st.set_uv(Vector2(0.5 + cos(a1) * 0.14, 0.165 + sin(a1) * 0.105)); st.add_vertex(v_p1)
+
 		var mesh := st.commit()
 		if mesh == null or mesh.get_surface_count() == 0:
 			continue
 		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = _load_tex(base_dir + "textures/" + tf, true)
+		mat.albedo_texture = _load_tex(_resolve_asset(base_dir, "textures/" + tf), true)
 		mat.albedo_color = Color(0.84, 0.80, 0.70, 0.88)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
@@ -484,11 +577,11 @@ func _load_prop_meshes(base_dir: String, pid: String) -> Array:
 	var cache_key := base_dir + pid
 	if _mesh_cache.has(cache_key):
 		return _mesh_cache[cache_key]
-	var prop_file := base_dir + "props/" + pid + ".json"
-	if not FileAccess.file_exists(prop_file):
+	var prop_file := _resolve_asset(base_dir, "props/" + pid + ".json")
+	if not AssetIO.has_json(prop_file):
 		_mesh_cache[cache_key] = []
 		return []
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(prop_file))
+	var parsed = AssetIO.load_json(prop_file, null)
 	if not (parsed is Dictionary):
 		_mesh_cache[cache_key] = []
 		return []
@@ -529,27 +622,41 @@ func _load_prop_meshes(base_dir: String, pid: String) -> Array:
 		var mat := StandardMaterial3D.new()
 		var diff_name := str(part.get("diffuse", ""))
 		if not diff_name.is_empty():
-			mat.albedo_texture = _load_tex(base_dir + "textures/" + diff_name)
+			mat.albedo_texture = _load_tex(_resolve_asset(base_dir, "textures/" + diff_name))
 		var nrm_name := str(part.get("normal", ""))
 		if not nrm_name.is_empty():
-			var nt := _load_tex(base_dir + "textures/" + nrm_name)
+			var nt := _load_tex(_resolve_asset(base_dir, "textures/" + nrm_name))
 			if nt != null:
 				mat.normal_enabled = true
 				mat.normal_texture = nt
-				mat.normal_scale = 0.85
+				mat.normal_scale = 0.95
+		var spm_name := str(part.get("spec", ""))
+		if not spm_name.is_empty():
+			var stex := _load_tex(_resolve_asset(base_dir, "textures/" + spm_name))
+			if stex != null:
+				mat.metallic = 0.28
+				mat.metallic_texture = stex
+				mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+				mat.roughness = 0.62
+				mat.metallic_specular = 0.55
+		else:
+			mat.roughness = 0.80
+			mat.metallic_specular = 0.28
 		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
-		mat.albedo_color = Color(0.88, 0.90, 0.86, 1.0)
-		mat.roughness = 0.86
-		mat.metallic_specular = 0.22
+		mat.albedo_color = Color(0.94, 0.96, 0.92, 1.0)
 		if bool(part.get("alpha_test", false)):
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			mat.alpha_scissor_threshold = 0.52
-			# Tame bright yellow-white shrub edges into lush RA3 tropical foliage
-			if diff_name.find("shrub") >= 0 or diff_name.find("bush") >= 0:
-				mat.albedo_color = Color(0.56, 0.72, 0.44, 1.0)
+			mat.alpha_scissor_threshold = 0.44
+			# Native RA3 lush tropical foliage tinting (grass tufts, palms, bushes)
+			if diff_name.find("grass") >= 0:
+				mat.albedo_color = Color(0.84, 0.98, 0.74, 1.0)
+				mat.alpha_scissor_threshold = 0.38
+			elif diff_name.find("shrub") >= 0 or diff_name.find("bush") >= 0:
+				mat.albedo_color = Color(0.62, 0.80, 0.48, 1.0)
+				mat.alpha_scissor_threshold = 0.50
 			else:
-				mat.albedo_color = Color(0.76, 0.86, 0.70, 1.0)
+				mat.albedo_color = Color(0.84, 0.92, 0.78, 1.0)
 		if bool(part.get("double_sided", false)):
 			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		result.append({"mesh": mesh, "mat": mat})
@@ -557,34 +664,38 @@ func _load_prop_meshes(base_dir: String, pid: String) -> Array:
 	_mesh_cache[cache_key] = result
 	return result
 
-func _load_atlas_as_array(path: String, grid: int) -> Texture2DArray:
-	var key := "arr:%d:%s" % [grid, path]
+func _load_atlas_as_array(path: String, cols: int, rows: int = -1) -> Texture2DArray:
+	if rows <= 0:
+		rows = cols
+	var key := "arr:%dx%d:%s" % [cols, rows, path]
 	if _tex_cache.has(key):
 		return _tex_cache[key]
-	var abs_path := ProjectSettings.globalize_path(path)
+	var resolved := AssetIO.resolve_texture_path(path)
 	var img: Image = null
-	if FileAccess.file_exists(abs_path):
-		img = Image.load_from_file(abs_path)
-	if img == null and ResourceLoader.exists(path):
-		var t := load(path) as Texture2D
+	if ResourceLoader.exists(resolved):
+		var t := load(resolved) as Texture2D
 		if t != null:
 			img = t.get_image()
+	if img == null:
+		var abs_path := ProjectSettings.globalize_path(resolved)
+		if FileAccess.file_exists(abs_path):
+			img = Image.load_from_file(abs_path)
 	if img == null:
 		return null
 	if img.is_compressed():
 		img.decompress()
 	if img.get_format() != Image.FORMAT_RGBA8:
 		img.convert(Image.FORMAT_RGBA8)
-	var cell_w := img.get_width() / grid
-	var cell_h := img.get_height() / grid
+	var cell_w := img.get_width() / cols
+	var cell_h := img.get_height() / rows
 	var layers: Array[Image] = []
-	layers.resize(grid * grid)
-	for row in grid:
-		for col in grid:
+	layers.resize(cols * rows)
+	for row in rows:
+		for col in cols:
 			var tile := Image.create(cell_w, cell_h, false, Image.FORMAT_RGBA8)
 			tile.blit_rect(img, Rect2i(col * cell_w, row * cell_h, cell_w, cell_h), Vector2i.ZERO)
 			tile.generate_mipmaps()
-			layers[row * grid + col] = tile
+			layers[row * cols + col] = tile
 	var arr := Texture2DArray.new()
 	arr.create_from_images(layers)
 	_tex_cache[key] = arr
@@ -595,35 +706,48 @@ func _load_lossless_tex(path: String) -> Texture2D:
 	if _tex_cache.has(key):
 		return _tex_cache[key]
 	var tex: Texture2D = null
-	var abs_path := ProjectSettings.globalize_path(path)
-	if FileAccess.file_exists(abs_path):
-		var img := Image.load_from_file(abs_path)
-		if img != null:
-			tex = ImageTexture.create_from_image(img)
-	if tex == null and ResourceLoader.exists(path):
+	if ResourceLoader.exists(path):
 		tex = load(path) as Texture2D
+	if tex == null:
+		var abs_path := ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path):
+			var img := Image.load_from_file(abs_path)
+			if img != null and not img.is_empty():
+				tex = ImageTexture.create_from_image(img)
 	_tex_cache[key] = tex
 	return tex
+
+static func _ensure_mipmaps(tex: Texture2D) -> Texture2D:
+	if tex == null or tex.has_mipmaps():
+		return tex
+	var img := tex.get_image()
+	if img == null or img.is_empty() or img.has_mipmaps():
+		return tex
+	img = img.duplicate() as Image
+	if img.is_compressed():
+		img.decompress()
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 func _load_tex(path: String, force_mipmaps: bool = false) -> Texture2D:
 	var key := ("mip:" if force_mipmaps else "") + path
 	if _tex_cache.has(key):
 		return _tex_cache[key]
+	var resolved := AssetIO.resolve_texture_path(path, PackedStringArray([SHARED_3D_ROOT + "textures/"]))
 	var tex: Texture2D = null
-	if force_mipmaps:
-		var abs_path := ProjectSettings.globalize_path(path)
-		if FileAccess.file_exists(abs_path):
-			var img := Image.load_from_file(abs_path)
-			if img != null:
-				img.generate_mipmaps()
+	if ResourceLoader.exists(resolved):
+		tex = load(resolved) as Texture2D
+		if tex != null and force_mipmaps:
+			tex = _ensure_mipmaps(tex)
+	if tex == null:
+		var abs_path := ProjectSettings.globalize_path(resolved)
+		var file_path := abs_path if FileAccess.file_exists(abs_path) else (resolved if FileAccess.file_exists(resolved) else "")
+		if not file_path.is_empty():
+			var img := Image.load_from_file(file_path)
+			if img != null and not img.is_empty():
+				if force_mipmaps and not img.has_mipmaps():
+					img.generate_mipmaps()
 				tex = ImageTexture.create_from_image(img)
-	if tex == null and ResourceLoader.exists(path):
-		tex = load(path) as Texture2D
-	if tex == null and FileAccess.file_exists(path):
-		var img := Image.load_from_file(path)
-		if img != null:
-			img.generate_mipmaps()
-			tex = ImageTexture.create_from_image(img)
 	_tex_cache[key] = tex
 	return tex
 

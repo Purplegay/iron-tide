@@ -108,9 +108,13 @@ static func damage_section(world, section: Rect2, damage: float, source = null) 
 	Effects.spawn_impact(section.get_center(),Color(0.7,0.5,0.3),30.0)
 
 static func collapse_units(world, span: Rect2, source = null) -> void:
+	var high_section := false
+	if world.ground is Ground and world.ground.overpass != null:
+		var center_cell := Vector2i((span.get_center() / Native.CELL).floor())
+		high_section = world.ground.overpass.road.has(center_cell)
 	for unit in world.units.duplicate():
 		if not world.actor_alive(unit) or unit.embarked_in != null or unit.is_air_target(): continue
-		if world.ground is Ground and world.ground.overpass != null:
+		if high_section:
 			if unit.special.has("hollywood_on_deck") and section_at(world,unit.position)==span: unit._die(source)
 			continue
 		if not span.has_point(unit.position): continue

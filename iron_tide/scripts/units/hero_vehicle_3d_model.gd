@@ -12,6 +12,13 @@ const Density := preload("res://scripts/units/ra3_fx_resolution.gd")
 const Outline := preload("res://scripts/ui/unit_selection_outline.gd")
 
 const ASSET_ROOT := "res://assets/ra3/hero_vehicles/"
+# Local x, distance from centerline, half-width. Applied only to upper body panels.
+const MARKINGS := {
+	"htnk": Vector3(15.5, 12.4, 3.6), "mtnk": Vector3(14.0, 11.7, 3.1),
+	"orca": Vector3(-5.0, 15.0, 4.2), "ttnk": Vector3(16.0, 13.5, 3.4),
+	"tnkd": Vector3(12.0, 13.0, 3.2), "fv": Vector3(14.0, 11.0, 3.0),
+	"harv": Vector3(12.0, 14.0, 3.8)
+}
 const MIN_RESOLUTION := 256
 const MAX_RESOLUTION := 640
 const FLOATS_PER_VERT := 14
@@ -270,6 +277,14 @@ func _build() -> void:
 	var meshes: Dictionary = res.meshes
 	for pname: String in meshes.keys():
 		var mat := _make_vehicle_material(manifest, init_col)
+		mat.set_shader_parameter("stage_aircraft", vehicle_key == "orca")
+		var surface := _load_armor_tex(vehicle_key + "_surface.res")
+		if surface != null:
+			mat.set_shader_parameter("panel_map", surface)
+			mat.set_shader_parameter("has_panels", true)
+			if pname not in ["turret", "gun", "rack", "repair"]:
+				mat.set_shader_parameter("insignia", MARKINGS.get(vehicle_key, Vector3.ZERO))
+				mat.set_shader_parameter("mark_style", MARKINGS.keys().find(vehicle_key))
 		part_materials.append(mat)
 		var mi := MeshInstance3D.new()
 		mi.name = "Part_" + pname
@@ -663,8 +678,31 @@ func set_house_color(col: Color) -> void:
 	_render_needed = true
 
 
+var _local_lights := PackedVector4Array()
+var _stage_lights := PackedVector4Array()
+var _light_transform := Transform3D.IDENTITY
+var _lights_dirty := true
+
+# Shared materials also serve orthographic previews. Keep stage coordinates separate.
+func sync_stage_lights(pose: Transform3D) -> void:
+	if _local_lights.is_empty() or (not _lights_dirty and pose == _light_transform):
+		return
+	_light_transform = pose
+	_lights_dirty = false
+	_stage_lights.resize(3)
+	var scale_to_map := pose.basis.x.length()
+	for i in _local_lights.size():
+		var src := _local_lights[i]
+		var pos := pose * Vector3(src.x, src.y, src.z)
+		_stage_lights[i] = Vector4(pos.x, pos.y, pos.z, src.w * scale_to_map)
+	for mat in part_materials:
+		mat.set_shader_parameter("stage_fx_pos_rad", _stage_lights)
+
 func _set_fx_lights(positions_radii: Array, colors: Array) -> void:
 	var count := mini(3, mini(positions_radii.size(), colors.size()))
+	if _local_lights.size() != count:
+		_local_lights.resize(count)
+		_lights_dirty = true
 	var pos_arr := PackedVector4Array()
 	var col_arr := PackedVector3Array()
 	pos_arr.resize(3)
@@ -672,6 +710,9 @@ func _set_fx_lights(positions_radii: Array, colors: Array) -> void:
 	for i in 3:
 		if i < count:
 			var pr: Vector4 = positions_radii[i]
+			if _local_lights[i] != pr:
+				_local_lights[i] = pr
+				_lights_dirty = true
 			# Transform local hull space into world space inside the SubViewport!
 			var wp: Vector3 = hull.global_transform * Vector3(pr.x, pr.y, pr.z)
 			pos_arr[i] = Vector4(wp.x, wp.y, wp.z, pr.w)
@@ -839,6 +880,9 @@ func _update_fx_and_state() -> void:
 			var state: Dictionary = actor.special.get("convoy", {}) if (actor != null and "special" in actor) else {}
 			var is_preview := actor != null and (actor.has_method("cosmetic_preview_travel") or bool(actor.get_meta("stack_preview", false)))
 			var deployed := bool(state.get("mirror_open", false)) or is_preview
+			if Ra3World3DStage.stage_active_for_actor(actor):
+				# The six-second projection starts at 18 seconds of cooldown.
+				deployed = float(state.get("projection_cd", 0.0)) > 12.0
 			if part_nodes.has("cruise"): (part_nodes["cruise"] as Node3D).visible = not deployed
 			if part_nodes.has("open"): (part_nodes["open"] as Node3D).visible = deployed
 			var head_kind := str(state.get("head", "rack"))
@@ -909,18 +953,22 @@ func _update_resolution(on_screen: bool) -> void:
 func tick_model(dt: float) -> void:
 	if actor == null or viewport == null:
 		return
-	if not actor.is_visible_in_tree():
+	var on_3d_stage := Ra3World3DStage.stage_active_for_actor(actor)
+	if not Ra3World3DStage.actor_visible_for_3d_subviewport(actor):
 		_update_resolution(false)
 		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		_suspended = true
 		return
-	var sp := actor.get_global_transform_with_canvas().origin
-	if not actor.get_viewport_rect().grow(220).has_point(sp):
-		_update_resolution(false)
+	if not on_3d_stage:
+		var sp := actor.get_global_transform_with_canvas().origin
+		if not actor.get_viewport_rect().grow(220).has_point(sp):
+			_update_resolution(false)
+			viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			_suspended = true
+			return
+		_update_resolution(true)
+	elif viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
 		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		_suspended = true
-		return
-	_update_resolution(true)
 
 	# Detect firing muzzle flash for crisp real-3D turret recoil kick!
 	var mf := float(actor.get("_muzzle_flash")) if "_muzzle_flash" in actor else 0.0
@@ -939,9 +987,14 @@ func tick_model(dt: float) -> void:
 	if _anim_accum >= 1.0 / 30.0 or _render_needed:
 		_anim_accum = 0.0
 		_update_fx_and_state()
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_render_needed = false
-		actor.queue_redraw()
+		if on_3d_stage:
+			# The stage mirrors the animated rig and meshes directly.
+			if viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+				viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		else:
+			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+			actor.queue_redraw()
 
 
 func draw_on(u: Node2D, opacity: float, lift: float) -> void:

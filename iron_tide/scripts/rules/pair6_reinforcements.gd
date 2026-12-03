@@ -68,7 +68,7 @@ static func building_ready(world, building) -> void:
 		return
 	if not BattleRequest.combat_context.get("expedition", {}).is_empty() or bool(world.grand_sector_mode):
 		return
-	if not AlliedAbilities.alive(building) or building.side != "ally":
+	if not AlliedAbilities.alive(building) or building.side != "ally" or BattleRequest.is_ai_house(building.side):
 		return
 	if building.building_id in ["GAWEAP", "GAAIRC"]:
 		_evaluate(world, "TNKD", "ally", building)
@@ -80,7 +80,7 @@ static func produced(world, factory, unit) -> void:
 		return
 	if not BattleRequest.combat_context.get("expedition", {}).is_empty() or bool(world.grand_sector_mode):
 		return
-	if not AlliedAbilities.alive(unit) or unit.side != "ally" or R.temporary(unit):
+	if not AlliedAbilities.alive(unit) or unit.side != "ally" or BattleRequest.is_ai_house(unit.side) or R.temporary(unit):
 		return
 	if unit.special.has("pair6_prod_counted"):
 		return
@@ -99,6 +99,8 @@ static func produced(world, factory, unit) -> void:
 			_evaluate(world, "TERROR", "ally", factory)
 
 static func _evaluate(world, hero_id: String, side: String, trigger_building = null) -> void:
+	if side != "ally" or BattleRequest.is_ai_house(side):
+		return
 	var row := _row(world, hero_id, side)
 	if row.deployed or row.pending:
 		return
@@ -142,6 +144,9 @@ static func tick(world, dt: float) -> void:
 			continue
 		var hero_id := parts[0]
 		var side := parts[1]
+		if side != "ally" or BattleRequest.is_ai_house(side) or not MetaProgress.Academy.reinforcement_unlocked(hero_id, side):
+			row.pending = false
+			continue
 		if world.house_defeated(side):
 			row.pending = false
 			continue

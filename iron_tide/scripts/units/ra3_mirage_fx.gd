@@ -119,7 +119,7 @@ func _process(delta: float) -> void:
 	advance_field(delta,Ra3Mirage.field_active(actor))
 	var world = actor._battle_world()
 	visible = actor.embarked_in == null and world != null and world.actor_visible_to("ally",actor) and (strength>0.001 or disguise_age<disguise_lifetime)
-	if not is_visible_in_tree(): viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; return
+	if not visible or not Ra3World3DStage.actor_visible_for_3d_subviewport(actor): viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; return
 	_accum += delta
 	if _accum < 1.0/30.0: return
 	_accum = 0.0

@@ -14,9 +14,11 @@ func setup(source) -> void:
 	var row := Maps.data(art.map_id)
 	road = row.deck_anchors
 	ends = row.deck_entries
-	tiles = row.bridges
+	tiles = row.bridges.filter(func(t): return str(t[2]).begins_with("BRIDGE"))
 	base_flags = row.bridge_base
+	var high_decks: Dictionary = row.get("high_bridge_decks", {})
 	for bounds: Rect2 in row.bridge_decks:
+		if not high_decks.is_empty() and not high_decks.has(bounds): continue
 		var lanes := bounds.grow(Maps.CELL)
 		projected_bounds.append(lanes.merge(Rect2(lanes.position+deck_rise,lanes.size)))
 		var first := Vector2i((bounds.position/Maps.CELL).round())

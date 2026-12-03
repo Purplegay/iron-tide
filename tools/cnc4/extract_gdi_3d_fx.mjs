@@ -6,7 +6,15 @@ const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const GAME_DATA = 'C:/Program Files (x86)/Steam/steamapps/common/Command and Conquer 4 Tiberian Twilight/Data';
 const OUT_DIR = path.join(ROOT, 'iron_tide/assets/cnc4/gdi/fx3d');
 
+const supplyOnly = process.argv.includes('--supplies-only');
+const attackOnly = process.argv.includes('--attack-only');
 const CONTAINERS = [
+  { id: 'artillery_shell', container: 'FXGDIARTILLERYPROJECTILE', kind: 'projectile' },
+  { id: 'condor_bomb', meshOnly: 'GDI_CONDORBOMB', kind: 'projectile' },
+  {id:'crystal_green',container:'NB_TECHSTRUCTO_TIBLIFT_GREENCRYSTAL',kind:'supply'},
+  {id:'crystal_blue',container:'NB_TECHSTRUCTO_TIBLIFT_BLUECRYSTAL',kind:'supply'},
+  {id:'veterancy_crate',container:'VETERANCYCRATE',kind:'supply'},
+  {id:'equipment_crate',container:'NPCRATE01',kind:'supply'},
   { id: 'crawler_b_col', container: 'GUX_CRAWLERB_COL', kind: 'wreck' },
   { id: 'debris_large_col', container: 'GDIDEBRISLARGE_COL', kind: 'wreck' },
   { id: 'debris_medium_col', container: 'GDIDEBRISMEDIUM_COL', kind: 'wreck' },
@@ -15,8 +23,13 @@ const CONTAINERS = [
   { id: 'rocket_medium_vet', container: 'GDIROCKETMEDIUM_VETERAN', kind: 'projectile' },
   { id: 'cannon_bolt', meshOnly: 'FXGDICANNON', kind: 'projectile' },
   { id: 'cannon_bolt_vet', meshOnly: 'FXGDICANNON_VETERAN', kind: 'projectile' },
+  { id: 'sonic_projectile', meshOnly: 'FXSONICPROJECTILE', kind: 'projectile' },
   { id: 'crawler_def_shield', meshOnly: 'FXSHIELDLARGEB', kind: 'shield' },
 ];
+
+const ATTACK_FX = ['FXBulletHit', 'FXDirtClumps', 'FXEmpDistort', 'FXFireballA_BW_6x6', 'FXRailGunCore', 'FXRailgunThread', 'FXSmokeTrail', 'FXSparkGDI', 'FXtracersGDIDiscThrower', 'FXBlast01', 'FXBlast02', 'FXBullethitAlien', 'FXCloud4x', 'FXEmbersLight', 'FXExplosionBallB', 'FXExplosionBallD', 'FXFireBlast_5x5', 'FXFlakExplosionGDI_5x5', 'FXFlakExplosion_5x5', 'FXFlamesBW_6x6', 'FXNRMStar', 'FXNukeMarkA', 'FXPropaneBlast_6x6', 'FXRock01', 'FXSphereNRM'];
+const EXTRA_2D_FX = ['FXFlamesBlue_6x6', 'FXRing01', 'FXSonicShockwave', 'FXSonicShock'];
+const OUT_2D_FX_DIR = path.join(ROOT, 'iron_tide/assets/cnc4/gdi/fx');
 
 function unpack(data) {
   if (data.length < 2 || data[1] !== 0xfb || (data[0] !== 0x10 && data[0] !== 0x90)) return data;
@@ -177,6 +190,8 @@ function saveTexture(texRow) {
 }
 
 for (const item of CONTAINERS) {
+  if (attackOnly && !['artillery_shell', 'condor_bomb'].includes(item.id)) continue;
+  if (supplyOnly && item.kind !== 'supply') continue;
   let subEntries = [];
   let poses = [];
   if (item.meshOnly) {
@@ -369,8 +384,22 @@ for (const item of CONTAINERS) {
       });
     }
   }
-  fs.writeFileSync(path.join(OUT_DIR, item.id + '.json'), JSON.stringify({ id: item.id, container: item.container, kind: item.kind, pieces }));
-  console.log(`[OK] ${item.id} (${item.container}): chunks=${pieces.length}, tris=${pieces.reduce((s, p) => s + p.indices.length / 3, 0)}`);
+  fs.writeFileSync(path.join(OUT_DIR, item.id + '.json'), JSON.stringify({ id: item.id, container: item.container || item.meshOnly, kind: item.kind, pieces }));
+  console.log(`[OK] ${item.id} (${item.container || item.meshOnly}): chunks=${pieces.length}, tris=${pieces.reduce((s, p) => s + p.indices.length / 3, 0)}`);
+}
+
+fs.mkdirSync(OUT_2D_FX_DIR, { recursive: true });
+for (const texName of supplyOnly ? [] : (attackOnly ? ATTACK_FX : [...EXTRA_2D_FX, ...ATTACK_FX])) {
+  const row = byName.get(('Texture:' + texName).toLowerCase());
+  if (!row) { console.log('[MISS 2D FX]', texName); continue; }
+  let b = rawBin(row);
+  let ddsOff = b.indexOf(Buffer.from('DDS '));
+  let dds = ddsOff >= 0 ? b.subarray(ddsOff) : cdataBuf(row);
+  const off2 = dds.indexOf(Buffer.from('DDS '));
+  if (off2 > 0) dds = dds.subarray(off2);
+  const img = decodeDDS(dds);
+  fs.writeFileSync(path.join(OUT_2D_FX_DIR, texName + '.png'), encodePng(img.width, img.height, img.rgba));
+  console.log(`[OK 2D FX] ${texName}.png (${img.width}x${img.height})`);
 }
 
 staticBig.close();

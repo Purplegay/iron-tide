@@ -49,6 +49,7 @@ for (const u of unitFiles) {
 
 // Build fast lookup for FXList / FXParticleSystemTemplate / GameObject(Projectiles)
 const fxXmlFiles = allXmlFiles.filter(p => /FXList|FXParticle|Projectile|DamageFX/i.test(p));
+fxXmlFiles.sort((a,b) => Number(/ZZZArenaFXParticleSystem\.xml$/i.test(a)) - Number(/ZZZArenaFXParticleSystem\.xml$/i.test(b)));
 const fileTextCache = new Map();
 function readCached(p) {
   let s = fileTextCache.get(p);

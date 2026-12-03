@@ -1,0 +1,56 @@
+{
+  "buildings": [
+    {
+      "id": "C4GDI_MINING_STATION",
+      "name": "自动采集站",
+      "ra2": true,
+      "faction": "gdi",
+      "role": "economy",
+      "cnc4_model": "res://assets/cnc4/gdi/C4GDI_MINING_STATION/",
+      "cnc4_frame_size": 210,
+      "cnc4_scale": 0.43,
+      "cost": 1000,
+      "build_time": 10,
+      "production_seconds_native": true,
+      "hp": 800,
+      "armor": "structure",
+      "ra2_armor": "steel",
+      "foundation": "2x2",
+      "radius": 38,
+      "sight": 380,
+      "power": 0,
+      "adjacent": 2,
+      "base_normal": false,
+      "tags": [
+        "building",
+        "economy"
+      ],
+      "ra2_prereq": [
+        "C4GDI_ANY_CRAWLER"
+      ],
+      "cnc4_armor": "heavy",
+      "desc": "需在己方建造范围及矿区 300 范围内部署。无人机每 4 秒运回至多 200 金矿资金或 300 宝石资金。爬行者移动后继续运作。",
+      "voice": {
+        "select": "CNC4_C4GDI_GUARDIAN_select",
+        "deploy": "CNC4_C4GDI_GUARDIAN_deploy",
+        "die": "CNC4_C4GDI_GUARDIAN_die"
+      }
+    }
+  ],
+  "source_buildings": {
+    "C4GDI_MINING_STATION": {
+      "owner": [
+        "GDI"
+      ],
+      "extra": {
+        "BaseNormal": "no"
+      }
+    }
+  },
+  "art": {
+    "C4GDI_MINING_STATION": {
+      "cameo": "res://assets/cnc4/gdi/C4GDI_MINING_STATION/button.png",
+      "portrait": "res://assets/cnc4/gdi/C4GDI_MINING_STATION/portrait.png"
+    }
+  }
+}

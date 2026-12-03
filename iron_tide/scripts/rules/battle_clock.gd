@@ -15,6 +15,24 @@ const KIROV_BOMB_TICKS_PER_SECOND := 30.0
 static func native_seconds_speed(data: Dictionary) -> bool:
 	return not bool(data.get("ra2", false)) or bool(data.get("ra3_native", false)) or bool(data.get("production_seconds_native", false)) or str(data.get("id", "")) == "YURIKO"
 
+## Native-seconds combat, ability, turn, and 3D animation clock (RA3, Yuriko, C&C4).
+## At 1x battle speed (Engine.time_scale = NORMAL_SCALE), simulation and visual deltas
+## divide by NORMAL_SCALE to keep native 1x wall pacing while scaling with GM.fast_forward.
+static func native_seconds_clock(data: Dictionary) -> bool:
+	return bool(data.get("ra3_native", false)) or bool(data.get("production_seconds_native", false)) or str(data.get("id", "")) == "YURIKO" or data.has("cnc4_model")
+
+static func native_delta(scaled_delta: float) -> float:
+	return scaled_delta / NORMAL_SCALE
+
+## Visual/3D _process(delta) helper: divides by NORMAL_SCALE inside battle while remaining
+## 1.0x in menus/showcases (where Engine.time_scale == 1.0 and GM.fast_forward == 1.0).
+static func native_visual_delta(scaled_delta: float) -> float:
+	var base_scale := Engine.time_scale / maxf(0.001, GM.fast_forward)
+	return scaled_delta / maxf(1.0, base_scale)
+
+static func native_real_seconds(native_seconds: float) -> float:
+	return maxf(0.0, native_seconds) / maxf(0.001, GM.fast_forward)
+
 static func authored_speed(data: Dictionary, speed: float) -> float:
 	return speed / NORMAL_SCALE if native_seconds_speed(data) else speed
 

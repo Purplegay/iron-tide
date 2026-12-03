@@ -91,7 +91,10 @@ static func summon(world) -> bool:
 	var expedition = preload("res://scripts/expedition/rules.gd")
 	if expedition.active() and not expedition.context().get("yuriko_recruited",false): return false
 	for building in world.buildings:
-		if not world.actor_alive(building) or building.side != "ally" or building.under_construction or building.building_id not in ["GAPILE","NAHAND","YABRCK"]: continue
+		if not world.actor_alive(building) or building.side != "ally" or building.under_construction: continue
+		if ProductionExit.is_cnc4_crawler(building):
+			if building.is_cnc4_orbital_dropping() or building.is_cnc4_unpacking() or not building.is_operational(): continue
+		elif building.building_id not in ["GAPILE","NAHAND","YABRCK"]: continue
 		var pos := ProductionExit.point(building,ID)
 		if not pos.is_finite(): continue
 		var u = world.spawn_unit(ID,"ally",pos,building)
@@ -208,7 +211,7 @@ static func burst(u) -> bool:
 			if t is Building and "civilian" not in t.data.get("tags",[]):
 				t.special.chrono_left=maxf(t.special.get("chrono_left",0),4.0)
 				AlliedAbilities.register_frozen_candidate(t)
-			elif t is Unit and not AlliedAbilities.infantry(t):t.stun(4)
+			elif t is Unit and not AlliedAbilities.infantry(t):t.stun(4.0 * BattleClock.NORMAL_SCALE)
 	return true
 
 static func burst_target(world,u,t) -> bool:
@@ -378,7 +381,7 @@ static func crush(u,target) -> void:
 	if airborne:
 		if target.unit_id == "R3HARBINGER":
 			target.receive_hit(float(weapon.damage)*u.bonuses.attack_bonus,"explosive",{},u)
-			if AlliedAbilities.alive(target): target.add_buff("electric_slow",1.0,.5,"念动力")
+			if AlliedAbilities.alive(target): target.add_buff("electric_slow",1.0 * BattleClock.NORMAL_SCALE,.5,"念动力")
 		elif not target.special.has("iron_left"):
 			if not target.special.has("psi_air_pull"):
 				target.special.psi_air_pull={"height":maxf(target._visual_lift(),12.0),"caster":u}
@@ -388,7 +391,7 @@ static func crush(u,target) -> void:
 	target.receive_hit(damage,"energy",{},u)
 	if target is Unit and target._dead and AlliedAbilities.infantry(target):FX.show_fx(world,target.position,"FX_JapanInfantryPsyonicDeath")
 	if target is Unit and AlliedAbilities.alive(target) and not target.special.has("iron_left"):
-		target.stun(.2)
+		target.stun(.2 * BattleClock.NORMAL_SCALE)
 		if not target.special.has("psi_holder") and not target.special.has("psi_flight"):
 			var lift:Dictionary=target.special.get_or_add("psi_crush",{"height":0.0,"left":0.0})
 			lift.left=.2

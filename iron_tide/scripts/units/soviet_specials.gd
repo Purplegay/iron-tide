@@ -190,6 +190,7 @@ static func draw_missiles(canvas: Node2D, world) -> void:
 
 static func target_radius(type: String) -> float:
 	match type:
+		"VacuumBomb": return 300.0
 		"IronCurtain": return IRON_RADIUS
 		"MultiMissile": return Ra2Damage.cells(Rules.data().weapons.NUKEPAYLOAD.warhead) * CELL
 		"ForceShield": return 220.0
@@ -223,13 +224,13 @@ static func superweapon(source, point: Vector2) -> bool:
 		var dist: float = target.position.distance_to(point)
 		if target is Building: dist -= target.footprint_clearance(target.position.direction_to(point))
 		elif target is Unit: dist -= float(target.radius)
-		if dist > IRON_RADIUS: continue
+		if dist > (150.0 if source.building_id=="R3S_IRON" else IRON_RADIUS): continue
 		hit = true
 		if organic(target):
 			target.hp = 0
 			target._die(source)
 		else:
-			target.special.iron_left = float(Rules.data().combat.ironcurtainduration) / TPS
+			target.special.iron_left = 20.0*BattleClock.NORMAL_SCALE if source.building_id=="R3S_IRON" else float(Rules.data().combat.ironcurtainduration) / TPS
 			sync_tint(target)
 			target.queue_redraw()
 	if hit and world.position_visible_to("ally",point):
@@ -440,9 +441,16 @@ static func shoot(unit, target, weapon: Dictionary) -> bool:
 		"DTRUCK", "TERROR":
 			if unit.unit_id == "TERROR" and preload("res://scripts/units/sparkcore_hero.gd").active(unit):
 				return preload("res://scripts/units/sparkcore_hero.gd").fire_basic(unit, target)
+			if unit.unit_id == "TERROR":
+				unit.special.yr_self_vaporized = true
 			unit.hp = 0.0
 			unit._die()
 			return true
+		"FV":
+			if unit._is_terror_ifv() or str(weapon.get("ra2_weapon_id", "")).ends_with("CRTerrorBomb") or str(weapon.get("name", "")).ends_with("CRTerrorBomb"):
+				unit.hp = 0.0
+				unit._die()
+				return true
 		"IVAN", "CIVAN":
 			if not target is ForceFirePoint and accepts_bomb(unit,target):
 				target.special.ivan_bomb = {"side":unit.side, "left":Unit.Training.fuse(unit, float(Rules.data().combat.ivantimeddelay) / TPS)}

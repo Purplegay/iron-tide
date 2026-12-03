@@ -40,8 +40,8 @@ func setup(p_hero_id: String, p_house_hex: String = "", p_height: float = 1.76) 
 	body_billboard.setup(shp_id, resolved_hex, visual_height, 0.48)
 	body_billboard.play("Guard", 9.0, true, true)
 	if body_billboard.mat != null:
-		# 保持近中性高还原环境光，避免强色偏扭曲玩家自选阵营色
-		body_billboard.mat.set_shader_parameter("ambient_tint", Vector3(1.0, 0.99, 0.98))
+		# 保持近中性高还原环境光，与全军公告板统一色彩基线，避免强色偏扭曲玩家自选阵营色
+		body_billboard.mat.set_shader_parameter("ambient_tint", Color(0.98, 0.98, 0.98))
 
 	var mpp := body_billboard.meters_per_pixel
 	var head_y := body_billboard.visible_head_y

@@ -16,10 +16,10 @@ static func spawn_impact(pos: Vector2, color: Color, radius: float = 14.0) -> vo
 ## 程序化光束。kind: "laser"（层叠实心激光）/ "rad"（辐射束，点串）/ "tesla"（锯齿电弧）。
 ## thickness = 内芯线宽（像素）；duration = 存活秒数。旧调用（不传 kind）等价于 laser。
 static func spawn_beam(from: Vector2, to: Vector2, color: Color, kind: String = "laser",
-		thickness: float = 2.5, duration: float = 0.12, look := "", host: Node = null, branch := false, signature := false, hold_first_frame := false, sight_from := Vector2.INF, sight_to := Vector2.INF) -> void:
+		thickness: float = 2.5, duration: float = 0.12, look := "", host: Node = null, branch := false, signature := false, hold_first_frame := false, sight_from := Vector2.INF, sight_to := Vector2.INF) -> Beam:
 	if host == null:host = _host()
 	if host == null:
-		return
+		return null
 	var b: Beam = ElectricBolt.new() if kind == "yr_bolt" else Beam.new()
 	b.look = look
 	b.branch = branch
@@ -34,6 +34,7 @@ static func spawn_beam(from: Vector2, to: Vector2, color: Color, kind: String = 
 	b.thickness = maxf(1.0, thickness)
 	b.duration = maxf(0.05, duration)
 	host.add_child(b)
+	return b
 
 ## Presentation coordinate only; damage/range/splash continue using ground positions.
 static func hit_lift(target) -> float:
@@ -340,6 +341,8 @@ class Beam extends Node2D:
 
 ## YR EBolt: three independently visible filaments, eight arcs, PALETTE.PAL 10/5 and 15.
 class ElectricBolt extends Beam:
+	var coil_id := 0
+	var charger_id := 0
 	const ARC_COUNT := 8
 	const TICK_RATE := 15.0
 	var strands: Array[PackedVector2Array] = []

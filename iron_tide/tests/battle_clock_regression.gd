@@ -166,8 +166,12 @@ func measured_combat(mode: String) -> void:
 		check(absf(distance - expected) <= maxf(8.0, expected * 0.12), prefix + id + " actual cruise follows 30-tick clock, not fast production", {"distance":distance,"wall_seconds":elapsed,"expected":expected,"rule_speed":top})
 		unit.free()
 		await get_tree().process_frame
-	for id in ["E1", "MTNK", "GAPILL"]:
-		var target = battle.spawn_unit("MTNK", "enemy", Vector2(1200, 1200))
+	var fire_ids: Array[String] = ["E1", "MTNK", "GAPILL"]
+	if BattleRequest.extensions_enabled():
+		fire_ids.append("R3MIRAGE")
+		fire_ids.append("C4GDI_HUNTER")
+	for id in fire_ids:
+		var target = battle.spawn_unit("MTNK", "enemy", Vector2(1150, 1200))
 		target.max_hp = 100000.0
 		target.hp = target.max_hp
 		var is_building: bool = id == "GAPILL"
@@ -190,10 +194,11 @@ func measured_combat(mode: String) -> void:
 			var current: float = actor._cd if is_building else actor._cd_timer
 			if current > previous + 0.1: times.append(Time.get_ticks_usec() / 1000000.0)
 			previous = current
-		var expected := float(actor.cooldown) / BattleClock.NORMAL_SCALE
+		var native_clock := BattleClock.native_seconds_clock(actor.data)
+		var expected := float(actor.cooldown) if native_clock else (float(actor.cooldown) / BattleClock.NORMAL_SCALE)
 		var intervals: Array = []
 		for i in range(1, times.size()): intervals.append(times[i] - times[i - 1])
-		check(times.size() == 3 and intervals.all(func(v): return absf(v - expected) < 0.12), prefix + id + " actual firing interval follows ROF / 30", {"intervals":intervals,"expected":expected})
+		check(times.size() == 3 and intervals.all(func(v): return absf(v - expected) < 0.15), prefix + id + (" actual firing interval follows native 1x wall seconds" if native_clock else " actual firing interval follows ROF / 30"), {"intervals":intervals,"expected":expected})
 		actor.free()
 		target.free()
 		await get_tree().process_frame

@@ -48,7 +48,7 @@ static func tick(unit, delta: float) -> void:
 	if unit.special.has("mind_links"):
 		var links: Array = unit.special.mind_links.filter(func(t):return AlliedAbilities.alive(t) and t.special.get("controller")==unit)
 		unit.special.mind_links = links
-		if links.size()>3: unit.receive_hit(12.0*(links.size()-3)*delta,"bullet")
+		if links.size()>AlliedAbilities.MASTERMIND_SAFE_LINKS: unit.receive_hit(12.0*(links.size()-AlliedAbilities.MASTERMIND_SAFE_LINKS)*delta,"bullet")
 
 static func tower(tower_building, delta: float) -> void:
 	if tower_building.battle.paused: return

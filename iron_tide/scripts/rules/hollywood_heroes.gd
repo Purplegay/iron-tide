@@ -46,7 +46,7 @@ static func recruit_survivors(world,academy:Dictionary) -> Array:
 	return recruits
 
 static func promote(u) -> void:
-	if u.special.has("studio"):return
+	if not is_instance_valid(u) or u.side != "ally" or BattleRequest.is_ai_house(u.side) or u.special.has("studio"):return
 	var ctx:Dictionary=BattleRequest.combat_context
 	u.special.academy_hero=u.unit_id
 	u.special.hero_command_rank=clampi(int(ctx.get("hero_escort_ranks",{}).get(u.unit_id,0)),0,2) if u.side=="ally" else 0

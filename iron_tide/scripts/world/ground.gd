@@ -23,7 +23,7 @@ func _ready() -> void:
 	_surface.material = surface_material
 	if not native_id.is_empty():
 		_surface.material=null
-		_surface.texture=load("res://assets/maps/yr/%s_terrain.png"%native_id)
+		_surface.texture=load(AssetIO.resolve_texture_path("res://assets/maps/yr/%s_terrain.png"%native_id))
 		if native_id=="yr_sov01":modulate=Color(0.704,0.704,0.704)
 		if native_id=="yr_all02umd":
 			# The map bake uses palette RGB without lighting. Apply the flat map's
@@ -39,10 +39,15 @@ func _ready() -> void:
 			overpass = preload("res://scripts/world/hollywood_overpass.gd").new() if native_id == "yr_all02umd" else preload("res://scripts/world/hills_overpass.gd").new()
 			overpass.setup(bridge_art)
 			add_child(overpass)
+			if not maps.data(native_id).low_bridge_cells.is_empty():
+				bridge_art.rebuild(native_id, broken_bridges, true)
 	if get_parent() is Battle:
 		get_parent()._overpass = overpass
 	_surface.show_behind_parent = true
-	if not native_id.is_empty() and Backdrop3D.has_3d_map(native_id) and DisplayServer.get_name() != "headless":
+	# When the full perspective 3D world stage (Ra3World3DStage) handles this map,
+	# skip legacy orthographic Backdrop3D to avoid duplicate meshes and multi-viewport GL shadows.
+	var use_persp_stage := not native_id.is_empty() and Ra3World3DStage.has_3d_map(native_id) and DisplayServer.get_name() != "headless"
+	if not use_persp_stage and not native_id.is_empty() and Backdrop3D.has_3d_map(native_id) and DisplayServer.get_name() != "headless":
 		var b3d = Backdrop3D.new()
 		b3d.name = "Ra3SkirmishBackdrop3D"
 		b3d.show_behind_parent = true
@@ -70,6 +75,9 @@ func set_broken_bridges(broken: Array) -> void:
 	broken_bridges = broken.duplicate()
 	if overpass != null:
 		overpass.refresh(broken_bridges)
+		var maps := preload("res://scripts/world/native_maps.gd")
+		if maps.has(native_id) and not maps.data(native_id).low_bridge_cells.is_empty():
+			bridge_art.rebuild(native_id, broken_bridges, true)
 	else:
 		bridge_art.rebuild(native_id, broken_bridges)
 	queue_redraw()

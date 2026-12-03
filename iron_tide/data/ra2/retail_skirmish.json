@@ -9082,6 +9082,11 @@
       "limit": 2
     }
   },
+  "virtual_purifiers": [
+    4,
+    2,
+    0
+  ],
   "team_delays": [
     2000,
     2500,

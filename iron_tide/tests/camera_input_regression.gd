@@ -36,6 +36,11 @@ func exercise_mode(mode: String) -> void:
 
 func check_top_edge(mode: String) -> void:
 	var bar: Control = screen.hud._topbar
+	var was_visible := bar.visible
+	bar.hide()
+	var probe := Vector2(battle.camera_play_rect().get_center().x, bar.get_global_rect().end.y + 14.0)
+	check(battle.camera_edge_pan_dir(probe) == battle.edge_pan_dir(probe, battle.get_viewport_rect().size), mode + ": hidden bar adds no scroll band")
+	bar.show()
 	var top: float = bar.get_global_rect().end.y
 	var x: float = battle.camera_play_rect().get_center().x
 	for offset in [1.0, 14.0, 27.0]:
@@ -52,6 +57,7 @@ func check_top_edge(mode: String) -> void:
 	bar.size.y = height + 20
 	check(battle.camera_edge_pan_dir(Vector2(x, bar.get_global_rect().end.y + 1)) == Vector2.UP, mode + ": top edge follows live HUD height")
 	bar.size.y = height
+	bar.visible = was_visible
 	await move_pointer(Vector2(800, 400))
 
 func check_right_window_exit(mode: String) -> void:

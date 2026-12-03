@@ -9,7 +9,7 @@ var particle_bank:Dictionary=Pose.definitions.particles
 
 static func show_event(battle:Battle,point:Vector2,event:String,heading:float=0.0):
 	if DisplayServer.get_name()=="headless" or not battle.position_visible_to("ally",point):return null
-	if not battle.get_viewport_rect().grow(160).has_point(battle.get_global_transform_with_canvas()*point):
+	if not Ra3World3DStage.is_active_for(battle) and not battle.get_viewport_rect().grow(160).has_point(battle.get_global_transform_with_canvas()*point):
 		# Off-camera combat remains audible without constructing any billboards.
 		if Pose.definitions.effects.has(event):
 			for entry in Particle.child(Pose.definitions.effects[event],"NuggetList").children:

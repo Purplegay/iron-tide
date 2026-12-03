@@ -26,6 +26,9 @@ var is_conyard: bool = false
 var is_refinery: bool = false
 var is_power_plant: bool = false
 var is_air_spawner: bool = false
+var is_build_site: bool = false
+var _manual_build_prev_pct: float = 0.0
+var _manual_build_initial_hp_ratio: float = 0.20
 var activate_wave: int = 0
 var spawn_pool: Array = ["E1", "DOG", "GGI"]
 var spawn_interval: float = 16.0
@@ -155,8 +158,62 @@ func start_build_animation(duration: float = 2.4) -> void:
 	if struct_3d != null:
 		struct_3d.start_build_animation(duration, ChroniclesCatalog.enemy_house_color(str(spec.get("house_hex", "#57a8ff"))))
 
+## 敌方建造厂手动进度施工态（真实存在碰撞体与生命值，玩家/友军/防御塔可直接集火打爆中断施工）
+func start_manual_construction(duration: float, initial_hp_ratio: float = 0.20) -> void:
+	is_build_site = true
+	active = true
+	visible = true
+	_manual_build_prev_pct = 0.0
+	_manual_build_initial_hp_ratio = clampf(initial_hp_ratio, 0.05, 0.95)
+	hp = maxf(1.0, max_hp * _manual_build_initial_hp_ratio)
+	_build_fx_started = false
+	_build_fx_timer = 0.0
+	if struct_3d != null:
+		var ec := ChroniclesCatalog.enemy_house_color(str(spec.get("house_hex", "#57a8ff")))
+		struct_3d.start_build_animation(maxf(1.0, duration), ec, true)
+		struct_3d.set_manual_build_progress(0.02, 0.0)
+		struct_3d.set_damage_ratio(0.0)
+
+func set_manual_construction_progress(pct: float, dt: float) -> void:
+	if not alive or not is_build_site:
+		return
+	var clamped_pct := clampf(pct, 0.0, 1.0)
+	var dp := maxf(0.0, clamped_pct - _manual_build_prev_pct)
+	_manual_build_prev_pct = maxf(_manual_build_prev_pct, clamped_pct)
+	if dp > 0.0:
+		# 随施工推进线性累加剩余血量（保留期间被打掉的伤害，绝不自动回满）
+		hp = minf(max_hp, hp + max_hp * (1.0 - _manual_build_initial_hp_ratio) * dp)
+	if struct_3d != null:
+		struct_3d.set_manual_build_progress(clamped_pct, dt)
+		var expected_hp := maxf(1.0, max_hp * (_manual_build_initial_hp_ratio + (1.0 - _manual_build_initial_hp_ratio) * clamped_pct))
+		var dmg_r := clampf(1.0 - hp / expected_hp, 0.0, 1.0)
+		struct_3d.set_damage_ratio(dmg_r)
+
+func finish_manual_construction() -> void:
+	if not is_build_site:
+		return
+	var rem_dp := maxf(0.0, 1.0 - _manual_build_prev_pct)
+	_manual_build_prev_pct = 1.0
+	if rem_dp > 0.0 and alive:
+		hp = minf(max_hp, hp + max_hp * (1.0 - _manual_build_initial_hp_ratio) * rem_dp)
+	is_build_site = false
+	if struct_3d != null:
+		struct_3d.finish_build_animation()
+		struct_3d.set_damage_ratio(1.0 - clampf(hp / maxf(1.0, max_hp), 0.0, 1.0))
+
+func cancel_construction_silently() -> void:
+	is_build_site = false
+	alive = false
+	active = false
+	visible = false
+	for child in get_children():
+		if child is StaticBody3D:
+			(child as StaticBody3D).collision_layer = 0
+			(child as StaticBody3D).process_mode = Node.PROCESS_MODE_DISABLED
+	queue_free()
+
 func is_constructing() -> bool:
-	return struct_3d != null and struct_3d.is_building()
+	return is_build_site or (struct_3d != null and struct_3d.is_building())
 
 func build_progress() -> float:
 	return struct_3d.build_progress_ratio() if struct_3d != null else 1.0
@@ -206,6 +263,19 @@ func step_structure(
 	if is_constructing():
 		if struct_3d != null:
 			struct_3d.update_pose(dt, aim_dir, 0.0)
+			if is_build_site:
+				# 手动进度工地由建造厂按 build_rate 驱动施工特效，此处保留受击黑烟火星反馈
+				var expected_hp_s := maxf(1.0, max_hp * (_manual_build_initial_hp_ratio + (1.0 - _manual_build_initial_hp_ratio) * build_progress()))
+				var site_hp_ratio := clampf(hp / expected_hp_s, 0.0, 1.0)
+				if site_hp_ratio < 0.65 and fx_pool != null:
+					smoke_timer -= dt
+					if smoke_timer <= 0.0:
+						smoke_timer = 0.42
+						var pt_s := get_center_pos() + Vector3(randf_range(-0.5, 0.5), 0.3, randf_range(-0.5, 0.5))
+						fx_pool.spawn_puff(pt_s, Color(0.14, 0.14, 0.16, 0.80), 1.45, 0.78, 1.45)
+						if site_hp_ratio < 0.45:
+							fx_pool.spawn_sparks_burst(pt_s, 3, Color(1.0, 0.64, 0.18), 2.2, 5.2, 0.36)
+				return
 			if fx_pool != null:
 				var cfx := struct_3d.get_construction_fx_points()
 				var ec := ChroniclesCatalog.enemy_house_color(str(spec.get("house_hex", "#57a8ff")))

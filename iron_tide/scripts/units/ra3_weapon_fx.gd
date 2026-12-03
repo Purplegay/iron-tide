@@ -49,7 +49,7 @@ func _ready() -> void:
 	material = additive
 
 func _process(delta: float) -> void:
-	age += delta
+	age += BattleClock.native_visual_delta(delta)
 	if age >= maxf(beam_lifetime(),particle_lifetime("AlliedPrismHitFIre")+5.0/30.0): queue_free(); return
 	var source = source_ref.get_ref() if source_ref != null else null
 	var target = target_ref.get_ref() if target_ref != null else null

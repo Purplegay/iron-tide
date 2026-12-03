@@ -175,7 +175,7 @@ func set_alpha(alpha: float) -> void:
 
 func set_tint(tint: Color, alpha: float = 1.0) -> void:
 	if mat != null:
-		mat.set_shader_parameter("ambient_tint", Vector3(tint.r, tint.g, tint.b))
+		mat.set_shader_parameter("ambient_tint", Color(tint.r, tint.g, tint.b))
 		mat.set_shader_parameter("tint_alpha", clampf(alpha, 0.0, 1.0))
 
 func set_shadow_altitude(altitude: float) -> void:

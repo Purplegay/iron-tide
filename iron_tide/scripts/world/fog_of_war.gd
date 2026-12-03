@@ -890,7 +890,7 @@ func _unit_vision_radius(unit: Unit) -> float:
 			radius = maxf(radius, OpenTopped.command_range(unit))
 	if (unit._passive_flags & Unit._PF_SCOUT) != 0 and not unit.passive.is_empty():
 		radius *= 1.0 + Unit.DomainCards.passive_bonus(unit, Unit.DomainCards.SCOUT)
-	if sp_has and (not sp_sync or (sf & Unit._SF_BONUS) != 0) and sp.has(SecondExpansion.KEY):
+	if sp_has and (not sp_sync or (sf & Unit._SF_PROG_V2) != 0) and sp.has(SecondExpansion.KEY):
 		radius += SecondExpansion.sight(unit)
 	return radius
 
@@ -1144,37 +1144,63 @@ func _hold_vacated_scouts_delta(scouts: Dictionary, remaining: float, moved_old:
 			if not had and not scratch.indices.is_empty():
 				touched_teams.append(team)
 	var deadline := sight_clock + remaining
+	var can_share_team := not _vis_side_mutated and not _vis_identical_leader.is_empty()
 	for team in touched_teams:
 		var scratch: VacatedScratch = _vacated_byte_pool[team]
 		var indices: Array[int] = scratch.indices
+		var team_sides: Array[String] = []
 		for side in visible_cells:
-			if teams.get(side, side) != team: continue
-			var held: Dictionary = sight_until[side]
-			var leases: HeldSightLeases = _lease_index.get(side)
-			var cells: PackedByteArray = visible_cells[side]
-			visible_cells[side] = _empty_bytes
-			var explored: PackedByteArray = explored_cells[side]
-			explored_cells[side] = _empty_bytes
-			if _COUNTERS.owner != 0: _COUNTERS.iterations(42, indices.size())
-			if leases != null:
-				var changed_leases: Array = []
-				for i in indices:
-					var prev_d = held.get(i)
-					if prev_d == null or deadline > float(prev_d):
-						held[i] = deadline
-						changed_leases.append(i)
-					cells[i] = 1
-					explored[i] = 1
-				if not changed_leases.is_empty(): leases.record(held, changed_leases, deadline)
-			else:
-				for i in indices:
-					var prev_d = held.get(i)
-					if prev_d == null or deadline > float(prev_d):
-						held[i] = deadline
-					cells[i] = 1
-					explored[i] = 1
-			visible_cells[side] = cells
-			explored_cells[side] = explored
+			if teams.get(side, side) == team:
+				team_sides.append(side)
+		var leader_cells_by_side := {}
+		var leader_changed_by_side := {}
+		# Process leaders first so identical allied members can memcpy visible_cells and copy only changed_leases.
+		for pass_idx in (2 if can_share_team else 1):
+			for side in team_sides:
+				var leader = _vis_identical_leader.get(side) if can_share_team else null
+				var is_member := leader != null
+				if pass_idx == 0 and is_member: continue
+				if pass_idx == 1 and not is_member: continue
+				var held: Dictionary = sight_until[side]
+				var leases: HeldSightLeases = _lease_index.get(side)
+				if _COUNTERS.owner != 0: _COUNTERS.iterations(42, indices.size())
+				if is_member and leases == null and leader_cells_by_side.has(leader):
+					var l_changed: Array = leader_changed_by_side[leader]
+					for ci in l_changed:
+						held[ci] = deadline
+					visible_cells[side] = (leader_cells_by_side[leader] as PackedByteArray).duplicate()
+					var explored_m: PackedByteArray = explored_cells[side]
+					explored_cells[side] = _empty_bytes
+					for i in indices:
+						explored_m[i] = 1
+					explored_cells[side] = explored_m
+					continue
+				var cells: PackedByteArray = visible_cells[side]
+				visible_cells[side] = _empty_bytes
+				var explored: PackedByteArray = explored_cells[side]
+				explored_cells[side] = _empty_bytes
+				if leases != null:
+					var changed_leases: Array = []
+					for i in indices:
+						var prev_d = held.get(i)
+						if prev_d == null or deadline > float(prev_d):
+							held[i] = deadline
+							changed_leases.append(i)
+						cells[i] = 1
+						explored[i] = 1
+					if not changed_leases.is_empty(): leases.record(held, changed_leases, deadline)
+					if can_share_team and not is_member:
+						leader_cells_by_side[side] = cells
+						leader_changed_by_side[side] = changed_leases
+				else:
+					for i in indices:
+						var prev_d = held.get(i)
+						if prev_d == null or deadline > float(prev_d):
+							held[i] = deadline
+						cells[i] = 1
+						explored[i] = 1
+				visible_cells[side] = cells
+				explored_cells[side] = explored
 		scratch.clear_used()
 
 func _expire_held_sight() -> void:
@@ -1353,14 +1379,25 @@ func rebuild() -> void:
 		var u_slot := u._side_slot
 		if u_slot < slot_cap and known_obs_slots[u_slot] != 0:
 			var radius: float
-			if sp_sync and not u._has_sensor_cells and u.mobile_yard.is_empty() and (u._passive_flags & Unit._PF_SCOUT) == 0 and (sf & (Unit._SF_BONUS | Unit._SF_WEAPON_MOD)) == 0 and not u._has_anti_air_weapon and u.logistics.passengers.is_empty():
-				radius = maxf(CELL, u.sight)
-				if not u.is_harvester and radius < u.attack_range:
-					if u._simple_loadout and not u._deployed:
-						if not u._ra2_weapon_override.is_empty() or not u.weapon.is_empty():
+			if sp_sync and not u._has_sensor_cells and u.mobile_yard.is_empty() and (u._passive_flags & Unit._PF_SCOUT) == 0 and (sf & (Unit._SF_PROG_V2 | Unit._SF_WEAPON_MOD)) == 0 and u.logistics.passengers.is_empty():
+				if not u._has_anti_air_weapon:
+					radius = maxf(CELL, u.sight)
+					if not u.is_harvester and radius < u.attack_range:
+						if u._simple_loadout and not u._deployed:
+							if not u._ra2_weapon_override.is_empty() or not u.weapon.is_empty():
+								radius = u.attack_range
+						elif not u._active_weapon().is_empty():
 							radius = u.attack_range
-					elif not u._active_weapon().is_empty():
-						radius = u.attack_range
+				elif u._is_plain_aa_vision and not u._deployed:
+					radius = maxf(CELL, u.sight)
+					if not u.is_harvester:
+						var base_w: Dictionary = u._ra2_weapon_override if not u._ra2_weapon_override.is_empty() else u.weapon
+						if not base_w.is_empty():
+							radius = maxf(radius, float(base_w.get("range", u.attack_range)))
+						elif not u._active_weapon().is_empty():
+							radius = maxf(radius, OpenTopped.command_range(u))
+				else:
+					radius = _unit_vision_radius(u)
 			else:
 				radius = _unit_vision_radius(u)
 			if u._is_ally: radius *= ally_scale
@@ -1560,19 +1597,30 @@ func rebuild() -> void:
 				var tm = house_teams.get(obs_side, obs_side)
 				if not rep_by_team.has(tm):
 					rep_by_team[tm] = obs_side
+			var bcast_n := bcast_buildings.size()
+			var bcast_ids := PackedInt64Array()
+			var bcast_pos := PackedVector2Array()
+			var bcast_rects: Array[Rect2] = []
+			bcast_ids.resize(bcast_n)
+			bcast_pos.resize(bcast_n)
+			bcast_rects.resize(bcast_n)
+			for bi in bcast_n:
+				var bb: Building = bcast_buildings[bi]
+				bcast_ids[bi] = bb._cached_instance_id if bb._cached_instance_id != 0 else bb.get_instance_id()
+				bcast_pos[bi] = bb.global_position
+				bcast_rects[bi] = bb.combat_sight_rect()
 			for target_team in _live_masks:
 				var rep_side: String = rep_by_team.get(target_team, "")
 				if rep_side.is_empty(): continue
 				var bkey: Array = []
 				var enemy_bcast: Array = []
-				for b_any in bcast_buildings:
-					var bb: Building = b_any
+				for bi in bcast_n:
+					var bb: Building = bcast_buildings[bi]
 					if BattleRequest.friendly(rep_side, bb.side): continue
 					enemy_bcast.append(bb)
-					var bid: int = bb._cached_instance_id if bb._cached_instance_id != 0 else bb.get_instance_id()
-					bkey.append(bid)
-					bkey.append(bb.global_position)
-					bkey.append(bb.combat_sight_rect())
+					bkey.append(bcast_ids[bi])
+					bkey.append(bcast_pos[bi])
+					bkey.append(bcast_rects[bi])
 				if enemy_bcast.is_empty(): continue
 				var bmask: Image = _broadcast_masks.get(target_team)
 				if bmask == null or bmask.get_width() != width or bkey != _broadcast_keys.get(target_team):
@@ -1696,12 +1744,14 @@ func _publish_combat_sight() -> void:
 			var cell_vis := p.x >= 0.0 and p.y >= 0.0 and p.x < map_sz and p.y < map_sz and ally_cells[int(p.y * INV_CELL) * w + int(p.x * INV_CELL)] != 0
 			in_ally_sight = cell_vis
 			var bs: Dictionary = b.special
+			var b_sz := bs.size()
+			var b_sync := b_sz == 0 or b._b_sk_len == b_sz
 			if not cell_vis:
-				if bs.is_empty() or (bs.size() == 1 and (bs.has("brutal_shield") or bs.has("progression_v1"))) or (not bs.has("reed_watch") and not bs.has("contact_reporters")):
+				if b_sz == 0 or (b_sync and (b._b_sflags & Building._BSF_FOG_VIS) == 0) or (not b_sync and not bs.has("reed_watch") and not bs.has("contact_reporters")):
 					new_vis = false
 				else:
 					new_vis = battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", b, null, false, null, ally_cells)
-			elif no_mirage and (bs.is_empty() or (bs.size() == 1 and bs.has("brutal_shield"))):
+			elif no_mirage and (b_sz == 0 or (b_sync and b._b_sflags == 0)):
 				new_vis = true
 			else:
 				new_vis = battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", b, null, false, null, ally_cells)

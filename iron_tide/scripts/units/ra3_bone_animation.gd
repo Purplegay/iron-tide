@@ -2,8 +2,8 @@ class_name Ra3BoneAnimation
 extends RefCounted
 ## Source W3X channels are deltas from their pivot's bind transform.
 const ROOT := "res://assets/ra3/mirage/native/"
-static var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROOT + "skin.json"))
-static var clips: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROOT + "animations.json"))
+static var source: Dictionary = AssetIO.load_json(ROOT + "skin.json", {})
+static var clips: Dictionary = AssetIO.load_json(ROOT + "animations.json", {})
 var skeleton: Skeleton3D
 var skin: Skin
 var rests: Array[Transform3D] = []
@@ -14,19 +14,19 @@ var state_name := "STATE_bored"
 var transition_left := 0.0
 
 static func vector(v: Array) -> Vector3:
-	return Vector3(v[0], v[1], v[2])
+	return preload("res://scripts/render/native_assets.gd").vector(v)
 
 static func quaternion(v: Array) -> Quaternion:
-	return Quaternion(v[0], v[1], v[2], v[3]).normalized()
+	return preload("res://scripts/render/native_assets.gd").quaternion(v)
 
-func build(parent: Node3D) -> void:
+func build(parent: Node3D, rig_source:Dictionary=source) -> void:
 	skeleton = Skeleton3D.new()
 	skeleton.name = "NativeRig"
 	parent.add_child(skeleton)
 	skin = Skin.new()
 	var global_rests: Array[Transform3D] = []
-	for i in source.bones.size():
-		var row: Dictionary = source.bones[i]
+	for i in rig_source.bones.size():
+		var row: Dictionary = rig_source.bones[i]
 		var rest := Transform3D(Basis(quaternion(row.rotation)), vector(row.position))
 		rests.append(rest)
 		skeleton.add_bone(row.name)
@@ -57,13 +57,15 @@ func advance(delta: float, moving: bool, field: bool=false, selected: bool=false
 	sample(clip, time)
 
 func sample(name: String, seconds: float, once: bool=false) -> void:
-	var data: Dictionary = clips[name]
+	sample_channels(clips[name],seconds,once)
+
+func sample_channels(data:Dictionary,seconds:float,once:bool=false) -> void:
 	var frame := minf(seconds*float(data.fps),float(data.frames)-1.0) if once else fposmod(seconds * float(data.fps), float(data.frames))
 	skeleton.reset_bone_poses()
 	for channel: Dictionary in data.channels:
 		var b := int(channel.bone)
 		var values: Array = channel.frames
-		var cursor := clampf(frame - float(channel.first), 0.0, values.size() - 1.0)
+		var cursor := clampf(frame - float(channel.get("first",0)), 0.0, values.size() - 1.0)
 		var lower := int(cursor)
 		var upper := mini(lower + 1, values.size() - 1)
 		var fraction := cursor - lower

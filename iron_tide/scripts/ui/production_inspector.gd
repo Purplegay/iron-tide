@@ -7,6 +7,7 @@ signal folded_changed(value: bool)
 const UnitIcon = preload("res://scripts/ui/unit_icon.gd")
 var title: Label
 var status: Label
+var tactical_bar: RichTextLabel
 var description: RichTextLabel
 var fold_button: Button
 var icon
@@ -66,6 +67,17 @@ func _ready() -> void:
 	status = UiKit.make_label("", 11, UiKit.COL_GOLD)
 	status.clip_text = true
 	header_wrap.add_child(status)
+	tactical_bar = RichTextLabel.new()
+	tactical_bar.name = "TacticalCounterBar"
+	tactical_bar.bbcode_enabled = true
+	tactical_bar.fit_content = true
+	tactical_bar.scroll_active = false
+	tactical_bar.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tactical_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tactical_bar.add_theme_font_size_override("normal_font_size", 11)
+	tactical_bar.add_theme_color_override("default_color", UiKit.RA_TEXT)
+	tactical_bar.hide()
+	header_wrap.add_child(tactical_bar)
 	_description_host = body
 	description = _make_description()
 	_idle_description = description
@@ -74,6 +86,7 @@ func _ready() -> void:
 func _set_folded(value: bool) -> void:
 	_folded = value
 	if is_instance_valid(description): description.visible = not value
+	if is_instance_valid(tactical_bar): tactical_bar.visible = (not value) and not tactical_bar.text.is_empty()
 	if is_instance_valid(fold_button):
 		fold_button.text = "展开" if value else "收起"
 		fold_button.tooltip_text = "展开单位简介" if value else "收起单位简介，释放生产列表空间"
@@ -82,7 +95,7 @@ func _set_folded(value: bool) -> void:
 
 func _make_description() -> RichTextLabel:
 	var label := RichTextLabel.new()
-	label.custom_minimum_size.y = 86
+	label.custom_minimum_size.y = 72
 	label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	label.add_theme_font_size_override("normal_font_size", 12)
 	label.add_theme_color_override("default_color", UiKit.RA_TEXT)
@@ -161,6 +174,14 @@ func inspect(button: Control) -> void:
 	refresh()
 	description.scroll_to_line(0)
 
+func _strip_legacy_counter_line(raw: String) -> String:
+	var kept := PackedStringArray()
+	for line in raw.split("\n"):
+		if line.begins_with("克制："):
+			continue
+		kept.append(line)
+	return "\n".join(kept).strip_edges()
+
 func refresh() -> void:
 	var _call_log_scope = _COUNTERS.enter(82) if _COUNTERS.owner != 0 else null
 	if _source == null: return
@@ -172,9 +193,14 @@ func refresh() -> void:
 	if text.begins_with(title.text + "\n"):
 		text = text.substr(title.text.length() + 1)
 	var data: Dictionary = button.get_meta("inspector_data", {})
+	var tactical := CombatMath.format_tactical_bbcode(data) if not data.is_empty() else ""
+	if is_instance_valid(tactical_bar):
+		if tactical_bar.text != tactical:
+			tactical_bar.text = tactical
+		tactical_bar.visible = (not _folded) and not tactical.is_empty()
 	if not data.is_empty():
 		var summary := EntityDescription.text(data)
-		var details := text.replace(summary, "").strip_edges()
+		var details := _strip_legacy_counter_line(text.replace(summary, "").strip_edges())
 		text = "简介　" + summary
 		if not details.is_empty(): text += "\n\n" + details
 	# Avoid resetting the reader's scroll position on each HUD tick.
@@ -207,4 +233,7 @@ func clear() -> void:
 	title.text = "生产情报"
 	status.text = "悬停查看 · 说明固定在此处"
 	status.modulate = Color.WHITE
+	if is_instance_valid(tactical_bar):
+		tactical_bar.text = ""
+		tactical_bar.hide()
 	description.text = "左键：生产／放置就绪建筑\nShift + 左键／长按：批量生产单位\n右键：暂停；已暂停时再次右键取消\n无法生产时，点击卡片查看解锁路线。"

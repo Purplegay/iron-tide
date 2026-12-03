@@ -41,12 +41,19 @@ static func install_drills(world) -> void:
 	var settings := rules(world.map_layout())
 	for drill: Array in settings.drills:
 		var rig := preload("res://scripts/world/native_ore_drill.gd").new()
-		rig.position = center(Vector2i(drill[0], drill[1]))
+		var key := Vector2i(drill[0], drill[1])
+		rig.position = center(key)
+		if world.map_layout().begins_with("ra3_"):
+			var site: Dictionary = preload("res://scripts/world/isle_ore.gd").site_info(settings, key)
+			if not site.is_empty():
+				rig.position = site.pos
+				rig.set_meta(&"ore_yaw_deg", float(site.yaw_deg))
 		rig.atlas = load("res://assets/ra2/resources/native/tibtre_%s.png" % settings.theater)
 		rig.variant = int(str(drill[2]).right(2)) - 1
 		layer.add_child(rig)
 
 static func tick(world, delta: float) -> void:
+	preload("res://scripts/world/ra3_ore_reserve.gd").advance(world, delta)
 	var settings := rules(world.map_layout())
 	var state: Dictionary = world.allied_state
 	world.ore_growth_elapsed += delta
@@ -58,6 +65,7 @@ static func tick(world, delta: float) -> void:
 	var cells := {}
 	for node in world.get_tree().get_nodes_in_group("resource_nodes"):
 		if node.get_parent() == world: cells[cell_at(node.position)] = node
+	var fields: Array = preload("res://scripts/world/isle_ore.gd").active_fields(settings, cells) if settings.has("rear_fields") else []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world.match_id.hash()
 	if state.has("ore_random_state"): rng.state = state.ore_random_state
@@ -70,13 +78,18 @@ static func tick(world, delta: float) -> void:
 			if not was_full and settings.grows and rng.randf() < float(settings.growth_chance):
 				node.amount += 1
 				node.queue_redraw()
-			if was_full and settings.spreads and rng.randf() < float(settings.spread_chance):
+			if was_full and settings.spreads and fields.is_empty() and rng.randf() < float(settings.spread_chance):
 				seed_near(world, cells, cell, 1, 1, false, rng)
 	while drill_elapsed >= drill_cycle:
 		drill_elapsed -= drill_cycle
 		for index in settings.drills.size():
 			var drill: Array = settings.drills[index]
-			if seed_near(world, cells, Vector2i(drill[0], drill[1]), 2, 4, true, rng):
+			var grew := false
+			if not fields.is_empty():
+				grew = preload("res://scripts/world/isle_ore.gd").refill(world, fields[index], cells)
+			else:
+				grew = seed_near(world, cells, Vector2i(drill[0], drill[1]), 2, 4, true, rng)
+			if grew:
 				var layer = world.get_node_or_null("NativeOreDrills")
 				if layer: layer.get_child(index).start()
 	state.ore_drill_elapsed = drill_elapsed

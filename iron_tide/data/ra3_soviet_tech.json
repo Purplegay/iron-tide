@@ -1,0 +1,5070 @@
+{
+  "units": [
+    {
+      "id": "R3S_TROOP",
+      "name": "磁暴步兵",
+      "faction": "ra3_soviet",
+      "role": "infantry",
+      "role_name": "步兵",
+      "cost": 750,
+      "hp": 200.0,
+      "armor": "medium",
+      "ra2_armor": "plate",
+      "speed": 75.0,
+      "move": {
+        "speed": 75.0,
+        "speed_units": 4,
+        "rot": 0,
+        "rot_units": 0,
+        "accel_time": 0,
+        "accelerates": false,
+        "turret": false,
+        "crusher": false,
+        "crushable": false,
+        "weight": 0,
+        "movement_zone": "Infantry",
+        "speed_type": null,
+        "locomotor": "{4A582744-9839-11d1-B709-00A024DDAFD1}"
+      },
+      "radius": 7,
+      "sight": 330,
+      "tags": [
+        "infantry"
+      ],
+      "voxel": false,
+      "desc": "红警3 · 苏联 磁暴步兵",
+      "ra2": true,
+      "veteran": {
+        "veteran": {
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true,
+          "SIGHT": true,
+          "FASTER": true
+        },
+        "elite": {
+          "SELF_HEAL": true,
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true
+        },
+        "elite_weapon": {
+          "name": "ElectricBoltE",
+          "attack_type": "tesla",
+          "damage": 50,
+          "cooldown": 2.6666666666666665,
+          "range": 275,
+          "projectile_speed": 1100,
+          "burst": 1,
+          "burst_delay": 0.12,
+          "aoe": 0,
+          "min_range": 0,
+          "ra2_weapon_id": "YR_SOV_ElectricBoltE",
+          "ra2_warhead": "YR_SOV_Shock",
+          "ra2_projectile": "Electricbounce",
+          "ra2_aa": false,
+          "report": "TeslaTroopEliteAttack"
+        }
+      },
+      "ra2_prereq": [
+        "R3S_BARR",
+        "R3S_REACTOR"
+      ],
+      "tech_level": 2,
+      "movement_zone": "infantry",
+      "charge_weapon": {
+        "name": "AssaultBolt",
+        "attack_type": "bullet",
+        "damage": 10,
+        "cooldown": 1.6666666666666667,
+        "range": 101,
+        "projectile_speed": 1100,
+        "burst": 1,
+        "burst_delay": 0.12,
+        "aoe": 0,
+        "min_range": 0,
+        "ra2_weapon_id": "YR_SOV_AssaultBolt",
+        "ra2_warhead": "YR_SOV_ElectricAssault",
+        "ra2_projectile": "InvisibleLow",
+        "ra2_aa": false,
+        "report": "TeslaTroopRechargeCoil"
+      },
+      "ra3_source": "SovietHeavyAntiVehicleInfantry",
+      "build_time": 10.0,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_TROOP/",
+      "cnc4_frame_size": 200,
+      "cnc4_scale": 1.0,
+      "weapon": {
+        "name": "SovietHeavyAntiVehicleInfantryTeslaGun",
+        "attack_type": "tesla",
+        "damage": 100.0,
+        "range": 187.5,
+        "min_range": 0.0,
+        "cooldown": 4.2,
+        "projectile_speed": 650,
+        "burst": 1,
+        "burst_delay": 2.6,
+        "aoe": 0.0,
+        "ra2_aa": false,
+        "report": "r3sfx_tech_troop0"
+      },
+      "ra3_speeds": [
+        75.0
+      ],
+      "built_at": "R3S_BARR",
+      "voice": {
+        "move": "R3S_TROOP_move",
+        "attack": "R3S_TROOP_attack",
+        "create": "R3S_TROOP_create",
+        "select": "R3S_TROOP_select"
+      }
+    },
+    {
+      "id": "R3S_NAT",
+      "name": "娜塔莎",
+      "faction": "ra3_soviet",
+      "role": "infantry",
+      "role_name": "步兵",
+      "cost": 2000,
+      "hp": 300.0,
+      "armor": "light",
+      "ra2_armor": "flak",
+      "speed": 90.0,
+      "move": {
+        "speed": 90.0,
+        "speed_units": 5,
+        "rot": 0,
+        "rot_units": 0,
+        "accel_time": 0,
+        "accelerates": false,
+        "turret": false,
+        "crusher": false,
+        "crushable": false,
+        "weight": 0,
+        "movement_zone": "Amphibious",
+        "speed_type": "Amphibious",
+        "locomotor": "{4A582744-9839-11d1-B709-00A024DDAFD1}"
+      },
+      "radius": 7,
+      "sight": 495,
+      "tags": [
+        "infantry"
+      ],
+      "voxel": false,
+      "desc": "红警3 · 苏联 娜塔莎",
+      "ra2": true,
+      "veteran": {
+        "veteran": {
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true,
+          "SIGHT": true,
+          "SCATTER": true
+        },
+        "elite": {
+          "SELF_HEAL": true,
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true
+        },
+        "elite_weapon": {
+          "name": "AKME",
+          "attack_type": "bullet",
+          "damage": 90,
+          "cooldown": 1.3333333333333333,
+          "range": 495,
+          "projectile_speed": 1100,
+          "burst": 1,
+          "burst_delay": 0.12,
+          "aoe": 0,
+          "min_range": 0,
+          "ra2_weapon_id": "YR_SOV_AKME",
+          "ra2_warhead": "YR_SOV_BORISWH",
+          "ra2_projectile": "InvisibleLow",
+          "ra2_aa": false,
+          "report": "BorisAttack"
+        }
+      },
+      "ra2_prereq": [
+        "R3S_BARR",
+        "R3S_LAB"
+      ],
+      "tech_level": 3,
+      "movement_zone": "Amphibious",
+      "special_weapon": {
+        "name": "Flare",
+        "attack_type": "bullet",
+        "damage": 1,
+        "cooldown": 4,
+        "range": 660,
+        "projectile_speed": 0,
+        "burst": 1,
+        "burst_delay": 0.12,
+        "aoe": 0,
+        "min_range": 0,
+        "ra2_weapon_id": "YR_SOV_Flare",
+        "ra2_warhead": "YR_SOV_AirstrikeFlare",
+        "ra2_projectile": "Invisible",
+        "ra2_aa": false,
+        "report": ""
+      },
+      "ra3_source": "SovietCommandoTech1",
+      "build_time": 30.0,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_NAT/",
+      "cnc4_frame_size": 200,
+      "cnc4_scale": 1.0,
+      "weapon": {
+        "name": "SovietCommandoSniperRifle",
+        "attack_type": "bullet",
+        "damage": 1000.0,
+        "range": 450.0,
+        "min_range": 0.0,
+        "cooldown": 4.0,
+        "projectile_speed": 650,
+        "burst": 1,
+        "burst_delay": 3.0,
+        "aoe": 0.0,
+        "ra2_aa": false,
+        "report": "r3sfx_tech_nat0"
+      },
+      "ra3_speeds": [
+        90.0,
+        90.0
+      ],
+      "built_at": "R3S_BARR",
+      "voice": {
+        "select": "R3S_NAT_select",
+        "attack": "R3S_NAT_attack",
+        "create": "R3S_NAT_create",
+        "move": "R3S_NAT_move"
+      }
+    },
+    {
+      "id": "R3S_HAMMER",
+      "name": "铁锤坦克",
+      "faction": "ra3_soviet",
+      "role": "vehicle",
+      "role_name": "载具",
+      "cost": 1000,
+      "hp": 550.0,
+      "armor": "heavy",
+      "ra2_armor": "heavy",
+      "speed": 112.5,
+      "move": {
+        "speed": 112.5,
+        "speed_units": 6,
+        "rot": 105.47,
+        "rot_units": 5,
+        "accel_time": 0,
+        "accelerates": false,
+        "turret": true,
+        "crusher": true,
+        "crushable": false,
+        "weight": 3.5,
+        "movement_zone": "Destroyer",
+        "speed_type": null,
+        "locomotor": "{4A582741-9839-11d1-B709-00A024DDAFD1}"
+      },
+      "radius": 15,
+      "sight": 440,
+      "tags": [
+        "vehicle"
+      ],
+      "voxel": false,
+      "desc": "红警3 · 苏联 铁锤坦克",
+      "ra2": true,
+      "veteran": {
+        "veteran": {
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "SIGHT": true,
+          "FASTER": true
+        },
+        "elite": {
+          "SELF_HEAL": true,
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true
+        },
+        "elite_weapon": {
+          "name": "120mmE",
+          "attack_type": "shell",
+          "damage": 90,
+          "cooldown": 4.333333333333333,
+          "range": 316,
+          "projectile_speed": 520,
+          "burst": 2,
+          "burst_delay": 0.12,
+          "aoe": 0,
+          "min_range": 0,
+          "ra2_weapon_id": "YR_SOV_120mmE",
+          "ra2_warhead": "YR_SOV_RHINAPE",
+          "ra2_projectile": "Cannon",
+          "ra2_aa": false,
+          "report": "RhinoTankAttack"
+        }
+      },
+      "ra2_prereq": [
+        "R3S_FACT",
+        "R3S_REACTOR"
+      ],
+      "tech_level": 2,
+      "movement_zone": "destroyer",
+      "ra3_source": "SovietAntiVehicleVehicleTech1",
+      "build_time": 10.0,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_HAMMER/",
+      "cnc4_frame_size": 200,
+      "cnc4_scale": 1.0,
+      "weapon": {
+        "name": "SovietAntiVehicleVehicleTech1CannonWeapon",
+        "attack_type": "shell",
+        "damage": 35.0,
+        "range": 225.0,
+        "min_range": 0.0,
+        "cooldown": 1.6,
+        "projectile_speed": 650,
+        "burst": 1,
+        "burst_delay": 0.4,
+        "aoe": 0.0,
+        "ra2_aa": false,
+        "report": "r3sfx_tech_hammer0"
+      },
+      "ra3_speeds": [
+        112.5
+      ],
+      "built_at": "R3S_FACT",
+      "voice": {
+        "attack": "R3S_HAMMER_attack",
+        "create": "R3S_HAMMER_create",
+        "move": "R3S_HAMMER_move",
+        "select": "R3S_HAMMER_select"
+      },
+      "leech_catalog": {
+        "SovietAntiVehicleVehicleTech3": {
+          "name": "Leech_ApocCannon",
+          "models": [
+            "UPGRADE_BIG_CANNON"
+          ],
+          "damage": 100.0,
+          "aoe": 0.0,
+          "range": 225.0,
+          "min_range": 0.0,
+          "burst": 2,
+          "interval": 0.3,
+          "reload": 2.0,
+          "windup": 0,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "AlliedAntiVehicleVehicleTech1": {
+          "name": "Leech_AlliedTankCannon",
+          "models": [
+            "UPGRADE_SMALL_CANNON"
+          ],
+          "damage": 60.0,
+          "aoe": 0.0,
+          "range": 225.0,
+          "min_range": 0.0,
+          "burst": 1,
+          "interval": 0.2,
+          "reload": 1.8,
+          "windup": 0,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "SovietAntiVehicleVehicleTech1": {
+          "name": "Leech_SovietTankCannon",
+          "models": [
+            "UPGRADE_SMALL_CANNON"
+          ],
+          "damage": 35.0,
+          "aoe": 0.0,
+          "range": 225.0,
+          "min_range": 0.0,
+          "burst": 1,
+          "interval": 0.2,
+          "reload": 0.6,
+          "windup": 0,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "JapanAntiVehicleVehicleTech1": {
+          "name": "Leech_JapanTankCannon",
+          "models": [
+            "UPGRADE_SMALL_CANNON"
+          ],
+          "damage": 20.0,
+          "aoe": 0.0,
+          "range": 225.0,
+          "min_range": 0.0,
+          "burst": 1,
+          "interval": 0.25,
+          "reload": 0.25,
+          "windup": 0,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "AlliedAntiVehicleVehicleTech3": {
+          "name": "Leech_PrismCannon",
+          "models": [
+            "UPGRADE_PRISMCANNON"
+          ],
+          "damage": 200.0,
+          "aoe": 0.0,
+          "range": 187.5,
+          "min_range": 0.0,
+          "burst": 1,
+          "interval": 1.5,
+          "reload": 0.1,
+          "windup": 0,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "AlliedFighterAircraft": {
+          "name": "Leech_PrismCannon",
+          "models": [
+            "UPGRADE_PRISMCANNON"
+          ],
+          "damage": 200.0,
+          "aoe": 0.0,
+          "range": 187.5,
+          "min_range": 0.0,
+          "burst": 1,
+          "interval": 1.5,
+          "reload": 0.1,
+          "windup": 0,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "AlliedAntiNavyShipTech1": {
+          "name": "Leech_GaussCannon",
+          "models": [
+            "UPGRADE_GAUSSCANNON"
+          ],
+          "damage": 120.0,
+          "aoe": 30.0,
+          "range": 225.0,
+          "min_range": 0.0,
+          "burst": 1,
+          "interval": 0.1,
+          "reload": 1.0,
+          "windup": 1.0,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "SovietAntiInfantryVehicle": {
+          "name": "Leech_AutoCannon",
+          "models": [
+            "UPGRADE_AUTOCANNON"
+          ],
+          "damage": 5.0,
+          "aoe": 0.0,
+          "range": 225.0,
+          "min_range": 0.0,
+          "burst": 5,
+          "interval": 0.2,
+          "reload": 1.0,
+          "windup": 0,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "JapanAntiInfantryVehicle": {
+          "name": "Leech_AutoCannon",
+          "models": [
+            "UPGRADE_AUTOCANNON"
+          ],
+          "damage": 5.0,
+          "aoe": 0.0,
+          "range": 225.0,
+          "min_range": 0.0,
+          "burst": 5,
+          "interval": 0.2,
+          "reload": 1.0,
+          "windup": 0,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "AlliedAntiInfantryVehicle": {
+          "name": "Leech_AutoCannon",
+          "models": [
+            "UPGRADE_AUTOCANNON"
+          ],
+          "damage": 5.0,
+          "aoe": 0.0,
+          "range": 225.0,
+          "min_range": 0.0,
+          "burst": 5,
+          "interval": 0.2,
+          "reload": 1.0,
+          "windup": 0,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "JapanMiner": {
+          "name": "Leech_AutoCannon",
+          "models": [
+            "UPGRADE_AUTOCANNON"
+          ],
+          "damage": 5.0,
+          "aoe": 0.0,
+          "range": 225.0,
+          "min_range": 0.0,
+          "burst": 5,
+          "interval": 0.2,
+          "reload": 1.0,
+          "windup": 0,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "SovietAntiStructureVehicle": {
+          "name": "Leech_V4Rocket",
+          "models": [
+            "UPGRADE_V4ROCKET_A",
+            "UPGRADE_V4ROCKET_MISSILE"
+          ],
+          "damage": 500.0,
+          "aoe": 60.0,
+          "range": 750.0,
+          "min_range": 300.0,
+          "burst": 1,
+          "interval": 1.0,
+          "reload": 4.5,
+          "windup": 0.5,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "SovietAntiStructureShip": {
+          "name": "Leech_V4Rocket",
+          "models": [
+            "UPGRADE_V4ROCKET_A",
+            "UPGRADE_V4ROCKET_MISSILE"
+          ],
+          "damage": 500.0,
+          "aoe": 60.0,
+          "range": 750.0,
+          "min_range": 300.0,
+          "burst": 1,
+          "interval": 1.0,
+          "reload": 4.5,
+          "windup": 0.5,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "SovietFighterAircraft": {
+          "name": "Leech_FlakMissile",
+          "models": [
+            "UPGRADE_FLAKMISSILE"
+          ],
+          "damage": 95.0,
+          "aoe": 30.0,
+          "range": 300.0,
+          "min_range": 15.0,
+          "burst": 16,
+          "interval": 1.0,
+          "reload": 10.0,
+          "windup": 0,
+          "air": true,
+          "ground": false,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "JapanAntiAirVehicleTech1": {
+          "name": "Leech_StrikerMissile",
+          "models": [
+            "UPGRADE_FLAKMISSILE"
+          ],
+          "damage": 25.0,
+          "aoe": 30.0,
+          "range": 450.0,
+          "min_range": 0.0,
+          "burst": 3,
+          "interval": 0.2,
+          "reload": 0.5,
+          "windup": 0,
+          "air": true,
+          "ground": false,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "AlliedAntiAirVehicleTech1": {
+          "name": "Leech_IFVMissile",
+          "models": [
+            "UPGRADE_FLAKMISSILE"
+          ],
+          "damage": 25.0,
+          "aoe": 15.0,
+          "range": 450.0,
+          "min_range": 0.0,
+          "burst": 6,
+          "interval": 0.25,
+          "reload": 0.5,
+          "windup": 0,
+          "air": true,
+          "ground": false,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "SovietAntiNavyShipTech1": {
+          "name": "Leech_TeslaCoil",
+          "models": [
+            "UPGRADE_TESLACOIL"
+          ],
+          "damage": 40.0,
+          "aoe": 0.0,
+          "range": 187.5,
+          "min_range": 0.0,
+          "burst": 2,
+          "interval": 0.1,
+          "reload": 1.25,
+          "windup": 0.5,
+          "air": false,
+          "ground": true,
+          "attack_type": "tesla",
+          "projectile_speed": 650
+        },
+        "SovietAntiAirShip": {
+          "name": "Leech_FlakCannon",
+          "models": [
+            "UPGRADE_FLAKCANNON"
+          ],
+          "damage": 15.0,
+          "aoe": 22.5,
+          "range": 450.0,
+          "min_range": 0.0,
+          "burst": 1,
+          "interval": 0.2,
+          "reload": 0,
+          "windup": 0,
+          "air": true,
+          "ground": false,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "JapanAntiVehicleVehicleTech3": {
+          "name": "Leech_LaserCannon",
+          "models": [
+            "UPGRADE_LASER_CANNON"
+          ],
+          "damage": 175.0,
+          "aoe": 0.0,
+          "range": 225.0,
+          "min_range": 0.0,
+          "burst": 1,
+          "interval": 0.75,
+          "reload": 1.0,
+          "windup": 0.75,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "JapanAntiStructureVehicle": {
+          "name": "Leech_BeamWeapon",
+          "models": [
+            "UPGRADE_WAVEFORCE"
+          ],
+          "damage": 750.0,
+          "aoe": 0.0,
+          "range": 750.0,
+          "min_range": 300.0,
+          "burst": 1,
+          "interval": 1.0,
+          "reload": 0.5,
+          "windup": 4.0,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "JapanAntiStructureShip": {
+          "name": "Leech_ShipWeapon",
+          "models": [
+            "UPGRADE_BIG_CANNON"
+          ],
+          "damage": 150.0,
+          "aoe": 22.5,
+          "range": 1125.0,
+          "min_range": 300.0,
+          "burst": 3,
+          "interval": 0.25,
+          "reload": 7.0,
+          "windup": 0,
+          "air": false,
+          "ground": true,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        },
+        "AlliedAntiAirShip": {
+          "name": "Leech_AlliedAntiAir_PhalanxGun",
+          "models": [
+            "UPGRADE_FLAKMISSILE"
+          ],
+          "damage": 15.0,
+          "aoe": 0.0,
+          "range": 450.0,
+          "min_range": 0.0,
+          "burst": 1,
+          "interval": 0.1,
+          "reload": 0,
+          "windup": 0,
+          "air": true,
+          "ground": false,
+          "attack_type": "shell",
+          "projectile_speed": 650
+        }
+      }
+    },
+    {
+      "id": "R3S_V4",
+      "name": "V4发射车",
+      "faction": "ra3_soviet",
+      "role": "vehicle",
+      "role_name": "载具",
+      "cost": 1200,
+      "hp": 400.0,
+      "armor": "light",
+      "ra2_armor": "light",
+      "speed": 75.0,
+      "move": {
+        "speed": 75.0,
+        "speed_units": 4,
+        "rot": 105.47,
+        "rot_units": 5,
+        "accel_time": 0,
+        "accelerates": false,
+        "turret": false,
+        "crusher": true,
+        "crushable": false,
+        "weight": 3.5,
+        "movement_zone": "Destroyer",
+        "speed_type": null,
+        "locomotor": "{4A582741-9839-11d1-B709-00A024DDAFD1}"
+      },
+      "radius": 15,
+      "sight": 385,
+      "tags": [
+        "vehicle"
+      ],
+      "voxel": false,
+      "desc": "红警3 · 苏联 V4发射车",
+      "ra2": true,
+      "veteran": {
+        "veteran": {
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true,
+          "SIGHT": true,
+          "FASTER": true
+        },
+        "elite": {
+          "SELF_HEAL": true,
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true
+        }
+      },
+      "ra2_prereq": [
+        "R3S_FACT",
+        "R3S_LAB"
+      ],
+      "tech_level": 3,
+      "movement_zone": "destroyer",
+      "rocket": {
+        "damage": 200,
+        "elite_damage": 400,
+        "windup": 4,
+        "reload": 26.666666666666668,
+        "speed": 225,
+        "altitude": 165
+      },
+      "ra3_source": "SovietAntiStructureVehicle",
+      "build_time": 15.0,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_V4/",
+      "cnc4_frame_size": 200,
+      "cnc4_scale": 1.0,
+      "weapon": {
+        "name": "SovietAntiStructureVehicleV4Rocket",
+        "attack_type": "shell",
+        "damage": 500.0,
+        "range": 750.0,
+        "min_range": 300.0,
+        "cooldown": 12.0,
+        "projectile_speed": 650,
+        "burst": 1,
+        "burst_delay": 2.0,
+        "aoe": 60.0,
+        "ra2_aa": false,
+        "report": "r3sfx_tech_v40"
+      },
+      "ra3_speeds": [
+        75.0
+      ],
+      "built_at": "R3S_FACT",
+      "voice": {
+        "attack": "R3S_V4_attack",
+        "create": "R3S_V4_create",
+        "move": "R3S_V4_move",
+        "select": "R3S_V4_select"
+      }
+    },
+    {
+      "id": "R3S_AKULA",
+      "name": "阿库拉潜艇",
+      "faction": "ra3_soviet",
+      "role": "naval",
+      "role_name": "海军",
+      "cost": 1800,
+      "hp": 1250.0,
+      "armor": "heavy",
+      "ra2_armor": "heavy",
+      "speed": 112.5,
+      "move": {
+        "speed": 112.5,
+        "speed_units": 4,
+        "rot": 42.19,
+        "rot_units": 2,
+        "accel_time": 0.6,
+        "accelerates": true,
+        "turret": false,
+        "crusher": false,
+        "crushable": false,
+        "weight": 4,
+        "movement_zone": "Water",
+        "speed_type": "Float",
+        "locomotor": "{2BEA74E1-7CCA-11d3-BE14-00104B62A16C}"
+      },
+      "radius": 26,
+      "sight": 220,
+      "tags": [
+        "naval",
+        "ship"
+      ],
+      "voxel": false,
+      "desc": "红警3 · 苏联 阿库拉潜艇",
+      "ra2": true,
+      "veteran": {
+        "veteran": {
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true,
+          "SIGHT": true,
+          "FASTER": true
+        },
+        "elite": {
+          "SELF_HEAL": true,
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true
+        },
+        "elite_weapon": {
+          "name": "SubTorpedoE",
+          "attack_type": "shell",
+          "damage": 100,
+          "cooldown": 8,
+          "range": 385,
+          "projectile_speed": 520,
+          "burst": 2,
+          "burst_delay": 0.12,
+          "aoe": 0,
+          "min_range": 0,
+          "ra2_weapon_id": "YR_SOV_SubTorpedoE",
+          "ra2_warhead": "YR_SOV_APSplash",
+          "ra2_projectile": "Torpedo",
+          "ra2_aa": false,
+          "report": "SubAttack"
+        }
+      },
+      "ra2_prereq": [
+        "R3S_NAV",
+        "R3S_REACTOR"
+      ],
+      "tech_level": 2,
+      "movement_zone": "water",
+      "ra3_source": "SovietAntiNavyShipTech2",
+      "build_time": 20.0,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_AKULA/",
+      "cnc4_frame_size": 200,
+      "cnc4_scale": 1.0,
+      "weapon": {
+        "name": "SovietAntiNavyShipTech2Torpedo",
+        "attack_type": "shell",
+        "damage": 140.0,
+        "range": 225.0,
+        "min_range": 0.0,
+        "cooldown": 6.5,
+        "projectile_speed": 650,
+        "burst": 2,
+        "burst_delay": 0.5,
+        "aoe": 22.5,
+        "ra2_aa": false,
+        "report": "r3sfx_tech_akula2"
+      },
+      "ra3_speeds": [
+        112.5,
+        112.5,
+        112.5
+      ],
+      "built_at": "R3S_NAV",
+      "voice": {
+        "attack": "R3S_AKULA_attack",
+        "create": "R3S_AKULA_create",
+        "move": "R3S_AKULA_move",
+        "select": "R3S_AKULA_select"
+      }
+    },
+    {
+      "id": "R3S_DREAD",
+      "name": "无畏舰",
+      "faction": "ra3_soviet",
+      "role": "naval",
+      "role_name": "海军",
+      "cost": 2000,
+      "hp": 1500.0,
+      "armor": "heavy",
+      "ra2_armor": "heavy",
+      "speed": 75.0,
+      "move": {
+        "speed": 75.0,
+        "speed_units": 4,
+        "rot": 21.09,
+        "rot_units": 1,
+        "accel_time": 0,
+        "accelerates": false,
+        "turret": false,
+        "crusher": false,
+        "crushable": false,
+        "weight": 4,
+        "movement_zone": "Water",
+        "speed_type": "Float",
+        "locomotor": "{2BEA74E1-7CCA-11d3-BE14-00104B62A16C}"
+      },
+      "radius": 26,
+      "sight": 385,
+      "tags": [
+        "naval",
+        "ship"
+      ],
+      "voxel": false,
+      "desc": "红警3 · 苏联 无畏舰",
+      "ra2": true,
+      "veteran": {
+        "veteran": {
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true,
+          "SIGHT": true,
+          "FASTER": true
+        },
+        "elite": {
+          "SELF_HEAL": true,
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true
+        }
+      },
+      "ra2_prereq": [
+        "R3S_NAV",
+        "R3S_LAB"
+      ],
+      "tech_level": 3,
+      "movement_zone": "water",
+      "rocket": {
+        "damage": 300,
+        "elite_damage": 600,
+        "windup": 4,
+        "reload": 5.333333333333333,
+        "speed": 270,
+        "altitude": 165
+      },
+      "ra3_source": "SovietAntiStructureShip",
+      "build_time": 30.0,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_DREAD/",
+      "cnc4_frame_size": 200,
+      "cnc4_scale": 1.0,
+      "weapon": {
+        "name": "SovietAntiStructureShipV4Rocket",
+        "attack_type": "shell",
+        "damage": 200.0,
+        "range": 1125.0,
+        "min_range": 300.0,
+        "cooldown": 11.0,
+        "projectile_speed": 650,
+        "burst": 3,
+        "burst_delay": 2.0,
+        "aoe": 60.0,
+        "ra2_aa": false,
+        "report": "r3sfx_tech_dread0"
+      },
+      "ra3_speeds": [
+        75.0,
+        75.0
+      ],
+      "built_at": "R3S_NAV",
+      "voice": {
+        "attack": "R3S_DREAD_attack",
+        "create": "R3S_DREAD_create",
+        "move": "R3S_DREAD_move",
+        "select": "R3S_DREAD_select"
+      }
+    },
+    {
+      "id": "R3S_TWIN",
+      "name": "双刃直升机",
+      "faction": "ra3_soviet",
+      "role": "air",
+      "role_name": "空军",
+      "cost": 1200,
+      "build_time": 15.0,
+      "hp": 500.0,
+      "armor": "air",
+      "ra2_armor": "light",
+      "speed": 225.0,
+      "move": {
+        "speed": 225.0,
+        "speed_units": 14,
+        "rot": 105.47,
+        "rot_units": 5,
+        "accel_time": 0,
+        "accelerates": false,
+        "turret": false,
+        "crusher": false,
+        "crushable": false,
+        "weight": 0,
+        "movement_zone": "Fly",
+        "speed_type": "Hover",
+        "locomotor": "{92612C46-F71F-11d1-AC9F-006008055BB5}"
+      },
+      "radius": 13,
+      "sight": 385,
+      "tags": [
+        "air"
+      ],
+      "voxel": false,
+      "desc": "红警3 · 苏联 双刃直升机",
+      "ra2": true,
+      "veteran": {
+        "veteran": {
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "SIGHT": true,
+          "FASTER": true
+        },
+        "elite": {
+          "SELF_HEAL": true,
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true
+        },
+        "elite_weapon": {
+          "name": "BlackHawkCannonE",
+          "attack_type": "bullet",
+          "damage": 40,
+          "cooldown": 2.6666666666666665,
+          "range": 330,
+          "projectile_speed": 1100,
+          "burst": 1,
+          "burst_delay": 0.12,
+          "aoe": 0,
+          "min_range": 0,
+          "ra2_weapon_id": "BlackHawkCannonE",
+          "ra2_warhead": "SSA",
+          "ra2_projectile": "QuadShell",
+          "ra2_aa": false,
+          "report": "BlackOpsAttack"
+        }
+      },
+      "ra2_prereq": [
+        "R3S_AIR"
+      ],
+      "tech_level": 2,
+      "movement_zone": "fly",
+      "ra3_source": "SovietAntiGroundAircraft",
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_TWIN/",
+      "cnc4_frame_size": 200,
+      "cnc4_scale": 1.0,
+      "weapon": {
+        "name": "SovietAntiGroundAircraftWeapon",
+        "attack_type": "shell",
+        "damage": 25.0,
+        "range": 225.0,
+        "min_range": 0.0,
+        "cooldown": 16.2,
+        "projectile_speed": 650,
+        "burst": 8,
+        "burst_delay": 0.2,
+        "aoe": 30.0,
+        "ra2_aa": false,
+        "report": ""
+      },
+      "ra3_speeds": [
+        15.0,
+        225.0
+      ],
+      "built_at": "R3S_AIR",
+      "passengers": 5,
+      "size_limit": 4,
+      "voice": {
+        "attack": "R3S_TWIN_attack",
+        "create": "R3S_TWIN_create",
+        "move": "R3S_TWIN_move",
+        "select": "R3S_TWIN_select"
+      }
+    },
+    {
+      "id": "R3S_MIG",
+      "name": "米格战机",
+      "faction": "ra3_soviet",
+      "role": "air",
+      "role_name": "空军",
+      "cost": 1000,
+      "build_time": 10.0,
+      "hp": 240.0,
+      "armor": "air",
+      "ra2_armor": "light",
+      "speed": 315.0,
+      "move": {
+        "speed": 315.0,
+        "speed_units": 14,
+        "rot": 63.28,
+        "rot_units": 3,
+        "accel_time": 0,
+        "accelerates": false,
+        "turret": false,
+        "crusher": false,
+        "crushable": false,
+        "weight": 0,
+        "movement_zone": "Fly",
+        "speed_type": null,
+        "locomotor": "{4A582746-9839-11d1-B709-00A024DDAFD1}",
+        "dock": "GAAIRC,AMRADR"
+      },
+      "radius": 13,
+      "sight": 440,
+      "tags": [
+        "air"
+      ],
+      "voxel": false,
+      "desc": "红警3 · 苏联 米格战机",
+      "ra2": true,
+      "veteran": {
+        "veteran": {
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "SIGHT": true,
+          "FASTER": true
+        },
+        "elite": {
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true
+        },
+        "elite_weapon": {
+          "name": "MaverickE",
+          "attack_type": "flak",
+          "damage": 300,
+          "cooldown": 0.6666666666666666,
+          "range": 495,
+          "projectile_speed": 770,
+          "burst": 1,
+          "burst_delay": 0.12,
+          "aoe": 0,
+          "min_range": 0,
+          "ra2_weapon_id": "MaverickE",
+          "ra2_warhead": "ORCAAP",
+          "ra2_projectile": "AirToGroundMissile",
+          "ra2_aa": false,
+          "report": "IntruderAttack"
+        }
+      },
+      "ra2_prereq": [
+        "R3S_AIR"
+      ],
+      "tech_level": 2,
+      "movement_zone": "fly",
+      "ra3_source": "SovietFighterAircraft",
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_MIG/",
+      "cnc4_frame_size": 200,
+      "cnc4_scale": 1.0,
+      "weapon": {
+        "name": "SovietFighterAircraftFlakMissile",
+        "attack_type": "flak",
+        "damage": 95.0,
+        "range": 300.0,
+        "min_range": 15.0,
+        "cooldown": 22.0,
+        "projectile_speed": 650,
+        "burst": 2,
+        "burst_delay": 2.0,
+        "aoe": 30.0,
+        "ra2_aa": true,
+        "report": "r3sfx_tech_mig0",
+        "ra2_ag": false
+      },
+      "ra3_speeds": [
+        45.0,
+        315.0
+      ],
+      "built_at": "R3S_AIR",
+      "voice": {
+        "attack": "R3S_MIG_attack",
+        "create": "R3S_MIG_create",
+        "move": "R3S_MIG_move",
+        "select": "R3S_MIG_select"
+      }
+    },
+    {
+      "id": "R3S_KIROV",
+      "name": "基洛夫空艇",
+      "faction": "ra3_soviet",
+      "role": "air",
+      "role_name": "空军",
+      "cost": 2500,
+      "hp": 6000.0,
+      "armor": "air",
+      "ra2_armor": "medium",
+      "speed": 45.0,
+      "move": {
+        "speed": 45.0,
+        "speed_units": 5,
+        "rot": 210.94,
+        "rot_units": 10,
+        "accel_time": 0,
+        "accelerates": false,
+        "turret": false,
+        "crusher": false,
+        "crushable": false,
+        "weight": 0,
+        "movement_zone": "Fly",
+        "speed_type": "Hover",
+        "locomotor": "{92612C46-F71F-11d1-AC9F-006008055BB5}"
+      },
+      "radius": 13,
+      "sight": 440,
+      "tags": [
+        "air"
+      ],
+      "voxel": false,
+      "desc": "红警3 · 苏联 基洛夫空艇",
+      "ra2": true,
+      "veteran": {
+        "veteran": {
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "SIGHT": true,
+          "FASTER": true
+        },
+        "elite": {
+          "SELF_HEAL": true,
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true
+        },
+        "elite_weapon": {
+          "name": "BlimpBombE",
+          "attack_type": "bullet",
+          "damage": 250,
+          "cooldown": 3.3333333333333335,
+          "range": 83,
+          "projectile_speed": 520,
+          "burst": 1,
+          "burst_delay": 0.12,
+          "aoe": 0,
+          "min_range": 0,
+          "ra2_weapon_id": "YR_SOV_BlimpBombE",
+          "ra2_warhead": "YR_SOV_KTSTLEXP",
+          "ra2_projectile": "BlimpBombP",
+          "ra2_aa": false,
+          "report": "KirovAttack"
+        }
+      },
+      "ra2_prereq": [
+        "R3S_AIR",
+        "R3S_LAB"
+      ],
+      "tech_level": 3,
+      "movement_zone": "fly",
+      "self_repair": {
+        "step": 1,
+        "interval": 0.96
+      },
+      "bomb_flh": [
+        -50,
+        0,
+        -140
+      ],
+      "ra3_source": "SovietBomberAircraft",
+      "build_time": 25.0,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_KIROV/",
+      "cnc4_frame_size": 200,
+      "cnc4_scale": 1.0,
+      "weapon": {
+        "name": "SovietBomberAircraftBombWeapon",
+        "attack_type": "shell",
+        "damage": 400.0,
+        "range": 38,
+        "min_range": 0.0,
+        "cooldown": 1.8,
+        "projectile_speed": 650,
+        "burst": 1,
+        "burst_delay": 0.2,
+        "aoe": 75.0,
+        "ra2_aa": false,
+        "report": "r3sfx_tech_kirov0"
+      },
+      "ra3_speeds": [
+        15.0,
+        45.0,
+        82.5
+      ],
+      "built_at": "R3S_AIR",
+      "voice": {
+        "attack": "R3S_KIROV_attack",
+        "create": "R3S_KIROV_create",
+        "move": "R3S_KIROV_move",
+        "select": "R3S_KIROV_select"
+      }
+    },
+    {
+      "id": "R3S_DESOL",
+      "name": "化学部队",
+      "faction": "ra3_soviet",
+      "role": "infantry",
+      "role_name": "步兵",
+      "cost": 1500,
+      "hp": 900.0,
+      "armor": "medium",
+      "ra2_armor": "plate",
+      "speed": 75.0,
+      "move": {
+        "speed": 75.0,
+        "speed_units": 4,
+        "rot": 0,
+        "rot_units": 0,
+        "accel_time": 0,
+        "accelerates": false,
+        "turret": false,
+        "crusher": false,
+        "crushable": false,
+        "weight": 0,
+        "movement_zone": "Infantry",
+        "speed_type": null,
+        "locomotor": "{4A582744-9839-11d1-B709-00A024DDAFD1}"
+      },
+      "radius": 7,
+      "sight": 330,
+      "tags": [
+        "infantry"
+      ],
+      "voxel": false,
+      "desc": "红警3 · 苏联 化学部队",
+      "ra2": true,
+      "veteran": {
+        "veteran": {
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true,
+          "SIGHT": true,
+          "FASTER": true
+        },
+        "elite": {
+          "SELF_HEAL": true,
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true
+        },
+        "elite_weapon": {
+          "name": "RadBeamWeaponE",
+          "attack_type": "shell",
+          "damage": 200,
+          "cooldown": 3.3333333333333335,
+          "range": 440,
+          "projectile_speed": 1100,
+          "burst": 1,
+          "burst_delay": 0.12,
+          "aoe": 0,
+          "min_range": 0,
+          "ra2_weapon_id": "YR_SOV_RadBeamWeaponE",
+          "ra2_warhead": "YR_SOV_RadBeamWarhead",
+          "ra2_projectile": "InvisibleLow",
+          "ra2_aa": false,
+          "report": "DesolatorAttack"
+        }
+      },
+      "ra2_prereq": [
+        "R3S_BARR",
+        "R3S_LAB"
+      ],
+      "tech_level": 3,
+      "movement_zone": "infantry",
+      "deployer": true,
+      "deploy_frame": 298,
+      "deploy_attack_mult": 1.5,
+      "deploy_defense_mult": 1.15,
+      "immune_to_radiation": true,
+      "deployed_weapon": {
+        "name": "RadEruptionWeapon",
+        "attack_type": "tesla",
+        "damage": 1,
+        "cooldown": 4,
+        "range": 220,
+        "projectile_speed": 520,
+        "burst": 1,
+        "burst_delay": 0.12,
+        "aoe": 0,
+        "min_range": 0,
+        "ra2_weapon_id": "YR_SOV_RadEruptionWeapon",
+        "ra2_warhead": "YR_SOV_RadEruptionWarhead",
+        "ra2_projectile": "InvisibleLow",
+        "ra2_aa": false,
+        "report": "DesolatorDeploy"
+      },
+      "deployed_prone": false,
+      "ra3_source": "SovietDesolatorInfantry",
+      "build_time": 15.0,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_DESOL/",
+      "cnc4_frame_size": 200,
+      "cnc4_scale": 1.0,
+      "weapon": {
+        "name": "SovietDesolatorSpray",
+        "attack_type": "radiation",
+        "damage": 10.0,
+        "range": 337.5,
+        "min_range": 0.0,
+        "cooldown": 2.5,
+        "projectile_speed": 650,
+        "burst": 1,
+        "burst_delay": 0.5,
+        "aoe": 0.0,
+        "ra2_aa": false,
+        "report": ""
+      },
+      "ra3_speeds": [
+        75.0
+      ],
+      "built_at": "R3S_BARR",
+      "voice": {
+        "attack": "R3S_DESOL_attack",
+        "create": "R3S_DESOL_create",
+        "move": "R3S_DESOL_move",
+        "select": "R3S_DESOL_select"
+      }
+    },
+    {
+      "id": "R3S_GRIND",
+      "name": "粉碎者",
+      "faction": "ra3_soviet",
+      "role": "vehicle",
+      "role_name": "载具",
+      "cost": 1600,
+      "hp": 1200.0,
+      "armor": "heavy",
+      "ra2_armor": "heavy",
+      "speed": 90.0,
+      "move": {
+        "speed": 90.0,
+        "speed_units": 6,
+        "rot": 105.47,
+        "rot_units": 5,
+        "accel_time": 0,
+        "accelerates": false,
+        "turret": true,
+        "crusher": true,
+        "crushable": false,
+        "weight": 3.5,
+        "movement_zone": "Amphibious",
+        "speed_type": "Amphibious",
+        "locomotor": "{4A582741-9839-11d1-B709-00A024DDAFD1}"
+      },
+      "radius": 15,
+      "sight": 440,
+      "tags": [
+        "vehicle"
+      ],
+      "voxel": false,
+      "desc": "红警3 · 苏联 粉碎者",
+      "ra2": true,
+      "veteran": {
+        "veteran": {
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "SIGHT": true,
+          "FASTER": true
+        },
+        "elite": {
+          "SELF_HEAL": true,
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true
+        },
+        "elite_weapon": {
+          "name": "120mmE",
+          "attack_type": "shell",
+          "damage": 90,
+          "cooldown": 4.333333333333333,
+          "range": 316,
+          "projectile_speed": 520,
+          "burst": 2,
+          "burst_delay": 0.12,
+          "aoe": 0,
+          "min_range": 0,
+          "ra2_weapon_id": "YR_SOV_120mmE",
+          "ra2_warhead": "YR_SOV_RHINAPE",
+          "ra2_projectile": "Cannon",
+          "ra2_aa": false,
+          "report": "RhinoTankAttack"
+        }
+      },
+      "ra2_prereq": [
+        "R3S_FACT",
+        "R3S_REACTOR",
+        "R3S_CRANE"
+      ],
+      "tech_level": 2,
+      "movement_zone": "Amphibious",
+      "ra3_source": "SovietGrinderVehicle",
+      "build_time": 15.0,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_GRIND/",
+      "cnc4_frame_size": 200,
+      "cnc4_scale": 1.0,
+      "weapon": {
+        "name": "SovietGrinderVehicleGrindWeapon",
+        "attack_type": "crush",
+        "damage": 30.0,
+        "range": 38,
+        "min_range": 0.0,
+        "cooldown": 0.48,
+        "projectile_speed": 650,
+        "burst": 1,
+        "burst_delay": 0.24,
+        "aoe": 0.0,
+        "ra2_aa": false,
+        "report": ""
+      },
+      "ra3_speeds": [
+        90.0,
+        75.0
+      ],
+      "built_at": "R3S_FACT",
+      "voice": {
+        "attack": "R3S_GRIND_attack",
+        "create": "R3S_GRIND_create",
+        "move": "R3S_GRIND_move",
+        "select": "R3S_GRIND_select"
+      }
+    },
+    {
+      "id": "R3S_BIKE",
+      "name": "迫击炮摩托",
+      "faction": "ra3_soviet",
+      "role": "vehicle",
+      "role_name": "载具",
+      "cost": 600,
+      "hp": 300.0,
+      "armor": "heavy",
+      "ra2_armor": "heavy",
+      "speed": 225.0,
+      "move": {
+        "speed": 225.0,
+        "speed_units": 6,
+        "rot": 105.47,
+        "rot_units": 5,
+        "accel_time": 0,
+        "accelerates": false,
+        "turret": true,
+        "crusher": true,
+        "crushable": false,
+        "weight": 3.5,
+        "movement_zone": "Destroyer",
+        "speed_type": null,
+        "locomotor": "{4A582741-9839-11d1-B709-00A024DDAFD1}"
+      },
+      "radius": 15,
+      "sight": 440,
+      "tags": [
+        "vehicle"
+      ],
+      "voxel": false,
+      "desc": "红警3 · 苏联 迫击炮摩托",
+      "ra2": true,
+      "veteran": {
+        "veteran": {
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "SIGHT": true,
+          "FASTER": true
+        },
+        "elite": {
+          "SELF_HEAL": true,
+          "STRONGER": true,
+          "FIREPOWER": true,
+          "ROF": true
+        },
+        "elite_weapon": {
+          "name": "120mmE",
+          "attack_type": "shell",
+          "damage": 90,
+          "cooldown": 4.333333333333333,
+          "range": 316,
+          "projectile_speed": 520,
+          "burst": 2,
+          "burst_delay": 0.12,
+          "aoe": 0,
+          "min_range": 0,
+          "ra2_weapon_id": "YR_SOV_120mmE",
+          "ra2_warhead": "YR_SOV_RHINAPE",
+          "ra2_projectile": "Cannon",
+          "ra2_aa": false,
+          "report": "RhinoTankAttack"
+        }
+      },
+      "ra2_prereq": [
+        "R3S_FACT"
+      ],
+      "tech_level": 1,
+      "movement_zone": "destroyer",
+      "ra3_source": "SovietMortarcycle",
+      "build_time": 10.0,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_BIKE/",
+      "cnc4_frame_size": 200,
+      "cnc4_scale": 1.0,
+      "weapon": {
+        "name": "SovietMortarcycleMolotovCocktail",
+        "attack_type": "shell",
+        "damage": 50.0,
+        "range": 315.0,
+        "min_range": 60.0,
+        "cooldown": 2.2,
+        "projectile_speed": 650,
+        "burst": 1,
+        "burst_delay": 2.0,
+        "aoe": 0.0,
+        "ra2_aa": false,
+        "report": "r3sfx_tech_bike0"
+      },
+      "ra3_speeds": [
+        225.0
+      ],
+      "built_at": "R3S_BARR",
+      "voice": {
+        "attack": "R3S_BIKE_attack",
+        "create": "R3S_BIKE_create",
+        "move": "R3S_BIKE_move",
+        "select": "R3S_BIKE_select"
+      }
+    }
+  ],
+  "buildings": [
+    {
+      "id": "R3S_REACTOR",
+      "name": "超级反应堆",
+      "faction": "ra3_soviet",
+      "role": "structure",
+      "role_name": "电力建筑",
+      "cost": 2000,
+      "hp": 4000.0,
+      "armor": "structure",
+      "ra2_armor": "concrete",
+      "radius": 38,
+      "sight": 275,
+      "tags": [
+        "structure",
+        "power"
+      ],
+      "desc": "红警3 · 苏联 超级反应堆",
+      "ra2": true,
+      "foundation": "4x4",
+      "ra2_prereq": [
+        "R3S_YARD",
+        "R3S_REF"
+      ],
+      "tech_level": 2,
+      "power": 350,
+      "adjacent": 2,
+      "base_normal": true,
+      "ra3_source": "SovietPowerPlantAdvanced",
+      "build_time": 30.0,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_REACTOR/",
+      "cnc4_frame_size": 352,
+      "cnc4_scale": 1.0,
+      "voxel": false,
+      "ra3_angle": 315.0,
+      "powered": false,
+      "ra3_water": true,
+      "builds": [],
+      "voice": {
+        "select": "R3S_REACTOR_select"
+      }
+    },
+    {
+      "id": "R3S_AIR",
+      "name": "机场",
+      "faction": "ra3_soviet",
+      "role": "structure",
+      "role_name": "生产建筑",
+      "cost": 1000,
+      "build_time": 30.0,
+      "hp": 1800.0,
+      "armor": "structure",
+      "ra2_armor": "steel",
+      "radius": 26,
+      "sight": 275,
+      "tags": [
+        "structure",
+        "production",
+        "airbase",
+        "radar"
+      ],
+      "desc": "红警3 · 苏联 机场",
+      "ra2": true,
+      "foundation": "5x4",
+      "ra2_prereq": [
+        "R3S_YARD",
+        "R3S_REACTOR"
+      ],
+      "tech_level": 2,
+      "power": -50,
+      "ra3_source": "SovietAirfield",
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_AIR/",
+      "cnc4_frame_size": 352,
+      "cnc4_scale": 1.0,
+      "voxel": false,
+      "ra3_angle": 225.0,
+      "powered": false,
+      "ra3_water": true,
+      "builds": [
+        "R3S_TWIN",
+        "R3S_MIG",
+        "R3S_KIROV"
+      ],
+      "voice": {
+        "select": "R3S_AIR_select"
+      }
+    },
+    {
+      "id": "R3S_COIL",
+      "name": "磁暴线圈",
+      "faction": "ra3_soviet",
+      "role": "structure",
+      "role_name": "防御建筑",
+      "cost": 1500,
+      "hp": 2000.0,
+      "armor": "structure",
+      "ra2_armor": "steel",
+      "radius": 14,
+      "sight": 440,
+      "tags": [
+        "structure",
+        "defense"
+      ],
+      "desc": "红警3 · 苏联 磁暴线圈",
+      "ra2": true,
+      "foundation": "2x2",
+      "ra2_prereq": [
+        "R3S_YARD",
+        "R3S_REACTOR"
+      ],
+      "tech_level": 2,
+      "power": -75,
+      "powered": true,
+      "fire_delay": 2.5,
+      "fire_flh": [
+        50,
+        0,
+        300
+      ],
+      "adjacent": 2,
+      "base_normal": false,
+      "ra3_source": "SovietBaseDefenseAdvanced",
+      "build_time": 30.0,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_COIL/",
+      "cnc4_frame_size": 352,
+      "cnc4_scale": 1.0,
+      "voxel": false,
+      "weapon": {
+        "name": "SovietBaseDefenseAdvancedTeslaGun",
+        "attack_type": "tesla",
+        "damage": 450.0,
+        "range": 525.0,
+        "min_range": 0.0,
+        "cooldown": 3.1,
+        "projectile_speed": 0,
+        "burst": 1,
+        "burst_delay": 1.0,
+        "aoe": 0.0,
+        "ra2_aa": false,
+        "report": "r3sfx_tech_coil0"
+      },
+      "ra3_angle": 45.0,
+      "ra3_water": true,
+      "builds": [],
+      "voice": {
+        "select": "R3S_COIL_select"
+      }
+    },
+    {
+      "id": "R3S_LAB",
+      "name": "作战实验室",
+      "faction": "ra3_soviet",
+      "role": "structure",
+      "role_name": "科技建筑",
+      "cost": 3000,
+      "hp": 2000.0,
+      "armor": "structure",
+      "ra2_armor": "wood",
+      "radius": 30,
+      "sight": 330,
+      "tags": [
+        "structure",
+        "tech"
+      ],
+      "desc": "红警3 · 苏联 作战实验室",
+      "ra2": true,
+      "foundation": "4x4",
+      "ra2_prereq": [
+        "R3S_YARD",
+        "R3S_REACTOR"
+      ],
+      "tech_level": 2,
+      "power": -75,
+      "adjacent": 2,
+      "base_normal": true,
+      "ra3_source": "SovietTechStructure",
+      "build_time": 60.0,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_LAB/",
+      "cnc4_frame_size": 352,
+      "cnc4_scale": 1.0,
+      "voxel": false,
+      "ra3_angle": 315.0,
+      "powered": true,
+      "ra3_water": false,
+      "builds": [],
+      "voice": {
+        "select": "r3sfx_tech_lab"
+      }
+    },
+    {
+      "id": "R3S_IRON",
+      "name": "铁幕装置",
+      "faction": "ra3_soviet",
+      "role": "structure",
+      "role_name": "超级武器",
+      "cost": 1500,
+      "hp": 5000.0,
+      "armor": "structure",
+      "ra2_armor": "concrete",
+      "radius": 30,
+      "sight": 220,
+      "tags": [
+        "structure",
+        "superweapon"
+      ],
+      "desc": "红警3 · 苏联 铁幕装置",
+      "ra2": true,
+      "foundation": "4x3",
+      "ra2_prereq": [
+        "R3S_YARD",
+        "R3S_LAB"
+      ],
+      "tech_level": 3,
+      "power": -75,
+      "powered": true,
+      "adjacent": 2,
+      "base_normal": true,
+      "ra3_source": "SovietSuperWeapon",
+      "build_time": 30.0,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_IRON/",
+      "cnc4_frame_size": 352,
+      "cnc4_scale": 1.0,
+      "voxel": false,
+      "ra3_angle": 225.0,
+      "ra3_water": false,
+      "builds": [],
+      "buildlimit": 1,
+      "superweapon": {
+        "id": "SpecialPowerIronCurtain",
+        "type": "IronCurtain",
+        "name": "铁幕装置",
+        "ui_name": "铁幕装置",
+        "recharge_seconds": 360,
+        "radius": 150,
+        "duration": 60
+      },
+      "voice": {
+        "select": "R3S_IRON_select"
+      }
+    },
+    {
+      "id": "R3S_VAC",
+      "name": "真空内爆弹",
+      "faction": "ra3_soviet",
+      "role": "structure",
+      "role_name": "超级武器",
+      "cost": 2500,
+      "hp": 5000.0,
+      "armor": "structure",
+      "ra2_armor": "concrete",
+      "radius": 30,
+      "sight": 220,
+      "tags": [
+        "structure",
+        "superweapon"
+      ],
+      "desc": "红警3 · 苏联 真空内爆弹",
+      "ra2": true,
+      "foundation": "4x3",
+      "ra2_prereq": [
+        "R3S_YARD",
+        "R3S_LAB"
+      ],
+      "tech_level": 3,
+      "power": -75,
+      "adjacent": 2,
+      "base_normal": true,
+      "ra3_source": "SovietSuperWeaponAdvanced",
+      "build_time": 30.0,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_VAC/",
+      "cnc4_frame_size": 352,
+      "cnc4_scale": 1.0,
+      "voxel": false,
+      "ra3_angle": 225.0,
+      "powered": true,
+      "ra3_water": true,
+      "builds": [],
+      "buildlimit": 1,
+      "superweapon": {
+        "id": "SpecialPowerVacuumBomb",
+        "type": "VacuumBomb",
+        "name": "真空内爆弹",
+        "ui_name": "真空内爆弹",
+        "recharge_seconds": 720,
+        "radius": 300,
+        "duration": 60
+      },
+      "voice": {
+        "select": "R3S_VAC_select"
+      }
+    }
+  ],
+  "art": {
+    "R3S_REACTOR": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_REACTOR/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_REACTOR/portrait.png"
+    },
+    "R3S_AIR": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_AIR/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_AIR/portrait.png"
+    },
+    "R3S_COIL": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_COIL/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_COIL/portrait.png"
+    },
+    "R3S_LAB": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_LAB/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_LAB/portrait.png"
+    },
+    "R3S_IRON": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_IRON/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_IRON/portrait.png"
+    },
+    "R3S_VAC": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_VAC/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_VAC/portrait.png"
+    },
+    "R3S_TROOP": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_TROOP/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_TROOP/portrait.png"
+    },
+    "R3S_NAT": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_NAT/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_NAT/portrait.png"
+    },
+    "R3S_HAMMER": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_HAMMER/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_HAMMER/portrait.png"
+    },
+    "R3S_V4": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_V4/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_V4/portrait.png"
+    },
+    "R3S_AKULA": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_AKULA/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_AKULA/portrait.png"
+    },
+    "R3S_DREAD": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_DREAD/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_DREAD/portrait.png"
+    },
+    "R3S_TWIN": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_TWIN/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_TWIN/portrait.png"
+    },
+    "R3S_MIG": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_MIG/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_MIG/portrait.png"
+    },
+    "R3S_KIROV": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_KIROV/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_KIROV/portrait.png"
+    },
+    "R3S_DESOL": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_DESOL/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_DESOL/portrait.png"
+    },
+    "R3S_GRIND": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_GRIND/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_GRIND/portrait.png"
+    },
+    "R3S_BIKE": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_BIKE/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_BIKE/portrait.png"
+    }
+  },
+  "source_units": {
+    "R3S_TROOP": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    },
+    "R3S_NAT": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    },
+    "R3S_HAMMER": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    },
+    "R3S_V4": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    },
+    "R3S_AKULA": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    },
+    "R3S_DREAD": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    },
+    "R3S_TWIN": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    },
+    "R3S_MIG": {
+      "owner": [
+        "RA3Soviet"
+      ],
+      "extra": {
+        "Ammo": 16,
+        "Dock": "R3S_AIR"
+      }
+    },
+    "R3S_KIROV": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    },
+    "R3S_DESOL": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    },
+    "R3S_GRIND": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    },
+    "R3S_BIKE": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    }
+  },
+  "source_buildings": {
+    "R3S_REACTOR": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    },
+    "R3S_AIR": {
+      "owner": [
+        "RA3Soviet"
+      ],
+      "extra": {
+        "NumberOfDocks": 4
+      }
+    },
+    "R3S_COIL": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    },
+    "R3S_LAB": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    },
+    "R3S_IRON": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    },
+    "R3S_VAC": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    }
+  },
+  "sounds": {
+    "specs": {
+      "R3S_REACTOR_select": {
+        "sounds": [
+          "tech_sbsupreact_selecta"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_AIR_select": {
+        "sounds": [
+          "tech_sbairfi_selecta"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_COIL_select": {
+        "sounds": [
+          "tech_sbtesla_selecta"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_IRON_select": {
+        "sounds": [
+          "tech_sbironc_selecta"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_VAC_select": {
+        "sounds": [
+          "tech_sbvacuu_selecta"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_TROOP_move": {
+        "sounds": [
+          "tech_sutesla_voimova",
+          "tech_sutesla_voimovb",
+          "tech_sutesla_voimovc",
+          "tech_sutesla_voimovd",
+          "tech_sutesla_voimove",
+          "tech_sutesla_voimovf",
+          "tech_sutesla_voimovg",
+          "tech_sutesla_voimovh",
+          "tech_sutesla_voimovi",
+          "tech_sutesla_voimovj"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_TROOP_attack": {
+        "sounds": [
+          "tech_sutesla_voiatka",
+          "tech_sutesla_voiatkb",
+          "tech_sutesla_voiatkc",
+          "tech_sutesla_voiatkd",
+          "tech_sutesla_voiatke",
+          "tech_sutesla_voiatkf",
+          "tech_sutesla_voiatkg",
+          "tech_sutesla_voiatkh",
+          "tech_sutesla_voiatki",
+          "tech_sutesla_voiatkj",
+          "tech_sutesla_voiatkk",
+          "tech_sutesla_voiatkl"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_TROOP_create": {
+        "sounds": [
+          "tech_sutesla_voicrea"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_TROOP_select": {
+        "sounds": [
+          "tech_sutesla_selecta",
+          "tech_sutesla_selectb",
+          "tech_sutesla_selectc",
+          "tech_sutesla_selectd",
+          "tech_sutesla_selecte",
+          "tech_sutesla_voicreb",
+          "tech_sutesla_voisela",
+          "tech_sutesla_voiselb",
+          "tech_sutesla_voiselc",
+          "tech_sutesla_voiseld",
+          "tech_sutesla_voisele",
+          "tech_sutesla_voiself",
+          "tech_sutesla_voiselg"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_NAT_select": {
+        "sounds": [
+          "tech_sucomma_sellanda",
+          "tech_sucomma_sellandb",
+          "tech_sucomma_sellandc",
+          "tech_sucomma_sellandd",
+          "tech_sunatas_voicreb",
+          "tech_sunatas_voicrec",
+          "tech_sunatas_voisela",
+          "tech_sunatas_voiselb",
+          "tech_sunatas_voiselc",
+          "tech_sunatas_voiseld",
+          "tech_sunatas_voisele",
+          "tech_sunatas_voiself",
+          "tech_sunatas_voiselg",
+          "tech_sunatas_voiselh"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_NAT_attack": {
+        "sounds": [
+          "tech_sunatas_voiatka",
+          "tech_sunatas_voiatkb",
+          "tech_sunatas_voiatkc",
+          "tech_sunatas_voiatkd",
+          "tech_sunatas_voiatke",
+          "tech_sunatas_voiatkf",
+          "tech_sunatas_voiatkg"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_NAT_create": {
+        "sounds": [
+          "tech_sunatas_voicrea"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_NAT_move": {
+        "sounds": [
+          "tech_sunatas_voimova",
+          "tech_sunatas_voimovb",
+          "tech_sunatas_voimovc",
+          "tech_sunatas_voimovd",
+          "tech_sunatas_voimove",
+          "tech_sunatas_voimovf",
+          "tech_sunatas_voimovg",
+          "tech_sunatas_voimovh",
+          "tech_sunatas_voimovi"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_HAMMER_attack": {
+        "sounds": [
+          "tech_suhamme_voiattacka",
+          "tech_suhamme_voiattackb",
+          "tech_suhamme_voiattackc",
+          "tech_suhamme_voiattackd",
+          "tech_suhamme_voiattacke",
+          "tech_suhamme_voiattackf",
+          "tech_suhamme_voiattackg",
+          "tech_suhamme_voiattsala"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_HAMMER_create": {
+        "sounds": [
+          "tech_suhamme_voicreateb"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_HAMMER_move": {
+        "sounds": [
+          "tech_suhamme_voimovea",
+          "tech_suhamme_voimoveb",
+          "tech_suhamme_voimovec",
+          "tech_suhamme_voimoved",
+          "tech_suhamme_voimovee",
+          "tech_suhamme_voimovef",
+          "tech_suhamme_voimoveg",
+          "tech_suhamme_voimoveh"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_HAMMER_select": {
+        "sounds": [
+          "tech_suhamme_voicreatea",
+          "tech_suhamme_voiselecta",
+          "tech_suhamme_voiselectb",
+          "tech_suhamme_voiselectc",
+          "tech_suhamme_voiselectd",
+          "tech_suhamme_voiselecte",
+          "tech_suhamme_voiselectf"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_V4_attack": {
+        "sounds": [
+          "tech_suv4_voiatka",
+          "tech_suv4_voiatkb",
+          "tech_suv4_voiatkc",
+          "tech_suv4_voiatkd",
+          "tech_suv4_voiatke",
+          "tech_suv4_voiatkf"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_V4_create": {
+        "sounds": [
+          "tech_suv4_voicreb"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_V4_move": {
+        "sounds": [
+          "tech_suv4_voimova",
+          "tech_suv4_voimovb",
+          "tech_suv4_voimovc",
+          "tech_suv4_voimovd",
+          "tech_suv4_voimove",
+          "tech_suv4_voimovf",
+          "tech_suv4_voimovg",
+          "tech_suv4_voimovh"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_V4_select": {
+        "sounds": [
+          "tech_suv4_voicrea",
+          "tech_suv4_voisela",
+          "tech_suv4_voiselb",
+          "tech_suv4_voiselc",
+          "tech_suv4_voiseld",
+          "tech_suv4_voisele",
+          "tech_suv4_voiself",
+          "tech_suv4_voiselg"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_AKULA_attack": {
+        "sounds": [
+          "tech_suakula_voiattacka",
+          "tech_suakula_voiattackb",
+          "tech_suakula_voiattackc",
+          "tech_suakula_voiattackd",
+          "tech_suakula_voiattacke",
+          "tech_suakula_voiattackf",
+          "tech_suakula_voiattackg"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_AKULA_create": {
+        "sounds": [
+          "tech_suakula_voicreatea"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_AKULA_move": {
+        "sounds": [
+          "tech_suakula_voimovea",
+          "tech_suakula_voimoveb",
+          "tech_suakula_voimovec",
+          "tech_suakula_voimoved",
+          "tech_suakula_voimovee",
+          "tech_suakula_voimovef",
+          "tech_suakula_voimoveg"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_AKULA_select": {
+        "sounds": [
+          "tech_suakula_selecta",
+          "tech_suakula_selectb",
+          "tech_suakula_selectc",
+          "tech_suakula_selectd",
+          "tech_suakula_selecte",
+          "tech_suakula_selectf",
+          "tech_suakula_selectg",
+          "tech_suakula_voiselecta",
+          "tech_suakula_voiselectb",
+          "tech_suakula_voiselectc",
+          "tech_suakula_voiselectd",
+          "tech_suakula_voiselecte",
+          "tech_suakula_voiselectf",
+          "tech_suakula_voiselectg",
+          "tech_suakula_voiselecth",
+          "tech_suakula_voiselecti",
+          "tech_suakula_voiselectj"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_DREAD_attack": {
+        "sounds": [
+          "tech_sudread_voiattacka",
+          "tech_sudread_voiattackb",
+          "tech_sudread_voiattackc",
+          "tech_sudread_voiattackd",
+          "tech_sudread_voiattacke",
+          "tech_sudread_voiattackf",
+          "tech_sudread_voiattackg"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_DREAD_create": {
+        "sounds": [
+          "tech_sudread_voicreatec"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_DREAD_move": {
+        "sounds": [
+          "tech_sudread_voimovea",
+          "tech_sudread_voimoveb",
+          "tech_sudread_voimovec",
+          "tech_sudread_voimoved",
+          "tech_sudread_voimovee",
+          "tech_sudread_voimovef"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_DREAD_select": {
+        "sounds": [
+          "tech_sudread_voicreateb",
+          "tech_sudread_voiselecta",
+          "tech_sudread_voiselectb",
+          "tech_sudread_voiselectc",
+          "tech_sudread_voiselectd",
+          "tech_sudread_voiselecte",
+          "tech_sudread_voiselectf"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_TWIN_attack": {
+        "sounds": [
+          "tech_sutwinb_voiattacka",
+          "tech_sutwinb_voiattackb",
+          "tech_sutwinb_voiattackc",
+          "tech_sutwinb_voiattackd",
+          "tech_sutwinb_voiattacke",
+          "tech_sutwinb_voiattackf"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_TWIN_create": {
+        "sounds": [
+          "tech_sutwinb_voicreatea"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_TWIN_move": {
+        "sounds": [
+          "tech_sutwinb_voimovea",
+          "tech_sutwinb_voimoveb",
+          "tech_sutwinb_voimovec",
+          "tech_sutwinb_voimoved",
+          "tech_sutwinb_voimovee",
+          "tech_sutwinb_voimovef",
+          "tech_sutwinb_voimoveg",
+          "tech_sutwinb_voimoveh",
+          "tech_sutwinb_voimovei"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_TWIN_select": {
+        "sounds": [
+          "tech_sutwinb_voicreateb",
+          "tech_sutwinb_voiselecta",
+          "tech_sutwinb_voiselectb",
+          "tech_sutwinb_voiselectc",
+          "tech_sutwinb_voiselectd",
+          "tech_sutwinb_voiselecte",
+          "tech_sutwinb_voiselectf",
+          "tech_sutwinb_voiselectg"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_MIG_attack": {
+        "sounds": [
+          "tech_sumigfi_voimovatta",
+          "tech_sumigfi_voimovattb",
+          "tech_sumigfi_voimovattc",
+          "tech_sumigfi_voimovattd",
+          "tech_sumigfi_voimovatte",
+          "tech_sumigfi_voimovattf",
+          "tech_sumigfi_voimovattg",
+          "tech_sumigfi_voimovatth",
+          "tech_sumigfi_voimovatti",
+          "tech_sumigfi_voimovattj",
+          "tech_sumigfi_voimovattk"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_MIG_create": {
+        "sounds": [
+          "tech_sumigfi_voicreatec"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_MIG_move": {
+        "sounds": [
+          "tech_sumigfi_voimovea",
+          "tech_sumigfi_voimoveb",
+          "tech_sumigfi_voimovec",
+          "tech_sumigfi_voimoved",
+          "tech_sumigfi_voimovee",
+          "tech_sumigfi_voimovef",
+          "tech_sumigfi_voimoveg",
+          "tech_sumigfi_voimoveh"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_MIG_select": {
+        "sounds": [
+          "tech_sumigfi_voiselecta",
+          "tech_sumigfi_voiselectb",
+          "tech_sumigfi_voiselectc",
+          "tech_sumigfi_voiselectd",
+          "tech_sumigfi_voiselecte",
+          "tech_sumigfi_voiselectf",
+          "tech_sumigfi_voiselectg"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_KIROV_attack": {
+        "sounds": [
+          "tech_sukirov_voiattacka",
+          "tech_sukirov_voiattackb",
+          "tech_sukirov_voiattackc",
+          "tech_sukirov_voiattackd",
+          "tech_sukirov_voiattacke",
+          "tech_sukirov_voiattackf"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_KIROV_create": {
+        "sounds": [
+          "tech_sukirov_voicreatea"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_KIROV_move": {
+        "sounds": [
+          "tech_sukirov_voimovea",
+          "tech_sukirov_voimoveb",
+          "tech_sukirov_voimovec",
+          "tech_sukirov_voimoved",
+          "tech_sukirov_voimovee",
+          "tech_sukirov_voimovef",
+          "tech_sukirov_voimoveg",
+          "tech_sukirov_voimoveh"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_KIROV_select": {
+        "sounds": [
+          "tech_sukirov_voiselecta",
+          "tech_sukirov_voiselectb",
+          "tech_sukirov_voiselectc",
+          "tech_sukirov_voiselectd",
+          "tech_sukirov_voiselecte",
+          "tech_sukirov_voiselectf"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_DESOL_attack": {
+        "sounds": [
+          "tech_sudesol_voiattacka",
+          "tech_sudesol_voiattackb",
+          "tech_sudesol_voiattackc",
+          "tech_sudesol_voiattackd",
+          "tech_sudesol_voiattacke",
+          "tech_sudesol_voiattackf",
+          "tech_sudesol_voiattackg",
+          "tech_sudesol_voiattackh"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_DESOL_create": {
+        "sounds": [
+          "tech_sudesol_voicreatea"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_DESOL_move": {
+        "sounds": [
+          "tech_sudesol_voimovea",
+          "tech_sudesol_voimoveb",
+          "tech_sudesol_voimovec",
+          "tech_sudesol_voimoved",
+          "tech_sudesol_voimovee",
+          "tech_sudesol_voimovef",
+          "tech_sudesol_voimoveg",
+          "tech_sudesol_voimoveh",
+          "tech_sudesol_voimovei"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_DESOL_select": {
+        "sounds": [
+          "tech_sudesal_selecta",
+          "tech_sudesal_selectb",
+          "tech_sudesal_selectc",
+          "tech_sudesal_selectd",
+          "tech_sudesol_voicreateb",
+          "tech_sudesol_voiselecta",
+          "tech_sudesol_voiselectb",
+          "tech_sudesol_voiselectc",
+          "tech_sudesol_voiselectd",
+          "tech_sudesol_voiselecte",
+          "tech_sudesol_voiselectf",
+          "tech_sudesol_voiselectg"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_GRIND_attack": {
+        "sounds": [
+          "tech_sugrind_voimvatta",
+          "tech_sugrind_voimvattb",
+          "tech_sugrind_voimvattc",
+          "tech_sugrind_voimvattd",
+          "tech_sugrind_voimvatte",
+          "tech_sugrind_voimvattf",
+          "tech_sugrind_voimvattg",
+          "tech_sugrind_voimvatth",
+          "tech_sugrind_voimvatti",
+          "tech_sugrind_voimvattj",
+          "tech_sugrind_voimvattk",
+          "tech_sugrind_voimvattl"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_GRIND_create": {
+        "sounds": [
+          "tech_sugrind_voicreatec"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_GRIND_move": {
+        "sounds": [
+          "tech_sugrind_voimovea",
+          "tech_sugrind_voimoveb",
+          "tech_sugrind_voimovec",
+          "tech_sugrind_voimoved",
+          "tech_sugrind_voimovee",
+          "tech_sugrind_voimovef",
+          "tech_sugrind_voimoveg",
+          "tech_sugrind_voimoveh",
+          "tech_sugrind_voimovei"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_GRIND_select": {
+        "sounds": [
+          "tech_sugrind_voicreatea",
+          "tech_sugrind_voicreateb",
+          "tech_sugrind_voiselecta",
+          "tech_sugrind_voiselectb",
+          "tech_sugrind_voiselectc",
+          "tech_sugrind_voiselectd",
+          "tech_sugrind_voiselecte",
+          "tech_sugrind_voiselectf",
+          "tech_sugrind_voiselectg",
+          "tech_sugrind_voiselecth"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_BIKE_attack": {
+        "sounds": [
+          "tech_sumorta_voiattacka",
+          "tech_sumorta_voiattackb",
+          "tech_sumorta_voiattackc",
+          "tech_sumorta_voiattackd",
+          "tech_sumorta_voiattacke"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_BIKE_create": {
+        "sounds": [
+          "tech_sumorta_voicreatec"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_BIKE_move": {
+        "sounds": [
+          "tech_sumorta_voimovea",
+          "tech_sumorta_voimoveb",
+          "tech_sumorta_voimovec",
+          "tech_sumorta_voimoved",
+          "tech_sumorta_voimovee",
+          "tech_sumorta_voimovef",
+          "tech_sumorta_voimoveg"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      },
+      "R3S_BIKE_select": {
+        "sounds": [
+          "tech_sumorcycle_selecta",
+          "tech_sumorcycle_selectb",
+          "tech_sumorcycle_selectc",
+          "tech_sumorcycle_selectd",
+          "tech_sumorta_voicreateb",
+          "tech_sumorta_voiselecta",
+          "tech_sumorta_voiselectb",
+          "tech_sumorta_voiselectc",
+          "tech_sumorta_voiselectd",
+          "tech_sumorta_voiselecte",
+          "tech_sumorta_voiselectf"
+        ],
+        "volume": 85,
+        "priority": 10,
+        "loop": false
+      }
+    },
+    "entries": {
+      "tech_sbsupreact_selecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_REACTOR/AudioFile_SBSupReact_selectA.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 2050
+      },
+      "tech_sbairfi_selecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AIR/AudioFile_SBAirfi_selectA.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 2045
+      },
+      "tech_sbtesla_selecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_COIL/AudioFile_SBTesla_selecta.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 1518
+      },
+      "tech_sbironc_selecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_IRON/AudioFile_SBIronC_selecta.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 1809
+      },
+      "tech_sbvacuu_selecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_VAC/AudioFile_SBVacuu_selecta.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 2511
+      },
+      "tech_sutesla_voimovspce": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiMovSpce.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 962
+      },
+      "tech_sutesla_voimovspcd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiMovSpcd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1780
+      },
+      "tech_sutesla_voimovspcc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiMovSpcc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1443
+      },
+      "tech_sutesla_voimovspcb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiMovSpcb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1426
+      },
+      "tech_sutesla_voimovspca": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiMovSpca.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2098
+      },
+      "tech_sutesla_voiatkspcd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtkSpcd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1560
+      },
+      "tech_sutesla_voiatkspcc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtkSpcc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1529
+      },
+      "tech_sutesla_voiatkspcb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtkSpcb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1514
+      },
+      "tech_sutesla_voiatkspca": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtkSpca.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2030
+      },
+      "tech_sutesla_voiatkl": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtkl.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1489
+      },
+      "tech_sutesla_voiatkk": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtkk.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1585
+      },
+      "tech_sutesla_voiatkj": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtkj.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1642
+      },
+      "tech_sutesla_voiatki": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtki.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1374
+      },
+      "tech_sutesla_voiatkh": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtkh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1152
+      },
+      "tech_sutesla_voiatkg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtkg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1872
+      },
+      "tech_sutesla_voiatkf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtkf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1635
+      },
+      "tech_sutesla_voiatke": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtke.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1285
+      },
+      "tech_sutesla_voiatkd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtkd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 791
+      },
+      "tech_sutesla_voiatkc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtkc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1296
+      },
+      "tech_sutesla_voiatkb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtkb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 955
+      },
+      "tech_sutesla_voiatka": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiAtka.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1811
+      },
+      "tech_sutesla_voicrea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiCrea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1640
+      },
+      "tech_sutesla_voimovj": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiMovj.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1067
+      },
+      "tech_sutesla_voimovi": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiMovi.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1612
+      },
+      "tech_sutesla_voimovh": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiMovh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 877
+      },
+      "tech_sutesla_voimovg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiMovg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1071
+      },
+      "tech_sutesla_voimovf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiMovf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1025
+      },
+      "tech_sutesla_voimove": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiMove.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1002
+      },
+      "tech_sutesla_voimovd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiMovd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1196
+      },
+      "tech_sutesla_voimovc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiMovc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1326
+      },
+      "tech_sutesla_voimovb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiMovb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 985
+      },
+      "tech_sutesla_voimova": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiMova.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 984
+      },
+      "tech_sutesla_selecte": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_selecte.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1263
+      },
+      "tech_sutesla_selectd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_selectd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1096
+      },
+      "tech_sutesla_selectc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_selectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1027
+      },
+      "tech_sutesla_selectb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_selectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1069
+      },
+      "tech_sutesla_selecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_selecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1068
+      },
+      "tech_sutesla_voiselg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiSelg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1123
+      },
+      "tech_sutesla_voiself": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiSelf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1291
+      },
+      "tech_sutesla_voisele": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiSele.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1718
+      },
+      "tech_sutesla_voiseld": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiSeld.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1735
+      },
+      "tech_sutesla_voiselc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiSelc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1574
+      },
+      "tech_sutesla_voiselb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiSelb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1259
+      },
+      "tech_sutesla_voisela": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiSela.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1237
+      },
+      "tech_sutesla_voicreb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TROOP/AudioFile_SUTesla_VoiCreb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1497
+      },
+      "tech_sucomma_selwaterf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUComma_selWaterf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2006
+      },
+      "tech_sucomma_selwatere": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUComma_selWatere.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1979
+      },
+      "tech_sucomma_selwaterd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUComma_selWaterd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1968
+      },
+      "tech_sucomma_selwaterc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUComma_selWaterc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1992
+      },
+      "tech_sucomma_selwaterb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUComma_selWaterb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1992
+      },
+      "tech_sucomma_selwatera": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUComma_selWatera.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1965
+      },
+      "tech_sunatas_voiselh": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiSelh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1769
+      },
+      "tech_sunatas_voiselg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiSelg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1259
+      },
+      "tech_sunatas_voiself": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiSelf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1268
+      },
+      "tech_sunatas_voisele": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiSele.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1663
+      },
+      "tech_sunatas_voiseld": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiSeld.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1175
+      },
+      "tech_sunatas_voiselc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiSelc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1298
+      },
+      "tech_sunatas_voiselb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiSelb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1536
+      },
+      "tech_sunatas_voisela": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiSela.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 920
+      },
+      "tech_sunatas_voicrec": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiCrec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1272
+      },
+      "tech_sunatas_voicreb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiCreb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1643
+      },
+      "tech_sunatas_voiatkg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiAtkg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1646
+      },
+      "tech_sunatas_voiatkf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiAtkf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1401
+      },
+      "tech_sunatas_voiatke": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiAtke.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 824
+      },
+      "tech_sunatas_voiatkd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiAtkd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 874
+      },
+      "tech_sunatas_voiatkc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiAtkc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1038
+      },
+      "tech_sunatas_voiatkb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiAtkb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1353
+      },
+      "tech_sunatas_voiatka": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiAtka.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1078
+      },
+      "tech_sunatas_voicrea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiCrea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1885
+      },
+      "tech_sunatas_voimovi": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiMovi.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 768
+      },
+      "tech_sunatas_voimovh": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiMovh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 775
+      },
+      "tech_sunatas_voimovg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiMovg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1533
+      },
+      "tech_sunatas_voimovf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiMovf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 862
+      },
+      "tech_sunatas_voimove": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiMove.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1038
+      },
+      "tech_sunatas_voimovd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiMovd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1283
+      },
+      "tech_sunatas_voimovc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiMovc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 746
+      },
+      "tech_sunatas_voimovb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiMovb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1119
+      },
+      "tech_sunatas_voimova": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUNatas_VoiMova.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 919
+      },
+      "tech_sucomma_sellandd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUComma_selLandd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1695
+      },
+      "tech_sucomma_sellandc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUComma_selLandc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1039
+      },
+      "tech_sucomma_sellandb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUComma_selLandb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1091
+      },
+      "tech_sucomma_sellanda": {
+        "file": "res://assets/ra3/t1_soviet/R3S_NAT/AudioFile_SUComma_selLanda.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 771
+      },
+      "tech_suhamme_voiattsalg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiAttSalg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1238
+      },
+      "tech_suhamme_voiattsalf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiAttSalf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1616
+      },
+      "tech_suhamme_voiattsale": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiAttSale.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1446
+      },
+      "tech_suhamme_voiattsald": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiAttSald.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1129
+      },
+      "tech_suhamme_voiattsalc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiAttSalc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1173
+      },
+      "tech_suhamme_voiattsalb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiAttSalb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1192
+      },
+      "tech_suhamme_voiattsala": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiAttSala.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1092
+      },
+      "tech_suhamme_voiattackg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiAttackg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1091
+      },
+      "tech_suhamme_voiattackf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiAttackf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 844
+      },
+      "tech_suhamme_voiattacke": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiAttacke.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1239
+      },
+      "tech_suhamme_voiattackd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiAttackd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1077
+      },
+      "tech_suhamme_voiattackc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiAttackc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1057
+      },
+      "tech_suhamme_voiattackb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiAttackb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1152
+      },
+      "tech_suhamme_voiattacka": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiAttacka.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 964
+      },
+      "tech_suhamme_voicreateb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiCreateb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1910
+      },
+      "tech_suhamme_voimoveh": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiMoveh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1103
+      },
+      "tech_suhamme_voimoveg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiMoveg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 834
+      },
+      "tech_suhamme_voimovef": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiMovef.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 691
+      },
+      "tech_suhamme_voimovee": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiMovee.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 928
+      },
+      "tech_suhamme_voimoved": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiMoved.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 863
+      },
+      "tech_suhamme_voimovec": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiMovec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 927
+      },
+      "tech_suhamme_voimoveb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiMoveb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 867
+      },
+      "tech_suhamme_voimovea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiMovea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 966
+      },
+      "tech_suhamme_voiselectf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiSelectf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1290
+      },
+      "tech_suhamme_voiselecte": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiSelecte.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1048
+      },
+      "tech_suhamme_voiselectd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiSelectd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1351
+      },
+      "tech_suhamme_voiselectc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiSelectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1495
+      },
+      "tech_suhamme_voiselectb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiSelectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1444
+      },
+      "tech_suhamme_voiselecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiSelecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1002
+      },
+      "tech_suhamme_voicreatea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_HAMMER/AudioFile_SUHamme_VoiCreatea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2134
+      },
+      "tech_suv4_voiatkspce": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiAtkSpce.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1497
+      },
+      "tech_suv4_voiatkspcd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiAtkSpcd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1281
+      },
+      "tech_suv4_voiatkspcc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiAtkSpcc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1426
+      },
+      "tech_suv4_voiatkspcb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiAtkSpcb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1281
+      },
+      "tech_suv4_voiatkspca": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiAtkSpca.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1370
+      },
+      "tech_suv4_voiatkf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiAtkf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1256
+      },
+      "tech_suv4_voiatke": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiAtke.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1050
+      },
+      "tech_suv4_voiatkd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiAtkd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 768
+      },
+      "tech_suv4_voiatkc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiAtkc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1023
+      },
+      "tech_suv4_voiatkb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiAtkb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 927
+      },
+      "tech_suv4_voiatka": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiAtka.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 542
+      },
+      "tech_suv4_voicreb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiCreb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1324
+      },
+      "tech_suv4_voimovh": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiMovh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1353
+      },
+      "tech_suv4_voimovg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiMovg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 703
+      },
+      "tech_suv4_voimovf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiMovf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 622
+      },
+      "tech_suv4_voimove": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiMove.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 800
+      },
+      "tech_suv4_voimovd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiMovd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 784
+      },
+      "tech_suv4_voimovc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiMovc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 728
+      },
+      "tech_suv4_voimovb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiMovb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 604
+      },
+      "tech_suv4_voimova": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiMova.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 727
+      },
+      "tech_suv4_voiselg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiSelg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1039
+      },
+      "tech_suv4_voiself": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiSelf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1658
+      },
+      "tech_suv4_voisele": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiSele.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1219
+      },
+      "tech_suv4_voiseld": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiSeld.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1130
+      },
+      "tech_suv4_voiselc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiSelc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 947
+      },
+      "tech_suv4_voiselb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiSelb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 618
+      },
+      "tech_suv4_voisela": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiSela.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1244
+      },
+      "tech_suv4_voicrea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_V4/AudioFile_SUV4_VoiCrea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1498
+      },
+      "tech_suakula_voiattackg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiAttackg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1262
+      },
+      "tech_suakula_voiattackf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiAttackf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 983
+      },
+      "tech_suakula_voiattacke": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiAttacke.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1354
+      },
+      "tech_suakula_voiattackd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiAttackd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1315
+      },
+      "tech_suakula_voiattackc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiAttackc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1211
+      },
+      "tech_suakula_voiattackb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiAttackb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 968
+      },
+      "tech_suakula_voiattacka": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiAttacka.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 792
+      },
+      "tech_suakula_voicreatea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiCreatea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2242
+      },
+      "tech_suakula_voimoveg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiMoveg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1654
+      },
+      "tech_suakula_voimovef": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiMovef.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1990
+      },
+      "tech_suakula_voimovee": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiMovee.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1123
+      },
+      "tech_suakula_voimoved": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiMoved.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1267
+      },
+      "tech_suakula_voimovec": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiMovec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 985
+      },
+      "tech_suakula_voimoveb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiMoveb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1424
+      },
+      "tech_suakula_voimovea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiMovea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1761
+      },
+      "tech_suakula_voiselectj": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiSelectj.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1510
+      },
+      "tech_suakula_voiselecti": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiSelecti.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1521
+      },
+      "tech_suakula_voiselecth": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiSelecth.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1144
+      },
+      "tech_suakula_voiselectg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiSelectg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1400
+      },
+      "tech_suakula_voiselectf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiSelectf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1812
+      },
+      "tech_suakula_voiselecte": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiSelecte.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1687
+      },
+      "tech_suakula_voiselectd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiSelectd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1191
+      },
+      "tech_suakula_voiselectc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiSelectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1655
+      },
+      "tech_suakula_voiselectb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiSelectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1327
+      },
+      "tech_suakula_voiselecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_VoiSelecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 918
+      },
+      "tech_suakula_selectg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_selectg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3259
+      },
+      "tech_suakula_selectf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_selectf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3273
+      },
+      "tech_suakula_selecte": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_selecte.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3535
+      },
+      "tech_suakula_selectd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_selectd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3122
+      },
+      "tech_suakula_selectc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_selectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3381
+      },
+      "tech_suakula_selectb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_selectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3537
+      },
+      "tech_suakula_selecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_AKULA/AudioFile_SUAkula_selecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3557
+      },
+      "tech_sudread_voiattackg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiAttackg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1648
+      },
+      "tech_sudread_voiattackf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiAttackf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 953
+      },
+      "tech_sudread_voiattacke": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiAttacke.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1458
+      },
+      "tech_sudread_voiattackd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiAttackd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1507
+      },
+      "tech_sudread_voiattackc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiAttackc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1472
+      },
+      "tech_sudread_voiattackb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiAttackb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1131
+      },
+      "tech_sudread_voiattacka": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiAttacka.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1119
+      },
+      "tech_sudread_voicreatec": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiCreatec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2341
+      },
+      "tech_sudread_voimovef": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiMovef.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1894
+      },
+      "tech_sudread_voimovee": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiMovee.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2218
+      },
+      "tech_sudread_voimoved": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiMoved.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1559
+      },
+      "tech_sudread_voimovec": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiMovec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1018
+      },
+      "tech_sudread_voimoveb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiMoveb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2122
+      },
+      "tech_sudread_voimovea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiMovea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1801
+      },
+      "tech_sudread_voiselectf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiSelectf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2238
+      },
+      "tech_sudread_voiselecte": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiSelecte.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1606
+      },
+      "tech_sudread_voiselectd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiSelectd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2026
+      },
+      "tech_sudread_voiselectc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiSelectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2334
+      },
+      "tech_sudread_voiselectb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiSelectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1568
+      },
+      "tech_sudread_voiselecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiSelecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1675
+      },
+      "tech_sudread_voicreateb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DREAD/AudioFile_SUDread_VoiCreateb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1972
+      },
+      "tech_sutwinb_voiattackf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiAttackf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1318
+      },
+      "tech_sutwinb_voiattacke": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiAttacke.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1159
+      },
+      "tech_sutwinb_voiattackd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiAttackd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1339
+      },
+      "tech_sutwinb_voiattackc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiAttackc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1066
+      },
+      "tech_sutwinb_voiattackb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiAttackb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 734
+      },
+      "tech_sutwinb_voiattacka": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiAttacka.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1119
+      },
+      "tech_sutwinb_voicreatea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiCreatea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1833
+      },
+      "tech_sutwinb_voimovei": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiMovei.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 981
+      },
+      "tech_sutwinb_voimoveh": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiMoveh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1462
+      },
+      "tech_sutwinb_voimoveg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiMoveg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1309
+      },
+      "tech_sutwinb_voimovef": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiMovef.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1347
+      },
+      "tech_sutwinb_voimovee": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiMovee.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1951
+      },
+      "tech_sutwinb_voimoved": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiMoved.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1149
+      },
+      "tech_sutwinb_voimovec": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiMovec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1329
+      },
+      "tech_sutwinb_voimoveb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiMoveb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 930
+      },
+      "tech_sutwinb_voimovea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiMovea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1607
+      },
+      "tech_sutwinb_voiselectg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiSelectg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1309
+      },
+      "tech_sutwinb_voiselectf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiSelectf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1650
+      },
+      "tech_sutwinb_voiselecte": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiSelecte.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1572
+      },
+      "tech_sutwinb_voiselectd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiSelectd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1364
+      },
+      "tech_sutwinb_voiselectc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiSelectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1159
+      },
+      "tech_sutwinb_voiselectb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiSelectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1041
+      },
+      "tech_sutwinb_voiselecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiSelecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 718
+      },
+      "tech_sutwinb_voicreateb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_TWIN/AudioFile_SUTwinb_VoiCreateb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1604
+      },
+      "tech_sumigfi_voimovattk": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMovAttk.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1260
+      },
+      "tech_sumigfi_voimovattj": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMovAttj.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 924
+      },
+      "tech_sumigfi_voimovatti": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMovAtti.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 885
+      },
+      "tech_sumigfi_voimovatth": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMovAtth.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 913
+      },
+      "tech_sumigfi_voimovattg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMovAttg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 988
+      },
+      "tech_sumigfi_voimovattf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMovAttf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1187
+      },
+      "tech_sumigfi_voimovatte": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMovAtte.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 951
+      },
+      "tech_sumigfi_voimovattd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMovAttd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1051
+      },
+      "tech_sumigfi_voimovattc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMovAttc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 938
+      },
+      "tech_sumigfi_voimovattb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMovAttb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1065
+      },
+      "tech_sumigfi_voimovatta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMovAtta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 969
+      },
+      "tech_sumigfi_voicreatec": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiCreatec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1912
+      },
+      "tech_sumigfi_voimoveh": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMoveh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 906
+      },
+      "tech_sumigfi_voimoveg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMoveg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1124
+      },
+      "tech_sumigfi_voimovef": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMovef.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 990
+      },
+      "tech_sumigfi_voimovee": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMovee.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 724
+      },
+      "tech_sumigfi_voimoved": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMoved.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1396
+      },
+      "tech_sumigfi_voimovec": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMovec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 986
+      },
+      "tech_sumigfi_voimoveb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMoveb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 829
+      },
+      "tech_sumigfi_voimovea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiMovea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 888
+      },
+      "tech_sumigfi_voiselectg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiSelectg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 668
+      },
+      "tech_sumigfi_voiselectf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiSelectf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1517
+      },
+      "tech_sumigfi_voiselecte": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiSelecte.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1272
+      },
+      "tech_sumigfi_voiselectd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiSelectd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1210
+      },
+      "tech_sumigfi_voiselectc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiSelectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1040
+      },
+      "tech_sumigfi_voiselectb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiSelectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1113
+      },
+      "tech_sumigfi_voiselecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_MIG/AudioFile_SUMigFi_VoiSelecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 697
+      },
+      "tech_sukirov_voiattackf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiAttackf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2284
+      },
+      "tech_sukirov_voiattacke": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiAttacke.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1991
+      },
+      "tech_sukirov_voiattackd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiAttackd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1700
+      },
+      "tech_sukirov_voiattackc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiAttackc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1652
+      },
+      "tech_sukirov_voiattackb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiAttackb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2155
+      },
+      "tech_sukirov_voiattacka": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiAttacka.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1291
+      },
+      "tech_sukirov_voicreatea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiCreatea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2005
+      },
+      "tech_sukirov_voimoveh": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiMoveh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1326
+      },
+      "tech_sukirov_voimoveg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiMoveg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1312
+      },
+      "tech_sukirov_voimovef": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiMovef.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 945
+      },
+      "tech_sukirov_voimovee": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiMovee.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 776
+      },
+      "tech_sukirov_voimoved": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiMoved.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1335
+      },
+      "tech_sukirov_voimovec": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiMovec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1791
+      },
+      "tech_sukirov_voimoveb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiMoveb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 923
+      },
+      "tech_sukirov_voimovea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiMovea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1162
+      },
+      "tech_sukirov_voiselectf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiSelectf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1663
+      },
+      "tech_sukirov_voiselecte": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiSelecte.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1228
+      },
+      "tech_sukirov_voiselectd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiSelectd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1853
+      },
+      "tech_sukirov_voiselectc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiSelectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1412
+      },
+      "tech_sukirov_voiselectb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiSelectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1921
+      },
+      "tech_sukirov_voiselecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_KIROV/AudioFile_SUKirov_VoiSelecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1724
+      },
+      "tech_sudesol_voiattspece": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiAttSpece.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1650
+      },
+      "tech_sudesol_voiattspecd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiAttSpecd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1651
+      },
+      "tech_sudesol_voiattspecc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiAttSpecc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2084
+      },
+      "tech_sudesol_voiattspecb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiAttSpecb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1259
+      },
+      "tech_sudesol_voiattspeca": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiAttSpeca.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2091
+      },
+      "tech_sudesol_voiattackh": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiAttackh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1403
+      },
+      "tech_sudesol_voiattackg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiAttackg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2372
+      },
+      "tech_sudesol_voiattackf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiAttackf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1570
+      },
+      "tech_sudesol_voiattacke": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiAttacke.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1896
+      },
+      "tech_sudesol_voiattackd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiAttackd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1451
+      },
+      "tech_sudesol_voiattackc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiAttackc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1888
+      },
+      "tech_sudesol_voiattackb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiAttackb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1038
+      },
+      "tech_sudesol_voiattacka": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiAttacka.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1459
+      },
+      "tech_sudesol_voicreatea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiCreatea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1920
+      },
+      "tech_sudesol_voimovei": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiMovei.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1921
+      },
+      "tech_sudesol_voimoveh": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiMoveh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2067
+      },
+      "tech_sudesol_voimoveg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiMoveg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1062
+      },
+      "tech_sudesol_voimovef": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiMovef.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1061
+      },
+      "tech_sudesol_voimovee": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiMovee.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 633
+      },
+      "tech_sudesol_voimoved": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiMoved.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 921
+      },
+      "tech_sudesol_voimovec": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiMovec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 733
+      },
+      "tech_sudesol_voimoveb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiMoveb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1804
+      },
+      "tech_sudesol_voimovea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiMovea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1622
+      },
+      "tech_sudesal_selectd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesal_selectD.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1998
+      },
+      "tech_sudesal_selectc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesal_selectC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2082
+      },
+      "tech_sudesal_selectb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesal_selectB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1672
+      },
+      "tech_sudesal_selecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesal_selectA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1895
+      },
+      "tech_sudesol_voiselectg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiSelectg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1713
+      },
+      "tech_sudesol_voiselectf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiSelectf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1605
+      },
+      "tech_sudesol_voiselecte": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiSelecte.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1435
+      },
+      "tech_sudesol_voiselectd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiSelectd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1983
+      },
+      "tech_sudesol_voiselectc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiSelectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2091
+      },
+      "tech_sudesol_voiselectb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiSelectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1051
+      },
+      "tech_sudesol_voiselecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiSelecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1369
+      },
+      "tech_sudesol_voicreateb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_DESOL/AudioFile_SUDesol_voiCreateb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1674
+      },
+      "tech_sugrind_voimvattl": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMvAttl.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1402
+      },
+      "tech_sugrind_voimvattk": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMvAttk.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1098
+      },
+      "tech_sugrind_voimvattj": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMvAttj.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1172
+      },
+      "tech_sugrind_voimvatti": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMvAtti.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1518
+      },
+      "tech_sugrind_voimvatth": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMvAtth.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1220
+      },
+      "tech_sugrind_voimvattg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMvAttg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1728
+      },
+      "tech_sugrind_voimvattf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMvAttf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1234
+      },
+      "tech_sugrind_voimvatte": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMvAtte.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1386
+      },
+      "tech_sugrind_voimvattd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMvAttd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1362
+      },
+      "tech_sugrind_voimvattc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMvAttc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1299
+      },
+      "tech_sugrind_voimvattb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMvAttb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1262
+      },
+      "tech_sugrind_voimvatta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMvAtta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1116
+      },
+      "tech_sugrind_voicreatec": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiCreatec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1219
+      },
+      "tech_sugrind_voimovei": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMovei.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 568
+      },
+      "tech_sugrind_voimoveh": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMoveh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 983
+      },
+      "tech_sugrind_voimoveg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMoveg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 965
+      },
+      "tech_sugrind_voimovef": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMovef.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 750
+      },
+      "tech_sugrind_voimovee": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMovee.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1138
+      },
+      "tech_sugrind_voimoved": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMoved.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1897
+      },
+      "tech_sugrind_voimovec": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMovec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1147
+      },
+      "tech_sugrind_voimoveb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMoveb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1886
+      },
+      "tech_sugrind_voimovea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiMovea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 563
+      },
+      "tech_sugrind_voiselecth": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiSelecth.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 580
+      },
+      "tech_sugrind_voiselectg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiSelectg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1457
+      },
+      "tech_sugrind_voiselectf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiSelectf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1147
+      },
+      "tech_sugrind_voiselecte": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiSelecte.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1041
+      },
+      "tech_sugrind_voiselectd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiSelectd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 439
+      },
+      "tech_sugrind_voiselectc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiSelectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 699
+      },
+      "tech_sugrind_voiselectb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiSelectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1030
+      },
+      "tech_sugrind_voiselecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiSelecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 636
+      },
+      "tech_sugrind_voicreateb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiCreateb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1502
+      },
+      "tech_sugrind_voicreatea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_GRIND/AudioFile_SUGrind_voiCreatea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1383
+      },
+      "tech_sumorta_voiattspece": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiAttSpece.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1557
+      },
+      "tech_sumorta_voiattspecd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiAttSpecd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 795
+      },
+      "tech_sumorta_voiattspecc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiAttSpecc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 875
+      },
+      "tech_sumorta_voiattspecb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiAttSpecb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 806
+      },
+      "tech_sumorta_voiattspeca": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiAttSpeca.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1371
+      },
+      "tech_sumorta_voiattacke": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiAttacke.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1201
+      },
+      "tech_sumorta_voiattackd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiAttackd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1331
+      },
+      "tech_sumorta_voiattackc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiAttackc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1330
+      },
+      "tech_sumorta_voiattackb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiAttackb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1944
+      },
+      "tech_sumorta_voiattacka": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiAttacka.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1070
+      },
+      "tech_sumorta_voicreatec": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiCreatec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1414
+      },
+      "tech_sumorta_voimoveg": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiMoveg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 751
+      },
+      "tech_sumorta_voimovef": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiMovef.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 764
+      },
+      "tech_sumorta_voimovee": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiMovee.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 779
+      },
+      "tech_sumorta_voimoved": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiMoved.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 583
+      },
+      "tech_sumorta_voimovec": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiMovec.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 732
+      },
+      "tech_sumorta_voimoveb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiMoveb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 747
+      },
+      "tech_sumorta_voimovea": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiMovea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 846
+      },
+      "tech_sumorcycle_selectd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorCycle_selectD.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1032
+      },
+      "tech_sumorcycle_selectc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorCycle_selectC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1699
+      },
+      "tech_sumorcycle_selectb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorCycle_selectB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1501
+      },
+      "tech_sumorcycle_selecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorCycle_selectA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1513
+      },
+      "tech_sumorta_voiselectf": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiSelectf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1407
+      },
+      "tech_sumorta_voiselecte": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiSelecte.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 915
+      },
+      "tech_sumorta_voiselectd": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiSelectd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1063
+      },
+      "tech_sumorta_voiselectc": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiSelectc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 835
+      },
+      "tech_sumorta_voiselectb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiSelectb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 862
+      },
+      "tech_sumorta_voiselecta": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiSelecta.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1076
+      },
+      "tech_sumorta_voicreateb": {
+        "file": "res://assets/ra3/t1_soviet/R3S_BIKE/AudioFile_SUMorta_voiCreateb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1703
+      }
+    }
+  }
+}

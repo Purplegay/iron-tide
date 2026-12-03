@@ -194,7 +194,8 @@ static func draw_bar(ci: CanvasItem, rect: Rect2, frac: float, fill: Color,
 static var _rank_textures: Dictionary = {}
 
 static func uses_ra3_ranks(unit_data: Dictionary) -> bool:
-	return str(unit_data.get("id", "")).begins_with("R3")
+	var id := str(unit_data.get("id", ""))
+	return id.begins_with("R3") or id.begins_with("C4")
 
 ## Keep the RID alive after CanvasItem._draw returns, even for unselected units.
 static func rank_texture(rank: int, unit_data: Dictionary = {}) -> Texture2D:

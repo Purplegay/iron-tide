@@ -153,6 +153,12 @@ func _draw() -> void:
 	_drawn_radius = radius
 	if frame < 0 or _ore_texture == null:
 		return
+	# On real-3D RA3 skirmish maps (e.g. ra3_infinity_isle), overlapping center ore cells
+	# share their exact coordinates with the native 3D OreNode deposit (Ra3MapStructure3D nb_orenode)
+	# so both RA2 harvester gathering and RA3 center-pad mining work seamlessly without covering
+	# the 3D terrain with flat RA2 2D yellow scatter sprites.
+	if DisplayServer.get_name() != "headless" and Ra3SkirmishBackdrop3D.has_3d_map(BattleRequest.native_ore_map()):
+		return
 	# Overlay pixels already contain RA2's diamond projection. Cancel the camera's
 	# ground shear before drawing, so the original 60x30 patch is not flattened twice.
 	Iso.begin(self)

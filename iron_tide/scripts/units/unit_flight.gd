@@ -51,6 +51,12 @@ func setup(actor) -> void:
 		no_wobbles = true
 		_height_px = height * HEIGHT_PIXEL
 		return
+	if unit.is_air and unit.unit_id.begins_with("R3"):
+		_setup_ra3_air()
+		return
+	if unit.is_air and unit.unit_id.begins_with("C4"):
+		_setup_cnc4_air()
+		return
 	var row: Dictionary = GameData.ra2_source_units.get(unit.unit_id, {})
 	var raw: Dictionary = {}
 	for key in row.get("extra", {}): raw[str(key).to_lower()] = row.extra[key]
@@ -98,6 +104,36 @@ func setup(actor) -> void:
 	acceleration = maxf(1.0, acceleration)
 	# YR JumpjetWobbles is wobbles per second (not per logic tick).
 	_wobble_freq = wobble * TAU
+	_height_px = height * HEIGHT_PIXEL
+
+func _setup_ra3_air() -> void:
+	# SovietAntiGroundAircraft / FighterAircraft / BomberAircraft in Locomotor.xml.
+	# Keep the dedicated Uprising gunship orbit above. Other air units hover.
+	var twin := unit.unit_id == "R3S_TWIN"
+	jumpjet = true
+	balloon = true
+	landable = false
+	height = (130.0 if twin else 175.0) * 1.5 / HEIGHT_PIXEL
+	horizontal_speed = maxf(1.0, unit.base_speed)
+	turn_rate = PI / ((1.0 if twin else 2.0) * BattleClock.NORMAL_SCALE)
+	acceleration = horizontal_speed / ((0.5 if twin else 1.0) * BattleClock.NORMAL_SCALE)
+	# Continuous takeoff adapter, 10 native height units per rule tick.
+	climb = 10.0 * 1.5 * TICKS / HEIGHT_PIXEL
+	no_wobbles = true
+	_height_px = height * HEIGHT_PIXEL
+
+func _setup_cnc4_air() -> void:
+	# Preserve the GDI roster's existing hover scale and authored cruise speeds.
+	# Deployment and transformations are explicit orders, never idle landings.
+	jumpjet = true
+	balloon = true
+	landable = false
+	height = 500.0
+	climb = 300.0
+	horizontal_speed = maxf(1.0, unit.base_speed)
+	turn_rate = TAU * 4.0 / 256.0 * TICKS
+	acceleration = horizontal_speed * 2.0
+	no_wobbles = true
 	_height_px = height * HEIGHT_PIXEL
 
 ## Death is already credited. Only the SHP and its separation from the ground advance here.
@@ -198,11 +234,11 @@ func travel(destination: Vector2, delta: float, arrival := 5.0) -> bool:
 	unit._move_water_safe()
 	return false
 
-func can_land() -> bool:
-	return can_land_at(unit.position)
+func can_land(boarding := false) -> bool:
+	return can_land_at(unit.position, boarding)
 
-func can_land_at(center: Vector2) -> bool:
-	if not landable or balloon: return false
+func can_land_at(center: Vector2, boarding := false) -> bool:
+	if (not landable or balloon) and not (boarding and unit.unit_id == "R3S_TWIN"): return false
 	var world = unit._battle_world()
 	if world == null or world.path_service == null: return false
 	# A transport may descend beside waiting infantry, but never onto terrain

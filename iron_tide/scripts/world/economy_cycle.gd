@@ -26,10 +26,16 @@ static func unload_seconds() -> float:
 	_unload_sec_cache = maxf(0.01, float(econ.get("adapter", {}).get("unload_seconds", 1.0)))
 	return _unload_sec_cache
 
+static func unload_for(unit) -> float:
+	if unit.unit_id == "R3S_MINER":
+		# SDK delivery uses game seconds. Keep the shared RA2 catalog and its save fingerprint intact.
+		return float(GameData.raw_docs["ra3_soviet_t1.json"].miner_delivery_seconds) * BattleClock.NORMAL_SCALE
+	return unload_seconds()
+
 ## Preserve elapsed fraction if an older compatible snapshot stored a 4s unload.
 ## Already-paid cargo was removed at payment time; never restore or repay it.
 static func normalize_unload(unit) -> void:
-	var seconds := unload_seconds()
+	var seconds := unload_for(unit)
 	if unit.unload_time == seconds:
 		if unit._unload_work != 0.0: unit._unload_work = 0.0
 		return
@@ -41,6 +47,9 @@ static func normalize_unload(unit) -> void:
 
 static func income_factor(world, owner: String) -> float:
 	var count := 0
+	if world is Battle and world.uses_yr_economy(owner):
+		var rank := BattleRequest.house_difficulty(owner)
+		count = int(preload("res://data/ra2/retail_skirmish.json").data.virtual_purifiers[2-rank])
 	for b in world.buildings:
 		if is_instance_valid(b) and not b.is_queued_for_deletion() and b.hp > 0.0 \
 				and b.data.get("tags", []).has("purifier") and world.economy_owner(b) == owner and b.is_operational():
@@ -49,7 +58,7 @@ static func income_factor(world, owner: String) -> float:
 
 # Each point uses the same nine terrain samples and exact footprint test. A
 # refinery entrance can share the static candidates for its five adjacent points.
-static func _static_sites_clear(world, sites: PackedVector2Array, radius: float, buildings: Array, ignore_building, ignore_ore) -> bool:
+static func _static_sites_clear(world, sites: PackedVector2Array, radius: float, buildings: Array, ignore_building, ignore_ore, amphibious := false) -> bool:
 	var n_sites := sites.size()
 	if n_sites == 0: return true
 	var ring8 := _get_ring8()
@@ -66,11 +75,11 @@ static func _static_sites_clear(world, sites: PackedVector2Array, radius: float,
 		if px > max_x: max_x = px
 		if py < min_y: min_y = py
 		if py > max_y: max_y = py
-		if px < 0.0 or py < 0.0 or px >= map_sz or py >= map_sz or world.in_water_world(pos):
+		if px < 0.0 or py < 0.0 or px >= map_sz or py >= map_sz or (not amphibious and world.in_water_world(pos)):
 			return false
 		for ri in 8:
 			var p := pos + ring8[ri] * radius
-			if p.x < 0.0 or p.y < 0.0 or p.x >= map_sz or p.y >= map_sz or world.in_water_world(p):
+			if p.x < 0.0 or p.y < 0.0 or p.x >= map_sz or p.y >= map_sz or (not amphibious and world.in_water_world(p)):
 				return false
 	for candidate in buildings:
 		if not is_instance_valid(candidate) or not candidate is Building or candidate == ignore_building: continue
@@ -98,13 +107,13 @@ static func _static_sites_clear(world, sites: PackedVector2Array, radius: float,
 				if sites[si].distance_squared_to(np) < lim_sq: return false
 	return true
 
-static func landing_clear(world, pos: Vector2, radius: float, ignore_unit = null, ignore_building = null, ignore_ore = null, traverse_ore := false, ignore_traffic := false) -> bool:
+static func landing_clear(world, pos: Vector2, radius: float, ignore_unit = null, ignore_building = null, ignore_ore = null, traverse_ore := false, ignore_traffic := false, amphibious := false) -> bool:
 	var indexed: bool = world is Battle and world.units.size() >= 96
 	var nearby: Array = []
 	if indexed:
 		var extent: float = maxf(world.neighborhood.max_footprint, world.neighborhood.max_unit_radius + 3.0)
 		nearby = world.neighborhood.nearby(pos, radius + extent)
-	if not _static_sites_clear(world, PackedVector2Array([pos]), radius, nearby if indexed else world.buildings, ignore_building, ignore_ore):
+	if not _static_sites_clear(world, PackedVector2Array([pos]), radius, nearby if indexed else world.buildings, ignore_building, ignore_ore, amphibious):
 		return false
 	if not ignore_traffic:
 		for u in (nearby if indexed else world.units):
@@ -121,7 +130,7 @@ static func landing_clear(world, pos: Vector2, radius: float, ignore_unit = null
 
 ## Moving miners cross ore; resource growth and other placement callers still reserve it.
 static func miner_landing_clear(world, pos: Vector2, radius: float, miner) -> bool:
-	return landing_clear(world, pos, radius, miner, null, null, true)
+	return landing_clear(world, pos, radius, miner, null, null, true, false, is_instance_valid(miner) and miner.is_amphibious)
 
 ## Static access only: a vehicle waiting in the FIFO must not cause refinery hopping.
 static func refinery_accessible(miner, refinery) -> bool:
@@ -129,7 +138,7 @@ static func refinery_accessible(miner, refinery) -> bool:
 	if world == null:
 		return true
 	var dock: Vector2 = refinery.refinery_dock_point(miner.radius)
-	var stage: Vector2 = dock + refinery.refinery_dock_direction() * miner.DOCK_STAGE_BACK
+	var stage: Vector2 = dock + refinery.dock_outward() * miner.DOCK_STAGE_BACK
 	var sites := PackedVector2Array()
 	for i in 5: sites.append(stage.lerp(dock, i / 4.0))
 	var radius: float = miner.radius + 3.0
@@ -137,9 +146,9 @@ static func refinery_accessible(miner, refinery) -> bool:
 	if world is Battle and world.units.size() >= 96:
 		var center := stage.lerp(dock, 0.5)
 		buildings = world.neighborhood.nearby(center, radius + world.neighborhood.max_footprint + center.distance_to(stage) + 0.01)
-	if not _static_sites_clear(world, sites, radius, buildings, refinery, null): return false
+	if not _static_sites_clear(world, sites, radius, buildings, refinery, null, miner.is_amphibious): return false
 	# Chrono miners can return across disconnected regions; ordinary miners cannot.
-	return miner.unit_id == "CMIN" or world.path_service.nearest_reachable(stage, miner.global_position, false, 2).distance_to(stage) <= miner.DOCK_STOP
+	return miner.unit_id == "CMIN" or world.path_service.nearest_reachable(stage, miner.global_position, false, 2, miner.is_amphibious).distance_to(stage) <= miner.DOCK_STOP
 
 static func chrono_return(unit, delta: float) -> bool:
 	if unit.unit_id != "CMIN" or unit.cargo <= 0.0 or unit._dock_phase != 0:
@@ -195,6 +204,12 @@ static func miner_status(unit) -> String:
 	if unit.chrono_return_elapsed > 0.0:
 		var delay := maxf(0.01, float(GameData.ra2_economy.get("chrono_return_seconds", 16.0 / 15.0)))
 		return "超时空返场 · %d%%" % int(unit.chrono_return_elapsed / delay * 100.0)
+	if unit.unit_id == "R3S_MINER" and unit.special.has("ore_docking"):
+		match unit.special.ore_docking.get("leg", ""):
+			"ref_out": return "驶离精炼厂"
+			"mine_in", "mine_lane": return "前往矿井"
+			"prepare": return "矿井正在备矿"
+			"load": return "正在装矿"
 	match unit.harvest_state:
 		"harvesting": return "正在采矿"
 		"unloading": return "正在卸矿"

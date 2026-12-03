@@ -72,7 +72,20 @@ def safe_id(name: str) -> str:
     return re.sub(r"[^\w.-]", "_", name).lower()
 
 
-def parse_ckmp(raw: bytes):
+def resolve_map_key(archive, requested):
+    query = requested.replace("/", chr(92)).casefold()
+    paths = [k for k in archive.entries if k.lower().endswith(".map")]
+    exact = [k for k in paths if k.casefold() == query or
+             k.rsplit(chr(92), 1)[-1].casefold().removesuffix(".map") == query.removesuffix(".map")]
+    matches = exact or [k for k in paths if query and query in k.casefold()]
+    if not matches:
+        raise FileNotFoundError(f"Map {requested!r} not found in {archive.path}")
+    if len(matches) != 1:
+        raise ValueError(f"Ambiguous map {requested!r}: {matches}")
+    return matches[0]
+
+
+def ckmp_records(raw: bytes):
     if raw[:4] == b"EAR\x00":
         raw = eu.unpack(raw[8:])
     elif len(raw) > 2 and raw[1] == 0xFB:
@@ -92,18 +105,62 @@ def parse_ckmp(raw: bytes):
         sid = struct.unpack_from("<I", raw, pos)[0]
         pos += 4
         strings[sid] = s
-    chunks = {}
-    while pos + 10 <= len(raw):
+    records = []
+    while pos < len(raw):
         cid, ver, sz = struct.unpack_from("<IHI", raw, pos)
-        pos += 10
-        chunks[strings.get(cid, f"UNK_{cid}")] = (ver, raw[pos:pos + sz])
-        pos += sz
-    return strings, chunks
+        start = pos + 10
+        end = start + sz
+        if end > len(raw):
+            raise ValueError(f"Chunk {cid} exceeds document at {pos}")
+        records.append((strings.get(cid, f"UNK_{cid}"), ver, pos, raw[start:end]))
+        pos = end
+    return strings, records
+
+
+def parse_ckmp(raw: bytes):
+    strings, records = ckmp_records(raw)
+    return strings, {name: (ver, data) for name, ver, _, data in records}
+
+
+_TERRAIN_XML_MAP: dict[str, str] | None = None
+
+
+def _terrain_xml_lookup() -> dict[str, str]:
+    global _TERRAIN_XML_MAP
+    if _TERRAIN_XML_MAP is not None:
+        return _TERRAIN_XML_MAP
+    mapping: dict[str, str] = {}
+    xml_path = ROOT / "refs/ea-modding-support/Uprising/Xml/Terrain/Terrain.xml"
+    if xml_path.exists():
+        import xml.etree.ElementTree as ET
+        try:
+            root = ET.parse(xml_path).getroot()
+            for el in root.iter():
+                if el.tag.split("}")[-1] == "TerrainAsset":
+                    tid = el.get("id", "").strip()
+                    tex = el.get("Texture", "").strip()
+                    if tid and tex:
+                        mapping[tid.lower()] = f"art\\terrain\\{tex.lower()}"
+        except Exception:
+            pass
+    _TERRAIN_XML_MAP = mapping
+    return mapping
 
 
 def resolve_terrain_tga(tname: str, tbig_lower: dict[str, str]) -> str | None:
     low = tname.lower()
-    cands = [f"art\\terrain\\{low}.tga", f"art\\terrain\\t{low}.tga"]
+    xml_map = _terrain_xml_lookup()
+    if low in xml_map and xml_map[low] in tbig_lower:
+        return tbig_lower[xml_map[low]]
+    # WorldBuilder sometimes omits the leading zero of the texture number.
+    padded = re.sub(r"(?<!\d)(\d)$", r"0\1", low)
+    if padded in xml_map and xml_map[padded] in tbig_lower:
+        return tbig_lower[xml_map[padded]]
+    cands = [
+        f"art\\terrain\\{low}.tga",
+        f"art\\terrain\\t{low}.tga",
+        f"art\\terrain\\tmisc_{low}.tga",
+    ]
     pref_map = [
         ("cliff_", "tclif_"), ("grass_", "tgras_"), ("snow_", "tsnow_"),
         ("dirt_", "tdirt_"), ("sand_", "tsand_"), ("gravel_", "tgrav_"),
@@ -113,6 +170,8 @@ def resolve_terrain_tga(tname: str, tbig_lower: dict[str, str]) -> str | None:
     for a, b in pref_map:
         if low.startswith(a):
             cands.append(f"art\\terrain\\{b}{low[len(a):]}.tga")
+    if padded != low:
+        cands += [s.replace(low, padded) for s in cands]
     for c in cands:
         if c in tbig_lower:
             return tbig_lower[c]
@@ -545,6 +604,8 @@ def main():
     span_x = args.span_x if args.span_x > 0 else args.span
     span_y = args.span_y if args.span_y > 0 else args.span
 
+    map_big = eu.Big(args.game / args.big)
+    map_key = resolve_map_key(map_big, args.map)
     out_dir = DEFAULT_OUT_ROOT / args.out_id
     props_dir = out_dir / "props"
     tex_dir = out_dir / "textures"
@@ -557,10 +618,6 @@ def main():
     tex_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"=== Importing RA3 Uprising 3D Map: {args.map} -> {args.out_id} ===", flush=True)
-    map_big = eu.Big(args.game / args.big)
-    map_key = next((k for k in map_big.entries if args.map.lower() in k.lower() and k.lower().endswith(".map")), None)
-    if not map_key:
-        raise FileNotFoundError(f"Map {args.map} not found in {args.big}")
     map_dir_prefix = map_key.rsplit("\\", 1)[0] + "\\"
     raw = map_big.read(map_key)
     strings, chunks = parse_ckmp(raw)

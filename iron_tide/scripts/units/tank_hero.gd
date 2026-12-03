@@ -100,7 +100,7 @@ static func tick(unit,delta:float) -> bool:
 	unit.modulate=Color(0.45,0.4,0.35)
 	# Fixed recovery budget: damage is never overwritten by a timer-derived HP.
 	var recovery_time:=minf(maxf(delta,0),maxf(0,float(wreck.left)))
-	unit.hp=minf(unit.max_hp,unit.hp+unit.max_hp*(1.0-WRECK_START_FRACTION)*recovery_time/REVIVE_SECONDS)
+	unit.restore_hp_direct(unit.max_hp*(1.0-WRECK_START_FRACTION)*recovery_time/REVIVE_SECONDS)
 	wreck.left-=delta
 	unit.display_name="%s · 复苏残骸 %d%% · %d 秒" % [wreck.name,roundi(unit.hp/unit.max_hp*100),ceili(maxf(0,wreck.left))]
 	unit.velocity=Vector2.ZERO

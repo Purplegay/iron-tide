@@ -20,7 +20,7 @@ static func unlock(id:String) -> bool:
 static func boarded(u) -> void:
 	if not AlliedAbilities.alive(u) or u.logistics.passengers.is_empty() or R.temporary(u):return
 	var w=u._battle_world()
-	if match_valid(w) and not u.special.has("convoy") and (u.side!="ally" or unlock("FV")):promote(u,w,MetaProgress)
+	if match_valid(w) and not u.special.has("convoy") and u.side=="ally" and not BattleRequest.is_ai_house(u.side) and unlock("FV"):promote(u,w,MetaProgress)
 	if not u.special.has("convoy"):return
 	var s:Dictionary=u.special.convoy
 	if u.special.hero_command_rank>=1 and not s.has("ride_cd"):
@@ -37,7 +37,7 @@ static func collected(u) -> void:
 	if u.side=="ally" and match_valid(u._battle_world()) and unlock("HARV"):u.special.erase("convoy_miner_hit")
 
 static func promote(u,w,meta) -> bool:
-	if not AlliedAbilities.alive(u) or u.unit_id not in IDs or R.temporary(u) or u.special.has("academy_hero") or w==null:return false
+	if not AlliedAbilities.alive(u) or u.side != "ally" or BattleRequest.is_ai_house(u.side) or u.unit_id not in IDs or R.temporary(u) or u.special.has("academy_hero") or w==null:return false
 	var used:Dictionary=w.allied_state.get_or_add("convoy_deployed",{}).get_or_add(u.side,{})
 	if used.has(u.unit_id):return false
 	used[u.unit_id]=true

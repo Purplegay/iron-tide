@@ -139,7 +139,7 @@ static func recruit(ai,j: Dictionary,key: String,retail) -> bool:
 			if need==0: break
 		if need==0: continue
 		ready=false
-		if queued or ai.battle.ai_population_full(ai.house_id) or not GameData.unit_in_production_catalog(id): continue
+		if queued or ai.battle.ai_population_full(ai.house_id) or not GameData.unit_in_production_catalog(id) or not GameData.ai_product_allowed(id): continue
 		var in_line:=0
 		for b in side_bldgs:
 			if ai.battle.actor_alive(b) and b.side==ai.house_id: in_line+=b.production.count(id)

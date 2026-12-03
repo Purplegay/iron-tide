@@ -32,4 +32,4 @@ static func screen_center(unit,canvas:Node2D) -> Vector2:
 	var zoom:float=camera.zoom.x if camera!=null else 1.0
 	var bar:Rect2=unit.hp_bar_rect()
 	# Keep the label centered over the same art-bound anchor as the health bar.
-	return canvas.get_global_transform_with_canvas()*canvas.to_local(unit.global_position)+bar.get_center()*zoom-Vector2(0,26)
+	return canvas.get_global_transform_with_canvas()*canvas.to_local(unit.presentation_position())+(bar.get_center()-Vector2(0,unit._ground_lift_px()))*zoom-Vector2(0,26)

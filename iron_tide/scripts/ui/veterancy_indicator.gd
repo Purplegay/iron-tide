@@ -47,7 +47,7 @@ static func screen_center(unit, canvas: Node2D, badge_width := 0.0, cooldown_edg
 		var zoom: float = camera.zoom.x if camera != null else 1.0
 		var bar: Rect2 = unit.hp_bar_rect()
 		cooldown_edge = CooldownLayout.right_edge(CooldownLayout.center(canvas, unit.presentation_position(),
-			bar.end.x, bar.get_center().y, zoom))
+			bar.end.x, bar.get_center().y - unit._ground_lift_px(), zoom))
 	# The badge's draw origin is floored; round the left edge up to preserve the gap.
 	return Vector2(ceilf(cooldown_edge.x + COOLDOWN_GAP) + badge_width * 0.5, cooldown_edge.y)
 

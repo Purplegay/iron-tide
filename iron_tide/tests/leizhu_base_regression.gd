@@ -105,7 +105,7 @@ func eligibility() -> void:
 				if kind=="ra3":unit.unit_id="R3HAMMER"
 				if kind=="pending":battle.path_service.water_rects=[Rect2(Vector2.ZERO,Vector2(battle.map_size,battle.map_size))]
 				if kind!="direct":Gifts.produced(battle,producer,unit)
-			if kind=="enemy":check(get_hero("enemy")!=null and get_hero()==null,"independent same-owner enemy gift")
+			if kind=="enemy":check(get_hero("enemy")==null and get_hero()==null and not battle.allied_state.has(LG.KEY),"enemy AI production never triggers Leizhu gift")
 			elif kind=="pending":
 				check(get_hero()==null and battle.allied_state[LG.KEY].ally.pending,"blocked terrain keeps pending gift without overlap")
 				var codec=BattleSaves.Snapshot.new();var snapshot:Dictionary=codec.capture(battle);codec.restore(battle,snapshot)

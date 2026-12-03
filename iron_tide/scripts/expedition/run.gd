@@ -23,10 +23,12 @@ func load_run() -> bool:
 	var loaded:=read_file(FILE)
 	if loaded.is_empty():return false
 	if not loaded.has("cycle"):loaded.cycle=preload("res://scripts/expedition/cycle_letters.gd").cycle(MetaProgress.settled_matches,Catalog.TOTAL)-(1 if MetaProgress.settled_matches.has("expedition:%s:%d"%[loaded.id,Catalog.TOTAL]) else 0)
-	for key in ["catalog","licenses","active_roster"]:
-		loaded[key]=loaded.get(key,[]).filter(func(id):return not str(id).begins_with("R3"))
+	var rules_mod=preload("res://scripts/expedition/rules.gd")
+	var loaded_country:=str(loaded.get("country","美国"))
+	for key in ["catalog","licenses","active_roster","training_permits"]:
+		if loaded.has(key):loaded[key]=loaded.get(key,[]).filter(func(id):return rules_mod.same_game_unit(loaded_country,str(id)))
 	for key in ["survivors","reinforcements","special_squads"]:
-		loaded[key]=loaded.get(key,[]).filter(func(row):return not str(row.id).begins_with("R3"))
+		loaded[key]=loaded.get(key,[]).filter(func(row):return rules_mod.same_game_unit(loaded_country,str(row.id)))
 	for id:String in Army.available(loaded):
 		Army.license_unit(loaded,id)
 	Army.Talents.freeze_unlocks(loaded.frozen)
@@ -188,9 +190,11 @@ func equip_keepsake(id:String) -> bool:
 func offer_partners(next:Dictionary) -> void:
 	if int(next.stage)<11:return
 	const Gifts=preload("res://scripts/expedition/commander_keepsakes.gd")
+	const Rules=preload("res://scripts/expedition/rules.gd")
+	var player_country:=str(next.get("country","美国"))
 	for id:String in Gifts.carried(next):
 		for partner:String in Gifts.ITEMS[id].partners:
-			if partner.begins_with("R3"):continue
+			if not Rules.same_game_unit(player_country,partner):continue
 			if partner not in next.catalog:next.catalog.append(partner)
 
 func heroes(country:String) -> Array:
@@ -476,7 +480,7 @@ func prepare_battle() -> bool:
 		if key in ["opening_orders", "opening_plan_name"]: continue
 		if key not in ["enemy_logistics","enemy_unit_upgrades","ai_nuke_levels","brutal_three","final_damage_cap","final_damage_threshold","house_training","mixed_damage_caps","native_ore_map"]:
 			context[key]=state.frozen[key].duplicate(true) if state.frozen[key] is Dictionary or state.frozen[key] is Array else state.frozen[key]
-	context.expedition={"id":state.id,"token":state.token,"stage":state.stage,"hero":state.hero,"hero_wounded":state.hero_wounded,"buffs":state.buffs.duplicate(),
+	context.expedition={"id":state.id,"country":state.country,"token":state.token,"stage":state.stage,"hero":state.hero,"hero_wounded":state.hero_wounded,"buffs":state.buffs.duplicate(),
 		"heroes":Heroes.owned(state),"wounded_heroes":Heroes.wounded(state),
 		"licenses":state.licenses.duplicate(),"catalog":state.catalog.duplicate(),"condition":route.condition.id,"title":route.title}
 	# A healthy recruited commando brings a training permit for this stage.
@@ -576,27 +580,43 @@ func settle(world,win:bool) -> bool:
 	var front_reward:=int(next.route.get("front_bonus",0))
 	reward+=field_reward+front_reward
 	next.field_contacts=next.get("field_contacts",[]).duplicate(true)
+	var rules_mod=preload("res://scripts/expedition/rules.gd")
 	for contact:Dictionary in field.get("contacts",[]):
 		var catalog_mod=preload("res://scripts/expedition/contact_catalog.gd")
 		var profile:Dictionary=catalog_mod.PEOPLE.get(contact.id,{})
-		for unit_id:String in catalog_mod.permits_of(profile):
-			var permits:Array=next.get_or_add("training_permits",[])
-			if unit_id not in permits:
-				permits.append(unit_id)
-				report.get_or_add("training_permits",[]).append(unit_id)
-			if unit_id not in next.catalog:next.catalog.append(unit_id)
-			if unit_id not in next.licenses:next.licenses.append(unit_id)
+		var contact_country:=str(profile.get("country",contact.get("country","")))
+		if rules_mod.contact_grants_build_rights(str(next.get("country","")),contact_country):
+			for unit_id:String in catalog_mod.permits_of(profile):
+				if not rules_mod.same_game_unit(str(next.get("country","")),unit_id):continue
+				var permits:Array=next.get_or_add("training_permits",[])
+				if unit_id not in permits:
+					permits.append(unit_id)
+					report.get_or_add("training_permits",[]).append(unit_id)
+				if unit_id not in next.catalog:next.catalog.append(unit_id)
+				if unit_id not in next.licenses:next.licenses.append(unit_id)
+		else:
+			report.get_or_add("cross_game_contacts",[]).append({"id":contact.id,"name":contact.name,"country":contact_country,"stage":int(contact.stage)})
 		if not next.field_contacts.any(func(old):return old.id==contact.id and old.stage==contact.stage):next.field_contacts.append(contact.duplicate(true))
 	report.reward_breakdown={"基础及精英":Campaign.victory_supplies(int(next.stage),bool(next.route.get("elite",false))),"限时目标":Campaign.OPTIONAL_SUPPLIES if world.allied_state.get("expedition_optional",false) else 0,"后勤装备":30*int(next.buffs.get("supplies",0))+mini(30,lost*8*int(next.buffs.get("salvage",0))),"藏品":Relics.victory_supplies(next)}
 	report.reward_breakdown["战场支线与实验室"]=field_reward
 	report.reward_breakdown["多线作战"]=front_reward
 	report.field_contacts=field.get("contacts",[]).duplicate(true)
 	report.labs_secured=lab_reward
+	var income:=Income.stage_income(int(next.stage),field)
+	if income.has("cnc4_xp"):report.cnc4_xp=income.cnc4_xp
 	report.reward=reward
 	next.battle_reports.append(report)
 	next.supply_action="战斗胜利"
 	next.supplies+=reward
-	next.history.append({"stage":next.stage,"map":next.route.map,"difficulty":Catalog.difficulty(next.stage),"supplies":reward,"income":Income.quote(int(next.stage))})
+	next.history.append({"stage":next.stage,"map":next.route.map,"difficulty":Catalog.difficulty(next.stage),"supplies":reward,"income":income})
+	for objective in field.get("objectives",[]):
+		if objective.get("kind","")=="gdi_patrol" and objective.get("done",false) and not objective.get("failed",false):
+			next.history.back().gdi_patrol=objective.pledge.duplicate()
+			report.gdi_patrol=objective.pledge.duplicate()
+			if objective.has("chapter") and int(objective.chapter)<8:
+				next.history.back().gdi_chapter=int(objective.chapter)
+				report.gdi_chapter=int(objective.chapter)
+			break
 	next.last_map=next.route.map
 	next.reinforcements=[]
 	if int(next.stage)==Catalog.TOTAL:next.phase="complete"
@@ -678,8 +698,10 @@ func collect(world,heal:=true) -> Array:
 	# Queued chronoshift reinforcements never entered the battle, so they cannot
 	# be dead or wounded. Carry each pending unit into the next camp intact.
 	if is_instance_valid(world):
+		var rules_mod=preload("res://scripts/expedition/rules.gd")
+		var player_country:=str(state.get("country","美国"))
 		for pending:Dictionary in world.allied_state.get("expedition_reinforcement_plan",[]):
-			if pending.get("radio_copy",false) or str(pending.id).begins_with("R3"):continue
+			if pending.get("radio_copy",false) or not rules_mod.same_game_unit(player_country,str(pending.id)):continue
 			result.append({"id":str(pending.get("id","")),"excluded":bool(pending.get("excluded",false)),"hp":float(pending.get("hp",1.0)),"alert_start_one":bool(pending.get("alert_start_one",false)),"rank":int(pending.get("rank",0)),"xp":float(pending.get("xp",0.0)),"hero":str(pending.get("hero","")),"variant":str(pending.get("variant",""))})
 	return result
 
@@ -731,7 +753,9 @@ func item_valid(run:Dictionary,item:Dictionary) -> bool:
 	return true
 
 func item_problem(run:Dictionary,item:Dictionary) -> String:
-	if str(item.get("id","")).begins_with("R3"):return "红警3兵种不参与远征"
+	var item_id:=str(item.get("id",""))
+	if item_id.begins_with("R3") or (GameData.unit_index.has(item_id) and str(item.get("kind","")) in ["unit","special_unit","reinforce","specialization","native","training","hero"] and not preload("res://scripts/expedition/rules.gd").same_game_unit(str(run.get("country","美国")),item_id)):
+		return "不同游戏兵种仅开放增援权，不开放建造权"
 	if item.kind=="blueprint":return "量产图纸已取消；全部天赋由同兵种共享"
 	if item.kind=="special_unit" and not Market.special_useful(run,item.id,int(item.tier)):return "该兵种已解锁全部天赋或无需特装攻防加成"
 	if item.kind=="buff" and int(run.buffs.get(item.id,0))>=3:return "该装备已满 3 级"

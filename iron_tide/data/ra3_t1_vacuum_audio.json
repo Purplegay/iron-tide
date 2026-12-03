@@ -1,0 +1,42 @@
+{
+  "sounds": {
+    "specs": {
+      "r3sfx_vacuum_start": {
+        "source": "Multisound:SOV_VacuumBomb_Explosion1MS",
+        "sounds": [
+          "r3sfx_spvacum_explo3"
+        ],
+        "volume": 220,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 40.90909
+      },
+      "r3sfx_vacuum_flash": {
+        "source": "AudioEvent:SOV_VacuumBomb_Explosion2",
+        "sounds": [
+          "r3sfx_spvacum_explo2a"
+        ],
+        "volume": 50,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 40.90909
+      }
+    },
+    "entries": {
+      "r3sfx_spvacum_explo3": {
+        "file": "res://assets/ra3/t1_soviet/vacuum_audio/AudioFile_SPVacum_explo3.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 8700
+      },
+      "r3sfx_spvacum_explo2a": {
+        "file": "res://assets/ra3/t1_soviet/vacuum_audio/AudioFile_SPVacum_explo2A.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 4005
+      }
+    }
+  }
+}

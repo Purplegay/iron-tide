@@ -160,9 +160,9 @@ func play_molotov_explosion_sfx() -> bool:
 static func _load_molotov_model() -> Dictionary:
 	if not _molotov_mesh_cache.is_empty():
 		return _molotov_mesh_cache
-	if not FileAccess.file_exists(MOLOTOV_MODEL_PATH):
+	if not AssetIO.has_json(MOLOTOV_MODEL_PATH):
 		return {}
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(MOLOTOV_MODEL_PATH))
+	var parsed = AssetIO.load_json(MOLOTOV_MODEL_PATH, null)
 	if not (parsed is Dictionary):
 		return {}
 	var meshes_raw: Array = parsed.get("meshes", [])

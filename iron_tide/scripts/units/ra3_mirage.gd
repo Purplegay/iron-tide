@@ -53,7 +53,7 @@ static func info(unit) -> Dictionary:
 	return {"id": SKILL, "name": "关闭幻影场" if active else "开启幻影场", "toggle": true, "active": active,
 		"desc": "Q 切换幻影场：停止开炮，隐藏范围内友方地面步兵和载具；不隐藏自身或其他开场坦克。友军开火、受伤或被反隐侦测时暴露。关闭后恢复棱镜炮。切换冷却 2 秒。",
 		"ready": AlliedAbilities.alive(unit) and unit.embarked_in == null and not unit.repairing and unit._stun_timer <= 0.0 and not AlliedAbilities.frozen(unit) and left <= 0.0,
-		"cd_left": left, "cooldown": 2.0, "cd_frac": left / 2.0, "glyph": "guard", "icon": "res://assets/ra3/mirage/presentation/" + ("field_off.png" if active else "field_on.png")}
+		"cd_left": left, "cooldown": 2.0, "cd_frac": left / 2.0, "native_seconds": true, "glyph": "guard", "icon": "res://assets/ra3/mirage/presentation/" + ("field_off.png" if active else "field_on.png")}
 
 static func toggle(unit) -> bool:
 	if not handles(unit) or not info(unit).ready: return false
@@ -113,6 +113,7 @@ static func shoot(unit, target, weapon: Dictionary, damage: float, bonuses: Dict
 	Ra3WeaponFx.spawn(unit, target, unit._weapon_muzzle())
 	Ra3MirageAudio.ensure(unit).fire()
 	var primary_bonus:=bonuses.duplicate()
+	primary_bonus.economy_unit=unit.unit_id
 	var factor:float=unit.FactionCards.primary_shot(unit,target,primary_bonus)
 	schedule_hit(unit, target, weapon, damage*factor, primary_bonus)
 	preload("res://scripts/units/ra3_scatter.gd").fire(unit, target, weapon, bonuses)

@@ -10,6 +10,8 @@ if ($taskRun.Equals($taskRoot, [StringComparison]::OrdinalIgnoreCase) -or
     $taskRun.StartsWith($taskRoot + "\", [StringComparison]::OrdinalIgnoreCase)) {
     throw "Use a new RunRoot outside the development workspace."
 }
+& node (Join-Path $taskRoot "tools/check-cross-economy.mjs")
+if ($LASTEXITCODE -ne 0) { throw "Cross-game unit pricing or mapping is incomplete." }
 $taskProject = Join-Path $taskRun "project"
 New-Item -ItemType Directory -Path $taskProject -Force | Out-Null
 $taskPreviousProject = $env:IRON_TIDE_PROJECT

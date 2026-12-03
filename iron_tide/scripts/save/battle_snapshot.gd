@@ -217,6 +217,10 @@ func restore(world, snapshot: Dictionary) -> void:
 		world.skirmish_ai.tuning = GameData.skirmish_ai_tuning(world.skirmish_ai.difficulty)
 		world.skirmish_ai._build_unit_pool()
 	LightningStorm.restore(world)
+	if world.allied_state.has("cnc4_crawler_class"):
+		world.cnc4_crawler_class = str(world.allied_state["cnc4_crawler_class"])
+	Cnc4Progression.sync_all_visuals(world)
+	preload("res://scripts/rules/ra3_soviet_protocols.gd").restore(world)
 	if world.allied_state.has("yr_virus_clouds"): preload("res://scripts/world/yr_virus_cloud.gd").restore(world)
 	if not world.allied_state.get("yr_vehicle_debris", []).is_empty(): preload("res://scripts/core/yr_vehicle_debris.gd").restore(world)
 	for index in range(1, records.size()):
@@ -243,7 +247,7 @@ func restore(world, snapshot: Dictionary) -> void:
 			if object.side == "neutral":
 				BattleRequest.sync_unit_target_groups(object, false)
 			# setup() used the base unit outfit before the saved hero identity was restored.
-			if object.special.has("academy_hero") or object.special.get("convoy_projected_skin",false) or object.special.has("expedition_wave_arrival") or object.special.get("expedition_escort_raider",false) or object.special.get("expedition_reinforcement_paint",false): object.refresh_house_color()
+			if object.special.has("academy_hero") or object.special.get("convoy_projected_skin",false) or object.special.has("expedition_wave_arrival") or object.special.get("expedition_escort_raider",false) or object.special.get("expedition_reinforcement_paint",false) or object.special.has("gdi_patrol"): object.refresh_house_color()
 			if object.unit_id=="YURIKO":
 				object.yuriko_model.sync_actor(object,0.0)
 				if world.actor_alive(object) and world.allied_state.get("yuriko_summoned",false) and (object.special.has("psi_support_left") or object.side=="ally"):
@@ -281,6 +285,9 @@ func restore(world, snapshot: Dictionary) -> void:
 				object._recompute_bonuses()
 			AlliedAbilities.install(object)
 			UnitSkillLayout.ensure(object)
+			if object.unit_id in ["R3S_MINER", "R3S_DESOL"] and is_instance_valid(object._ra3_model):
+				object._ra3_model.restore_mode_pose()
+			if object.special.has("t1_fall_rate") and object.special.has("para_height"): object.T1.mark_airborne(object)
 			preload("res://scripts/units/electric_cards.gd").restore(object)
 			if object.unit_id == "FV":
 				object.logistics.capacity = 1
@@ -292,16 +299,24 @@ func restore(world, snapshot: Dictionary) -> void:
 			object.path_field = null
 			object._path_epoch = -1
 		if object is Building:
+			if object.data.has("cnc4_model") and object.special.has("cnc4_facing"):
+				object.set_cnc4_facing(int(object.special["cnc4_facing"]))
 			preload("res://scripts/buildings/tesla_pulse.gd").configure(object)
 			if object.building_id == "CAOILD" or (world.mission.get("id") == "yr_allied_first" and (object.building_id.begins_with("CAPOWR0") or object.special.has("allied_first_room"))):
 				object.refresh_house_color()
-			if object.building_id == "RA3_OBSPOST":
+			var ra3_tech := preload("res://scripts/world/native_maps.gd").RA3_TECH
+			if ra3_tech.has(object.building_id):
+				object.data.capturable = true
+				object.data.unsellable = true
+				object.display_name = ra3_tech[object.building_id][0]
+				object.refresh_house_color()
+			elif object.building_id == "RA3_OBSPOST":
 				object.data.capturable = true
 				object.data.unsellable = true
 				object.display_name = "科技观察站"
 				object.refresh_house_color()
-			elif object.building_id == "RA3_TIKIHUT":
-				object.display_name = "提基草屋"
+			elif object.building_id == "RA3_TIKIHUT" or object.building_id.begins_with("RA3_CIV_"):
+				object.display_name = "提基草屋" if object.building_id == "RA3_TIKIHUT" else "可驻军建筑"
 				object.data.fire_ports = preload("res://scripts/world/civilian_sites.gd").HOUSE_PORTS
 			preload("res://scripts/world/american_paradrop.gd").configure(object)
 			world.Hollywood.configure_facility(object)

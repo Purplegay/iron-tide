@@ -46,8 +46,9 @@ func setup(battle,restored:bool) -> bool:
 		deploy_late_guards(int(Rules.context().stage))
 	if not ensure_basic_ferry(restored):return false
 	if restored and world.allied_state.has("expedition_reinforcement_plan"):
-		reinforcement_plan=world.allied_state.expedition_reinforcement_plan.filter(func(r):return not str(r.id).begins_with("R3")).duplicate(true)
-		world.allied_state.expedition_legion_initial=world.allied_state.get("expedition_legion_initial",[]).filter(func(r):return not str(r.id).begins_with("R3"))
+		var player_country := Rules.player_country()
+		reinforcement_plan=world.allied_state.expedition_reinforcement_plan.filter(func(r):return Rules.same_game_unit(player_country,str(r.id))).duplicate(true)
+		world.allied_state.expedition_legion_initial=world.allied_state.get("expedition_legion_initial",[]).filter(func(r):return Rules.same_game_unit(player_country,str(r.id)))
 		reinforcement_clock=float(world.allied_state.get("expedition_reinforcement_clock",0.0))
 	else:
 		reinforcement_plan=preload("res://scripts/expedition/reinforcement_plan.gd").build(Expedition.state)
@@ -300,6 +301,7 @@ func deploy(id:String,hero_id:=""):
 	return world.spawn_unit(id,"ally",point,producer)
 
 func unit_died(unit) -> void:
+	if is_instance_valid(unit) and unit is Unit and unit.special.has("gdi_patrol"):return
 	if is_instance_valid(unit) and unit.special.get("expedition_radio_copy",false):return
 	if is_instance_valid(field_ops) and is_instance_valid(unit) and unit is Unit and unit.special.has("field_box"):field_ops.carrier_died(unit)
 	if Rules.active() and not world.ended and is_instance_valid(unit):preload("res://scripts/expedition/red_alert.gd").defeated(world,unit)

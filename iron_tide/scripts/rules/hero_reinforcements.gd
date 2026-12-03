@@ -6,6 +6,7 @@ const P=preload("res://scripts/units/peregrine.gd")
 static func produced(world,factory,unit) -> void:
 	if not BattleRequest.extensions_enabled() or world.gm_unit_lab or bool(world.grand_sector_mode) or not BattleRequest.combat_context.get("expedition",{}).is_empty():return
 	if not AlliedAbilities.alive(unit) or not is_instance_valid(factory) or factory.battle!=world or factory.side!=unit.side or not world.buildings.has(factory):return
+	if unit.side != "ally" or BattleRequest.is_ai_house(unit.side):return
 	if unit.unit_id=="HARV" and not unit.special.has("convoy_paid_product"):
 		unit.special.convoy_paid_product=true
 		if MetaProgress.Academy.reinforcement_unlocked("HARV",unit.side):preload("res://scripts/units/convoy_heroes.gd").promote(unit,world,MetaProgress)
@@ -36,6 +37,7 @@ static func tick(world,dt:float) -> void:
 	for side:String in world.allied_state.get(KEY,{}):
 		var row:Dictionary=world.allied_state[KEY][side]
 		if not row.pending:continue
+		if side != "ally" or BattleRequest.is_ai_house(side):row.pending=false;continue
 		if not P.eligible_owner(world,side):row.pending=false;continue
 		if not MetaProgress.Academy.reinforcement_unlocked("ORCA",side):row.pending=false;continue
 		if world.house_defeated(side):row.pending=false;continue

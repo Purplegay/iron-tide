@@ -4,12 +4,69 @@ extends RefCounted
 
 class Silhouette extends Node2D:
 	var pose: Array = []
+	var model_3d: Dictionary = {}
 	var radius := 0.0
 	var tint := Color.WHITE
+	var lift := 0.0
 	var _textures: Dictionary = {}
+	var _snap_3d: Dictionary = {}
+	var _warmup_frames := 0
+
+	func setup_3d() -> void:
+		if model_3d.is_empty():
+			set_process(false)
+			return
+		var kind := str(model_3d.get("kind", ""))
+		if kind == "cnc4":
+			_snap_3d = Cnc4BuildingModel.build_fog_snapshot(self, model_3d, tint, radius)
+		elif kind == "ra3_map":
+			_snap_3d = Ra3MapStructure3D.build_fog_snapshot(self, model_3d, tint)
+		if not _snap_3d.is_empty():
+			_warmup_frames = 2
+			set_process(true)
+			queue_redraw()
+		else:
+			set_process(false)
+
+	func sync_3d_view() -> void:
+		if _snap_3d.is_empty():
+			return
+		var kind := str(_snap_3d.get("kind", ""))
+		if kind == "cnc4":
+			Cnc4BuildingModel.sync_fog_snapshot_view(_snap_3d)
+		elif kind == "ra3_map":
+			Ra3MapStructure3D.sync_fog_snapshot_view(_snap_3d)
+		_warmup_frames = maxi(_warmup_frames, 1)
+		set_process(true)
+		queue_redraw()
+
+	func _process(_delta: float) -> void:
+		if _warmup_frames <= 0 or _snap_3d.is_empty():
+			set_process(false)
+			return
+		var vp: SubViewport = _snap_3d.get("viewport")
+		if vp != null and is_instance_valid(vp):
+			vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		queue_redraw()
+		_warmup_frames -= 1
+		if _warmup_frames <= 0:
+			set_process(false)
 
 	func _draw() -> void:
-		Iso.begin(self)
+		Iso.begin_lifted(self, lift)
+		if not _snap_3d.is_empty():
+			var kind := str(_snap_3d.get("kind", ""))
+			var vp: SubViewport = _snap_3d.get("viewport")
+			if kind == "cnc4":
+				draw_colored_polygon(Iso.ell(Vector2(0, radius * 0.32), radius * 1.15, radius * 1.15), Color(0.0, 0.0, 0.0, 0.34))
+				if not bool(_snap_3d.get("dropping", false)) and vp != null and is_instance_valid(vp):
+					var col := Color(1, 1, 1, 0.86) if bool(_snap_3d.get("under_construction", false)) else Color.WHITE
+					draw_texture_rect(vp.get_texture(), _snap_3d.draw_rect, false, col)
+				return
+			elif kind == "ra3_map":
+				if vp != null and is_instance_valid(vp):
+					draw_texture_rect(vp.get_texture(), _snap_3d.draw_rect, false)
+					return
 		if pose.is_empty():
 			var base := Vector2(0, radius * 0.35)
 			Iso.box(self, base, radius * 1.5, radius * 1.5, radius * 0.85, tint.darkened(0.35), tint.lightened(0.2))
@@ -42,6 +99,7 @@ static func engineer_cursor_for(building: Building) -> String:
 func observe(building: Building) -> void:
 	var point := building.global_position
 	var pose: Array = building.fog_pose()
+	var model_3d: Dictionary = building.fog_model_3d()
 	var bid: int = building._cached_instance_id if building._cached_instance_id != 0 else building.get_instance_id()
 	var mat := building.material
 	var bside: String = building.side
@@ -52,12 +110,16 @@ func observe(building: Building) -> void:
 	var meta = _observe_meta.get(point)
 	if meta != null and records.has(point) and meta[0] == bid and is_same(meta[1], mat) \
 		and meta[2] == bside and meta[3] == bcol and meta[4] == brad and meta[5] == bdepth and meta[11] == ecursor:
-		if is_same(meta[10], pose):
+		if is_same(meta[10], pose) and meta[13] == model_3d:
 			return
 		meta[10] = pose
-		records[point] = {"pose": pose, "radius": brad, "color": bcol,
+		meta[13] = model_3d
+		var updated := {"pose": pose, "radius": brad, "color": bcol,
 			"radar": meta[9], "paint": meta[6], "skin": meta[7], "hollywood": meta[8], "depth": bdepth,
 			"engineer_cursor": ecursor, "footprint": meta[12]}
+		if not model_3d.is_empty():
+			updated["model_3d"] = model_3d
+		records[point] = updated
 		return
 	var paint := 0
 	var skin := 0
@@ -71,10 +133,13 @@ func observe(building: Building) -> void:
 	if (not BattleRequest.skirmish and BattleRequest.mission_id == "yr_time_shift") or HouseColor.allied_first() or HouseColor.head_games() or HouseColor.allied_finale() or HouseColor.deja_vu() or HouseColor.hollywood_enemy(bside):
 		radar = bcol
 	var footprint: PackedVector2Array = building.footprint_poly()
-	records[point] = {"pose": pose, "radius": brad, "color": bcol,
+	var entry := {"pose": pose, "radius": brad, "color": bcol,
 		"radar": radar, "paint": paint, "skin": skin, "hollywood": hollywood, "depth": bdepth,
 		"engineer_cursor": ecursor, "footprint": footprint}
-	_observe_meta[point] = [bid, mat, bside, bcol, brad, bdepth, paint, skin, hollywood, radar, pose, ecursor, footprint]
+	if not model_3d.is_empty():
+		entry["model_3d"] = model_3d
+	records[point] = entry
+	_observe_meta[point] = [bid, mat, bside, bcol, brad, bdepth, paint, skin, hollywood, radar, pose, ecursor, footprint, model_3d]
 
 func forget(point: Vector2) -> void:
 	records.erase(point)
@@ -121,13 +186,19 @@ func publish(fog, observed: Dictionary) -> void:
 func _show(fog, point: Vector2, row: Dictionary) -> void:
 	var node := Silhouette.new()
 	node.pose = row.pose
+	node.model_3d = row.get("model_3d", {})
 	node.radius = row.radius
 	node.tint = row.color
-	node.material = HouseColor.material_for(row.color, row.paint, row.skin, row.hollywood)
+	node.lift = float(node.model_3d.get("lift", 0.0)) if not node.model_3d.is_empty() else 0.0
+	if node.model_3d.is_empty():
+		node.material = HouseColor.material_for(row.color, row.paint, row.skin, row.hollywood)
+	else:
+		node.material = null
 	node.z_as_relative = false
 	node.z_index = row.depth
 	fog.add_child(node)
 	node.global_position = point
+	node.setup_3d()
 	_nodes[point] = node
 	shown[point] = row
 
@@ -135,7 +206,9 @@ func sync_view() -> void:
 	var view := Vector2(Iso.eff_angle(), Iso.K)
 	if _view == view: return
 	_view = view
-	for node in _nodes.values(): node.queue_redraw()
+	for node in _nodes.values():
+		node.sync_3d_view()
+		node.queue_redraw()
 
 ## Pick a fog-remembered structure purely from the player's last observed memory.
 func pick_engineer_site(world_p: Vector2) -> Dictionary:
@@ -208,7 +281,40 @@ static func valid(data) -> bool:
 			if not row.footprint is PackedVector2Array or row.footprint.size() > 32: return false
 			for vertex in row.footprint:
 				if not vertex.is_finite(): return false
+		if row.has("model_3d") and not valid_model_3d(row.model_3d): return false
 	return true
+
+static func valid_model_3d(m) -> bool:
+	if not m is Dictionary or m.size() > 24: return false
+	var kind = m.get("kind")
+	if not kind is String: return false
+	if kind == "cnc4":
+		var folder = m.get("folder")
+		if not folder is String or ".." in (folder as String) or "\\" in (folder as String):
+			return false
+		if not m.get("building_id") is String: return false
+		if not (folder as String).begins_with("res://assets/cnc4/"):
+			var bd:=GameData.get_building(m.building_id)
+			if not bd.has("ra3_angle") or folder!=bd.get("cnc4_model") or not m.get("t1_water",false) is bool: return false
+		for num_key in ["world_angle", "turret_angle", "build_progress", "frame_size", "scale", "lift"]:
+			var v = m.get(num_key)
+			if not (v is float or v is int) or not is_finite(float(v)): return false
+		var tier = m.get("tech_tier")
+		if not tier is int or tier < 1 or tier > 3: return false
+		for bool_key in ["has_aimed", "damaged", "under_construction", "dropping"]:
+			if not m.get(bool_key) is bool: return false
+		return true
+	if kind == "ra3_map":
+		for id_key in ["map_id", "struct_id"]:
+			var s = m.get(id_key)
+			if not s is String or (s as String).is_empty() or "/" in (s as String) or "\\" in (s as String) or ".." in (s as String):
+				return false
+		if not m.get("neutral") is bool: return false
+		for num_key in ["damaged", "lift"]:
+			var v = m.get(num_key)
+			if not (v is float or v is int) or not is_finite(float(v)): return false
+		return true
+	return false
 
 static func valid_color(color) -> bool:
 	return color is Color and Vector4(color.r, color.g, color.b, color.a).is_finite()

@@ -58,7 +58,7 @@ static func house_wall_site(world, owner:String, id:String, point:Vector2) -> bo
 	return true
 
 static func opening(ai) -> void:
-	if ai.enemy_base != "swarm":house_opening(ai.battle,ai.house_id,wall_id(ai),ai.ai_state)
+	if ai.enemy_base not in ["swarm","gdi"]:house_opening(ai.battle,ai.house_id,wall_id(ai),ai.ai_state)
 
 static func house_opening(world, owner:String, id:String, state:Dictionary) -> void:
 	if state.has("brutal_perimeter"): return
@@ -97,7 +97,7 @@ static func cover_point(ai) -> Vector2:
 
 static func request_cover(ai, owned: Array) -> void:
 	var world = ai.battle
-	if ai.enemy_base == "swarm" or not world.structure_jobs("defense",ai.house_id).is_empty() or world.structure_ready_count("defense",ai.house_id) > 0: return
+	if ai.enemy_base in ["swarm","gdi"] or not world.structure_jobs("defense",ai.house_id).is_empty() or world.structure_ready_count("defense",ai.house_id) > 0: return
 	var id := wall_id(ai)
 	if not GameData.ra2_prereq_ok(id, owned, world.allied_state, ai.house_id) or not ai._can_fund_structure(id, false): return
 	if cover_point(ai).is_finite():

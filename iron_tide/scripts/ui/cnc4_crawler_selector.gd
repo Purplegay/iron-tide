@@ -4,9 +4,11 @@ extends Control
 ## 严格对应 EA 官方 GDICrawlerB / GDICrawlerA / GDICrawlerC 三职业体系与原版图标。
 
 signal crawler_selected(crawler_class: String)
+signal selector_cancelled()
 
 var _battle = null
 var _selected := false
+var _mode := "opening"
 
 const CLASSES := [
 	{
@@ -17,9 +19,9 @@ const CLASSES := [
 		"accent": Color("f0a830"),
 		"badge": "重装突击 · 正面破阵",
 		"icon": "res://assets/cnc4/gdi/C4GDI_CRAWLER/button.png",
-		"stats": "生命值 3000  |  四足重型步履机动\n能源 +250  |  自动补给 +120/2s",
-		"exclusive": "★ 专属单位：泰坦 Mk.II 激光机甲\n• 通用单位：猎手坦克、区域装甲兵\n• 初始空降：进攻爬行者 + 2× 区域装甲兵",
-		"desc": "以高火力双足机甲与高速主战坦克为核心的地面矛头，擅长正面突破与快速压制敌方阵地。",
+		"stats": "生命值 3000  |  四足重型步履机动\n能源 +250  |  自动补给 +120/2s（随科技提升）",
+		"exclusive": "★ T1：斗牛犬、利爪、打击者、猎手、狼式、泰坦 Mk.II\n★ T2：突击队员、冲击波、沙暴悬浮导弹车\n★ T3：猛犸坦克 Mk.IV、乳齿象四足机甲、折射棱镜坦克",
+		"desc": "以完整 T1~T3 重装机甲、高速突击载具与超重型决战兵器为核心的地面矛头，正面摧毁一切防线。",
 	},
 	{
 		"id": "defense",
@@ -29,9 +31,9 @@ const CLASSES := [
 		"accent": Color("4cb8ff"),
 		"badge": "堡垒工事 · 阵地固守",
 		"icon": "res://assets/cnc4/gdi/C4GDI_CRAWLER_DEF/button.png",
-		"stats": "生命值 3600  |  重装装甲履带机动\n维修光环 250px (+20 HP/s)  |  防空/反甲自卫重炮",
-		"exclusive": "★ 专属建筑：守护者火炮、导弹防御塔\n• 通用单位：猎手坦克、区域装甲兵\n• 初始空降：防御爬行者 + 1× 守护者火炮 + 1× 区域装甲兵",
-		"desc": "最厚重的移动要塞，独享固定炮台与防空网修建权，并持续维修周围友军，步步为营锁死战线。",
+		"stats": "生命值 3000 + 护盾 600~1400  |  重装装甲履带\n维修光环 300px  |  双联范围爆破炮（T3 防空）",
+		"exclusive": "★ 专属建筑：守护者火炮、导弹防御塔（T2 强化装甲）\n• 通用单位：猎手坦克、区域装甲兵\n• 开局空降附赠：1× 守护者火炮 + 1× 区域装甲兵",
+		"desc": "最厚重的移动要塞，独享固定炮台与防空网修建权，自带 3D 能量护盾与范围友军维修，步步为营锁死战线。",
 	},
 	{
 		"id": "support",
@@ -41,14 +43,15 @@ const CLASSES := [
 		"accent": Color("44e3a8"),
 		"badge": "空中机动 · 强力维修",
 		"icon": "res://assets/cnc4/gdi/C4GDI_CRAWLER_SUP/button.png",
-		"stats": "生命值 2600  |  悬浮飞行母舰（跨海越障）\n强力维修光环 320px (+34 HP/s)  |  双联激光自卫",
-		"exclusive": "★ 专属单位：奥卡突击战机（制空与对地）\n• 通用单位：猎手坦克、区域装甲兵\n• 初始空降：支援爬行者 + 1× 奥卡战机 + 1× 区域装甲兵",
+		"stats": "生命值 2000  |  悬浮飞行母舰（跨海越障）\n强力维修光环 320px (+34~56 HP/s)  |  4 联防空对地导弹",
+		"exclusive": "★ 专属单位：奥卡突击战机（制空与对地）\n• 通用单位：猎手坦克、区域装甲兵\n• 开局空降附赠：1× 奥卡战机 + 1× 区域装甲兵",
 		"desc": "收起后化身高速空中悬浮母舰无视地形转场，自带大范围强效战地维修光环，掌控立体空袭节奏。",
 	},
 ]
 
-func setup(battle) -> void:
+func setup(battle, mode := "opening") -> void:
 	_battle = battle
+	_mode = mode
 	name = "Cnc4CrawlerSelector"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -94,15 +97,26 @@ func _build_ui() -> void:
 	sub_lbl.add_theme_color_override("font_color", Color("d8a848"))
 	header.add_child(sub_lbl)
 
+	var tier := Cnc4Progression.tech_tier(_battle, "ally") if _battle != null else 1
 	var title_lbl := Label.new()
-	title_lbl.text = "选择你的 GDI 移动爬行者职业（轨道空降部署）"
+	if _mode == "switch":
+		title_lbl.text = "自由切换 GDI 移动爬行者职业（免费轨道换装 · 当前 T%d 科技保留）" % tier
+	elif _mode == "respawn":
+		title_lbl.text = "轨道重构就绪 — 选择重新空降的 GDI 爬行者职业（T%d 科技保留）" % tier
+	else:
+		title_lbl.text = "选择你的 GDI 移动爬行者职业（轨道空降部署）"
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_lbl.add_theme_font_size_override("font_size", 24)
+	title_lbl.add_theme_font_size_override("font_size", 22)
 	title_lbl.add_theme_color_override("font_color", Color("f4f8ff"))
 	header.add_child(title_lbl)
 
 	var hint_lbl := Label.new()
-	hint_lbl.text = "点击下方任意职业卡片或按快捷键 [1] 进攻 / [2] 防御 / [3] 支援 立即呼叫轨道空降；部署后随时按 [J] 收起机动转场"
+	if _mode == "switch":
+		hint_lbl.text = "选择目标职业立即回收旧爬行者并轨道空降新系（退还队列费用、保留全部已造单位/防御塔与 T%d 科技）；按 [Esc] 取消切换" % tier
+	elif _mode == "respawn":
+		hint_lbl.text = "点击任意职业卡片或按 [1] 进攻 / [2] 防御 / [3] 支援 立即在基地锚点空降新爬行者"
+	else:
+		hint_lbl.text = "点击下方任意职业卡片或按快捷键 [1] 进攻 / [2] 防御 / [3] 支援 立即呼叫轨道空降；局内随时可在爬行者面板免费换系与升级科技"
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_lbl.add_theme_font_size_override("font_size", 13)
 	hint_lbl.add_theme_color_override("font_color", Color("9ab0cc"))
@@ -117,6 +131,17 @@ func _build_ui() -> void:
 
 	for spec in CLASSES:
 		cards.add_child(_build_card(spec))
+
+	if _mode == "switch":
+		var foot := HBoxContainer.new()
+		foot.alignment = BoxContainer.ALIGNMENT_CENTER
+		vbox.add_child(foot)
+		var cancel_btn := Button.new()
+		cancel_btn.text = "取消切换  [Esc]"
+		cancel_btn.custom_minimum_size = Vector2(220, 36)
+		cancel_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		cancel_btn.pressed.connect(_cancel)
+		foot.add_child(cancel_btn)
 
 func _build_card(spec: Dictionary) -> Control:
 	var accent: Color = spec["accent"]
@@ -141,8 +166,9 @@ func _build_card(spec: Dictionary) -> Control:
 	var top_row := HBoxContainer.new()
 	vb.add_child(top_row)
 
+	var is_current: bool = _mode == "switch" and _battle != null and str(_battle.cnc4_crawler_class) == str(spec["id"])
 	var badge := Label.new()
-	badge.text = str(spec["badge"])
+	badge.text = str(spec["badge"]) + ("  [当前职业]" if is_current else "")
 	badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	badge.add_theme_font_size_override("font_size", 12)
 	badge.add_theme_color_override("font_color", accent)
@@ -236,7 +262,8 @@ func _build_card(spec: Dictionary) -> Control:
 
 	# 底部空降按钮
 	var btn := Button.new()
-	btn.text = "轨道空降：%s  [%s]" % [str(spec["title"]), str(spec["key"])]
+	var verb := "切换并空降" if _mode == "switch" else ("重构空降" if _mode == "respawn" else "轨道空降")
+	btn.text = "%s：%s  [%s]" % [verb, str(spec["title"]), str(spec["key"])]
 	btn.custom_minimum_size = Vector2(0, 42)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var btn_st := StyleBoxFlat.new()
@@ -270,6 +297,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		elif kc == KEY_3 or kc == KEY_KP_3:
 			_choose("support")
 			get_viewport().set_input_as_handled()
+		elif kc == KEY_ESCAPE and _mode == "switch":
+			_cancel()
+			get_viewport().set_input_as_handled()
+
+func _cancel() -> void:
+	if _selected:
+		return
+	_selected = true
+	if _battle != null and is_instance_valid(_battle) and _battle.has_method("cancel_cnc4_class_switch"):
+		_battle.cancel_cnc4_class_switch()
+	selector_cancelled.emit()
+	queue_free()
 
 func _choose(crawler_class: String) -> void:
 	if _selected:

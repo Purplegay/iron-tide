@@ -62,3 +62,11 @@ Godot 4.7.2，隔离用户目录，tests/bridge_indicator_regression.tscn 在原
 - `tests/all_map_slope_audit.tscn`：**50 图 / 39 原图 0 失败（exit 0）**；
 - `tests/native_maps_regression.tscn`：`yr_shrapnel` 及全部 16 张带桥地图 0 失败（全仓 34 图中仅 3 张无桥地图 `yr_tsunami`/`yr_dustbowl`/`yr_newhghts` 存在既有斜坡出生点旧项）。
 - **待验证范围**：有头实机窗口中在《弹片山》远征旧档与《电路板》南桥中派工程师走入维修小屋修桥与部队过桥的实机画面观感待试玩确认。
+
+## 尤复全量遭遇战新增 45 张带桥图接入（2026-12-03）
+
+随尤复剩余 89 张官方遭遇战地图全量移植，新增 45 张含桥图（30 张新高桥纳入 `OVERPASS_IDS`、5 张高桥+低桥混合图、6 张天生预断高桥图、2 张天生预断低桥图、208 座有效桥跨、380 座 `CABHUT`）：
+- 补齐 6 大剧场全量 `Ovrps01..16` 与 `Ovrpsb01..16` 高桥桥头识别（含 `SNOW` 木质高桥 `781..796`）；
+- 打通高桥+低桥混合图立体分层渲染（`Ground` 加载 `*_bridge_ground.png`、`overpass` 仅绘高桥、`bridge_art` 的 `draw_low_only` 仅绘低桥）与按桥型分流的断桥坠毁结算；
+- 新增天生预断高桥（残边帧 `local 8 -> local 7`）自动配对补全与修复归位，同时放宽 `bind_bridge_huts()` 半径至 `CELL * 5.2` 以覆盖原图 5.0 格斜向高桥头小屋；
+- 无头隔离专项 `tests/yr_all_skirmish_audit.tscn` **3,136 / 3,136 PASS**，`high_bridge_overpass_regression` **93/93 PASS**，`hills_bridge_layers` / `hollywood_campaign --bridge-orders` 均通过。详见 [尤复全量遭遇战地图移植交接](SESSION_2026-12-03_YR_ALL_SKIRMISH_MAPS.md)。

@@ -22,6 +22,10 @@ var _unlock_source := ""
 var _unlock_tab := ""
 var _unlock_focus := ""
 var _unlock_choices: Dictionary = {}
+var _counter_enemy_ref: WeakRef = null
+var _counter_enemy_msec: int = 0
+var _counter_hl_sig := ""
+const COUNTER_MEMORY_MSEC := 3000
 
 var battle: Battle
 var expedition_save_and_leave: Callable
@@ -40,6 +44,11 @@ var power_label: Label
 var power_bar: PowerBarControl
 var power_plate: VBoxContainer
 var power_sub: Label
+var _cnc4_cp_plate: VBoxContainer
+var _cnc4_cp_label: Label
+var _cnc4_cp_remain: Label
+var _cnc4_cp_bar: Cnc4CpBar
+var _prod_cp_badges: Dictionary = {}
 var speed_btn: Button
 var pause_btn: Button
 var _load_pause_hint: Label
@@ -140,6 +149,7 @@ var sel_rank_icon: TextureRect
 var sel_xp_label: Label
 var sel_xp_bar: ProgressBar
 var cmd_buttons: Dictionary = {}
+const SovietCommand=preload("res://scripts/buildings/ra3_soviet_commands.gd")
 const TeslaPulse=preload("res://scripts/buildings/tesla_pulse.gd")
 const SkillClock=preload("res://scripts/ui/skill_cooldown_clock.gd")
 var _tesla_pulse_btn:Button
@@ -178,7 +188,7 @@ func set_extra_top_clearance(px: float) -> void:
 ## Selection uses live panel bounds, including collapsed/expanded layouts.
 func covers_world_pixel(pixel: Vector2) -> bool:
 	for panel in [_topbar, _minimap_frame, prod_panel, production_toggle, log_panel, log_btn, _expedition_tabs,
-			sel_panel, sel_strip, ability_panel, buff_panel, build_panel,
+			sel_panel, sel_strip, ability_panel, buff_panel, build_panel, _cnc4_powers_bar, _sw_sidebar, _protocol_bar,
 			unit_menu_toggle, cmd_hint, settings_panel, expedition_panel, tanker_bar, red_alert_panel]:
 		if is_instance_valid(panel) and panel.is_visible_in_tree() and panel.get_global_rect().has_point(pixel):
 			return true
@@ -260,6 +270,8 @@ func _connect_events() -> void:
 # ================================================================== 构建
 
 var _sw_sidebar
+var _protocol_bar
+var _cnc4_powers_bar: Cnc4PowersBar
 
 func make_support_button() -> Button:
 	return _sw_sidebar.make_support_button()
@@ -276,6 +288,11 @@ func _build_ui() -> void:
 	_sw_sidebar = preload("res://scripts/ui/superweapon_sidebar.gd").new()
 	root.add_child(_sw_sidebar)
 	_sw_sidebar.setup(battle)
+	_cnc4_powers_bar = Cnc4PowersBar.new()
+	_cnc4_powers_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	root.add_child(_cnc4_powers_bar)
+	_cnc4_powers_bar.setup(battle)
+
 	_build_cmd_hint(root)
 	_unit_menu = Control.new()
 	_unit_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -439,6 +456,9 @@ func _layout_hud() -> void:
 	# The roster now shares the deck's content container.
 	if _log_holder != null:
 		_log_holder.position.y = content_top + fps_label.size.y + 3.0
+	if is_instance_valid(_cnc4_powers_bar):
+		_cnc4_powers_bar.offset_left = 8.0
+		_cnc4_powers_bar.offset_top = content_top + 128.0
 	if cmd_hint != null:
 		cmd_hint.position = Vector2(486.0, content_top + extra_top_clearance)
 		cmd_hint.size.x = maxf(160.0, view_width - sidebar_width - 502.0)
@@ -537,6 +557,15 @@ func _layout_unit_menu_toggle() -> void:
 		_compact_vitals.offset_top = bottom - minimum.y
 		_compact_vitals.offset_bottom = bottom
 	_layout_red_alert()
+	_layout_protocols()
+
+func _layout_protocols() -> void:
+	if not is_instance_valid(_protocol_bar): return
+	var bottom := get_viewport().get_visible_rect().size.y
+	for item in [unit_menu_toggle, _compact_vitals, red_alert_panel]:
+		if is_instance_valid(item) and item.is_visible_in_tree() and item.global_position.x < 232:
+			bottom=minf(bottom,item.global_position.y)
+	_protocol_bar.arrange_at(bottom)
 
 func _build_settings(root: Control) -> void:
 	settings_panel = kit.ra_panel(kit.RA_PANEL, kit.RA_EDGE, 4, 12)
@@ -1053,6 +1082,14 @@ func _build_production(root: Control) -> void:
 	vb.add_child(deck_tabs)
 	_add_prod_tabs(_sync_campaign_deck())
 
+	_lane_tabs = GridContainer.new()
+	_lane_tabs.name = "SovietLaneTabs"
+	_lane_tabs.columns = 3
+	_lane_tabs.add_theme_constant_override("h_separation", 2)
+	_lane_tabs.add_theme_constant_override("v_separation", 2)
+	_lane_tabs.hide()
+	vb.add_child(_lane_tabs)
+
 	vb.add_child(kit.divider())
 	# RA2 / 尤复侧栏布局：竖直电量条紧贴建造单位区左侧，贯穿整个建造栏高度。
 	var deck_body := HBoxContainer.new()
@@ -1128,6 +1165,8 @@ func set_production_collapsed(collapsed: bool, remember := true) -> void:
 	production_collapsed = collapsed
 	_catalog_body.visible = not collapsed
 	_roster_body.visible = collapsed
+	if is_instance_valid(_lane_tabs):
+		_lane_tabs.visible = not collapsed and _soviet_lines() and not _builder_list.is_empty()
 	# Fade the plates only; child buttons, portraits and labels stay opaque.
 	prod_panel.self_modulate.a = 0.56 if collapsed else 1.0
 	sel_strip.self_modulate.a = 0.48
@@ -1182,6 +1221,29 @@ func _build_minimap(root: Control) -> void:
 	funds_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	power_label.reparent(resources, false)
 	power_plate.hide()
+	_cnc4_cp_plate = VBoxContainer.new()
+	_cnc4_cp_plate.name = "Cnc4CommandPointsPlate"
+	_cnc4_cp_plate.add_theme_constant_override("separation", 2)
+	_cnc4_cp_plate.mouse_filter = Control.MOUSE_FILTER_PASS
+	_cnc4_cp_plate.hide()
+	var cp_row := HBoxContainer.new()
+	cp_row.add_theme_constant_override("separation", 4)
+	cp_row.mouse_filter = Control.MOUSE_FILTER_PASS
+	_cnc4_cp_label = kit.make_label("人口(指挥点) 0 / 90", 12, Color("#9ce6ff"))
+	_cnc4_cp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cnc4_cp_label.clip_text = true
+	_cnc4_cp_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	cp_row.add_child(_cnc4_cp_label)
+	_cnc4_cp_remain = kit.make_label("余 90", 12, kit.COL_DIM)
+	_cnc4_cp_remain.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_cnc4_cp_remain.mouse_filter = Control.MOUSE_FILTER_PASS
+	cp_row.add_child(_cnc4_cp_remain)
+	_cnc4_cp_plate.add_child(cp_row)
+	_cnc4_cp_bar = Cnc4CpBar.new()
+	_cnc4_cp_bar.custom_minimum_size = Vector2(0, 8)
+	_cnc4_cp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cnc4_cp_plate.add_child(_cnc4_cp_bar)
+	vb.add_child(_cnc4_cp_plate)
 	minimap.setup(battle)
 
 # ================= 红警3 式底部选中单位条（选中单位在屏幕最下方的图标排） =================
@@ -1258,8 +1320,11 @@ func _layout_selection_strip() -> void:
 	var left := _log_holder.get_global_rect().end.x + gap
 	var right := _minimap_frame.get_global_rect().position.x - gap
 	_sw_sidebar.arrange(Vector2(left, fps_label.global_position.y), maxf(1.0, right - left))
+	var hint_y = _sw_sidebar.get_global_rect().end.y + gap if _sw_sidebar.visible else fps_label.global_position.y
+	if _protocol_bar:
+		_layout_protocols()
 	if is_instance_valid(cmd_hint):
-		cmd_hint.position.y = _sw_sidebar.get_global_rect().end.y + gap if _sw_sidebar.visible else fps_label.global_position.y
+		cmd_hint.position.y = hint_y
 	if not is_instance_valid(_roster_body): return
 	if not production_collapsed:
 		prod_panel.offset_bottom = -8.0
@@ -1512,6 +1577,8 @@ func _process(delta: float) -> void:
 		return
 	var _call_log_scope = _COUNTERS.enter(32) if _COUNTERS.owner != 0 else null
 	_performance_snapshot.sample_frame()
+	if is_instance_valid(battle) and (not battle.armed_build.is_empty() or is_instance_valid(_build_feedback)):
+		_sync_build_feedback()
 	if not _pending_portraits.is_empty():
 		var path: String = _pending_portraits.pop_back()
 		if ResourceLoader.exists(path): _roster_portraits[path] = load(path)
@@ -1548,6 +1615,7 @@ func _process(delta: float) -> void:
 		_update_buff_live()
 		_update_sw_live()
 		_update_refinery_live()
+		_refresh_counter_highlights()
 	_proc_tick += delta
 	# 建造/生产进度条需要更平滑：建筑忙碌时提高刷新频率
 	var _busy := false
@@ -1560,6 +1628,7 @@ func _process(delta: float) -> void:
 		_proc_tick = 0.0
 		if is_instance_valid(battle):
 			_sw_sidebar.refresh()
+			if _protocol_bar: _protocol_bar.refresh()
 			_enemy_alerts.refresh()
 			_defeat_notices.refresh()
 			_layout_selection_strip()
@@ -1627,6 +1696,42 @@ func _refresh_top() -> void:
 		ktxt += "   波次 %d" % battle.waves_cleared
 	if kill_label.text != ktxt:
 		kill_label.text = ktxt
+	_refresh_cnc4_cp()
+
+func _refresh_cnc4_cp() -> void:
+	if not is_instance_valid(_cnc4_cp_plate) or battle == null:
+		return
+	var show_cp := Cnc4Progression.Points.active(battle, "ally")
+	if _cnc4_cp_plate.visible != show_cp:
+		_cnc4_cp_plate.visible = show_cp
+		_layout_hud.call_deferred()
+	if not show_cp:
+		return
+	var u: Vector2i = Cnc4Progression.Points.usage(battle, "ally")
+	var cap: int = Cnc4Progression.Points.limit("ally")
+	var used: int = u.x + u.y
+	var remain: int = maxi(0, cap - used)
+	var text := "人口(指挥点) %d / %d" % [used, cap]
+	if u.y > 0:
+		text += " (+%d在训)" % u.y
+	if _cnc4_cp_label.text != text:
+		_cnc4_cp_label.text = text
+	var col := Cnc4CpBar.status_color(used, cap)
+	if not _cnc4_cp_label.has_theme_color_override(&"font_color") or _cnc4_cp_label.get_theme_color(&"font_color") != col:
+		_cnc4_cp_label.add_theme_color_override(&"font_color", col)
+	var rtxt := "已满" if remain <= 0 else "余 %d" % remain
+	if _cnc4_cp_remain.text != rtxt:
+		_cnc4_cp_remain.text = rtxt
+	var rcol: Color = Color("#ff6b5e") if remain <= 0 else (Color("#ffd35a") if float(used) / float(maxi(1, cap)) >= 0.80 else kit.COL_DIM)
+	if not _cnc4_cp_remain.has_theme_color_override(&"font_color") or _cnc4_cp_remain.get_theme_color(&"font_color") != rcol:
+		_cnc4_cp_remain.add_theme_color_override(&"font_color", rcol)
+	_cnc4_cp_bar.set_usage(u.x, u.y, cap)
+	var tip := "C&C4 人口上限（指挥点）\n在场部队：%d · 在训预占：%d · 上限：%d · 剩余：%d\n爬行者与防御建筑不占人口；单位阵亡或取消队列立即释放。" % [u.x, u.y, cap, remain]
+	if _cnc4_cp_plate.tooltip_text != tip:
+		_cnc4_cp_plate.tooltip_text = tip
+		_cnc4_cp_label.tooltip_text = tip
+		_cnc4_cp_remain.tooltip_text = tip
+		_cnc4_cp_bar.tooltip_text = tip
 
 func _refresh_mission_objectives() -> void:
 	if mission_objectives == null or battle == null: return
@@ -1931,12 +2036,18 @@ func _add_unit_info(first) -> void:
 	sel_xp_bar.add_theme_stylebox_override("fill", xp_fill)
 	experience.add_child(sel_xp_bar)
 	_refresh_veterancy_live(first)
+	if first is Unit and first.side == "ally" and str(first.unit_id) in Cnc4Progression.CRAWLER_MCVS:
+		var mcv_panel = preload("res://scripts/ui/cnc4_crawler_panel.gd").new()
+		sel_box.add_child(mcv_panel)
+		mcv_panel.setup(first)
 	_compact_vitals.visible = unit_menu_collapsed
 	_layout_unit_menu_toggle()
 
 	# 关键数据：一排小卡片
 func _unit_hover_details(unit) -> String:
-	var lines := PackedStringArray([EntityDescription.text(unit.data), unit.stance_label(), "护甲 %s · 射程 %d · 速度 %d" % [GameData.armor_label(unit.armor), unit.attack_range, unit.move_speed]])
+	var arm_lbl := CombatMath.tactical_armor_label(unit)
+	if arm_lbl.is_empty(): arm_lbl = GameData.armor_label(unit.armor)
+	var lines := PackedStringArray([EntityDescription.text(unit.data), unit.stance_label(), "护甲 %s · 射程 %d · 速度 %d" % [arm_lbl, unit.attack_range, unit.move_speed]])
 	if unit.is_harvester:
 		lines.append(EconomyCycle.miner_status(unit) + " · 货舱 " + _cargo_caption(unit))
 		lines.append("预计卸矿 $%d" % roundi(unit.cargo_value() * EconomyCycle.income_factor(battle, unit.side)))
@@ -2408,6 +2519,11 @@ func _update_sw_live() -> void:
 		_sw_btn = null
 		_sw_src = null
 		return
+	if _sw_src.building_id == "C4GDI_ION_CANNON":
+		_sw_btn.visible = Cnc4PlayerPowers.is_ion_source(_sw_src, "ally")
+		if _sw_btn.visible:
+			_sw_sidebar.update_ion_button(_sw_btn, false)
+		return
 	if _sw_src.superweapon.is_empty():
 		return
 	if _sw_src.sw_ready():
@@ -2535,35 +2651,47 @@ func _on_command_mode(mode: String) -> void:
 		if building_action_buttons[action].toggle_mode:
 			building_action_buttons[action].set_pressed_no_signal(action == mode)
 	if cmd_hint != null and is_instance_valid(cmd_hint):
-		cmd_hint.visible = mode != ""
+		var cnc4_pid := str(battle.cnc4_pending_power) if (battle != null and "cnc4_pending_power" in battle) else ""
+		cmd_hint.visible = (mode != "") or not cnc4_pid.is_empty()
 		if cmd_hint_label != null and is_instance_valid(cmd_hint_label):
-			match mode:
-				"superweapon":
-					var source = battle._armed_superweapon
-					var instruction := "点击地图指定目标"
-					if is_instance_valid(source) and source.sw_type().to_lower()=="chronosphere":
-						instruction = "选择传送目的地；紫色框表示落点区域" if battle._chrono_source_point.is_finite() else "选择要传送的单位区域；蓝色框覆盖 3×3 格"
-					if is_instance_valid(battle._armed_superweapon) and battle._armed_superweapon.sw_type()=="LightningStorm": instruction="移动鼠标选择落雷区域，左键确认"
-					cmd_hint_label.text = "战略支援：%s，右键或 Esc 取消" % instruction
-				"mcv_site": cmd_hint_label.text = "展开基地：左键选择绿色地基，右键或 Esc 取消"
-				"repair":
-					cmd_hint_label.text = "维修：点击己方建筑开始 / 停止（Esc / 右键退出）"
-				"sell":
-					cmd_hint_label.text = "出售：点击己方建筑返还资金（Esc / 右键退出）"
-				"move":
-					cmd_hint_label.text = "移动指令：左键点地面下达（Esc / 右键取消）"
-				"reverse_attack":
-					cmd_hint_label.text = "倒退攻击：左键选择后退位置，途中继续开火（Esc / 右键取消）"
-				"attack":
-					cmd_hint_label.text = "攻击指令：左键点敌方目标强制集火（Esc / 右键取消）"
-				"patrol":
-					cmd_hint_label.text = "巡逻指令：左键点折返点，两点往返（Esc / 右键取消）"
-				"attack_move":
-					cmd_hint_label.text = "攻击移动：左键选目的地，途中遇敌交战（Esc / 右键取消）"
-				"harvest":
-					cmd_hint_label.text = "采集：左键选择矿点（Esc / 右键取消）"
-				_:
-					cmd_hint_label.text = ""
+			if mode == "" and not cnc4_pid.is_empty():
+				var sp := Cnc4PlayerPowers.spec_of(cnc4_pid)
+				var pname := str(sp.get("name", cnc4_pid))
+				var pcost := int(sp.get("cost", 0))
+				if pcost > 0:
+					cmd_hint_label.text = "GDI 支援 · %s（能量 %d）：左键点击地图选择目标区域释放，右键或 Esc 取消" % [pname, pcost]
+				else:
+					cmd_hint_label.text = "GDI 支援 · %s：左键全图锁定目标坐标，右键或 Esc 取消" % pname
+			else:
+				match mode:
+					"ra3_protocol":
+						cmd_hint_label.text = "机密协议　左键指定目标，右键或 Esc 取消"
+					"superweapon":
+						var source = battle._armed_superweapon
+						var instruction := "点击地图指定目标"
+						if is_instance_valid(source) and source.sw_type().to_lower()=="chronosphere":
+							instruction = "选择传送目的地；紫色框表示落点区域" if battle._chrono_source_point.is_finite() else "选择要传送的单位区域；蓝色框覆盖 3×3 格"
+						if is_instance_valid(battle._armed_superweapon) and battle._armed_superweapon.sw_type()=="LightningStorm": instruction="移动鼠标选择落雷区域，左键确认"
+						cmd_hint_label.text = "战略支援：%s，右键或 Esc 取消" % instruction
+					"mcv_site": cmd_hint_label.text = "展开基地：左键选择绿色地基，右键或 Esc 取消"
+					"repair":
+						cmd_hint_label.text = "维修：点击己方建筑开始 / 停止（Esc / 右键退出）"
+					"sell":
+						cmd_hint_label.text = "出售：点击己方建筑返还资金（Esc / 右键退出）"
+					"move":
+						cmd_hint_label.text = "移动指令：左键点地面下达（Esc / 右键取消）"
+					"reverse_attack":
+						cmd_hint_label.text = "倒退攻击：左键选择后退位置，途中继续开火（Esc / 右键取消）"
+					"attack":
+						cmd_hint_label.text = "攻击指令：左键点敌方目标强制集火（Esc / 右键取消）"
+					"patrol":
+						cmd_hint_label.text = "巡逻指令：左键点折返点，两点往返（Esc / 右键取消）"
+					"attack_move":
+						cmd_hint_label.text = "攻击移动：左键选目的地，途中遇敌交战（Esc / 右键取消）"
+					"harvest":
+						cmd_hint_label.text = "采集：左键选择矿点（Esc / 右键取消）"
+					_:
+						cmd_hint_label.text = ""
 	for key in cmd_buttons.keys():
 		if key in preload("res://scripts/ui/combat_stance_bar.gd").IDS: continue
 		var b = cmd_buttons[key]
@@ -2682,10 +2810,49 @@ func _show_building_info(b) -> void:
 			_command_box.add_child(leave)
 	if b.building_id == "CABHUT":
 		sel_box.add_child(kit.make_label("桥面可通行，伊文右键维修屋可装弹炸桥" if b.special.get("bridge_repaired", false) else "工程师右键进入，修复关联桥梁", 13, kit.COL_DIM))
+	if b.side == "ally" and b.building_id in Cnc4DefenseSystems.UPGRADEABLE_STRUCTURES:
+		var reinforce := kit.make_button("强化装甲 · 免费 · 10 秒",14)
+		reinforce.name = "Cnc4Reinforce"
+		if Cnc4GdiAbilities.is_structure_upgraded(b): reinforce.text = "已强化装甲"
+		elif b.special.has("cnc4_reinforce_left"): reinforce.text = "正在强化装甲"
+		elif Cnc4Progression.tech_tier(b.battle,b.side)<2: reinforce.text = "强化装甲 · 需要 T2"
+		else: reinforce.pressed.connect(Cnc4Progression.start_reinforcement.bind(b))
+		reinforce.disabled = not reinforce.pressed.has_connections()
+		_command_box.add_child(reinforce)
+	if b.side == "ally" and b.building_id == "C4GDI_TUNNEL":
+		var t_cnt := Cnc4DefenseSystems.tunnel_count(b.battle, b.side)
+		var t_cap := Cnc4DefenseSystems.tunnel_capacity(b.battle, b.side)
+		sel_box.add_child(kit.make_label("地下通道网络：%d / %d · 地面部队右键进入，任意通道口一键瞬移释放" % [t_cnt, t_cap], 13, kit.COL_DIM))
+		var t_btn := kit.make_button("释放通道部队（%d）· 免费" % t_cnt, 14)
+		t_btn.name = "Cnc4TunnelRelease"
+		t_btn.disabled = t_cnt <= 0
+		t_btn.pressed.connect(func(): Cnc4DefenseSystems.evacuate_tunnel(b))
+		_command_box.add_child(t_btn)
+	if b.side == "ally" and b.building_id == "C4GDI_CRYSTAL_SHIELD":
+		sel_box.add_child(kit.make_label("水晶护盾光环：持续为半径 260 内友军提供折射护盾", 13, kit.COL_DIM))
+		var st_cd := Cnc4DefenseSystems.stasis_cd_left(b)
+		var st_btn := kit.make_button(("水晶停滞力场 · 冷却 %.0fs" % st_cd) if st_cd > 0.1 else "水晶停滞力场 · 免费 · 6 秒", 14)
+		st_btn.name = "Cnc4CrystalStasis"
+		st_btn.disabled = st_cd > 0.1
+		st_btn.pressed.connect(func(): Cnc4DefenseSystems.cast_stasis_field(b))
+		_command_box.add_child(st_btn)
+	if b.side == "ally" and b.building_id == "C4GDI_FOCUS":
+		var emp_on := Cnc4DefenseSystems.is_focus_emp(b)
+		var emp_btn := kit.make_button("当前：EMP 瘫痪光束 · 切回高能（免费）" if emp_on else "切换 EMP 瘫痪光束 · 免费", 14)
+		emp_btn.name = "Cnc4FocusEmpToggle"
+		emp_btn.pressed.connect(func(): Cnc4DefenseSystems.toggle_focus_emp(b))
+		_command_box.add_child(emp_btn)
+	if b.side == "ally" and b.building_id == "C4GDI_FALCON":
+		var br_cd := Cnc4DefenseSystems.barrage_cd_left(b)
+		var br_btn := kit.make_button(("猎鹰火箭弹幕 · 冷却 %.0fs" % br_cd) if br_cd > 0.1 else "猎鹰火箭弹幕 (×8) · 免费", 14)
+		br_btn.name = "Cnc4FalconBarrage"
+		br_btn.disabled = br_cd > 0.1
+		br_btn.pressed.connect(func(): Cnc4DefenseSystems.cast_falcon_barrage(b))
+		_command_box.add_child(br_btn)
 	if b.side == "ally" and (b.is_hq or b.data.get("tags", []).has("purifier") or b.building_id == "GAROBO"):
 		_add_economy_status()
 		_refresh_economy_status(b)
-	if b.side == "ally" and str(b.building_id) in ["GACNST", "NACNST", "YACNST", "YAREFN", "C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF", "C4GDI_CRAWLER_SUP"]:
+	if b.side == "ally" and str(b.building_id) in ["GACNST", "NACNST", "YACNST", "YAREFN", "R3S_YARD", "C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF", "C4GDI_CRAWLER_SUP"]:
 		var is_gdi_crawler: bool = str(b.building_id) in ["C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF", "C4GDI_CRAWLER_SUP"]
 		var repack: Button = kit.make_button("收起矿场  J" if b.building_id=="YAREFN" else ("收起爬行者  J" if is_gdi_crawler else "收起基地车  J"), 14)
 		repack.custom_minimum_size.y = 48
@@ -2702,6 +2869,10 @@ func _show_building_info(b) -> void:
 			var clearance_panel = preload("res://scripts/ui/ra3_clearance_panel.gd").new()
 			_command_box.add_child(clearance_panel)
 			clearance_panel.setup(b)
+		elif is_gdi_crawler:
+			var crawler_panel = preload("res://scripts/ui/cnc4_crawler_panel.gd").new()
+			_command_box.add_child(crawler_panel)
+			crawler_panel.setup(b)
 	var head := HBoxContainer.new()
 	sel_box.add_child(head)
 	head.add_child(kit.make_label(b.display_name, 16, kit.COL_ACCENT_2))
@@ -2738,7 +2909,13 @@ func _show_building_info(b) -> void:
 		var label:=kit.make_label(card.name+"　"+MetaProgress.Academy.skill_description(card,rank,b.special.flak_card),12,kit.COL_DIM)
 		label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		sel_box.add_child(label)
-	if not b.superweapon.is_empty() and not b.under_construction:
+	if b.side == "ally" and b.building_id == "C4GDI_ION_CANNON":
+		_sw_src = b
+		_sw_btn = kit.make_button("轨道离子炮")
+		_sw_btn.pressed.connect(_sw_sidebar.activate_ion)
+		_command_box.add_child(_sw_btn)
+		_update_sw_live()
+	elif not b.superweapon.is_empty() and not b.under_construction:
 		sel_box.add_child(kit.divider())
 		var swb: Button = kit.make_button(b.sw_label())
 		swb.disabled = not b.sw_ready()
@@ -3045,6 +3222,11 @@ func _auto_focus_building_tab(b) -> void:
 		return
 	if b.side != "ally" or b.under_construction:
 		return
+	if b.building_id in [SovietBuild.CRANE,SovietBuild.YARD] and battle.roster_faction("ally")=="ra3_soviet":
+		for category in ["building","defense"]:
+			SovietBuild.choose(battle,category,b)
+		select_prod_tab("building")
+		return
 	if not b.is_hq and (b.buildable as Array).is_empty():
 		return
 	var t := "building" if b.is_hq else _tab_for_building(b)
@@ -3151,7 +3333,7 @@ func _construction_choices() -> Array:
 		return [] if _deck_faction.is_empty() else GameData.buildings_for_faction(_deck_faction)
 	var native: String = battle.roster_faction()
 	var choices := GameData.buildings_for_faction(native)
-	for foreign in ["allied","soviet","yuri","gdi"]:
+	for foreign in ["allied","soviet","yuri","gdi","ra3_soviet"]:
 		if foreign == native or not battle.has_construction_roster(foreign): continue
 		if foreign in ["yuri","gdi"] and not battle.skirmish: continue
 		for building in GameData.buildings_for_faction(foreign):
@@ -3188,6 +3370,8 @@ func _building_catalog() -> Array:
 	var ra2: Array = []
 	var eng: Array = []
 	for bd in _construction_choices():
+		if bd.faction == "gdi" and not Cnc4Progression.Commander.in_deck_class(battle, bd.id): continue
+		if bd.id == Cnc4Progression.Mining.STATION and not Cnc4Progression.Mining.has_mines(battle): continue
 		if bd.faction == "soviet" and not bd.get("ra2", false): continue
 		var tags: Array = bd.get("tags", [])
 		if int(bd.get("cost", 0)) <= 0 or tags.has("hq"):
@@ -3234,6 +3418,7 @@ func _compute_build_state(bid: String) -> Dictionary:
 		return { "ok": false, "reason": country_reason }
 	if GameData.is_ra2(bid):
 		var owned := _owned_building_ids()
+		if bid in SovietBuild.PRODUCTS and "R3S_CRANE" in owned and not "R3S_YARD" in owned:owned=owned+["R3S_YARD"]
 		if GameData.ra2_prereq_ok(bid, owned):
 			return { "ok": true, "reason": "" }
 		return { "ok": false, "reason": "缺少前置：" + _prereq_names(bid, owned) }
@@ -3272,6 +3457,8 @@ func _unit_catalog() -> Array:
 	var native: String = _deck_faction if split else battle.roster_faction()
 	if native.is_empty(): return []
 	var catalog := GameData.faction_unit_catalog(native)
+	if native == "gdi":
+		catalog = catalog.filter(func(uid): return Cnc4Progression.Commander.in_deck_class(battle, uid))
 	if not BattleRequest.skirmish:
 		catalog = catalog.filter(func(id: String): return not id.begins_with("R3") and id != "YURIKO")
 	var extra: Array = []
@@ -3351,6 +3538,7 @@ func _unit_cat(ud: Dictionary) -> String:
 	return GameData.unit_production_category(ud)
 
 func _cat_match(ud: Dictionary) -> bool:
+	if prod_tab == "naval" and "R3S_NAV" in ud.get("built_at_any", []): return true
 	if ud.is_empty():
 		return false
 	var c := _unit_cat(ud)
@@ -3368,6 +3556,24 @@ func _cat_match(ud: Dictionary) -> bool:
 
 # —— 生产面板持久缓存：避免周期性整体重建导致按钮在“按下/抬起”之间被销毁而丢失点击 ——
 var _prod_sig: String = ""
+const BuildFeedback = preload("res://scripts/ui/ra3_build_feedback.gd")
+var _build_feedback: BuildFeedback
+
+func _sync_build_feedback() -> void:
+	var bid: String = battle.armed_build
+	var target = _prod_buttons.get(bid) if SovietBuild.handles(bid) else null
+	if is_instance_valid(_build_feedback) and _build_feedback.get_parent() != target:
+		_build_feedback.hide()
+		_build_feedback.queue_free()
+		_build_feedback = null
+	if not is_instance_valid(target): return
+	if not is_instance_valid(_build_feedback):
+		_build_feedback = BuildFeedback.new()
+		_build_feedback.name = "SovietBuildFeedback"
+		target.add_child(_build_feedback)
+	_build_feedback.started_ms = battle.build_feedback_ms
+	_build_feedback.queue_redraw()
+
 var _prod_buttons: Dictionary = {}   # uid -> Button
 var _prod_wipes: Dictionary = {}     # uid -> CameoWipe（红警2 式卡片建造进度擦除 + 队列角标）
 var _prod_bars: Dictionary = {}      # "build" / "queue" -> [production clock, Label]
@@ -3376,6 +3582,127 @@ var _prod_status_text: Dictionary = {} # uid -> 悬停展示的造价 / 秒数 /
 
 func production_card_status(uid: String) -> String:
 	return str(_prod_status_text.get(uid, ""))
+const SovietBuild=preload("res://scripts/buildings/ra3_construction.gd")
+var _lane_tabs: GridContainer = null
+var _lane_tab_buttons: Array[Button] = []
+var _lane_tab_bars: Array[ProgressBar] = []
+var _builder_list:Array=[]
+
+func _select_builder(index:int)->void:
+	if index<0 or index>_builder_list.size():return
+	var target = null
+	if index > 0:
+		if not is_instance_valid(_builder_list[index - 1]):
+			return
+		target = _builder_list[index - 1]
+	SovietBuild.choose(battle,prod_tab,target)
+	_update_production_live()
+
+func _soviet_lines()->bool:
+	return battle != null and prod_tab in ["building","defense"] and battle.roster_faction("ally")=="ra3_soviet"
+
+func _display_jobs()->Array:
+	var jobs:Array=battle.structure_jobs(prod_tab,"ally",_deck_structure_faction())
+	if _soviet_lines():return SovietBuild.progress(battle,prod_tab)+jobs
+	return jobs
+
+func _builders_changed(list: Array) -> bool:
+	if list.size() != _builder_list.size() or _lane_tab_buttons.size() != list.size() + 1:
+		return true
+	for i in list.size():
+		if not is_instance_valid(_builder_list[i]) or _builder_list[i] != list[i]:
+			return true
+	return false
+
+func _line_status()->void:
+	if not is_instance_valid(_lane_tabs):
+		return
+	var list:=SovietBuild.builders(battle)
+	var chosen=SovietBuild.preferred(battle,prod_tab)
+	var sites:=SovietBuild.sites(battle,prod_tab)
+	if list.is_empty():
+		if not _builder_list.is_empty() or not _lane_tab_buttons.is_empty():
+			_builder_list = []
+			_lane_tab_buttons.clear()
+			_lane_tab_bars.clear()
+			_clear_nodes(_lane_tabs)
+		_lane_tabs.hide()
+		if is_instance_valid(_structure_status):
+			_structure_status.visible = true
+			_structure_status.text = "暂无可用%s建造线" % _tab_label(prod_tab)
+		return
+	var rebuild := _builders_changed(list)
+	if rebuild:
+		_builder_list = list
+		_lane_tab_buttons.clear()
+		_lane_tab_bars.clear()
+		_clear_nodes(_lane_tabs)
+		_lane_tabs.columns = clampi(list.size() + 1, 1, 3)
+		var bar_color: Color = preload("res://scripts/ui/production_clock.gd").color_for("soviet")
+		for idx in list.size() + 1:
+			var box := VBoxContainer.new()
+			box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			box.add_theme_constant_override("separation", 1)
+			_lane_tabs.add_child(box)
+			var btn: Button = kit.ra_button(10, 34)
+			btn.set_script(ProductionTooltipScript)
+			btn.custom_minimum_size = Vector2(0, 34)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.toggle_mode = true
+			btn.clip_text = true
+			btn.focus_mode = Control.FOCUS_NONE
+			btn.pressed.connect(_select_builder.bind(idx))
+			if is_instance_valid(_production_inspector):
+				var title := "自动建造线" if idx == 0 else ("%d %s" % [idx, "起重机" if list[idx - 1].building_id == SovietBuild.CRANE else "建造厂"])
+				_production_inspector.bind(btn, title)
+			box.add_child(btn)
+			var bar: ProgressBar = kit.ra_progress(bar_color)
+			bar.max_value = 1.0
+			bar.step = 0.0
+			bar.custom_minimum_size = Vector2(0, 3)
+			box.add_child(bar)
+			_lane_tab_buttons.append(btn)
+			_lane_tab_bars.append(bar)
+	_lane_tabs.visible = not production_collapsed
+	var busy:=0
+	for i in list.size():
+		var source=list[i]
+		var name_str := "起重机" if source.building_id==SovietBuild.CRANE else "建造厂"
+		var state:="空闲" if SovietBuild.online(source) else "停机"
+		var detail_state := state
+		var frac := 0.0
+		for site in sites:
+			if site.special[SovietBuild.SOURCE]!=source:continue
+			busy+=1
+			frac = clampf(site.build_elapsed/maxf(0.01,site.build_total), 0.0, 1.0)
+			var pct := int(100.0 * frac)
+			var prefix:="暂停 " if site.special.get(SovietBuild.PAUSE,false) else ("" if SovietBuild.online(source) else "停机 ")
+			detail_state="%s%s %d%%"%[prefix,site.display_name,pct]
+			state = "%s%d%%" % [prefix, pct] if not prefix.is_empty() else "%s %d%%" % [site.display_name, pct]
+			break
+		var btn: Button = _lane_tab_buttons[i + 1]
+		var next_text := "%d %s\n%s" % [i + 1, name_str, state]
+		if btn.text != next_text:
+			btn.text = next_text
+		var next_tip := "%d %s · %s\n点击切换至此建造线" % [i + 1, name_str, detail_state]
+		if btn.tooltip_text != next_tip:
+			btn.tooltip_text = next_tip
+		_lane_tab_bars[i + 1].value = frac
+	var auto_btn: Button = _lane_tab_buttons[0]
+	var auto_text := "自动\n%d/%d 占用" % [busy, list.size()]
+	if auto_btn.text != auto_text:
+		auto_btn.text = auto_text
+	var auto_tip := "自动 · 优先空闲建造线（%d/%d 占用）\n点击自动分配空闲建造线" % [busy, list.size()]
+	if auto_btn.tooltip_text != auto_tip:
+		auto_btn.tooltip_text = auto_tip
+	_lane_tab_bars[0].value = float(busy) / maxf(1.0, float(list.size()))
+	var active_idx := list.find(chosen) + 1
+	for idx in _lane_tab_buttons.size():
+		_lane_tab_buttons[idx].set_pressed_no_signal(idx == active_idx)
+	if is_instance_valid(_structure_status):
+		_structure_status.visible=true
+		_structure_status.text="%s建造线 %d/%d 占用 · 选址后施工\n右键暂停，再右键取消退款，左键继续"%[_tab_label(prod_tab),busy,list.size()]
+
 var _structure_status: Label = null
 var _queue_host: VBoxContainer = null   # 页脚：队列图标网格宿主（原地刷新）
 var _queue_shape_sig: String = ""
@@ -3405,9 +3732,18 @@ func _make_build_bar(frac: float, caption: String, _fill_col: Color = kit.RA_CYA
 	return box
 
 
+func _has_cnc4_gdi_deck() -> bool:
+	if battle == null:
+		return false
+	if battle.uses_split_campaign_deck():
+		return _deck_faction == "gdi"
+	return _deck_faction == "gdi" or battle.roster_faction() == "gdi" or battle.has_gdi_crawler("ally") or battle.has_construction_roster("gdi")
+
 func _prod_signature() -> String:
 	var parts: Array = [str(prod_tab), _deck_faction, _factories.signature(), str(GM.no_build_time)]
 	if prod_tab == "building" or prod_tab == "defense":
+		if prod_tab == "building":
+			parts.append("cnc4_gdi_deck:" + ("1" if _has_cnc4_gdi_deck() else "0"))
 		for bid in _building_catalog():
 			parts.append(str(bid))
 	else:
@@ -3522,11 +3858,55 @@ func _with_unlock_hint(uid: String, reason: String) -> String:
 	var summary := str(guide.get("summary", ""))
 	return reason + ("；" + summary if not summary.is_empty() else "")
 
+func _is_visible_enemy_for_counter(actor) -> bool:
+	if battle == null or not battle.actor_alive(actor):
+		return false
+	if str(actor.get("side")) == "ally":
+		return false
+	if actor is Unit and (actor.unit_id in ["MGTK", "R3MIRAGE"] or actor.special.has("disguise")) and AlliedAbilities.concealed(actor, "ally"):
+		return false
+	return true
+
+func _active_counter_enemy():
+	if battle == null:
+		return null
+	var now := Time.get_ticks_msec()
+	var hov = battle.hover_entity
+	if _is_visible_enemy_for_counter(hov):
+		_counter_enemy_ref = weakref(hov)
+		_counter_enemy_msec = now
+		return hov
+	if _counter_enemy_ref != null and (now - _counter_enemy_msec) <= COUNTER_MEMORY_MSEC:
+		var prev = _counter_enemy_ref.get_ref()
+		if _is_visible_enemy_for_counter(prev):
+			return prev
+	_counter_enemy_ref = null
+	return null
+
+func _refresh_counter_highlights(force := false) -> void:
+	if _prod_buttons.is_empty():
+		return
+	var enemy = _active_counter_enemy()
+	var eid: int = enemy.get_instance_id() if enemy != null else 0
+	var sig := "%s|%d|%d" % [prod_tab, eid, _prod_buttons.size()]
+	if not force and sig == _counter_hl_sig:
+		return
+	_counter_hl_sig = sig
+	for uid in _prod_buttons.keys():
+		var btn = _prod_buttons[uid]
+		if not is_instance_valid(btn):
+			continue
+		var want := false
+		if enemy != null and not btn.disabled:
+			want = CombatMath.entity_counters_target(GameData.get_entity(str(uid)), enemy)
+		if btn.counter_highlight != want:
+			btn.counter_highlight = want
+
 func _update_production_live() -> void:
 	_factories.update()
 	var guidance = null
 	var is_struct_tab := prod_tab == "building" or prod_tab == "defense"
-	var jobs: Array = battle.structure_jobs(prod_tab, "ally", _deck_structure_faction())
+	var jobs: Array = _display_jobs()
 	var current_factory = _factories.current() if not is_struct_tab else null
 	var cur_funds: float = battle.current_funds()
 	var inf_funds: bool = GM.infinite_funds
@@ -3546,6 +3926,11 @@ func _update_production_live() -> void:
 		if is_instance_valid(ab) and not ab._dead and ab.hp > 0.0 and ab.side == "ally" and (ab.under_construction or ab._buildup_play >= 0.0):
 			guide_ctx_parts.append("C:%s" % str(ab.building_id))
 	var guide_ctx_sig := "|".join(guide_ctx_parts)
+	var cp_active := Cnc4Progression.Points.active(battle, "ally")
+	var cp_remaining := 0
+	if cp_active:
+		var cp_u: Vector2i = Cnc4Progression.Points.usage(battle, "ally")
+		cp_remaining = maxi(0, Cnc4Progression.Points.limit("ally") - cp_u.x - cp_u.y)
 	for uid in _prod_buttons.keys():
 		var btn: Button = _prod_buttons[uid]
 		if is_instance_valid(btn):
@@ -3572,9 +3957,9 @@ func _update_production_live() -> void:
 			elif queue_index >= 0:
 				cached_block = _catalog_block_reason(sid)
 				block_checked = true
-				want_disabled = not cached_block.is_empty()
-				if queue_index == 0:
-					var job: Dictionary = jobs[0]
+				want_disabled = not cached_block.is_empty() and not jobs[queue_index].has("site")
+				if queue_index == 0 or jobs[queue_index].has("site"):
+					var job: Dictionary = jobs[queue_index]
 					state = "%s %d%%" % ["已暂停" if bool(job.get("paused", false)) else _production_status("建造中", cost, null, str(job.id)), int(100.0 * float(job.elapsed) / maxf(0.01, float(job.time)))]
 				else:
 					state = "排队第 %d 项" % (queue_index + 1)
@@ -3604,6 +3989,15 @@ func _update_production_live() -> void:
 					btn.modulate = want_btn_mod
 			var prod_secs := production_seconds(data)
 			var cost_time := "造价 %s · %.1fs" % [_fmt(cost), prod_secs]
+			var cp := int(Cnc4Progression.Points.COST.get(sid, 0))
+			if cp > 0 and cp_active: cost_time += " · %d 指挥点" % cp
+			var cp_badge: Label = _prod_cp_badges.get(sid)
+			if is_instance_valid(cp_badge):
+				cp_badge.visible = cp > 0 and cp_active
+				if cp_badge.visible:
+					var bcol := Color("#ff6b5e") if cp > cp_remaining else Color("#9ce6ff")
+					if not cp_badge.has_theme_color_override(&"font_color") or cp_badge.get_theme_color(&"font_color") != bcol:
+						cp_badge.add_theme_color_override(&"font_color", bcol)
 			var next_text := cost_time + (" · " + state if state != "" else "")
 			if sid in MetaProgress.Academy.Stars.IDS:
 				var trainer = _producer_for(sid)
@@ -3647,6 +4041,8 @@ func _update_production_live() -> void:
 				if ready_n > 0:
 					var cancel_hint := "右键处理同类排队（生产中先暂停，再次取消）" if queue_index >= 0 else "右键收回并退款"
 					next_tip = "%s\n%s\n[%s] 左键选址；%s" % [data.get("name", uid), cost_time, state, cancel_hint]
+				elif queue_index >= 0 and jobs[queue_index].has("site"):
+					next_tip="%s\n%s\n[%s] 右键暂停，再右键取消退款；左键继续。切换建造线可另建同类建筑。"%[data.get("name",uid),cost_time,state]
 				elif queue_index >= 0:
 					var blocked := cached_block if block_checked else _catalog_block_reason(sid)
 					var order_hint := "左键追加一项；" if struct_res_enabled else ""
@@ -3672,6 +4068,7 @@ func _update_production_live() -> void:
 	_update_structure_status()
 	_update_queue_host()
 	_update_cameo_wipes()
+	_refresh_counter_highlights(true)
 	if is_instance_valid(_production_inspector) and _production_inspector.visible:
 		_production_inspector.refresh()
 	var p = _active_producer()
@@ -3721,7 +4118,7 @@ func _production_status(normal: String, cost: float, producer = null, structure_
 			return country_reason
 		if not producer.unit_prereqs_ok(uid):
 			return "缺少前置：" + GameData.ra2_missing_prereq_names(uid, battle.owned_building_ids(producer.side), battle.allied_state, producer.side)
-		if uid in ["ORCA", "BEAG"] and battle.aircraft_population(producer.side) > battle.aircraft_capacity(producer.side):
+		if uid in ["ORCA", "BEAG", "R3S_MIG"] and battle.aircraft_population(producer.side, uid) > battle.aircraft_capacity(producer.side, uid):
 			return "停机位不足，等待空指部"
 	if is_instance_valid(producer) and producer.queue_exit_blocked(_queue_uid(producer)):
 		return "出口受阻"
@@ -3732,9 +4129,18 @@ func _production_status(normal: String, cost: float, producer = null, structure_
 	return normal
 
 func _update_structure_status() -> void:
+	if _soviet_lines():
+		_line_status()
+		return
+	if is_instance_valid(_lane_tabs):
+		_lane_tabs.hide()
 	if not is_instance_valid(_structure_status):
 		return
-	var jobs: Array = battle.structure_jobs(prod_tab, "ally", _deck_structure_faction())
+	if prod_tab == "building" and _has_cnc4_gdi_deck() and _building_catalog().is_empty():
+		_structure_status.visible = true
+		_structure_status.text = "GDI 科技全阵营继承（收起、换系或重构均保留）\n守护者火炮与导弹防御塔请在「防御」页签建造"
+		return
+	var jobs: Array = _display_jobs()
 	var job: Dictionary = jobs[0] if not jobs.is_empty() else {}
 	var ready_n := _deck_structure_ready_count(prod_tab)
 	_structure_status.visible = true
@@ -3765,15 +4171,15 @@ func _clock_phase(normal: String, cost: float, producer = null, structure_id := 
 func _update_cameo_wipes() -> void:
 	var states: Dictionary = {}
 	if prod_tab in ["building","defense"]:
-		var jobs: Array = battle.structure_jobs(prod_tab, "ally", _deck_structure_faction())
+		var jobs: Array = _display_jobs()
 		for i in jobs.size():
 			var job: Dictionary = jobs[i]
 			var id := str(job.id)
 			if not states.has(id):
 				var phase := "waiting"
 				var progress := 0.0
-				if i == 0:
-					phase = "paused" if bool(job.get("paused",false)) else _clock_phase("建造中",float(job.cost),null,id)
+				if i == 0 or job.has("site"):
+					phase = "blocked" if job.get("offline",false) else "paused" if bool(job.get("paused",false)) else _clock_phase("建造中",float(job.cost),null,id)
 					progress=clampf(float(job.elapsed)/maxf(0.001,float(job.time)),0.0,1.0)
 					if not battle.structure_reservations_enabled() and _deck_structure_ready_count(prod_tab) > 0:
 						phase = "blocked"
@@ -3881,6 +4287,7 @@ func _refresh_production_impl() -> void:
 	_prod_tip_keys.clear()
 	_structure_status = null
 	_prod_wipes.clear()
+	_prod_cp_badges.clear()
 	_clear_nodes(prod_box)
 	_factories.build(prod_box)
 
@@ -3893,7 +4300,19 @@ func _refresh_production_impl() -> void:
 	if prod_tab == "building" or prod_tab == "defense":
 		# —— 建筑 / 防御 页：RA3/RA2 流程（侧栏花钱建造 → 就绪 → 点击图标选址）——
 		var cat := _building_catalog()
-		if cat.is_empty():
+		var show_cnc4_deck := prod_tab == "building" and _has_cnc4_gdi_deck()
+		if show_cnc4_deck:
+			var deck_crawler_panel = preload("res://scripts/ui/cnc4_crawler_panel.gd").new()
+			prod_box.add_child(deck_crawler_panel)
+			prod_box.move_child(deck_crawler_panel, grid.get_index())
+			deck_crawler_panel.setup_for_deck(battle)
+			if not cat.is_empty():
+				var sep := kit.divider()
+				prod_box.add_child(sep)
+				prod_box.move_child(sep, grid.get_index())
+			else:
+				grid.visible = false
+		if cat.is_empty() and not show_cnc4_deck:
 			var empty_hint := kit.make_label("暂无可建造项目", 12, kit.COL_DIM)
 			empty_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			prod_box.add_child(empty_hint)
@@ -4006,6 +4425,13 @@ func _start_build(bid: String) -> void:
 			_show_unlock_panel(bid)
 			Events.emit_message("%s：%s" % [_entity_name(bid), _with_unlock_hint(bid, reason)], kit.COL_WARN)
 			return
+	if GameData.get_building(bid).has("ra3_angle") and int(battle.struct_ready.get(bid,0))==0:
+		if SovietBuild.handles(bid) and battle.resume_structure(bid):return
+		battle.set_build_mode(bid)
+		if SovietBuild.handles(bid) and battle.armed_build == bid:
+			Ra2Sfx.play_interface("UButto_sidebara")
+			_sync_build_feedback()
+		return
 	# RA3 式流程：已在侧栏花钱建造→就绪→点击图标选址放置
 	if battle.has_method("request_structure"):
 		battle.request_structure(bid)
@@ -4300,6 +4726,9 @@ func _make_cameo(d: Dictionary, cost: float, _idx: int, avail: bool = true) -> B
 	ic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	frame.add_child(ic)
 	var sid := str(d.get("id", ""))
+	var role_badge := CombatMath.unit_role_badge(d)
+	if not role_badge.is_empty():
+		btn.role_badge_color = role_badge.color
 	var _bt: float = production_seconds(d)
 	var status_line := "造价 %s" % _fmt(cost) if _bt <= 0.0 else "造价 %s · %.1fs" % [_fmt(cost), _bt]
 	_prod_status_text[sid] = status_line
@@ -4314,6 +4743,23 @@ func _make_cameo(d: Dictionary, cost: float, _idx: int, avail: bool = true) -> B
 	btn.add_child(wipe)
 	wipe.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_prod_wipes[sid] = wipe
+	var cp_cost := int(Cnc4Progression.Points.COST.get(sid, 0))
+	if cp_cost > 0 and Cnc4Progression.Points.active(battle, "ally"):
+		var cp_badge := Label.new()
+		cp_badge.name = "CpBadge"
+		cp_badge.text = "%d点" % cp_cost
+		cp_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cp_badge.add_theme_font_size_override("font_size", 10)
+		cp_badge.add_theme_color_override("font_color", Color("#9ce6ff"))
+		cp_badge.add_theme_color_override("font_outline_color", Color(0.01, 0.04, 0.08, 0.96))
+		cp_badge.add_theme_constant_override("outline_size", 3)
+		cp_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		cp_badge.offset_left = 4.0
+		cp_badge.offset_top = 1.0
+		cp_badge.offset_right = 34.0
+		cp_badge.offset_bottom = 16.0
+		btn.add_child(cp_badge)
+		_prod_cp_badges[sid] = cp_badge
 	if not avail:
 		# 不可建造时压暗图标，悬停查看造价、工时与前置原因。
 		btn.disabled = true
@@ -4640,6 +5086,8 @@ func _leave() -> void:
 		get_tree().change_scene_to_file("res://scenes/warzone.tscn")
 		return
 	if battle != null and not battle.ended:
+		if battle.skirmish and battle.roster_faction("ally") == "gdi":
+			Cnc4Progression.Commander.side_state(battle,"ally").quit = true
 		battle.end_battle(false)
 	get_tree().paused = false
 	BattleClock.leave_battle()
@@ -4703,7 +5151,19 @@ func _rebuild_ability_bar() -> void:
 		return
 	var building = battle.selected_building
 	if is_instance_valid(building):
-		if TeslaPulse.available(building):
+		if SovietCommand.available(building):
+			ability_panel.show()
+			ability_title.text=building.display_name+"　技能"
+			var recall: bool=building.building_id=="R3S_AIR"
+			var command:=kit.make_button(("召回飞机  " if recall else "指定维修  ")+Hotkeys.label("skill_q"),13)
+			command.name="SovietBuildingQ"
+			command.icon=load("res://assets/ra3/t1_soviet/R3S_MIG/q.png" if recall else str(building.data.cnc4_model)+"button.png")
+			command.expand_icon=true
+			command.custom_minimum_size=Vector2(165,38)
+			command.tooltip_text="召回本机场已起飞的米格，保留原机位。" if recall else "指定范围内受损的友方载具。维修机接入需要 4 秒，离开维修区域后中止。"
+			command.pressed.connect(func():_cast_ability(0))
+			ability_box.add_child(command)
+		elif TeslaPulse.available(building):
 			ability_panel.show()
 			ability_title.text=building.display_name+"　技能"
 			_tesla_pulse_btn=kit.make_button(TeslaPulse.ability(building).display_name+"  "+Hotkeys.label("skill_w"),13)
@@ -4807,7 +5267,8 @@ func _rebuild_ability_bar() -> void:
 		if i==1 and equipped!=null and equipped.id==str(info.get("id","")) and GameData.is_gacha_skill(equipped.id):
 			btn.tooltip_text="%s  [%s]\n%s" % [aname,key,u.equipped_active_description(equipped)]
 		else:
-			btn.tooltip_text = "%s  [%s]\n%s\n冷却 %ss" % [aname, key, str(info.get("desc", "")), Ability.cooldown_text(BattleClock.real_seconds(float(info.get("cooldown", 0.0))))]
+			var _cd_disp := BattleClock.native_real_seconds(float(info.get("cooldown", 0.0))) if bool(info.get("native_seconds", false)) else BattleClock.real_seconds(float(info.get("cooldown", 0.0)))
+			btn.tooltip_text = "%s  [%s]\n%s\n冷却 %ss" % [aname, key, str(info.get("desc", "")), Ability.cooldown_text(_cd_disp)]
 		btn.set_meta("base", aname)
 		btn.set_meta("key", key)
 		var skill_icon := str(info.get("icon", ""))
@@ -4899,6 +5360,9 @@ func _on_ability_name_input(ev: InputEvent, slot: int) -> void:
 
 func _cast_ability(slot: int) -> void:
 	if battle == null:
+		return
+	if slot==0 and SovietCommand.available(battle.selected_building):
+		SovietCommand.cast(battle)
 		return
 	if slot==1 and TeslaPulse.available(battle.selected_building):
 		if not TeslaPulse.use(battle.selected_building):Events.emit_message("技能不可用：检查冷却、供电或建造状态",kit.COL_DIM)
@@ -4995,9 +5459,11 @@ func _update_ability_live() -> void:
 			if ResourceLoader.exists(icon_path): picture.texture = load(icon_path)
 		var toggle := bool(info.get("toggle", false))
 		var active := toggle and bool(info.get("active", false))
+		var native_secs := bool(info.get("native_seconds", false))
 		if toggle:
 			var cooldown := float(info.get("cooldown", 0.0))
-			var cooldown_text := "冷却 %.1fs" % BattleClock.real_seconds(cooldown) if cooldown > 0.0 else "无冷却"
+			var cooldown_disp := BattleClock.native_real_seconds(cooldown) if native_secs else BattleClock.real_seconds(cooldown)
+			var cooldown_text := "冷却 %.1fs" % cooldown_disp if cooldown > 0.0 else "无冷却"
 			btn.tooltip_text = "%s  [%s]\n%s\n切换开关 · %s%s" % [str(info.get("name", "")), str(btn.get_meta("key", "")), str(info.get("desc", "")), cooldown_text, " · 已开启" if active else ""]
 			if furnace:
 				btn.tooltip_text = "金鳞战垒  [%s]\n%s\n护盾%s" % [btn.get_meta("key", ""), info.desc, cooldown_text]
@@ -5020,7 +5486,9 @@ func _update_ability_live() -> void:
 			if nl != null and is_instance_valid(nl):
 				nl.modulate = Color(0.62, 0.66, 0.74, 1)
 			if cd != null and is_instance_valid(cd):
-				cd.text = "—" if (toggle and float(info.get("cd_left", 0.0)) <= 0.0) or (actual < 0 and float(info.get("cd_left",0.0)) <= 0.0) else "%ds" % int(ceil(BattleClock.real_seconds(float(info.get("cd_left", 0.0)))))
+				var left_raw := float(info.get("cd_left", 0.0))
+				var left_disp := BattleClock.native_real_seconds(left_raw) if native_secs else BattleClock.real_seconds(left_raw)
+				cd.text = "—" if (toggle and left_raw <= 0.0) or (actual < 0 and left_raw <= 0.0) else "%ds" % int(ceil(left_disp))
 
 # ================================================================== 增益/减益栏（buff 栏）
 # 贴在技能栏正上方：列出当前选中单位的限时增益/减益（色块 + 名称数值 + 倒计时）。
@@ -5211,3 +5679,13 @@ func _refresh_economy_status(entity) -> void:
 		else:
 			var state := ConstructionRepack.check(battle, entity)
 			economy_status_label.text = "基地管理 · 建筑 / 防御独立建造\n" + ("可收起迁移 · 保留已付进度" if state.ok else str(state.reason))
+
+func setup_protocols() -> void:
+	if preload("res://scripts/rules/ra3_soviet_protocols.gd").enabled_for(battle,"ally"):
+		_protocol_bar=preload("res://scripts/ui/ra3_protocol_bar.gd").new()
+		_sw_sidebar.get_parent().add_child(_protocol_bar)
+		_protocol_bar.setup(battle)
+		register_overlay_panel(_protocol_bar)
+		register_overlay_panel(_protocol_bar.tree_panel)
+		register_overlay_panel(_protocol_bar.rack)
+		_layout_selection_strip()

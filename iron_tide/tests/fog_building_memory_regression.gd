@@ -146,4 +146,31 @@ func exercise_memory(mode: String) -> void:
 	fog.sight_clock += 6.0
 	fog.rebuild()
 	check(not tower.visible and memory.shown.has(point), prefix + "normal scouting and sight expiry publish memory")
+	if mode == MatchRules.EXTENDED and not GameData.get_building("C4GDI_CRAWLER").is_empty():
+		var c4_pt := point + Vector2(360, 0)
+		var c4_cell: int = fog._index(c4_pt)
+		var crawler = battle._place_building("C4GDI_CRAWLER", "enemy", c4_pt, true)
+		crawler.set_cnc4_facing(2)
+		fog.visible_cells.ally[c4_cell] = 1
+		fog.explored_cells.ally[c4_cell] = 1
+		fog._publish_combat_sight()
+		var c4_rec: Dictionary = memory.records.get(c4_pt, {}).duplicate(true)
+		var c4_m3d: Dictionary = c4_rec.get("model_3d", {})
+		check(c4_m3d.get("kind") == "cnc4" and str(c4_m3d.get("building_id", "")) == "C4GDI_CRAWLER" and not bool(c4_m3d.get("damaged", true)), prefix + "C&C4 3D building records model_3d snapshot")
+		crawler.hp *= 0.35
+		fog._publish_combat_sight()
+		var c4_dmg_rec: Dictionary = memory.records.get(c4_pt, {}).duplicate(true)
+		check(bool(c4_dmg_rec.get("model_3d", {}).get("damaged", false)), prefix + "visible damage updates C&C4 model_3d snapshot")
+		fog.visible_cells.ally[c4_cell] = 0
+		fog._publish_combat_sight()
+		var c4_ghost = memory._nodes.get(c4_pt)
+		check(not crawler.visible and memory.shown.has(c4_pt) and c4_ghost != null and c4_ghost.model_3d == c4_dmg_rec.model_3d and c4_ghost.material == null, prefix + "C&C4 fog ghost preserves model_3d and skips 2D house palette shader")
+		var FogMem := preload("res://scripts/world/fog_building_memory.gd")
+		check(FogMem.valid({c4_pt: c4_dmg_rec}), prefix + "C&C4 model_3d passes save validation")
+		var bad_rec: Dictionary = c4_dmg_rec.duplicate(true)
+		bad_rec.model_3d.folder = "res://assets/cnc4/../evil/"
+		check(not FogMem.valid({c4_pt: bad_rec}), prefix + "save validator rejects path traversal in model_3d")
+		var c4_saved := BattleSaves.save_slot(battle, "quick")
+		var c4_slot := BattleSaves.read_slot("quick")
+		check(c4_saved.get("ok", false) and c4_slot.has("snapshot"), prefix + "quick save with C&C4 fog ghost validates cleanly", [c4_saved, c4_slot.get("error", "")])
 	await finish()

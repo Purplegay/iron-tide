@@ -69,10 +69,16 @@ func register_home() -> void:
 func setup(actor) -> void:
 	unit = actor
 	source = GameData.ra2_source_units.get(unit.unit_id, {}).get("extra", {})
+	if unit.unit_id=="R3S_TWIN":
+		capacity=5
+		size_limit=4
+	if unit.unit_id=="R3S_FROG":
+		capacity=5
+		size_limit=1
 	if unit.unit_id in ["LCRF", "SAPC", "YHVR", "SHAD", "FV", "BFRT", "HTK"]:
 		capacity = int(source.get("Passengers", 0))
 		size_limit = int(source.get("SizeLimit", 0))
-	if unit.unit_id in ["ORCA", "BEAG", "HORNET", "ASW"]:
+	if unit.unit_id in ["ORCA", "BEAG", "HORNET", "ASW", "R3S_MIG"]:
 		ammo_max = int(source.get("Ammo", 1))
 		ammo = ammo_max
 	ensure_squadron()
@@ -108,7 +114,7 @@ func can_board(actor) -> bool:
 	if capacity <= 0 or actor == unit or not AlliedAbilities.alive(actor) or not AlliedAbilities.alive(unit):
 		return false
 	var size := passenger_size(actor)
-	if unit.unit_id in ["FV", "BFRT"] and not AlliedAbilities.infantry(actor): return false
+	if unit.unit_id in ["FV", "BFRT", "R3S_FROG"] and not AlliedAbilities.infantry(actor): return false
 	return unit.hp > 0.0 and actor.side == unit.side and not actor.is_air and not actor.is_naval \
 		and actor.embarked_in == null and size <= size_limit and used_capacity() + size <= capacity
 
@@ -254,7 +260,7 @@ func tick(delta: float) -> bool:
 		var landing := false
 		for passenger in incoming:
 			if not unit.has_move_order and unit.position.distance_to(passenger.position) <= unit.radius + passenger.radius + 16.0 and unit.velocity.length() < 8.0:
-				landing = unit.flight.can_land()
+				landing = unit.flight.can_land(true)
 				break
 		# A moving aircraft cannot auto-land. Its combat update validates the
 		# target separately; skip that duplicate query solely for this decision.
@@ -675,8 +681,17 @@ func destroyed() -> void:
 				berth.timer = float(carrier_owner.logistics.source.SpawnRegenRate) / 15.0
 				carrier_owner.logistics.sync_deck_art()
 				break
+	var fv_terror_armed := false
+	if unit.unit_id == "FV" and not passengers.is_empty():
+		var first_p = passengers[0]
+		if is_instance_valid(first_p) and first_p.hp > 0.0 and first_p.unit_id == "TERROR" and not preload("res://scripts/units/sparkcore_hero.gd").active(first_p):
+			fv_terror_armed = true
+			unit.special.fv_terror_bomb = true
 	for passenger in passengers.duplicate():
 		if is_instance_valid(passenger) and passenger.hp > 0.0:
+			if fv_terror_armed and passenger.unit_id == "TERROR":
+				passenger.special.yr_death_resolved = true
+				passenger.special.yr_self_vaporized = true
 			passenger.hp = 0.0
 			passenger._die()
 	passengers.clear()

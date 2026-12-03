@@ -855,9 +855,9 @@ func _enqueue_sector_preload(sector_id: String) -> void:
 		_map_data_warm_queue.append(map_id)
 
 	var paths: Array[String] = [
-		"res://assets/maps/yr/%s_terrain.png" % map_id,
-		"res://assets/maps/yr/%s_bridge_ground.png" % map_id,
-		"res://assets/maps/yr/%s_bridge_atlas.png" % map_id
+		AssetIO.resolve_texture_path("res://assets/maps/yr/%s_terrain.png" % map_id),
+		AssetIO.resolve_texture_path("res://assets/maps/yr/%s_bridge_ground.png" % map_id),
+		AssetIO.resolve_texture_path("res://assets/maps/yr/%s_bridge_atlas.png" % map_id)
 	]
 	var requested_any := false
 	for p: String in paths:

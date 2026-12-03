@@ -27,7 +27,7 @@ static func build_garage(world_root: Node3D) -> Dictionary:
 	var m_conc := ChroniclesNativeMaterials.stone_dark()
 	var m_wall := ChroniclesNativeMaterials.stone()
 	var m_steel := ChroniclesNativeMaterials.soviet_steel()
-	var m_red := ChroniclesNativeMaterials.soviet_red_armor()
+	var m_red := _ally_house_mat(root)
 	var m_yellow := _mat(Color(0.96, 0.78, 0.16), 0.52, 0.15)
 	var m_dark := _mat(Color(0.18, 0.20, 0.23), 0.72, 0.35)
 	var m_lamp := _emissive(Color(1.0, 0.90, 0.68), 1.45)
@@ -143,7 +143,7 @@ static func build_command_room(world_root: Node3D) -> Dictionary:
 	var m_floor := ChroniclesNativeMaterials.plank_floor()
 	var m_stone := ChroniclesNativeMaterials.stone_dark()
 	var m_steel := ChroniclesNativeMaterials.soviet_steel()
-	var m_red := ChroniclesNativeMaterials.soviet_red_armor()
+	var m_red := _ally_house_mat(root)
 	var m_wood := ChroniclesNativeMaterials.wood_dark()
 	var m_carpet := _mat(Color(0.56, 0.14, 0.14), 0.90, 0.04)
 	var m_gold := _mat(Color(0.96, 0.78, 0.28), 0.30, 0.72)
@@ -257,7 +257,7 @@ static func build_shooting_range(world_root: Node3D) -> Dictionary:
 	var m_wood := ChroniclesNativeMaterials.wood()
 	var m_wood_d := ChroniclesNativeMaterials.wood_dark()
 	var m_steel := ChroniclesNativeMaterials.soviet_steel()
-	var m_red := ChroniclesNativeMaterials.soviet_red_armor()
+	var m_red := _ally_house_mat(root)
 	var m_white := _mat(Color(0.95, 0.95, 0.92), 0.70, 0.05)
 	var m_crate := _mat(Color(0.30, 0.42, 0.26), 0.84, 0.12)
 
@@ -525,6 +525,20 @@ static func _add_hanging_lamp(parent: Node3D, pos: Vector3, col: Color, energy: 
 	light.omni_attenuation = 1.65
 	parent.add_child(light)
 	return light
+
+static func _ally_house_mat(owner_node: Node = null) -> StandardMaterial3D:
+	var base := ChroniclesNativeMaterials.soviet_red_armor()
+	var m := base.duplicate() as StandardMaterial3D
+	if m != null:
+		m.albedo_color = ChroniclesCatalog.ally_house_color()
+		if owner_node != null:
+			var arr: Array = owner_node.get_meta("house_std_mats", [])
+			arr.append(m)
+			owner_node.set_meta("house_std_mats", arr)
+			owner_node.set_meta("ra3_house_side", "ally")
+			owner_node.set_meta("ra3_house_color", m.albedo_color)
+		return m
+	return base
 
 static func _emissive(col: Color, energy: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

@@ -71,7 +71,7 @@ func exercise_mode(mode: String) -> void:
 	check(cursor._name_plate.mouse_filter == Control.MOUSE_FILTER_IGNORE and cursor._name_label.mouse_filter == Control.MOUSE_FILTER_IGNORE, prefix + "name tip never intercepts battlefield input")
 	var corner := Vector2(stage.size) - Vector2(2, 2)
 	cursor._refresh_hover_name(tank, corner, 0.0)
-	cursor._refresh_hover_name(tank, corner, cursor.NAME_DELAY + 0.01)
+	cursor._refresh_hover_name(tank, corner, (cursor.NAME_DELAY + 0.01) * Engine.time_scale)
 	check(cursor._name_plate.visible and stage.get_visible_rect().encloses(Rect2(cursor._name_plate.position, cursor._name_plate.get_combined_minimum_size())), prefix + "name is kept inside viewport at bottom right")
 	cursor.elapsed = 0.0
 	cursor.refresh(0.0)
@@ -88,7 +88,7 @@ func exercise_mode(mode: String) -> void:
 	await point(Vector2(850, 400))
 	check(cursor.state == "attack", prefix + "selected armed unit over enemy uses attack cursor")
 	check(not cursor._name_plate.visible, prefix + "switching units clears the previous name immediately")
-	cursor.refresh(cursor.NAME_DELAY + 0.01)
+	cursor.refresh((cursor.NAME_DELAY + 0.01) * Engine.time_scale)
 	check(cursor._name_plate.visible and cursor._name_label.text == enemy.display_name, prefix + "visible enemy unit can be identified without issuing an order")
 	# Pickability alone does not prove that the underlying identity is known.
 	enemy.special.disguise = "E2"
@@ -103,7 +103,7 @@ func exercise_mode(mode: String) -> void:
 	check(not cursor._name_plate.visible, prefix + "dead actor immediately loses its name")
 	enemy.hp = hp
 	cursor.refresh(0.0)
-	cursor.refresh(cursor.NAME_DELAY + 0.01)
+	cursor.refresh((cursor.NAME_DELAY + 0.01) * Engine.time_scale)
 	battle.dragging = true
 	cursor.refresh(0.0)
 	check(not cursor._name_plate.visible, prefix + "drag selection clears the name")
@@ -195,7 +195,7 @@ func exercise_mode(mode: String) -> void:
 		battle.fog.rebuild()
 		battle.hover_entity = enemy
 		await point(Vector2(850, 400))
-		cursor.refresh(cursor.NAME_DELAY + 0.01)
+		cursor.refresh((cursor.NAME_DELAY + 0.01) * Engine.time_scale)
 		check(not battle.actor_visible_to("ally", enemy) and cursor.state == "move" and not cursor._name_plate.visible, prefix + "unseen enemy does not leak through stale hover cursor or name")
 	check(not cursor._owns_pointer, prefix + "offscreen validation does not hide user's desktop cursor")
 	if DisplayServer.get_name()!="headless":
@@ -215,7 +215,7 @@ func exercise_mode(mode: String) -> void:
 	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw
 	await point(stage.get_canvas_transform() * lab.art_center())
 	check(cursor.state == "boris_airstrike", prefix + "Boris designates enemy building with MiG cursor", cursor.state)
-	cursor.refresh(cursor.NAME_DELAY + 0.01)
+	cursor.refresh((cursor.NAME_DELAY + 0.01) * Engine.time_scale)
 	check(cursor._name_plate.visible and cursor._name_label.text == lab.display_name, prefix + "visible building shows its display name")
 	cursor.refresh(0.0)
 	cursor.elapsed = 0.0

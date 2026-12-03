@@ -75,7 +75,7 @@ func _sample() -> void:
 
 func _process(delta: float) -> void:
 	if world.paused:return
-	age+=delta
+	age+=BattleClock.native_visual_delta(delta)
 	if age>=duration:queue_free();return
 	visible=world.position_visible_to("ally",global_position)
 	z_index=DepthLayers.entity_z(global_position,world.map_size)+2

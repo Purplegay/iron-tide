@@ -6,9 +6,10 @@ const MOUSE_SHEET_PATH := "res://assets/ra2/cursors/mouse.png"
 const MOUSE_ATLAS_PATH := "res://assets/ra2/cursors/mouse_atlas.png"
 const MOUSE_ATLAS_META_PATH := "res://assets/ra2/cursors/mouse_atlas.json"
 const ReaperSplit = preload("res://scripts/units/ra3_reaper_split.gd")
-const NAME_DELAY := 0.45
+const NAME_DELAY := 0.14
 const NAME_POINTER_SLOP_SQ := 16.0
 const NAME_OFFSET := Vector2(18, 24)
+const BADGE_OFFSET := Vector2(12, -14)
 var battle
 var sprite: Sprite2D
 var state := ""
@@ -23,9 +24,50 @@ var _installed_frame: AtlasTexture
 var _previous_mode := Input.MOUSE_MODE_VISIBLE
 var _name_plate: PanelContainer
 var _name_label: Label
+var _armor_label: Label
+var _counter_row: HBoxContainer
+var _counter_labels: Array[Label] = []
+var _counter_text := ""
 var _name_elapsed := 0.0
 var _name_actor_id := 0
 var _name_anchor := Vector2.ZERO
+var _counter_badge: Control
+var _counter_grade := ""
+var _eval_cache_key := ""
+var _eval_cache_time := 0.0
+var _eval_cache: Dictionary = {}
+
+class _CursorCounterBadge extends Control:
+	var grade := ""
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(16, 16)
+		size = Vector2(16, 16)
+		visible = false
+
+	func set_grade(next_grade: String) -> void:
+		if grade == next_grade:
+			return
+		grade = next_grade
+		visible = grade in ["strong", "weak", "blocked"]
+		queue_redraw()
+
+	func _draw() -> void:
+		match grade:
+			"strong":
+				var pts := PackedVector2Array([Vector2(8, 2), Vector2(14, 13), Vector2(2, 13)])
+				draw_colored_polygon(pts, Color(0.13, 0.77, 0.37, 0.96))
+				draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(0.03, 0.16, 0.08, 0.95), 1.4, true)
+			"weak":
+				var pts := PackedVector2Array([Vector2(2, 3), Vector2(14, 3), Vector2(8, 14)])
+				draw_colored_polygon(pts, Color(0.96, 0.25, 0.37, 0.96))
+				draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(0.22, 0.04, 0.07, 0.95), 1.4, true)
+			"blocked":
+				draw_line(Vector2(3, 3), Vector2(13, 13), Color(0.12, 0.15, 0.20, 0.9), 3.4, true)
+				draw_line(Vector2(13, 3), Vector2(3, 13), Color(0.12, 0.15, 0.20, 0.9), 3.4, true)
+				draw_line(Vector2(3, 3), Vector2(13, 13), Color(0.68, 0.74, 0.82, 0.96), 1.8, true)
+				draw_line(Vector2(13, 3), Vector2(3, 13), Color(0.68, 0.74, 0.82, 0.96), 1.8, true)
 
 func _ready() -> void:
 	layer = 100
@@ -66,37 +108,169 @@ func _ready() -> void:
 	_create_name_plate()
 
 func _create_name_plate() -> void:
+	_counter_badge = _CursorCounterBadge.new()
+	_counter_badge.name = "CursorCounterBadge"
+	add_child(_counter_badge)
 	_name_plate = PanelContainer.new()
 	_name_plate.name = "HoveredActorName"
 	_name_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color("#171b15")
+	panel.bg_color = Color(0.075, 0.106, 0.129, 0.94)
 	panel.border_color = Color("#a5a37c")
 	panel.set_border_width_all(1)
+	panel.set_corner_radius_all(4)
 	panel.content_margin_left = 7
 	panel.content_margin_right = 7
 	panel.content_margin_top = 3
 	panel.content_margin_bottom = 3
 	_name_plate.add_theme_stylebox_override("panel", panel)
+	var stack := VBoxContainer.new()
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_theme_constant_override("separation", 1)
+	_name_plate.add_child(stack)
+	var title_row := HBoxContainer.new()
+	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_row.add_theme_constant_override("separation", 6)
+	stack.add_child(title_row)
 	_name_label = Label.new()
 	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_name_label.add_theme_color_override("font_color", Color("#fff1b0"))
-	_name_label.add_theme_font_size_override("font_size", 15)
-	_name_plate.add_child(_name_label)
+	_name_label.add_theme_font_size_override("font_size", 13)
+	title_row.add_child(_name_label)
+	_armor_label = Label.new()
+	_armor_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_armor_label.add_theme_font_size_override("font_size", 12)
+	_armor_label.hide()
+	title_row.add_child(_armor_label)
+	_counter_row = HBoxContainer.new()
+	_counter_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_counter_row.add_theme_constant_override("separation", 6)
+	_counter_row.hide()
+	stack.add_child(_counter_row)
+	_counter_labels.clear()
+	for i in 4:
+		var lbl := Label.new()
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.hide()
+		_counter_row.add_child(lbl)
+		_counter_labels.append(lbl)
 	add_child(_name_plate)
 	_name_plate.hide()
+
+func counter_hint_text() -> String:
+	return _counter_text
 
 func _clear_hover_name() -> void:
 	_name_actor_id = 0
 	_name_elapsed = 0.0
-	_name_plate.hide()
+	_counter_grade = ""
+	_counter_text = ""
+	if is_instance_valid(_counter_badge):
+		_counter_badge.set_grade("")
+	if is_instance_valid(_name_plate):
+		_name_plate.hide()
 
-func _refresh_hover_name(actor, mouse: Vector2, delta: float) -> void:
+func _is_concealed_enemy(actor) -> bool:
+	return actor is Unit and actor.side != "ally" and (actor.unit_id in ["MGTK", "R3MIRAGE"] or actor.special.has("disguise")) and AlliedAbilities.concealed(actor, "ally")
+
+func _active_attackers() -> Array:
+	if battle.has_selected_attack_building():
+		return [battle.selected_building]
+	if not battle.selected_units.is_empty():
+		return battle.selected_units
+	return []
+
+func _evaluate_hover_counter(actor, cursor_state: String) -> Dictionary:
+	if actor == null or actor.side == "ally":
+		return {}
+	if not (cursor_state in ["attack", "blocked", "c4", "sabotage", "boris_airstrike"]):
+		return {}
+	var attackers := _active_attackers()
+	if attackers.is_empty():
+		return {}
+	var now := Time.get_ticks_msec() * 0.001
+	var first_id: int = attackers[0].get_instance_id() if is_instance_valid(attackers[0]) else 0
+	var last_id: int = attackers[attackers.size() - 1].get_instance_id() if is_instance_valid(attackers[attackers.size() - 1]) else 0
+	var key := "%d|%s|%d|%d|%d" % [actor.get_instance_id(), cursor_state, attackers.size(), first_id, last_id]
+	if key == _eval_cache_key and (now - _eval_cache_time) < 0.2:
+		return _eval_cache
+	_eval_cache_key = key
+	_eval_cache_time = now
+	_eval_cache = CombatMath.evaluate_attackers(attackers, actor)
+	return _eval_cache
+
+func _apply_counter_row(ev: Dictionary) -> bool:
+	var total := int(ev.get("total", 0))
+	var entries: Array = []
+	if total == 1:
+		var g := str(ev.get("single_grade", ""))
+		var r := float(ev.get("single_ratio", -1.0))
+		match g:
+			"strong": entries.append(["▲ 克制 %d%%" % roundi(r * 100.0), Color("#4ade80")])
+			"weak": entries.append(["▼ 刮痧 %d%%" % roundi(r * 100.0), Color("#fb7185")])
+			"blocked": entries.append(["✕ 不可防空" if bool(ev.get("is_air", false)) else "✕ 无法攻击", Color("#94a3b8")])
+			_: entries.append(["＝ 普通 %d%%" % roundi(r * 100.0), Color("#facc15")])
+	elif total > 1:
+		var n_s := int(ev.get("strong", 0))
+		var n_n := int(ev.get("normal", 0))
+		var n_w := int(ev.get("weak", 0))
+		var n_b := int(ev.get("blocked", 0))
+		if n_s > 0: entries.append(["▲%d" % n_s, Color("#4ade80")])
+		if n_n > 0: entries.append(["＝%d" % n_n, Color("#facc15")])
+		if n_w > 0: entries.append(["▼%d" % n_w, Color("#fb7185")])
+		if n_b > 0:
+			var suffix := " 不可防空" if bool(ev.get("is_air", false)) and n_s == 0 and n_n == 0 and n_w == 0 else ""
+			entries.append(["✕%d%s" % [n_b, suffix], Color("#94a3b8")])
+	var changed := false
+	var plain := PackedStringArray()
+	for i in _counter_labels.size():
+		var lbl := _counter_labels[i]
+		if i < entries.size():
+			var txt: String = entries[i][0]
+			var col: Color = entries[i][1]
+			plain.append(txt)
+			if lbl.text != txt:
+				lbl.text = txt
+				changed = true
+			if not lbl.visible:
+				lbl.show()
+				changed = true
+			lbl.add_theme_color_override("font_color", col)
+		else:
+			if lbl.visible:
+				lbl.hide()
+				changed = true
+	var want_row := not entries.is_empty()
+	if _counter_row.visible != want_row:
+		_counter_row.visible = want_row
+		changed = true
+	_counter_text = " ".join(plain)
+	return changed
+
+func _refresh_hover_name(actor, mouse: Vector2, delta: float, cursor_state: String = "") -> void:
 	# Use the cursor's existing visible-pixel pick. Never query or reveal actors
 	# separately just to render a name.
+	var effective_state := cursor_state if not cursor_state.is_empty() else state
 	if not battle.actor_alive(actor):
 		_clear_hover_name()
 		return
+	if _is_concealed_enemy(actor):
+		_counter_grade = ""
+		_counter_text = ""
+		if is_instance_valid(_counter_badge):
+			_counter_badge.set_grade("")
+		_name_plate.hide()
+		return
+	var ev := _evaluate_hover_counter(actor, effective_state)
+	var next_grade := str(ev.get("cursor_grade", ""))
+	_counter_grade = next_grade
+	if is_instance_valid(_counter_badge):
+		_counter_badge.set_grade(next_grade)
+		if _counter_badge.visible:
+			var bpos := mouse + BADGE_OFFSET
+			var vrect := get_viewport().get_visible_rect()
+			_counter_badge.position = bpos.clamp(vrect.position, (vrect.end - _counter_badge.size).max(vrect.position)).floor()
 	var id: int = actor.get_instance_id()
 	if id != _name_actor_id or mouse.distance_squared_to(_name_anchor) > NAME_POINTER_SLOP_SQ:
 		_name_actor_id = id
@@ -107,15 +281,29 @@ func _refresh_hover_name(actor, mouse: Vector2, delta: float) -> void:
 	if _name_elapsed < NAME_DELAY:
 		_name_elapsed += BattleClock.control_delta(delta)
 		if _name_elapsed < NAME_DELAY: return
-	if actor is Unit and actor.side != "ally" and (actor.unit_id in ["MGTK", "R3MIRAGE"] or actor.special.has("disguise")) and AlliedAbilities.concealed(actor, "ally"):
-		_name_plate.hide()
-		return
 	var title: String = actor.display_name
 	if title.is_empty():
 		_name_plate.hide()
 		return
+	var dirty := false
 	if _name_label.text != title:
 		_name_label.text = title
+		dirty = true
+	var armor_lbl := CombatMath.tactical_armor_label(actor) if actor.side != "ally" else ""
+	if not armor_lbl.is_empty():
+		if _armor_label.text != armor_lbl:
+			_armor_label.text = armor_lbl
+			dirty = true
+		_armor_label.add_theme_color_override("font_color", CombatMath.tactical_armor_color(CombatMath.tactical_armor_id(actor)))
+		if not _armor_label.visible:
+			_armor_label.show()
+			dirty = true
+	elif _armor_label.visible:
+		_armor_label.hide()
+		dirty = true
+	if _apply_counter_row(ev):
+		dirty = true
+	if dirty:
 		_name_plate.reset_size()
 	var extent := _name_plate.get_combined_minimum_size()
 	var bounds := get_viewport().get_visible_rect().grow(-4.0)
@@ -196,8 +384,8 @@ func refresh(delta: float) -> void:
 		elapsed = 0.0
 		release_pointer()
 		return
-	var next := sample_pointer(battle.get_global_mouse_position())
-	_refresh_hover_name(battle.hover_entity, mouse, delta)
+	var next := sample_pointer(battle.world_mouse_pos())
+	_refresh_hover_name(battle.hover_entity, mouse, delta, next)
 	if next != state:
 		state = next
 		elapsed = 0.0
@@ -207,7 +395,12 @@ func refresh(delta: float) -> void:
 	frame = int(elapsed * float(sequence.get("fps",metadata.fps))) % int(sequence.count)
 	sprite.texture = textures[state][frame]
 	sprite.position = mouse - Vector2(sequence.hotspot[0], sequence.hotspot[1])
-	if get_viewport() is Window and DisplayServer.get_name() == "Windows":
+	# Keep the 3D command sprite on the HUD canvas above the SubViewport.
+	# Release the previous pointer owner when switching rendering paths.
+	var use_native: bool = get_viewport() is Window and DisplayServer.get_name() == "Windows" and not (battle.stage_3d != null and battle.stage_3d.ready_ok)
+	if _owns_pointer and use_native != (_installed_frame != null):
+		release_pointer()
+	if use_native:
 		sprite.hide()
 		var texture: AtlasTexture = textures[state][frame]
 		if _installed_frame != texture:
@@ -236,7 +429,7 @@ func engineer_cursor(engineer, target) -> String:
 func sample_pointer(world: Vector2) -> String:
 	# Edge scrolling moves the entire world beneath a stationary cursor.
 	# Actual clicks still perform their own pixel hit-test at dispatch.
-	if battle.edge_panning and not battle.dragging and battle.command_mode.is_empty() and battle.armed_build.is_empty() and battle.cast_slot < 0 and not Input.is_key_pressed(KEY_CTRL):
+	if battle.edge_panning and not battle.dragging and battle.command_mode.is_empty() and battle.armed_build.is_empty() and battle.cast_slot < 0 and battle.cnc4_pending_power.is_empty() and not Input.is_key_pressed(KEY_CTRL):
 		battle._set_hover(null)
 		return "pan"
 	if battle.dragging or battle._rmb_panning:
@@ -253,9 +446,25 @@ func resolve(world: Vector2, empty_pixels := false, friendly_hint = null, sample
 	if battle._rmb_panning or battle.dragging:
 		return "pan" if battle._rmb_panning else "arrow"
 	if battle.has_meta("keepsake_area_cursor"): return "iron"
-	if battle.command_mode == "mcv_site": return "deploy" if battle.mcv_site(world).ok else "blocked"
+	if battle.command_mode == "mcv_site":
+		var msite: Vector2 = battle.build_preview_world_pos(world)
+		return "deploy" if battle.mcv_site(msite).ok else "blocked"
 	if not battle.armed_build.is_empty():
-		return "move" if battle.build_spot_ok(world, GameData.get_building(battle.armed_build), true).ok else "blocked"
+		var bd := GameData.get_building(battle.armed_build)
+		var bfacing: int = battle._build_facing if bd.has("cnc4_model") else -1
+		var ready := int(battle.struct_ready.get(battle.armed_build, 0)) > 0
+		var bsite: Vector2 = battle.build_preview_world_pos(world)
+		return "move" if battle.build_spot_ok(bsite, bd, ready, "ally", null, false, null, false, bfacing).ok else "blocked"
+	if not battle.cnc4_pending_power.is_empty():
+		var snap := SupportTargetOverlay.preview_snapshot(battle, world)
+		if snap.is_empty() or not bool(snap.get("valid", false)):
+			return "blocked"
+		return str(snap.get("cursor", "attack"))
+	if battle.command_mode == "ra3_protocol":
+		var psnap := SupportTargetOverlay.preview_snapshot(battle, world)
+		if psnap.is_empty() or not bool(psnap.get("valid", false)):
+			return "blocked"
+		return str(psnap.get("cursor", "nuke"))
 	if battle.command_mode == "superweapon" and is_instance_valid(battle._armed_superweapon):
 		var source = battle._armed_superweapon
 		match source.sw_type():
@@ -270,6 +479,9 @@ func resolve(world: Vector2, empty_pixels := false, friendly_hint = null, sample
 		var caster = battle.selected_skill_unit()
 		if is_instance_valid(caster):
 			var skill = caster.ability_at(battle.cast_slot)
+			if skill != null and Cnc4GdiAbilities.handles_id(skill.id):
+				var preview := SupportTargetOverlay.unit_preview(caster, skill.id, world, true)
+				if not caster.ability_ready(battle.cast_slot) or not preview.valid: return "blocked"
 			if skill != null and skill.id=="ap_leizhu_court":
 				var court=preload("res://scripts/units/leizhu_cards.gd")
 				if not caster.ability_ready(battle.cast_slot) or not court.selectable(caster,world):return "blocked"
@@ -291,6 +503,8 @@ func resolve(world: Vector2, empty_pixels := false, friendly_hint = null, sample
 		var action: String = battle.command_mode
 		var building = battle._pick_building_at(world, "")
 		return action if battle.building_action_reason(action, building).is_empty() else action + "_blocked"
+	if battle.command_mode.is_empty() and battle.stage_3d != null and battle.stage_3d.ready_ok and battle.stage_3d.previewing_attack_move():
+		return "attack_move"
 	if battle.command_mode.is_empty() and Input.is_key_pressed(KEY_CTRL) and not ForceFire.selection(battle).is_empty():
 		return "attack" if ForceFire.available(battle, ForceFire.pick(battle, world, sampled_actor, empty_pixels or sampled_actor != null)) else "blocked"
 	if battle.command_mode == "attack_move":
@@ -307,6 +521,9 @@ func resolve(world: Vector2, empty_pixels := false, friendly_hint = null, sample
 	if battle.command_mode == "attack":
 		return attack_cursor(target) if target != null else ("attack" if ForceFire.available(battle, ForceFire.pick(battle, world, sampled_actor, empty_pixels or sampled_actor != null)) else "blocked")
 	if battle.command_mode.is_empty() and battle.peregrine_air_order(target): return attack_cursor(target)
+	if battle.command_mode.is_empty() and not Input.is_key_pressed(KEY_CTRL):
+		var mine := Cnc4Progression.Mining.pointer(battle, world)
+		if not mine.is_empty(): return "harvest" if mine.reason.is_empty() else "blocked"
 	var friendly = friendly_hint if friendly_hint != null else (null if empty_pixels else battle._pick_at(world))
 	if is_instance_valid(battle.selected_building) and not Input.is_key_pressed(KEY_SHIFT) and not Input.is_key_pressed(KEY_CTRL):
 		if battle.can_click_evacuate(friendly):
@@ -322,7 +539,7 @@ func resolve(world: Vector2, empty_pixels := false, friendly_hint = null, sample
 	if not Input.is_key_pressed(KEY_CTRL) and not battle.refinery_return_miners(friendly_building).is_empty():
 		return "enter" if friendly_building.is_operational() else "enter_blocked"
 	if battle.command_mode == "harvest":
-		return "harvest"
+		return "harvest" if battle._cursor_on_ore(world) else "blocked"
 	if not Input.is_key_pressed(KEY_CTRL):
 		var landing: Dictionary = battle.airfield_order_status(friendly_building)
 		if not landing.is_empty(): return "enter" if not landing.available.is_empty() else "enter_blocked"
@@ -344,6 +561,9 @@ func resolve(world: Vector2, empty_pixels := false, friendly_hint = null, sample
 		return attack_cursor(target)
 	if battle._cursor_on_ore(world):
 		return "harvest"
+	if target == null and battle.command_mode.is_empty() and not Input.is_key_pressed(KEY_CTRL):
+		var supply: Dictionary = battle.supply_pointer(world)
+		if not supply.is_empty(): return "enter" if supply.kind == "return" else "harvest"
 	var depot = battle.repair_facility_from_pick(world, friendly_building)
 	if depot != null and depot.is_repair_depot() and not battle.selected_units.is_empty():
 		for unit in battle.selected_units:
@@ -354,7 +574,7 @@ func resolve(world: Vector2, empty_pixels := false, friendly_hint = null, sample
 	var selectable = friendly if friendly != null else battle.inspected_target_on(target)
 	if is_instance_valid(selectable) and selectable.hp > 0.0 and not selectable.is_queued_for_deletion():
 		return "select"
-	if not battle.selected_units.is_empty() and battle.right_click_move:
+	if not battle.selected_units.is_empty() and (battle.right_click_move or (battle.stage_3d != null and battle.stage_3d.ready_ok)):
 		return "move"
 	return "arrow"
 

@@ -212,9 +212,14 @@ func _view_outline() -> PackedVector2Array:
 	var screen_to_world: Transform2D = viewport.get_canvas_transform().affine_inverse()
 	var projection := _world_to_minimap()
 	var polygon := PackedVector2Array()
-	for corner in [view.position, Vector2(view.end.x, view.position.y), view.end, Vector2(view.position.x, view.end.y)]:
-		var world: Vector2 = screen_to_world * corner
-		polygon.append(projection * world)
+	if battle.stage_3d != null and battle.stage_3d.ready_ok:
+		var frustum_2d: PackedVector2Array = battle.stage_3d.camera_frustum_polygon_2d(view)
+		for wp: Vector2 in frustum_2d:
+			polygon.append(projection * wp)
+	else:
+		for corner in [view.position, Vector2(view.end.x, view.position.y), view.end, Vector2(view.position.x, view.end.y)]:
+			var world: Vector2 = screen_to_world * corner
+			polygon.append(projection * world)
 	# At extreme zoom-out the viewport can extend beyond the world; keep its
 	# visible footprint inside the map instead of drawing through the letterbox.
 	var boundary := _map_boundary()
@@ -308,6 +313,7 @@ func _get_tooltip(at_position: Vector2) -> String:
 	var help := "左键点击或拖动，移动镜头；右键命令部队移动或设置集结点。\n按 %s 跳到最近的雷达事件，快速连按可回看。" % Hotkeys.label("radar_event")
 	if not radio_contact_id.is_empty():
 		var speaker_name := str(FutureTechStory.npc_def(radio_contact_id).get("callsign", FutureTechStory.npc_def(radio_contact_id).get("name", ""))) if FutureTechStory.is_npc(radio_contact_id) else str(Contacts.PEOPLE.get(radio_contact_id, {}).get("name", radio_contact_id))
+		if radio_contact_id.begins_with("gdi_story_"):speaker_name=preload("res://scripts/expedition/gdi_stories.gd").BOOK[int(radio_contact_id.trim_prefix("gdi_story_"))].name
 		return speaker_name + " · 通讯中\n" + help
 	var hints:PackedStringArray=[]
 	for marker:Dictionary in objective_marks():
@@ -553,11 +559,13 @@ func _draw() -> void:
 			if use_fog_fast:
 				var cell_vis := bp.x >= 0.0 and bp.y >= 0.0 and bp.x < map and bp.y < map and ally_cells[int(bp.y * INV_FOG) * fog_w + int(bp.x * INV_FOG)] != 0
 				var bs: Dictionary = b.special
+				var b_sz := bs.size()
+				var b_sync := b_sz == 0 or b._b_sk_len == b_sz
 				if not cell_vis:
-					if bs.is_empty() or (bs.size() == 1 and (bs.has("brutal_shield") or bs.has("progression_v1"))) or (not bs.has("reed_watch") and not bs.has("contact_reporters")):
+					if b_sz == 0 or (b_sync and (b._b_sflags & Building._BSF_FOG_VIS) == 0) or (not b_sync and not bs.has("reed_watch") and not bs.has("contact_reporters")):
 						continue
 					if not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", b, null, false, null, ally_cells): continue
-				elif not (no_mirage and (bs.is_empty() or (bs.size() == 1 and bs.has("brutal_shield")))):
+				elif not (no_mirage and (b_sz == 0 or (b_sync and b._b_sflags == 0))):
 					if not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", b, null, false, null, ally_cells): continue
 			elif not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", b): continue
 		var p2_x := bp.x * px_x + bp.y * py_x + po_x
@@ -587,7 +595,7 @@ func _draw() -> void:
 					if not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", u, null, false, null, ally_cells): continue
 			elif not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", u): continue
 		var p3 := Vector2(up.x * px_x + up.y * py_x + po_x, up.x * px_y + up.y * py_y + po_y)
-		var col2 := u._col if (use_actor_col or (is_hollywood_mission and u_slot == BattleRequest.SLOT_ENEMY) or HouseColor.expedition_reinforcement(u, u.side)) else (col_u_ally if is_friendly else col_u_enemy)
+		var col2 := u._col if (use_actor_col or (is_hollywood_mission and u_slot == BattleRequest.SLOT_ENEMY) or u.special.has("gdi_patrol") or HouseColor.expedition_reinforcement(u, u.side)) else (col_u_ally if is_friendly else col_u_enemy)
 		draw_circle(p3, 1.8, col2)
 	# 雷达事件闪烁（B3）：受袭红环 / 建成黄环，随时间扩散淡出
 	for pg in _pings:
@@ -646,25 +654,40 @@ func _refresh_ore_marks(projection: Transform2D) -> void:
 	if not sources_changed and same_proj and _ore_cell_states.size() == count:
 		var states_changed := false
 		var membership_changed := false
-		for i in count:
-			var index := _ore_source_cells[i]
-			var st := 0
-			if fog == null or (index >= 0 and index < exp_size and explored[index] != 0):
-				var seen := fog == null or (index < vis_size and visible_cells[index] != 0)
-				if not seen or _ore_source_empty[i] == 0:
-					st = 2 if seen else 1
-			var prev_st := _ore_cell_states[i]
-			if prev_st != st:
-				_ore_cell_states[i] = st
-				states_changed = true
-				if (prev_st == 0) != (st == 0):
-					membership_changed = true
+		var cells_arr := _ore_source_cells
+		var empty_arr := _ore_source_empty
+		var states_arr := _ore_cell_states
+		if fog != null:
+			for i in count:
+				var index := cells_arr[i]
+				var st := 0
+				if index >= 0 and index < exp_size and explored[index] != 0:
+					if index < vis_size and visible_cells[index] != 0:
+						if empty_arr[i] == 0:
+							st = 2
+					else:
+						st = 1
+				var prev_st := states_arr[i]
+				if prev_st != st:
+					states_arr[i] = st
+					states_changed = true
+					if (prev_st == 0) != (st == 0):
+						membership_changed = true
+		else:
+			for i in count:
+				var st := 2 if empty_arr[i] == 0 else 0
+				var prev_st := states_arr[i]
+				if prev_st != st:
+					states_arr[i] = st
+					states_changed = true
+					if (prev_st == 0) != (st == 0):
+						membership_changed = true
 		if not states_changed: return
 		if not membership_changed and _ore_source_mark.size() == count:
 			for mk in _ore_marks:
 				mk["seen"] = false
 			for i in _ore_active_indices:
-				if _ore_cell_states[i] == 2:
+				if states_arr[i] == 2:
 					_ore_marks[_ore_source_mark[i]]["seen"] = true
 			return
 	else:
@@ -709,7 +732,9 @@ func _refresh_ore_marks(projection: Transform2D) -> void:
 		# Avoid comparing each ore cell with every distant cluster on the map.
 		for y in range(cell.y-1,cell.y+2):
 			for x in range(cell.x-1,cell.x+2):
-				for i:int in bins.get(Vector2i(x,y),[]):
+				var bucket = bins.get(Vector2i(x,y))
+				if bucket == null: continue
+				for i:int in bucket:
 					if (match_index < 0 or i < match_index) and p.distance_squared_to(_ore_marks[i]["p"]) < 25.0:
 						match_index = i
 		if match_index >= 0:

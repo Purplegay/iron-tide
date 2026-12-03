@@ -60,13 +60,16 @@ func run_decisions(delta: float, _nbuild: int = 0) -> void:
 	preload("res://scripts/world/air_relief.gd").tick(self,delta)
 	var state := ai_state
 	_army = state.get_or_add("army",[])
-	if state.has("brutal_alarm") and not state.get("attack_dispatch",{}).get("full_sortie",false): state.erase("attack_dispatch")
+	var scripted := uses_yr_strategy()
+	if scripted: retire_custom_wave()
+	elif state.has("brutal_alarm") and not state.get("attack_dispatch",{}).get("full_sortie",false): state.erase("attack_dispatch")
 	elif state.has("attack_dispatch"): dispatch_attacker(state)
 	if state.has("subsidy_time"):
 		state.ai_subsidy_elapsed = state.subsidy_time
 		state.erase("subsidy_time")
 	Economy.subsidy(self,delta)
 	advance_construction(delta)
+	if enemy_base=="gdi": _tick_gdi(delta)
 	_tick_oil_retry(delta)
 	if not swarm:
 		Micro.tick(self,delta)
@@ -110,7 +113,7 @@ func run_decisions(delta: float, _nbuild: int = 0) -> void:
 		Retail.tick(self,2.0)
 		_manage_base(state,buildings,units)
 	battle.update_ai_strength(house_id,battle.ai_living_count(house_id))
-	_form_wave(state)
+	if not scripted: _form_wave(state)
 
 func _hatch(state: Dictionary, buildings: Array) -> void:
 	if buildings.any(func(b):return b.building_id=="swarm_hive"):
@@ -127,14 +130,24 @@ func _hatch(state: Dictionary, buildings: Array) -> void:
 func _manage_base(state: Dictionary, buildings: Array, units: Array) -> void:
 	var _call_log_scope = _COUNTERS.enter(17) if _COUNTERS.owner != 0 else null
 	place_ready_construction(buildings)
-	if difficulty==6:
+	if difficulty==6 and enemy_base != "gdi":
 		Brutal.house_opening(battle,house_id,Brutal.wall_id(self),state)
 	var next := {}
 	var defense_reserve := 0.0
-	if not battle.owned_building_ids(house_id).has(battle.roster_id("GACNST",house_id)):
+	if enemy_base=="gdi" and Cnc4Progression.find_crawler(battle,house_id) is Unit:
 		_recover_base()
-	else:
-		defense_reserve = prepare_air_defense(buildings,difficulty)
+		return
+	if enemy_base=="gdi" and not construction_pending("building"):
+		var mine := Cnc4Progression.Mining.plan(self)
+		if mine.is_finite():
+			next = GameData.get_building(Cnc4Progression.Mining.STATION)
+			if funds-Tactics.committed(battle,house_id)>=float(next.cost):
+				queue_construction(next,mine)
+				next = {}
+	if enemy_base!="gdi" and not battle.owned_building_ids(house_id).has(battle.roster_id("GACNST",house_id)):
+		_recover_base()
+	elif next.is_empty():
+		if enemy_base not in ["gdi","ra3_soviet"]: defense_reserve = prepare_air_defense(buildings,difficulty)
 		state.erase("planned_site")
 		next = next_structure(buildings)
 		if not next.is_empty() and funds-Tactics.committed(battle,house_id) >= float(next.cost):
@@ -144,9 +157,9 @@ func _manage_base(state: Dictionary, buildings: Array, units: Array) -> void:
 			if point.is_finite():
 				queue_construction(next,point)
 				next = {}
-	Economy.replace_miners(self)
+	if enemy_base!="gdi": Economy.replace_miners(self)
 	state.reserve = next.get("cost",0) + defense_reserve
-	train_army(buildings,units,next,defense_reserve)
+	if not uses_yr_strategy() or Retail.can_train_reserves(self): train_army(buildings,units,next,defense_reserve)
 	# Multiple houses on the same six-second clock can all plan rallies and
 	# dispatch support on one frame. Stagger the first cycle once per save.
 	if not state.get("ops_staggered",false):
@@ -159,7 +172,7 @@ func _manage_base(state: Dictionary, buildings: Array, units: Array) -> void:
 	state.ops_left = float(state.get("ops_left",0))-2.0
 	if state.ops_left <= 0:
 		state.ops_left = 6.0
-		Economy.manage(self)
+		if enemy_base!="gdi": Economy.manage(self)
 		if enemy_base=="soviet": Operations.staff_soviet_defense(self)
 		elif enemy_base=="yuri": Operations.staff_yuri_power(self)
 		Operations.tick(self)
@@ -170,7 +183,7 @@ func _manage_base(state: Dictionary, buildings: Array, units: Array) -> void:
 			state.attack = maxf(state.attack,4.0)
 
 func _form_wave(state: Dictionary) -> void:
-	if state.has("attack_dispatch"): return
+	if uses_yr_strategy() or state.has("attack_dispatch"): return
 	state.erase("full_sortie_due")
 	var wave: Array = Campaign.wave(self)
 	if wave.is_empty(): return
@@ -185,6 +198,7 @@ func _form_wave(state: Dictionary) -> void:
 
 func ready_for_dispatch(unit) -> bool:
 	if not is_instance_valid(unit) or unit.is_queued_for_deletion() or unit.hp <= 0.0 or unit._dead or unit.side != house_id or unit.embarked_in != null: return false
+	if unit.special.has("mine_pickup") or unit.special.has("cnc4_crystal"): return false
 	if unit.has_move_order or is_instance_valid(unit.attack_target) or unit.is_harvester or unit.weapon.is_empty(): return false
 	return unit.logistics.ammo_max==0 or (unit.logistics._air_state_id == UnitLogistics.AirStateId.PARKED and unit.logistics.ammo==unit.logistics.ammo_max and not is_instance_valid(unit.logistics.carrier_owner))
 
@@ -212,7 +226,9 @@ func dispatch_attacker(state: Dictionary) -> void:
 
 # Reserve a defensive site independently of the normal tech/construction line.
 func prepare_air_defense(buildings:Array, difficulty:int) -> float:
-	if construction_pending("defense") or buildings.any(func(b):return b.under_construction and battle.structure_category(b.building_id)=="defense"): return 0.0
+	if construction_pending("defense"): return 0.0
+	for b in buildings:
+		if b.under_construction and battle.structure_category(b.building_id) == "defense": return 0.0
 	var owned:Array = battle.owned_building_ids(house_id)
 	var id := Tactics.air_defense_order(battle,house_id,difficulty,owned)
 	if battle.side_power_low(house_id): return 0.0
@@ -271,7 +287,13 @@ func place_ready_construction(buildings: Array) -> void:
 		var point: Vector2 = job.site
 		var is_wall_job := WallArt.is_wall(data)
 		var perimeter_job := bool(job.get("wall_perimeter", false))
-		if is_wall_job:
+		if job.id==Cnc4Progression.Mining.STATION:
+			if not battle.build_spot_ok(point,data,true,house_id).ok: point=Cnc4Progression.Mining.expansion_site(self)
+			if not point.is_finite():
+				battle.credit_side(house_id,float(job.paid),true)
+				jobs.erase(job)
+				continue
+		elif is_wall_job:
 			if perimeter_job:
 				if not point.is_finite() or not WallBuilder.site_ok(battle, house_id, job.id, point, true):
 					point = WallBuilder.next_site(self, job.id)
@@ -291,26 +313,52 @@ func place_ready_construction(buildings: Array) -> void:
 		var site = battle._place_building(job.id,house_id,point,true,true)
 		if site!=null:
 			buildings.append(site)
+			if job.id==Cnc4Progression.Mining.STATION: ai_state.mining_delay=Cnc4Progression.Mining.EXPANSION_DELAY
 			if perimeter_job:
 				WallBuilder.bridge_perimeter(self, site, buildings)
 			jobs.erase(job)
 			blocked_site_counts.clear()
 
 func next_structure(buildings: Array) -> Dictionary:
+	if battle.roster_faction(house_id) == "ra3_soviet":
+		if construction_pending("building"): return {}
+		var next_t1 := ra3_t1_structure(battle.owned_building_ids(house_id))
+		if next_t1.is_empty() or construction_pending(battle.structure_category(next_t1)): return {}
+		return GameData.get_building(next_t1)
 	if battle.roster_faction(house_id) == "gdi":
 		if construction_pending("defense"): return {}
 		var owned_g: Array = battle.owned_building_ids(house_id)
-		# Only Defense Crawler (C4GDI_CRAWLER_DEF) unlocks Guardian & Missile defensive turrets
+		# Only Defense Crawler (C4GDI_CRAWLER_DEF) unlocks GDI defensive structures
 		if not owned_g.has("C4GDI_CRAWLER_DEF"): return {}
-		var g_cnt := buildings.filter(func(b): return b.building_id == "C4GDI_GUARDIAN").size()
-		var m_cnt := buildings.filter(func(b): return b.building_id == "C4GDI_MISSILE").size()
+		var gdi_tier := Cnc4Progression.tech_tier(battle, house_id)
 		var pwr: Dictionary = battle._side_power(house_id)
-		if g_cnt < 2 and pwr.produced - pwr.drain >= 35: return GameData.get_building("C4GDI_GUARDIAN")
-		if m_cnt < 2 and pwr.produced - pwr.drain >= 40: return GameData.get_building("C4GDI_MISSILE")
+		var free_p: float = pwr.produced - pwr.drain
+		var def_plan: Array = [
+			["C4GDI_GUARDIAN", 2, 1, 35.0],
+			["C4GDI_MISSILE", 2, 1, 40.0],
+			["C4GDI_BUNKER", 1, 1, 30.0],
+			["C4GDI_FALCON", 2, 2, 50.0],
+			["C4GDI_FOCUS", 2, 2, 55.0],
+			["C4GDI_SKYSTRIKE", 1, 3, 75.0],
+			["C4GDI_CRYSTAL_SHIELD", 1, 3, 80.0],
+			["C4GDI_ION_CANNON", 1, 3, 120.0],
+		]
+		for row in def_plan:
+			var bid := str(row[0])
+			var lim := int(row[1])
+			var req_t := int(row[2])
+			var req_p := float(row[3])
+			if gdi_tier < req_t or free_p < req_p:
+				continue
+			var cnt := buildings.filter(func(b): return b.building_id == bid).size()
+			if cnt < lim and GameData.get_building(bid).size() > 0:
+				return GameData.get_building(bid)
 		return {}
 	# A long tech build must not block recovery after a generator is lost.
 	if Power.needed(self): return GameData.get_building(battle.roster_id("GAPOWR",house_id))
-	if construction_pending("building") or buildings.any(func(b): return b.under_construction and battle.structure_category(b.building_id)!="defense"): return {}
+	if construction_pending("building"): return {}
+	for b in buildings:
+		if b.under_construction and battle.structure_category(b.building_id) != "defense": return {}
 	var owned: Array = battle.owned_building_ids(house_id)
 	var power_id: String = battle.roster_id("GAPOWR",house_id)
 	var soviet: bool = battle.roster_faction(house_id)=="soviet"
@@ -363,14 +411,34 @@ func next_structure(buildings: Array) -> Dictionary:
 func train_army(buildings: Array, units: Array, next: Dictionary, defense_reserve := 0.0) -> void:
 	if battle.ai_population_full(house_id): return
 	if battle.roster_faction(house_id) == "gdi":
+		var gdi_tier := Cnc4Progression.tech_tier(battle, house_id)
+		if ai_state.get("gdi_wait_queue",false): return
 		var avail_g: float = funds - Tactics.committed(battle, house_id) - float(next.get("cost", 0))
 		for b in buildings:
 			if not (b.building_id in Battle.GDI_CRAWLER_BUILDINGS) or not b.is_operational() or b.under_construction or not b.production.is_empty(): continue
-			var gdi_pool: Array = ["C4GDI_TROOPER", "C4GDI_HUNTER", "C4GDI_TITAN"] if b.building_id == "C4GDI_CRAWLER" else (["C4GDI_TROOPER", "C4GDI_HUNTER", "C4GDI_ORCA"] if b.building_id == "C4GDI_CRAWLER_SUP" else ["C4GDI_TROOPER", "C4GDI_HUNTER"])
+			var gdi_pool: Array = []
+			if b.building_id == "C4GDI_CRAWLER":
+				gdi_pool = ["C4GDI_TROOPER", "C4GDI_ENGINEER", "C4GDI_BULLDOG", "C4GDI_TALON", "C4GDI_STRIKER", "C4GDI_HUNTER", "C4GDI_WOLF", "C4GDI_TITAN"]
+				if gdi_tier >= 2:
+					gdi_pool.append_array(["C4GDI_COMMANDO", "C4GDI_SHOCKWAVE", "C4GDI_SANDSTORM"])
+				if gdi_tier >= 3:
+					gdi_pool.append_array(["C4GDI_MAMMOTH", "C4GDI_MASTODON", "C4GDI_REFRACTOR"])
+			elif b.building_id == "C4GDI_CRAWLER_SUP":
+				gdi_pool = ["C4GDI_ENGINEER", "C4GDI_SHEPPARD", "C4GDI_HURRICANE", "C4GDI_ORCA", "C4GDI_SPANNER", "C4GDI_PALADIN"]
+				if gdi_tier >= 2:
+					gdi_pool.append_array(["C4GDI_HAMMERHEAD", "C4GDI_FIREHAWK", "C4GDI_CONDUCTOR"])
+				if gdi_tier >= 3:
+					gdi_pool.append_array(["C4GDI_THUNDERHEAD", "C4GDI_ARCHANGEL", "C4GDI_KODIAK"])
+			else:
+				gdi_pool = ["C4GDI_ENGINEER", "C4GDI_TROOPER", "C4GDI_DOZER", "C4GDI_SPARTAN", "C4GDI_LANCER"]
+				if gdi_tier >= 2:
+					gdi_pool.append_array(["C4GDI_ENFORCER", "C4GDI_DEFENDER", "C4GDI_RAIDER", "C4GDI_ARMADILLO"])
+				if gdi_tier >= 3:
+					gdi_pool.append_array(["C4GDI_CAPTAIN", "C4GDI_RHINO", "C4GDI_JUGGERNAUT"])
 			var pick: String = gdi_pool[posmod(units.size() + int(ai_state.get("gdi_pick", 0)), gdi_pool.size())]
 			var ud := GameData.get_unit(pick)
 			var price := float(ud.get("cost", 0))
-			if price > 0.0 and avail_g >= price and b.enqueue(pick):
+			if price > 0.0 and avail_g >= price and b.can_queue(pick) and b.enqueue(pick):
 				ai_state["gdi_pick"] = int(ai_state.get("gdi_pick", 0)) + 1
 				avail_g -= price
 		return
@@ -378,10 +446,12 @@ func train_army(buildings: Array, units: Array, next: Dictionary, defense_reserv
 	var refinery: String = battle.roster_id("GAREFN",house_id)
 	var miner: String = battle.roster_id("CMIN",house_id)
 	for u in units: counts[u.unit_id] = int(counts.get(u.unit_id,0))+1
+	var refinery_count := 0
 	for b in buildings:
+		if b.building_id == refinery and not b.under_construction:
+			refinery_count += 1
 		for uid in b.production:
 			counts[uid] = int(counts.get(uid,0))+1
-	var refinery_count := buildings.filter(func(b):return b.building_id==refinery and not b.under_construction).size()
 	var contacts := {}
 	var kirovs := Tactics.visible_kirovs(battle, house_id)
 	var yard:String=battle.roster_id("GAYARD",house_id)
@@ -418,7 +488,8 @@ func choose_combat_unit(line, budget: float, counts: Dictionary, opponents: Arra
 	var best := ""
 	var best_score := -INF
 	var side_faction := battle.roster_faction(house_id)
-	var flagship := "APOC" if side_faction=="soviet" else ("TELE" if side_faction=="yuri" else "SREF")
+	var flagship := "APOC" if side_faction=="soviet" else ("TELE" if side_faction=="yuri" else ("R3S_HAMMER" if side_faction=="ra3_soviet" else "SREF"))
+	var preferred := str(ai_state.get("preferred_recruit", ""))
 	var exp_friendly_yuri: bool = side_faction == "yuri" and BattleRequest.friendly("ally", house_id) and preload("res://scripts/expedition/rules.gd").active()
 	for uid: String in line.buildable:
 		if exp_friendly_yuri and uid in ["YURI", "YURIPR"]: continue
@@ -432,6 +503,7 @@ func choose_combat_unit(line, budget: float, counts: Dictionary, opponents: Arra
 		var count := int(counts.get(uid,0))
 		if uid==flagship and count==0: return uid
 		var score := Tactics.production_score(uid, data, opponents, count, matchups)
+		if uid == preferred: score *= 1.35
 		if score>best_score:
 			best_score=score
 			best=uid
@@ -453,15 +525,23 @@ func building_site(data: Dictionary, blocked_site_counts: Variant = null) -> Vec
 	if data.get("water_bound",false): return Operations.build_spot(self,data.id)
 	# The paid build limit applies to every point in this synchronous search.
 	var limit_reached: bool = not battle.limit_reason(data.id, house_id, true).is_empty()
-	if not limit_reached:
+	var region = preload("res://scripts/world/build_range_preview.gd")
+	var is_battle := battle is Battle
+	var zones: Array = battle.cached_placement_zones(data, house_id) if is_battle else region.placement_zones(battle,data,house_id)
+	var local: Rect2 = battle.cached_placement_aabb(data) if is_battle else Placement.aabb(Building.placement_poly(data))
+	if not limit_reached and not zones.is_empty():
 		var offsets := _get_ring_offsets()
+		var map_sz: float = battle.map_size
+		var lx := local.position.x; var ly := local.position.y
+		var lw := local.size.x; var lh := local.size.y
 		for oi in range(offsets.size()):
 			var point: Vector2 = battle.snap_build_pos(base_center + offsets[oi])
-			if Tactics.expansion_site_ok(battle,house_id,data,point,""): return point
+			if is_battle:
+				var rx0 := lx + point.x; var ry0 := ly + point.y
+				if rx0 < 0.0 or ry0 < 0.0 or rx0 + lw > map_sz or ry0 + lh > map_sz: continue
+				if not region.zones_allow(Rect2(rx0, ry0, lw, lh), zones): continue
+			if Tactics.expansion_site_ok(battle,house_id,data,point,"",is_battle): return point
 	# Packed bases can have legal cells between radial samples or beside a later building.
-	var region = preload("res://scripts/world/build_range_preview.gd")
-	var zones: Array = battle.cached_placement_zones(data, house_id) if battle is Battle else region.placement_zones(battle,data,house_id)
-	var local: Rect2 = battle.cached_placement_aabb(data) if battle is Battle else Placement.aabb(Building.placement_poly(data))
 	var entry: Dictionary = _site_candidates.get(data.id,{})
 	if entry.get("zones")!=zones or entry.get("local")!=local or entry.get("size")!=battle.map_size:
 		entry={"zones":zones,"local":local,"size":battle.map_size,
@@ -479,6 +559,6 @@ func building_site(data: Dictionary, blocked_site_counts: Variant = null) -> Vec
 		if not limit_reached:
 			for offset in mini(32,sites.size()):
 				var point: Vector2 = Vector2(sites[(start+offset)%sites.size()])*battle.BUILD_GRID
-				if Tactics.expansion_site_ok(battle,house_id,data,point,""): return point
+				if Tactics.expansion_site_ok(battle,house_id,data,point,"",is_battle): return point
 		state.site_cursor=(start+32)%sites.size()
 	return Vector2.INF

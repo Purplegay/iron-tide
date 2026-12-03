@@ -46,7 +46,7 @@ var _miss_sfx := false      # 只提示一次缺语音
 func setup(p_battle, p_diff: int, p_enemy_base: String, home := Vector2.INF) -> void:
 	battle = p_battle
 	difficulty = clampi(p_diff, 0, GameData.DIFFICULTY_NAMES.size() - 1)
-	enemy_base = p_enemy_base
+	enemy_base = battle.roster_faction(house_id) if battle.roster_faction(house_id) in ["gdi","ra3_soviet"] else p_enemy_base
 	tuning = GameData.skirmish_ai_tuning(difficulty)
 	_rng.randomize()
 	base_center = home if home.is_finite() else battle.enemy_base_center
@@ -83,10 +83,29 @@ func _process(dt: float) -> void:
 	battle.ai_prerequisite_scan = false
 	battle.clear_ai_decision_cache()
 
+func uses_yr_strategy() -> bool:
+	return enemy_base in ["allied","soviet","yuri"] and battle is Battle and battle.uses_yr_strategy(house_id)
+
+# Older snapshots can contain a half-dispatched custom wave. Preserve AIMD jobs
+# and their current orders, retiring only obsolete strategic assignments.
+func retire_custom_wave() -> void:
+	var state := ai_state
+	state.erase("attack_dispatch")
+	state.erase("campaign_due")
+	state.erase("full_sortie_due")
+	if not state.erase("campaign_started"): return
+	for u in battle._units_for_side(house_id):
+		if not is_instance_valid(u) or u.side != house_id: continue
+		if u.special.erase(Campaign.ROLE) and not u.special.has(Retail.MEMBER):
+			battle.ai_dispatch.cancel_order(battle,u)
+
 func run_decisions(dt: float, nbuild: int = 0) -> void:
 	var _call_log_scope = _COUNTERS.enter(19) if _COUNTERS.owner != 0 else null
+	var scripted := uses_yr_strategy()
+	if scripted: retire_custom_wave()
 	preload("res://scripts/world/air_relief.gd").tick(self,dt)
 	BaseAccess.tick(self,dt)
+	if enemy_base=="gdi": _tick_gdi(dt)
 	if difficulty == 6: Brutal.tick(self, dt)
 	Economy.subsidy(self,dt)
 	_tick_oil_retry(dt)
@@ -97,6 +116,10 @@ func run_decisions(dt: float, nbuild: int = 0) -> void:
 		Economy.relief(self, dt)
 	_army = _army.filter(func(u): return Tactics.fighter(battle, u, house_id))
 	if enemy_base in ["allied","soviet","yuri"]: _retail_elapsed += dt
+	# Match the house decision clock. A slow factory must not delay AIMD scripts.
+	if scripted and _retail_elapsed >= 2.0:
+		Retail.tick(self,_retail_elapsed)
+		_retail_elapsed = 0.0
 	_train_t -= dt * (battle.ai_replenishment_factor(house_id) if enemy_base == "swarm" else 1.0)
 	if _train_t <= 0.0:
 		battle.update_ai_strength(house_id,battle.ai_living_count(house_id))
@@ -104,18 +127,20 @@ func run_decisions(dt: float, nbuild: int = 0) -> void:
 		if enemy_base == "swarm":
 			_train_t /= battle.ai_build_factor(house_id)
 		else:
-			_replace_miners()
+			if enemy_base!="gdi": _replace_miners()
 			_try_build()
-			Economy.manage(self)
+			if enemy_base!="gdi": Economy.manage(self)
 			if enemy_base == "soviet": Operations.staff_soviet_defense(self)
 			elif enemy_base == "yuri": Operations.staff_yuri_power(self)
-			Retail.tick(self,_retail_elapsed)
-			_retail_elapsed = 0.0
+			if not scripted:
+				Retail.tick(self,_retail_elapsed)
+				_retail_elapsed = 0.0
 			_recruit_idle()
 			_defend_base()
 			Operations.tick(self)
-		_try_train()
+		if not scripted or difficulty >= 3: _try_train()
 	_refill_idle_lines(dt)
+	if scripted: return
 	_attack_t -= dt
 	if ai_state.get("full_sortie_due",false) or ai_state.get("campaign_due",false) or (not ai_state.get("campaign_started",false) and battle.ai_living_count(house_id)>=Campaign.START_COUNT): _attack_t = 0.0
 	if _attack_t <= 0.0:
@@ -146,11 +171,41 @@ func _count_buildings() -> int:
 			n += 1
 	return n
 
+func _train_ra3_t1(reserve: float) -> void:
+	var budget: float = funds - Tactics.committed(battle,house_id) - reserve
+	for line in battle._buildings_for_side(house_id):
+		if not line.is_operational() or not line.production.is_empty(): continue
+		var choices: Array = {
+			"R3S_BARR":["R3S_CONS","R3S_FLAK","R3S_BEAR","R3S_TROOP","R3S_DESOL","R3S_BIKE"],
+			"R3S_FACT":["R3S_SICKLE","R3S_DRONE","R3S_FROG","R3S_HAMMER","R3S_V4","R3S_GRIND"],
+			"R3S_NAV":["R3S_RAY","R3S_FROG","R3S_AKULA","R3S_DREAD"],
+			"R3S_AIR":["R3S_TWIN","R3S_MIG","R3S_KIROV"]
+		}.get(line.building_id,[])
+		choices=choices.filter(func(id):return line.can_queue(id))
+		if choices.is_empty(): continue
+		var pick_key: String = "t1_pick_"+line.building_id
+		var index := int(ai_state.get(pick_key,0))
+		var uid: String = choices[index % choices.size()]
+		if line.building_id=="R3S_FACT" and not _has_miner(): uid="R3S_MINER"
+		var cost: float = battle.production_price(GameData.get_unit(uid),house_id)
+		if budget>=cost and line.can_queue(uid) and line.enqueue(uid):
+			ai_state[pick_key]=index+1
+			budget-=cost
+
+func _tick_gdi(delta: float) -> void:
+	Cnc4Progression.Mining.ai_tick(self,delta)
+	preload("res://scripts/world/gdi_ai_class.gd").tick(self,delta)
+
 func _try_train(construction_reserve := 0.0) -> void:
+	if enemy_base == "gdi" and ai_state.get("gdi_wait_queue",false): return
+	if uses_yr_strategy() and not Retail.can_train_reserves(self): return
 	if battle.ai_population_full(house_id): return
 	if enemy_base not in ["swarm", "gdi"] and battle.mcv_opening() and not _has_miner():
 		return
 	if _unit_pool.is_empty():
+		return
+	if enemy_base=="ra3_soviet":
+		_train_ra3_t1(construction_reserve)
 		return
 	if enemy_base != "swarm":
 		var reserve: float = Economy.reserve(self) + maxf(construction_reserve,Power.reserve(self))
@@ -229,12 +284,12 @@ func _try_train(construction_reserve := 0.0) -> void:
 	a_spawned += 1
 
 func unit_produced(u) -> void:
-	Campaign.reinforcement(self,u)
+	if not uses_yr_strategy(): Campaign.reinforcement(self,u)
 	if u.is_harvester:
 		return
 	if u.is_naval or u.logistics.ammo_max > 0:
 		u.ai_order("stop")
-		if u.is_naval and not u.weapon.is_empty(): Operations.naval_orders(self, u, Operations.targets(self))
+		if u.is_naval and not uses_yr_strategy() and not u.weapon.is_empty(): Operations.naval_orders(self, u, Operations.targets(self))
 		a_spawned += 1
 		return
 	if not u.deploy_building_id().is_empty():
@@ -247,7 +302,7 @@ func unit_produced(u) -> void:
 func _recruit_idle(max_orders := -1) -> void:
 	for u in battle._units_for_side(house_id):
 		if not Tactics.fighter(battle, u, house_id) or u.repairing or u.special.has("action") or preload("res://scripts/units/ai_engagement.gd").busy(u): continue
-		if u.special.has("ai_deploy_mission"): continue
+		if u.special.has("ai_deploy_mission") or u.special.has("cnc4_crystal") or u.special.has("mine_pickup"): continue
 		# Aircraft with ammunition keep their explicit sortie/rearm contract.
 		if u.logistics.ammo_max > 0: continue
 		if u.special.get(Campaign.ROLE)=="attack":
@@ -324,7 +379,23 @@ func _recover_base() -> void:
 			factory.enqueue(mcv_id)
 			return
 
+func ra3_t1_structure(owned: Array) -> String:
+	var power: Dictionary = battle._side_power(house_id)
+	for id in ["R3S_POWER","R3S_REF","R3S_BARR","R3S_FACT","R3S_SENTRY","R3S_AA","R3S_REACTOR","R3S_AIR","R3S_NAV","R3S_COIL","R3S_CRANE","R3S_LAB","R3S_IRON","R3S_VAC"]:
+		if id in owned or not battle.production_prereqs_ok(id,house_id): continue
+		if id=="R3S_NAV" and not Operations.has_build_spot(self,id): continue
+		var spec := GameData.get_building(id)
+		if power.produced-power.drain+spec.power<0: return "R3S_POWER"
+		return id
+	return ""
+
 func _try_build() -> void:
+	if enemy_base=="gdi":
+		if Cnc4Progression.find_crawler(battle,house_id) is Unit:
+			_recover_base()
+			return
+		Cnc4Progression.Mining.single_build(self)
+		return
 	var owned: Array = battle.owned_building_ids(house_id)
 	if not owned.has(battle.roster_id("GACNST", house_id)):
 		_recover_base()
@@ -373,6 +444,10 @@ func _try_build() -> void:
 			if wall_mode == "perimeter" and placed != null:
 				WallBuilder.bridge_perimeter(self, placed)
 	owned = battle.owned_building_ids(house_id)
+	if enemy_base=="ra3_soviet":
+		var next := ra3_t1_structure(owned)
+		if not next.is_empty(): battle.request_structure(next,house_id)
+		return
 	if not battle.side_power_low(house_id):
 		_try_defense(owned)
 		if difficulty == 6: Brutal.request_cover(self, owned)
@@ -460,6 +535,7 @@ func wave_candidates(full: bool) -> Array:
 	var source: Array = battle.units if full else _army
 	var ready := []
 	for unit in source:
+		if is_instance_valid(unit) and (unit.special.has("mine_pickup") or unit.special.has("cnc4_crystal")): continue
 		if not Tactics.fighter(battle,unit,house_id) or unit.repairing or unit.special.has("ai_deploy_mission"): continue
 		if full:
 			if preload("res://scripts/world/ai_blocked_route.gd").waiting(battle,unit):continue
@@ -471,6 +547,7 @@ func wave_candidates(full: bool) -> Array:
 	return ready
 
 func _launch_attack(full := false) -> void:
+	if uses_yr_strategy(): return
 	_army = _army.filter(func(u): return Tactics.fighter(battle,u,house_id))
 	var attackers: Array = Campaign.wave(self)
 	if attackers.is_empty():

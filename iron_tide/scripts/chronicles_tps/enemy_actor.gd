@@ -538,8 +538,8 @@ func finish_boss_intermission() -> void:
 	boss_state_duration = 0.85
 	boss_state_timer = 0.85
 	if vxl_model != null:
-		# 二阶段切换紫金觉醒阵营涂装强化辨识度
-		vxl_model.set_house_color(Color(0.84, 0.28, 1.0))
+		# 二阶段仍保持与敌方军团统一的阵营涂装，避免与玩家自选色（如虫群紫）撞色
+		vxl_model.set_house_color(ChroniclesCatalog.enemy_house_color(str(spec.get("house_hex", "#57a8ff"))))
 
 func _die() -> void:
 	alive = false

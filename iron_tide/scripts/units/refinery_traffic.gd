@@ -17,7 +17,7 @@ func prune(refinery) -> void:
 			departing = null
 		else:
 			var dock: Vector2 = refinery.refinery_dock_point(miner.radius)
-			var stage: Vector2 = dock + refinery.refinery_dock_direction() * miner.DOCK_STAGE_BACK
+			var stage: Vector2 = dock + refinery.dock_outward() * miner.DOCK_STAGE_BACK
 			# Protect the entire reverse lane, accounting for the next vehicle's size.
 			var next_radius: float = miner.radius if waiting.is_empty() else waiting[0].get_ref().radius
 			var nearest := Geometry2D.get_closest_point_to_segment(miner.global_position, dock, stage)
@@ -63,7 +63,7 @@ func release(refinery, miner) -> void:
 
 func waiting_point(refinery, miner) -> Vector2:
 	var index := maxi(1, index_of(refinery, miner))
-	return miner._dock_stage() + queue_offset(refinery.refinery_dock_direction(), miner.radius, index)
+	return miner._dock_stage() + queue_offset(refinery.dock_outward(), miner.radius, index)
 
 static func queue_offset(outward: Vector2, radius: float, index: int) -> Vector2:
 	var tangent := Vector2(-outward.y, outward.x)
@@ -76,13 +76,13 @@ static func exit_distance(radius: float) -> float:
 # A clear-looking tile can be outside the playable terrain on native maps.
 # Keep the proven path, rather than accepting the end of a partial A* route.
 func exit_route(refinery, miner, avoid: Vector2) -> PackedVector2Array:
-	var outward: Vector2 = refinery.refinery_dock_direction()
+	var outward: Vector2 = refinery.dock_outward()
 	var stage: Vector2 = refinery.refinery_dock_point(miner.radius) + outward * miner.DOCK_STAGE_BACK
 	var world = miner._battle_world()
 	for ring in [1.0, 1.6, 2.2, 3.0]:
 		for angle in [0.0, 0.55, -0.55, 1.1, -1.1, PI/2, -PI/2, 2.1, -2.1]:
 			var goal: Vector2 = stage + outward.rotated(angle) * exit_distance(miner.radius) * ring
-			if goal.distance_to(avoid) < miner.ARRIVE_EPS or world.path_service.is_blocked(goal): continue
+			if goal.distance_to(avoid) < miner.ARRIVE_EPS or world.path_service.is_blocked(goal, false, miner.is_amphibious): continue
 			if not preload("res://scripts/world/economy_cycle.gd").miner_landing_clear(world, goal, miner.radius + 4.0, miner): continue
 			var path: PackedVector2Array = world.path_for_unit(miner, goal)
 			if path.size() >= 2 and path[-1].is_equal_approx(goal): return path

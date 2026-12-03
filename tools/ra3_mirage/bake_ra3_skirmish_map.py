@@ -31,6 +31,7 @@ TOOLS = ROOT / "tools/ra3_mirage"
 sys.path.insert(0, str(TOOLS))
 import extract_uprising as eu
 import import_uprising_map as ium
+import uprising_civilian_sites
 
 DEFAULT_GAME = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Command and Conquer Red Alert 3 Uprising\Data")
 
@@ -63,22 +64,44 @@ SURFACE_PROPS = (
 )
 
 
-def parse_standing_water_height(chunks: dict) -> float:
+def parse_standing_water_areas(chunks: dict) -> list[tuple[float, list[tuple[float, float]]]]:
+    areas: list[tuple[float, list[tuple[float, float]]]] = []
     if "StandingWaterAreas" in chunks:
         _, swa = chunks["StandingWaterAreas"]
         p = 0
-        cnt = struct.unpack_from("<I", swa, p)[0]
-        p += 4
-        if cnt > 0:
+        cnt = struct.unpack_from("<I", swa, p)[0]; p += 4
+        for _ in range(cnt):
             p += 4  # id
             nl = struct.unpack_from("<H", swa, p)[0]; p += 2 + nl
             ll = struct.unpack_from("<H", swa, p)[0]; p += 2 + ll
             p += 4 + 1  # uv_spd + additive
             bl = struct.unpack_from("<H", swa, p)[0]; p += 2 + bl
             sl = struct.unpack_from("<H", swa, p)[0]; p += 2 + sl
-            npts = struct.unpack_from("<I", swa, p)[0]; p += 4 + npts * 8
-            wh = struct.unpack_from("<I", swa, p)[0]
-            return float(wh)
+            npts = struct.unpack_from("<I", swa, p)[0]; p += 4
+            pts = [struct.unpack_from("<ff", swa, p + i * 8) for i in range(npts)]
+            p += npts * 8
+            wh = float(struct.unpack_from("<I", swa, p)[0]); p += 4
+            shl = struct.unpack_from("<H", swa, p)[0]; p += 2 + shl
+            tl = struct.unpack_from("<H", swa, p)[0]; p += 2 + tl
+            areas.append((wh, pts))
+    return areas
+
+
+def point_in_poly(x: float, y: float, poly: list[tuple[float, float]]) -> bool:
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if ((y1 > y) != (y2 > y)) and (x < (x2 - x1) * (y - y1) / (y2 - y1 + 1e-12) + x1):
+            inside = not inside
+    return inside
+
+
+def parse_standing_water_height(chunks: dict) -> float:
+    areas = parse_standing_water_areas(chunks)
+    if areas:
+        return areas[0][0]
     if "GlobalWaterSettings" in chunks:
         _, gws = chunks["GlobalWaterSettings"]
         _, wh = struct.unpack_from("<If", gws, 0)
@@ -599,9 +622,7 @@ def main():
     print(f"=== Baking RA3 Skirmish Map: {args.map} -> {args.out_id} ===", flush=True)
     big_path = args.game / args.big
     mbig = eu.Big(big_path)
-    map_key = next((k for k in mbig.entries if args.map.lower() in k.lower() and k.lower().endswith(".map")), None)
-    if not map_key:
-        raise FileNotFoundError(f"Map {args.map} not found in {big_path}")
+    map_key = ium.resolve_map_key(mbig, args.map)
     map_dir_prefix = map_key.rsplit("\\", 1)[0] + "\\"
     raw_map = mbig.read(map_key)
     map_sha = hashlib.sha256(raw_map).hexdigest()
@@ -623,8 +644,24 @@ def main():
     cy_sage = H_sage * 0.5
 
     u16s = struct.unpack_from(f"<{w * h}H", hmd, 16 + num_borders * 16 + 4)
+    water_areas = parse_standing_water_areas(chunks)
     water_z = parse_standing_water_height(chunks)
-    print(f"  HeightMap: {w}x{h} border={border}, playable={play_w_tiles}x{play_h_tiles} ({W_sage:.0f}x{H_sage:.0f} SAGE), water_z={water_z:.1f}", flush=True)
+    water_polys = []
+    for wh_a, pts_a in water_areas:
+        if len(pts_a) >= 3:
+            xs = [p[0] for p in pts_a]
+            ys = [p[1] for p in pts_a]
+            water_polys.append((wh_a, min(xs), max(xs), min(ys), max(ys), pts_a))
+
+    def water_height_at_sage(wx: float, wy: float) -> float | None:
+        if not water_polys:
+            return None
+        for wh_a, x0, x1, y0, y1, pts_a in water_polys:
+            if x0 <= wx <= x1 and y0 <= wy <= y1 and point_in_poly(wx, wy, pts_a):
+                return wh_a
+        return None
+
+    print(f"  HeightMap: {w}x{h} border={border}, playable={play_w_tiles}x{play_h_tiles} ({W_sage:.0f}x{H_sage:.0f} SAGE), water_z={water_z:.1f} (areas={len(water_polys)})", flush=True)
 
     def h_grid(gx: int, gy: int) -> float:
         gx = max(0, min(w - 1, gx))
@@ -715,10 +752,11 @@ def main():
             starts_sage.append((slot, o["x"], o["y"]))
         elif tn == "OreNode":
             z = h_world(o["x"], o["y"])
-            if z >= water_z + 2.0:
-                ore_nodes_land.append((o["x"], o["y"], z))
+            wz_here = water_height_at_sage(o["x"], o["y"])
+            if wz_here is None or z >= wz_here + 2.0:
+                ore_nodes_land.append((o["x"], o["y"], z, math.degrees(o["angle"])))
             else:
-                ore_nodes_sea.append((o["x"], o["y"], z))
+                ore_nodes_sea.append((o["x"], o["y"], z, math.degrees(o["angle"])))
         elif tn == "OilDerrick":
             oil_derricks.append((o["x"], o["y"]))
         elif tn == "YU_TikiHut01":
@@ -846,12 +884,13 @@ def main():
         z_min = min(c_ne, c_se, c_sw, c_nw)
         rel = (c_ne - z_min, c_se - z_min, c_sw - z_min, c_nw - z_min)
 
-        if z < water_z - 5.5:
+        wz_here = water_height_at_sage(wx, wy)
+        if wz_here is not None and z < wz_here - 5.5:
             # Deep ocean water (navigable by ships & amphibians)
             cell_kind[(u, v)] = 9
             cell_elev[(u, v)] = LOW_EL
             cell_ramp[(u, v)] = 0
-        elif z < water_z + 1.5:
+        elif wz_here is not None and z < wz_here + 1.5:
             # Shallow beach/shore (water=2 in NativeMaps; sea cliffs become impassable)
             if is_cliff_cell[(u, v)] or near_cliff_prop(wx, wy, 48.0):
                 cell_kind[(u, v)] = 15
@@ -927,30 +966,71 @@ def main():
 
     # Clear 5x5 flat land around each start
     for scu, scv in start_cells:
+        start_level = cell_elev[(scu, scv)]
         for dv in range(-3, 4):
             for du in range(-3, 4):
                 c = (scu + du, scv + dv)
                 if c in active_cells:
                     cell_kind[c] = 13
-                    cell_elev[c] = LOW_EL
+                    cell_elev[c] = start_level
                     cell_ramp[c] = 0
 
+    # For pure-sea maps with 0 land ore (e.g. Trench Warfare), adapt the 2 nearest sea ore nodes per start
+    # into walkable shallow shoal pads linked to the start pad so land harvesters can mine normally.
+    sea_ore_adapted = False
+    if not ore_nodes_land and ore_nodes_sea and starts_sage:
+        sea_ore_adapted = True
+        picked_idx: set[int] = set()
+        for _, sx, sy in starts_sage:
+            su_i, sv_i = (int(round(v)) for v in sage_to_uv(sx, sy))
+            ranked = sorted(range(len(ore_nodes_sea)), key=lambda i: math.hypot(ore_nodes_sea[i][0] - sx, ore_nodes_sea[i][1] - sy))
+            for idx_o in ranked[:2]:
+                picked_idx.add(idx_o)
+                ox, oy, _, _ = ore_nodes_sea[idx_o]
+                ou_i, ov_i = (int(round(v)) for v in sage_to_uv(ox, oy))
+                # Clear 3x3 shoal pad + narrow 2-cell causeway to start
+                for dv in range(-2, 3):
+                    for du in range(-2, 3):
+                        c = (ou_i + du, ov_i + dv)
+                        if c in active_cells:
+                            cell_kind[c] = 13
+                            cell_elev[c] = LOW_EL
+                            cell_ramp[c] = 0
+                steps = max(1, int(math.hypot(ou_i - su_i, ov_i - sv_i) * 2))
+                for s in range(steps + 1):
+                    t = s / float(steps)
+                    lu = int(round(su_i + (ou_i - su_i) * t))
+                    lv = int(round(sv_i + (ov_i - sv_i) * t))
+                    for dv in range(-1, 2):
+                        for du in range(-1, 2):
+                            c = (lu + du, lv + dv)
+                            if c in active_cells:
+                                cell_kind[c] = 13
+                                cell_elev[c] = LOW_EL
+                                cell_ramp[c] = 0
+        ore_nodes_land = [ore_nodes_sea[i] for i in sorted(picked_idx)]
+        ore_nodes_sea = [ore_nodes_sea[i] for i in range(len(ore_nodes_sea)) if i not in picked_idx]
+
     reach_p1 = bfs_land(start_cells[0])
-    p2_reachable = start_cells[1] in reach_p1
-    obs_uv = sage_to_uv(*obs_posts[0]) if obs_posts else sage_to_uv(cx_sage, cy_sage)
-    obs_cell = (int(obs_uv[0]), int(obs_uv[1]))
-    obs_reachable = obs_cell in reach_p1
-    oil_cells = [tuple(int(x) for x in sage_to_uv(ox, oy)) for ox, oy in oil_derricks]
+    farthest_cell = max(start_cells, key=lambda c: (c[0] - start_cells[0][0]) ** 2 + (c[1] - start_cells[0][1]) ** 2)
+    p2_reachable = farthest_cell in reach_p1 if len(start_cells) > 1 else True
+    obs_cells = [tuple(int(x) for x in sage_to_uv(*p)) for p in obs_posts]
+    obs_reachable = all(pt in reach_p1 for pt in obs_cells)
+    oil_cells = [tuple(int(x) for x in sage_to_uv(*p)) for p in oil_derricks]
     oils_reachable = [oc in reach_p1 for oc in oil_cells]
-    # Check ring ocean connectivity
-    sea_samples = [
-        tuple(int(x) for x in sage_to_uv(250, 1900)),   # West sea
-        tuple(int(x) for x in sage_to_uv(2650, 3550)),  # North sea
-        tuple(int(x) for x in sage_to_uv(5050, 1900)),  # East sea
-        tuple(int(x) for x in sage_to_uv(2650, 250)),   # South sea
-    ]
-    reach_sea = bfs_water(sea_samples[0])
-    sea_ring_ok = all(sc in reach_sea for sc in sea_samples)
+    # Audit each real body of water. Inland and canal maps need not have an ocean ring.
+    wet = {cell for cell in active_cells if water_passable(cell)}
+    bodies = []
+    while wet:
+        water = bfs_water(next(iter(wet)))
+        bodies.append(len(water))
+        wet.difference_update(water)
+    sea_ring_ok = None
+    if args.map == "map_mp_2_rao1":
+        samples = [tuple(map(int, sage_to_uv(x, y))) for x, y in
+                   [(250, 1900), (2650, 3550), (5050, 1900), (2650, 250)]]
+        sea_ring_ok = set(samples).issubset(bfs_water(samples[0]))
+    print(f"  Connected water areas: {sorted(bodies, reverse=True)[:10]}", flush=True)
     ramp_count = sum(1 for r in cell_ramp.values() if r > 0)
     cliff_count = sum(1 for k in cell_kind.values() if k == 15)
     print(
@@ -958,7 +1038,7 @@ def main():
         f"P1->P2={p2_reachable}, P1->Obs={obs_reachable}, P1->Oils={oils_reachable}, SeaRing={sea_ring_ok}",
         flush=True,
     )
-    if not (p2_reachable and obs_reachable and all(oils_reachable) and sea_ring_ok):
+    if args.map == "map_mp_2_rao1" and not (p2_reachable and obs_reachable and all(oils_reachable) and sea_ring_ok is not False):
         raise RuntimeError(
             f"Connectivity check FAILED! P1->P2={p2_reachable}, Obs={obs_reachable}, "
             f"Oils={oils_reachable}, SeaRing={sea_ring_ok}"
@@ -981,7 +1061,8 @@ def main():
             for du in range(-2, 3):
                 keep_clear.add((cu + du, cv + dv))
 
-    for idx_ore, (ox, oy, oz) in enumerate(ore_nodes_land):
+    ra3_ore_sites = {}
+    for idx_ore, (ox, oy, oz, oyaw) in enumerate(ore_nodes_land):
         ou, ov = sage_to_uv(ox, oy)
         cu, cv = int(round(ou)), int(round(ov))
         # Ensure drill cell is flat land
@@ -989,10 +1070,11 @@ def main():
             continue
         is_highland = oz > 250.0
         drills.append([cu, cv, "TIBTRE02", 0.0035])
-        used_ore.add((cu, cv))
-        # Generate organic ore ring around the drill (radius 3.1 cells)
-        for dv in range(-3, 4):
-            for du in range(-3, 4):
+        ra3_ore_sites[f"{cu},{cv}"] = [round(ou * 55.0, 3), round(ov * 55.0, 3), round(oyaw, 3)]
+        # Overlap compact high-yield gold/gem resource cells tightly around the 3D OreNode center
+        # (compatible with both RA2 harvester gathering and RA3 OreNode center-pad placement!)
+        for dv in range(-1, 2):
+            for du in range(-1, 2):
                 c = (cu + du, cv + dv)
                 if c in used_ore or c in keep_clear:
                     continue
@@ -1001,15 +1083,15 @@ def main():
                 if cell_elev.get(c) != cell_elev.get((cu, cv)):
                     continue
                 dist = math.hypot(du, dv)
-                if dist < 0.9 or dist > 3.15:
+                if dist > 1.45:
                     continue
                 used_ore.add(c)
-                if is_highland and dist <= 1.65:
+                if is_highland and dist <= 1.05:
                     kind = "gems"
-                    stage = 10
+                    stage = 11
                 else:
                     kind = "ore"
-                    stage = 11 if dist <= 1.8 else (9 if dist <= 2.5 else 7)
+                    stage = 11
                 resources.append([c[0], c[1], kind, stage])
                 variants.append(((c[0] * 7 + c[1] * 13) % 12) + 1)
     print(f"  Resources: {len(drills)} drills, {len(resources)} ore/gem tiles", flush=True)
@@ -1026,6 +1108,18 @@ def main():
         ou, ov = sage_to_uv(ox, oy)
         structures.append(["RA3_OBSPOST", round(ou, 2), round(ov, 2), 256])
 
+    technology = {
+        "HospitalTechStructure": "RA3_HOSPITAL",
+        "GarageTechStructure": "RA3_GARAGE",
+        "ShipYardTechStructure": "RA3_SHIPYARD",
+        "VeterancyTechStructure": "RA3_VETERANCY",
+        "AirportTechStructure": "RA3_AIRPORT",
+    }
+    for obj in objs:
+        if obj["name"] in technology:
+            u, v = sage_to_uv(obj["x"], obj["y"])
+            structures.append([technology[obj["name"]], round(u, 2), round(v, 2), 256])
+
     site_types = {
         "CAOILD": {
             "strength": "1000", "armor": "steel", "sight": "6",
@@ -1041,6 +1135,20 @@ def main():
             "capturable": "yes",
         },
     }
+
+    civil = uprising_civilian_sites.sites(o["name"] for o in objs)
+    for obj in objs:
+        if obj["name"] not in civil:
+            continue
+        token, _, capacity, hp = civil[obj["name"]]
+        u, v = sage_to_uv(obj["x"], obj["y"])
+        structures.append([token, round(u, 3), round(v, 3), 256, round(obj["angle"], 5)])
+        site_types[token] = dict(strength=str(hp), armor="concrete", sight="6", foundation="2x2",
+                                 canbeoccupied="yes", maxnumberoccupants=str(capacity))
+    for token in technology.values():
+        if any(site[0] == token for site in structures):
+            site_types[token] = dict(strength="3000", armor="concrete", sight="2", foundation="2x2",
+                                     canbeoccupied="no", maxnumberoccupants="0", capturable="yes")
 
     # Save data/maps/<id>.json and data/maps/ore/<id>.json
     cells_list = [
@@ -1064,11 +1172,15 @@ def main():
         "site_types": site_types,
         "bridges": [],
         "local_size": [0, 0, side, side],
-        "adaptation": "Red Alert 3 official map (Infinity Isle) ported with real 3D-lit 40-layer terrain, coral ocean, roads, 3D static props, highland 21-type ramps, oil derricks, garrisonable tiki huts, and capturable observation post.",
+        "adaptation": f"RA3 Uprising {args.title}: retail height grid, terrain, props and starts; Iron Tide path grid and resource economy.",
+        "water_components": sorted(bodies, reverse=True),
+        "land_connected": bool(p2_reachable),
+        "sea_ore_adapted": bool(sea_ore_adapted),
     }
     ore_doc = {
         "variants": variants,
         "drills": drills,
+        "ra3_ore_sites": ra3_ore_sites,
         "grows": True,
         "spreads": True,
         "growth_frames": 1800,
@@ -1086,10 +1198,12 @@ def main():
     )
     print(f"  Wrote JSON map & ore specs ({time.time() - t0:.1f}s)", flush=True)
 
-    # 7. Bake neutral RA3 3D buildings (2x SSAA + _detail.png)
-    ra3_bld_dir = IRON_TIDE / "assets/maps/ra3"
-    bake_neutral_building_sheet(pool, "YU_TikiHut01", "RA3_TIKIHUT", ra3_bld_dir, yaw=-0.7854, px_per_sage=1.60, cell_size=(176, 136), origin_y_ratio=0.70)
-    bake_neutral_building_sheet(pool, "ObservationPostTechStructure", "RA3_OBSPOST", ra3_bld_dir, yaw=-0.7854, px_per_sage=1.45, cell_size=(176, 164), origin_y_ratio=0.72)
+    # The fallback sheets are shared. Do not overwrite them for unrelated maps.
+    if args.map == "map_mp_2_rao1":
+        # 7. Bake neutral RA3 3D buildings (2x SSAA + _detail.png)
+        ra3_bld_dir = IRON_TIDE / "assets/maps/ra3"
+        bake_neutral_building_sheet(pool, "YU_TikiHut01", "RA3_TIKIHUT", ra3_bld_dir, yaw=-0.7854, px_per_sage=1.60, cell_size=(176, 136), origin_y_ratio=0.70)
+        bake_neutral_building_sheet(pool, "ObservationPostTechStructure", "RA3_OBSPOST", ra3_bld_dir, yaw=-0.7854, px_per_sage=1.45, cell_size=(176, 164), origin_y_ratio=0.72)
 
     # 8. High-Resolution 3D-Lit Terrain Bake in SAGE Space (play_w_tiles * P x play_h_tiles * P)
     P = args.canvas_px_per_tile  # 4 px per SAGE tile -> 2120 x 1520
@@ -1232,9 +1346,10 @@ def main():
             light_b[off3 + 1] = min(255, max(0, int(lit_g * 215)))
             light_b[off3 + 2] = min(255, max(0, int(lit_b * 215)))
 
-            # Ocean depth shading (depth = water_z - zc)
+            # Ocean depth shading (depth = water_z - zc), respecting exact StandingWaterAreas polygon
             off4 = (py * play_w_tiles + px) * 4
-            depth = water_z - zc
+            wz_here = water_height_at_sage(px * 10.0, (play_h_tiles - 1 - py) * 10.0)
+            depth = (wz_here - zc) if wz_here is not None else -999.0
             if depth > -2.5:
                 if depth <= 0.5:
                     # Wet sand & gentle white surf foam right along shoreline
@@ -1348,7 +1463,7 @@ def main():
 
     # Also bake subtle golden ore-reef markers at the 4 sea OreNode positions underwater
     draw_sea = ImageDraw.Draw(canvas, "RGBA")
-    for ox, oy, oz in ore_nodes_sea:
+    for ox, oy, oz, _ in ore_nodes_sea:
         cx, cy = sage_to_canvas(ox, oy)
         r = 16
         draw_sea.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(195, 165, 65, 130), outline=(250, 220, 110, 180), width=2)
@@ -1417,8 +1532,11 @@ def main():
     canvas_seamless = Image.composite(canvas_final, bg_solid, fade_mask)
 
     # 13. Exact 45-degree affine transform from SAGE canvas -> Iron Tide (u, v) terrain PNG
-    T_SIZE = side * args.px_per_cell
-    ppc = float(args.px_per_cell)
+    eff_ppc = args.px_per_cell
+    if side * eff_ppc > 3216:
+        eff_ppc = max(14, 3216 // side)
+    T_SIZE = side * eff_ppc
+    ppc = float(eff_ppc)
     K = (spc * inv_sqrt2) * px_per_sage / ppc
     a = K
     b = K

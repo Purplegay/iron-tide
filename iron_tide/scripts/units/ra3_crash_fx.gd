@@ -12,6 +12,12 @@ var rows:Array[Dictionary]=[]
 var age:=0.0
 var preview:=false
 var share_material_updates := false
+var anchor_actor_id := 0
+var anchor_bone := ""
+var anchor_follow := false
+var anchor_pos_3d := Vector3.ZERO
+var has_anchor_3d := false
+var offsets_in_stage_3d := false
 
 static func spawn(battle:Battle,point:Vector2):
 	if DisplayServer.get_name()=="headless" or not battle.position_visible_to("ally",point):return null
@@ -36,9 +42,12 @@ func emit(data:Dictionary,start:float,shared_material:ShaderMaterial=null) -> vo
 	var light:bool=not Particle.child(data,"Draw/LightSource").is_empty()
 	# LightSource illuminates lit canvas surfaces; never draw it as a giant flare.
 	var sprite=PointLight2D.new() if light else Sprite2D.new()
-	var texture_key:=texture_folder+str(data.attrs.ParticleTexture)
+	var texture_name := str(data.attrs.get("ParticleTexture", ""))
+	if texture_name.is_empty() and light:
+		texture_name = "FXLenzflareHDR01"
+	var texture_key:=texture_folder+texture_name
 	if not texture_cache.has(texture_key):
-		texture_cache[texture_key]=Particle.particle_texture(texture_folder,str(data.attrs.ParticleTexture))
+		texture_cache[texture_key]=Particle.particle_texture(texture_folder,texture_name)
 	sprite.texture=texture_cache[texture_key]
 	var curve_key:=texture_folder+str(data.attrs.id)
 	if not color_curves.has(curve_key):
@@ -74,7 +83,7 @@ func emit(data:Dictionary,start:float,shared_material:ShaderMaterial=null) -> vo
 
 func _process(delta:float) -> void:
 	if not preview and world.paused and delta>0:return
-	age+=delta*30.0
+	age+=BattleClock.native_visual_delta(delta)*30.0
 	if not preview:
 		rotation=Iso.eff_angle()
 		scale=Iso.up()

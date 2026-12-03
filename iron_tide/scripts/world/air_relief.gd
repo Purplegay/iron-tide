@@ -50,6 +50,7 @@ static func eligible(world, unit, victim, target) -> bool:
 		if astate == "parked" and u.logistics.ammo < u.logistics.ammo_max: return false
 	var s: Dictionary = u.special
 	if not s.is_empty():
+		if s.has("yr_skirmish_team") and world is Battle and world.uses_yr_strategy(u.side): return false
 		if s.has("action") or s.has("ai_deploy_mission") or s.has("hero_wreck") or s.get("ai_transport_reserved", false): return false
 		if (s.has("chrono_left") or s.has("temporal_by")) and AlliedAbilities.frozen(u): return false
 	if not u.deploy_building_id().is_empty(): return false

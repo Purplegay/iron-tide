@@ -1089,6 +1089,15 @@ func _build_pause_overlay() -> void:
 	slider.value_changed.connect(func(v: float): sensitivity_changed.emit(v))
 	vb.add_child(slider)
 
+	var color_row := HBoxContainer.new()
+	color_row.add_theme_constant_override("separation", 8)
+	var color_lbl := UiKit.make_label("阵营涂装色", 13, UiKit.COL_TEXT)
+	color_row.add_child(color_lbl)
+	var color_picker := HouseColor.menu_picker()
+	color_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	color_row.add_child(color_picker)
+	vb.add_child(color_row)
+
 	var controls_tip := UiKit.make_label(
 		"WASD 移动 · Space 跳跃 · Shift 冲刺 · Ctrl 滑铲 · Alt/V 翻滚闪避\n左键射击 · 右键精瞄 · R 换弹 · G 投掷起义燃烧瓶 · X 肾上腺素超载 · 被动寻敌（交火即标出 · 久未见敌自动追踪）\nQ / C 切换「金鳞战垒」卧倒开盾与起身破盾 · F 锅盖近战/弹反（反弹炮弹/弹幕及任何激光） · H 喝热汤\n旋转建造盘：按住 Tab 或鼠标中键拖动并松开即建（或轻点 Tab / 中键切出保持 · 滚轮旋转 · 左键确认 · 右键/Esc/Tab/中键取消 · 附带战术慢动作）\n快捷键建造：[1]哨戒炮 [2]防空炮 [3]磁暴线圈 [8]磁能反应炉（左键放置 / 滚轮旋转 / 右键或Esc取消）\n快捷键伞兵：[4]动员兵 [5]防空兵 [6]磁暴兵 [7]犀牛坦克 [9]磁暴坦克（运输机空投 4 秒开伞着陆）",
 		12,
@@ -2822,18 +2831,14 @@ func _draw_overhead_bars() -> void:
 		var ally_hc := ChroniclesCatalog.ally_house_color()
 		var enemy_hc := ChroniclesCatalog.enemy_house_color()
 		var fill_col := Color(enemy_hc.r, enemy_hc.g, enemy_hc.b, 0.98)
-		if team == "ally":
+		if team == "ally" or team == "flak":
 			fill_col = Color(ally_hc.r, ally_hc.g, ally_hc.b, 0.98)
-		elif team == "flak":
-			fill_col = Color(lerpf(ally_hc.r, 0.35, 0.35), lerpf(ally_hc.g, 0.90, 0.35), lerpf(ally_hc.b, 1.0, 0.35), 0.98)
 		elif is_boss:
-			fill_col = Color(1.0, 0.30, 0.18, 0.98)
+			fill_col = Color(enemy_hc.r, enemy_hc.g, enemy_hc.b, 0.98)
 		elif is_struct:
-			fill_col = Color(enemy_hc.r, enemy_hc.g, enemy_hc.b, 0.98).lightened(0.08)
+			fill_col = Color(enemy_hc.r, enemy_hc.g, enemy_hc.b, 0.98).lightened(0.06)
 		elif is_veh:
-			fill_col = Color(enemy_hc.r, enemy_hc.g, enemy_hc.b, 0.98).lightened(0.14)
-		if team == "enemy" and ratio < 0.30:
-			fill_col = Color(1.0, 0.16, 0.16, 0.98)
+			fill_col = Color(enemy_hc.r, enemy_hc.g, enemy_hc.b, 0.98).lightened(0.10)
 		overhead_layer.draw_rect(Rect2(bx, by, bw * ratio, bh), fill_col)
 		overhead_layer.draw_rect(Rect2(bx, by, bw * ratio, 2.0), Color(1.0, 1.0, 1.0, 0.32))
 
@@ -2851,7 +2856,7 @@ func _draw_overhead_bars() -> void:
 			overhead_layer.draw_string(font, Vector2(tx + 1.0, ty + 1.0), label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color(0.0, 0.0, 0.0, 0.95))
 			var ally_txt := ally_hc.lightened(0.32)
 			var enemy_txt := enemy_hc.lightened(0.38)
-			var txt_col := Color(1.0, 0.88, 0.40) if is_boss else (ally_txt if team == "ally" else (Color(0.62, 0.94, 1.0) if team == "flak" else enemy_txt))
+			var txt_col := Color(1.0, 0.88, 0.40) if is_boss else (ally_txt if (team == "ally" or team == "flak") else enemy_txt)
 			overhead_layer.draw_string(font, Vector2(tx, ty), label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, txt_col)
 
 	if font != null:
@@ -2897,9 +2902,12 @@ func _draw_radar() -> void:
 			v = v.normalized() * (rad - 5.0)
 		return center + v
 
+	var ally_rc := ChroniclesCatalog.ally_house_color()
+	var enemy_rc := ChroniclesCatalog.enemy_house_color()
 	if bool(radar_data.get("has_radio", true)):
 		var rpt: Vector2 = to_radar.call(radar_data.get("radio_pos", Vector3.ZERO))
-		radar_ctrl.draw_rect(Rect2(rpt - Vector2(4, 4), Vector2(8, 8)), Color(0.32, 0.96, 0.64))
+		radar_ctrl.draw_rect(Rect2(rpt - Vector2(4, 4), Vector2(8, 8)), ally_rc)
+		radar_ctrl.draw_rect(Rect2(rpt - Vector2(2, 2), Vector2(4, 4)), Color(0.95, 1.0, 0.98))
 	var wpos: Vector3 = radar_data.get("waypoint_pos", Vector3.INF)
 	if wpos.is_finite():
 		var wpt: Vector2 = to_radar.call(wpos)
@@ -2927,9 +2935,9 @@ func _draw_radar() -> void:
 	for mp in radar_data.get("medkits", []):
 		radar_ctrl.draw_circle(to_radar.call(mp), 3.2, Color(0.35, 1.0, 0.45))
 	for fp in radar_data.get("flaks", []):
-		radar_ctrl.draw_circle(to_radar.call(fp), 3.6, Color(0.45, 0.84, 1.0))
-	var ally_rc := ChroniclesCatalog.ally_house_color()
-	var enemy_rc := ChroniclesCatalog.enemy_house_color()
+		var fpt: Vector2 = to_radar.call(fp)
+		radar_ctrl.draw_circle(fpt, 3.6, ally_rc)
+		radar_ctrl.draw_circle(fpt, 1.5, Color(0.95, 1.0, 1.0))
 	for dp in radar_data.get("defenses", []):
 		var dpt: Vector2 = to_radar.call(dp)
 		radar_ctrl.draw_rect(Rect2(dpt - Vector2(3, 3), Vector2(6, 6)), ally_rc)
@@ -2994,14 +3002,17 @@ func _draw_radar() -> void:
 		var is_v := bool(e.get("veh", false))
 		var is_atk_e := bool(e.get("attack_revealed", false))
 		var e_rad := 5.2 if is_b else (4.2 if is_v else (3.6 if bool(e.air) else 3.0))
-		var e_col := Color(1.0, 0.74, 0.18) if is_b else Color(1.0, 0.20, 0.16)
-		radar_ctrl.draw_circle(ep, e_rad, e_col)
+		radar_ctrl.draw_circle(ep, e_rad, enemy_rc)
+		if is_b:
+			radar_ctrl.draw_arc(ep, e_rad + 1.2, 0.0, TAU, 16, Color(1.0, 0.86, 0.28, 0.96), 1.6)
 		if is_atk_e:
 			radar_ctrl.draw_arc(ep, e_rad + 2.4 + scan_ring_p * 2.5, 0.0, TAU, 16, Color(1.0, 0.26, 0.20, 0.88), 1.4)
 		elif scan_radar_active:
 			radar_ctrl.draw_arc(ep, e_rad + 2.4 + scan_ring_p * 2.2, 0.0, TAU, 16, Color(0.38, 0.94, 1.0, 0.82), 1.2)
 
-	radar_ctrl.draw_colored_polygon(PackedVector2Array([center + Vector2(0, -6), center + Vector2(-4, 4), center + Vector2(4, 4)]), Color(1.0, 0.92, 0.45))
+	var p_tri := PackedVector2Array([center + Vector2(0, -6), center + Vector2(-4, 4), center + Vector2(4, 4)])
+	radar_ctrl.draw_colored_polygon(p_tri, ally_rc)
+	radar_ctrl.draw_polyline(PackedVector2Array([p_tri[0], p_tri[1], p_tri[2], p_tri[0]]), Color(1.0, 0.96, 0.72), 1.2, true)
 
 ## 动态 6 态瞄准头（常规 / ADS / 金鳞卧倒 / 低弹 [R] / 换弹环形进度 / 装填完成收束 & 击杀 X）
 func _draw_crosshair() -> void:

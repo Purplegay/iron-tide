@@ -131,6 +131,6 @@ func refresh() -> void:
 		b.get_node("CooldownClock").update_timer(remaining,Psi.cooldown_duration(actor,action,rank))
 		var seconds:Label=b.get_node("CooldownSeconds")
 		seconds.visible=remaining>0.0
-		if seconds.visible:seconds.text=str(ceili(BattleClock.real_seconds(remaining)))
+		if seconds.visible:seconds.text=str(ceili(BattleClock.native_real_seconds(remaining)))
 		var label:String="掷出" if action=="Throw" else Psi.NAMES.get(key,"灵能爆发 · 手动 Q")
 		b.tooltip_text=label+(" · 未习得" if rank==0 else " · %d 级"%rank if key!="burst" else "")

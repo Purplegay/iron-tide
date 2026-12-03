@@ -48,11 +48,12 @@ func active_systems() -> Array[String]:
 	return []
 
 func _process(delta: float) -> void:
+	delta = BattleClock.native_visual_delta(delta)
 	if model == null or not is_instance_valid(model.actor): return
 	if sync_skin():
 		model.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		model.actor.queue_redraw()
-	if model._suspended or model.actor._dead or model.actor.embarked_in != null or not model.actor.is_visible_in_tree():
+	if model._suspended or model.actor._dead or model.actor.embarked_in != null or not Ra3World3DStage.actor_visible_for_3d_subviewport(model.actor):
 		clear_particles()
 		return
 	if get_tree().paused or AlliedAbilities.frozen(model.actor): return

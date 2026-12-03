@@ -15,8 +15,8 @@ const PROCUREMENT := {
 	"LTNK":1.3, "YTNK":1.4, "TELE":1.3, "MIND":1.2, "DISK":1.5, "YURI":1.1, "YURIPR":1.4
 }
 const _SKIRMISH_RULES = preload("res://data/ra2/retail_skirmish.json")
-const _EMERGENCY_AA_PRODUCT := {"GAWEAP":"FV", "NAWEAP":"HTK", "NAHAND":"FLAKT", "GAPILE":"JUMPJET", "YAWEAP":"YTNK"}
-const _AIR_DEF_BUILDING := {"soviet":"NAFLAK", "allied":"NASAM", "yuri":"YAGGUN"}
+const _EMERGENCY_AA_PRODUCT := {"GAWEAP":"FV", "NAWEAP":"HTK", "NAHAND":"FLAKT", "GAPILE":"JUMPJET", "YAWEAP":"YTNK", "R3S_FACT":"R3S_FROG", "R3S_BARR":"R3S_FLAK"}
+const _AIR_DEF_BUILDING := {"soviet":"NAFLAK", "allied":"NASAM", "yuri":"YAGGUN", "ra3_soviet":"R3S_AA"}
 const _BASE_ACCESS = preload("res://scripts/world/ai_base_access.gd")
 const _BUILD_RANGE = preload("res://scripts/world/build_range_preview.gd")
 
@@ -167,9 +167,18 @@ static func committed(world, owner := "enemy") -> float:
 			total += b.build_cost * (1.0 - b.build_elapsed / maxf(b.build_total,0.01))
 		var prod: Array = b.production
 		if not prod.is_empty():
+			var seen_lanes := {}
 			for i in prod.size():
-				var price: float = world.production_price(GameData.get_unit(prod[i]), owner)
-				if i == 0: price = float(b.special.get("unit_price",price)) - b.production_paid
+				var uid := str(prod[i])
+				var price: float = world.production_price(GameData.get_unit(uid), owner)
+				if b.Parallel.enabled(b):
+					var lane_name: String = b.Parallel.lane(uid)
+					if not seen_lanes.has(lane_name):
+						seen_lanes[lane_name] = true
+						var st: Dictionary = b.Parallel.state(b, uid)
+						price = float(st.get("price", price)) - float(st.paid)
+				elif i == 0:
+					price = float(b.special.get("unit_price",price)) - b.production_paid
 				total += maxf(0.0, price)
 	if owner == "enemy":
 		for job in world.enemy_struct_queue:
@@ -232,9 +241,9 @@ static func additional_factory(world, owner: String, difficulty: int, owned: Arr
 
 # Test a duplicate factory against the existing type's actual doors. Keep its
 # siblings' main exits outside the new navigation footprint as well.
-static func expansion_site_ok(world, owner:String, data:Dictionary, point:Vector2, proven_limit: Variant = null) -> bool:
-	var zones_ok := false
-	if world is Battle:
+static func expansion_site_ok(world, owner:String, data:Dictionary, point:Vector2, proven_limit: Variant = null, proven_zones_ok := false) -> bool:
+	var zones_ok := proven_zones_ok
+	if not zones_ok and world is Battle:
 		var w: Battle = world
 		var local := w.cached_placement_aabb(data)
 		var rect := Rect2(local.position + point, local.size)

@@ -20,7 +20,7 @@ class ArchivePage:
 		text = content
 
 const GUIDE := {
-	"contact":["还有可约定的友军支援关卡，且地图上有可用救援点。","保护蓝色标记处的联络人，让友方部队在附近累计控制 20 秒。有敌军争夺时计时暂停。","本关胜利获得 35 补给和 1 个维修包，联络人按约定关卡带领独立 AI 友军参战。友军进场时可解锁口述故事。部分联络人会在约定中写明本国特色单位。赢下救援关后获得本轮生产许可；步兵用兵营，车辆用战车工厂，黑鹰用空指部。两方均可使用，保留雷达前置和正常费用。黑鹰许可会在下关起提供可起降的空指部。"],
+	"contact":["还有可约定的友军支援关卡，且地图上有可用救援点。","保护蓝色标记处的联络人，让友方部队在附近累计控制 20 秒。有敌军争夺时计时暂停。","本关胜利获得 35 补给和 1 个维修包，联络人按约定关卡带领独立 AI 友军参战。友军进场时可解锁口述故事。跨作规则：同游戏联络人（如红警 2 各阵营）赢下救援关后同时授予建造权（本轮生产许可）与增援权，保留雷达前置和正常费用（黑鹰许可在下关起提供空指部）；不同游戏联络人（如红警 3 苏联、C&C4 GDI）仅授予增援权，按约定出战但不开放建造权。"],
 	"cache":["偶数关的常规物资点。","派友方部队进入蓝色军需标记，清除附近敌军，累计控制 20 秒。","本关胜利后获得 50 补给和 1 个维修包。"],
 	"intel":["奇数关的常规情报点。","派友方部队靠近蓝色情报标记，排除敌军干扰，累计控制 20 秒。","暂时揭开敌军主基地附近的迷雾，本关胜利后获得 35 补给。"],
 	"radio":["主线为「解救小队」时会避开这项支线。其他路线有机会收到两个电台的呼救。","派己方地面部队到监听点取得识别码，再前往对应电台。也可直接前往电台；选错会遇到伏兵，仍可接应另一处。","在真电台接回失联步兵，最多 3 人加入本场战斗。"],
@@ -144,7 +144,41 @@ func _ready() -> void:
 	show_hero_story(0, ids, stories.detail)
 	build_futuretech_tab(tabs)
 	build_chronicles_boss_tab(tabs)
+	build_patrol_tab(tabs)
 	list.grab_focus()
+
+const PatrolBook=preload("res://scripts/expedition/gdi_stories.gd")
+const Patrol=preload("res://scripts/expedition/gdi_patrol.gd")
+
+func build_patrol_tab(tabs:TabContainer) -> void:
+	var total:=0
+	for i in PatrolBook.BOOK.size():total+=PatrolBook.count(i)
+	var view:=reader(tabs,"GDI 援军","远征来信 · %d/64"%total)
+	var list:ItemList=view.list
+	list.fixed_icon_size=Vector2i(44,44)
+	for i in PatrolBook.BOOK.size():
+		list.add_item("%s   %d/8"%[PatrolBook.BOOK[i].name,PatrolBook.count(i)],Contacts.portrait(PatrolBook.speaker(i)))
+	list.item_selected.connect(show_patrol.bind(view.detail))
+	list.select(0)
+	show_patrol(0,view.detail)
+
+func show_patrol(i:int,detail:VBoxContainer) -> void:
+	for old in detail.get_children():
+		detail.remove_child(old)
+		old.queue_free()
+	(detail.get_parent() as ScrollContainer).scroll_vertical=0
+	var book:Dictionary=PatrolBook.BOOK[i]
+	var row:Array=Patrol.ROSTER[i]
+	var n:=PatrolBook.count(i)
+	profile_header(detail,Contacts.portrait(PatrolBook.speaker(i)),book.name,"%s · 第%d周目起 · %d/8"%[row[1],row[2],n])
+	add_text(detail,book.bio,18,UiKit.COL_TEXT)
+	reading_section(detail,book.task,book.hint+" 赢下当关收录一章，2～4 关后绿色友军开局赴约。新委托另有进攻、防御或支援小队在开局 12 秒后通过超时空传送到场。援军自主行动，仅支援本关，不开放生产或建造。")
+	add_text(detail,"《%s》"%book.title,24,UiKit.COL_GOLD)
+	for j in n:
+		var part:Array=book.chapters[j]
+		reading_section(detail,"第%d章 · %s"%[j+1,part[0]],"求援　%s\n\n赴约　%s"%[part[1],part[2]])
+	if n<8:add_text(detail,"第%d章 · 等待下一次成功救援"%(n+1),16,UiKit.COL_DIM)
+	else:add_text(detail,"全八章已收录 · 仍可接受委托和获得支援",16,UiKit.COL_SIDE_MISSION)
 
 const Portraits = preload("res://scripts/ui/hero_portraits.gd")
 const HeroStories = preload("res://scripts/expedition/hero_field_stories.gd")
@@ -302,13 +336,16 @@ func show_mission(index:int,list:ItemList,detail:VBoxContainer) -> void:
 	for i in headings.size():
 		reading_section(detail, headings[i], guide[i])
 	if key=="contact":
-		add_text(detail,"联络人签发的本轮许可",16,UiKit.COL_SIDE_MISSION)
+		var rules_mod = preload("res://scripts/expedition/rules.gd")
+		add_text(detail,"联络人权限目录（同游戏开放建造权 + 增援权；不同游戏仅开放增援权）",16,UiKit.COL_SIDE_MISSION)
 		for person:Dictionary in Contacts.PEOPLE.values():
 			var permits: Array = Contacts.permits_of(person)
 			if not permits.is_empty():
 				var unit_names := PackedStringArray()
 				for uid: String in permits: unit_names.append(GameData.get_unit(uid).name)
-				add_text(detail,"%s · %s　→　%s"%[person.country,str(person.name).get_slice(" · ",0),"、".join(unit_names)],15,UiKit.COL_TEXT)
+				var game_name := rules_mod.game_label(rules_mod.game_of_country(str(person.country)))
+				var scope := "同作建造权 + 增援权" if rules_mod.game_of_country(str(person.country)) == "ra2" else "跨作仅增援权（同作开放建造）"
+				add_text(detail,"[%s] %s · %s　→　%s（%s）"%[game_name,person.country,str(person.name).get_slice(" · ",0),"、".join(unit_names),scope],15,UiKit.COL_TEXT)
 	for id: String in HeroStories.BOOK:
 		if id in MetaProgress.Academy.Stars.IDS and MetaProgress.Academy.hero_build_count(MetaProgress,id)==0:continue
 		if id=="YURIKO" and not preload("res://scripts/units/yuriko_school.gd").recruit_ready():continue

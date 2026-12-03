@@ -99,19 +99,19 @@ func _ready() -> void:
 		spawn("E1", "ally", AIM + Vector2(245, 0))
 		if battle.fog != null: battle.fog.rebuild()
 		site._die()
-		var rings: Array = battle.effects_root.get_children().filter(func(fx): return fx is Ra2Fx and fx.anim.get("image") == "RING1")
-		check(rings.size() == 1 and rings[0].anim.tex != null and rings[0].anim.count == 21, prefix + "oil death plays retail ring texture once")
+		var rings: Array = battle.effects_root.get_children().filter(func(fx): return fx is Ra2Fx and str(fx.anim.get("image", fx.anim.get("id", ""))).to_upper() == "RING1")
+		var blasts := get_tree().get_nodes_in_group("yr_death_effects")
+		check(rings.is_empty() and not blasts.is_empty(), prefix + "oil death plays retail explosion animations without opaque RING1 overlay")
 		var scrap: Array = battle.allied_state.get("yr_vehicle_debris", [])
 		check(scrap.size() >= 4 and scrap.size() <= 8 and scrap.all(func(piece): return piece.kind == "shp" and ResourceLoader.exists("res://assets/ra2/death/%s.png" % piece.id)), prefix + "four to eight native textured fragments")
 		var ruins := get_tree().get_nodes_in_group("yr_building_rubble")
 		check(ruins.size() == 1 and ruins[0].rubble_texture != null, prefix + "oil leaves textured ISO rubble")
 		check(not battle.build_spot_ok(point, plant, true, "enemy").ok, prefix + "destroyed well loses construction territory")
-		if DisplayServer.get_name() != "headless" and not rings.is_empty():
+		if DisplayServer.get_name() != "headless" and not blasts.is_empty():
 			battle.camera.position = AIM
 			battle.camera.zoom = Iso.cam_zoom(2.0)
 			battle.camera.reset_smoothing()
 			battle.camera.force_update_scroll()
-			rings[0]._process(0.8)
 			for fx in get_tree().get_nodes_in_group("yr_death_effects"):
 				fx._process(0.25)
 			var debris = battle.effects_root.get_node("YrVehicleDebris")
@@ -122,7 +122,6 @@ func _ready() -> void:
 			battle.get_viewport().get_texture().get_image().save_png(output_dir.path_join(mode + "-oil.png"))
 			for tick in 360: debris.advance(1.0 / 60.0)
 			debris.queue_redraw()
-			rings[0]._process(6.0)
 			for fx in get_tree().get_nodes_in_group("yr_death_effects"):
 				if not fx.is_queued_for_deletion(): fx._process(8.0)
 			await get_tree().process_frame

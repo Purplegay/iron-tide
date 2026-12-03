@@ -254,6 +254,16 @@ func play_eva(event: String, side: String = "allied", min_gap_ms: int = 1200) ->
 	var pri := int(EVA_PRI.get(str(spec.get("priority", "NORMAL")).to_upper(), 1))
 	return _queue_eva(key, str(f.get("file", "")), pri, min_gap_ms)
 
+const PROTOCOL_TARGET := "Seva_SelectTarget"
+
+func play_build_eva(clip: String) -> void:
+	if eva_enabled:
+		_queue_eva(clip, "build/" + clip, EVA_PRI.NORMAL, 1000, true)
+
+func play_protocol_eva(clip: String) -> void:
+	if not eva_enabled: return
+	_queue_eva(clip, "protocol/" + clip, EVA_PRI.NORMAL, 900, true)
+
 func drop_queued_eva(event: String) -> void:
 	var target := event.to_upper()
 	for index in range(_eva_queue.size() - 1, -1, -1):
@@ -333,7 +343,7 @@ func play_head_games_line(clip: String, on_start := Callable()) -> bool:
 func _stream_eva(file_name: String) -> AudioStreamWAV:
 	if file_name == "":
 		return null
-	if file_name.begins_with("victory/"):
+	if file_name.begins_with("build/") or file_name.begins_with("victory/") or file_name.begins_with("protocol/"):
 		return _cached_stream(file_name, "res://assets/ra3/ui/" + file_name + ".wav")
 	if file_name.begins_with("time_shift/") or file_name.begins_with("hollywood/") or file_name.begins_with("head_games/"):
 		return _cached_stream(file_name, "res://assets/ra2/" + file_name + ".wav")
@@ -364,6 +374,8 @@ func set_master_linear(v: float) -> void:
 	_master_linear = clampf(v, 0.0, 2.0)
 
 func _stream(file_name: String) -> AudioStreamWAV:
+	if file_name == "UButto_sidebara":
+		return _cached_stream(file_name, "res://assets/ra3/ui/build/UButto_sidebara.wav")
 	var hit = _cache.get(file_name)
 	if hit != null:
 		if _cache.size() >= _CACHE_LRU_ENTRY_THRESHOLD or _cached_bytes >= _CACHE_LRU_BYTE_THRESHOLD:
@@ -400,6 +412,8 @@ func _cached_stream(key: String, path: String) -> AudioStreamWAV:
 	return stream
 
 func _resolved_spec(id: String) -> Dictionary:
+	if id == "UButto_sidebara":
+		return {"files":[id], "loop":false, "volume":0.6, "global":true, "layers":[]}
 	var cached = _spec_cache.get(id)
 	if cached != null:
 		return cached
@@ -523,8 +537,8 @@ func _request_yuriko_voice(id: String, pos: Vector2, kind: String) -> bool:
 func start_ivan_tick(actor) -> void:
 	start_attached_loop(actor,"IvanTick","ivan_tick_audio","CrazyIvanBombTick")
 
-func start_attached_loop(actor, node_name: String, group: String, sound: String) -> void:
-	if actor.has_node(NodePath(node_name)) or get_tree().get_nodes_in_group(group).size() >= 3: return
+func start_attached_loop(actor, node_name: String, group: String, sound: String, limit:=3) -> void:
+	if actor.has_node(NodePath(node_name)) or get_tree().get_nodes_in_group(group).size() >= limit: return
 	var files := GameData.ra2_sound_files(sound)
 	if files.is_empty(): return
 	var original := _stream(files.pick_random())
@@ -569,7 +583,10 @@ func voice_id(data: Dictionary, kind: String) -> String:
 	var v = data.get("voice", null)
 	if v == null or not (v is Dictionary):
 		return ""
-	return str(v.get(kind, ""))
+	var res := str(v.get(kind, ""))
+	if res.is_empty() and kind == "created":
+		res = str(v.get("create", ""))
+	return res
 
 func has_voice(data: Dictionary, kind: String) -> bool:
 	return voice_id(data, kind) != ""

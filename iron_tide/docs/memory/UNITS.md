@@ -1,5 +1,25 @@
 # 单位与英雄
 
+## v0.38 磁暴线圈充电落点（2026-12-03）
+
+- 红警 2 TESLA 的 NATSLA 本体、常态和放电图层，完好球心为 (79.5, 13)，两档受损球心为 (92, 16)。原先全程使用完好球心，修复前 8 组受损断言失败。tesla_support.gd 现按实际绘制帧定位，步兵与塔分别计入地形高度。
+- effects.gd 和 building.gd 给电弧记录临时实例 ID。ra3_stage_feedback.gd 在透视战场按塔身贴图矩形和 SHK 投影朝向的发射点校正三股电弧，缺失绘制对象时沿用原投影。旧路径把二维高度当作地面距离再次投影。只调整表现，不改充电计数、伤害、射程或存档。
+- Godot 4.7.2 隔离目录执行 --headless res://tests/soviet_defense_regression.tscn，111/112 通过。新增 12 组血量、镜像和缩放组合、1 组地形高度、8 项模拟透视投影断言全部通过。原有碉堡建造卡容量提示断言修改前后均失败。无头环境未启动 GPU 透视场景，未确认用户截图的地图、视角及实际画面。
+
+## v0.38 跨游戏飞机待命（2026-12-03）
+
+替代按尤复来源行是否为空来决定 RA3、C&C4 飞机能否自动落地的规则。来源行仅有阵营或机位等信息也曾触发地面降落。UnitFlight.setup 先保留先锋炮艇的独立盘旋，再按 R3、C4 空中单位分别初始化。RA2 原分支不变。双刃仅在接客时通过地形检查下降，卸客沿用主动卸载。米格沿用机场机位、返航和补弹。旧快照中误落地的飞行态单位在恢复推进后升空，未改快照字段。
+
+依据 refs/ra3-sdk/unpacked/XMLFiles/GlobalData/Locomotor.xml 中 SovietAntiGroundAircraft、SovietFighterAircraft 和 SovietBomberAircraft 的 HOVER、高度、转向与加速时间。按项目比例换算，升降按连续运动近似。GDI 采用项目已有悬浮高度和速度适配，未逐架校准原版飞行曲线。
+
+Godot 4.7.2。将 APPDATA、LOCALAPPDATA 和 IRON_TIDE_REPORT_DIR 指向同一隔离目录，执行 --headless --path iron_tide res://tests/cross_air_idle.tscn。修前五种单位的出生、停止、失去目标、快照恢复共 20 项异常。测试须等待物理帧后推进移动。修后 14 种空中单位、RA2 对照和双刃上下客共 98 项通过。ra3_soviet_tech 829 项、cnc4_gdi_skirmish_regression 817 项通过。补入到点视觉高度和米格返航、停机、起飞后，两次 115 项断言均通过，但并行修改中的 3D 场景及特效脚本有编译错误，尚缺扩展版无报错复测。未验收窗口画面和磁盘存档复开。
+
+## v0.38 战场血条与起降（2026-12-03）
+
+2D 战场的 RA3/C&C4 模型血条读取当前模型投影，取代上次绘制留下的机身边界。投影复用必须匹配贴图矩形、机体变换和包围盒。原生 SHP/VXL 保留可见帧定位。C&C4 建筑按主体网格投影定位，无有效边界时保留旧回退。弹药和护盾条跟随血条。冷却、军衔、复活、编队和载弹标记计入地形抬升。未改变点选、战斗空地分类和存档。
+
+Godot 4.7.2 隔离工程执行 `--headless --path <隔离工程> res://tests/<场景>.tscn`。模拟 HUD 先于本体刷新，奥卡、科迪亚克、支援爬行者依次取 0、半高、满高、半高、0，修前 15 项失败。修后 unit_overhead_regression 19 项通过（含上述 15 项、展开建筑 1 项及名册 3 项）。world_health_batch_regression 14561、attack_cooldown_indicator_regression 78、aircraft_ammo_regression 94、veterancy_regression 124 均通过。记录位于 .validation/hp-038-dec03-b。control_group_regression 等待渲染帧，达到帧上限而无报告，未验收。当前证据只验证投影几何及后台逻辑，实际动画轮廓、密集遮挡和编队数字像素待有头确认。
+
 ## 好莱坞中立英雄
 
 克林特、阿诺、史泰龙在片场被救且存活到胜利后永久入册。原英雄养成页提供两棵各三层的天赋树。中立英雄制造所使用盟军兵营的 3×2 占地。各人的实战触发、生产价格及远征招募见[专项记录](SESSION_2026-11-25_HOLLYWOOD_HEROES.md)。

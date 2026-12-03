@@ -76,8 +76,9 @@ static func aircraft_product(unit) -> bool:
 	return is_instance_valid(unit) and unit is Unit and unit.is_air and unit.unit_id in PEREGRINE_PRODUCTS and not Commandos.R.temporary(unit)
 
 static func reinforcement_unlocked(id:String,side:String) -> bool:
-	# Freeze player eligibility at match start; AI does not use the player's profile.
-	return side!="ally" or bool(BattleRequest.combat_context.get("reinforcement_hero_unlocked",{}).get(id,false))
+	# Freeze player eligibility at match start; AI can never trigger hero reinforcements.
+	if side != "ally" or BattleRequest.is_ai_house(side): return false
+	return bool(BattleRequest.combat_context.get("reinforcement_hero_unlocked",{}).get(id,false))
 
 static func crush_immune(target) -> bool:
 	if target.special.get("academy_hero")=="TANY":return preload("res://scripts/units/tanya_talents.gd").rank(target,true)>=3
@@ -264,6 +265,7 @@ static func hero_label(id:String) -> String:
 
 static func built(meta, world, id: String, unit, factory:Building=null) -> void:
 	if not eligible(world) or meta.stats.get("player_production", {}).get("settled", {}).has(world.match_id): return
+	if (is_instance_valid(unit) and (unit.side != "ally" or BattleRequest.is_ai_house(unit.side))) or (is_instance_valid(factory) and (factory.side != "ally" or BattleRequest.is_ai_house(factory.side))): return
 	var hero_id:="ORCA" if aircraft_product(unit) else id
 	if hero_id in ["ORCA","TTNK"] and (not BattleRequest.combat_context.get("expedition",{}).is_empty() or not is_instance_valid(unit) or unit.side!="ally" or Commandos.R.temporary(unit)):return
 	if id in Commandos.IDS and (not BattleRequest.combat_context.get("expedition",{}).is_empty() or not is_instance_valid(unit) or unit.side!="ally" or Commandos.R.temporary(unit)):return
@@ -307,7 +309,8 @@ static func built(meta, world, id: String, unit, factory:Building=null) -> void:
 	promote(meta,world,id,unit,factory)
 
 static func promote(meta,world,id:String,unit,factory:Building=null,force_grand_hero:bool=false) -> void:
-	if id in Commandos.IDS and (not BattleRequest.extensions_enabled() or not is_instance_valid(unit) or unit.unit_id!=id or unit.side!="ally" or Commandos.R.temporary(unit)):return
+	if not is_instance_valid(unit) or unit.side != "ally" or BattleRequest.is_ai_house(unit.side): return
+	if id in Commandos.IDS and (not BattleRequest.extensions_enabled() or unit.unit_id!=id or Commandos.R.temporary(unit)):return
 	var expedition:Dictionary=BattleRequest.combat_context.get("expedition",{})
 	if not expedition.is_empty():
 		var roster=preload("res://scripts/expedition/heroes.gd")

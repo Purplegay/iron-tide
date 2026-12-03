@@ -13,10 +13,33 @@ static func run(t) -> void:
 	t.new_ready("美国")
 	t.check(Expedition.launch(0),"income test launch")
 	if not t.instantiate_battle():await t.finish();return
+	var field=t.screen.expedition_runtime.field_ops
+	var relays:Array=field.data.objectives.filter(func(o):return o.kind=="gdi_relay")
+	t.check(relays.size()==1,"独立 GDI 中继站生成")
+	if relays.size()!=1:return
+	var relay:Dictionary=relays.front()
+	field.track(relay.id)
+	t.check(field.markers().any(func(m):return m.key=="gdi_relay" and m.get("tracked",false)) and field.summary().contains("500"),"中继站可追踪并显示经验")
+	t.check(not Income.stage_income(1,field.data).has("cnc4_xp"),"未完成不发经验")
+	var crew=t.battle.spawn_unit("E1","ally",relay.position)
+	var guard=t.battle.spawn_unit("E1","enemy",relay.position)
+	field.tick(3.0)
+	t.check(relay.progress==0.0,"争夺时暂停")
+	guard.position=t.battle.enemy_base_center
+	crew.position=relay.position
+	field.tick(10.0)
+	t.check(relay.progress==10.0,"地面部队累计控制")
+	field.data=bytes_to_var(var_to_bytes(field.data))
+	t.battle.allied_state.expedition_field_ops=field.data
+	field.tick(10.0)
+	t.check(Income.stage_income(1,field.data).get("cnc4_xp",0)==500,"进度序列化恢复后完成")
+	var prior:Dictionary=MetaProgress.cnc4_commander.duplicate(true)
 	var before:Dictionary=MetaProgress.currency.duplicate(true)
 	var receipts:Dictionary=MetaProgress.settled_matches.duplicate(true)
 	var before_stats:Dictionary=MetaProgress.stats.duplicate(true)
 	var original:Dictionary=Expedition.state.duplicate(true)
+	t.check(Expedition.settle(t.battle,false) and MetaProgress.cnc4_commander==prior and Expedition.state.history.is_empty(),"已占领但战败不发经验")
+	t.check(Expedition.commit(original),"恢复关卡以测试胜利")
 	var original_bytes:=var_to_bytes(Expedition.state)
 	var exp_tmp:String=Expedition.FILE+".tmp"
 	if FileAccess.file_exists(exp_tmp):DirAccess.remove_absolute(exp_tmp)
@@ -33,6 +56,7 @@ static func run(t) -> void:
 	t.check(Expedition.settle(t.battle,true),"victory remains durable when permanent save fails")
 	t.check(Expedition.state.phase=="reward" and Income.has_pending(Expedition.state,MetaProgress),"durable victory retains pending grant")
 	t.check(MetaProgress.currency==before and MetaProgress.settled_matches==receipts,"failed permanent write rolls back both wallet and receipt")
+	t.check(MetaProgress.cnc4_commander==prior,"永久存档失败回滚经验")
 	var pending:Dictionary=Expedition.state.duplicate(true)
 	t.check(not Expedition.start("苏俄") and Expedition.state==pending,"cannot overwrite an undelivered reward with a new run")
 	t.check(Expedition.load_run() and Income.has_pending(Expedition.state,MetaProgress),"pending reward survives disk reload")
@@ -43,6 +67,7 @@ static func run(t) -> void:
 	MetaProgress.load_save()
 	t.check(MetaProgress.currency==paid and Expedition.load_run() and MetaProgress.currency==paid,"receipt and wallet survive disk reload without duplicate")
 	t.check(Expedition.commit(original) and Expedition.settle(t.battle,true) and MetaProgress.currency==paid,"replaying earlier battle state cannot duplicate permanent grant")
+	t.check(MetaProgress.cnc4_commander.get("GDI",{}).get("xp",0)==500,"补发、重读、重放后只到账一次")
 	for key:String in ["battles","battles_won","appearance_wins"]:
 		t.check(int(MetaProgress.stats.get(key,0))==int(before_stats.get(key,0)),"expedition income does not change ordinary match stat "+key)
 	var ui=load("res://scenes/expedition.tscn").instantiate()
@@ -52,6 +77,7 @@ static func run(t) -> void:
 	t.check(contains_text(ui,"远征额外已到账：军需券 800 · 战略核心 20"),"reward page displays actual paid totals")
 	ui.tab=3;ui.build_history()
 	t.check(contains_text(ui,"军需券 +800 · 战略核心 +20（已到账）"),"history displays persisted receipt")
+	t.check(contains_text(ui,"GDI 指挥官经验 +500"),"历史页展示中继站奖励")
 	ui.queue_free()
 	await t.finish()
 	t.new_ready("美国",6)

@@ -1,0 +1,553 @@
+{
+  "games": [
+    "RA2",
+    "RA3",
+    "CNC4"
+  ],
+  "pace": [
+    [
+      1,
+      1,
+      0.54
+    ],
+    [
+      1,
+      1,
+      0.68
+    ],
+    [
+      2.75,
+      2,
+      1
+    ]
+  ],
+  "packs": {
+    "RA2": [
+      "ra2_allied",
+      "yr_allied",
+      "yr_soviet",
+      "yr_yuri",
+      "yr_robot",
+      "yr_fortress"
+    ],
+    "RA3": [
+      "ra3_mirage",
+      "ra3_expansion",
+      "ra3_soviet",
+      "ra3_soviet_t1",
+      "ra3_t1_support",
+      "yuriko",
+      "ra3_soviet_tech"
+    ],
+    "CNC4": [
+      "cnc4_gdi",
+      "cnc4_mining"
+    ]
+  },
+  "excluded": {
+    "YURIKO": "零造价剧情英雄",
+    "V3ROCKET": "弹体",
+    "DMISL": "弹体",
+    "CMISL": "弹体",
+    "BPLN": "舰载机",
+    "SPYP": "侦察支援"
+  },
+  "roles": {
+    "tank": [
+      [
+        300,
+        480,
+        900
+      ],
+      [
+        700,
+        700,
+        900
+      ],
+      0.45,
+      "MTNK HTNK LTNK TNKD ROBO",
+      "R3REAPER R3S_RAY R3S_HAMMER",
+      "C4GDI_HUNTER C4GDI_SPARTAN C4GDI_SHEPPARD C4GDI_WOLF C4GDI_TITAN"
+    ],
+    "heavy": [
+      [
+        800,
+        3000,
+        2100
+      ],
+      [
+        1750,
+        2000,
+        2200
+      ],
+      0.55,
+      "APOC",
+      "R3APOC R3FUTURE R3S_GRIND",
+      "C4GDI_MAMMOTH C4GDI_MASTODON C4GDI_REFRACTOR C4GDI_RHINO"
+    ],
+    "energy": [
+      [
+        200,
+        500,
+        900
+      ],
+      [
+        1000,
+        1600,
+        1350
+      ],
+      0.3,
+      "MGTK TTNK YTNK",
+      "R3MIRAGE R3TESLA",
+      ""
+    ],
+    "artillery": [
+      [
+        150,
+        400,
+        900
+      ],
+      [
+        1200,
+        1400,
+        1300
+      ],
+      0.15,
+      "SREF V3 TELE",
+      "R3S_V4",
+      "C4GDI_SHOCKWAVE C4GDI_JUGGERNAUT"
+    ],
+    "light": [
+      [
+        200,
+        360,
+        350
+      ],
+      [
+        600,
+        900,
+        450
+      ],
+      0.35,
+      "FV DRON CAOS DTRUCK",
+      "R3S_SICKLE R3S_DRONE R3S_BIKE",
+      "C4GDI_BULLDOG C4GDI_STRIKER C4GDI_TALON"
+    ],
+    "aa": [
+      [
+        180,
+        300,
+        825
+      ],
+      [
+        500,
+        900,
+        1250
+      ],
+      0.25,
+      "HTK",
+      "R3S_FROG",
+      "C4GDI_SANDSTORM"
+    ],
+    "support": [
+      [
+        500,
+        750,
+        1200
+      ],
+      [
+        1750,
+        1800,
+        1950
+      ],
+      0.2,
+      "MIND BFRT",
+      "R3S_SPUT R3S_DESOL",
+      "C4GDI_ARMADILLO C4GDI_CONDUCTOR C4GDI_ARCHANGEL"
+    ],
+    "miner": [
+      [
+        1000,
+        500,
+        1800
+      ],
+      [
+        1400,
+        1400,
+        1400
+      ],
+      0.25,
+      "HARV CMIN SMIN",
+      "R3S_MINER",
+      ""
+    ],
+    "mcv": [
+      [
+        1000,
+        5000,
+        3000
+      ],
+      [
+        3000,
+        5000,
+        3000
+      ],
+      0.25,
+      "AMCV SMCV PCV",
+      "R3S_MCV",
+      "C4GDI_MCV C4GDI_MCV_DEF C4GDI_MCV_SUP"
+    ],
+    "infantry": [
+      [
+        125,
+        150,
+        225
+      ],
+      [
+        200,
+        200,
+        300
+      ],
+      0.35,
+      "E1 E2 INIT BRUTE TERROR",
+      "R3S_CONS",
+      "C4GDI_ENFORCER"
+    ],
+    "anti_vehicle": [
+      [
+        100,
+        100,
+        225
+      ],
+      [
+        400,
+        400,
+        300
+      ],
+      0.3,
+      "GGI SHK FLAKT DESO",
+      "R3S_FLAK R3S_TROOP",
+      "C4GDI_TROOPER C4GDI_LANCER C4GDI_DEFENDER C4GDI_RAIDER"
+    ],
+    "scout": [
+      [
+        100,
+        150,
+        125
+      ],
+      [
+        200,
+        225,
+        200
+      ],
+      0.15,
+      "DOG SOV_DOG",
+      "R3S_BEAR",
+      ""
+    ],
+    "engineer": [
+      [
+        75,
+        50,
+        125
+      ],
+      [
+        500,
+        500,
+        500
+      ],
+      0.1,
+      "ENGINEER SENGINEER YENGINEER",
+      "R3S_ENG",
+      "C4GDI_ENGINEER C4GDI_DOZER"
+    ],
+    "commando": [
+      [
+        125,
+        300,
+        750
+      ],
+      [
+        1000,
+        2000,
+        1400
+      ],
+      0.15,
+      "TANY GHOST BORIS CLEG SPY CCOMAND PTROOP SNIPE IVAN CIVAN VIRUS YURI YURIPR",
+      "R3S_NAT",
+      "C4GDI_COMMANDO C4GDI_CAPTAIN"
+    ],
+    "air": [
+      [
+        175,
+        500,
+        600
+      ],
+      [
+        1000,
+        1200,
+        1200
+      ],
+      0.2,
+      "JUMPJET SHAD ORCA BEAG SCHP DISK",
+      "R3S_MIG R3S_TWIN",
+      "C4GDI_ORCA C4GDI_HURRICANE C4GDI_SPANNER C4GDI_PALADIN C4GDI_HAMMERHEAD C4GDI_FIREHAWK"
+    ],
+    "heavy_air": [
+      [
+        2000,
+        5000,
+        2100
+      ],
+      [
+        2000,
+        3600,
+        2200
+      ],
+      0.2,
+      "ZEP",
+      "R3HARBINGER R3S_KIROV",
+      "C4GDI_THUNDERHEAD C4GDI_KODIAK"
+    ],
+    "ship": [
+      [
+        600,
+        1200,
+        1600
+      ],
+      [
+        1000,
+        1800,
+        900
+      ],
+      0.4,
+      "DEST AEGIS SUB CDEST HYD",
+      "R3S_AKULA",
+      ""
+    ],
+    "capital": [
+      [
+        800,
+        1500,
+        2100
+      ],
+      [
+        2000,
+        2500,
+        2200
+      ],
+      0.35,
+      "CARRIER DRED BSUB",
+      "R3S_DREAD",
+      ""
+    ],
+    "transport": [
+      [
+        300,
+        500,
+        900
+      ],
+      [
+        900,
+        900,
+        650
+      ],
+      0.25,
+      "LCRF SAPC YHVR",
+      "",
+      ""
+    ],
+    "sea_scout": [
+      [
+        200,
+        300,
+        350
+      ],
+      [
+        500,
+        750,
+        450
+      ],
+      0.2,
+      "DLPH SQD",
+      "",
+      ""
+    ],
+    "yard": [
+      [
+        1000,
+        4000,
+        3000
+      ],
+      [
+        3000,
+        5000,
+        3000
+      ],
+      0.25,
+      "GACNST NACNST YACNST",
+      "R3S_YARD",
+      "C4GDI_CRAWLER C4GDI_CRAWLER_DEF C4GDI_CRAWLER_SUP"
+    ],
+    "power": [
+      [
+        750,
+        1000,
+        1800
+      ],
+      [
+        600,
+        800,
+        800
+      ],
+      0.25,
+      "GAPOWR NAPOWR NANRCT YAPOWR",
+      "R3S_POWER R3S_REACTOR",
+      ""
+    ],
+    "barracks": [
+      [
+        500,
+        1000,
+        1400
+      ],
+      [
+        500,
+        500,
+        800
+      ],
+      0.2,
+      "GAPILE NAHAND YABRCK",
+      "R3S_BARR",
+      ""
+    ],
+    "factory": [
+      [
+        1000,
+        2500,
+        2600
+      ],
+      [
+        2000,
+        2000,
+        2000
+      ],
+      0.25,
+      "GAWEAP NAWEAP YAWEAP GAYARD NAYARD YAYARD GADEPT NADEPT GAAIRC",
+      "R3S_FACT R3S_NAV R3S_CRANE R3S_AIR",
+      ""
+    ],
+    "economy": [
+      [
+        1000,
+        2000,
+        1000
+      ],
+      [
+        2000,
+        2000,
+        1000
+      ],
+      0.25,
+      "GAREFN NAREFN YAREFN GAOREP NAINDP YAGRND",
+      "R3S_REF",
+      "C4GDI_MINING_STATION"
+    ],
+    "defense": [
+      [
+        400,
+        1000,
+        500
+      ],
+      [
+        500,
+        800,
+        800
+      ],
+      0.35,
+      "GAPILL NASAM NALASR NAFLAK NABNKR YAGGUN NATBNK",
+      "R3S_SENTRY R3S_AA R3S_BUNKER",
+      "C4GDI_GUARDIAN C4GDI_MISSILE C4GDI_BUNKER C4GDI_TUNNEL"
+    ],
+    "advanced": [
+      [
+        600,
+        1500,
+        1000
+      ],
+      [
+        1500,
+        1500,
+        1500
+      ],
+      0.35,
+      "ATESLA GTGCAN TESLA YAPSYT",
+      "R3S_COIL",
+      "C4GDI_FALCON C4GDI_FOCUS C4GDI_SKYSTRIKE C4GDI_CRYSTAL_SHIELD"
+    ],
+    "wall": [
+      [
+        300,
+        300,
+        750
+      ],
+      [
+        100,
+        10,
+        100
+      ],
+      0.1,
+      "GAWALL NAWALL GASAND GAFWLL",
+      "R3S_WALL",
+      ""
+    ],
+    "tech": [
+      [
+        500,
+        2000,
+        1400
+      ],
+      [
+        2000,
+        2000,
+        2000
+      ],
+      0.15,
+      "GATECH GAGAP GASPYSAT GAROBO NARADR NATECH YATECH NAPSIS NACLON",
+      "R3S_POST R3S_LAB",
+      ""
+    ],
+    "super": [
+      [
+        1000,
+        4000,
+        2000
+      ],
+      [
+        5000,
+        5000,
+        5000
+      ],
+      0.15,
+      "GACSPH GAWEAT NAIRON NAMISL YAPPET YAGNTC",
+      "R3S_IRON R3S_VAC",
+      "C4GDI_ION_CANNON"
+    ]
+  },
+  "matchups": {
+    "MTNK": {
+      "R3MIRAGE": 0.315
+    },
+    "HTNK": {
+      "R3MIRAGE": 0.315
+    }
+  },
+  "durability": {
+    "HTNK": 1.33333333,
+    "R3FUTURE": 1.2,
+    "C4GDI_MASTODON": 1.1,
+    "C4GDI_REFRACTOR": 0.82,
+    "C4GDI_MCV_SUP": 0.67,
+    "C4GDI_CRAWLER_SUP": 0.67
+  }
+}

@@ -337,6 +337,69 @@ class TestWindowsPackagingIO(unittest.TestCase):
             self.assertTrue(progress_data['finished'])
             self.assertAlmostEqual(progress_data['overall_percent'], 100.0, places=2)
 
+    def test_verify_pck_completeness_and_orphan_detection(self) -> None:
+        import struct
+        import package_windows as pw
+
+        def write_pck(path: Path, entries: list[str]) -> None:
+            with path.open('wb') as f:
+                f.write(b'GDPC')
+                f.write(struct.pack('<IIII', 4, 4, 7, 2))
+                f.write(struct.pack('<I', 2))
+                f.write(struct.pack('<Q', 0))
+                dir_base = 4 + 16 + 4 + 8 + 8 + 16 * 4
+                f.write(struct.pack('<Q', dir_base))
+                f.write(b'\x00' * (16 * 4))
+                f.write(struct.pack('<I', len(entries)))
+                for entry in entries:
+                    raw = entry.encode('utf8')
+                    pad = (4 - (len(raw) % 4)) % 4
+                    raw_padded = raw + b'\x00' * pad
+                    f.write(struct.pack('<I', len(raw_padded)))
+                    f.write(raw_padded)
+                    f.write(struct.pack('<QQ', 0, 16))
+                    f.write(b'\x00' * 16)
+                    f.write(struct.pack('<I', 0))
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            snap = [
+                Path('project.godot'),
+                Path('scripts/a.gd'),
+                Path('scripts/a.gd.uid'),
+                Path('assets/foo.png'),
+                Path('assets/foo.png.import'),
+                Path('assets/bar.v3d'),
+                Path('assets/baz.bin'),
+                Path('assets/README.md'),
+            ]
+            pck_ok = root / 'ok.pck'
+            write_pck(pck_ok, [
+                'res://project.binary',
+                'res://scripts/a.gdc',
+                'res://assets/foo.png.import',
+                'res://assets/bar.v3d',
+                'res://assets/baz.bin',
+            ])
+            entries_count, checked_count = pw.verify_pck_completeness(pck_ok, snap)
+            self.assertEqual(entries_count, 5)
+            self.assertEqual(checked_count, 5)
+
+            pck_missing = root / 'missing.pck'
+            write_pck(pck_missing, [
+                'res://project.binary',
+                'res://scripts/a.gdc',
+                'res://assets/foo.png.import',
+            ])
+            with self.assertRaises(RuntimeError) as ctx:
+                pw.verify_pck_completeness(pck_missing, snap)
+            self.assertIn('.v3d=1', str(ctx.exception))
+            self.assertIn('.bin=1', str(ctx.exception))
+
+            with self.assertRaises(RuntimeError) as orphan_ctx:
+                pw.verify_pck_completeness(pck_ok, snap + [Path('assets/ghost.png.import')])
+            self.assertIn('Orphan .import', str(orphan_ctx.exception))
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

@@ -3,8 +3,8 @@ extends RefCounted
 
 # Sensors=yes / SensorsSight in the installed YR rulesmd.ini (expandmd01.mix).
 # Distances use the same world-cell scale as weapon reach.
-const SENSOR_CELLS := {"DEST": 8, "DLPH": 8, "SUB": 7, "SQD": 8, "BSUB": 8, "CDEST": 8}
-const UNDERWATER_UNITS := {"DLPH": true, "SUB": true, "SQD": true, "BSUB": true}
+const SENSOR_CELLS := {"R3S_AKULA":7,"DEST": 8, "DLPH": 8, "SUB": 7, "SQD": 8, "BSUB": 8, "CDEST": 8}
+const UNDERWATER_UNITS := {"R3S_AKULA":true,"DLPH": true, "SUB": true, "SQD": true, "BSUB": true}
 const NAVAL_TARGETING_SUB := {1: true, 2: true, 3: true, 4: true, 5: true, 7: true}
 
 static func underwater_type(actor) -> bool:
@@ -29,7 +29,7 @@ const DIVE_DEPTH_PIXELS := 7.0
 const DOLPHIN_BREACH_SECONDS := 0.85
 
 static func surface(sub) -> void:
-	if sub.unit_id in ["SUB","DLPH","BSUB"]:
+	if sub.unit_id in ["SUB","DLPH","BSUB","R3S_AKULA"]:
 		var depth:=dive_fraction(sub)
 		if sub.unit_id=="DLPH" and depth>0.0 and not sub.special.has("rise_depth"):
 			sub.special.dolphin_breach_start=sub._anim
@@ -63,7 +63,7 @@ static func tick(sub, delta: float) -> void:
 
 ## Fade through the water during the final part of the dive delay.
 static func dive_fraction(actor) -> float:
-	if actor.unit_id not in ["SUB", "SQD", "DLPH"]: return 0.0
+	if actor.unit_id not in ["SUB", "SQD", "DLPH","R3S_AKULA"]: return 0.0
 	return maxf(float(actor.special.get("rise_depth", 0.0)), 1.0 - smoothstep(0.0, 0.5, float(actor.special.get("dive_remaining", 0.0))))
 
 # WAKE1 is the YR General/Wake animation. Tie the breach to actual rise progress

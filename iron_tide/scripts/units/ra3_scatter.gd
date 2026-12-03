@@ -46,6 +46,6 @@ static func cannon_damage(amount: float, target) -> float:
 	var profiles: Dictionary = Ra3Expansion.rules.target_profiles
 	var id: String = target.building_id if target is Building else target.unit_id
 	var category := "building" if target is Building else ("naval" if target.is_naval else ("infantry" if AlliedAbilities.infantry(target) else "vehicle"))
-	var key: String = profiles.mapping.get(id, profiles.fallback[category])
+	var key: String = Ra3MirageDamage.profile_key(profiles,id,category)
 	var profile: Dictionary = profiles.profiles[key]
 	return amount * float(rules.cannon_armor[key]) * float(target.data.hp) / float(profile.hp)

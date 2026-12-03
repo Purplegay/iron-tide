@@ -150,8 +150,12 @@ static func fly(plane, delta: float) -> void:
 static func descend(unit, delta: float) -> void:
 	var world = unit._battle_world()
 	if world.paused or world.ended or world.get_tree().paused: return
+	if unit.special.has("t1_flight"):
+		delta=preload("res://scripts/units/ra3_soviet_t1.gd").advance_flight(unit,delta)
+		if delta<=0: return
 	unit.special.para_age += delta
 	var fall_pixels_per_second: float = float(profile().fall_leptons) * BattleClock.RULE_TICKS_PER_SECOND * unit.flight.HEIGHT_PIXEL
+	if unit.special.has("t1_fall_rate"): fall_pixels_per_second=unit.special.t1_fall_rate
 	unit.special.para_height = move_toward(float(unit.special.para_height), 0.0, fall_pixels_per_second * delta)
 	if unit.special.para_height <= 0:
 		var landing := open_ground(world,unit.position,unit,maxf(9.0,float(unit.radius)))
@@ -162,7 +166,7 @@ static func descend(unit, delta: float) -> void:
 		unit.collision_mask = int(unit.special.para_collision[1])
 		unit.remove_from_group("air_units")
 		unit.add_to_group("ground_units")
-		for key in ["para_height","para_age","para_collision"]: unit.special.erase(key)
+		for key in ["para_height","para_age","para_collision","t1_fall_rate"]: unit.special.erase(key)
 		if not landing.is_finite():
 			unit.hp = 0
 			unit._die()
@@ -175,6 +179,7 @@ static func descend(unit, delta: float) -> void:
 	unit.queue_redraw()
 
 static func draw_chute(unit) -> void:
+	if unit.special.has("t1_flight"): return
 	var spec := profile()
 	var art := RA2Art.art(spec.chute)
 	if art.is_empty(): return

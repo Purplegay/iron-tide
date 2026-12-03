@@ -46,7 +46,13 @@ static func tick(unit, coil, delta: float) -> void:
 		preload("res://scripts/units/ra3_tank_beam.gd").spawn(unit,coil,false,true)
 	else:
 		var spec := GameData.ra2_beam_spec(bolt.ra2_weapon_id)
-		Effects.spawn_beam(unit._weapon_muzzle(), tip(coil), spec.color, spec.kind, spec.thickness, spec.duration)
+		var origin: Vector2 = unit._weapon_muzzle() + Iso.lift_world_offset(unit._ground_lift_px())
+		var arc := Effects.spawn_beam(origin, tip(coil), spec.color, spec.kind, spec.thickness, spec.duration)
+		if arc is Effects.ElectricBolt and coil.building_id == "TESLA":
+			arc.coil_id = coil.get_instance_id()
+			arc.charger_id = unit.get_instance_id()
+			arc.sight_from = unit.global_position
+			arc.sight_to = coil.global_position
 	Ra2Sfx.play_weapon(bolt, unit.position)
 	unit._fire_anim_time = 0.0
 	unit.queue_redraw()
@@ -139,12 +145,18 @@ static func update_weapon(coil) -> void:
 	coil.attack_range = float(armed.range)
 	coil.cooldown = float(armed.cooldown)
 
+static func sphere_pixel(damage: int) -> Vector2:
+	return Vector2(79.5, 13.0) if damage == 0 else Vector2(92.0, 16.0)
+
 static func tip(coil) -> Vector2:
-	# Centre of the discharge sphere on the NATSLA 160x126 canvas, including its firing overlay.
+	# NATSLA 的受损塔身会向右倾斜，常态与放电动画都随球心移动。
 	if coil.building_id == "TESLA" and not coil._ra2.is_empty():
-		var frame := RA2Art.draw_rect(coil._ra2, coil.radius, [coil._body_damage_frame()])
+		var damage: int = coil._body_damage_frame()
+		var frame := RA2Art.draw_rect(coil._ra2, coil.radius, coil.body_anchor_frames(damage),
+				coil._ground_lift_px(), Building.RA2_SPRITE_SCALE)
 		if frame.has_area():
-			return coil.global_position + RA2Art.art_dir(frame.position + Vector2(79.5, 13.0))
+			var sphere := sphere_pixel(damage)
+			return coil.global_position + RA2Art.art_dir(frame.position + sphere * Building.RA2_SPRITE_SCALE)
 	var height := float(coil.data.fire_flh[2]) * Ra2Damage.PX_PER_CELL / 256.0
 	return coil.global_position + RA2Art.art_dir(Vector2.UP * height)
 
@@ -153,7 +165,7 @@ static func ready_to_fire(coil, delta: float) -> bool:
 	if pending.get("target") != coil.attack_target:
 		coil.special.coil_windup = {"target":coil.attack_target, "left":float(coil.data.fire_delay)}
 		coil.play_special(coil.data.fire_delay)
-		Ra2Sfx.play("YR_SOV_TeslaCoilPowerUp", coil.position)
+		Ra2Sfx.play("r3sfx_tech_charge" if coil.building_id=="R3S_COIL" else "YR_SOV_TeslaCoilPowerUp", coil.position)
 		return false
 	pending.left -= delta
 	if pending.left > 0.000001: return false

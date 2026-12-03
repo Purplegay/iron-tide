@@ -360,6 +360,7 @@ static func _resolved_control_paint(node: CanvasItem, side: String) -> Dictionar
 ## `faction_hex` 为该对象所属阵营的本色（用于敌方避让判定）。
 static func apply_to(node: CanvasItem, side: String, faction_hex: String) -> Color:
 	var col := color_for_side(side, faction_hex)
+	if side=="ally" and node is Unit and node.special.has("gdi_patrol"):col=Color(hex_of("green"))
 	var paint := _resolved_control_paint(node, side)
 	if expedition_reinforcement(node, side):
 		col = Color(EXPEDITION_REINFORCEMENT_HEX)

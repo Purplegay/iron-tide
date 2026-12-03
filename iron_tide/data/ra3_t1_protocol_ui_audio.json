@@ -1,0 +1,97 @@
+{
+  "sounds": {
+    "specs": {
+      "r3sfx_protocol_click": {
+        "source": "AudioEvent:GuiTopSecretProtocolsButtonClick",
+        "sounds": [
+          "r3sfx_ubutto_sidebara"
+        ],
+        "volume": 70,
+        "priority": 10,
+        "loop": false,
+        "limit": 1,
+        "range": 27.27273
+      },
+      "r3sfx_protocol_confirm_click": {
+        "source": "AudioEvent:GuiPlayerPowersMenuConfirmButtonClick",
+        "sounds": [
+          "r3sfx_ubutto_sidebara"
+        ],
+        "volume": 70,
+        "priority": 10,
+        "loop": false,
+        "limit": 1,
+        "range": 27.27273
+      },
+      "r3sfx_protocol_confirm_hover": {
+        "source": "AudioEvent:GuiPlayerPowersMenuConfirmButtonMouseOver",
+        "sounds": [
+          "r3sfx_umouse_overa"
+        ],
+        "volume": 50,
+        "priority": 10,
+        "loop": false,
+        "limit": 1,
+        "range": 27.27273
+      },
+      "r3sfx_protocol_cancel_click": {
+        "source": "AudioEvent:GuiPlayerPowersMenuCancelButtonClick",
+        "sounds": [
+          "r3sfx_ubutto_sidebara"
+        ],
+        "volume": 70,
+        "priority": 10,
+        "loop": false,
+        "limit": 1,
+        "range": 27.27273
+      },
+      "r3sfx_protocol_cancel_hover": {
+        "source": "AudioEvent:GuiPlayerPowersMenuCancelButtonMouseOver",
+        "sounds": [
+          "r3sfx_umouse_overa"
+        ],
+        "volume": 50,
+        "priority": 10,
+        "loop": false,
+        "limit": 1,
+        "range": 27.27273
+      },
+      "r3sfx_protocol_node_click": {
+        "source": "AudioEvent:GuiPlayerPowersMenuPlayerPowersButtonClick",
+        "sounds": [
+          "r3sfx_ubutto_sidebara"
+        ],
+        "volume": 70,
+        "priority": 10,
+        "loop": false,
+        "limit": 1,
+        "range": 27.27273
+      },
+      "r3sfx_protocol_node_hover": {
+        "source": "AudioEvent:GuiPlayerPowersMenuPlayerPowersButtonMouseOver",
+        "sounds": [
+          "r3sfx_umouse_overa"
+        ],
+        "volume": 50,
+        "priority": 10,
+        "loop": false,
+        "limit": 1,
+        "range": 27.27273
+      }
+    },
+    "entries": {
+      "r3sfx_ubutto_sidebara": {
+        "file": "res://assets/ra3/t1_soviet/protocol_ui_audio/AudioFile_UButto_sidebara.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 18
+      },
+      "r3sfx_umouse_overa": {
+        "file": "res://assets/ra3/t1_soviet/protocol_ui_audio/AudioFile_UMouse_Overa.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 371
+      }
+    }
+  }
+}

@@ -4,7 +4,7 @@ const Soviet = preload("res://scripts/units/ra3_soviet.gd")
 func exercise_mode(mode: String) -> void:
 	if mode==MatchRules.RA2:
 		BattleRequest.configure_skirmish(mode,{})
-		check(GameData.ra2_prereq_ok("NANRCT",["NACNST","NARADR"]) and not GameData.ra2_prereq_ok("NANRCT",["NACNST","NATECH"]), "classic reactor requires radar instead of lab")
+		check(GameData.ra2_prereq_ok("NANRCT",["NACNST","NATECH"]) and not GameData.ra2_prereq_ok("NANRCT",["NACNST","NARADR"]), "classic reactor requires lab instead of radar")
 		for id in Soviet.LABELS:check(not GameData.unit_in_production_catalog(id),"classic roster excludes "+id)
 		return
 	setup_logistics_scene(mode,"苏俄")
@@ -33,20 +33,19 @@ func exercise_mode(mode: String) -> void:
 		battle._place_building("NACNST","ally",Vector2(800,2100),true)
 	var radar=battle._place_building("NARADR","ally",Vector2(1400,2150),true)
 	screen.hud.select_prod_tab("building")
-	radar.under_construction=true
-	check(GameData.ra2_missing_prereqs("NANRCT",battle.owned_building_ids())==["NARADR"] and screen.hud._catalog_block_reason("NANRCT").contains("雷达"),"reactor card names the unfinished radar")
-	battle.request_structure("NANRCT")
-	check(battle.structure_jobs("building","ally").is_empty(),"unfinished radar cannot start reactor")
-	radar.under_construction=false
-	check(not battle.owned_building_ids().has("NATECH") and GameData.ra2_prereq_ok("NANRCT",battle.owned_building_ids()),"completed radar unlocks reactor without lab")
-	battle.request_structure("NANRCT")
-	battle._tick_structure_queue(240.0)
-	check(battle.struct_ready.get("NANRCT",0)==1 and not plant.can_queue("R3TESLA") and not plant.can_queue("R3REAPER"),"paid reactor is ready but does not unlock tanks before placement")
+	check(not GameData.ra2_prereq_ok("NANRCT",battle.owned_building_ids()),"completed radar alone cannot unlock reactor")
 	var lab=battle._place_building("NATECH","ally",Vector2(1100,1800),true)
 	lab.under_construction=true
+	check(GameData.ra2_missing_prereqs("NANRCT",battle.owned_building_ids())==["NATECH"] and screen.hud._catalog_block_reason("NANRCT").contains("实验室"),"reactor card names the unfinished lab")
+	battle.request_structure("NANRCT")
+	check(battle.structure_jobs("building","ally").is_empty(),"unfinished lab cannot start reactor")
 	check(not plant.can_queue("R3APOC"),"unfinished lab cannot unlock Apocalypse")
 	lab.under_construction=false
 	check(plant.can_queue("R3APOC") and not plant.can_queue("R3REAPER"),"lab unlocks only Apocalypse")
+	check(GameData.ra2_prereq_ok("NANRCT",battle.owned_building_ids()),"completed lab unlocks reactor")
+	battle.request_structure("NANRCT")
+	battle._tick_structure_queue(240.0)
+	check(battle.struct_ready.get("NANRCT",0)==1 and not plant.can_queue("R3TESLA") and not plant.can_queue("R3REAPER"),"paid reactor is ready but does not unlock tanks before placement")
 	var reactor=battle.deliver_ready_structure("NANRCT","ally",Vector2(850,1900))
 	check(is_instance_valid(reactor) and reactor.building_id=="NANRCT","real Soviet nuclear reactor delivered")
 	if not is_instance_valid(reactor):screen.free();return
@@ -99,7 +98,7 @@ func exercise_mode(mode: String) -> void:
 	check(tesla.use_ability(UnitSkillLayout.find(tesla,UnitSkillLayout.primary_id(tesla.unit_id))),"short circuit toggle");Soviet.tick(tesla,0.1)
 	check(tesla._deployed and enemy._stun_timer>1,"short circuit immobilizes tank and stuns vehicle")
 	var apoc=tanks[1];check(apoc.use_ability(UnitSkillLayout.find(apoc,UnitSkillLayout.primary_id(apoc.unit_id))),"harpoon toggle")
-	enemy.position=apoc.position+Vector2(160,0);apoc.attack_target=enemy;apoc.attack_ordered=true;apoc.turret_angle=0
+	enemy.position=apoc.position+Vector2(160,0);apoc.attack_target=enemy;apoc.attack_ordered=true;apoc.turret_angle=0;apoc.hull_angle=0
 	check(apoc._try_fire_ready() and apoc.special.has("harpoon_target"),"harpoon acquires vehicle")
 	var reaper=tanks[2];var point:Vector2=reaper.position+Vector2(80,0)
 	check(AlliedAbilities.use(reaper,UnitSkillLayout.primary_id(reaper.unit_id),null,point),"Reaper accepts legal deployment")

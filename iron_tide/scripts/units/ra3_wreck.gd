@@ -26,6 +26,55 @@ var heading_angle := 0.0
 var parts: Array[Dictionary] = []
 var rect := Rect2(-64, -89, 128, 128)
 
+const COLLAPSE := "res://assets/ra3/t1_soviet/collapse/"
+static var building_sources := {}
+var water_surface:=false
+var pair_contacts:=0
+var building_tint := Color.WHITE
+
+static func spawn_building(b, cancelled_progress := -1.0) -> bool:
+	var id: String = b.building_id
+	var battle = b.battle
+	if not is_instance_valid(battle) or not AssetIO.has_json(COLLAPSE+id+".json"): return false
+	if DisplayServer.get_name()=="headless": return true
+	var live: Array = battle.get_tree().get_nodes_in_group("ra3_wrecks").filter(func(n): return not n.is_queued_for_deletion() and battle.is_ancestor_of(n))
+	for key in ([id,id+"_PLATFORM"] if b._on_water else [id]):
+		if not AssetIO.has_json(COLLAPSE+key+".json"): continue
+		if not building_sources.has(key): building_sources[key] = AssetIO.load_json(COLLAPSE+key+".json",{})
+		if building_sources[key].get("pieces",[]).is_empty(): continue
+		if live.size() >= MAX_WRECKS: live.pop_front().queue_free()
+		var w := Ra3Wreck.new()
+		w.world = battle
+		w.expansion_folder = COLLAPSE
+		w.model_source = building_sources[key]
+		w.model_meshes = expansion_meshes.get_or_add(key,[])
+		w.water_surface=b._on_water
+		w.building_tint = b._col
+		battle.effects_root.add_child(w)
+		w.global_position = b.global_position
+		w.add_to_group("ra3_wrecks")
+		live.append(w)
+		w._build(b.cnc4_world_angle(),Vector2.ZERO)
+		if cancelled_progress >= 0.0:
+			w._scatter_site(cancelled_progress)
+	return true
+
+# Break up the completed COL mesh before its first draw. Never display a finished
+# structure over a partial scaffold or mutate the cached full-building asset.
+func _scatter_site(progress: float) -> void:
+	add_to_group("ra3_cancel_debris")
+	model_source = model_source.duplicate()
+	model_source.draw_delay = 0.78
+	model_source.fade_seconds = 0.58
+	var size := lerpf(0.24, 0.69, progress)
+	for part in parts:
+		part.node.scale = Vector3.ONE * size
+		part.bounds = AABB(part.bounds.position * size, part.bounds.size * size)
+		part.p.y *= progress * 0.65
+		part.angles = random_direction(motion_rng) * 0.65
+		part.v += Vector3(part.p.x, 0.0, part.p.z) * 0.55
+	_process(0.0)
+
 static func spawn(unit) -> Ra3Wreck:
 	if (unit.unit_id != Ra3Mirage.ID and not Ra3Expansion.handles(unit) and not unit.data.has("soviet_ra3")) or DisplayServer.get_name() == "headless": return null
 	var battle = unit._battle_world()
@@ -108,6 +157,15 @@ func _build(heading: float, velocity: Vector2) -> void:
 					part.bounds = part.bounds.merge(model_meshes[i].get_aabb())
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = model_meshes[i]
+		if expansion_folder == COLLAPSE:
+			var debris := ShaderMaterial.new()
+			var part: Dictionary = piece.duplicate()
+			part.native_material = {"shader":"BuildingsSoviet.fx"}
+			preload("res://scripts/render/ra3_surface.gd").setup_ra3_surface(debris,part,COLLAPSE,building_tint)
+			debris.set_shader_parameter("damaged",true)
+			mesh.material_override = debris
+			bodies[piece.name].add_child(mesh)
+			continue
 		var material := Ra3UnitModel._material(bool(piece.treads))
 		if not piece.treads: material.set_shader_parameter("diffuse_map", load(ROOT + "burnt.png"))
 		if piece.has("material"):
@@ -122,6 +180,8 @@ func _build(heading: float, velocity: Vector2) -> void:
 		material.set_shader_parameter("house_color", Color("32363b"))
 		mesh.material_override = material
 		bodies[piece.name].add_child(mesh)
+	if expansion_folder==COLLAPSE:
+		for part in parts:start_debris(part,float(profile.bodies[String(part.name).to_upper()].mass))
 	_process(0)
 
 static func random_direction(rng: RandomNumberGenerator) -> Vector3:
@@ -164,6 +224,7 @@ static func make_mesh(row: Dictionary) -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uv
+	if row.has("uv2"): preload("res://scripts/units/ra3_gunship_material.gd").attributes(arrays,row)
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -171,6 +232,127 @@ static func make_mesh(row: Dictionary) -> ArrayMesh:
 	surface.create_from(mesh, 0)
 	surface.generate_tangents()
 	return surface.commit()
+
+static func debris_step(part: Dictionary, dt: float, water: bool) -> void:
+	# Partition a long render frame at 60 Hz, independent of combat physics.
+	var left := dt
+	while left>0.000001:
+		var h:=minf(left,1.0/60.0)
+		left-=h
+		var v:Vector3=part.v
+		var omega:Vector3=part.omega
+		var p:Vector3=part.p
+		var rotation:Vector3=part.angles
+		if water and part.contacts>0:
+			v=v.lerp(Vector3.DOWN*7.0,1.0-exp(-4.5*h))
+			omega*=exp(-3.0*h)
+		else:
+			v.y-=GRAVITY*h
+		p+=v*h
+		rotation+=omega*h
+		var basis:=Basis.from_euler(rotation)
+		var bounds:AABB=Transform3D(basis,Vector3.ZERO)*part.bounds
+		part.rotated=bounds
+		var floor_y:=0.2-bounds.position.y
+		if p.y<=floor_y and (not water or part.contacts==0):
+			p.y=floor_y
+			if v.y<0.0:
+				var impact:float=-v.y
+				if water or impact>1.5:
+					part.contacts+=1
+				if water:
+					v*=0.32
+				else:
+					var rebound:float=clampf(0.36/sqrt(part.inertia),0.12,0.45)
+					v.y=impact*rebound if impact*rebound>1.0 else 0.0
+					var drag:=exp(-GROUND_DRAG*h)
+					v.x*=drag
+					v.z*=drag
+					omega*=drag
+					if impact>1.5:
+						v.x*=0.68
+						v.z*=0.68
+						omega=omega*0.55+Vector3(v.z,0,-v.x)*0.04/part.inertia
+		part.p=p
+		part.v=v
+		part.angles=rotation
+		part.omega=omega
+
+static func left_first(a:Dictionary,b:Dictionary)->bool:
+	return a.box.position.x<b.box.position.x
+
+static func resolve_pair(a:Dictionary,b:Dictionary)->bool:
+	var overlap:AABB=a.box.intersection(b.box)
+	if not overlap.has_volume():return false
+	var n:=Vector3.ZERO
+	var axis:=overlap.size.min_axis_index()
+	n[axis]=1.0 if b.box.get_center()[axis]>=a.box.get_center()[axis] else -1.0
+	var wa:float=a.inv_mass
+	var wb:float=b.inv_mass
+	if axis==1:
+		if n.y>0 and a.grounded:wa=0.0
+		if n.y<0 and b.grounded:wb=0.0
+	var total:=wa+wb
+	if total<=0.0:return false
+	# Limit correction on the first few frames when authored chunks interlock.
+	var correction:=n*(clampf(overlap.size[axis]-0.025,0.0,0.65)*0.76/total)
+	a.p-=correction*wa
+	b.p+=correction*wb
+	a.box.position-=correction*wa
+	b.box.position+=correction*wb
+	var point:=overlap.get_center()
+	var ra:Vector3=point-a.p
+	var rb:Vector3=point-b.p
+	var relative:Vector3=b.v+b.omega.cross(rb)-a.v-a.omega.cross(ra)
+	var approach:=relative.dot(n)
+	if approach>=0.0:return true
+	var denom:float=total+ra.cross(n).length_squared()*a.inv_moment+rb.cross(n).length_squared()*b.inv_moment
+	var j:=-(1.22 if approach < -2.0 else 1.0)*approach/denom
+	var tangent:=relative-n*approach
+	var impulse:=n*j-(tangent/denom).limit_length(j*0.32)
+	a.v-=impulse*wa
+	b.v+=impulse*wb
+	a.omega-=ra.cross(impulse)*a.inv_moment
+	b.omega+=rb.cross(impulse)*b.inv_moment
+	return true
+
+static func step_chunks(chunks:Array,dt:float,water:bool)->int:
+	var left:=dt
+	var contacts:=0
+	var order:Array=[]
+	while left>0.000001:
+		var h:=minf(left,1.0/60.0)
+		left-=h
+		order.clear()
+		for part:Dictionary in chunks:
+			debris_step(part,h,water)
+			if water and part.contacts>0:continue
+			var box:AABB=part.rotated
+			box.position+=part.p
+			part.grounded=box.position.y<=0.205
+			# Inset loose corners of the rotated bounds on irregular fragments.
+			var inset:=box.size*Vector3(0.12,0.025,0.12)
+			part.box=AABB(box.position+inset,box.size-2.0*inset)
+			order.append(part)
+		order.sort_custom(left_first)
+		for i in order.size():
+			var a:Dictionary=order[i]
+			for k in range(i+1,order.size()):
+				var b:Dictionary=order[k]
+				if b.box.position.x>a.box.end.x:break
+				if resolve_pair(a,b):contacts+=1
+	return contacts
+
+static func start_debris(part:Dictionary,mass:float) -> void:
+	var size:Vector3=part.bounds.size
+	part.inv_mass=1.0/maxf(1.0,mass)
+	part.inv_moment=6.0*part.inv_mass/maxf(1.0,size.length_squared())
+	part.inertia=clampf(mass/800.0*size.length_squared()/600.0,0.45,4.0)
+	part.p=part.start
+	part.v=part.velocity
+	part.omega=part.spin/part.inertia
+	part.angles=Vector3.ZERO
+	part.contacts=0
 
 func opacity() -> float:
 	return 1.0 - clampf((age - float(model_source.draw_delay)) / float(model_source.fade_seconds), 0, 1)
@@ -191,25 +373,31 @@ func _process(delta: float) -> void:
 			viewport.render_target_update_mode=SubViewport.UPDATE_ONCE if visible else SubViewport.UPDATE_DISABLED
 			queue_redraw();return
 		falling_ref=null;falling_offset=Vector2.ZERO;age=0.0;root.rotation=Vector3.ZERO
-	age += delta
+	var step:float=BattleClock.native_visual_delta(delta) if expansion_folder == COLLAPSE else delta
+	age+=step
 	root.rotation.y = Iso.eff_angle() - heading_angle
 	if age >= float(model_source.draw_delay) + float(model_source.fade_seconds):
 		queue_free()
 		return
 	visible = is_instance_valid(world) and world.position_visible_to("ally", global_position)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE if visible else SubViewport.UPDATE_DISABLED
+	if expansion_folder==COLLAPSE:pair_contacts+=step_chunks(parts,step,water_surface)
 	var half_size := 128.0
 	for part: Dictionary in parts:
 		var body: Node3D = part.node
-		var t := minf(age, float(part.flight_time))
-		var grounded_time := maxf(0.0, age-float(part.flight_time))
-		var motion_time := t+(1.0-exp(-GROUND_DRAG*grounded_time))/GROUND_DRAG
-		body.rotation = part.spin * motion_time
-		body.position = part.start + part.velocity * motion_time
-		body.position.y = part.start.y + part.velocity.y*t - 0.5*GRAVITY*t*t
-		# Conservative rotated mesh bounds keep settled pieces above ground.
-		var rotated_bounds: AABB = Transform3D(body.basis, Vector3.ZERO) * part.bounds
-		body.position.y = maxf(0.2 - rotated_bounds.position.y, body.position.y)
+		if expansion_folder==COLLAPSE:
+			body.position=part.p
+			body.rotation=part.angles
+		else:
+			var t := minf(age, float(part.flight_time))
+			var grounded_time := maxf(0.0, age-float(part.flight_time))
+			var motion_time := t+(1.0-exp(-GROUND_DRAG*grounded_time))/GROUND_DRAG
+			body.rotation = part.spin * motion_time
+			body.position = part.start + part.velocity * motion_time
+			body.position.y = part.start.y + part.velocity.y*t - 0.5*GRAVITY*t*t
+			# Conservative rotated mesh bounds keep settled pieces above ground.
+			var rotated_bounds: AABB = Transform3D(body.basis, Vector3.ZERO) * part.bounds
+			body.position.y = maxf(0.2 - rotated_bounds.position.y, body.position.y)
 		body.position.y -= maxf(0, age - death_age - float(model_source.sink_delay)) * float(model_source.sink_rate)
 		# Fit the dispersed geometry without changing its pixel/world scale or
 		# silently clipping parts that have left the original vehicle rectangle.

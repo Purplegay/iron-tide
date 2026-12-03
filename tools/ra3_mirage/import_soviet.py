@@ -17,6 +17,10 @@ UNITS=[
 def read(p):return json.loads(p.read_text(encoding='utf-8'))
 def dump(p,obj):p.write_text(json.dumps(obj,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
 def main():
+    export_models(SRC, OUT, UNITS, C/'icons')
+
+def export_models(SRC, OUT, UNITS, icons):
+    C=SRC/'converted'
     ex=read(SRC/'extraction.json');rows={a['name']:a for a in ex['assets']}
     ids={(a['type'],a['instance']):a['name'] for a in rows.values()}
     raw={(a['asset'],a['part']):a['file'] for a in ex['files']}
@@ -75,7 +79,10 @@ def main():
             key=path.stem.removeprefix('W3DAnimation_').removeprefix(stem+'_');clips[key]=dict(fps=r['fps'],frames=r['frames'],channels=channels)
         dump(out/'skin.json',dict(bones=bones,meshes=meshes));dump(out/'animations.json',clips)
         for prop,key in [('SelectPortrait','portrait'),('ButtonImage','button')]:
-            shutil.copyfile(C/'icons'/('PackedTextureImage_'+obj.get(prop)+'.png'),out/(key+'.png'))
+            icon=icons/('PackedTextureImage_'+str(obj.get(prop))+'.png')
+            if icon.exists(): shutil.copyfile(icon,out/(key+'.png'))
+            elif SRC.name=='retail': raise FileNotFoundError(icon)
+            else: print('missing',uid,icon.name)
         print(uid,len(meshes),len(bones),list(clips),[b['name'] for b in bones if not b['name'].startswith('bone_')],flush=True)
 
 def catalog():
@@ -166,7 +173,12 @@ def catalog():
     pack['source']='RA3 SDK Soviet units and EA Uprising EP1 Reaper; Steam Uprising 1.1 media.'
     (ROOT/'iron_tide/data/ra3_soviet.json').write_text(json.dumps(pack,indent=2,ensure_ascii=False)+'\n',encoding='utf8')
 def wreck(uid, xml, stem, profile_path, burnt):
-    root=ET.parse(profile_path);draw=root.find('.//{*}DynamicsDraw');ttl=root.find('.//{*}LifetimeUpdate')
+    root=ET.parse(profile_path);draw=root.find('.//{*}DynamicsDraw')
+    out=OUT/uid
+    dump(out/'wreck.json',collapse_data(C,out,stem,draw,root))
+    shutil.copyfile(C/'textures'/('Texture_'+burnt+'.png'),out/'burnt.png')
+def collapse_data(C,out,stem,draw,root,building=False):
+    ttl=root.find('.//{*}LifetimeUpdate')
     fade=draw.find('.//{*}Lifetime');sink=root.find('.//{*}SlowDeath')
     seconds=lambda n,k:float(n.get(k).rstrip('s'))
     bodies={poid(n.get('BoneName')).upper():dict(mass=float(n.get('Mass')),spinniness=float(n.get('Spinniness','0'))) for n in draw.findall('.//{*}BoneVolume')}
@@ -177,28 +189,37 @@ def wreck(uid, xml, stem, profile_path, burnt):
         if b['parent']>=0:
             pt,pq=poses[b['parent']];t=[a+b for a,b in zip(pt,rotate(pq,t))];q=mul(pq,q)
         poses.append((t,q))
-    out=OUT/uid
     for path in sorted((C/'meshes').glob('W3DMesh_'+stem+'_COL.*.json')):
         r=read(path);a=r['attributes'];owners=[];pos=[];norm=[]
+        # The refinery tables and factory flag are rigid attachments without a dynamics skin.
+        if building and 'i0' not in a:
+            assert path.stem.split('.')[-1] in ('TABLE','TABLE_WATER','FLAG')
+            continue
         for i,v in enumerate(a['p0']):
             bone=r['bone_palette'][a['i0'][i][0]];t,q=poses[bone]
             pos.append(cv([x+y for x,y in zip(t,rotate(q,v))]));norm.append(cv(rotate(q,a['n0'][i])))
             while bone>=0 and bones[bone]['name_hash'].upper() not in bodies:bone=bones[bone]['parent']
+            if bone<0 and building:
+                # Vertices on an unlisted attachment inherit the closest physical pivot.
+                candidates=[j for j,b in enumerate(bones) if b['name_hash'].upper() in bodies]
+                bone=min(candidates,key=lambda j:sum((x-y)**2 for x,y in zip(cv(poses[j][0]),pos[-1])))
             assert bone>=0,(path,i);owners.append(bone)
         groups={}
         for i in range(0,len(r['indices']),3):
-            tri=r['indices'][i:i+3];assert len({owners[v] for v in tri})==1
-            groups.setdefault(owners[tri[0]],[]).extend(tri)
+            tri=r['indices'][i:i+3]
+            # Building seams may span two bodies. Keep each triangle intact.
+            ids=[owners[v] for v in tri]
+            if not building:assert len(set(ids))==1
+            groups.setdefault(max(ids,key=ids.count),[]).extend(tri)
         material={}
-        for k in ['DiffuseTexture','NormalMap','SpecMap','Texture_0']:
+        for k in ['DiffuseTexture','NormalMap','SpecMap','Texture_0','DamagedTexture']:
             tex=r['material']['constants'].get(k,{}).get('asset','').removeprefix('Texture:')
             if tex:shutil.copyfile(C/'textures'/('Texture_'+tex+'.png'),out/(tex+'.png'));material[k]=tex+'.png'
         for b,ix in groups.items():
             used=sorted(set(ix));remap={v:i for i,v in enumerate(used)};center=cv(poses[b][0])
             pieces.append(dict(name=bones[b]['name_hash'].upper(),center=center,treads='TREAD' in path.name,material=material,
-                vertices=[pos[v][k]-center[k] for v in used for k in range(3)],normals=sum([norm[v] for v in used],[]),uv=sum([a['t0'][v] for v in used],[]),indices=[remap[v] for v in ix]))
-    dump(out/'wreck.json',dict(pieces=pieces,profile=profile,draw_delay=seconds(fade,'Delay'),fade_seconds=seconds(fade,'FadeTime'),sink_delay=seconds(sink,'SinkDelay'),sink_rate=float(sink.get('SinkRate'))))
-    shutil.copyfile(C/'textures'/('Texture_'+burnt+'.png'),out/'burnt.png')
+                vertices=[pos[v][k]-center[k] for v in used for k in range(3)],normals=sum([norm[v] for v in used],[]),uv=sum([a['t0'][v] for v in used],[]),uv2=sum([a.get('t1',a['t0'])[v] for v in used],[]),indices=[remap[v] for v in ix]))
+    return dict(pieces=pieces,profile=profile,draw_delay=seconds(fade,'Delay'),fade_seconds=seconds(fade,'FadeTime'),sink_delay=seconds(sink,'SinkDelay'),sink_rate=float(sink.get('SinkRate')))
 if __name__=='__main__':
     main();catalog()
     for level in [1,2,3]:shutil.copyfile(SRC.parent/'ranks/converted/icons'/('PackedTextureImage_VeterancyRank%d_Soviets.png'%(level+1)),OUT/('rank%d.png'%level))

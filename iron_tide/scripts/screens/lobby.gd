@@ -19,6 +19,7 @@ var _layout_opt: OptionButton
 var _funds_opt: OptionButton
 var _enemy_opt: OptionButton
 var _diff_opt: OptionButton
+var _cnc4_cmd: OptionButton
 var _country_opt: OptionButton
 var _mode_opt: OptionButton
 var _opening_opt: OptionButton
@@ -165,6 +166,19 @@ func _skirmish_panel() -> PanelContainer:
 	b.pressed.connect(_start_skirmish)
 	right.add_child(b)
 	_start_button = b
+	var cmd_catalog = preload("res://scripts/rules/cnc4_commander_catalog.gd")
+	var cmd_st: Dictionary = cmd_catalog.stats("GDI")
+	var cmd_btn := kit.make_button("GDI 指挥官养成 · Lv.%d（%d/%d）" % [int(cmd_st.get("level", 1)), int(cmd_st.get("active", 0)), int(cmd_st.get("total", 0))], 13)
+	cmd_btn.name = "Cnc4CommanderLobbyButton"
+	cmd_btn.icon = cmd_catalog.class_icon("ALL")
+	cmd_btn.expand_icon = true
+	cmd_btn.add_theme_constant_override("icon_max_width", 20)
+	cmd_btn.tooltip_text = "打开独立的 C&C4 GDI 指挥官养成界面，查看等级与随等级自动激活的单位和研发授权"
+	cmd_btn.pressed.connect(func():
+		get_tree().set_meta("cnc4_commander_return", "lobby")
+		get_tree().change_scene_to_file("res://scenes/cnc4_commander.tscn"))
+	right.add_child(cmd_btn)
+	_cnc4_cmd = _opt(right,"GDI 单位指令",["C&C4 原版","IronTide 旧 Q/E"],0)
 	_victory_reward_label = kit.make_label("", 13, kit.COL_GOLD)
 	_victory_reward_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	right.add_child(_victory_reward_label)
@@ -345,6 +359,7 @@ func _start_skirmish() -> void:
 	var funds: Array = Preferences.OPTIONS.starting_funds
 	BattleRequest.configure_skirmish(MatchRules.RA2 if _mode_opt.selected == 0 else MatchRules.EXTENDED, {
 		"houses": _team_rows.duplicate(true),
+		"cnc4_legacy_commands": _cnc4_cmd.selected == 1,
 		"map_size": maps[_map_opt.selected],
 		"map_layout": Preferences.OPTIONS.map_layout[_layout_opt.selected],
 		"starting_funds": funds[_funds_opt.selected],

@@ -155,6 +155,7 @@ var skirmish_build_cooldown: float = 0.0
 var skirmish_build_order: Dictionary = {}
 var skirmish_build_site_node: Node3D = null
 var skirmish_build_site_struct: ChroniclesRa2Structures3D = null
+var skirmish_build_site_entity: ChroniclesEnemyStructure = null
 var skirmish_build_site_fx_timer: float = 0.0
 var skirmish_built_count: int = 0
 var skirmish_expansion_built_count: int = 0
@@ -611,7 +612,7 @@ func get_enemy_power_status() -> Dictionary:
 		if not is_instance_valid(st_raw):
 			continue
 		var st := st_raw as ChroniclesEnemyStructure
-		if st == null or not st.alive or not st.active:
+		if st == null or not st.alive or not st.active or st.is_constructing():
 			continue
 		if st.power_delta > 0:
 			produced += st.power_delta
@@ -1470,6 +1471,7 @@ func _return_to_hub() -> void:
 func refresh_house_colors() -> void:
 	_last_house_hex = HouseColor.player_hex
 	var ally_col := ChroniclesCatalog.ally_house_color()
+	var enemy_col := ChroniclesCatalog.enemy_house_color()
 	if is_instance_valid(player):
 		player.refresh_house_color()
 	for a_raw in allies:
@@ -1500,9 +1502,27 @@ func refresh_house_colors() -> void:
 		var st := st_raw as ChroniclesEnemyStructure
 		if is_instance_valid(st):
 			st.refresh_house_color()
+	if is_instance_valid(skirmish_build_site_struct):
+		skirmish_build_site_struct.set_house_color(enemy_col)
+	if is_instance_valid(skirmish_build_site_node):
+		var ring_nd := skirmish_build_site_node.get_node_or_null("HoloRing") as MeshInstance3D
+		if ring_nd != null and ring_nd.material_override is StandardMaterial3D:
+			var rmat := ring_nd.material_override as StandardMaterial3D
+			rmat.albedo_color = Color(lerpf(enemy_col.r, 1.0, 0.25), lerpf(enemy_col.g, 1.0, 0.25), lerpf(enemy_col.b, 1.0, 0.25), 0.72)
+			rmat.emission = enemy_col
+		var beacon_nd := skirmish_build_site_node.get_node_or_null("HoloPillar") as MeshInstance3D
+		if beacon_nd != null and beacon_nd.material_override is StandardMaterial3D:
+			(beacon_nd.material_override as StandardMaterial3D).albedo_color = Color(enemy_col.r, enemy_col.g, enemy_col.b, 0.16)
 	var arena_root = arena.get("root", null)
 	if arena_root is Node and is_instance_valid(arena_root):
-		ChroniclesRa3Props.refresh_tree_house_color(arena_root as Node, ally_col)
+		ChroniclesRa3Props.refresh_tree_house_color(arena_root as Node, ally_col, enemy_col)
+	if hud != null:
+		if hud.radar_ctrl != null:
+			hud.radar_ctrl.queue_redraw()
+		if hud.overhead_layer != null:
+			hud.overhead_layer.queue_redraw()
+		if hud.build_wheel_ctrl != null:
+			hud.build_wheel_ctrl.queue_redraw()
 
 func _process(dt: float) -> void:
 	if _last_house_hex != HouseColor.player_hex:
@@ -1825,7 +1845,7 @@ func _count_alive_skirmish_cores() -> int:
 	var cnt := 0
 	for st_raw in enemy_structures:
 		var st := st_raw as ChroniclesEnemyStructure
-		if is_instance_valid(st) and st.alive and st.active and st.is_core_objective:
+		if is_instance_valid(st) and st.alive and st.active and not st.is_constructing() and st.is_core_objective:
 			cnt += 1
 	return cnt
 
@@ -1856,7 +1876,7 @@ func _step_skirmish_assault(dt: float, alive_enemies: int) -> void:
 			var lowest_ratio := 0.96
 			for st_raw in enemy_structures:
 				var st := st_raw as ChroniclesEnemyStructure
-				if is_instance_valid(st) and st.alive and st.active and st.hp < st.max_hp:
+				if is_instance_valid(st) and st.alive and st.active and not st.is_constructing() and st.hp < st.max_hp:
 					var r := st.hp / maxf(1.0, st.max_hp)
 					if r < lowest_ratio:
 						lowest_ratio = r
@@ -2819,56 +2839,54 @@ func _count_alive_enemy_refineries() -> int:
 	var cnt := 0
 	for st_raw in enemy_structures:
 		var st := st_raw as ChroniclesEnemyStructure
-		if is_instance_valid(st) and st.alive and st.active and st.is_refinery:
+		if is_instance_valid(st) and st.alive and st.active and not st.is_constructing() and st.is_refinery:
 			cnt += 1
 	return cnt
 
-func _clear_skirmish_build_site() -> void:
+func _clear_skirmish_build_site(cancel_entity: bool = true) -> void:
 	if is_instance_valid(skirmish_build_site_node):
 		skirmish_build_site_node.queue_free()
+	if cancel_entity and is_instance_valid(skirmish_build_site_entity) and skirmish_build_site_entity.is_build_site:
+		enemy_structures.erase(skirmish_build_site_entity)
+		skirmish_build_site_entity.cancel_construction_silently()
 	skirmish_build_site_node = null
 	skirmish_build_site_struct = null
+	skirmish_build_site_entity = null
 	skirmish_build_site_fx_timer = 0.0
 
-func _spawn_skirmish_build_site(pos: Vector3, kind: String) -> void:
-	_clear_skirmish_build_site()
+func _spawn_skirmish_build_site(cfg: Dictionary, kind: String) -> void:
+	_clear_skirmish_build_site(true)
 	var spec := ChroniclesCatalog.structure_spec(kind)
 	var rad := float(spec.get("radius", 2.6))
+	var pos: Vector3 = cfg.get("pos", Vector3.ZERO)
 	var grounded := Vector3(pos.x, ground_height_at(pos.x, pos.z), pos.z)
+	var safe_rad := rad + 1.6
 
-	var site := Node3D.new()
-	site.name = "SkirmishAiBuildSite"
-	site.position = grounded
-	add_child(site)
+	# 防止新开工地卡住刚好站在地基上的主角
+	if player != null and player.alive:
+		var d2 := Vector2(player.global_position.x - grounded.x, player.global_position.z - grounded.z)
+		if d2.length() < safe_rad:
+			var push_dir := d2.normalized() if d2.length() > 0.05 else Vector2(0.0, 1.0)
+			player.global_position.x = grounded.x + push_dir.x * safe_rad
+			player.global_position.z = grounded.z + push_dir.y * safe_rad
 
-	var enemy_hex := ChroniclesCatalog.enemy_house_hex(str(spec.get("house_hex", "#57a8ff")))
-	var enemy_col := ChroniclesCatalog.enemy_house_color(str(spec.get("house_hex", "#57a8ff")))
-
-	# 真实混凝土施工地基台面
-	var pad := MeshInstance3D.new()
-	pad.name = "HoloPad"
-	var bm := BoxMesh.new()
-	bm.size = Vector3(rad * 2.05, 0.22, rad * 2.05)
-	pad.mesh = bm
-	pad.position = Vector3(0.0, 0.11, 0.0)
-	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.28, 0.31, 0.36)
-	pmat.roughness = 0.88
-	pmat.metallic = 0.12
-	pad.material_override = pmat
-	site.add_child(pad)
-
-	# 挂载正版《红警3：起义时刻》真实 3D 建筑工地（原版 *_Scaffold 警示围栏与钢管脚手架 + 目标建筑 *_BLD_SKN 同步施工成型）
-	var site_struct := ChroniclesRa2Structures3D.new()
-	site_struct.name = "SkirmishSiteStruct3D"
-	site.add_child(site_struct)
-	site_struct.setup(kind, enemy_hex, false)
-	site_struct.position = Vector3(0.0, 0.22, 0.0)
+	var build_cfg := cfg.duplicate(true)
+	build_cfg["kind"] = kind
+	build_cfg["pos"] = grounded
+	var hp_mult := float(difficulty_data.get("enemy_hp_mult", 1.0))
 	var est_dur := maxf(1.0, float(skirmish_build_order.get("duration", 10.0)))
-	site_struct.start_build_animation(est_dur, enemy_col, true)
-	site_struct.set_manual_build_progress(0.02, 0.0)
-	skirmish_build_site_struct = site_struct
+	# 直接作为真实 ChroniclesEnemyStructure 加入 enemy_structures：
+	# 拥有碰撞体、生命值与护甲，玩家/友军/防御塔/燃烧瓶均可实时集火打掉血或打爆中断施工！
+	var site_st := _spawn_enemy_structure(build_cfg, hp_mult)
+	site_st.start_manual_construction(est_dur, 0.20)
+	skirmish_build_site_entity = site_st
+	skirmish_build_site_struct = site_st.struct_3d
 	skirmish_build_site_fx_timer = 0.22
+
+	var enemy_col := ChroniclesCatalog.enemy_house_color(str(spec.get("house_hex", "#57a8ff")))
+	var site_overlay := Node3D.new()
+	site_overlay.name = "SkirmishAiBuildSite"
+	site_st.add_child(site_overlay)
 
 	var ring := MeshInstance3D.new()
 	ring.name = "HoloRing"
@@ -2885,14 +2903,15 @@ func _spawn_skirmish_build_site(pos: Vector3, kind: String) -> void:
 	rmat.emission = enemy_col
 	rmat.emission_energy_multiplier = 1.6
 	ring.material_override = rmat
-	site.add_child(ring)
+	site_overlay.add_child(ring)
 
 	var beacon := MeshInstance3D.new()
 	beacon.name = "HoloPillar"
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.12
 	cm.bottom_radius = 0.34
-	cm.height = maxf(4.6, site_struct.model_height + 2.0)
+	var site_h := site_st.struct_3d.model_height if site_st.struct_3d != null else site_st.hit_height
+	cm.height = maxf(4.6, site_h + 2.0)
 	beacon.mesh = cm
 	beacon.position = Vector3(0.0, cm.height * 0.5, 0.0)
 	var cmat := StandardMaterial3D.new()
@@ -2901,11 +2920,11 @@ func _spawn_skirmish_build_site(pos: Vector3, kind: String) -> void:
 	cmat.albedo_color = Color(enemy_col.r, enemy_col.g, enemy_col.b, 0.16)
 	cmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	beacon.material_override = cmat
-	site.add_child(beacon)
+	site_overlay.add_child(beacon)
 
-	skirmish_build_site_node = site
-	if fx_pool != null:
-		fx_pool.spawn_construction_site_fx(grounded + Vector3(0.0, 0.22, 0.0), site_struct._model_span, site_struct.model_height, 0.04, enemy_col, "start")
+	skirmish_build_site_node = site_overlay
+	if fx_pool != null and site_st.struct_3d != null:
+		fx_pool.spawn_construction_site_fx(grounded + Vector3(0.0, 0.22, 0.0), site_st.struct_3d._model_span, site_st.struct_3d.model_height, 0.04, enemy_col, "start")
 
 ## 红警遭遇战盟军建造厂 AI 建造决策（优先级：断电补电 → 补核心工厂 → 补矿厂 → 前线扩建 → 重建防线）
 func _pick_skirmish_build_candidate(epwr: Dictionary, sk_cfg: Dictionary) -> Dictionary:
@@ -2982,30 +3001,35 @@ func _step_skirmish_ai_construction(dt: float, conyard: ChroniclesEnemyStructure
 	skirmish_ai_funds = minf(2400.0, skirmish_ai_funds + (base_inc + float(alive_refs) * ref_inc) * dt)
 
 	if not skirmish_build_order.is_empty():
+		# 若施工中的敌方建筑已在半途被我军打爆，自动终止本次施工并进入冷却
+		if not is_instance_valid(skirmish_build_site_entity) or not skirmish_build_site_entity.alive:
+			skirmish_build_order.clear()
+			_clear_skirmish_build_site(false)
+			skirmish_build_cooldown = maxf(skirmish_build_cooldown, float(sk_cfg.get("build_cooldown", 5.0)))
+			return
 		var ai_rate := float(difficulty_data.get("ai_build_rate", 1.0))
 		var build_rate := (0.50 if bool(epwr.low_power) else 1.0) * ai_rate
 		skirmish_build_order["elapsed"] = float(skirmish_build_order.get("elapsed", 0.0)) + dt * build_rate
 		var dur := maxf(1.0, float(skirmish_build_order.get("duration", 10.0)))
 		var pct := clampf(float(skirmish_build_order.get("elapsed", 0.0)) / dur, 0.0, 1.0)
+		skirmish_build_site_entity.set_manual_construction_progress(pct, dt)
 		if is_instance_valid(skirmish_build_site_node):
 			var ring_nd := skirmish_build_site_node.get_node_or_null("HoloRing") as Node3D
 			if ring_nd != null:
 				ring_nd.rotation.y += dt * (1.2 + pct * 2.4)
-			if is_instance_valid(skirmish_build_site_struct):
-				skirmish_build_site_struct.set_manual_build_progress(pct, dt)
-				if fx_pool != null:
-					skirmish_build_site_fx_timer -= dt * maxf(0.45, build_rate)
-					if skirmish_build_site_fx_timer <= 0.0:
-						skirmish_build_site_fx_timer = 0.26
-						var ec_site := skirmish_build_site_struct.get_house_color()
-						fx_pool.spawn_construction_site_fx(
-							skirmish_build_site_node.global_position + Vector3(0.0, 0.22, 0.0),
-							skirmish_build_site_struct._model_span,
-							skirmish_build_site_struct.model_height,
-							pct,
-							ec_site,
-							"loop"
-						)
+		if is_instance_valid(skirmish_build_site_struct) and fx_pool != null:
+			skirmish_build_site_fx_timer -= dt * maxf(0.45, build_rate)
+			if skirmish_build_site_fx_timer <= 0.0:
+				skirmish_build_site_fx_timer = 0.26
+				var ec_site := skirmish_build_site_struct.get_house_color()
+				fx_pool.spawn_construction_site_fx(
+					skirmish_build_site_entity.global_position + Vector3(0.0, 0.22, 0.0),
+					skirmish_build_site_struct._model_span,
+					skirmish_build_site_struct.model_height,
+					pct,
+					ec_site,
+					"loop"
+				)
 		if float(skirmish_build_order.get("elapsed", 0.0)) >= dur:
 			_complete_skirmish_build_order(sk_cfg)
 		return
@@ -3041,11 +3065,11 @@ func _step_skirmish_ai_construction(dt: float, conyard: ChroniclesEnemyStructure
 		"elapsed": 0.0,
 		"is_expansion": bool(cand.get("is_expansion", false)),
 	}
-	_spawn_skirmish_build_site(bpos, k)
+	_spawn_skirmish_build_site(cfg, k)
 	if hud != null:
 		var act_verb := "扩建" if bool(skirmish_build_order.is_expansion) else "重建"
 		hud.show_subtitle(
-			"⚠【盟军建造厂施工】正在%s「%s」（预计 %.0fs，摧毁建造厂可彻底断根）！" % [act_verb, blabel, dur],
+			"⚠【盟军建造厂施工】正在%s「%s」（预计 %.0fs，可直接集火打爆工地中断施工）！" % [act_verb, blabel, dur],
 			4.4
 		)
 
@@ -3053,26 +3077,20 @@ func _complete_skirmish_build_order(sk_cfg: Dictionary) -> ChroniclesEnemyStruct
 	if skirmish_build_order.is_empty():
 		return null
 	var order := skirmish_build_order.duplicate(true)
+	var built := skirmish_build_site_entity
 	skirmish_build_order.clear()
-	_clear_skirmish_build_site()
+	_clear_skirmish_build_site(false)
 
 	var cfg: Dictionary = order.get("cfg", {})
 	var k := str(order.get("kind", "ENEMY_PILLBOX"))
-	var bpos: Vector3 = cfg.get("pos", Vector3.ZERO)
 	var bspec := ChroniclesCatalog.structure_spec(k)
-	var safe_rad := float(bspec.get("radius", 2.6)) + 1.6
 
-	# 防止新落成建筑卡住刚好站在地基上的主角
-	if player != null and player.alive:
-		var d2 := Vector2(player.global_position.x - bpos.x, player.global_position.z - bpos.z)
-		if d2.length() < safe_rad:
-			var push_dir := d2.normalized() if d2.length() > 0.05 else Vector2(0.0, 1.0)
-			player.global_position.x = bpos.x + push_dir.x * safe_rad
-			player.global_position.z = bpos.z + push_dir.y * safe_rad
-
-	var hp_mult := float(difficulty_data.get("enemy_hp_mult", 1.0))
-	var built := _spawn_enemy_structure(cfg, hp_mult)
-	# 工地阶段已完整演完 500 帧脚手架搭设/拆架与原版 *_BLD_SKN 展开，落成瞬间直接无缝就位并触发拆架竣工烟尘
+	if not is_instance_valid(built) or not built.alive:
+		var hp_mult := float(difficulty_data.get("enemy_hp_mult", 1.0))
+		built = _spawn_enemy_structure(cfg, hp_mult)
+	else:
+		# 无缝转正：拆掉脚手架与全息施工圈，保留施工期间被打掉的真实剩余血量！
+		built.finish_manual_construction()
 	skirmish_built_count += 1
 	if bool(order.get("is_expansion", false)):
 		skirmish_expansion_built_count += 1
@@ -3089,7 +3107,7 @@ func _complete_skirmish_build_order(sk_cfg: Dictionary) -> ChroniclesEnemyStruct
 	if fx_pool != null:
 		var fin_col := ChroniclesCatalog.enemy_house_color(str(bspec.get("house_hex", "#57a8ff")))
 		fx_pool.spawn_construction_site_fx(built.global_position + Vector3(0.0, 0.22, 0.0), built.hit_radius * 2.0, built.hit_height, 1.0, fin_col, "finish")
-		fx_pool.spawn_ring(built.global_position + Vector3(0.0, 0.25, 0.0), Color(0.36, 0.80, 1.0, 0.95), built.hit_radius + 1.8, 0.65)
+		fx_pool.spawn_ring(built.global_position + Vector3(0.0, 0.25, 0.0), Color(fin_col.r, fin_col.g, fin_col.b, 0.95), built.hit_radius + 1.8, 0.65)
 	Ra2Sfx.play("PlaceBuilding", Vector2.INF)
 	if hud != null:
 		var verb := "前线扩建" if bool(order.get("is_expansion", false)) else "完成重建"
@@ -3113,7 +3131,7 @@ func _spawn_skirmish_counterattack(budget: int) -> int:
 		if not is_instance_valid(st_raw):
 			continue
 		var st := st_raw as ChroniclesEnemyStructure
-		if st == null or not st.alive or not st.active:
+		if st == null or not st.alive or not st.active or st.is_constructing():
 			continue
 		if st.kind == "ENEMY_BARRACKS":
 			b_list.append(st)
@@ -4082,11 +4100,18 @@ func _on_structure_spawned_unit(structure: Node3D, unit_kind: String, spawn_pos:
 
 func _on_structure_destroyed(structure: Node3D, kind: String, scrap_reward: int, score_reward: int) -> void:
 	_clear_enemy_attack_revealed(structure)
+	var st_obj := structure as ChroniclesEnemyStructure if structure is ChroniclesEnemyStructure else null
+	var was_build_site := st_obj != null and (st_obj.is_build_site or st_obj == skirmish_build_site_entity)
+	if was_build_site:
+		st_obj.is_build_site = false
+		skirmish_build_order.clear()
+		_clear_skirmish_build_site(false)
+		var sk_cfg_d: Dictionary = zone_data.get("skirmish_ai", {})
+		skirmish_build_cooldown = maxf(skirmish_build_cooldown, float(sk_cfg_d.get("build_cooldown", 5.0)))
 	structures_destroyed += 1
 	field_scrap += scrap_reward
 	score += score_reward
-	var st_obj := structure as ChroniclesEnemyStructure if structure is ChroniclesEnemyStructure else null
-	var is_core := st_obj != null and st_obj.is_core_objective
+	var is_core := st_obj != null and st_obj.is_core_objective and not was_build_site
 	if is_core:
 		skirmish_cores_destroyed += 1
 	if fx_pool != null:
@@ -4122,7 +4147,9 @@ func _on_structure_destroyed(structure: Node3D, kind: String, scrap_reward: int,
 		triggered_low_power_msg = (not was_low) and bool(epwr.low_power)
 	if hud != null and not triggered_low_power_msg:
 		var sname := st_obj.label if st_obj != null else "敌方建筑"
-		if kind == "ENEMY_CONYARD":
+		if was_build_site:
+			hud.show_subtitle("★ 已摧毁施工中的「%s」！敌军建造被迫中断，缴获战地补给 +%d！" % [sname, scrap_reward], 4.4)
+		elif kind == "ENEMY_CONYARD":
 			hud.show_subtitle("★【主基地覆灭！】「%s」已夷为平地！敌军彻底失去建造、扩建与建筑抢修能力，缴获巨额补给 +%d！" % [sname, scrap_reward], 5.8)
 		elif kind == "ENEMY_POWER":
 			var ep := get_enemy_power_status()
@@ -4352,8 +4379,10 @@ func _update_hud_state(dt: float) -> void:
 	for st_raw in enemy_structures:
 		var st := st_raw as ChroniclesEnemyStructure
 		if is_instance_valid(st) and st.alive and st.active:
-			alive_structs += 1
-			var is_sp := bool(st.spec.get("is_spawner", false))
+			var is_bldg_site := st.is_constructing()
+			if not is_bldg_site:
+				alive_structs += 1
+			var is_sp := bool(st.spec.get("is_spawner", false)) and not is_bldg_site
 			if is_sp:
 				alive_spawners += 1
 			var sid_r := "st_%d" % st.get_instance_id()
@@ -4361,8 +4390,8 @@ func _update_hud_state(dt: float) -> void:
 				radar_structures.append({
 					"pos": st.global_position,
 					"spawner": is_sp,
-					"kind": st.kind,
-					"core": st.is_core_objective,
+					"kind": "BUILD_SITE" if is_bldg_site else st.kind,
+					"core": st.is_core_objective and not is_bldg_site,
 					"powered": st.powered,
 					"attack_revealed": is_enemy_attack_revealed(sid_r),
 				})
@@ -4415,7 +4444,7 @@ func _update_hud_state(dt: float) -> void:
 		if not skirmish_build_order.is_empty():
 			var b_pct := roundi(clampf(float(skirmish_build_order.get("elapsed", 0.0)) / maxf(1.0, float(skirmish_build_order.get("duration", 10.0))), 0.0, 1.0) * 100.0)
 			cy_tag = "施工:%s %d%%" % [str(skirmish_build_order.get("label", "建筑")), b_pct]
-			if passive_enemy_seek_active:
+			if passive_enemy_seek_active and (not is_instance_valid(skirmish_build_site_entity) or not skirmish_build_site_entity.alive):
 				radar_structures.append({
 					"pos": skirmish_build_order.get("pos", Vector3.ZERO),
 					"spawner": false,
@@ -4612,8 +4641,10 @@ func _update_hud_state(dt: float) -> void:
 			var st_disp := st.label if (st.powered or not st.requires_power) else ("%s（断电）" % st.label)
 			var st_arm := ChroniclesCombatRules.armor_label(st.armor_class) if (st.powered or not st.requires_power) else "离线"
 			if st.is_constructing():
-				st_disp = "%s（展开 %d%%）" % [st.label, roundi(st.build_progress() * 100.0)]
-				st_arm = "建造中"
+				var pct_lbl := roundi(st.build_progress() * 100.0)
+				st_disp = "%s（工地施工 %d%%）" % [st.label, pct_lbl]
+				st_arm = "施工中"
+				st_marked = true
 			overhead_bars.append({
 				"id": sid_o,
 				"world_pos": st.get_head_bar_pos(),
@@ -4630,27 +4661,6 @@ func _update_hud_state(dt: float) -> void:
 				"attack_revealed": is_enemy_attack_revealed(sid_o),
 				"has_los": st_los,
 			})
-	if is_instance_valid(skirmish_build_site_node) and not skirmish_build_order.is_empty():
-		var bdur_hud := maxf(1.0, float(skirmish_build_order.get("duration", 10.0)))
-		var bpct_hud := clampf(float(skirmish_build_order.get("elapsed", 0.0)) / bdur_hud, 0.0, 1.0)
-		var blbl_hud := str(skirmish_build_order.get("label", "盟军建筑"))
-		var bh_hud := (skirmish_build_site_struct.model_height + 0.95) if is_instance_valid(skirmish_build_site_struct) else 4.2
-		overhead_bars.append({
-			"id": "skirmish_build_site",
-			"world_pos": skirmish_build_site_node.global_position + Vector3(0.0, bh_hud, 0.0),
-			"name": "%s（工地施工 %d%%）" % [blbl_hud, roundi(bpct_hud * 100.0)],
-			"armor_label": "施工中",
-			"hp": maxf(1.0, bpct_hud * 100.0),
-			"max_hp": 100.0,
-			"team": "enemy",
-			"is_boss": false,
-			"is_vehicle": false,
-			"is_structure": true,
-			"airborne": false,
-			"marked": true,
-			"attack_revealed": false,
-			"has_los": true,
-		})
 	for a_raw in allies:
 		if not is_instance_valid(a_raw):
 			continue

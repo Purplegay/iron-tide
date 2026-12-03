@@ -133,6 +133,46 @@ static func placement(ai, step_towards_ore := false) -> Vector2:
 		if far: distant.append(node)
 	if not distant.is_empty(): ore = distant
 	if step_towards_ore and (distant.is_empty() or not _BuildRange.provides_range(data)): return Vector2.INF
+	var use_zone_filter := world is Battle
+	var map_sz := 0.0
+	var lx := 0.0
+	var ly := 0.0
+	var lw := 0.0
+	var lh := 0.0
+	var zx0 := PackedFloat32Array()
+	var zy0 := PackedFloat32Array()
+	var zx1 := PackedFloat32Array()
+	var zy1 := PackedFloat32Array()
+	var z_cnt := 0
+	var z_min_x := INF
+	var z_min_y := INF
+	var z_max_x := -INF
+	var z_max_y := -INF
+	if use_zone_filter:
+		var w_b: Battle = world
+		var local: Rect2 = w_b.cached_placement_aabb(data)
+		var zones: Array = w_b.cached_placement_zones(data, owner)
+		z_cnt = zones.size()
+		if z_cnt == 0: return Vector2.INF
+		map_sz = w_b.map_size
+		lx = local.position.x
+		ly = local.position.y
+		lw = local.size.x
+		lh = local.size.y
+		zx0.resize(z_cnt); zy0.resize(z_cnt); zx1.resize(z_cnt); zy1.resize(z_cnt)
+		for zi in range(z_cnt):
+			var z: Dictionary = zones[zi]
+			var zr: Rect2 = z["rect"]
+			var zd: float = float(z["distance"])
+			var x0 := zr.position.x - zd
+			var y0 := zr.position.y - zd
+			var x1 := zr.position.x + zr.size.x + zd
+			var y1 := zr.position.y + zr.size.y + zd
+			zx0[zi] = x0; zy0[zi] = y0; zx1[zi] = x1; zy1[zi] = y1
+			if x0 < z_min_x: z_min_x = x0
+			if y0 < z_min_y: z_min_y = y0
+			if x1 > z_max_x: z_max_x = x1
+			if y1 > z_max_y: z_max_y = y1
 	var visible: Array = _Ops.targets(ai)
 	var deposits := _point_cloud(ore)
 	var enemies := _point_cloud(visible)
@@ -166,6 +206,19 @@ static func placement(ai, step_towards_ore := false) -> Vector2:
 			var point: Vector2 = world.snap_build_pos(ap + offsets[oi])
 			if visited.has(point): continue
 			visited[point] = true
+			if use_zone_filter:
+				var rx0 := lx + point.x
+				var ry0 := ly + point.y
+				var rx1 := rx0 + lw
+				var ry1 := ry0 + lh
+				if rx0 < 0.0 or ry0 < 0.0 or rx1 > map_sz or ry1 > map_sz: continue
+				if rx1 < z_min_x or rx0 > z_max_x or ry1 < z_min_y or ry0 > z_max_y: continue
+				var in_zone := false
+				for zi in range(z_cnt):
+					if rx1 >= zx0[zi] and rx0 <= zx1[zi] and ry1 >= zy0[zi] and ry0 <= zy1[zi]:
+						in_zone = true
+						break
+				if not in_zone: continue
 			if check_enemies and _nearest_distance(enemies, point) < 450.0: continue
 			var nearest := _nearest_distance(deposits, point)
 			if step_towards_ore:
@@ -181,7 +234,7 @@ static func placement(ai, step_towards_ore := false) -> Vector2:
 	cand_keys.sort()
 	for k: Vector3 in cand_keys:
 		var pt := cand_pts[int(k.y)]
-		if Tactics.expansion_site_ok(world, owner, data, pt, limit): return pt
+		if Tactics.expansion_site_ok(world, owner, data, pt, limit, use_zone_filter): return pt
 	return Vector2.INF
 
 static func expand(ai) -> bool:
@@ -216,6 +269,7 @@ static func manage(ai) -> void:
 
 static func subsidy(ai, dt: float) -> void:
 	if ai.difficulty < 2 or dt <= 0.0: return
+	if ai.difficulty == 2 and ai.battle is Battle and ai.battle.uses_yr_strategy(ai.house_id): return
 	var world = ai.battle
 	var elapsed := float(ai.ai_state.get("ai_subsidy_elapsed",0.0)) + dt
 	var periods := floori(elapsed / 10.0)
@@ -226,6 +280,7 @@ static func subsidy(ai, dt: float) -> void:
 static func relief(ai, dt: float) -> void:
 	var world = ai.battle
 	if ai.difficulty == 0 or ai.enemy_base == "swarm" or world.paused or world.ended or world.get_tree().paused: return
+	if ai.difficulty < 3 and world is Battle and world.uses_yr_strategy(ai.house_id): return
 	var step := float(ai.ai_state.get("ai_economy_elapsed", 0.0)) + maxf(0.0, dt)
 	if step < 1.0:
 		ai.ai_state.ai_economy_elapsed = step

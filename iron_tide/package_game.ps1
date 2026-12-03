@@ -1,5 +1,6 @@
 ﻿param(
     [string]$OutputDirectory,
+    [switch]$CleanBuild,
     [switch]$CheckOnly
 )
 
@@ -89,7 +90,9 @@ try {
     Write-Host "ZIP: $output"
     if ($CheckOnly) { Write-Host 'Preflight passed. No package generated.'; exit 0 }
 
-    & $python -u $runner --source $project --stage $stage --output $output --godot $godot --template $runtime --licenses $licenses
+    $cacheOptions = @()
+    if (-not $CleanBuild) { $cacheOptions += "--incremental" }
+    & $python -u $runner --source $project --stage $stage --output $output --godot $godot --template $runtime --licenses $licenses @cacheOptions
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $output -PathType Leaf)) { throw 'Export or verification failed. No finished ZIP was delivered.' }
     Write-Host "Ready: $output" -ForegroundColor Green
     exit 0

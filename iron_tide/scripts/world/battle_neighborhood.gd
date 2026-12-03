@@ -10,8 +10,12 @@ const _KEY_SHIFT := 20
 const _GRID_SHIFT := 6
 const _GRID_SIDE := 64
 const _GRID_SIZE := 4096
+const _TGRID_SHIFT := 7
+const _TGRID_SIDE := 128
+const _TGRID_SIZE := 16384
 var _traffic_buckets: Dictionary = {}
 var _traffic_membership: Dictionary = {}
+var _tgrid: Array = []
 var buckets := {}
 var membership := {}
 var _grid_all: Array = []
@@ -48,6 +52,7 @@ func _init() -> void:
 	_grid_units.resize(_GRID_SIZE)
 	_grid_structs.resize(_GRID_SIZE)
 	_rev_grid.resize(_GRID_SIZE)
+	_tgrid.resize(_TGRID_SIZE)
 
 static func _new_grid() -> Array:
 	var g: Array = []
@@ -399,6 +404,113 @@ func unit_region_unchanged(stamp: Dictionary, point: Vector2, reach: float) -> b
 				return false
 	# Unrelated distant changes need not be rechecked by the next consumer.
 	stamp["global"] = unit_membership_revision
+	return true
+
+func traffic_region_lt(point: Vector2, reach: float, lt) -> Array:
+	var _call_log_scope = _COUNTERS.enter(40) if _COUNTERS.owner != 0 else null
+	var fx := 0
+	var fy := 0
+	var lx := 0
+	var ly := 0
+	var all_units := not is_finite(reach)
+	var count := 0
+	if not all_units:
+		fx = floori((point.x - reach) * INV_CELL)
+		fy = floori((point.y - reach) * INV_CELL)
+		lx = floori((point.x + reach) * INV_CELL)
+		ly = floori((point.y + reach) * INV_CELL)
+		count = (lx - fx + 1) * (ly - fy + 1)
+		all_units = count > membership.size()
+	lt._qr_valid = true
+	lt._qr_fx = fx
+	lt._qr_fy = fy
+	lt._qr_lx = lx
+	lt._qr_ly = ly
+	lt._qr_global = unit_membership_revision
+	lt._qr_all = all_units
+	if all_units:
+		lt._qr_in_grid = false
+		lt._qr_vkeys.clear()
+		lt._qr_vvals.clear()
+		return unit_membership.keys()
+	var result: Array = []
+	if _COUNTERS.owner != 0:
+		_COUNTERS.iterations(40, count)
+	if fx >= 0 and fy >= 0 and lx < _GRID_SIDE and ly < _GRID_SIDE:
+		var vvals: PackedInt32Array = lt._qr_vvals
+		if vvals.size() != count:
+			vvals.resize(count)
+		var vi := 0
+		var rgrid := _rev_grid
+		var ugrid := _grid_units
+		for y in range(fy, ly + 1):
+			var row := y << _GRID_SHIFT
+			for x in range(fx, lx + 1):
+				var gi := row + x
+				vvals[vi] = rgrid[gi]
+				vi += 1
+				var bucket = ugrid[gi]
+				if bucket != null: result.append_array(bucket)
+		lt._qr_in_grid = true
+		lt._qr_vvals = vvals
+		return result
+	var vkeys: PackedInt64Array = lt._qr_vkeys
+	var vvals2: PackedInt32Array = lt._qr_vvals
+	if vkeys.size() != count: vkeys.resize(count)
+	if vvals2.size() != count: vvals2.resize(count)
+	var vi2 := 0
+	var revs := _unit_cell_revisions
+	var ub := unit_buckets
+	for y in range(fy, ly + 1):
+		var row_key: int = (y << _KEY_SHIFT) + _KEY_BIAS
+		for x in range(fx, lx + 1):
+			var cell := row_key + x
+			vkeys[vi2] = cell
+			var rv = revs.get(cell)
+			vvals2[vi2] = int(rv) if rv != null else 0
+			vi2 += 1
+			var bucket = ub.get(cell)
+			if bucket != null: result.append_array(bucket)
+	lt._qr_in_grid = false
+	lt._qr_vkeys = vkeys
+	lt._qr_vvals = vvals2
+	return result
+
+func unit_region_unchanged_lt(lt, point: Vector2, reach: float) -> bool:
+	if not lt._qr_valid: return false
+	if lt._qr_all:
+		return lt._qr_global == unit_membership_revision
+	if not is_finite(reach): return false
+	var fx := floori((point.x - reach) * INV_CELL)
+	var fy := floori((point.y - reach) * INV_CELL)
+	var lx := floori((point.x + reach) * INV_CELL)
+	var ly := floori((point.y + reach) * INV_CELL)
+	var sfx: int = lt._qr_fx
+	var sfy: int = lt._qr_fy
+	var slx: int = lt._qr_lx
+	var sly: int = lt._qr_ly
+	if fx < sfx or fy < sfy or lx > slx or ly > sly:
+		return false
+	if lt._qr_global == unit_membership_revision: return true
+	var vvals: PackedInt32Array = lt._qr_vvals
+	if lt._qr_in_grid:
+		var rgrid := _rev_grid
+		var vi := 0
+		for y in range(sfy, sly + 1):
+			var row := y << _GRID_SHIFT
+			for x in range(sfx, slx + 1):
+				if vvals[vi] != rgrid[row + x]:
+					return false
+				vi += 1
+	else:
+		var vkeys: PackedInt64Array = lt._qr_vkeys
+		var revs := _unit_cell_revisions
+		for i in vkeys.size():
+			var rv = revs.get(vkeys[i])
+			var cur := int(rv) if rv != null else 0
+			if vvals[i] != cur:
+				return false
+	lt._qr_global = unit_membership_revision
 	return true
 
 func nearby_structures(point: Vector2, reach: float) -> Array:
@@ -800,7 +912,14 @@ func _relocate_traffic_at(actor: Unit, p: Vector2) -> void:
 	_traffic_membership[actor] = cell
 	actor._nb_traffic_cx = cx
 	actor._nb_traffic_cy = cy
-	_traffic_buckets.get_or_add(cell, []).append(actor)
+	var arr = _traffic_buckets.get(cell)
+	if arr == null:
+		arr = [actor]
+		_traffic_buckets[cell] = arr
+		if cx >= 0 and cy >= 0 and cx < _TGRID_SIDE and cy < _TGRID_SIDE:
+			_tgrid[(cy << _TGRID_SHIFT) + cx] = arr
+	else:
+		(arr as Array).append(actor)
 
 func _remove_traffic(actor: Node2D) -> void:
 	if actor is Unit:
@@ -811,7 +930,12 @@ func _remove_traffic(actor: Node2D) -> void:
 	var cell: int = raw
 	var items: Array = _traffic_buckets[cell]
 	items.erase(actor)
-	if items.is_empty(): _traffic_buckets.erase(cell)
+	if items.is_empty():
+		_traffic_buckets.erase(cell)
+		var cy := cell >> _KEY_SHIFT
+		var cx := (cell - (cy << _KEY_SHIFT)) - _KEY_BIAS
+		if cx >= 0 and cy >= 0 and cx < _TGRID_SIDE and cy < _TGRID_SIDE:
+			_tgrid[(cy << _TGRID_SHIFT) + cx] = null
 	_traffic_membership.erase(actor)
 
 # Borrow bucket arrays only for synchronous read-only geometry selection.
@@ -826,6 +950,15 @@ func nearby_traffic_units(origin: Vector2, reach: float) -> Array:
 	if (lx - fx + 1) * (ly - fy + 1) > _traffic_membership.size():
 		return _traffic_membership.keys()
 	var result: Array = []
+	if fx >= 0 and fy >= 0 and lx < _TGRID_SIDE and ly < _TGRID_SIDE:
+		var tg := _tgrid
+		for y in range(fy, ly + 1):
+			var row := y << _TGRID_SHIFT
+			for x in range(fx, lx + 1):
+				var bucket = tg[row + x]
+				if bucket != null:
+					result.append_array(bucket)
+		return result
 	var tb := _traffic_buckets
 	for y in range(fy, ly + 1):
 		var row_key: int = (y << _KEY_SHIFT) + _KEY_BIAS
@@ -854,6 +987,24 @@ func traffic_contact_buckets(origin: Vector2, forward: Vector2, look: float, cle
 	var allowance := half * (absf(fwd_x) + absf(fwd_y)) + 1.0
 	var look_allow := look + allowance
 	var pad_allow := pad + allowance
+	if fx >= 0 and fy >= 0 and lx < _TGRID_SIDE and ly < _TGRID_SIDE:
+		var tg := _tgrid
+		for y in range(fy, ly + 1):
+			var mid_y := y * TRAFFIC_CELL + half - oy
+			var ny := maxf(absf(mid_y) - half, 0.0)
+			var ny_sq := ny * ny
+			var row := y << _TGRID_SHIFT
+			for x in range(fx, lx + 1):
+				var bucket = tg[row + x]
+				if bucket == null: continue
+				var mid_x := x * TRAFFIC_CELL + half - ox
+				var nx := maxf(absf(mid_x) - half, 0.0)
+				if nx * nx + ny_sq > pad_sq:
+					if look <= 0.0: continue
+					var along := mid_x * fwd_x + mid_y * fwd_y
+					if along < -allowance or along > look_allow or absf(mid_x * fwd_y - mid_y * fwd_x) > pad_allow: continue
+				result.append(bucket)
+		return result
 	var tb := _traffic_buckets
 	for y in range(fy, ly + 1):
 		var mid_y := y * TRAFFIC_CELL + half - oy

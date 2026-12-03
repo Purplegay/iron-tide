@@ -1,0 +1,4 @@
+interface:
+  display_name: "英雄与皮肤设计"
+  short_description: "制作与复核 IronTide 英雄皮肤、三维材质、战场光影和局部辉光"
+  default_prompt: "使用 $hero-skin-design 复核指定英雄或皮肤的外观，按项目流程制作并验证已授权的改动。"

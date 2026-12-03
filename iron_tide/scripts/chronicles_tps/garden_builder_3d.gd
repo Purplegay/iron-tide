@@ -55,6 +55,7 @@ static func build(world_root: Node3D) -> Dictionary:
 		"copper": _mat(Color(0.76, 0.46, 0.22), 0.35, 0.70),
 		"ceramic": _mat(Color(0.95, 0.96, 0.94), 0.30, 0.05),
 		"red": ChroniclesNativeMaterials.soviet_red_armor(),
+		"house": _ally_house_mat(world_root),
 		"yellow": _mat(Color(0.96, 0.80, 0.22), 0.50, 0.16),
 		"cloth": _mat(Color(0.88, 0.76, 0.54), 0.92),
 		"blanket": _mat(Color(0.68, 0.28, 0.22), 0.90),
@@ -194,7 +195,7 @@ static func _build_trophy_monument(parent: Node3D, pos: Vector3, mats: Dictionar
 	star.material_override = _emissive(Color(1.0, 0.84, 0.26), 1.4)
 	mon.add_child(star)
 	_add_box(mon, "FlagPole", Vector3(-0.62, 1.45, -0.45), Vector3(0.08, 2.7, 0.08), mats.iron)
-	_add_box(mon, "VictoryBanner", Vector3(-0.08, 2.38, -0.45), Vector3(1.05, 0.64, 0.06), mats.red)
+	_add_box(mon, "VictoryBanner", Vector3(-0.08, 2.38, -0.45), Vector3(1.05, 0.64, 0.06), mats.house)
 
 	var glow := OmniLight3D.new()
 	glow.position = Vector3(0, 1.85, 0)
@@ -885,6 +886,20 @@ static func _make_water_mat() -> StandardMaterial3D:
 	m.roughness = 0.16
 	m.metallic = 0.25
 	return m
+
+static func _ally_house_mat(owner_node: Node = null) -> StandardMaterial3D:
+	var base := ChroniclesNativeMaterials.soviet_red_armor()
+	var m := base.duplicate() as StandardMaterial3D
+	if m != null:
+		m.albedo_color = ChroniclesCatalog.ally_house_color()
+		if owner_node != null:
+			var arr: Array = owner_node.get_meta("house_std_mats", [])
+			arr.append(m)
+			owner_node.set_meta("house_std_mats", arr)
+			owner_node.set_meta("ra3_house_side", "ally")
+			owner_node.set_meta("ra3_house_color", m.albedo_color)
+		return m
+	return base
 
 static func _emissive(col: Color, energy: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

@@ -57,8 +57,25 @@ static func execute(world, building, immediate := false) -> bool:
 		if not immediate:
 			Ra2Sfx.play_voice(building.data, "undeploy", status.position, 150)
 		mcv.special["cnc4_repack_anim"] = true
+		if building.has_method("cnc4_world_angle"):
+			var ang: float = building.cnc4_world_angle()
+			mcv.hull_angle = ang
+			mcv.turret_angle = ang
 	mcv.hp = mcv.max_hp * fraction
 	Cnc4GdiAbilities.transfer_shield(building, mcv)
+	var crawler_refund := 0.0
+	if building.building_id in GameData.CNC4_CRAWLER_BUILDINGS:
+		crawler_refund = building.total_production_paid()
+		if crawler_refund > 0.0:
+			world.credit_side(world.economy_owner(building), crawler_refund)
+		if not building.production.is_empty():
+			if world is Battle:
+				world.adjust_ai_queued(building.side, -building.production.size())
+			building.production.clear()
+			building.special.erase(building.Parallel.KEY)
+			building.production_paid = 0.0
+			if building.side == "ally":
+				Events.production_queue_changed.emit()
 	if building.special.has(Ra3Clearance.KEY):
 		mcv.special[Ra3Clearance.KEY] = building.special[Ra3Clearance.KEY].duplicate(true)
 	preload("res://scripts/world/construction_transition.gd").repacking(mcv, building)
@@ -79,5 +96,6 @@ static func execute(world, building, immediate := false) -> bool:
 		world.select_unit(mcv, false)
 		world._emit_selection()
 	if mcv.side == "ally":
-		Events.emit_message("矿场已收起。" if mcv.unit_id=="SMIN" else "建造场已收起 · 已付建造进度保留，重新展开后继续。", Color(0.6, 0.95, 0.8))
+		var msg := "矿场已收起。" if mcv.unit_id=="SMIN" else ("爬行者已收起 · 已退还队列费用 $%d。" % int(round(crawler_refund)) if crawler_refund > 0.0 else "建造场已收起 · 已付建造进度保留，重新展开后继续。")
+		Events.emit_message(msg, Color(0.6, 0.95, 0.8))
 	return true

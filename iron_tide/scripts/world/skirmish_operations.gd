@@ -1,6 +1,7 @@
 extends RefCounted
 ## Explicit enemy orders use normal unit APIs, visibility and paid production.
 const Tactics = preload("res://scripts/world/skirmish_tactics.gd")
+const TacticalTargeting = preload("res://scripts/core/tactical_targeting.gd")
 
 static func targets(ai) -> Array:
 	var world = ai.battle
@@ -393,16 +394,22 @@ static func order_attack(unit, target) -> void:
 static func preferred(ai, unit, visible: Array):
 	var best = null
 	var score := -INF
+	var is_mastermind: bool = unit is Unit and (unit as Unit).unit_id == "MIND"
 	for target in visible:
 		if not is_instance_valid(target): continue
 		if target is Building and WallArt.is_wall(target.data): continue
+		if is_mastermind and not (target is Unit): continue
 		var distance: float = unit.position.distance_to(target.position)
-		var value: float = 60.0 + (1.0 - target.hp / maxf(1.0, target.max_hp)) * 30.0
-		if unit.is_naval and target is Unit and target.is_naval: value += 40.0
-		if target is Building: value += 40.0 if target.is_refinery() or not target.superweapon.is_empty() else 15.0
-		elif target.is_harvester: value += 30.0
-		value -= distance / 60.0
-		if target is Building and distance<=maxf(unit.attack_range,unit.sight): value+=60.0
+		var value: float
+		if is_mastermind:
+			value = TacticalTargeting.mastermind_target_value(target) * 20.0 - distance / 60.0
+		else:
+			value = 60.0 + (1.0 - target.hp / maxf(1.0, target.max_hp)) * 30.0
+			if unit.is_naval and target is Unit and target.is_naval: value += 40.0
+			if target is Building: value += 40.0 if target.is_refinery() or not target.superweapon.is_empty() else 15.0
+			elif target.is_harvester: value += 30.0
+			value -= distance / 60.0
+			if target is Building and distance<=maxf(unit.attack_range,unit.sight): value+=60.0
 		if value <= score or not unit.attack_domain_valid(target):
 			continue
 		if unit.is_naval:
@@ -625,6 +632,7 @@ static func unit_decision(ai,unit,visible, batch: Dictionary = {}) -> void:
 		for depot in side_bldgs:
 			if unit.can_repair_at(depot) and unit.order_repair(depot): repairing = true; break
 		if repairing: ai._army.erase(unit); return
+	if ai.uses_yr_strategy(): return
 	if unit.unit_id == "SPY":
 		spy(ai, unit, visible_contacts(ai, visible, batch))
 	elif unit.unit_id == "BFRT":

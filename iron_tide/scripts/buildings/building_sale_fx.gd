@@ -7,9 +7,14 @@ var radius := 0.0
 var seconds_per_frame := 0.0
 var elapsed := 0.0
 var start_frame := 0
+var house_color := Color.WHITE
+var side := ""
+var on_water := false
 var world
 
 static func play(building) -> Node2D:
+	if building.data.has("ra3_angle") and building._cnc4_model != null and building.is_inside_tree():
+		return preload("res://scripts/buildings/ra3_sale_fx.gd").play(building)
 	var source: Dictionary = building._buildup_art
 	var count := int(source.get("count", 0))
 	if count <= 0 or source.get("tex") == null or not building.is_inside_tree():
@@ -22,6 +27,9 @@ static func play(building) -> Node2D:
 	if building._buildup_play >= 0.0:
 		fx.start_frame = clampi(int(building._buildup_play / fx.seconds_per_frame), 0, count - 1)
 	fx.frame = fx.start_frame
+	fx.house_color = building._col
+	fx.side = building.side
+	fx.on_water = building._on_water or bool(building.data.get("water_bound", false))
 	fx.world = building.battle
 	fx.material = building.material
 	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

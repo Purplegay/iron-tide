@@ -342,7 +342,7 @@ func configure_skirmish(mode: String, config: Dictionary) -> void:
 	# their former default country without overwriting a chosen Soviet nation.
 	var enemy_country := str(config.get("enemy_country", ""))
 	if enemy_country.is_empty():
-		enemy_country = "苏俄" if config.get("enemy_base") == "soviet" else "尤里" if config.get("enemy_base") == "yuri" else "GDI (C&C4)" if config.get("enemy_base") == "gdi" else "虫群巢穴" if config.get("enemy_base") == "swarm" else "美国"
+		enemy_country = "苏俄" if config.get("enemy_base") == "soviet" else "尤里" if config.get("enemy_base") == "yuri" else "苏联 (RA3)" if config.get("enemy_base") == "ra3_soviet" else "GDI (C&C4)" if config.get("enemy_base") == "gdi" else "虫群巢穴" if config.get("enemy_base") == "swarm" else "美国"
 	if enemy_country == "虫群巢穴" and not extensions_enabled(): enemy_country = "美国"
 	skirmish_config["enemy_country"] = enemy_country
 	skirmish_config["enemy_base"] = "swarm" if enemy_country == "虫群巢穴" else GameData.ra2_country_side(enemy_country)

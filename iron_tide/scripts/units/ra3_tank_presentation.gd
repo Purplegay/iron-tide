@@ -67,7 +67,7 @@ func present(model,dt:float) -> void:
 		emit_clock-=dt
 		if emit_clock<=0:
 			emit_clock=0.1
-			FX.emit_entries(unit._battle_world(),model.bone_world("FX_HARPOON"),[FX.source_entry("Sov_Apoc_TB_Spark"),FX.source_entry("Sov_Apoc_TB_Glow")],unit.hull_angle)
+			FX.emit_entries(unit._battle_world(),model.bone_world("FX_HARPOON"),[FX.source_entry("Sov_Apoc_TB_Spark"),FX.source_entry("Sov_Apoc_TB_Glow")],unit.turret_angle,false,unit,"FX_HARPOON",true)
 
 func _emp(model,dt:float) -> void:
 	var data:Dictionary=FX.bank.particles.SovietTesla_EMP
@@ -104,7 +104,7 @@ func _attachments(model,dt:float,object_id:String) -> void:
 	if hull_damage<0:
 		for mat in model.materials:
 			var texture:Texture2D=mat.get_shader_parameter("diffuse_map")
-			if texture!=null and texture.resource_path.get_file().get_basename()==spec.skin.original:
+			if texture!=null and str(texture.get_meta("native_source_path", texture.resource_path)).get_file().get_basename()==spec.skin.original:
 				skins.append({"material":mat,"normal":texture,"damaged":load(FX.ROOT_FX+str(spec.skin.damaged)+".png")})
 	if damage!=hull_damage:
 		for skin in skins:skin.material.set_shader_parameter("diffuse_map",skin.damaged if damage==2 else skin.normal)
@@ -126,11 +126,16 @@ func _attachments(model,dt:float,object_id:String) -> void:
 		var left:float=attachment_clocks.get(key,0.0)-dt*30
 		if left<=0:
 			var point:Vector2
+			var mount_bone := ""
+			var mount_local := Vector3.INF
 			if mount.bone=="FX_BONE01":
 				var socket:=Ra3BoneAnimation.vector(FX.bank.apoc_damage_socket)
-				point=unit.global_position+RA2Art.art_dir(model.draw_rect.position+model.project(model.hull.transform*socket))
-			else:point=model.bone_world(str(mount.bone).to_upper())
-			FX.emit_entries(world,point,[FX.source_entry(mount.fx)],unit.hull_angle,motion)
+				point=model.local_world(socket)
+				mount_local=socket
+			else:
+				mount_bone=str(mount.bone).to_upper()
+				point=model.bone_world(mount_bone)
+			FX.emit_entries(world,point,[FX.source_entry(mount.fx)],unit.hull_angle,motion,unit,mount_bone,false,mount_local)
 			left=maxf(1,P.range_value(P.child(FX.bank.particles[mount.fx],"BurstDelay"),1))
 			# Sample the trail at 5 Hz per socket, keeping damage and weapon FX at their native cadence.
 			if motion:left=maxf(left,6.0)

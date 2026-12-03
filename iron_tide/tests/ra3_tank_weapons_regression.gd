@@ -101,7 +101,10 @@ func exercise_mode(mode:String) -> void:
 	check(not friend.has_buff("tesla_emp") and not far.has_buff("tesla_emp") and not soldier.has_buff("tesla_emp"),"no feedback on unaffected units")
 	Soviet.tick(tesla,1.0)
 	check(target.buffs.filter(func(b):return b.kind=="tesla_emp").size()==1,"repeated pulses refresh a single status")
-	target._physics_process(1.11);gm._physics_process(1.11)
+	for victim in [target,gm]:
+		victim._physics_process(1.09 * BattleClock.NORMAL_SCALE)
+		check(victim.has_buff("tesla_emp") and victim._stun_timer>0,"EMP persists before 1.1 native seconds")
+		victim._physics_process(0.02 * BattleClock.NORMAL_SCALE)
 	check(not target.has_buff("tesla_emp") and not gm.has_buff("tesla_emp") and gm._stun_timer==0,"EMP status expires on both live vehicles and stationary GM targets")
 
 	Soviet.use(tesla,tesla.position);coil._sample(1.0)

@@ -46,7 +46,7 @@ static func defense_rank(unit) -> int:
 	return clampi(int(unit.special.get("hero_survival_rank", 0)), 0, OPEN_RANK) if active(unit) else 0
 
 static func promote(_meta, world, unit) -> void:
-	if not BattleRequest.extensions_enabled() or not AlliedAbilities.alive(unit) or unit.unit_id != "TERROR" or R.temporary(unit):
+	if not BattleRequest.extensions_enabled() or not AlliedAbilities.alive(unit) or unit.side != "ally" or BattleRequest.is_ai_house(unit.side) or unit.unit_id != "TERROR" or R.temporary(unit):
 		return
 	var deployed: Dictionary = world.allied_state.get_or_add("sparkcore_deployed", {})
 	if deployed.has(unit.side):
@@ -290,7 +290,15 @@ static func _explode_bomb(unit, bomb: Dictionary) -> void:
 	var b_mult: float = float(bomb.get("building_mult", 1.0))
 
 	Effects.spawn_impact(pt, Color(1.0, 0.48, 0.12), roundi(radius * 0.9))
-	Ra2Sfx.play("TerroristAttack" if kind != "basic" else "DemolitionCharge", pt)
+	if kind in ["escape", "breach"]:
+		var fx_node = preload("res://scripts/core/yr_death_fx.gd").play(world, pt, "MININUKE", false, true)
+		if fx_node == null:
+			Ra2Fx.play(world.effects_root, pt, "MININUKE", 1.0, true)
+			Ra2Sfx.play("ExplosionBarrel", pt)
+		Effects.spawn_flash(pt, 28.0)
+	else:
+		Ra2Fx.play(world.effects_root, pt, "TWLT050", 0.85, true)
+		Ra2Sfx.play("ExplosionCrazyIvan", pt)
 
 	var hits := 0
 	for target in world.units + world.buildings:

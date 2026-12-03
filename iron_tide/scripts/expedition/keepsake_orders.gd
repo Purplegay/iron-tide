@@ -18,7 +18,7 @@ var aim_anchor := Vector2.INF
 var aim_press_screen := Vector2.ZERO
 var aim_cursor_screen := Vector2.ZERO
 const DROP_TIME := 0.55
-const AREA_HINT := {"volkov":"炮击圈内敌军", "seojin":"呼叫四架飞机轰炸圈内敌军", "edith":"追踪圈内敌军，照亮脚下一格，持续 30 秒", "sami":"治疗圈内己方地面部队", "marta":"释放中和药雾治疗友军并伤害敌军", "karlo":"呼叫三轮盖特压制齐射", "elias":"发射磁极脉冲牵引并震慑敌军"}
+const AREA_HINT := {"volkov":"炮击圈内敌军", "seojin":"呼叫四架飞机轰炸圈内敌军", "edith":"追踪圈内敌军，照亮脚下一格，持续 30 秒", "sami":"治疗圈内己方地面部队", "marta":"释放中和药雾治疗友军并伤害敌军", "karlo":"呼叫三轮盖特压制齐射", "elias":"发射磁极脉冲牵引并震慑敌军", "dmitri":"释放吸收脉冲伤害敌军并回复圈内己方部队", "svetlana":"呼叫双刃编队进行三轮齐射打击圈内敌军", "fyodor":"降下磁暴过载电弧伤害并震慑圈内敌军"}
 var rearm_seconds := 600.0
 const DRIVE_TIME := 1.5
 
@@ -457,6 +457,42 @@ func fire_at(point:Vector2,_target=null) -> bool:
 				var base_dmg := 420.0 if joint else 280.0
 				hurt(actor, base_dmg * (2.0 if joint and actor is Building else 1.0), "electric")
 			joint = joint and not victims.is_empty()
+		"dmitri":
+			reveal_impact(point, area.radius)
+			var victims := targets(point, area.radius)
+			Effects.spawn_impact(point, Color(0.95, 0.36, 0.32), area.radius)
+			for actor in victims:
+				Effects.spawn_beam(actor.position, point, Color(0.96, 0.32, 0.34), "laser", 3.0, 0.45)
+				hurt(actor, 430.0 if joint else 290.0)
+			var patients := aid_targets(point)
+			if not victims.is_empty() and not patients.is_empty():
+				var heal_cap := 0.45 if joint else 0.30
+				var heal_ratio := minf(heal_cap, 0.06 * float(victims.size()))
+				for unit in patients:
+					unit.heal(unit.max_hp * heal_ratio)
+				Ra2Sfx.play("HealCrate")
+			joint = joint and not victims.is_empty()
+		"svetlana":
+			for i in 3:
+				var strike := queue_event("twinblade_salvo", point, 0.25 + i * 0.45, 185.0 if joint else 125.0)
+				strike.radius = area.radius
+				strike.joint = joint
+			joint = false
+		"fyodor":
+			reveal_impact(point, area.radius)
+			var sky_offset: Vector2 = world.get_canvas_transform().affine_inverse().basis_xform(Vector2.UP * 320.0)
+			for off in [Vector2(-50, 0), Vector2.ZERO, Vector2(50, 0)]:
+				Effects.spawn_beam(point + off + sky_offset, point + off, Color(0.42, 0.88, 1.0), "tesla", 4.5, 0.55)
+			Effects.spawn_impact(point, Color(0.42, 0.88, 1.0), area.radius)
+			var victims := targets(point, area.radius)
+			for actor in victims:
+				if actor is Unit and not AlliedAbilities.infantry(actor):
+					actor._stun_timer = maxf(actor._stun_timer, 4.0 if joint else 2.5)
+				hurt(actor, 450.0 if joint else 300.0, "electric")
+			if joint:
+				for unit in aid_targets(point):
+					unit.heal(unit.max_hp * 0.15)
+			joint = joint and not victims.is_empty()
 		_:return false
 	finish(joint)
 	return true
@@ -731,6 +767,14 @@ func advance(seconds:float) -> void:
 			Ra2Sfx.play("GattlingGunAttackLoop2", event.at)
 			for actor in targets_with_air(event.at, radius):
 				hurt(actor, event.power, "bullet")
+				if event.get("joint", false): state.record_pending = true
+		elif event.kind == "twinblade_salvo":
+			var radius := float(event.get("radius", Gifts.ITEMS.svetlana.area.radius))
+			reveal_impact(event.at, radius)
+			Effects.spawn_impact(event.at, Color(1.0, 0.45, 0.28), radius)
+			Effects.spawn_sparks(event.at, 14, Color.ORANGE)
+			for actor in targets(event.at, radius):
+				hurt(actor, event.power, "shell")
 				if event.get("joint", false): state.record_pending = true
 		elif event.kind == "global_clock":
 			for unit in clock_targets():

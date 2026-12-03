@@ -1206,16 +1206,48 @@ func run() -> void:
 		first_ref.take_damage(99999.0)
 	check(stage.field_scrap >= scrap_before_ref + 320, "摧毁盟军矿石精炼厂立刻缴获 +320 巨额战地补给")
 
-	# 验证盟军建造厂 AI 自动施工重建系统：断电后优先下单重建电厂（生成 3D 施工地基框）-> 落成恢复满电与光谱塔在线
+	# 验证盟军建造厂 AI 自动施工重建系统：
+	# 1）断电后优先下单重建电厂（生成真实可受击 3D 施工实体，施工中不提前发电）
+	# 2）玩家射击可直接命中施工中的敌方建筑并打爆中断施工
+	# 3）建造厂冷却后重新排建并成功竣工，恢复满电与光谱塔在线
 	stage.skirmish_ai_funds = 1000.0
 	stage.skirmish_build_cooldown = 0.0
 	stage.step_simulation(0.10)
+	var site_ent: ChroniclesEnemyStructure = stage.skirmish_build_site_entity
+	var epwr_during_build := stage.get_enemy_power_status()
 	check(
 		not stage.skirmish_build_order.is_empty()
 		and str(stage.skirmish_build_order.get("kind", "")) == "ENEMY_POWER"
-		and is_instance_valid(stage.skirmish_build_site_node),
-		"盟军建造厂检测到断电后自动下单重建发电厂并展开 3D 蓝色全息施工地基框"
+		and is_instance_valid(stage.skirmish_build_site_node)
+		and is_instance_valid(site_ent) and site_ent.alive and site_ent.is_constructing()
+		and stage.enemy_structures.has(site_ent)
+		and site_ent.hp < site_ent.max_hp
+		and bool(epwr_during_build.low_power),
+		"盟军建造厂检测到断电后自动下单重建发电厂，工地以真实可受击实体接入 enemy_structures 且施工中不提前发电"
 	)
+
+	# 玩家直接朝施工中的敌方发电厂开枪命中并打爆 -> 立刻掉血、触发爆炸/坍塌/补给并中断本次施工
+	var site_hp_before := site_ent.hp
+	var site_center := site_ent.get_center_pos()
+	var shot_origin := site_center + Vector3(0.0, 0.2, 8.0)
+	stage._on_player_fired(shot_origin, site_center, 45.0, false)
+	var site_hit_ok := is_instance_valid(site_ent) and site_ent.hp < site_hp_before
+	var scrap_before_site_kill := stage.field_scrap
+	if is_instance_valid(site_ent) and site_ent.alive:
+		site_ent.take_damage(99999.0)
+	check(
+		site_hit_ok
+		and (not is_instance_valid(site_ent) or not site_ent.alive)
+		and stage.skirmish_build_order.is_empty()
+		and not is_instance_valid(stage.skirmish_build_site_node)
+		and stage.field_scrap > scrap_before_site_kill,
+		"玩家开火可直接命中并打爆正在施工中的敌方建筑：立刻中断施工、清理全息圈并缴获补给"
+	)
+
+	# 冷却结束后建造厂再次排建发电厂并完整竣工，恢复敌方满电与光谱塔在线
+	stage.skirmish_ai_funds = 1000.0
+	stage.skirmish_build_cooldown = 0.0
+	stage.step_simulation(0.10)
 	var built_before_pw := stage.skirmish_built_count
 	for _bi in 32:
 		stage.player.hp = stage.player.max_hp
@@ -2497,25 +2529,72 @@ func run() -> void:
 	var hc_plane_ok := not hc_stage.paradrop_planes.is_empty() and (hc_stage.paradrop_planes[0] as ChroniclesParadropPlane).vxl_model.get_house_color().is_equal_approx(ally_green)
 	var hc_prop_node := (hc_stage.arena.get("root") as Node).find_child("EastSovietBunker", true, false)
 	var hc_prop_ok := hc_prop_node != null and hc_prop_node.has_meta("ra3_house_color") and (hc_prop_node.get_meta("ra3_house_color") as Color).is_equal_approx(ally_green)
+	var hc_dish_bar := (hc_stage.arena.get("root") as Node).find_child("DishBar", true, false) as MeshInstance3D
+	var hc_dish_ok := hc_dish_bar != null and hc_dish_bar.material_override is StandardMaterial3D and (hc_dish_bar.material_override as StandardMaterial3D).albedo_color.is_equal_approx(ally_green)
+	var hc_pause_picker := hc_stage.hud.pause_overlay.find_child("HouseColorPicker", true, false) as OptionButton
 	check(
-		hc_ally_ok and hc_pwr_ok and hc_est_ok and hc_vxl_ok and hc_chute_ok and hc_plane_ok and hc_prop_ok,
-		"友军步兵、反应炉、真 3D VXL 犀牛坦克、空降降落伞 PARACH、空降运输机、敌方 3D 建筑与战场己方 RA3 碉堡全链路接入全局阵营色"
+		hc_ally_ok and hc_pwr_ok and hc_est_ok and hc_vxl_ok and hc_chute_ok and hc_plane_ok and hc_prop_ok and hc_dish_ok and hc_pause_picker != null,
+		"友军步兵、反应炉、真 3D VXL 犀牛坦克、空降降落伞 PARACH、空降运输机、敌方 3D 建筑、电台雷达横杆、暂停菜单选择器与战场己方 RA3 碉堡全链路接入全局阵营色"
 	)
 
-	# 切到盟军蓝 #57a8ff：己方变蓝，敌方自动避让不再撞色，且全场景（含降落伞）实时热刷新生效
+	# 验证同一敌方盟军全兵种（含海豹/超时空/双 Boss）在任意玩家色下严格统一为唯一敌方阵营色且不撞色
+	var all_enemy_unified := true
+	for pid in ["allied", "red", "yellow", "cyan", "purple", "green"]:
+		HouseColor.set_player_id(pid)
+		var pcol := HouseColor.player_color()
+		var expected_ecol := ChroniclesCatalog.enemy_house_color()
+		var edist := sqrt(pow(pcol.r - expected_ecol.r, 2.0) + pow(pcol.g - expected_ecol.g, 2.0) + pow(pcol.b - expected_ecol.b, 2.0))
+		if edist < HouseColor.CLASH_DIST:
+			all_enemy_unified = false
+			break
+		for ek in ChroniclesCatalog.ENEMY_ARCHETYPES.keys():
+			var espec: Dictionary = ChroniclesCatalog.ENEMY_ARCHETYPES[ek]
+			var kcol := ChroniclesCatalog.enemy_house_color(str(espec.get("house_hex", "#57a8ff")))
+			if not kcol.is_equal_approx(expected_ecol):
+				all_enemy_unified = false
+				break
+		if not all_enemy_unified:
+			break
+	check(all_enemy_unified, "敌方全兵种（含海豹/超时空/双 Boss）在各玩家自选阵营色下严格统一为单一敌方阵营色且永不撞色")
+
+	# 切到盟军蓝 #57a8ff：己方变蓝，敌方自动避让不再撞色，且全场景（含降落伞、电台雷达横杆）实时热刷新生效
 	HouseColor.set_player_id("allied")
 	hc_stage.refresh_house_colors()
 	var ally_blue := HouseColor.player_color()
 	var enemy_avoid := ChroniclesCatalog.enemy_house_color("#57a8ff")
 	var avoid_dist := sqrt(pow(ally_blue.r - enemy_avoid.r, 2.0) + pow(ally_blue.g - enemy_avoid.g, 2.0) + pow(ally_blue.b - enemy_avoid.b, 2.0))
+	var hc_dish_refresh_ok := hc_dish_bar != null and hc_dish_bar.material_override is StandardMaterial3D and (hc_dish_bar.material_override as StandardMaterial3D).albedo_color.is_equal_approx(ally_blue)
 	var hc_refresh_ok := (
 		hc_stage.player.hero_visual.get_house_color().is_equal_approx(ally_blue)
 		and (hc_stage.enemy_structures[0] as ChroniclesEnemyStructure).struct_3d.get_house_color().is_equal_approx(enemy_avoid)
 		and (hc_prop_node.get_meta("ra3_house_color") as Color).is_equal_approx(ally_blue)
+		and hc_dish_refresh_ok
 		and hc_chute_ally != null and is_instance_valid(hc_chute_ally.paradrop_chute) and hc_chute_ally.paradrop_chute.get_house_color().is_equal_approx(ally_blue) and not hc_chute_ally.paradrop_chute.remap_enabled
 		and avoid_dist >= HouseColor.CLASH_DIST
 	)
-	check(hc_refresh_ok, "玩家切至盟军蓝 #57a8ff 后，FPS 全场景（含空降降落伞）热刷新生效且敌方自动避让防撞色（RGB 距离 %.2f）" % avoid_dist)
+	check(hc_refresh_ok, "玩家切至盟军蓝 #57a8ff 后，FPS 全场景（含空降降落伞与电台横杆）热刷新生效且敌方自动避让防撞色（RGB 距离 %.2f）" % avoid_dist)
+
+	# 验证第二幕北端敌方路障碉堡与闸门跟随敌方阵营色，且第四幕 Boss 二阶段不偏色/不撞玩家紫
+	HouseColor.set_player_id("purple")
+	var v_arena := ChroniclesLevelBuilder.build_frozen_convoy_valley(hc_stage, ChroniclesCatalog.chapter("furnace_ch1_hearth_echo"), [])
+	var v_root := v_arena.get("root") as Node
+	var v_bunker := v_root.find_child("ValleyWestBunker", true, false) if v_root != null else null
+	var v_gate := v_root.find_child("RoadblockGate", true, false) if v_root != null else null
+	var expected_enemy_purple := ChroniclesCatalog.enemy_house_color()
+	var v_enemy_ok := (
+		v_bunker != null and str(v_bunker.get_meta("ra3_house_side", "")) == "enemy"
+		and (v_bunker.get_meta("ra3_house_color") as Color).is_equal_approx(expected_enemy_purple)
+		and v_gate != null and str(v_gate.get_meta("ra3_house_side", "")) == "enemy"
+	)
+	var boss_probe := ChroniclesEnemyActor.new()
+	hc_stage.add_child(boss_probe)
+	boss_probe.setup("PRISM_TITAN_BOSS", Vector3(0, 0, -20))
+	boss_probe.finish_boss_intermission()
+	var boss_p2_ok := boss_probe.vxl_model != null and boss_probe.vxl_model.get_house_color().is_equal_approx(expected_enemy_purple)
+	check(v_enemy_ok and boss_p2_ok, "第二幕敌方路障碉堡/闸门接入敌方阵营色，且第四幕 Boss 二阶段觉醒保持统一敌方阵营色不与玩家虫群紫撞色")
+	boss_probe.queue_free()
+	if v_root != null:
+		v_root.queue_free()
 	hc_stage.queue_free()
 	await get_tree().process_frame
 

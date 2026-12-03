@@ -1,0 +1,4 @@
+interface:
+  display_name: "起义时刻原版对照"
+  short_description: "查证起义时刻零售资源与实际行为，逐项核对 IronTide 的实现差异"
+  default_prompt: "使用 $ra3-uprising-reverse 核对起义时刻原版行为、项目差异和待验证项。"

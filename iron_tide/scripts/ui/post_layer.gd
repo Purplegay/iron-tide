@@ -37,8 +37,19 @@ func _process(delta: float) -> void:
 	if target == 0.0 and exposure_ev < 0.001: exposure_ev = 0.0
 	grade.set_shader_parameter("exposure_ev", exposure_ev)
 
+func use_map_grade(material: ShaderMaterial) -> void:
+	grade = material
+	grade.set_shader_parameter("exposure_ev", exposure_ev)
+	hide()
+
 func _ready() -> void:
 	layer = 1
+	var battle := get_parent() as Battle
+	if battle != null and is_instance_valid(battle.stage_3d):
+		var map_grade: ShaderMaterial = battle.stage_3d.map_color_grade()
+		if map_grade != null:
+			use_map_grade(map_grade)
+			return
 	var cr := ColorRect.new()
 	cr.name = "GradeRect"
 	cr.mouse_filter = Control.MOUSE_FILTER_IGNORE

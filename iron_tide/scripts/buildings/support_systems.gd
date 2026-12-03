@@ -81,6 +81,7 @@ static func apply_intelligence(fog) -> void:
 		if not is_instance_valid(cand): continue
 		var b: Building = cand
 		if not satellite(b) or not b.is_operational(): continue
+		if not fog.visible_cells.has(b.side): continue
 		fog.visible_cells[b.side].fill(1)
 		fog.explored_cells[b.side].fill(1)
 	# Gap denies satellite intelligence. Real nearby scouts reveal again below.
@@ -90,7 +91,7 @@ static func apply_intelligence(fog) -> void:
 		if not is_instance_valid(cand): continue
 		var b: Building = cand
 		var radius := _gap_radius_for_id(b.building_id)
-		if radius <= 0.0 or not b.is_operational(): continue
+		if radius <= 0.0 or not b.is_operational() or not fog.visible_cells.has(b.side): continue
 		var observer := "enemy" if b.side == "ally" else "ally"
 		var bp: Vector2 = b.position
 		var low_x := maxi(0, int((bp.x - radius) / cell_px))

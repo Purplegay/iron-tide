@@ -39,7 +39,7 @@ static func begin(world, restored: bool) -> void:
 	Music.set_meta("director_state", score)
 	Music.set_context("results" if world.ended else "battle", world.roster_faction("ally"),
 		score.contact != "combat", score.get("map_track", ""), score.get("combat_id", ""), mood,
-		yuriko_quiet(score), score.contact in ["threat", "post_combat"])
+		yuriko_quiet(score), score.contact in ["threat", "post_combat"], score.get("gdi_phase", "battle"))
 	if world.ended: return
 	score.combat_id = Music.combat_id
 	score.map_track = Music.exploration_id
@@ -64,6 +64,14 @@ static func exchange(world, attacker, target) -> void:
 	var now: float = float(score.time) + POLL - world._music_check_left
 	score[direction] = now
 	mark_yuriko_contact(score, now)
+	if Music.faction == "gdi":
+		# StandardPathMusic counts off-screen engagements too. Keep only the six newest.
+		if not outgoing:
+			var recent_gdi := visible_contacts(world, "incoming_at")
+			recent_gdi.erase(attacker.get_instance_id())
+			recent_gdi[attacker.get_instance_id()] = now
+			if recent_gdi.size() > 6: recent_gdi.erase(recent_gdi.keys()[0])
+		return
 	# Active combat only needs the last contact for the disengagement check.
 	if score.contact == "combat": return
 	var canvas_actor := attacker as Node2D
@@ -89,7 +97,52 @@ static func mark_yuriko_contact(score: Dictionary, now: float) -> void:
 		score.yuriko_last_contact = now
 		Music.set_yuriko_quiet(yuriko_quiet(score))
 
+static func gdi_near_enemy(world) -> bool:
+	for unit in world._units_for_side("ally"):
+		if not world.actor_alive(unit): continue
+		var count := 0
+		for enemy in world.neighborhood.nearby_opponents(unit.global_position, 400.0, "ally", true):
+			if not world.actor_alive(enemy) or enemy.side == "neutral": continue
+			if unit.global_position.distance_squared_to(enemy.global_position) <= 160000.0:
+				count += 1
+				if count >= 3: return true
+	return false
+
+static func update_gdi_contact(world, score: Dictionary, now: float) -> void:
+	var last := maxf(score.get("outgoing_at", NO_CONTACT), score.get("incoming_at", NO_CONTACT))
+	var contact: String = score.contact
+	var phase: String = score.get("gdi_phase", "battle")
+	var incoming := 0
+	for stamp in visible_contacts(world, "incoming_at").values():
+		if now - float(stamp) <= CONTACT_WINDOW: incoming += 1
+	if contact == "combat":
+		if now - float(score.contact_entered) < CONTACT_WINDOW: return
+		if now - last > CONTACT_WINDOW:
+			contact = "post_combat"
+			phase = "post_combat"
+		elif incoming >= 6: phase = "big_fight"
+		elif phase == "big_fight" and incoming < 3: phase = "battle"
+		elif phase == "first_fight" and now - float(score.contact_entered) >= 28.0: phase = "battle"
+	elif now - last <= CONTACT_WINDOW:
+		score.entered = now
+		phase = ("big_fight" if incoming >= 6 else "battle") if contact == "post_combat" else "first_fight"
+		contact = "combat"
+	elif contact == "base" and gdi_near_enemy(world):
+		contact = "threat"
+	if contact == score.contact and phase == score.get("gdi_phase", "battle"): return
+	score.contact = contact
+	score.contact_entered = now
+	score.gdi_phase = phase
+	if contact == "post_combat":
+		score.mood = "battle"
+		score.advantage = false
+	Music.set_gdi_phase(phase, contact)
+	if contact == "post_combat": Music.set_battle_stage("battle")
+
 static func update_contact(world, score: Dictionary, now: float) -> void:
+	if Music.faction == "gdi":
+		update_gdi_contact(world, score, now)
+		return
 	var contact: String = score.contact
 	var outgoing_at := float(score.get("outgoing_at", NO_CONTACT))
 	var incoming_at := float(score.get("incoming_at", NO_CONTACT))
@@ -144,6 +197,11 @@ static func death(world, victim, killer) -> void:
 	if attacker_side != "ally" and victim.side != "ally": return
 	if victim.special.get("house_eliminated", false) or victim.special.has("expansion_temporary"): return
 	var score := state(world)
+	if Music.faction == "gdi" and score.contact == "combat":
+		if (victim is Building and victim.building_id in Cnc4Progression.CRAWLER_BUILDINGS) or (victim is Unit and victim.unit_id in Cnc4Progression.CRAWLER_MCVS):
+			var big: bool = score.get("gdi_phase") == "big_fight"
+			if victim.side == "ally": Music.play_cue("big_player" if big else "disadvantage")
+			else: Music.play_cue("big_enemy" if big else "small_enemy")
 	if attacker_side == "ally" and (victim is Building or victim is Unit):
 		var source = killer.shooter() if killer is Projectile else killer
 		if source is Unit and source.unit_id == "YURIKO" and world.actor_alive(source):

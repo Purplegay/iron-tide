@@ -1,6 +1,120 @@
 # Iron Tide 项目记忆
 
+- [v0.38 RA3 与 CNC4 单位、建筑、死亡特效分派及混编验证](SESSION_2026-12-03_RENDER_SPLIT.md)
+
+- [英雄与皮肤设计](../skills/hero-skin-design/SKILL.md) · [v0.38 高清模型、贴花、法线、反射与霓虹辉光验收](../skills/hero-skin-design/references/ra3-visuals.md)
+
+- [v0.38 RA3 建筑与单位条件特效](SESSION_2026-12-03_RA3_STAGE_PARTICLES.md)
+- [v0.38 起义精炼厂赠车出生位置](SESSION_2026-12-03_ISLE_ORE_SELECTION.md)
+- [v0.38 RA3 双向模式与矿车装甲](SESSION_2026-12-03_RA3_MODE_VISUALS.md)
+
+- [v0.38 步兵渡水动画](SESSION_2026-12-03_INFANTRY_SHORE.md)
+
+- [v0.38 起义海矿水面显示与去重](SESSION_2026-12-03_RA3_SEA_ORE.md)
+
+- [v0.38 GDI 采矿与 CNC4、RA3 鼠标交互](SESSION_2026-12-03_GDI_RA3_MOUSE.md)
+
+- [v0.38 两代兵营、船厂和红警 3 车厂出场](SESSION_2026-12-03_PRODUCTION_DEPARTURE.md)
+
+- [v0.38 3D 地图单位状态标记](SESSION_2026-12-03_3D_UNIT_MARKERS.md)
+
+- [v0.38 苏军建筑外墙和屋顶黑块](SESSION_2026-12-03_RA3_BUILDING_INTERIOR.md)
+
+- [v0.38 跨游戏飞机待命、双刃接送与米格返航](UNITS.md#v038-跨游戏飞机待命2026-12-03)
+
+- v0.38（2026-12-03）3D 战场选中提示更新。此前记录中的红绿选中圈和悬停圈已取消。仅移除 ra3_world_3d_stage.gd 中单位与建筑两处 feedback.draw_ring 调用，保留拾取、描边、范围和冷却显示。源码复核两处调用均已移除。无限岛无头回归 95 项通过，1 项 ORCA 深海高度断言失败，未目检。
+
+- [v0.38 机场围栏外误选与建筑射线检测](SESSION_2026-12-03_BUILDING_PICK.md)
+
+- [v0.38 CNC4 原版维修光束及全阵容复查](SESSION_2026-12-03_CNC4_REPAIR_NATIVE_FX.md)
+
+- [v0.38 苏军机密协议 EVA](SESSION_2026-12-03_RA3_PROTOCOL_EVA.md)
+
+- [v0.38 起义地图光照、C&C4 与 RA3 四图 GPU 对照](SESSION_2026-12-03_RA3_MAP_LIGHT.md)
+
+- [v0.38 RA3 建筑出售动画](SESSION_2026-12-03_RA3_BUILDING_SALE.md)
+
+- [v0.38 GDI AI 禁墙与派系回切](SESSION_2026-12-03_GDI_AI_CLASS.md)
+
+- [v0.38 起义矿场吸附、开局赠车和自动回款](HANDOFF_2026-12-03_RA3_INFINITY_ISLE_3D.md)
+
+- [v0.38 CNC4 单位技能范围与支援预览](SESSION_2026-12-03_CNC4_UNIT_RANGE.md)
+
+- [v0.38 GDI 遭遇战指挥点](SESSION_2026-12-03_GDI_COMMAND_POINTS.md)
+
+- [v0.38 恐怖机器人寄生颠簸](SESSION_2026-12-03_DRONE_3D_ROLL.md)
+
+- [v0.38 GDI 全员攻击特效与缩放验收](SESSION_2026-12-03_GDI_ATTACK_FX_45.md)
+
+- [v0.38 GDI 指挥官 15 项科技及验收](SESSION_2026-12-03_GDI_RESEARCH_15.md)
+
+- [v0.38 CNC4 指定维修、自动回血与光束](SESSION_2026-12-03_CNC4_REPAIR.md)
+
+- [GDI 指令甲板职业筛选](SESSION_2026-12-03_GDI_DECK_CLASS.md)
+
+- [2026-12-03 · v0.38 C&C4 GDI 模型层、发光与受损](SESSION_2026-12-03_CNC4_GDI_MATERIAL_LAYERS.md)
+
+- [RA3 三维地图移动虚线裁剪](SESSION_2026-12-03_RA3_ROUTE_CLIP.md)
+
+- [七档遭遇战 AI 与原版小队指挥权](SESSION_2026-12-03_YR_SEVEN_DIFFICULTIES.md)
+
+- [起义三维遭遇战冰崖与无损贴图](SESSION_2026-12-03_RA3_CLIFF_LOSSLESS.md)
+
 ## 按问题查阅
+
+- [2026-12-03 · v0.38 起重机并行施工和建筑材质](SESSION_2026-12-03_RA3_CRANE_AND_SURFACES.md)
+
+- [2026-12-03 · v0.38 维修机点选、残骸互撞和内爆波场](SESSION_2026-12-03_RA3_DRONE_PICK_AND_WAVES.md)
+
+- [2026-12-03 · v0.38 苏联维修无人机、内爆与残骸接触](SESSION_2026-12-03_RA3_REPAIR_FLEET.md)
+
+- [2026-12-03 · v0.38 双视角支援与苏联建筑状态](SESSION_2026-12-03_RA3_SUPPORT_AND_BUILDING_STATES.md)
+
+- [2026-12-03 · v0.38 苏联与盟军材质及苏联支援表现](SESSION_2026-12-03_RA3_MATERIAL_AND_SUPPORT.md)
+
+- [2026-12-03 · v0.38 苏联磁暴线圈与科技单位](SESSION_2026-12-03_RA3_SOVIET_COIL_AND_TECH.md)
+
+- [2026-12-03 · v0.38 C&C4 GDI 全 46 单位/防御建筑产线、15 项指挥官支援技能与四项核心机制补全](SESSION_2026-12-03_CNC4_GDI_FULL_ROSTER_AND_POWERS.md)
+
+- [2026-12-03 · v0.38 苏联科技线](SESSION_2026-12-03_RA3_SOVIET_TECH.md)
+
+- [2026-12-03 · v0.38 苏联指挥官协议与原版 APT 界面](SESSION_2026-12-03_RA3_SOVIET_PROTOCOLS.md)
+
+- [2026-12-03 · v0.38 CNC4 打 RA2 飘零、实发与击杀时间](SESSION_2026-12-03_CNC4_CROSS_FIRE.md)
+
+- [2026-12-03 · v0.38 GDI 援军头像、任务及 64 章档案](SESSION_2026-12-03_GDI_STORIES.md)
+
+- [2026-12-03 · v0.38 IFV 卸载回归 6 项失败与英雄卡装配空键报错修复](SESSION_2026-12-03_IFV_UNLOAD_REGRESSION_FIX.md)
+
+- [2026-12-03 · v0.38 远征后期 GDI 开局援军](SESSION_2026-12-03_EXPEDITION_GDI_PATROL.md)
+
+- [2026-12-03 · v0.38 苏联 T1 移动与混音](SESSION_2026-12-03_RA3_SOVIET_T1_MIX.md)
+
+- [2026-12-03 · v0.38 苏联 T1 动作音效](SESSION_2026-12-03_RA3_SOVIET_T1_ACTION_AUDIO.md)
+
+- [2026-12-03 · v0.38 远征五张 3D 地图与任务投影](SESSION_2026-12-03_EXPEDITION_3D_MAPS.md)
+
+- [2026-12-03 · v0.38 苏联 T1 跨岸与施工](SESSION_2026-12-03_RA3_SOVIET_T1_SHORE.md)
+
+- [2026-12-03 · v0.38 CNC4 指挥官经验、试用与远征中继站](SESSION_2026-12-03_CNC4_GROWTH_RELAY.md)
+
+- [2026-12-03 · v0.38 苏联 T1 水陆采矿](SESSION_2026-12-03_RA3_SOVIET_T1_ECONOMY.md)
+
+- [2026-12-03 · v0.38 3D 战场目标变色与残影](SESSION_2026-12-03_3D_STAGE_STATUS.md)
+
+- [2026-12-03 · v0.38 苏联 T1 技能音效和画面](SESSION_2026-12-03_RA3_SOVIET_T1_FEEDBACK.md)
+
+- [2026-12-03 · v0.38 苏联 T1 切换技能与读档](SESSION_2026-12-03_RA3_SOVIET_T1_MODES.md)
+
+- [2026-12-03 · v0.38 牛蛙弹射、镰刀跳跃和读档](SESSION_2026-12-03_RA3_SOVIET_T1_038.md)
+
+- [2026-12-03 · 苏联 T1 原版 XML、技能、施工和两栖复核](SESSION_2026-12-03_RA3_SOVIET_T1_XML.md)
+
+- [2026-12-03 · 苏联（RA3）T1 建筑、单位和尤复地图兼容首版](SESSION_2026-12-03_RA3_SOVIET_T1.md)
+
+- [2026-12-03 · GDI 采集站、无人机、地图经济和 AI 分矿](SESSION_2026-12-03_CNC4_MINING.md)
+
+- [2026-12-03 · C&C4 GDI 的 22 个对象、EA 指令、局外授权、局内升级与 GPU 验证](SESSION_2026-12-03_CNC4_XML_PARITY.md)
 
 | 想查什么 | 从这里读 |
 | --- | --- |
@@ -54,3 +168,7 @@
 - [历史覆盖关系](HISTORY.md)和[11 月 19 日工作快照](CURRENT_THREAD.md)保留首次整理时的上下文。[迁入来源索引](SOURCE_INDEX.md)与[原文校验清单](manifest.json)对应当时迁入的 40 份全局来源，其中 36 份保存全文，4 份保存带行号的项目摘录。
 
 本次主题整理日期为 2026 年 11 月 24 日。日期交接和历史证据沿用原路径，便于已有报告继续引用。专题页标出了规则改版、撤回以及仍待验证的范围；文中测试数字对应所链接记录当时的版本和条件。
+
+## RA3 原版对照
+
+涉及 RA3 时先读[起义时刻原版对照技能](../skills/ra3-uprising-reverse/SKILL.md)。[苏联建造语音与闪框查证](SESSION_2026-12-03_UPRISING_BUILD_FEEDBACK.md)记录零售证据和待验证项。

@@ -12,20 +12,34 @@ static func destroyed(actor) -> void:
 	var world = actor.battle if actor is Building else actor._battle_world()
 	if world == null: return
 	var explodes := Rules.flag(row, "explodes")
+	var fv_terror := actor is Unit and id == "FV" and bool(actor.special.get("fv_terror_bomb", false))
 	if actor is Unit:
 		var abilities: Array = Rules.names(row, "veteranabilities") if actor.veteran_level > 0 else []
 		if actor.veteran_level > 1: abilities.append_array(Rules.names(row, "eliteabilities"))
 		explodes = explodes or abilities.has("EXPLODES")
-	explodes = explodes or bool(actor.special.get("yr_causes_death_weapon", false))
+	explodes = explodes or bool(actor.special.get("yr_causes_death_weapon", false)) or fv_terror
 	if explodes:
-		var weapon_id := str(row.get("deathweapon", row.get("primary", ""))).to_upper()
-		var fallback := weapon_id.is_empty()
-		if fallback: weapon_id = str(Rules.data().combat.get("deathweapon", "DefaultDeathWeapon")).to_upper()
-		var weapon: Dictionary = Rules.data().weapons.get(weapon_id, {})
-		var amount := float(row.get("strength", 0)) * 0.5 if fallback else float(weapon.get("damage", 0)) * float(row.get("deathweapondamagemodifier", 1))
+		var weapon_id := ""
+		var weapon: Dictionary = {}
+		var amount := 0.0
+		if fv_terror:
+			weapon_id = "CRTERRORBOMB"
+			var cap_w := GameData.ra2_weapon("YR_CAP_CRTerrorBomb")
+			amount = float(cap_w.get("damage", 250.0))
+			weapon = {"damage": amount, "warhead": "TerrorBombWH", "report": str(cap_w.get("report", "")), "anim": ""}
+		else:
+			weapon_id = str(row.get("deathweapon", row.get("primary", ""))).to_upper()
+			var fallback := weapon_id.is_empty()
+			if fallback: weapon_id = str(Rules.data().combat.get("deathweapon", "DefaultDeathWeapon")).to_upper()
+			weapon = Rules.data().weapons.get(weapon_id, {})
+			amount = float(row.get("strength", 0)) * 0.5 if fallback else float(weapon.get("damage", 0)) * float(row.get("deathweapondamagemodifier", 1))
 		if not weapon.is_empty():
+			if actor is Unit and AlliedAbilities.infantry(actor):
+				actor.special.yr_self_vaporized = true
 			var look:=Effects.Looks.current(actor) if id in ["TERROR","DTRUCK"] else ""
-			queue_blast(world, actor.global_position, actor.side, amount, str(weapon.get("warhead", "")), str(weapon.get("report", "")), true, look, str(weapon.get("anim", "")))
+			# Retail YR DeathWeapon detonation never plays weapon muzzle Anim (Projectile.ts:289):
+			# skips TerrorBomb/CRTerrorBomb/OilExplosion/BarrelExplosion RING1 and Apoc 120MMX APMUZZLE.
+			queue_blast(world, actor.global_position, actor.side, amount, str(weapon.get("warhead", "")), str(weapon.get("report", "")), true, look, "")
 	if id in ["DTRUCK", "NANRCT"] and explodes:
 		var weapon: Dictionary = Rules.data().weapons["DEMOBOMB" if id == "DTRUCK" else "NUKEPAYLOAD"]
 		preload("res://scripts/units/soviet_specials.gd").add_radiation(world, actor.position, Ra2Damage.cells(weapon.warhead), 100.0 if id == "DTRUCK" else 500.0, actor.side)
@@ -110,8 +124,7 @@ static func apply_blast(world, blast: Dictionary) -> void:
 			for pair in b_list:
 				var b_hit: Building = pair[0]
 				if not is_instance_valid(b_hit) or b_hit.is_queued_for_deletion() or b_hit._dead or b_hit.hp <= 0.0: continue
-				var amount := Ra2Damage.target_damage(blast_dmg, warhead, b_hit, pair[1])
-				if amount > 0.0: b_hit.receive_hit(amount, "explosive", {}, null, warhead)
+				_damage_building(b_hit, point, blast_dmg, warhead, spread_px, pair[1])
 		else:
 			for target in world.units.duplicate() + world.buildings.duplicate():
 				if not is_instance_valid(target) or target.is_queued_for_deletion() or target._dead or target.hp <= 0.0: continue
@@ -121,17 +134,55 @@ static func apply_blast(world, blast: Dictionary) -> void:
 				if target is Building:
 					distance = maxf(0.0, distance - target.footprint_clearance(target.global_position.direction_to(point)))
 				if distance > spread_px: continue
-				var amount := Ra2Damage.target_damage(blast_dmg, warhead, target, distance)
-				if amount > 0.0: target.receive_hit(amount, "explosive", {}, null, warhead)
+				if target is Building:
+					_damage_building(target, point, blast_dmg, warhead, spread_px, distance)
+				else:
+					var amount := Ra2Damage.target_damage(blast_dmg, warhead, target, distance)
+					if amount > 0.0: target.receive_hit(amount, "explosive", {}, null, warhead)
 	if blast.get("show_impact", true) and world.position_visible_to("ally", point):
-		if blast.has("weapon_anim"):
-			Ra2Fx.play(world.effects_root, point, blast.weapon_anim)
 		var animation := Ra2Damage.pick_impact_anim(warhead, float(blast.damage))
-		if not animation.is_empty() and Fx.play(world, point, animation) == null:
-			# Weapon effects such as CRIVEXP carry their Report in the combat FX atlas.
-			Ra2Fx.play(world.effects_root, point, animation, 1.0, Ra2Damage.is_bright(warhead))
-		if blast.get("look","")=="love_peace": Effects.Looks.impact(world.effects_root,point,"love_peace")
-		if not str(blast.sound).is_empty(): Ra2Sfx.play(str(blast.sound), point)
+		var custom_look := str(blast.get("look", ""))
+		if custom_look == "love_peace":
+			Effects.Looks.impact(world.effects_root, point, "love_peace")
+			if not str(blast.sound).is_empty():
+				Ra2Sfx.play(str(blast.sound), point)
+			elif not animation.is_empty():
+				var anim_sound := str(Rules.data().animations.get(animation.to_upper(), {}).get("sound", ""))
+				if not anim_sound.is_empty(): Ra2Sfx.play(anim_sound, point)
+		else:
+			if blast.has("weapon_anim"):
+				var wfx = Ra2Fx.play(world.effects_root, point, blast.weapon_anim)
+				if wfx != null and str(blast.weapon_anim).to_upper() == "RING1":
+					wfx.z_index = DepthLayers.FX - 1
+			if not animation.is_empty() and Fx.play(world, point, animation) == null:
+				# Weapon effects such as CRIVEXP carry their Report in the combat FX atlas.
+				Ra2Fx.play(world.effects_root, point, animation, 1.0, Ra2Damage.is_bright(warhead))
+			if (Ra2Damage.is_bright(warhead) or warhead.to_lower() == "oilexplosionwh") and blast_dmg >= 50.0:
+				Effects.spawn_flash(point, 16.0 + minf(blast_dmg, 400.0) * 0.05)
+			if not str(blast.sound).is_empty(): Ra2Sfx.play(str(blast.sound), point)
+
+static func _damage_building(b_hit: Building, point: Vector2, blast_dmg: float, warhead: String, spread_px: float, edge_dist: float) -> void:
+	# Retail RA2/YR Warhead.detonate damages each building foundation tile inside CellSpread.
+	var wh_norm := warhead.trim_prefix("YR_SOV_").trim_prefix("YR_CAP_").to_lower()
+	if wh_norm in ["terrorbombwh", "oilexplosionwh"] and str(b_hit.data.get("foundation", "")).contains("x"):
+		var bounds: Rect2 = b_hit.footprint_rect()
+		var tiles: Vector2 = (b_hit.foundation_half() * 2.0 / float(Building.BUILD_GRID)).round()
+		var cols := clampi(int(tiles.x), 1, 6)
+		var rows := clampi(int(tiles.y), 1, 6)
+		if cols * rows > 1:
+			var tile_hits := 0
+			for cy in rows:
+				for cx in cols:
+					if b_hit._dead or b_hit.hp <= 0.0: return
+					var cell_pt: Vector2 = b_hit.global_position + bounds.position + bounds.size * (Vector2(float(cx) + 0.5, float(cy) + 0.5) / Vector2(float(cols), float(rows)))
+					var d_cell := cell_pt.distance_to(point)
+					if d_cell > spread_px: continue
+					tile_hits += 1
+					var cell_dmg := Ra2Damage.target_damage(blast_dmg, warhead, b_hit, d_cell)
+					if cell_dmg > 0.0: b_hit.receive_hit(cell_dmg, "explosive", {}, null, warhead)
+			if tile_hits > 0: return
+	var amount := Ra2Damage.target_damage(blast_dmg, warhead, b_hit, edge_dist)
+	if amount > 0.0: b_hit.receive_hit(amount, "explosive", {}, null, warhead)
 
 static func tick(world) -> void:
 	if world.paused or world.ended or world.get_tree().paused: return

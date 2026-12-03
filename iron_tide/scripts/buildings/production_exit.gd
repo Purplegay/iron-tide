@@ -19,19 +19,27 @@ const FALLBACK_EXTRAS: Array[float] = [26.0, 58.0, 94.0, 134.0, 178.0, 224.0]
 static var _offsets: Array[Vector2] = []
 static var _fallback_dirs: PackedVector2Array = PackedVector2Array()
 
+static func is_cnc4_crawler(building) -> bool:
+	return building != null and str(building.building_id) in ["C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF", "C4GDI_CRAWLER_SUP"]
+
 static func supported(building) -> bool:
-	return building.is_refinery() or building.building_id in ["GAYARD", "NAYARD", "YAYARD"] or \
+	return building.is_refinery() or is_cnc4_crawler(building) or building.building_id in ["GAYARD", "NAYARD", "YAYARD"] or \
 		(PORTS.has(building.building_id) and RA2Art.frame_size(building._ra2) == PORTS[building.building_id].size)
 
 static func has_door_overlay(building) -> bool:
 	return building != null and PORTS.has(building.building_id) and PORTS[building.building_id].has("door")
 
+static func _has_door_port(building) -> bool:
+	return has_door_overlay(building) or is_cnc4_crawler(building)
+
 static func has_door_rollout(building, data: Dictionary) -> bool:
-	if not supported(building) or not has_door_overlay(building): return false
+	if not supported(building) or not _has_door_port(building): return false
 	var tags: Array = data.get("tags", [])
 	return not tags.has("air") and not tags.has("naval") and str(data.get("role", "")) != "naval"
 
 static func door_origin(building) -> Vector2:
+	if is_cnc4_crawler(building):
+		return building.global_position + direction(building) * 18.0
 	var port: Dictionary = PORTS.get(building.building_id, {})
 	if port.has("door"): return art_point(building, port.door)
 	return building.depth_anchor()
@@ -46,7 +54,7 @@ static func ramp_exit(building, data: Dictionary) -> Vector2:
 	return Vector2.INF
 
 static func _door_status(building) -> int:
-	if not is_instance_valid(building) or building.battle == null or not has_door_overlay(building):
+	if not is_instance_valid(building) or building.battle == null or not _has_door_port(building):
 		return DOOR_FREE
 	var door := door_origin(building)
 	var candidates: Array = building.battle.units
@@ -70,16 +78,79 @@ static func door_busy(building) -> bool:
 static func door_rolling(building) -> bool:
 	return _door_status(building) == DOOR_ROLLING
 
-static func start_rollout(building, unit, exit_pos: Vector2) -> void:
+const LAND_EXITS := ["GAPILE", "NAHAND", "YABRCK", "R3S_BARR", "R3S_FACT"]
+const SEA_EXITS := ["GAYARD", "NAYARD", "YAYARD", "R3S_NAV"]
+
+static func departure_busy(building) -> bool:
+	if not LAND_EXITS.has(building.building_id) and not SEA_EXITS.has(building.building_id): return false
+	for other in building.battle.units:
+		if not is_instance_valid(other) or other.hp <= 0 or other.is_queued_for_deletion(): continue
+		if other.special.get("production_exit_factory") == building and other.special.get("production_exit_stage") == "ramp":
+			if in_departure_lane(other, building): return true
+	return false
+
+# A transported or repositioned actor must not reserve the port or return to it.
+static func in_departure_lane(unit, building) -> bool:
+	var end: Vector2 = unit.special.production_exit_point
+	var closest := Geometry2D.get_closest_point_to_segment(unit.position, building.position, end)
+	return unit.position.distance_to(closest) <= building.footprint_radius() + unit.radius
+
+# Retain the existing legal spawn point as the end of the departure.
+static func departure_start(building, uid: String, end: Vector2) -> Vector2:
+	if not end.is_finite(): return Vector2.INF
+	var yard := SEA_EXITS.has(building.building_id)
+	if not yard and not LAND_EXITS.has(building.building_id): return Vector2.INF
+	var data := GameData.get_unit(uid)
+	if data.get("tags", []).has("air"): return Vector2.INF
+	var radius := float(data.get("radius", 8.0))
+	var center: Vector2 = building.global_position
+	var facing := center.direction_to(end)
+	if building.building_id in ["R3S_FACT", "R3S_BARR"]:
+		facing = building.cnc4_exit_dir()
+	var start := center + facing * maxf(0.0, building.footprint_clearance(facing) - 32.0)
+	if building.building_id == "GAPILE" and supported(building):
+		start = art_point(building, PORTS.GAPILE.pixel)
+	if yard:
+		# Back up only through continuous water, stopping before the pier.
+		start = end
+		for step in range(4, 85, 4):
+			var probe := end - facing * step
+			if near_footprint(building, probe, radius + 2.0): break
+			if not building.battle.in_water_world(probe): break
+			var wet := true
+			for offset in building.EXIT_RING_DIRS:
+				if not building.battle.in_water_world(probe + offset * radius):
+					wet = false
+					break
+			if not wet: break
+			start = probe
+	var nav = building.battle.path_service
+	var bounds := Placement.aabb(building.footprint_poly(), center)
+	if _segment_hits_other_shape(nav, center, bounds, start, end, radius): return Vector2.INF
+	if not yard and nav != null and not nav.line_walkable(start, end, nav.passages.terrain): return Vector2.INF
+	var steps := ceili(start.distance_to(end) / 6.0)
+	for i in steps:
+		if not building._exit_units_clear(start.lerp(end, float(i) / steps), radius, false):
+			return Vector2.INF
+	return start if steps > 0 else Vector2.INF
+
+static func start_rollout(building, unit, exit_pos: Vector2, start := Vector2.INF) -> void:
 	if unit == null or not is_instance_valid(unit) or not exit_pos.is_finite(): return
-	if not has_door_rollout(building, unit.data): return
+	var ramp := exit_pos
 	var d := direction(building)
-	var start := door_origin(building)
-	var ramp := ramp_exit(building, unit.data)
-	if not ramp.is_finite(): ramp = exit_pos
+	if start.is_finite():
+		d = start.direction_to(exit_pos)
+	else:
+		if not has_door_rollout(building, unit.data): return
+		start = door_origin(building)
+		ramp = ramp_exit(building, unit.data)
+		if not ramp.is_finite(): ramp = exit_pos
 	unit.global_position = start
+	unit.reset_physics_interpolation()
 	unit.hull_angle = d.angle()
 	unit.turret_angle = unit.hull_angle
+	unit._hull_prev = unit.hull_angle
+	unit._turret_prev = unit.turret_angle
 	unit.aim_dir = d
 	unit.special["production_exit_factory"] = building
 	unit.special["production_exit_stage"] = "ramp"
@@ -101,7 +172,7 @@ static func _step_rollout(unit, factory, target: Vector2, delta: float, lock_hea
 		unit.velocity = Vector2.ZERO
 		return true
 	if lock_heading and is_instance_valid(factory):
-		var d := direction(factory)
+		var d: Vector2 = offset.normalized() if factory.building_id in LAND_EXITS or factory.building_id in SEA_EXITS else direction(factory)
 		unit.hull_angle = d.angle()
 		unit.turret_angle = unit.hull_angle
 		unit.aim_dir = d
@@ -135,19 +206,26 @@ static func tick_rollout(unit, delta: float) -> bool:
 	if not is_instance_valid(factory) or factory.is_dead() or timer >= ROLLOUT_MAX_SECONDS:
 		_finish_rollout(unit)
 		return false
+	if (factory.building_id in LAND_EXITS or factory.building_id in SEA_EXITS) and not in_departure_lane(unit, factory):
+		_finish_rollout(unit)
+		return false
 	var stage: String = str(s.get("production_exit_stage", "clear"))
 	var exit_point: Vector2 = s.get("production_exit_point", unit.position)
 	if stage == "ramp":
 		# Keep the bay door open while the vehicle is still emerging through the doorway.
 		factory._exit_anim_left = maxf(factory._exit_anim_left, factory.EXIT_DOOR_HOLD + factory._door_open_seconds())
+		if factory.building_id in ["R3S_FACT", "R3S_BARR", "R3S_NAV"] and factory._cnc4_model != null:
+			factory._cnc4_model.trigger_door_open(true)
+		elif is_cnc4_crawler(factory) and factory._cnc4_model != null:
+			factory._cnc4_model.hold_door_open(0.35)
 		var ramp: Vector2 = s.get("production_exit_ramp", exit_point)
-		var d := direction(factory)
+		var d: Vector2 = unit.position.direction_to(ramp) if factory.building_id in LAND_EXITS or factory.building_id in SEA_EXITS else direction(factory)
 		var passed: bool = (unit.position - ramp).dot(d) >= -2.0 and not near_footprint(factory, unit.position, unit.radius + 1.0)
 		if passed or _step_rollout(unit, factory, ramp, delta, true):
 			s["production_exit_stage"] = "clear"
 		return true
 	var clear_of_factory: bool = not near_footprint(factory, unit.position, unit.radius + 2.0)
-	var nav_open: bool = factory.battle == null or factory.battle.path_service == null or not factory.battle.path_service.is_blocked(unit.position)
+	var nav_open: bool = factory.battle == null or factory.battle.path_service == null or not factory.battle.path_service.is_blocked(unit.position, unit.is_naval)
 	if clear_of_factory and nav_open and unit.position.distance_to(exit_point) <= maxf(14.0, unit.radius):
 		_finish_rollout(unit)
 		return false
@@ -157,7 +235,8 @@ static func tick_rollout(unit, delta: float) -> bool:
 	return true
 
 static func direction(building) -> Vector2:
-	if building.is_refinery(): return building.refinery_dock_direction()
+	if building.is_refinery(): return building.dock_outward()
+	if is_cnc4_crawler(building): return building.cnc4_exit_dir()
 	var vector: Vector2 = PORTS.get(building.building_id, {}).get("out", Vector2(0, 1))
 	return building.art_to_ground(vector).normalized()
 
@@ -178,6 +257,8 @@ static func origin(building, data: Dictionary) -> Vector2:
 	var radius := maxf(1.0, float(data.get("radius", 8.0)))
 	var port: Dictionary = PORTS.get(building.building_id, {})
 	if data.get("tags", []).has("air"):
+		if is_cnc4_crawler(building):
+			return building.global_position + direction(building) * 24.0
 		# Aircraft built by the vehicle factory emerge over its roof hatch.
 		if port.has("roof"):
 			var art := RA2Art.art(str(data.get("id", "")))
@@ -187,7 +268,7 @@ static func origin(building, data: Dictionary) -> Vector2:
 			var center := RA2Art.visible_unit_center(Vector2.ZERO, art, radius, frames, frame, 0.0, Unit.RA2_SPRITE_SCALE)
 			return art_point(building, port.roof) - center
 	var d := direction(building)
-	var p: Vector2 = art_point(building, port.pixel) if port.has("pixel") else building.depth_anchor()
+	var p: Vector2 = door_origin(building) if is_cnc4_crawler(building) else (art_point(building, port.pixel) if port.has("pixel") else building.depth_anchor())
 	if building.is_refinery(): p = building.refinery_dock_point(radius)
 	# PathService currently stamps the producer's AABB into 40-unit cells.
 	# Clear that navigation envelope as well as the visible polygon; otherwise
@@ -223,9 +304,10 @@ static func _exit_cache(building) -> Dictionary:
 	var epoch: int = ps.epoch if ps != null else -1
 	var water_count: int = ps.water_rects.size() if ps != null else 0
 	var bpos: Vector2 = building.global_position
+	var facing: int = building.cnc4_facing if is_cnc4_crawler(building) else -1
 	var cache = building.get_meta("_prod_exit_cache") if building.has_meta("_prod_exit_cache") else null
-	if cache == null or cache.epoch != epoch or cache.water_count != water_count or cache.pos != bpos:
-		cache = {"epoch": epoch, "water_count": water_count, "pos": bpos, "points": {}, "points_witness": {}, "fallback_rings": {}, "fallback_witness": {}}
+	if cache == null or cache.epoch != epoch or cache.water_count != water_count or cache.pos != bpos or int(cache.get("facing", -2)) != facing:
+		cache = {"epoch": epoch, "water_count": water_count, "pos": bpos, "facing": facing, "points": {}, "points_witness": {}, "fallback_rings": {}, "fallback_witness": {}}
 		building.set_meta("_prod_exit_cache", cache)
 	return cache
 
@@ -387,6 +469,11 @@ static func _pick_random_fallback(building, uid: String, radius: float) -> Vecto
 		return Vector2.INF
 	return pool[randi() % pool.size()]
 
+# SovietRefinery.xml / QueueProductionExitUpdate.UnitCreatePoint, in the same
+# model space as DockEnd. The navigation grid blocks the platform itself.
+static func miner_create_point(building) -> Vector2:
+	return building.global_position + building.dock_outward() * (37.5 * 1.5 * building.data.cnc4_scale)
+
 static func resolve(building, uid: String) -> Dictionary:
 	var data := GameData.get_unit(uid)
 	if Airport.can_produce(building, uid):
@@ -394,6 +481,10 @@ static func resolve(building, uid: String) -> Dictionary:
 	var naval: bool = data.get("tags", []).has("naval") or data.get("role", "") == "naval"
 	var air: bool = data.get("tags", []).has("air")
 	var radius := float(data.get("radius", 8.0))
+	if uid == "R3S_MINER" and building.building_id == "R3S_REF" and building.battle.map_layout().begins_with("ra3_"):
+		var birth := miner_create_point(building)
+		if not building._exit_units_clear(birth, radius, false): birth = Vector2.INF
+		return {"point": birth, "rollout": false, "wait_door": false}
 	var can_rollout := has_door_rollout(building, data)
 	var world = building.battle
 	var ps = world.path_service if world != null else null

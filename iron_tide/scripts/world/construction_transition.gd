@@ -8,12 +8,14 @@ static func arrive(vehicle) -> bool:
 	if world.paused or world.ended or world.get_tree().paused: return false
 	if vehicle.side != "ally" or vehicle.attack_ordered:
 		vehicle.special.erase("mcv_deploy_at")
+		vehicle.special.erase("mcv_deploy_facing")
 		return false
 	if world.snap_build_pos(vehicle.position) == goal and vehicle.position.distance_to(goal) <= maxf(vehicle.ARRIVE_EPS, 12.0):
 		vehicle.special.erase("mcv_deploy_at")
 		return vehicle.deploy()
 	if not vehicle.has_move_order:
 		vehicle.special.erase("mcv_deploy_at")
+		vehicle.special.erase("mcv_deploy_facing")
 		if vehicle.side == "ally": Events.emit_message("展开指令已结束：基地车未到达所选位置")
 	return false
 

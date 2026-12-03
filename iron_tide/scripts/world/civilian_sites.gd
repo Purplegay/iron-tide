@@ -5,6 +5,26 @@ const Rules = preload("res://scripts/world/special_rules.gd")
 # artmd.ini [CAHSE01] MuzzleFlash0..4 are offsets from the SHP canvas centre.
 const HOUSE_PORTS := [[-30,26], [40,34], [24,-4], [-4,30], [10,45]]
 
+# Uprising Neutral/Structures passive areas restore 2% of maximum HP per second.
+static func restore_ra3_units(site, delta: float) -> void:
+	if site.building_id == "RA3_VETERANCY": return
+	if site.side == "neutral" or not site.is_operational() or site.battle.paused or site.battle.ended or site.get_tree().paused: return
+	var elapsed := float(site.special.get("ra3_restore_elapsed", 0.0)) + delta
+	site.special.ra3_restore_elapsed = elapsed
+	if elapsed < 0.25: return
+	site.special.ra3_restore_elapsed = 0.0
+	for unit in site.battle.units:
+		if not site.battle.actor_alive(unit) or unit.hp >= unit.max_hp or not BattleRequest.friendly(unit.side, site.side): continue
+		if site.building_id == "RA3_AIRPORT":
+			if not unit.is_air: continue
+		elif site.building_id == "RA3_HOSPITAL":
+			if unit.is_air or not unit.is_infantry: continue
+		else:
+			if unit.is_air or unit.is_infantry: continue
+			var afloat: bool = unit.is_naval or site.battle.on_water(unit.global_position)
+			if afloat != (site.building_id == "RA3_SHIPYARD"): continue
+		unit.heal(unit.max_hp * 0.02 * elapsed)
+
 static func repair_vehicles(site, delta: float) -> void:
 	if site.side == "neutral" or not site.is_operational() or site.battle.paused or site.battle.ended or site.get_tree().paused: return
 	var rules := preload("res://scripts/core/yr_death_rules.gd")

@@ -16,7 +16,7 @@ static func active(unit) -> bool:
 	return is_instance_valid(unit) and unit is Unit and unit.unit_id=="ORCA" and unit.special.get("academy_hero")=="ORCA" and unit.special.has(KEY) and BattleRequest.extensions_enabled() and not R.temporary(unit)
 
 static func eligible_owner(world,side:String) -> bool:
-	if world==null or side!="ally":return false
+	if world==null or side!="ally" or BattleRequest.is_ai_house(side):return false
 	var country:String=str(BattleRequest.skirmish_config.get("country","美国"))
 	var houses:Array=BattleRequest.skirmish_config.get("houses",[])
 	if not houses.is_empty():country=str(houses[0].get("country",""))

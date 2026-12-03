@@ -38,7 +38,7 @@ func _ready() -> void:
 	AudioServer.add_bus_effect(0, master_capture)
 	check(not Music.player.playing, "autoload stays quiet until a real screen enters context")
 	var manifest = JSON.parse_string(FileAccess.get_file_as_string("res://data/music.json"))
-	check(manifest.tracks.size() == 30, "manifest includes faction combat, superweapon and Yuriko recordings")
+	check(manifest.tracks.size() == 42, "manifest includes faction combat, superweapon and Yuriko recordings")
 	for track in manifest.tracks:
 		var audio := load(str(track.file)) as AudioStreamMP3
 		check(audio != null and audio.get_length()>1,"original recording decodes: "+str(track.title))
@@ -135,6 +135,12 @@ func _ready() -> void:
 	add_child(menu)
 	check(not Music.player.playing, "actual main menu does not override mute")
 	menu.free()
+	Music.stop()
+	Music.set_enabled(true)
+	Music.set_volume(0.28)
+	Music.set_context("battle", "gdi")
+	await get_tree().create_timer(1.6, true, false, true).timeout
+	check(Music.player.stream.resource_path.ends_with("/gdi-battle.mp3") and await peak() > 0.001, "GDI combat reaches the music bus")
 	Music.stop()
 	Ra2Sfx.stop_all()
 	var file := FileAccess.open(output.path_join("result.json"), FileAccess.WRITE)

@@ -124,7 +124,7 @@ static func tick(unit,dt: float) -> void:
 			for t in unit._battle_world().units:
 				if not AlliedAbilities.alive(t) or BattleRequest.friendly(t.side,unit.side) or t.embarked_in!=null or AlliedAbilities.infantry(t) or t.is_air_target():continue
 				if unit.position.distance_to(t.position)<=75.0 * Unit.Training.scale(unit):
-					t.stun(1.1,"tesla_emp")
+					t.stun(1.1 * BattleClock.NORMAL_SCALE,"tesla_emp")
 	if unit.unit_id=="R3APOC" and unit.special.has("harpoon_target"):
 		var t=unit.special.harpoon_target
 		if not AlliedAbilities.alive(t) or t!=unit.attack_target or not unit._weapon_target_valid(t) or not unit.special.get("soviet_mode",false):
@@ -134,7 +134,7 @@ static func tick(unit,dt: float) -> void:
 			return
 		var distance:=preload("res://scripts/units/ra3_riot.gd").point_distance(t,unit.position)
 		var gap:=maxf(0.0,distance-unit.radius-10.0)
-		if t is Unit:t._stun_timer=maxf(t._stun_timer,0.1)
+		if t is Unit:t._stun_timer=maxf(t._stun_timer,0.1 * BattleClock.NORMAL_SCALE)
 		if gap>2.0:
 			var mover=t if t is Unit else unit
 			var dest:Vector2=unit.position if t is Unit else t.position
@@ -274,7 +274,7 @@ static func volley(unit,target,key:String,count:int,interval:float,reload:float,
 					shot.splinters.blue_foundation = target.closest_footprint_point(unit.global_position)
 				Effects.Looks.BlueArc.battle_event(unit._battle_world(),muzzle,true,unit.turret_angle)
 			else:
-				TankFX.event(unit._battle_world(),muzzle,TankFX.bank.cannon.hero_fire if heroic else TankFX.bank.cannon.fire,unit.turret_angle)
+				TankFX.event(unit._battle_world(),muzzle,TankFX.bank.cannon.hero_fire if heroic else TankFX.bank.cannon.fire,unit.turret_angle,unit,"FX_MUZZLEFLASH%02d"%(barrel+1))
 		else:ReaperFlight.launch(shot,unit)
 	if starts_clip:preload("res://scripts/units/expansion_2_overload.gd").fired(unit)
 	return true

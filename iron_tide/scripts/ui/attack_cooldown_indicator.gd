@@ -84,8 +84,29 @@ static func gunship_slots(unit) -> Array:
 		slots.append(slot(key,left,duration,PALETTE.bullet if key=="front" else PALETTE.collider))
 	return slots
 
-static func state(unit) -> Dictionary:
-	if not is_instance_valid(unit) or unit.side != "ally" or unit._dead or unit.hp <= 0.0 or unit.is_queued_for_deletion() or not unit.is_visible_in_tree(): return {}
+static func clip_slot(actor) -> Dictionary:
+	var spec: Dictionary = actor.weapon.get("cnc4_clip", {})
+	var capacity := int(spec.get("size", 0))
+	if capacity <= 0: return {}
+	var st: Dictionary = actor.special.get("cnc4_ab", {})
+	var duration := maxf(0.1, float(spec.get("clip_reload_time", 4.0)))
+	var ammo := int(st.get("clip_ammo", st.get("orca_ammo", capacity)))
+	var active := bool(st.get("clip_reloading", false)) or ammo <= 0
+	if spec.get("reload_mode", "auto") == "one_at_a_time":
+		duration /= float(capacity)
+		active = ammo < capacity
+	var left := maxf(0.0, duration - float(st.get("clip_reload_acc", 0.0))) if active else 0.0
+	if st.has("manual_remaining"):
+		duration = 1.0
+		left = float(st.manual_remaining)
+	return slot("clip", left, duration, Color("#53d9ff"))
+
+static func clip_busy(actor) -> bool:
+	return actor.weapon.has("cnc4_clip") and clip_slot(actor).get("left", 0.0) > 0.0
+
+# The projected HUD checks fog and cargo before querying the hidden 2D tree.
+static func state(unit, projected := false) -> Dictionary:
+	if not is_instance_valid(unit) or unit.side != "ally" or unit._dead or unit.hp <= 0.0 or unit.is_queued_for_deletion() or (not projected and not unit.is_visible_in_tree()): return {}
 	if unit is Building:return building_state(unit)
 	if unit.embarked_in!=null:return {}
 	if unit.unit_id == "BORIS":
@@ -116,7 +137,7 @@ static func state(unit) -> Dictionary:
 		return visible_slots([w],unit.selected)
 	var has_crew:bool=not unit.logistics.passengers.is_empty() and AlliedAbilities.flag(unit,"OpenTopped")
 	var has_deck:bool=not unit.logistics.squadron.is_empty()
-	if not unit.selected and unit._cd_timer<=0 and not has_crew and not has_deck:return {}
+	if not unit.selected and unit._cd_timer<=0 and not has_crew and not has_deck and not clip_busy(unit):return {}
 	var slots:Array=[]
 	var weapon:Dictionary=unit._active_weapon()
 	if unit.unit_id=="APOC":
@@ -125,6 +146,9 @@ static func state(unit) -> Dictionary:
 		slots.append({"key":"air","left":ground.left,"fraction":ground.fraction,"color":PALETTE.rocket})
 	elif not weapon.is_empty() and unit.unit_id!="CARRIER":
 		slots.append(ordinary_slot(unit,weapon,"hull"))
+		if unit.weapon.has("cnc4_clip"):
+			var clip := clip_slot(unit)
+			if not clip.is_empty(): slots.append(clip)
 	if has_crew:
 		for passenger in unit.logistics.passengers:
 			if AlliedAbilities.alive(passenger) and passenger.embarked_in==unit:
@@ -149,24 +173,21 @@ static func building_state(building: Building) -> Dictionary:
 				var gun:=Garrison.weapon(passenger)
 				if not gun.is_empty():seats.append(slot("garrison"+str(seats.size()),passenger._cd_timer,passenger.special.get("garrison_reload_duration",gun.cooldown),weapon_color(gun)))
 		return visible_slots(seats,building.selected and building.is_operational())
-	if building.weapon.is_empty() or (building._cd<=0 and not (building.selected and building.is_operational())):return {}
-	return slot("building",building._cd,building.special.get("card_reload_duration",building.cooldown-float(building.data.get("fire_delay",0))),weapon_color(building.weapon))
+	if building.weapon.is_empty():return {}
+	var primary := slot("building",building._cd,building.special.get("card_reload_duration",building.cooldown-float(building.data.get("fire_delay",0))),weapon_color(building.weapon))
+	var ready: bool = building.selected and building.is_operational()
+	if building.weapon.has("cnc4_clip"):
+		var clip := clip_slot(building)
+		if not clip.is_empty(): return visible_slots([primary, clip], ready)
+	return primary if building._cd > 0 or ready else {}
 
 static func screen_center(unit, canvas: Node2D) -> Vector2:
 	var camera: Camera2D = unit.get_viewport().get_camera_2d()
 	var zoom: float = camera.zoom.x if camera != null else 1.0
 	# Keep the cooldown ring at the health bar's right end.
-	var half_width: float
-	var height: float
-	if unit is Building:
-		half_width = maxf(50.0, unit.radius * 2.4) * 0.5
-		height = -unit.radius * 2.9 + 3.0
-	else:
-		var bar: Rect2 = unit.hp_bar_rect()
-		half_width = bar.end.x
-		height = bar.get_center().y
-	return Layout.center(canvas, unit.presentation_position() if unit is Unit else unit.global_position,
-		half_width, height, zoom)
+	var bar: Rect2 = unit.hp_bar_rect()
+	var point: Vector2 = unit.presentation_position() if unit is Unit else unit.global_position
+	return Layout.center(canvas, point, bar.end.x, bar.get_center().y - unit._ground_lift_px(), zoom)
 
 static func screen_right_edge(center: Vector2, info: Dictionary = {}) -> Vector2:
 	return Layout.right_edge(center, info.mounts.size() if info.has("mounts") else 0)
@@ -217,7 +238,7 @@ static func _ring_face(radius: float, ink: Color, dot: bool) -> Texture2D:
 	_ring_faces[key] = stamp
 	return stamp
 
-static func paint_ring(canvas:Node2D,center:Vector2,radius:float,info:Dictionary) -> void:
+static func paint_ring(canvas:CanvasItem,center:Vector2,radius:float,info:Dictionary) -> void:
 	var ready: bool = info.left <= 0.0
 	var inactive: bool = info.get("inactive", false)
 	var ink: Color = info.color.darkened(0.55) if inactive else info.color

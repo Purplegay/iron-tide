@@ -594,21 +594,32 @@ static func _load_prop_entry(base_dir: String, pid: String, tint: Color) -> Dict
 	return result
 
 static func _load_tex(path: String, generate_mipmaps: bool = true) -> Texture2D:
-	if _tex_cache.has(path):
-		return _tex_cache[path]
-	if ResourceLoader.exists(path, "Texture2D"):
-		var res := ResourceLoader.load(path)
+	var cache_key := ("mip:" if generate_mipmaps else "nomip:") + path
+	if _tex_cache.has(cache_key):
+		return _tex_cache[cache_key]
+	var resolved := AssetIO.resolve_texture_path(path)
+	if ResourceLoader.exists(resolved, "Texture2D"):
+		var res := ResourceLoader.load(resolved)
 		if res is Texture2D:
-			_tex_cache[path] = res
-			return res
-	var abs_path := ProjectSettings.globalize_path(path)
-	if not FileAccess.file_exists(abs_path) and not FileAccess.file_exists(path):
+			var tex_res: Texture2D = res as Texture2D
+			if generate_mipmaps and not tex_res.has_mipmaps():
+				var img_res := tex_res.get_image()
+				if img_res != null and not img_res.is_empty() and not img_res.has_mipmaps():
+					img_res = img_res.duplicate() as Image
+					if img_res.is_compressed():
+						img_res.decompress()
+					img_res.generate_mipmaps()
+					tex_res = ImageTexture.create_from_image(img_res)
+			_tex_cache[cache_key] = tex_res
+			return tex_res
+	var abs_path := ProjectSettings.globalize_path(resolved)
+	if not FileAccess.file_exists(abs_path) and not FileAccess.file_exists(resolved):
 		return null
-	var img := Image.load_from_file(abs_path if FileAccess.file_exists(abs_path) else path)
+	var img := Image.load_from_file(abs_path if FileAccess.file_exists(abs_path) else resolved)
 	if img != null and not img.is_empty():
 		if generate_mipmaps and not img.has_mipmaps():
 			img.generate_mipmaps()
 		var tex := ImageTexture.create_from_image(img)
-		_tex_cache[path] = tex
+		_tex_cache[cache_key] = tex
 		return tex
 	return null

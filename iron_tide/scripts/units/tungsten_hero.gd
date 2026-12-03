@@ -41,7 +41,7 @@ static func defense_rank(unit) -> int:
 	return clampi(int(unit.special.get("hero_survival_rank", 0)), 0, OPEN_RANK) if active(unit) else 0
 
 static func promote(_meta, world, unit) -> void:
-	if not BattleRequest.extensions_enabled() or not AlliedAbilities.alive(unit) or unit.unit_id != "TNKD" or R.temporary(unit):
+	if not BattleRequest.extensions_enabled() or not AlliedAbilities.alive(unit) or unit.side != "ally" or BattleRequest.is_ai_house(unit.side) or unit.unit_id != "TNKD" or R.temporary(unit):
 		return
 	var deployed: Dictionary = world.allied_state.get_or_add("tungsten_deployed", {})
 	if deployed.has(unit.side):
@@ -180,7 +180,7 @@ static func tick(unit, dt: float) -> void:
 
 	# Defense Lv.5: slow self-repair while braced (1.8% missing HP/s)
 	if dr >= 5 and bool(s.braced) and unit.hp > 0.0 and unit.hp < unit.max_hp:
-		unit.hp = minf(unit.max_hp, unit.hp + (unit.max_hp - unit.hp) * 0.018 * dt)
+		unit.restore_hp_direct((unit.max_hp - unit.hp) * 0.018 * dt)
 
 	# Defense Lv.4: automatic proximity shockwave when enemy ground unit closes within 2.2 cells
 	if dr >= 4 and float(s.shock_cd) <= 0.0 and unit.embarked_in == null:

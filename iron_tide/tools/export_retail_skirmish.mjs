@@ -68,7 +68,7 @@ const roles={refinery:'Refinery',barracks:'Barracks',factory:'War',defense:'Defe
 const quotas=Object.fromEntries(Object.entries(roles).map(([k,v])=>[k,{ratio:+base.get(v.toLowerCase()+'ratio'),limit:+base.get(v.toLowerCase()+'limit')}]));
 const list=k=>general.get(k.toLowerCase()).split(',').map(Number);
 Object.assign(data,{triggers:rulesById,teams,formations,scripts,buildings,production,quotas,
-  team_delays:list('TeamDelays'),team_caps:list('TotalAITeamCap'),defense_caps:list('MaximumAIDefensiveTeams'),
+  virtual_purifiers:list('AIVirtualPurifiers'),team_delays:list('TeamDelays'),team_caps:list('TotalAITeamCap'),defense_caps:list('MaximumAIDefensiveTeams'),
   near_ready:+general.get('aiminorsuperreadypercent'),success_delta:+general.get('aitriggersuccessweightdelta'),
   failure_delta:+general.get('aitriggerfailureweightdelta')});
 fs.writeFileSync(output,JSON.stringify(data,null,2)+'\n');

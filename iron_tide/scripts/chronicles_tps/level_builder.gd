@@ -30,7 +30,7 @@ static func build_hearth_echo(parent: Node3D, chapter_data: Dictionary, already_
 	var mat_sandbag := ChroniclesNativeMaterials.sandbag()
 	var mat_brick := ChroniclesNativeMaterials.brick()
 	var mat_metal := ChroniclesNativeMaterials.soviet_steel()
-	var mat_soviet_red := _ally_house_armor_mat()
+	var mat_soviet_red := _ally_house_armor_mat(root)
 	var mat_pine := ChroniclesNativeMaterials.pine_foliage(false)
 	var mat_pine_snow := ChroniclesNativeMaterials.snow()
 
@@ -237,7 +237,7 @@ static func build_frozen_convoy_valley(parent: Node3D, chapter_data: Dictionary,
 	var mat_sandbag := ChroniclesNativeMaterials.sandbag()
 	var mat_brick := ChroniclesNativeMaterials.brick()
 	var mat_metal := ChroniclesNativeMaterials.soviet_steel()
-	var mat_soviet_red := _ally_house_armor_mat()
+	var mat_soviet_red := _ally_house_armor_mat(root)
 
 	# 1. 《红警3：起义时刻》罗马尼亚东欧古堡河谷原生 3D 地图（112m×144m 真实起伏山地 + 16 层地表/法线 + 原版古堡石墙/崖壁/石板泥路）
 	var uprising_map: ChroniclesUprisingMap = null
@@ -355,14 +355,18 @@ static func build_frozen_convoy_valley(parent: Node3D, chapter_data: Dictionary,
 	]:
 		_add_lamp_post(root, _grounded(uprising_map, lp[0]), lp[1], 0.70)
 
-	# 北端盟军封锁路障检查站（左右双起义 3D 战斗碉堡 + 可爆破横跨公路路障门岗）
-	ChroniclesRa3Props.spawn_vehicle(root, "sb_bunker", _grounded(uprising_map, Vector3(-12.8, 0.0, -34.0)), 6.4, 24.0, false, "ValleyWestBunker")
+	# 北端盟军封锁路障检查站（左右双起义 3D 战斗碉堡 + 可爆破横跨公路路障门岗，统一接入敌方阵营色）
+	ChroniclesRa3Props.spawn_vehicle(root, "sb_bunker", _grounded(uprising_map, Vector3(-12.8, 0.0, -34.0)), 6.4, 24.0, false, "ValleyWestBunker", ChroniclesCatalog.enemy_house_hex(), "enemy")
 	_add_collider_box(root, "ValleyWestBunkerCol", _grounded(uprising_map, Vector3(-12.8, 1.6, -34.0)), Vector3(5.0, 3.2, 5.0), 1)
-	ChroniclesRa3Props.spawn_vehicle(root, "sb_bunker", _grounded(uprising_map, Vector3(12.8, 0.0, -34.0)), 6.4, -24.0, false, "ValleyEastBunker")
+	ChroniclesRa3Props.spawn_vehicle(root, "sb_bunker", _grounded(uprising_map, Vector3(12.8, 0.0, -34.0)), 6.4, -24.0, false, "ValleyEastBunker", ChroniclesCatalog.enemy_house_hex(), "enemy")
 	_add_collider_box(root, "ValleyEastBunkerCol", _grounded(uprising_map, Vector3(12.8, 1.6, -34.0)), Vector3(5.0, 3.2, 5.0), 1)
 
 	var roadblock_pos := _grounded(uprising_map, Vector3(0.0, 0.0, -34.5))
-	var roadblock_node := _build_roadblock_gate(root, roadblock_pos, mat_metal, ChroniclesNativeMaterials.soviet_red_armor())
+	var mat_enemy_gate := _enemy_house_armor_mat()
+	var roadblock_node := _build_roadblock_gate(root, roadblock_pos, mat_metal, mat_enemy_gate)
+	if roadblock_node != null:
+		roadblock_node.set_meta("house_std_mats", [mat_enemy_gate])
+		roadblock_node.set_meta("ra3_house_side", "enemy")
 
 	# 峡谷外围起义 3D 巨岩与雪林松树峭壁围挡（外推至 ±33m，三路完全畅通）
 	var rock_z := -44.0
@@ -431,7 +435,7 @@ static func build_river_bridgehead(parent: Node3D, chapter_data: Dictionary, alr
 	var mat_wood := ChroniclesNativeMaterials.wood()
 	var mat_sandbag := ChroniclesNativeMaterials.sandbag()
 	var mat_metal := ChroniclesNativeMaterials.soviet_steel()
-	var mat_soviet_red := _ally_house_armor_mat()
+	var mat_soviet_red := _ally_house_armor_mat(root)
 
 	# 1. 《红警3：起义时刻》黑狱盟军主基地原生 3D 战役地图（176m×176m 超大要塞台地 + 239 段军事基地道路 + 302 原版 3D 设施）
 	var uprising_map: ChroniclesUprisingMap = null
@@ -601,7 +605,7 @@ static func build_vladivostok_boss(parent: Node3D, chapter_data: Dictionary, alr
 	var mat_wood := ChroniclesNativeMaterials.wood()
 	var mat_sandbag := ChroniclesNativeMaterials.sandbag()
 	var mat_metal := ChroniclesNativeMaterials.soviet_steel()
-	var mat_soviet_red := _ally_house_armor_mat()
+	var mat_soviet_red := _ally_house_armor_mat(root)
 
 	var uprising_map: ChroniclesUprisingMap = null
 	var map_id_to_load := "vladivostok_harbor" if ChroniclesUprisingMap.has_map("vladivostok_harbor") else "blacksite_base"
@@ -723,11 +727,31 @@ static func build_vladivostok_boss(parent: Node3D, chapter_data: Dictionary, alr
 		},
 	}
 
-static func _ally_house_armor_mat() -> StandardMaterial3D:
+static func _ally_house_armor_mat(owner_node: Node = null) -> StandardMaterial3D:
 	var base := ChroniclesNativeMaterials.soviet_red_armor()
 	var m := base.duplicate() as StandardMaterial3D
 	if m != null:
 		m.albedo_color = ChroniclesCatalog.ally_house_color()
+		if owner_node != null:
+			var arr: Array = owner_node.get_meta("house_std_mats", [])
+			arr.append(m)
+			owner_node.set_meta("house_std_mats", arr)
+			owner_node.set_meta("ra3_house_side", "ally")
+			owner_node.set_meta("ra3_house_color", m.albedo_color)
+		return m
+	return base
+
+static func _enemy_house_armor_mat(owner_node: Node = null) -> StandardMaterial3D:
+	var base := ChroniclesNativeMaterials.soviet_red_armor()
+	var m := base.duplicate() as StandardMaterial3D
+	if m != null:
+		m.albedo_color = ChroniclesCatalog.enemy_house_color()
+		if owner_node != null:
+			var arr: Array = owner_node.get_meta("house_std_mats", [])
+			arr.append(m)
+			owner_node.set_meta("house_std_mats", arr)
+			owner_node.set_meta("ra3_house_side", "enemy")
+			owner_node.set_meta("ra3_house_color", m.albedo_color)
 		return m
 	return base
 
@@ -990,7 +1014,7 @@ static func _add_mesh_box(parent: Node3D, node_name: String, pos: Vector3, size:
 	parent.add_child(mi)
 	return mi
 
-static func _build_radio_post(parent: Node3D, pos: Vector3, _mat_wood: Material, mat_metal: Material, _mat_red: Material) -> Node3D:
+static func _build_radio_post(parent: Node3D, pos: Vector3, _mat_wood: Material, mat_metal: Material, mat_red: Material) -> Node3D:
 	var post := Node3D.new()
 	post.name = "FieldRadioPost"
 	post.position = pos
@@ -1029,8 +1053,8 @@ static func _build_radio_post(parent: Node3D, pos: Vector3, _mat_wood: Material,
 	dish.name = "RadarDish"
 	dish.position = Vector3(0, 4.75, -0.25)
 	post.add_child(dish)
-	var mat_red := ChroniclesNativeMaterials.soviet_red_armor()
-	_add_mesh_box(dish, "DishBar", Vector3(0, 0, 0), Vector3(2.1, 0.22, 0.18), mat_red)
+	var dish_mat := mat_red if mat_red != null else _ally_house_armor_mat(post)
+	_add_mesh_box(dish, "DishBar", Vector3(0, 0, 0), Vector3(2.1, 0.22, 0.18), dish_mat)
 	_add_mesh_box(dish, "DishWingL", Vector3(-0.95, 0, 0.25), Vector3(0.22, 0.5, 0.65), mat_metal)
 	_add_mesh_box(dish, "DishWingR", Vector3(0.95, 0, 0.25), Vector3(0.22, 0.5, 0.65), mat_metal)
 	return dish

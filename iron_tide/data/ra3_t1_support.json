@@ -1,0 +1,144 @@
+{
+  "buildings": [
+    {
+      "id": "R3S_BUNKER",
+      "name": "工程师地堡",
+      "faction": "ra3_soviet",
+      "role": "structure",
+      "role_name": "防御建筑",
+      "cost": 500,
+      "hp": 1500,
+      "armor": "structure",
+      "ra2_armor": "steel",
+      "radius": 22,
+      "sight": 330,
+      "tags": [
+        "structure",
+        "defense"
+      ],
+      "builds": [],
+      "desc": "工程师就地建造，可驻扎五名步兵。",
+      "ra2": true,
+      "foundation": "2x2",
+      "ra2_prereq": [],
+      "tech_level": 1,
+      "garrison_slots": 5,
+      "fire_ports": [
+        [
+          5,
+          18
+        ],
+        [
+          -14,
+          15
+        ],
+        [
+          21,
+          9
+        ],
+        [
+          -21,
+          10
+        ],
+        [
+          11,
+          17
+        ]
+      ],
+      "garrison_weapons": {
+        "UCPara": {
+          "name": "UCPara",
+          "attack_type": "bullet",
+          "damage": 30,
+          "cooldown": 1,
+          "range": 330,
+          "projectile_speed": 1100,
+          "burst": 1,
+          "burst_delay": 0.12,
+          "aoe": 0,
+          "min_range": 0,
+          "ra2_weapon_id": "YR_SOV_UCPara",
+          "ra2_warhead": "YR_SOV_SSAB",
+          "ra2_projectile": "InvisibleHigh",
+          "ra2_aa": false,
+          "report": "AlliedOccupiedAttack"
+        },
+        "UCElitePara": {
+          "name": "UCElitePara",
+          "attack_type": "bullet",
+          "damage": 40,
+          "cooldown": 1,
+          "range": 330,
+          "projectile_speed": 1100,
+          "burst": 1,
+          "burst_delay": 0.12,
+          "aoe": 0,
+          "min_range": 0,
+          "ra2_weapon_id": "YR_SOV_UCElitePara",
+          "ra2_warhead": "YR_SOV_SSAB",
+          "ra2_projectile": "InvisibleHigh",
+          "ra2_aa": false,
+          "report": "AlliedOccupiedAttack"
+        },
+        "UCM1Carbine": {
+          "name": "UCM1Carbine",
+          "attack_type": "bullet",
+          "damage": 20,
+          "cooldown": 1.3333333333333333,
+          "range": 330,
+          "projectile_speed": 1100,
+          "burst": 1,
+          "burst_delay": 0.12,
+          "aoe": 0,
+          "min_range": 0,
+          "ra2_weapon_id": "YR_SOV_UCM1Carbine",
+          "ra2_warhead": "YR_SOV_SSAB",
+          "ra2_projectile": "InvisibleHigh",
+          "ra2_aa": false,
+          "report": "SovietOccupiedAttack"
+        },
+        "UCEliteM1Carbine": {
+          "name": "UCEliteM1Carbine",
+          "attack_type": "bullet",
+          "damage": 30,
+          "cooldown": 1.3333333333333333,
+          "range": 330,
+          "projectile_speed": 1100,
+          "burst": 1,
+          "burst_delay": 0.12,
+          "aoe": 0,
+          "min_range": 0,
+          "ra2_weapon_id": "YR_SOV_UCEliteM1Carbine",
+          "ra2_warhead": "YR_SOV_SSAB",
+          "ra2_projectile": "InvisibleHigh",
+          "ra2_aa": false,
+          "report": "SovietOccupiedAttack"
+        }
+      },
+      "adjacent": 2,
+      "base_normal": false,
+      "build_time_multiplier": 1,
+      "ra3_angle": 225,
+      "ra3_source": "SovietBunker",
+      "build_time": 10,
+      "production_seconds_native": true,
+      "cnc4_model": "res://assets/ra3/t1_soviet/R3S_BUNKER/",
+      "cnc4_scale": 1.0,
+      "cnc4_frame_size": 240,
+      "power": 0
+    }
+  ],
+  "source_buildings": {
+    "R3S_BUNKER": {
+      "owner": [
+        "RA3Soviet"
+      ]
+    }
+  },
+  "art": {
+    "R3S_BUNKER": {
+      "cameo": "res://assets/ra3/t1_soviet/R3S_BUNKER/button.png",
+      "portrait": "res://assets/ra3/t1_soviet/R3S_BUNKER/portrait.png"
+    }
+  }
+}

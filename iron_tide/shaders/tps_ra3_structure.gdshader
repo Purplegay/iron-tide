@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
+#define PASSIVE_STAGE_MESH
+#include "res://shaders/stage_status.gdshaderinc"
 
 uniform sampler2D diffuse_map : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic;
@@ -25,6 +27,9 @@ varying float v_world_y;
 
 void vertex() {
 	v_world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+	if (fracture_side != 0.0) {
+		MODELVIEW_MATRIX[3].xy += fracture_offset(MODELVIEW_MATRIX[3].z, PROJECTION_MATRIX[1][1], VIEWPORT_SIZE.y);
+	}
 }
 
 void fragment() {
@@ -82,4 +87,8 @@ void fragment() {
 	em += vec3(1.0, 0.42, 0.18) * hf * 0.24;
 	em += build_glow_color * build_edge * 1.85;
 	EMISSION = em;
+	if (stage_status != vec4(0.0)) {
+		float rim = pow(1.0 - clamp(abs(dot(normalize(NORMAL), VIEW)), 0.0, 1.0), 2.0);
+		ALBEDO = status_color(ALBEDO, FRAGCOORD.xy, rim);
+	}
 }

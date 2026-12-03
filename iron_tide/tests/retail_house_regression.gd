@@ -249,6 +249,9 @@ func hunt_sequence() -> void:
 	var victim=battle.spawn_unit("HARV","ally",point+Vector2(65,0))
 	var next=battle.spawn_unit("HTNK","ally",point+Vector2(50,0))
 	Retail.tick(ai,8)
+	check(not ai.ai_state[Retail.TEAMS].has("hunter"),"standard AIMD selection does not force an untriggered hunter team")
+	# Exercise the full legacy hunter sequence explicitly, independently of selection.
+	Retail.recruit(ai,ai.ai_state[Retail.TEAMS],"hunter","hunter",Retail.RULES.data.rows.hunter)
 	var j:Dictionary=ai.ai_state[Retail.TEAMS].get("hunter",{})
 	check(j.get("target")==victim,"hunter first selects the harvester")
 	if j.get("target")==victim:

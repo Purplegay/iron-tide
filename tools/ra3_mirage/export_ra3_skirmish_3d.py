@@ -7,7 +7,7 @@ pack for Iron Tide's real-time 3D RTS skirmish backdrop renderer:
   - terrain_splat.png          (full map primary/secondary texture slot + smooth blend weights)
   - water_depth.png            (exact seabed depth & shoreline mask for 3D tropical ocean shader)
   - roads.json + textures/     (original 3D spline roads with DDS textures)
-  - props/*.json + textures/ + placements.json (all ~985 native 3D W3D static meshes & 512px DDS)
+  - props/*.json + textures/ + placements.json (all ~985 native 3D W3D static meshes & native-resolution DDS)
 
 Usage:
     python tools/ra3_mirage/export_ra3_skirmish_3d.py
@@ -18,7 +18,9 @@ import argparse
 import io
 import json
 import math
+import os
 import re
+import shutil
 import struct
 import sys
 import time
@@ -26,12 +28,46 @@ from collections import Counter
 from pathlib import Path
 from PIL import Image
 
+
+def _atomic_save_img(im: Image.Image, dest: Path, **save_kw) -> None:
+    if dest.exists():
+        return
+    tmp = dest.with_name(f".{dest.name}.{os.getpid()}.tmp")
+    try:
+        im.save(tmp, **save_kw)
+        try:
+            os.replace(tmp, dest)
+        except OSError:
+            if not dest.exists():
+                raise
+            tmp.unlink(missing_ok=True)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _atomic_write_text(dest: Path, text: str) -> None:
+    if dest.exists():
+        return
+    tmp = dest.with_name(f".{dest.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        try:
+            os.replace(tmp, dest)
+        except OSError:
+            if not dest.exists():
+                raise
+            tmp.unlink(missing_ok=True)
+    finally:
+        tmp.unlink(missing_ok=True)
+
 ROOT = Path(__file__).resolve().parents[2]
 IRON_TIDE = ROOT / "iron_tide"
 TOOLS = ROOT / "tools/ra3_mirage"
 sys.path.insert(0, str(TOOLS))
 import extract_uprising as eu
 import import_uprising_map as ium
+import uprising_civilian_sites
+from uprising_map_effects import export_color_grade
 
 DEFAULT_GAME = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Command and Conquer Red Alert 3 Uprising\Data")
 DEFAULT_OUT_ROOT = IRON_TIDE / "assets/ra3/skirmish_3d"
@@ -39,6 +75,8 @@ DEFAULT_OUT_ROOT = IRON_TIDE / "assets/ra3/skirmish_3d"
 # Exclude dynamic RTS combat units, playable structures, and neutral buildings spawned separately in 2D
 EXCLUDE_EXACT = {
     "OilDerrick", "YU_TikiHut01", "ObservationPostTechStructure",
+    "HospitalTechStructure", "GarageTechStructure", "ShipYardTechStructure",
+    "VeterancyTechStructure", "AirportTechStructure",
 }
 EXCLUDE_PREFIXES = (
     "*", "Allied", "Soviet", "Japan", "Amb_", "AmbStream", "Audio", "FX",
@@ -48,21 +86,51 @@ EXCLUDE_PREFIXES = (
 ALLOW_ORE_UNDERWATER = True
 
 
-def parse_standing_water_height(chunks: dict) -> float:
+def blend_phase(tile_id: int, x: int, y: int) -> int:
+    # The low two bits select one of four subcells inside each of 4x4 macrotiles.
+    tex_x = 2 * ((tile_id >> 2) % 4) + (tile_id & 1)
+    tex_y = 2 * ((tile_id >> 4) % 4) + ((tile_id >> 1) & 1)
+    return ((tex_x - x) % 8) + 8 * ((tex_y - y) % 8)
+
+
+def parse_standing_water_areas(chunks: dict) -> list[tuple[float, list[tuple[float, float]]]]:
+    areas: list[tuple[float, list[tuple[float, float]]]] = []
     if "StandingWaterAreas" in chunks:
         _, swa = chunks["StandingWaterAreas"]
         p = 0
         cnt = struct.unpack_from("<I", swa, p)[0]; p += 4
-        if cnt > 0:
+        for _ in range(cnt):
             p += 4
             nl = struct.unpack_from("<H", swa, p)[0]; p += 2 + nl
             ll = struct.unpack_from("<H", swa, p)[0]; p += 2 + ll
             p += 5
             bl = struct.unpack_from("<H", swa, p)[0]; p += 2 + bl
             sl = struct.unpack_from("<H", swa, p)[0]; p += 2 + sl
-            npts = struct.unpack_from("<I", swa, p)[0]; p += 4 + npts * 8
-            wh = struct.unpack_from("<I", swa, p)[0]
-            return float(wh)
+            npts = struct.unpack_from("<I", swa, p)[0]; p += 4
+            pts = [struct.unpack_from("<ff", swa, p + i * 8) for i in range(npts)]
+            p += npts * 8
+            wh = float(struct.unpack_from("<I", swa, p)[0]); p += 4
+            shl = struct.unpack_from("<H", swa, p)[0]; p += 2 + shl
+            tl = struct.unpack_from("<H", swa, p)[0]; p += 2 + tl
+            areas.append((wh, pts))
+    return areas
+
+
+def point_in_poly(x: float, y: float, poly: list[tuple[float, float]]) -> bool:
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if ((y1 > y) != (y2 > y)) and (x < (x2 - x1) * (y - y1) / (y2 - y1 + 1e-12) + x1):
+            inside = not inside
+    return inside
+
+
+def parse_standing_water_height(chunks: dict) -> float:
+    areas = parse_standing_water_areas(chunks)
+    if areas:
+        return areas[0][0]
     if "GlobalWaterSettings" in chunks:
         _, gws = chunks["GlobalWaterSettings"]
         _, wh = struct.unpack_from("<If", gws, 0)
@@ -70,8 +138,30 @@ def parse_standing_water_height(chunks: dict) -> float:
     return 200.0
 
 
+def export_sea_ore(pool, shared_root: Path):
+    """Bake Uprising OreNode OVER_WATER at rest, including its water-only platform."""
+    import gzip
+    import tempfile
+    import struct
+    target = shared_root / "props" / "sea_ore.json.bin"
+    with tempfile.TemporaryDirectory() as stage:
+        parts = []
+        for model in ("NBORENODE1W_SKN", "NBORENODE1_GAGW_SKN", "NEUTRAL_ORENODE_PLATFORM"):
+            extract_prop_hd(pool, model, 0.1, Path(stage), Path(stage), {})
+            doc = json.loads((Path(stage) / (model.lower() + ".json")).read_text())
+            parts.extend(doc["parts"])
+        textures = {p.stem.lower(): p.name for p in (shared_root / "textures").iterdir()
+                    if p.suffix in (".png", ".webp")}
+        for part in parts:
+            for key in ("diffuse", "normal", "spec"):
+                if part.get(key):
+                    part[key] = textures[Path(part[key]).stem.lower()]
+        raw = json.dumps({"template": "OreNode", "parts": parts}, separators=(",", ":")).encode()
+        target.write_bytes(b"ITGZ" + struct.pack("<I", len(raw)) + gzip.compress(raw, mtime=0))
+
+
 def extract_prop_hd(pool: ium.StreamPool, template_name: str, scale: float, props_dir: Path, tex_dir: Path, exported_tex: dict[str, str]):
-    """Extract W3D static 3D prop with 512px diffuse + normal textures."""
+    """Extract W3D static 3D prop with native-resolution diffuse + normal textures."""
     go_row = pool.rows_by_name.get("gameobject:" + template_name.lower())
     container = None
     direct_meshes = []
@@ -164,7 +254,7 @@ def extract_prop_hd(pool: ium.StreamPool, template_name: str, scale: float, prop
         "aabb_max": [round(x, 3) for x in max_v],
         "parts": parts,
     }
-    (props_dir / f"{pid}.json").write_text(json.dumps(out_obj, separators=(",", ":")), encoding="utf-8")
+    _atomic_write_text(props_dir / f"{pid}.json", json.dumps(out_obj, separators=(",", ":")))
     return {
         "prop_id": pid,
         "template": template_name,
@@ -243,27 +333,35 @@ def parse_w3d_mesh_hd(pool: ium.StreamPool, m_row: dict, poses: list, bone_idx: 
     if not diff_asset or "fxlenzflare" in diff_asset.lower():
         return None
 
-    def export_tex(asset_name: str, max_dim: int = 512) -> str:
+    def export_tex(asset_name: str) -> str:
         if asset_name in exported_tex:
             return exported_tex[asset_name]
+        fname = ium.safe_id(asset_name.split(":", 1)[1]) + ".png"
+        if (tex_dir / fname).exists():
+            exported_tex[asset_name] = fname
+            return fname
         trow = pool.rows_by_name.get(asset_name.lower())
         if not trow:
             return ""
         im = ium.decode_dds_to_image(pool.get_bin(trow))
         if im is None:
             return ""
-        if max(im.width, im.height) > max_dim:
-            im.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
-        fname = ium.safe_id(asset_name.split(":", 1)[1]) + ".png"
-        im.save(tex_dir / fname, format="PNG", optimize=True)
+        _atomic_save_img(im, tex_dir / fname, format="PNG", optimize=True)
         exported_tex[asset_name] = fname
         return fname
 
-    diff_file = export_tex(diff_asset, 512)
+    diff_file = export_tex(diff_asset)
     if not diff_file:
         return None
     nrm_asset = mat_tex.get("NormalMap") or mat_tex.get("BumpTexture") or ""
-    nrm_file = export_tex(nrm_asset, 512) if nrm_asset else ""
+    nrm_file = export_tex(nrm_asset) if nrm_asset else ""
+    spm_asset = mat_tex.get("SpecMap") or mat_tex.get("SpecularMap") or ""
+    if not spm_asset:
+        for k, v in mat_tex.items():
+            if "spec" in k.lower() or "_spm" in v.lower():
+                spm_asset = v
+                break
+    spm_file = export_tex(spm_asset) if spm_asset else ""
 
     verts_out = []
     norms_out = []
@@ -298,6 +396,7 @@ def parse_w3d_mesh_hd(pool: ium.StreamPool, m_row: dict, poses: list, bone_idx: 
     return {
         "diffuse": diff_file,
         "normal": nrm_file,
+        "spec": spm_file,
         "alpha_test": alpha_test or is_foliage,
         "double_sided": is_foliage,
         "vertices": verts_out,
@@ -305,6 +404,127 @@ def parse_w3d_mesh_hd(pool: ium.StreamPool, m_row: dict, poses: list, bone_idx: 
         "uvs": uvs_out,
         "indices": indices,
     }
+
+
+class _PoolReaderAdapter:
+    """Adapts import_uprising_map.StreamPool (Static + Global + WBData + Map) to import_chronicles_animated.StreamReader API."""
+    def __init__(self, pool: ium.StreamPool):
+        self.pool = pool
+        self.rows = {r["name"]: r for r in pool.rows_by_id.values()}
+
+    def raw(self, row, part="bin"):
+        if part == "bin":
+            return self.pool.get_bin(row)
+        if part == "imp":
+            return self.pool.get_imp(row)
+        return b""
+
+    def refs(self, row):
+        return self.pool.ref_names(row)
+
+    def find_ci(self, prefix: str, stem: str):
+        return self.pool.rows_by_name.get(f"{prefix}:{stem}".lower())
+
+
+def export_ore_mechanism(reader, sdir: Path):
+    """Only the land OreNode GAG contains the turntable and crane."""
+    import import_chronicles_animated as ica
+    import tempfile
+    with tempfile.TemporaryDirectory() as stage:
+        skin = ica.extract_container_skinned(reader, "NBORENODE1_GAG_SKN", Path(stage),
+                                             {"1f82d8c3": "BONE_TABLE"}, allow_texture0=True)
+        if not skin or not skin["meshes"] or not any(b["name"] == "BONE_TABLE" for b in skin["bones"]):
+            raise ValueError("Missing OreNode turntable")
+        clips = {}
+        for key, name in (("drop", "NBORENODE1_GAG_DROP"), ("fill", "NBORENODE1_GAG_FILL"),
+                          ("return", "NBORENODE1_GAG_RETURN"), ("gold_drop", "ORE_GOLD_N1DROP")):
+            clips[key] = ica.decode_animation(reader, reader.find_ci("W3DAnimation", name))
+        for texture in Path(stage).glob("*.png"):
+            target = sdir / texture.name
+            if not target.exists():
+                target.write_bytes(texture.read_bytes())
+        (sdir / "mechanism.json").write_text(json.dumps({"skin": skin, "clips": clips},
+                                                         separators=(",", ":")), encoding="utf-8")
+
+
+def export_map_structures_3d(pool: ium.StreamPool, struct_root: Path, templates: set[str]):
+    """Export authentic animated 3D RA3 map neutral structures & OreNode (skin + idle anims + PBR textures)."""
+    import import_chronicles_animated as ica
+    struct_root.mkdir(parents=True, exist_ok=True)
+    reader = _PoolReaderAdapter(pool)
+
+    def clean_filter(mesh_id: str) -> bool:
+        up = mesh_id.upper()
+        return any(k in up for k in ("_FILL", "FXLENZ", "OBBOX", "SHADOW", "COLLISION", "GARRISON_WALL", "ALERTLIGHT", "HOUSECOLOR"))
+
+    specs = [
+        ("yu_tikihut01", "YU_TIKIHUT01", {}, []),
+        ("nu_obspost", "NUOBSERVATIONPOSTTECHSTRUCTURE", {"idle": "NUOBSERVATIONPOSTTECHSTRUCTURE"}, []),
+        ("nb_oilderrick", "NBOILDERRICK", {"idle": "NBOILDERRICK"}, [
+            {"slot": "platform", "container": "NEUTRAL_PLATFORM", "anim": ""},
+        ]),
+        ("nb_orenode", "NBORENODE1_SKN", {}, [
+            {"slot": "platform", "container": "NEUTRAL_ORENODE_PLATFORM", "anim": ""},
+            {"slot": "ore_gold", "container": "ORE_GOLD_SKN", "anim": "ORE_GOLD_N1IDLA"},
+        ]),
+    ]
+
+    for template, spec in {
+        "HospitalTechStructure": ("nu_hospital", "NUHOSPITALTECHSTRUCTURE", {}, []),
+        "GarageTechStructure": ("nu_garage", "AUTOPARTSSTORETECHSTRUCTURE", {}, []),
+        "ShipYardTechStructure": ("nu_shipyard", "SHIPHANGARTECHSTRUCTURE", {"idle": "SHIPHANGARTECHSTRUCTURE_STILL"}, []),
+        "VeterancyTechStructure": ("nu_veterancy", "VETERANCYGRANTERTECHSTRUCTURE", {}, []),
+        "AirportTechStructure": ("nu_airport", "NUAIRPORTTECHSTRUCTURE", {}, []),
+    }.items():
+        if template in templates:
+            specs.append(spec)
+    for token, model, _, _ in uprising_civilian_sites.sites(templates).values():
+        specs.append((token.lower(), model, {}, []))
+    for sid, cname, anim_map, extra_specs in specs:
+        sdir = struct_root / sid
+        if (sdir / "skin.json").exists() and (sid != "nb_orenode" or (sdir / "mechanism.json").exists()):
+            continue
+        stage_dir = struct_root / f".{sid}.{os.getpid()}.tmp"
+        if stage_dir.exists():
+            shutil.rmtree(stage_dir, ignore_errors=True)
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            skin = ica.extract_container_skinned(reader, cname, stage_dir, {}, mesh_filter=clean_filter, allow_texture0=True)
+            if not skin or not skin["meshes"]:
+                print(f"  [WARN] Failed to extract 3D structure {sid} ({cname})", flush=True)
+                continue
+            (stage_dir / "skin.json").write_text(json.dumps(skin, separators=(",", ":")), encoding="utf-8")
+
+            anims_out = {}
+            for ak, aname in anim_map.items():
+                arow = reader.find_ci("W3DAnimation", aname)
+                if arow:
+                    anims_out[ak] = ica.decode_animation(reader, arow)
+            (stage_dir / "animations.json").write_text(json.dumps(anims_out, separators=(",", ":")), encoding="utf-8")
+
+            if sid == "nb_orenode":
+                export_ore_mechanism(reader, stage_dir)
+            extras_out = []
+            for ex in extra_specs:
+                eskin = ica.extract_container_skinned(reader, ex["container"], stage_dir, {}, mesh_filter=clean_filter, allow_texture0=True)
+                if not eskin or not eskin["meshes"]:
+                    continue
+                eanim = None
+                if ex.get("anim"):
+                    earow = reader.find_ci("W3DAnimation", ex["anim"])
+                    if earow:
+                        eanim = ica.decode_animation(reader, earow)
+                extras_out.append({"slot": ex["slot"], "skin": eskin, "anim": eanim})
+            (stage_dir / "extras.json").write_text(json.dumps(extras_out, separators=(",", ":")), encoding="utf-8")
+            try:
+                if not sdir.exists():
+                    stage_dir.rename(sdir)
+            except OSError:
+                pass
+            print(f"  3D Structure '{sid}': {len(skin['meshes'])} meshes, {len(anims_out)} anims, {len(extras_out)} extras", flush=True)
+        finally:
+            if stage_dir.exists():
+                shutil.rmtree(stage_dir, ignore_errors=True)
 
 
 def main():
@@ -316,25 +536,39 @@ def main():
     ap.add_argument("--out-id", default="ra3_infinity_isle")
     ap.add_argument("--sage-per-cell", type=float, default=50.0)
     ap.add_argument("--scale", type=float, default=0.1, help="3D units per SAGE unit (0.1 => 1 RA3 tile = 1.0 unit)")
-    ap.add_argument("--grid-step", type=int, default=2, help="Heightmap mesh vertex stride in RA3 tiles (2 => ~65k verts)")
+    ap.add_argument("--grid-step", type=int, default=1, help="Heightmap mesh vertex stride in RA3 tiles (1 => full native 590x440 precision)")
+    ap.add_argument("--shared-root", type=Path, default=None, help="Shared asset root for deduplicated props/textures/structures/ea_fx/ea_decals")
     args = ap.parse_args()
 
+    mbig = eu.Big(args.game / args.big)
+    map_key = ium.resolve_map_key(mbig, args.map)
+    args.map = Path(map_key.replace(chr(92), '/')).stem
     out_dir = DEFAULT_OUT_ROOT / args.out_id
-    props_dir = out_dir / "props"
-    tex_dir = out_dir / "textures"
-    for d in (props_dir, tex_dir):
-        if d.exists():
-            for old in d.iterdir():
-                if old.is_file():
-                    old.unlink()
-    props_dir.mkdir(parents=True, exist_ok=True)
-    tex_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    shared_root = args.shared_root
+    if shared_root is not None:
+        props_dir = shared_root / "props"
+        tex_dir = shared_root / "textures"
+        ea_fx_shared_dir = shared_root / "ea_fx"
+        ea_decals_dir = shared_root / "ea_decals"
+        struct_root = shared_root / "structures"
+        for d in (props_dir, tex_dir, ea_fx_shared_dir, ea_decals_dir, struct_root):
+            d.mkdir(parents=True, exist_ok=True)
+    else:
+        props_dir = out_dir / "props"
+        tex_dir = out_dir / "textures"
+        ea_fx_shared_dir = out_dir / "ea_fx"
+        ea_decals_dir = out_dir / "ea_decals"
+        struct_root = out_dir / "structures"
+        for d in (props_dir, tex_dir):
+            if d.exists():
+                for old in d.iterdir():
+                    if old.is_file():
+                        old.unlink()
+        props_dir.mkdir(parents=True, exist_ok=True)
+        tex_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"=== Exporting Full Real-3D RA3 Skirmish Map: {args.map} -> {out_dir} ===", flush=True)
-    mbig = eu.Big(args.game / args.big)
-    map_key = next((k for k in mbig.entries if args.map.lower() in k.lower() and k.lower().endswith(".map")), None)
-    if not map_key:
-        raise FileNotFoundError(f"Map {args.map} not found in {args.big}")
     map_dir_prefix = map_key.rsplit("\\", 1)[0] + "\\"
     strings, chunks = ium.parse_ckmp(mbig.read(map_key))
 
@@ -343,8 +577,25 @@ def main():
     w, h, border = struct.unpack_from("<III", hmd, 0)
     num_borders = struct.unpack_from("<I", hmd, 12)[0]
     u16s = struct.unpack_from(f"<{w * h}H", hmd, 16 + num_borders * 16 + 4)
+    water_areas = parse_standing_water_areas(chunks)
     water_z = parse_standing_water_height(chunks)
     land_base_z = 210.0  # Main island flat datum
+
+    # Fast bounding-box + polygon check for StandingWaterAreas (handles partial/multi-point water polygons)
+    water_polys = []
+    for wh_a, pts_a in water_areas:
+        if len(pts_a) >= 3:
+            xs = [p[0] for p in pts_a]
+            ys = [p[1] for p in pts_a]
+            water_polys.append((wh_a, min(xs), max(xs), min(ys), max(ys), pts_a))
+
+    def water_height_at_sage(wx: float, wy: float) -> float | None:
+        if not water_polys:
+            return None
+        for wh_a, x0, x1, y0, y1, pts_a in water_polys:
+            if x0 <= wx <= x1 and y0 <= wy <= y1 and point_in_poly(wx, wy, pts_a):
+                return wh_a
+        return None
 
     play_w = w - 2 * border
     play_h = h - 2 * border
@@ -354,7 +605,9 @@ def main():
     def h_grid(gx: int, gy: int) -> float:
         gx = max(0, min(w - 1, gx))
         gy = max(0, min(h - 1, gy))
-        return u16s[gy * w + gx] * 10.0 / 256.0
+        z = u16s[gy * w + gx] * 10.0 / 256.0
+        # Preserve the full height range, including inland ridges.
+        return z
 
     def h_world(wx: float, wy: float) -> float:
         fx = wx / 10.0 + border
@@ -364,23 +617,17 @@ def main():
         return (h_grid(ix, iy) * (1 - tx) + h_grid(ix + 1, iy) * tx) * (1 - ty) + \
                (h_grid(ix, iy + 1) * (1 - tx) + h_grid(ix + 1, iy + 1) * tx) * ty
 
-    # Visual height function:
-    # - Underwater (< 200): full deep real 3D seabed down to -15.5 units for dramatic depth parallax!
-    # - Land plateau (210): Y = 0.0 (exact 2D logical plane alignment!)
-    # - Central highland (280): smooth 3D relief up to +1.85 units (crisp 3D cliff + slopes while keeping 2D footprints tight!)
-    def vis_y_3d(z_sage: float) -> float:
-        if z_sage < water_z:
-            # Below water: deep real 3D ocean floor (-0.35 down to -16.0)
-            return -0.35 - (water_z - z_sage) * args.scale
-        elif z_sage <= land_base_z:
-            # Beach slope from water (-0.35) up to land (0.0)
-            t = (z_sage - water_z) / max(0.1, land_base_z - water_z)
-            return -0.35 * (1.0 - t)
-        else:
-            # Highland relief: crisp 3D elevation without misaligning 2D unit footprints
-            return (z_sage - land_base_z) * 0.026
+    # 100% AUTHENTIC UNCOMPRESSED 1:1 RA3 UPRISING HEIGHTS!
+    # - Seabed (45.0)       -> -16.50 3D units
+    # - Water level (200.0) ->  -1.00 3D units (authentic coastal beach slope!)
+    # - Main islands (210.0)->   0.00 3D units
+    # - Highland (280.0)    ->  +7.00 3D units (full dramatic RA3 cliff height, zero flattening!)
+    water_y_3d = round((water_z - land_base_z) * args.scale, 3)
 
-    # Export full map (including border ocean!) at grid_step stride
+    def vis_y_3d(z_sage: float) -> float:
+        return (z_sage - land_base_z) * args.scale
+
+    # Export full map (including border ocean!) at native grid_step=1 resolution (590x440)
     step = args.grid_step
     gxs = list(range(0, w, step))
     if gxs[-1] != w - 1:
@@ -392,18 +639,85 @@ def main():
     vh = len(gys)
 
     heights_vis = []
-    heights_raw = []
+    # Encode full 16-bit lossless heightmap PNG (R=hi byte, G=lo byte) for instant ~5ms loading in Godot
+    h_min_enc = math.floor(vis_y_3d(min(u16s) * 10.0 / 256.0))
+    h_max_enc = max(h_min_enc + 1, math.ceil(vis_y_3d(max(u16s) * 10.0 / 256.0)))
+    h_img = Image.new("RGB", (vw, vh), (0, 0, 0))
+    h_px = h_img.load()
+    h_grid_2d = [[0.0] * vw for _ in range(vh)]
     for rz in range(vh):
         gy = gys[vh - 1 - rz]  # rz=0 is North (+wy -> lowest Godot Z)
+        row_arr = h_grid_2d[rz]
         for rx in range(vw):
             gx = gxs[rx]
             zs = h_grid(gx, gy)
-            heights_vis.append(round(vis_y_3d(zs), 3))
-            heights_raw.append(round((zs - land_base_z) * args.scale, 3))
+            y3 = vis_y_3d(zs)
+            row_arr[rx] = y3
+            q16 = max(0, min(65535, int(round((y3 - h_min_enc) / (h_max_enc - h_min_enc) * 65535.0))))
+            h_px[rx, rz] = ((q16 >> 8) & 255, q16 & 255, 0)
+            if step >= 2:
+                heights_vis.append(round(y3, 3))
+    h_img.save(out_dir / "terrain_height.png", format="PNG", optimize=True)
+
+    # Ray-march 100% authentic 1:1 3D heightmap to bake dramatic directional cliff shadows + crevice AO + steepness!
+    # Sun comes from NW-W (-140, +165, -70) in Godot 3D space (unit ray toward sun: dx=-0.616, dy=+0.726, dz=-0.308)
+    s_dx, s_dy, s_dz = -0.616, 0.726, -0.308
+    sao_img = Image.new("RGB", (vw, vh), (255, 255, 255))
+    sao_px = sao_img.load()
+    for rz in range(vh):
+        for rx in range(vw):
+            h0 = h_grid_2d[rz][rx]
+            # 1. Soft directional cliff shadow via heightfield ray-marching toward NW-W sun
+            lit = 1.0
+            if h0 > water_y_3d - 1.5:
+                max_occ = 0.0
+                for st in range(1, 28):
+                    dist = float(st) * 0.95
+                    sx = rx + s_dx * dist / max(1.0, float(step))
+                    sz = rz + s_dz * dist / max(1.0, float(step))
+                    ix = int(sx)
+                    iz = int(sz)
+                    if ix < 0 or ix >= vw - 1 or iz < 0 or iz >= vh - 1:
+                        break
+                    fx = sx - ix
+                    fz = sz - iz
+                    sh = (h_grid_2d[iz][ix] * (1.0 - fx) + h_grid_2d[iz][ix + 1] * fx) * (1.0 - fz) + \
+                         (h_grid_2d[iz + 1][ix] * (1.0 - fx) + h_grid_2d[iz + 1][ix + 1] * fx) * fz
+                    ray_h = h0 + s_dy * dist
+                    pen = sh - ray_h
+                    if pen > 0.0:
+                        # Soft penumbra proportional to ray distance
+                        occ = min(1.0, pen / (0.35 + dist * 0.06))
+                        if occ > max_occ:
+                            max_occ = occ
+                            if max_occ >= 0.99:
+                                break
+                lit = 1.0 - max_occ * 0.62
+
+            # 2. Local horizon AO (darkens cliff bases & gullies, brightens plateau rims)
+            acc_diff = 0.0
+            for ox, oz in ((-2, 0), (2, 0), (0, -2), (0, 2), (-4, -4), (4, -4), (-4, 4), (4, 4)):
+                nx = max(0, min(vw - 1, rx + ox))
+                nz = max(0, min(vh - 1, rz + oz))
+                d = h_grid_2d[nz][nx] - h0
+                if d > 0.0:
+                    acc_diff += min(d, 4.0)
+            ao = max(0.38, 1.0 - (acc_diff / 24.0) * 0.58)
+
+            # 3. Cliff steepness (highlights vertical rock walls so cliffs pop dramatically in 3D)
+            hl = h_grid_2d[rz][max(0, rx - 1)]
+            hr = h_grid_2d[rz][min(vw - 1, rx + 1)]
+            hu = h_grid_2d[max(0, rz - 1)][rx]
+            hd = h_grid_2d[min(vh - 1, rz + 1)][rx]
+            grad = math.hypot((hr - hl) * 0.5, (hd - hu) * 0.5) / max(1.0, float(step))
+            steep = min(1.0, max(0.0, (grad - 0.35) / 1.15))
+
+            sao_px[rx, rz] = (int(round(lit * 255)), int(round(ao * 255)), int(round(steep * 255)))
+    sao_img.save(out_dir / "terrain_shadow_ao.png", format="PNG", optimize=True)
 
     span_x_3d = (w - 1) * 10.0 * args.scale
     span_z_3d = (h - 1) * 10.0 * args.scale
-    print(f"  3D Terrain Mesh: {vw}x{vh} verts ({span_x_3d:.1f} x {span_z_3d:.1f} 3D units, water_y=-0.35)", flush=True)
+    print(f"  3D Terrain Mesh: {vw}x{vh} verts (1:1 uncompressed heights, water_y={water_y_3d}, highland=+7.0) + raymarched cliff shadows", flush=True)
 
     # 2. BlendTileData -> 6x6 Lossless 256px Albedo + Normal Atlas (1536x1536, 99.9%+ coverage!)
     _, btd = chunks["BlendTileData"]
@@ -436,25 +750,39 @@ def main():
             full_cls[rz * w + rx] = ci
             cls_counts[ci] += 1
 
-    atlas_grid = 6
-    max_slots = atlas_grid * atlas_grid
+    atlas_cols = 7
+    atlas_rows = max(6, math.ceil(len(tex_classes) / atlas_cols))
+    stride = min(6, 256 // (atlas_rows * atlas_cols))
+    if not stride:
+        raise ValueError("Terrain layer index exceeds byte encoding")
+    max_slots = atlas_cols * atlas_rows
     top_cls = [ci for ci, _ in cls_counts.most_common(max_slots)]
+    top_cls.extend(ci for ci in range(len(tex_classes)) if ci not in cls_counts)
     cls_to_slot = {ci: s for s, ci in enumerate(top_cls)}
 
     tbig = eu.Big(args.game / "Terrain.big")
     tbig_lower = {k.lower(): k for k in tbig.entries}
+    # Preserve authentic EA RGBA channels!
+    # Per Uprising/Shaders/Terrain.fx: RGB = true sRGB albedo, Alpha = per-pixel specularIntensity
+    # (grass=5/255 matte, dirt=0/255 matte, wet/glossy pebbles=higher -> eliminates plastic sheen!)
     tile_px = 256
-    atlas_diff = Image.new("RGB", (tile_px * atlas_grid, tile_px * atlas_grid), (118, 134, 86))
-    atlas_nrm = Image.new("RGB", (tile_px * atlas_grid, tile_px * atlas_grid), (128, 128, 255))
+    atlas_diff = Image.new("RGBA", (tile_px * atlas_cols, tile_px * atlas_rows), (78, 83, 41, 4))
+    atlas_nrm = Image.new("RGB", (tile_px * atlas_cols, tile_px * atlas_rows), (128, 128, 255))
     atlas_slots = []
     for slot, ci in enumerate(top_cls):
         tn = tex_classes[ci][3]
-        ax = (slot % atlas_grid) * tile_px
-        ay = (slot // atlas_grid) * tile_px
+        ax = (slot % atlas_cols) * tile_px
+        ay = (slot // atlas_cols) * tile_px
         tga_key = ium.resolve_terrain_tga(tn, tbig_lower)
         atlas_slots.append({"slot": slot, "name": tn, "tga": tga_key or ""})
         if tga_key:
-            im_d = Image.open(io.BytesIO(tbig.read(tga_key))).convert("RGB")
+            im_raw = Image.open(io.BytesIO(tbig.read(tga_key)))
+            if im_raw.mode == "RGBA":
+                im_d = im_raw
+            else:
+                # Non-alpha terrain TGAs default to matte specular=0 (no plastic sheen!)
+                im_rgb = im_raw.convert("RGB")
+                im_d = Image.merge("RGBA", (*im_rgb.split(), Image.new("L", im_rgb.size, 0)))
             if im_d.size != (tile_px, tile_px):
                 im_d = im_d.resize((tile_px, tile_px), Image.Resampling.LANCZOS)
             atlas_diff.paste(im_d, (ax, ay))
@@ -468,21 +796,54 @@ def main():
     atlas_diff.save(out_dir / "terrain_albedo_atlas.png", format="PNG", optimize=True)
     atlas_nrm.save(out_dir / "terrain_normal_atlas.png", format="PNG", optimize=True)
 
-    # Decode real EA BlendTileData v27 18-byte hand-painted blend descriptions!
+    # Decode real EA BlendTileData v27 18-byte directional blend descriptions (1:1 SAGE engine vertex alpha!)
+    # Byte layout verified directly from map_mp_2_rao1.map:
+    #   0..3: uint32 secondary_tile (>> 2 = base tile)
+    #   4: horizontal, 5: vertical, 6: rightDiagonal, 7: leftDiagonal
+    #   8: flags (bit 0 = inverted), 9: longDiagonal
     blends_arr = struct.unpack_from(f"<{num_tiles_total}H", btd, 4 + num_tiles_total * 2)
+    extra_blends_arr = struct.unpack_from(f"<{num_tiles_total}H", btd, 4 + num_tiles_total * 4)
     p_blend = p_tex + 8  # skip 8-byte header before 18-byte blend records
     blend_sec_cls = [0] * (num_blend + 1)
+    blend_ids = [0] * (num_blend + 1)
+    blend_dir_code = [0] * (num_blend + 1)
     for bi in range(1, num_blend):
         off = p_blend + (bi - 1) * 18
-        if off + 4 > len(btd):
+        if off + 10 > len(btd):
             break
         sec_tile = struct.unpack_from("<I", btd, off)[0]
+        horiz, vert, rdiag, ldiag, flags_b, long_d = struct.unpack_from("<6B", btd, off + 4)
+        blend_ids[bi] = sec_tile
         sb = sec_tile >> 2
         blend_sec_cls[bi] = base_to_cls[sb] if sb < max_tid else 0
+        inv = (flags_b & 1) != 0
+        ld = (long_d != 0)
+        # Encode exact EA directional blend mode into 1..12 (0 = none):
+        #   1/2: horiz / horiz+inv, 3/4: vert / vert+inv
+        #   5/6: rdiag short / +inv, 7/8: rdiag long / +inv
+        #   9/10: ldiag short / +inv, 11/12: ldiag long / +inv
+        code = 0
+        if horiz:
+            code = 2 if inv else 1
+        elif vert:
+            code = 4 if inv else 3
+        elif rdiag:
+            code = (8 if inv else 7) if ld else (6 if inv else 5)
+        elif ldiag:
+            code = (12 if inv else 11) if ld else (10 if inv else 9)
+        blend_dir_code[bi] = code
 
-    # Splat control map (w x h): R = primary slot, G = real EA hand-painted secondary slot, B = blend weight
+    # Splat control map (w x h):
+    #   R = primary slot (s0*6+3)
+    #   G = EA hand-painted 2nd slot (s1*6+3)
+    #   B = EA exact directional blend_code (code*16+8, 0..12)
+    # Extra splat map (w x h):
+    #   R = EA hand-painted 3rd slot (s2*6+3)
+    #   G = EA exact directional blend_code2 (code*16+8, 0..12)
     splat_im = Image.new("RGBA", (w, h))
     splat_px = splat_im.load()
+    splat_extra_im = Image.new("RGB", (w, h), (0, 0, 0))
+    splat_extra_px = splat_extra_im.load()
     depth_im = Image.new("RGBA", (w, h))
     depth_px = depth_im.load()
     slot_arr = [cls_to_slot.get(c, 0) for c in full_cls]
@@ -494,37 +855,45 @@ def main():
             b_idx = blends_arr[gy * w + rx]
             if 0 < b_idx < len(blend_sec_cls):
                 s1 = cls_to_slot.get(blend_sec_cls[b_idx], s0)
-                wb = 138 if s1 != s0 else 0
+                c1 = blend_dir_code[b_idx] if s1 != s0 else 0
             else:
-                neigh = Counter()
-                for dz, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                    nz, nx = rz + dz, rx + dx
-                    if 0 <= nz < h and 0 <= nx < w:
-                        ns = slot_arr[nz * w + nx]
-                        if ns != s0:
-                            neigh[ns] += 1
-                if neigh:
-                    s1, cnt = neigh.most_common(1)[0]
-                    wb = min(130, cnt * 38)
-                else:
-                    s1, wb = s0, 0
-            splat_px[rx, rz] = (s0 * 7 + 3, s1 * 7 + 3, wb, 255)
+                s1, c1 = s0, 0
+            # Encode slot index with stride=6 (42 * 6 = 252 <= 255) & exact directional blend code with stride=16
+            phase1 = blend_phase(blend_ids[b_idx], rx, gy) if c1 else 0
+            splat_px[rx, rz] = (s0 * stride + stride // 2, s1 * stride + stride // 2, c1 * 16 + 8 if c1 > 0 else 0, 255 - phase1)
+            eb_idx = extra_blends_arr[gy * w + rx]
+            if 0 < eb_idx < len(blend_sec_cls):
+                s2 = cls_to_slot.get(blend_sec_cls[eb_idx], s0)
+                c2 = blend_dir_code[eb_idx] if (s2 != s0 and s2 != s1) else 0
+                if c2 > 0:
+                    splat_extra_px[rx, rz] = (s2 * stride + stride // 2, c2 * 16 + 8, blend_phase(blend_ids[eb_idx], rx, gy))
 
             # Water depth map: R = normalized depth (0..1 -> 0..115 SAGE units matching LUTDepthTint curve)
             zs = h_grid(rx, gy)
-            depth = max(0.0, water_z - zs)
-            d_byte = min(255, int(round(min(1.0, depth / 115.0) * 255.0)))
-            shore = max(0.0, min(1.0, 1.0 - abs(zs - water_z) / 16.0))
-            s_byte = min(255, int(round(shore * 255.0)))
-            land_b = 255 if zs >= water_z + 0.5 else (128 if zs >= water_z - 2.0 else 0)
+            wx_cell = (rx - border) * 10.0
+            wy_cell = (gy - border) * 10.0
+            wz_here = water_height_at_sage(wx_cell, wy_cell)
+            if wz_here is None:
+                d_byte = 0
+                s_byte = 0
+                land_b = 255
+            else:
+                depth = max(0.0, wz_here - zs)
+                d_byte = min(255, int(round(min(1.0, depth / 115.0) * 255.0)))
+                shore = max(0.0, min(1.0, 1.0 - abs(zs - wz_here) / 16.0))
+                s_byte = min(255, int(round(shore * 255.0)))
+                land_b = 255 if zs >= wz_here + 0.5 else (128 if zs >= wz_here - 2.0 else 0)
             depth_px[rx, rz] = (d_byte, s_byte, land_b, 255)
 
     splat_im.save(out_dir / "terrain_splat.png", format="PNG")
+    splat_extra_im.save(out_dir / "terrain_splat_extra.png", format="PNG")
     depth_im.save(out_dir / "water_depth.png", format="PNG")
-    print(f"  Exported 6x6 ({len(top_cls)} lossless slots) albedo/normal atlas + EA hand-painted splat + water depth ({time.time() - t0:.1f}s)", flush=True)
+    print(f"  Exported {atlas_cols}x{atlas_rows} ({len(top_cls)}/{num_tex} {tile_px}px slots) albedo/normal atlas + 3-layer EA hand-painted splat + water depth ({time.time() - t0:.1f}s)", flush=True)
 
     # 3. Parse ObjectsList -> Roads & All Native 3D Static Props
     pool = ium.StreamPool(args.game, mbig, map_dir_prefix)
+    if shared_root and not (shared_root / "props/sea_ore.json.bin").exists():
+        export_sea_ore(pool, shared_root)
     _, obj_data = chunks["ObjectsList"]
     pos = 0
     raw_objs = []
@@ -539,6 +908,8 @@ def main():
 
     road_segments = []
     road_tex_exported: dict[str, str] = {}
+    road_nrm_exported: dict[str, str] = {}
+    road_width_sage: dict[str, float] = {}
     exported_tex: dict[str, str] = {}
     i = 0
     while i < len(raw_objs):
@@ -549,23 +920,53 @@ def main():
             if ntn == tn and (nfl & 4):
                 if tn not in road_tex_exported:
                     rrow = pool.rows_by_name["road:" + tn.lower()]
-                    tex_ref = next((rn for rn in pool.ref_names(rrow) if rn.startswith("Texture:") and "_nrm" not in rn.lower()), "")
+                    rbin = pool.get_bin(rrow)
+                    # Authentic EA Road binary definition: float[3] = RoadWidth in SAGE units (65.0 for YucatanDirtRoad01!)
+                    rw_sage = 65.0
+                    if len(rbin) >= 16:
+                        cand_w = struct.unpack_from("<f", rbin, 12)[0]
+                        if 15.0 <= cand_w <= 160.0:
+                            rw_sage = float(cand_w)
+                    road_width_sage[tn] = rw_sage
+                    rrefs = pool.ref_names(rrow)
+                    tex_ref = next((rn for rn in rrefs if rn.startswith("Texture:") and "_nrm" not in rn.lower()), "")
+                    nrm_ref = next((rn for rn in rrefs if rn.startswith("Texture:") and "_nrm" in rn.lower()), "")
                     png_file = ""
+                    nrm_file = ""
                     if tex_ref:
-                        trow = pool.rows_by_name.get(tex_ref.lower())
-                        if trow:
-                            im = ium.decode_dds_to_image(pool.get_bin(trow))
-                            if im:
-                                if max(im.width, im.height) > 512:
-                                    im.thumbnail((512, 512), Image.Resampling.LANCZOS)
-                                png_file = "road_" + ium.safe_id(tn) + ".png"
-                                im.save(tex_dir / png_file, format="PNG", optimize=True)
+                        png_file = "road_" + ium.safe_id(tn) + ".png"
+                        if not (shared_root is not None and (tex_dir / png_file).exists()):
+                            trow = pool.rows_by_name.get(tex_ref.lower())
+                            if trow:
+                                im = ium.decode_dds_to_image(pool.get_bin(trow))
+                                if im:
+                                    _atomic_save_img(im, tex_dir / png_file, format="PNG", optimize=True)
+                                else:
+                                    png_file = ""
+                            else:
+                                png_file = ""
+                    if nrm_ref:
+                        nrm_file = "road_" + ium.safe_id(tn) + "_nrm.png"
+                        if not (shared_root is not None and (tex_dir / nrm_file).exists()):
+                            nrow = pool.rows_by_name.get(nrm_ref.lower())
+                            if nrow:
+                                imn = ium.decode_dds_to_image(pool.get_bin(nrow))
+                                if imn:
+                                    _atomic_save_img(imn.convert("RGB"), tex_dir / nrm_file, format="PNG", optimize=True)
+                                    if "A" in imn.getbands():
+                                        _atomic_save_img(imn.getchannel("A"), tex_dir / nrm_file.replace("_nrm.png", "_spec.png"), format="PNG", optimize=True)
+                                else:
+                                    nrm_file = ""
+                            else:
+                                nrm_file = ""
                     road_tex_exported[tn] = png_file
+                    road_nrm_exported[tn] = nrm_file
                 if road_tex_exported[tn]:
                     road_segments.append({
                         "template": tn,
                         "texture": road_tex_exported[tn],
-                        "width": round(38.0 * args.scale, 3),
+                        "normal": road_nrm_exported.get(tn, ""),
+                        "width": round(road_width_sage.get(tn, 65.0) * args.scale, 3),
                         "a": [round((ox - cx_sage) * args.scale, 3), round(-(oy - cy_sage) * args.scale, 3)],
                         "b": [round((nx - cx_sage) * args.scale, 3), round(-(ny - cy_sage) * args.scale, 3)],
                     })
@@ -578,7 +979,10 @@ def main():
     placements = []
     prop_catalog: dict[str, dict] = {}
     skipped = set()
+    garrisonable = uprising_civilian_sites.sites(obj[5] for obj in raw_objs)
     for ox, oy, oz, ang, fl, tn in raw_objs:
+        if tn in garrisonable:
+            continue
         if (fl & 6) != 0:
             continue
         if ("road:" + tn.lower()) in pool.rows_by_name:
@@ -587,25 +991,50 @@ def main():
             continue
         gz_sage = h_world(ox, oy)
         if tn == "OreNode":
-            # Keep 3D OreNode meshes only for underwater sea ore reefs (land ore has 2D drills/gems)
-            if not ALLOW_ORE_UNDERWATER or gz_sage >= water_z - 2.0:
+            # Retain sea coordinates. The stage selects the OVER_WATER model and waterline.
+            wz_here = water_height_at_sage(ox, oy)
+            is_underwater_ore = (wz_here is not None and gz_sage < wz_here - 2.0)
+            if not ALLOW_ORE_UNDERWATER or not is_underwater_ore:
                 continue
-        # Skip tiny grass tufts that add huge instance counts without RTS clarity
-        if tn.upper().startswith("CC_GRASS"):
-            continue
         if tn not in prop_catalog and tn not in skipped:
-            info = extract_prop_hd(pool, tn, args.scale, props_dir, tex_dir, exported_tex)
-            if info:
-                prop_catalog[tn] = info
+            pid_cand = ium.safe_id(tn)
+            cached_prop_file = props_dir / f"{pid_cand}.json"
+            if shared_root is not None and cached_prop_file.exists():
+                cached_obj = json.loads(cached_prop_file.read_text(encoding="utf-8"))
+                prop_catalog[tn] = {
+                    "prop_id": pid_cand,
+                    "template": tn,
+                    "aabb_min": cached_obj["aabb_min"],
+                    "aabb_max": cached_obj["aabb_max"],
+                    "part_count": len(cached_obj.get("parts", [])),
+                }
             else:
-                skipped.add(tn)
+                info = extract_prop_hd(pool, tn, args.scale, props_dir, tex_dir, exported_tex)
+                if info:
+                    prop_catalog[tn] = info
+                else:
+                    skipped.add(tn)
         if tn in prop_catalog:
             gx_3d = (ox - cx_sage) * args.scale
             gz_3d = -(oy - cy_sage) * args.scale
-            gy_3d = vis_y_3d(gz_sage) + oz * args.scale
-            # Slightly embed cliff walls into slope so no bottom gap ever shows
-            if "CLIFFWALL" in tn.upper():
-                gy_3d -= 0.45
+            eff_z_sage = gz_sage + oz
+            # Authentic RA3 CliffWall lip alignment:
+            # CliffWall meshes have origin at their top rock rim (y in [-7.0, +0.3]). When a cliff piece sits
+            # slightly down the heightfield slope (oz=0, h_at=255..275 next to 280 plateau), snap its top rim
+            # flush with the plateau edge so its 3D rocky lip seamlessly caps the terrain mesh without yellow seams!
+            if "CLIFFWALL" in tn.upper() and "SEACLIFF" not in tn.upper():
+                fx_i = int(round(ox / 10.0 + border))
+                fy_i = int(round(oy / 10.0 + border))
+                hmax_near = max(h_grid(fx_i + ddx, fy_i + ddy) for ddy in range(-2, 3) for ddx in range(-2, 3))
+                if hmax_near > eff_z_sage and (hmax_near - eff_z_sage) <= 35.0:
+                    eff_z_sage = hmax_near + 0.5
+            elif "SEACLIFFWALL" in tn.upper():
+                fx_i = int(round(ox / 10.0 + border))
+                fy_i = int(round(oy / 10.0 + border))
+                hmax_near = max(h_grid(fx_i + ddx, fy_i + ddy) for ddy in range(-2, 3) for ddx in range(-2, 3))
+                if hmax_near > eff_z_sage and (hmax_near - eff_z_sage) <= 25.0:
+                    eff_z_sage = hmax_near + 0.5
+            gy_3d = vis_y_3d(eff_z_sage)
             placements.append({
                 "prop_id": prop_catalog[tn]["prop_id"],
                 "template": tn,
@@ -616,26 +1045,96 @@ def main():
     print(f"  3D Static Props: {len(placements)} instances across {len(prop_catalog)} unique 3D models (skipped {len(skipped)})", flush=True)
 
     # 3b. Extract authentic EA RA3 Uprising core water/macro/cloud FX textures into ea_fx/
-    ea_fx_dir = out_dir / "ea_fx"
+    ea_fx_dir = ea_fx_shared_dir
     ea_fx_dir.mkdir(parents=True, exist_ok=True)
     lut_key = tbig_lower.get(r"art\terrain\lutdepthtint.tga")
-    if lut_key:
-        Image.open(io.BytesIO(tbig.read(lut_key))).convert("RGB").save(ea_fx_dir / "lut_depth_tint.png", format="PNG", optimize=True)
+    if lut_key and not (shared_root is not None and (ea_fx_dir / "lut_depth_tint.png").exists()):
+        _atomic_save_img(Image.open(io.BytesIO(tbig.read(lut_key))).convert("RGB"), ea_fx_dir / "lut_depth_tint.png", format="PNG", optimize=True)
     ea_stream_textures = [
-        ("texture:octave3_nrm", "octave3_nrm.png", "RGB"),
+        ("texture:octave3_nrm", "octave3_nrm.png", "RGBA"),
         ("texture:oceanfoam", "ocean_foam.png", "RGB"),
+        ("texture:fxdepthlut", "fx_depth_lut.png", "RGBA"),
+        ("texture:fxcaustics", "fx_caustics.png", "RGBA"),
         ("texture:tscloudmed", "ts_cloud_med.png", "RGB"),
         ("texture:tsnoiseurb", "ts_noise_urb.png", "RGB"),
     ]
-    fx_ok = 1 if lut_key else 0
+    fx_ok = 1 if (lut_key or (ea_fx_dir / "lut_depth_tint.png").exists()) else 0
     for ref_key, out_name, mode in ea_stream_textures:
+        if shared_root is not None and (ea_fx_dir / out_name).exists():
+            fx_ok += 1
+            continue
         trow = pool.rows_by_name.get(ref_key)
         if trow:
             im = ium.decode_dds_to_image(pool.get_bin(trow))
             if im is not None:
-                im.convert(mode).save(ea_fx_dir / out_name, format="PNG", optimize=True)
+                _atomic_save_img(im.convert(mode), ea_fx_dir / out_name, format="PNG", optimize=True)
                 fx_ok += 1
-    print(f"  EA Uprising FX textures exported: {fx_ok}/5 into ea_fx/", flush=True)
+    # Decode authentic EA HDR A16B16G16R16F cubemap FXOceanCubeMap into 6-face RGBM strip (max range 2.0)
+    cube_path = ea_fx_dir / "fx_ocean_cubemap_strip.png"
+    if shared_root is not None and cube_path.exists():
+        fx_ok += 1
+    else:
+        crow = pool.rows_by_name.get("texture:fxoceancubemap")
+        if crow:
+            craw = pool.get_bin(crow)
+            doff = craw.find(b"DDS ")
+            if doff >= 0:
+                cd = craw[doff:]
+                _, _, ch, cw, _, _, _ = struct.unpack_from("<7I", cd, 4)
+                fcu = struct.unpack_from("<I", cd, 84)[0]
+                if fcu == 113 and cw > 0 and ch > 0 and len(cd) >= 128 + cw * ch * 8 * 6:
+                    strip = Image.new("RGBA", (cw * 6, ch))
+                    spx = strip.load()
+                    face_bytes = cw * ch * 8
+                    for fi in range(6):
+                        vals = struct.unpack_from(f"<{cw * ch * 4}e", cd, 128 + fi * face_bytes)
+                        idx = 0
+                        x0 = fi * cw
+                        for yy in range(ch):
+                            for xx in range(cw):
+                                r = max(0.0, float(vals[idx])) * 0.5
+                                g = max(0.0, float(vals[idx + 1])) * 0.5
+                                b = max(0.0, float(vals[idx + 2])) * 0.5
+                                idx += 4
+                                m = min(1.0, max(r, g, b, 1e-6))
+                                m = max(1, min(255, int(math.ceil(m * 255.0)))) / 255.0
+                                spx[x0 + xx, yy] = (
+                                    max(0, min(255, int(round((r / m) * 255.0)))),
+                                    max(0, min(255, int(round((g / m) * 255.0)))),
+                                    max(0, min(255, int(round((b / m) * 255.0)))),
+                                    max(1, min(255, int(round(m * 255.0)))),
+                                )
+                    _atomic_save_img(strip, cube_path, format="PNG", optimize=True)
+                    fx_ok += 1
+    print(f"  EA Uprising FX textures exported: {fx_ok}/8 into {ea_fx_dir.name}/", flush=True)
+
+    # 3b2. Extract authentic EA RA3 Uprising ground decals (scorch craters + normal, build grid decals, hotspot ring)
+    ea_decals_dir.mkdir(parents=True, exist_ok=True)
+    ea_decal_textures = [
+        ("texture:exscorch01", "ex_scorch01.png", "RGBA"),
+        ("texture:exscorch01_nrm", "ex_scorch01_nrm.png", "RGB"),
+        ("texture:sovietheavyturretscorch", "soviet_heavy_scorch.png", "RGBA"),
+        ("texture:decalbuildvalidsegment", "decal_build_valid.png", "RGBA"),
+        ("texture:decalbuildinvalidsegment", "decal_build_invalid.png", "RGBA"),
+        ("texture:decalbuildpreviewvalidsegment", "decal_build_preview_valid.png", "RGBA"),
+        ("texture:decalbuildpreviewinvalidsegment", "decal_build_preview_invalid.png", "RGBA"),
+        ("texture:decalhotspot_main_circle", "decal_hotspot_circle.png", "RGBA"),
+    ]
+    decal_ok = 0
+    for ref_key, out_name, mode in ea_decal_textures:
+        if shared_root is not None and (ea_decals_dir / out_name).exists():
+            decal_ok += 1
+            continue
+        trow = pool.rows_by_name.get(ref_key)
+        if trow:
+            im = ium.decode_dds_to_image(pool.get_bin(trow))
+            if im is not None:
+                _atomic_save_img(im.convert(mode), ea_decals_dir / out_name, format="PNG", optimize=True)
+                decal_ok += 1
+    print(f"  EA Uprising Ground Decals exported: {decal_ok}/{len(ea_decal_textures)} into {ea_decals_dir.name}/", flush=True)
+
+    # 3c. Export authentic animated 3D RA3 neutral map structures & OreNode (skin.json + animations.json + PBR textures)
+    export_map_structures_3d(pool, struct_root, {obj[5] for obj in raw_objs})
 
     # 4. Write metadata & data files
     lighting = {}
@@ -670,17 +1169,29 @@ def main():
         "play_tiles_z": play_h,
         "span_x_3d": round(span_x_3d, 3),
         "span_z_3d": round(span_z_3d, 3),
-        "water_y_3d": -0.35,
-        "atlas_grid": atlas_grid,
+        "water_y_3d": water_y_3d,
+        "height_grid_w": vw,
+        "height_grid_h": vh,
+        "height_enc_min": h_min_enc,
+        "height_enc_max": h_max_enc,
+        "atlas_grid": atlas_cols,
+        "atlas_cols": atlas_cols,
+        "atlas_rows": atlas_rows,
+        "slot_stride": stride,
+        "has_extra_splat": True,
+        "directional_splat": True,
+        "texture_period_cells": 8,
         "atlas_slots": atlas_slots,
         "lighting": lighting,
+        **export_color_grade(pool, chunks, out_dir),
+        "skipped_templates": sorted(skipped),
         "prop_catalog": list(prop_catalog.values()),
         "prop_instance_count": len(placements),
         "road_segment_count": len(road_segments),
     }
     (out_dir / "map_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     (out_dir / "heightmap.json").write_text(
-        json.dumps({"vw": vw, "vh": vh, "heights_vis": heights_vis, "heights_raw": heights_raw}, separators=(",", ":")),
+        json.dumps({"vw": vw, "vh": vh, "height_png": "terrain_height.png", "min_y": h_min_enc, "max_y": h_max_enc}, separators=(",", ":")),
         encoding="utf-8",
     )
     (out_dir / "placements.json").write_text(json.dumps(placements, separators=(",", ":")), encoding="utf-8")

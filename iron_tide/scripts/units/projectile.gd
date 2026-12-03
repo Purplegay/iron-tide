@@ -40,6 +40,7 @@ var ra2_shadow: bool = false
 var ra2_homing: bool = false        # ROT > 0 的追踪弹
 var ra2_rot_deg: float = 0.0        # 追踪转向速率 °/s
 var ra2_aa: bool = false
+var cnc4_visual: Dictionary = {}
 var cnc4_fx: String = ""
 var cnc4_impact_sound: String = ""
 var is_sonic := false
@@ -118,6 +119,13 @@ func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_b
 	else:
 		_heading = Vector2.RIGHT
 	_apply_ra2_projectile(projectile_id)
+	if p_weapon.get("t1_alt")=="R3S_CONS":
+		ra2_arcing=true
+		_arc_from=global_position
+		_arc_to=target_point
+		_arc_len=_arc_from.distance_to(_arc_to)
+		_arc_dur=maxf(0.2,_arc_len/speed)
+		_arc_h=clampf(_arc_len*0.22,24.0,170.0)
 	if ra2_homing and src_unit != null and src_unit.unit_id == "SUB":
 		_heading = Vector2.from_angle(src_unit.hull_angle)
 	var projectile_rules: Dictionary = GameData.projectile_combat_rule(projectile_id)
@@ -126,9 +134,19 @@ func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_b
 		splinters = {"weapon": projectile_rules.get("shrapnel_weapon", ""), "count": shrap_count, "visited": []}
 	else:
 		splinters = {}
+	if p_weapon.has("mirv_count"):
+		splinters.mirv_count=p_weapon.mirv_count
+		ra2_arcing=true
+		_arc_from=p_from
+		_arc_to=target_point
+		_arc_len=_arc_from.distance_to(_arc_to)
+		_arc_dur=maxf(0.6,_arc_len/speed)
+		_arc_h=clampf(_arc_len*0.4,70,220)
+		life=maxf(life,_arc_dur+1.0)
+	if p_weapon.has("t1_alt"): splinters.t1_alt=p_weapon.t1_alt
 	if src_unit != null:
 		var suid := src_unit.unit_id
-		if suid=="HTNK" and target is Building and weapon_id.trim_prefix("YR_SOV_") in ["120mm","120mmE"] and Unit.YRTalents.enabled(src_unit,Unit.YRTalents.SPLIT):
+		if suid=="HTNK" and target_valid and target is Building and weapon_id.trim_prefix("YR_SOV_") in ["120mm","120mmE"] and Unit.YRTalents.enabled(src_unit,Unit.YRTalents.SPLIT):
 			splinters[Unit.YRTalents.SPLIT]=Unit.YRTalents.value(src_unit,Unit.YRTalents.SPLIT)*0.01
 		elif suid == "SREF":
 			var tr_scale := Unit.Training.scale(src_unit)
@@ -153,10 +171,29 @@ func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_b
 	cnc4_fx = str(p_weapon.get("cnc4_fx", ""))
 	cnc4_impact_sound = str(p_weapon.get("impact_sound", ""))
 	if not cnc4_fx.is_empty():
+		cnc4_visual = Cnc4GdiFx.attack_profile(p_source, p_weapon)
+		cnc4_fx = Cnc4GdiFx.flight_kind(cnc4_visual, cnc4_fx)
 		material = Cnc4GdiFx.projectile_material(cnc4_fx)
 		splinters["cnc4_origin"] = p_from
+		if src_unit != null:
+			splinters["cnc4_barrel"] = int(src_unit.special.get("cnc4_last_barrel", src_unit.special.get("cnc4_barrel", 0)))
+		var mbone := Cnc4GdiFx.visual_bone(p_source, int(splinters.get("cnc4_barrel", 0)), str(p_weapon.get("muzzle_bone", "")))
+		if not mbone.is_empty():
+			splinters["cnc4_muzzle_bone"] = mbone
+		if p_weapon.has("cnc4_category"):
+			aoe = float(p_weapon.get("aoe",0.0))
+			splinters["cnc4_weapon"] = p_weapon.duplicate()
+			attacker_bonus = attacker_bonus.duplicate()
+			attacker_bonus["cnc4_attack"] = true
 		var hit_roll := Cnc4GdiAbilities.roll_hit(p_source, p_target, p_weapon)
-		if not bool(hit_roll.hit) and (hit_roll.miss_point as Vector2).is_finite():
+		if p_weapon.get("cnc4_storm", false):
+			splinters["cnc4_storm"] = true
+			target = null
+			ra2_homing = false
+			target_point += Vector2.from_angle(randf()*TAU)*sqrt(randf())*75.0
+			_heading = p_from.direction_to(target_point)
+			aoe = 20.0
+		elif not bool(hit_roll.hit) and (hit_roll.miss_point as Vector2).is_finite():
 			splinters["cnc4_miss"] = true
 			if is_instance_valid(p_target):
 				splinters["cnc4_miss_pos"] = p_target.global_position
@@ -169,12 +206,22 @@ func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_b
 		var is_vet := strong_cnt or (src_unit != null and (int(src_unit.veteran_level) >= 2 or Cnc4GdiAbilities.is_active(src_unit, "allied_cnc4_overcharge")))
 		if is_vet:
 			splinters["cnc4_elite"] = true
-		if cnc4_fx in ["orca_rocket", "missile_turret", "crawler_rocket"]:
+		var on_3d_stage := src_valid and Ra3World3DStage.stage_active_for_actor(p_source)
+		if on_3d_stage:
+			splinters["cnc4_has_3d"] = true
+		elif cnc4_fx in ["condor_bomb", "artillery_shell"]:
+			splinters["cnc4_has_3d"] = Cnc4Projectile3D.attach(self, cnc4_fx, is_vet) != null
+		elif cnc4_fx in ["orca_rocket", "missile_turret", "crawler_rocket", "commando_rocket"]:
 			var p3d := Cnc4Projectile3D.attach(self, "rocket", is_vet)
 			if p3d != null:
 				p3d.z_index = 1
 				splinters["cnc4_has_3d"] = true
-		elif cnc4_fx in ["trooper_cannon", "rail_rifle", "heavy_cannon", "guardian_cannon", "artillery_cannon"]:
+		elif cnc4_fx in ["sonic_blast", "sonic_heavy"]:
+			var s3d := Cnc4Projectile3D.attach(self, "sonic", is_vet)
+			if s3d != null:
+				s3d.z_index = 1
+				splinters["cnc4_has_3d"] = true
+		elif cnc4_fx in ["trooper_cannon", "commando_cannon", "rail_rifle", "heavy_cannon", "guardian_cannon", "artillery_cannon"]:
 			var c3d := Cnc4Projectile3D.attach(self, "cannon", is_vet)
 			if c3d != null:
 				c3d.z_index = 1
@@ -268,6 +315,11 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 func _configure_siege_presentation() -> void:
+	if (splinters.has("mirv_count") or splinters.has("mirv_child")) and not has_meta(&"ra3_support_draw") and is_inside_tree():
+		var world = get_parent().get_parent()
+		if world is Battle and not Ra3World3DStage.is_active_for(world):
+			preload("res://scripts/world/ra3_support_view.gd").attach(self,world,3 if splinters.has("mirv_child") else 2)
+			set_meta(&"ra3_support_draw",true)
 	if _smooth_siege_shell: return
 	_smooth_siege_shell = ra2_arcing and str(attacker_bonus.get("impact_weapon", "")) in ["YR_SOV_160mm", "YR_SOV_160mmE"]
 	set_process(_smooth_siege_shell)
@@ -311,16 +363,16 @@ func _advance_projectile(delta: float, live_checked := false) -> void:
 		preload("res://scripts/units/kirov_crash.gd").tick(self, delta)
 		return
 	if splinters.has("soviet_round"):
-		preload("res://scripts/units/ra3_soviet.gd").advance(self,delta)
+		preload("res://scripts/units/ra3_soviet.gd").advance(self,BattleClock.native_delta(delta))
 		queue_redraw()
 		return
 	if splinters.has("ra3_expansion"):
-		Ra3Expansion.tick_shot(self, delta)
+		Ra3Expansion.tick_shot(self, BattleClock.native_delta(delta))
 		return
 	if not live_checked and is_queued_for_deletion():
 		return
 	if splinters.has("ra3_hit_delay"):
-		Ra3Mirage.tick_impact(self,delta)
+		Ra3Mirage.tick_impact(self,BattleClock.native_delta(delta))
 		return
 	if is_sonic:
 		_step_sonic(delta)
@@ -340,7 +392,10 @@ func _advance_projectile(delta: float, live_checked := false) -> void:
 		queue_redraw()
 		return
 	if not cnc4_fx.is_empty():
+		delta = BattleClock.native_delta(delta)
 		Cnc4GdiFx.tick_projectile_trail(self, delta)
+	elif splinters.has("ra3_sov_fx"):
+		Ra3SovietWeaponFx.tick_projectile_trail(self, BattleClock.native_delta(delta))
 	life -= delta
 	if life <= 0.0:
 		Visual.detach(self)
@@ -457,6 +512,30 @@ func _sonic_pulse(front: Vector2) -> void:
 func shooter():
 	return _credit_source.get_ref() if _credit_source != null else null
 
+func _cnc4_impact(spec: Dictionary) -> void:
+	var arc := float(spec.get("damage_arc",0.0))
+	var origin: Vector2 = splinters.cnc4_origin
+	var forward := origin.direction_to(target_point)
+	var candidates: Array = ForceFire.impact_candidates(self) if aoe > 0.0 or arc > 0.0 else [target]
+	for victim in candidates:
+		if not AlliedAbilities.alive(victim) or BattleRequest.friendly(owner_side,victim.side): continue
+		if victim is Unit and (victim.embarked_in != null or (victim.is_air_target() and not spec.get("ra2_aa",false))): continue
+		if arc > 0.0:
+			var offset: Vector2 = victim.global_position - origin
+			if offset.length() > float(spec.arc_radius) + victim.radius or absf(forward.angle_to(offset)) > deg_to_rad(arc): continue
+		elif aoe > 0.0 and target_point.distance_to(victim.global_position) > aoe + _radius_of(victim): continue
+		if splinters.get("cnc4_storm",false) and victim is Unit:
+			victim.add_buff("electric_slow",5.0*BattleClock.NORMAL_SCALE,0.25,"导弹风暴")
+			Cnc4GdiAbilities.apply_dodge_debuff(victim,-0.25,5.0)
+		var amount := CombatMath.with_offense(base_damage,attacker_bonus)*float(attacker_bonus.get("cnc4_multiplier",1.0))
+		amount *= Cnc4GdiAbilities.combat_chain_mult(spec,victim)
+		if spec.get("sonic_charge",false):
+			var world = victim._battle_world() if victim is Unit else victim.battle
+			if is_instance_valid(world):
+				var upgraded: bool = attacker_bonus.get("cnc4_equipment",false)
+				Cnc4Progression._root(world).get_or_add("charges",[]).append({"owner":shooter(),"side":owner_side,"target":victim,"pos":victim.global_position,"left":2.1,"radius":50.0,"damage":35.0 if upgraded else 20.0,"pulses":4})
+		victim.receive_hit(amount,attack_type,hit_modifiers(victim),self,ra2_warhead)
+
 func hit_modifiers(victim,distance:float=0.0,scale:float=1.0) -> Dictionary:
 	if not CombatMath.FinalDamage.active():return attacker_bonus
 	var reference:float
@@ -488,6 +567,12 @@ func _step_arc(delta: float) -> void:
 		end_height = float(splinters.visual_target_lift)
 	global_position = _arc_from.lerp(_arc_to, t)
 	_arc_z = sin(PI * t) * _arc_h + t * end_height
+	if splinters.has("mirv_height"):_arc_z+=float(splinters.mirv_height)*(1.0-t)
+	if splinters.has("mirv_count") and t>=0.7:
+		Unit.T1.Tech.split_mirv(self)
+		Visual.detach(self)
+		queue_free()
+		return
 	if _arc_t >= 1.0:
 		_explode()
 
@@ -530,11 +615,18 @@ func _explode() -> void:
 		Cnc4GdiFx.spawn_miss_popup(mpos)
 		queue_free()
 		return
-	var cs: float = Ra2Damage.cells(ra2_warhead) if ra2_warhead != "" else 0.0
+	var storm: bool = splinters.get("cnc4_storm",false)
+	var cs: float = Ra2Damage.cells(ra2_warhead) if ra2_warhead != "" and not storm else 0.0
 	var off := attacker_bonus if attacker_bonus is Dictionary else {}
 	preload("res://scripts/world/bridge_damage.gd").projectile_hit(self,CombatMath.with_offense(base_damage,off))
+	if ra2_aa and (aoe>0 or cs>0):
+		preload("res://scripts/buildings/ra3_soviet_commands.gd").blast(get_parent().get_parent(),target_point,maxf(aoe,cs*Ra2Damage.PX_PER_CELL),CombatMath.with_offense(base_damage,off),owner_side,target)
 	if splinters.has(Unit.YRTalents.SPLIT):Unit.YRTalents.split_hit(self)
-	if cs > 0.0:
+	if splinters.has("t1_alt"):
+		preload("res://scripts/units/ra3_soviet_modes.gd").impact(self)
+	elif splinters.has("cnc4_weapon") and not (is_instance_valid(target) and target is ForceFirePoint):
+		_cnc4_impact(splinters.cnc4_weapon)
+	elif cs > 0.0:
 		# Actors register by the side allowed to attack them: allies are enemy_targets.
 		for t in ForceFire.impact_candidates(self):
 			if not is_instance_valid(t) or not t.has_method("receive_hit"):
@@ -587,11 +679,19 @@ func _explode() -> void:
 	if splinters.has("expansion_tractor"):preload("res://scripts/units/expansion_2_tractor.gd").projectile_landed(self)
 	if splinters.has("peregrine_split_pending"):preload("res://scripts/units/peregrine_command.gd").finish(self)
 	# 命中特效：AnimList= 按伤害选档；没有素材才回退程序化爆炸
-	var hit := false
+	var hit := splinters.has("t1_alt")
+	if not hit and splinters.has("ra3_sov_fx"):
+		var pw := get_parent().get_parent() if get_parent() != null else null
+		hit = Ra3SovietWeaponFx.on_impact(pw if pw is Battle else null, impact_position, target, splinters.ra3_sov_fx, _heading.angle())
 	if not cnc4_fx.is_empty():
-		hit = Cnc4GdiFx.impact_at(cnc4_fx, impact_position, aoe, cnc4_impact_sound)
+		hit = Cnc4GdiFx.impact_at(cnc4_fx, impact_position, aoe, cnc4_impact_sound, cnc4_visual, target)
 		if cnc4_fx == "guardian_cannon":
-			Cnc4GdiAbilities.on_guardian_hit(impact_position, owner_side)
+			var radius := float(splinters.get("cnc4_weapon",{}).get("slow_radius",0.0))
+			if radius > 0.0:
+				Cnc4GdiAbilities.on_guardian_hit(target_point,owner_side,radius)
+			elif is_instance_valid(target) and target is Unit and AlliedAbilities.alive(target):
+				target.add_buff("electric_slow",5.0*BattleClock.NORMAL_SCALE,0.50,"震荡减速")
+				Cnc4GdiAbilities.apply_dodge_debuff(target,-0.50,5.0)
 	if not hit:
 		hit = _spawn_ra2_impact(base_damage, impact_position)
 	if not hit:
@@ -726,6 +826,7 @@ func _draw_sonic_wave() -> void:
 
 func _draw() -> void:
 	var _call_log_scope = _COUNTERS.enter(37) if _COUNTERS.owner != 0 else null
+	if has_meta(&"ra3_support_draw"): return
 	if splinters.has("kirov_crash"):
 		preload("res://scripts/units/kirov_crash.gd").draw(self)
 		return
@@ -745,6 +846,9 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, 4.0, Color(0, 0, 0, 0.28))
 	if not cnc4_fx.is_empty():
 		if Cnc4GdiFx.draw_projectile(self, cnc4_fx, _heading, lift, bool(splinters.get("cnc4_elite", false))):
+			return
+	if splinters.has("ra3_sov_fx"):
+		if Ra3SovietWeaponFx.draw_projectile_2d(self, lift):
 			return
 	# 可见弹体：真实 SHP 优先，其次程序化光点
 	# Trails must render before the SHP branch returns, including homing missiles.

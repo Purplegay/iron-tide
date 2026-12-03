@@ -9,12 +9,14 @@ from pathlib import Path
 import queue
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import threading
 import time
 import zipfile
 
+import package_snapshot
 from package_progress import (
     GodotExportProgressParser,
     GodotImportProgressParser,
@@ -27,33 +29,136 @@ from package_progress import (
 
 IO_CHUNK_SIZE = 2 * 1024 * 1024
 
+PCK_IGNORED_PREFIXES = (
+    'tests/',
+    'assets/ra3/ui/red_alert/native_audio/raw/',
+    'assets/ra3/ui/red_alert/native_audio/converted/snr/',
+)
+
+
+def read_pck_entries(pck_path: Path) -> set[str]:
+    """Parse a Godot 4 PCK directory table and return normalized res://-stripped paths."""
+    with pck_path.open('rb') as stream:
+        magic = stream.read(4)
+        if magic != b'GDPC':
+            raise RuntimeError(f'Invalid PCK magic in {pck_path}: {magic!r}')
+        pack_ver, _major, _minor, _patch = struct.unpack('<IIII', stream.read(16))
+        _flags = struct.unpack('<I', stream.read(4))[0]
+        _file_base = struct.unpack('<Q', stream.read(8))[0]
+        if pack_ver >= 3:
+            dir_base = struct.unpack('<Q', stream.read(8))[0]
+            stream.read(16 * 4)
+            stream.seek(dir_base)
+        else:
+            stream.read(16 * 4)
+        count = struct.unpack('<I', stream.read(4))[0]
+        entries: set[str] = set()
+        for _ in range(count):
+            path_len = struct.unpack('<I', stream.read(4))[0]
+            raw_path = stream.read(path_len).rstrip(b'\x00').decode('utf8', errors='replace')
+            stream.read(36)  # offset(8) + size(8) + md5(16) + flags(4)
+            entries.add(raw_path.removeprefix('res://'))
+    return entries
+
+
+def verify_pck_completeness(pck_path: Path, snapshot_paths: list[Path]) -> tuple[int, int]:
+    """Ensure every runtime file in the frozen snapshot made it into IronTide.pck."""
+    pck_entries = read_pck_entries(pck_path)
+    snapshot_set = {p.as_posix() for p in snapshot_paths}
+    orphan_imports: list[str] = []
+    missing_files: list[str] = []
+    checked = 0
+
+    for rel_posix in sorted(snapshot_set):
+        if rel_posix == 'project.godot':
+            if 'project.binary' not in pck_entries and 'project.godot' not in pck_entries:
+                missing_files.append(rel_posix)
+            continue
+        if rel_posix.endswith(('.uid', '.md')) or any(rel_posix.startswith(prefix) for prefix in PCK_IGNORED_PREFIXES):
+            continue
+        if rel_posix.endswith('.import'):
+            base = rel_posix[:-7]
+            if base not in snapshot_set:
+                orphan_imports.append(rel_posix)
+                continue
+            if rel_posix not in pck_entries and base not in pck_entries:
+                missing_files.append(rel_posix)
+            checked += 1
+            continue
+        checked += 1
+        in_pck = (
+            rel_posix in pck_entries
+            or (rel_posix + '.import') in pck_entries
+            or (rel_posix + '.remap') in pck_entries
+            or (rel_posix.endswith('.gd') and (rel_posix[:-3] + '.gdc') in pck_entries)
+        )
+        if not in_pck:
+            missing_files.append(rel_posix)
+
+    if orphan_imports:
+        sample = ', '.join(orphan_imports[:8])
+        raise RuntimeError(f'Orphan .import file(s) in snapshot ({len(orphan_imports)}): {sample}')
+    if missing_files:
+        by_ext: dict[str, int] = {}
+        for item in missing_files:
+            ext = Path(item).suffix.lower() or '<noext>'
+            by_ext[ext] = by_ext.get(ext, 0) + 1
+        summary = ', '.join(f'{ext}={cnt}' for ext, cnt in sorted(by_ext.items()))
+        sample = ', '.join(missing_files[:10])
+        raise RuntimeError(
+            f'PCK missing {len(missing_files)} runtime file(s) ({summary}); '
+            f'check export_presets.cfg include_filter. Sample: {sample}'
+        )
+    return len(pck_entries), checked
+
+
+def collect_folder_files(repository: Path, source: Path, folder: str) -> list[Path]:
+    """List live files under source/folder, respecting .gitignore when inside the git repo."""
+    try:
+        source_rel = source.resolve().relative_to(repository.resolve())
+        git_prefix = (source_rel / folder).as_posix()
+        raw = subprocess.check_output(
+            ['git', 'ls-files', '-co', '--exclude-standard', '-z', '--', git_prefix],
+            cwd=repository,
+        ).decode('utf8').split('\0')
+        results: list[Path] = []
+        for entry in raw:
+            if not entry:
+                continue
+            rel = Path(entry).relative_to(source_rel)
+            if (source / rel).is_file():
+                results.append(rel)
+        return results
+    except (ValueError, subprocess.CalledProcessError):
+        return [p.relative_to(source) for p in (source / folder).rglob('*') if p.is_file()]
+
 
 def digest(path: Path, on_chunk=None) -> str:
-    hasher = hashlib.sha256()
     with path.open('rb') as stream:
-        while True:
-            chunk = stream.read(IO_CHUNK_SIZE)
-            if not chunk:
-                break
-            hasher.update(chunk)
-            if on_chunk is not None:
-                on_chunk(len(chunk))
+        if on_chunk is None:
+            return hashlib.file_digest(stream, 'sha256').hexdigest()
+        return _stream_digest(stream, None, on_chunk)
+
+
+def _stream_digest(reader, writer, on_chunk) -> str:
+    # Reuse the buffer through EOF, including the final short read of tiny files.
+    buffer = memoryview(bytearray(256 * 1024))
+    hasher = hashlib.sha256()
+    while count := reader.readinto(buffer):
+        chunk = buffer[:count]
+        if writer is not None:
+            writer.write(chunk)
+        hasher.update(chunk)
+        if on_chunk is not None:
+            on_chunk(count)
     return hasher.hexdigest()
 
 
 def copy_and_digest(src: Path, dst: Path, on_chunk=None) -> str:
-    hasher = hashlib.sha256()
     with src.open('rb') as reader, dst.open('wb') as writer:
-        while True:
-            chunk = reader.read(IO_CHUNK_SIZE)
-            if not chunk:
-                break
-            writer.write(chunk)
-            hasher.update(chunk)
-            if on_chunk is not None:
-                on_chunk(len(chunk))
+        result = _stream_digest(reader, writer, on_chunk)
     shutil.copystat(src, dst)
-    return hasher.hexdigest()
+    return result
 
 
 def run_monitored_process(
@@ -172,6 +277,7 @@ def main() -> None:
     parser.add_argument('--save', type=Path, help='Optional existing test fixture; otherwise create one using this export')
     parser.add_argument('--validation-report', type=Path, help='Include the measured performance report in the portable package')
     parser.add_argument('--release-notes', type=Path, help='Append task-specific release notes to the portable readme')
+    parser.add_argument('--incremental', action='store_true', help='Reuse an exclusive snapshot from the last successful build')
     args = parser.parse_args()
     if os.name != 'nt':
         parser.error('Windows export runner requires CREATE_NO_WINDOW.')
@@ -207,23 +313,22 @@ def _run_packaging(args, source: Path, root: Path, output: Path, progress: Packa
     project = root / 'project'
     package = root / 'package/IronTide'
     package.mkdir(parents=True)
-    project.mkdir()
     repository = Path(__file__).resolve().parents[1]
 
     # ── Stage 1: Snapshot & freeze source ────────────────────────────────────
-    progress.start_stage('snapshot', sub_label='扫描待冻结源码文件', detail='执行 git ls-files (iron_tide/assets)')
+    progress.start_stage('snapshot', sub_label='检查独立打包缓存', detail='核对引擎版本和资源哈希')
+    slot = None
+    if args.incremental:
+        slot = package_snapshot.cache_slot(source, args.godot, root.parent / '.package-cache')
+    previous = package_snapshot.checkout(slot, project)
     progress.start_substep('扫描待冻结源码文件', step_tag='[1/4]', stage_ratio=0.0, sub_ratio=0.0, detail='检索资源清单')
 
-    asset_paths = subprocess.check_output(
-        ['git', 'ls-files', '-co', '--exclude-standard', '-z', '--', 'iron_tide/assets'],
-        cwd=repository,
-    ).decode('utf8').split('\0')
-    paths = [Path(p).relative_to('iron_tide') for p in asset_paths if p]
+    paths = collect_folder_files(repository, source, 'assets')
     progress.update(stage_ratio=0.02, sub_ratio=0.35, detail=f'资源目录 {len(paths):,} 个文件')
 
     scan_folders = ['scripts', 'data', 'scenes', 'shaders']
     for folder_idx, folder in enumerate(scan_folders, start=1):
-        folder_files = [p.relative_to(source) for p in (source / folder).rglob('*') if p.is_file()]
+        folder_files = collect_folder_files(repository, source, folder)
         paths.extend(folder_files)
         progress.update(
             stage_ratio=0.02 + 0.03 * (folder_idx / len(scan_folders)),
@@ -232,6 +337,9 @@ def _run_packaging(args, source: Path, root: Path, output: Path, progress: Packa
         )
     paths.extend(Path(p) for p in ['project.godot', 'icon.svg', 'icon.svg.import', 'icon.ico'])
     unique_paths = sorted(set(paths))
+    if previous:
+        removed = package_snapshot.reconcile(project, unique_paths)
+        progress.log(f'已接管独立打包缓存，移出 {removed} 个旧文件')
     file_sizes = {rel: (source / rel).stat().st_size for rel in unique_paths}
     total_files = len(unique_paths)
     total_bytes = sum(file_sizes.values())
@@ -253,10 +361,10 @@ def _run_packaging(args, source: Path, root: Path, output: Path, progress: Packa
     hashes: dict[str, str] = {}
     copy_start = time.monotonic()
     copied_bytes = 0
+    reused = 0
 
     for idx, relative in enumerate(unique_paths, start=1):
         target = project / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
         rel_posix = relative.as_posix()
 
         def on_copy_chunk(chunk_len: int, cur_idx: int = idx, cur_path: str = rel_posix) -> None:
@@ -273,10 +381,26 @@ def _run_packaging(args, source: Path, root: Path, output: Path, progress: Packa
             )
             progress.update(stage_ratio=0.06 + 0.62 * sub_ratio, sub_ratio=sub_ratio, detail=detail)
 
-        hashes[rel_posix] = copy_and_digest(source / relative, target, on_chunk=on_copy_chunk)
+        expected = previous.get(rel_posix)
+        old_stat = target.stat() if expected and target.is_file() else None
+        if (old_stat and old_stat.st_size == file_sizes[relative]
+                and digest(target) == expected and digest(source / relative) == expected):
+            hashes[rel_posix] = expected
+            reused += 1
+            on_copy_chunk(file_sizes[relative])
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            hashes[rel_posix] = copy_and_digest(source / relative, target, on_chunk=on_copy_chunk)
+            if old_stat and relative.suffix == '.gd' and hashes[rel_posix] != expected:
+                package_snapshot.mark_script_changed(target, old_stat)
         if file_sizes[relative] == 0:
             on_copy_chunk(0)
 
+    changed: set[str] = set()
+    if previous:
+        changed = {name for name in previous.keys() | hashes.keys() if previous.get(name) != hashes.get(name)}
+        package_snapshot.invalidate(project, changed)
+        progress.log(f'缓存复用 {reused}/{total_files} 个文件，源清单变化 {len(changed)} 项')
     # Substep 1.3: Verify snapshot consistency against live worktree
     progress.start_substep(
         '复核源码冻结一致性',
@@ -337,7 +461,7 @@ name="Windows Friends"
 platform="Windows Desktop"
 runnable=true
 export_filter="all_resources"
-include_filter="*.json,*.csv,*.txt"
+include_filter="*.json,*.csv,*.txt,*.v3d,*.bin"
 exclude_filter="tests/*,*.md"
 script_export_mode=2
 [preset.0.options]
@@ -385,23 +509,26 @@ application/icon="res://icon.ico"
 
     # ── Stage 2: Godot import ────────────────────────────────────────────────
     progress.start_stage('import', sub_label='启动 Godot 无头资源导入', detail='等待引擎初始化')
-    import_parser = GodotImportProgressParser(progress, retry_pass=False)
-    import_retried = False
-    try:
-        run(args.godot, ['--path', project, '--import'], project, 'import', 1800, on_line=import_parser.feed)
-    except RuntimeError:
-        if not (project / '.godot/imported').exists():
-            raise
-        import_retried = True
-        progress.log('首次导入返回异常但已生成 .godot/imported，正在执行第二次复验导入…')
-        retry_parser = GodotImportProgressParser(progress, retry_pass=True)
-        progress.update(stage_ratio=0.1, allow_stage_regress=True, sub_label='复验导入 · 启动中', clear_sub_ratio=True, detail='import-verified', force=True)
-        run(args.godot, ['--path', project, '--import'], project, 'import-verified', 1800, on_line=retry_parser.feed)
-    imported_count = sum(1 for _ in (project / '.godot/imported').iterdir()) if (project / '.godot/imported').exists() else 0
-    progress.finish_stage(
-        'import',
-        f'导入缓存 {imported_count:,} 项' + ('（含复验导入）' if import_retried else ''),
-    )
+    if previous and package_snapshot.can_reuse_import(project, changed):
+        progress.finish_stage('import', '导入资源 SHA-256 一致，复用缓存，由发布导出扫描工程')
+    else:
+        import_parser = GodotImportProgressParser(progress, retry_pass=False)
+        import_retried = False
+        try:
+            run(args.godot, ['--path', project, '--import'], project, 'import', 1800, on_line=import_parser.feed)
+        except RuntimeError:
+            if not (project / '.godot/imported').exists():
+                raise
+            import_retried = True
+            progress.log('首次导入返回异常但已生成 .godot/imported，正在执行第二次复验导入…')
+            retry_parser = GodotImportProgressParser(progress, retry_pass=True)
+            progress.update(stage_ratio=0.1, allow_stage_regress=True, sub_label='复验导入 · 启动中', clear_sub_ratio=True, detail='import-verified', force=True)
+            run(args.godot, ['--path', project, '--import'], project, 'import-verified', 1800, on_line=retry_parser.feed)
+        imported_count = sum(1 for _ in (project / '.godot/imported').iterdir()) if (project / '.godot/imported').exists() else 0
+        progress.finish_stage(
+            'import',
+            f'导入缓存 {imported_count:,} 项' + ('（含复验导入）' if import_retried else ''),
+        )
 
     # ── Stage 3: Godot export release + bundle files ─────────────────────────
     progress.start_stage('export', sub_label='启动 Godot 发布导出', detail='Windows Friends (x86_64)')
@@ -424,6 +551,9 @@ application/icon="res://icon.ico"
     )
     pck_size = (package / 'IronTide.pck').stat().st_size
     assert pck_size > 100_000_000, f'IronTide.pck too small: {pck_size}'
+    progress.update(stage_ratio=0.96, sub_ratio=0.25, detail='核验 IronTide.pck 资源完整性')
+    pck_entries_count, pck_checked_count = verify_pck_completeness(package / 'IronTide.pck', unique_paths)
+    progress.log(f'PCK verified: {pck_checked_count:,} snapshot runtime files matched across {pck_entries_count:,} PCK entries')
     exe_size = (package / 'IronTide.exe').stat().st_size
     progress.update(stage_ratio=0.97, sub_ratio=0.4, detail='复制许可证与说明文件')
     for name in ['Godot-LICENSE.txt', 'Godot-THIRD-PARTY.txt']:
@@ -516,7 +646,8 @@ application/icon="res://icon.ico"
     finally:
         override.unlink(missing_ok=True)
 
-    archive(source, root, output, package, hashes, version, checkpoint, args.save is None, smoke, progress)
+    archive(source, root, output, package, hashes, version, checkpoint, args.save is None,
+            smoke, progress, cache_slot=slot)
 
 
 def archive(
@@ -530,6 +661,7 @@ def archive(
     generated: bool,
     smoke: dict,
     progress: PackageProgress,
+    *, cache_slot: Path | None = None,
 ) -> None:
     # ── Stage 7: Post-freeze drift check + build manifest ────────────────────
     progress.start_stage('manifest', sub_label='检查冻结后工作区漂移', detail='比对源快照 SHA-256')
@@ -747,6 +879,10 @@ def archive(
     final_sha256 = digest(output, on_chunk=on_final_chunk)
     delivery = {'path': str(output), 'bytes': final_zip_bytes, 'sha256': final_sha256, 'manifest': manifest}
     (root / 'delivery.json').write_text(json.dumps(delivery, ensure_ascii=False, indent=2), 'utf8')
+    if cache_slot is not None:
+        progress.log('校验并保存本次构建的独立缓存')
+        saved = package_snapshot.publish(cache_slot, root / 'project', hashes)
+        progress.log('打包缓存已更新' if saved else '未更新缓存，保留本次独立快照')
     progress.finish_stage(
         'archive',
         f'{format_bytes(final_zip_bytes)} (压缩率 {ratio_pct:.1f}%) · CRC32 与 SHA-256 校验通过',
