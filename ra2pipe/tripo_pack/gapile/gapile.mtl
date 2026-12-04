@@ -1,0 +1,71 @@
+newmtl concrete_dark
+Kd 0.3451 0.3373 0.3137
+Ks 0.0640 0.0640 0.0640
+Ns 26
+
+newmtl concrete
+Kd 0.5412 0.5255 0.4784
+Ks 0.0400 0.0400 0.0400
+Ns 30
+
+newmtl concrete_light
+Kd 0.6431 0.6275 0.5804
+Ks 0.0480 0.0480 0.0480
+Ns 38
+
+newmtl allied_white
+Kd 0.5961 0.6275 0.6745
+Ks 0.4320 0.4320 0.4320
+Ns 130
+
+newmtl team_bright
+Kd 0.1545 0.4300 0.8231
+Ks 0.3200 0.3200 0.3200
+Ns 130
+
+newmtl allied_steel
+Kd 0.4392 0.4784 0.5333
+Ks 0.6080 0.6080 0.6080
+Ns 142
+
+newmtl allied_trim
+Kd 0.2588 0.2980 0.3529
+Ks 0.6240 0.6240 0.6240
+Ns 138
+
+newmtl soviet_dark
+Kd 0.1804 0.1882 0.2039
+Ks 0.4960 0.4960 0.4960
+Ns 114
+
+newmtl team
+Kd 0.1365 0.3798 0.7270
+Ks 0.3680 0.3680 0.3680
+Ns 122
+
+newmtl lamp_cyan
+Kd 0.2980 0.8941 1.0000
+Ks 0.0000 0.0000 0.0000
+Ns 170
+Ke 0.2980 0.8941 1.0000
+
+newmtl asphalt
+Kd 0.2039 0.2157 0.2353
+Ks 0.0480 0.0480 0.0480
+Ns 26
+
+newmtl hazard_yellow
+Kd 0.8784 0.6588 0.1098
+Ks 0.1920 0.1920 0.1920
+Ns 118
+
+newmtl silver
+Kd 0.6588 0.6902 0.7255
+Ks 0.7280 0.7280 0.7280
+Ns 166
+
+newmtl lamp_red
+Kd 1.0000 0.2980 0.1804
+Ks 0.0000 0.0000 0.0000
+Ns 170
+Ke 1.0000 0.2980 0.1804

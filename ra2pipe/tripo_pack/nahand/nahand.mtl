@@ -1,0 +1,55 @@
+newmtl asphalt
+Kd 0.2039 0.2157 0.2353
+Ks 0.0480 0.0480 0.0480
+Ns 26
+
+newmtl concrete_dark
+Kd 0.3451 0.3373 0.3137
+Ks 0.0640 0.0640 0.0640
+Ns 26
+
+newmtl brick
+Kd 0.5412 0.2980 0.2196
+Ks 0.0400 0.0400 0.0400
+Ns 34
+
+newmtl soviet_iron
+Kd 0.3686 0.3608 0.3451
+Ks 0.5440 0.5440 0.5440
+Ns 122
+
+newmtl concrete_light
+Kd 0.6431 0.6275 0.5804
+Ks 0.0480 0.0480 0.0480
+Ns 38
+
+newmtl soviet_dark
+Kd 0.1804 0.1882 0.2039
+Ks 0.4960 0.4960 0.4960
+Ns 114
+
+newmtl team_bright
+Kd 0.7525 0.1411 0.1209
+Ks 0.3200 0.3200 0.3200
+Ns 130
+
+newmtl statue_dark
+Kd 0.4627 0.4706 0.4627
+Ks 0.2240 0.2240 0.2240
+Ns 78
+
+newmtl statue_stone
+Kd 0.6588 0.6667 0.6510
+Ks 0.1760 0.1760 0.1760
+Ns 86
+
+newmtl silver
+Kd 0.6588 0.6902 0.7255
+Ks 0.7280 0.7280 0.7280
+Ns 166
+
+newmtl lamp_amber
+Kd 1.0000 0.7529 0.2118
+Ks 0.0000 0.0000 0.0000
+Ns 170
+Ke 1.0000 0.7529 0.2118

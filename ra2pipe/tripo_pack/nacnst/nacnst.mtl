@@ -1,0 +1,81 @@
+newmtl concrete_dark
+Kd 0.3451 0.3373 0.3137
+Ks 0.0640 0.0640 0.0640
+Ns 26
+
+newmtl concrete
+Kd 0.5412 0.5255 0.4784
+Ks 0.0400 0.0400 0.0400
+Ns 30
+
+newmtl asphalt
+Kd 0.2039 0.2157 0.2353
+Ks 0.0480 0.0480 0.0480
+Ns 26
+
+newmtl hazard_yellow
+Kd 0.8784 0.6588 0.1098
+Ks 0.1920 0.1920 0.1920
+Ns 118
+
+newmtl brick
+Kd 0.5412 0.2980 0.2196
+Ks 0.0400 0.0400 0.0400
+Ns 34
+
+newmtl concrete_light
+Kd 0.6431 0.6275 0.5804
+Ks 0.0480 0.0480 0.0480
+Ns 38
+
+newmtl soviet_iron
+Kd 0.3686 0.3608 0.3451
+Ks 0.5440 0.5440 0.5440
+Ns 122
+
+newmtl soviet_dark
+Kd 0.1804 0.1882 0.2039
+Ks 0.4960 0.4960 0.4960
+Ns 114
+
+newmtl team_bright
+Kd 0.7525 0.1411 0.1209
+Ks 0.3200 0.3200 0.3200
+Ns 130
+
+newmtl team
+Kd 0.6647 0.1246 0.1068
+Ks 0.3680 0.3680 0.3680
+Ns 122
+
+newmtl steel
+Kd 0.4784 0.5098 0.5490
+Ks 0.6880 0.6880 0.6880
+Ns 154
+
+newmtl brick_dark
+Kd 0.3765 0.1961 0.1490
+Ks 0.0480 0.0480 0.0480
+Ns 30
+
+newmtl dome_ivory
+Kd 0.8000 0.7765 0.7137
+Ks 0.3360 0.3360 0.3360
+Ns 138
+
+newmtl dome_gold
+Kd 0.8157 0.6745 0.2902
+Ks 0.7040 0.7040 0.7040
+Ns 166
+
+newmtl lamp_red
+Kd 1.0000 0.2980 0.1804
+Ks 0.0000 0.0000 0.0000
+Ns 170
+Ke 1.0000 0.2980 0.1804
+
+newmtl lamp_amber
+Kd 1.0000 0.7529 0.2118
+Ks 0.0000 0.0000 0.0000
+Ns 170
+Ke 1.0000 0.7529 0.2118
