@@ -1,0 +1,128 @@
+{
+  "id": "ATESLA_DAMAGED",
+  "faction": "allied",
+  "footprint": [
+    1,
+    1
+  ],
+  "base_span": [
+    36,
+    36
+  ],
+  "yaw_offset_deg": 0.0,
+  "build_base_y": 2.2,
+  "build_max_y": 70.531,
+  "build_glow": [
+    0.35,
+    0.88,
+    1
+  ],
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "panel_map": "htnk_surface.res",
+  "muzzle_local": [
+    0.0,
+    69.79,
+    0.0
+  ],
+  "muzzle_part": "prism_core",
+  "tesla_arcs": false,
+  "total_faces": 5232,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "anim": null
+    },
+    {
+      "name": "charge_ring",
+      "file": "charge_ring.bin",
+      "anim": {
+        "type": "charge_spin",
+        "pivot": [
+          0,
+          48,
+          0
+        ]
+      }
+    },
+    {
+      "name": "prism_core",
+      "file": "prism_core.bin",
+      "anim": {
+        "type": "charge_pulse_y",
+        "pivot": [
+          0,
+          65,
+          0
+        ],
+        "idle_amp": 0,
+        "charge_lift": 1
+      }
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        10.352447129385428,
+        63.28282119119558,
+        3.778938193451112
+      ],
+      "col": [
+        0.45,
+        0.85,
+        1
+      ],
+      "rad": 7.5,
+      "powerDriven": true,
+      "chargeDriven": true
+    },
+    {
+      "pos": [
+        -11.5,
+        6.8,
+        0
+      ],
+      "col": [
+        1,
+        0.36,
+        0.08
+      ],
+      "rad": 7,
+      "powerDriven": false
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        -11,
+        7,
+        1
+      ],
+      "scale": 0.72
+    },
+    {
+      "pos": [
+        10.288983756157831,
+        48.25540470926348,
+        6.160686769353708
+      ],
+      "scale": 0.65
+    }
+  ],
+  "decals": [],
+  "bounds": {
+    "min": [
+      -17.258,
+      0.0,
+      -17.258
+    ],
+    "max": [
+      17.258,
+      77.539,
+      17.258
+    ]
+  },
+  "height": 77.539,
+  "tri_count": 8897,
+  "source_3mf": "\u76df\u519b\u5efa\u7b51\u6811\u652f\u6491.3mf#oid=30"
+}

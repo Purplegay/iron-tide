@@ -1,0 +1,68 @@
+{
+  "id": "GASPYSAT_DAMAGED",
+  "faction": "allied",
+  "footprint": [
+    2,
+    2
+  ],
+  "base_span": [
+    56,
+    56
+  ],
+  "yaw_offset_deg": 0.0,
+  "build_base_y": 3,
+  "build_max_y": 54.737,
+  "build_glow": [
+    0.35,
+    0.88,
+    1
+  ],
+  "armor_tex": "tactical_composite_armor_tex.png",
+  "panel_map": "mtnk_surface.res",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 7876,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "anim": null
+    }
+  ],
+  "neons": [],
+  "fire_sites": [
+    {
+      "pos": [
+        8,
+        28,
+        4
+      ],
+      "scale": 0.9
+    },
+    {
+      "pos": [
+        -16,
+        24,
+        -11
+      ],
+      "scale": 0.8
+    }
+  ],
+  "decals": [],
+  "bounds": {
+    "min": [
+      -15.654,
+      0.0,
+      -27.899
+    ],
+    "max": [
+      15.654,
+      49.539,
+      27.899
+    ]
+  },
+  "height": 49.539,
+  "tri_count": 10697,
+  "source_3mf": "\u76df\u519b\u5efa\u7b51\u6811\u652f\u6491.3mf#oid=32"
+}

@@ -1,0 +1,68 @@
+{
+  "id": "NARADR_DAMAGED",
+  "faction": "soviet",
+  "footprint": [
+    2,
+    2
+  ],
+  "base_span": [
+    56,
+    56
+  ],
+  "yaw_offset_deg": 0.0,
+  "build_base_y": 3.2,
+  "build_max_y": 59.463,
+  "build_glow": [
+    1,
+    0.54,
+    0.22
+  ],
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "panel_map": "htnk_surface.res",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 8242,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "anim": null
+    }
+  ],
+  "neons": [],
+  "fire_sites": [
+    {
+      "pos": [
+        -14,
+        8,
+        12
+      ],
+      "scale": 0.9
+    },
+    {
+      "pos": [
+        2,
+        34,
+        0
+      ],
+      "scale": 0.85
+    }
+  ],
+  "decals": [],
+  "bounds": {
+    "min": [
+      -27.636,
+      0.0,
+      -22.278
+    ],
+    "max": [
+      27.636,
+      55.595,
+      22.278
+    ]
+  },
+  "height": 55.595,
+  "tri_count": 10693,
+  "source_3mf": "\u82cf\u519b\u5efa\u7b51\u7f29\u5c0f\u5168\u90e8\u666e\u901a\u652f\u6491.3mf#oid=6"
+}

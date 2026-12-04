@@ -1,0 +1,68 @@
+{
+  "id": "NAPSIS_DAMAGED",
+  "faction": "soviet",
+  "footprint": [
+    2,
+    2
+  ],
+  "base_span": [
+    56,
+    56
+  ],
+  "yaw_offset_deg": 0.0,
+  "build_base_y": 3,
+  "build_max_y": 66,
+  "build_glow": [
+    1,
+    0.68,
+    0.22
+  ],
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "panel_map": "htnk_surface.res",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 6156,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "anim": null
+    }
+  ],
+  "neons": [],
+  "fire_sites": [
+    {
+      "pos": [
+        0,
+        30,
+        0
+      ],
+      "scale": 0.9
+    },
+    {
+      "pos": [
+        -12,
+        12,
+        12
+      ],
+      "scale": 0.75
+    }
+  ],
+  "decals": [],
+  "bounds": {
+    "min": [
+      -27.373,
+      0.0,
+      -19.648
+    ],
+    "max": [
+      27.373,
+      76.157,
+      19.648
+    ]
+  },
+  "height": 76.157,
+  "tri_count": 7996,
+  "source_3mf": "\u82cf\u519b\u5efa\u7b51\u7f29\u5c0f\u5168\u90e8\u666e\u901a\u652f\u6491.3mf#oid=24"
+}

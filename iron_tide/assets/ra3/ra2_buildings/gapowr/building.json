@@ -1,0 +1,133 @@
+{
+  "id": "GAPOWR",
+  "faction": "allied",
+  "footprint": [
+    2,
+    2
+  ],
+  "base_span": [
+    60,
+    60
+  ],
+  "yaw_offset_deg": 0.0,
+  "build_base_y": 3.2,
+  "build_max_y": 61.15,
+  "build_glow": [
+    0.35,
+    0.84,
+    1
+  ],
+  "armor_tex": "tactical_composite_armor_tex.png",
+  "panel_map": "mtnk_surface.res",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 34472,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "anim": null
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        12.2,
+        41,
+        -12.2
+      ],
+      "col": [
+        1,
+        0.78,
+        0.25
+      ],
+      "rad": 8.5,
+      "powerDriven": true
+    },
+    {
+      "pos": [
+        -12.8,
+        30,
+        -8.2
+      ],
+      "col": [
+        1,
+        0.78,
+        0.25
+      ],
+      "rad": 7.2,
+      "powerDriven": true
+    },
+    {
+      "pos": [
+        8.2,
+        30,
+        12.8
+      ],
+      "col": [
+        1,
+        0.78,
+        0.25
+      ],
+      "rad": 7.2,
+      "powerDriven": true
+    },
+    {
+      "pos": [
+        0,
+        23,
+        0
+      ],
+      "col": [
+        1,
+        0.64,
+        0.18
+      ],
+      "rad": 9.5,
+      "powerDriven": true
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        8.2,
+        28.5,
+        12.8
+      ],
+      "scale": 1.05
+    },
+    {
+      "pos": [
+        -3.5,
+        22.5,
+        4
+      ],
+      "scale": 0.95
+    },
+    {
+      "pos": [
+        -20.5,
+        5.5,
+        20.5
+      ],
+      "scale": 0.75
+    }
+  ],
+  "decals": [],
+  "bounds": {
+    "min": [
+      -29.328,
+      0.0,
+      -29.328
+    ],
+    "max": [
+      29.328,
+      54.773,
+      29.328
+    ]
+  },
+  "height": 54.773,
+  "tri_count": 10925,
+  "source_3mf": "\u76df\u519b\u5efa\u7b51\u6811\u652f\u6491.3mf#oid=24"
+}

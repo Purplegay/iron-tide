@@ -1,0 +1,233 @@
+{
+  "id": "NAWEAP_DAMAGED",
+  "faction": "soviet",
+  "footprint": [
+    3,
+    5
+  ],
+  "base_span": [
+    90,
+    148
+  ],
+  "yaw_offset_deg": 0,
+  "build_base_y": 2.5,
+  "build_max_y": 84.66,
+  "build_glow": [
+    1.0,
+    0.54,
+    0.22
+  ],
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "panel_map": "htnk_surface.res",
+  "pbr_albedo_tex": "albedo_team.png",
+  "pbr_normal_tex": "normal.png",
+  "pbr_orm_tex": "orm.png",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 20027,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "faces": 18010,
+      "bounds": {
+        "min": [
+          -46.086,
+          0.0,
+          -74.0
+        ],
+        "max": [
+          46.086,
+          84.66,
+          74.0
+        ]
+      },
+      "anim": null
+    },
+    {
+      "name": "gate_l",
+      "file": "gate_l.bin",
+      "faces": 679,
+      "bounds": {
+        "min": [
+          -22.917,
+          6.353,
+          37.0
+        ],
+        "max": [
+          0.0,
+          35.022,
+          59.429
+        ]
+      },
+      "anim": {
+        "type": "door_slide",
+        "slide": [
+          -15.2,
+          0.0,
+          -5.0
+        ]
+      }
+    },
+    {
+      "name": "gate_r",
+      "file": "gate_r.bin",
+      "faces": 666,
+      "bounds": {
+        "min": [
+          -0.0,
+          5.998,
+          37.0
+        ],
+        "max": [
+          23.132,
+          35.524,
+          57.677
+        ]
+      },
+      "anim": {
+        "type": "door_slide",
+        "slide": [
+          15.2,
+          0.0,
+          -5.0
+        ]
+      }
+    },
+    {
+      "name": "roof_door_l",
+      "file": "roof_door_l.bin",
+      "faces": 300,
+      "bounds": {
+        "min": [
+          -21.2,
+          36.1,
+          -28.0
+        ],
+        "max": [
+          -0.35,
+          41.0,
+          32.0
+        ]
+      },
+      "anim": {
+        "type": "roof_door_hinge",
+        "pivot": [
+          -21.2,
+          38.4,
+          2.0
+        ],
+        "angle": 1.78
+      }
+    },
+    {
+      "name": "roof_door_r",
+      "file": "roof_door_r.bin",
+      "faces": 300,
+      "bounds": {
+        "min": [
+          0.35,
+          36.1,
+          -28.0
+        ],
+        "max": [
+          21.2,
+          41.0,
+          32.0
+        ]
+      },
+      "anim": {
+        "type": "roof_door_hinge",
+        "pivot": [
+          21.2,
+          38.4,
+          2.0
+        ],
+        "angle": -1.78
+      }
+    },
+    {
+      "name": "roof_crane",
+      "file": "roof_crane.bin",
+      "faces": 72,
+      "bounds": {
+        "min": [
+          -27.728,
+          41.6,
+          -37.27
+        ],
+        "max": [
+          27.728,
+          51.6,
+          -18.73
+        ]
+      },
+      "anim": {
+        "type": "door_slide",
+        "slide": [
+          0.0,
+          0.0,
+          44.0
+        ]
+      }
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        0.0,
+        20.0,
+        12.0
+      ],
+      "col": [
+        1.0,
+        0.56,
+        0.18
+      ],
+      "rad": 16.0,
+      "powerDriven": true
+    },
+    {
+      "pos": [
+        0.0,
+        80.66,
+        -46.0
+      ],
+      "col": [
+        1.0,
+        0.24,
+        0.16
+      ],
+      "rad": 7.5,
+      "powerDriven": true
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        0,
+        42,
+        8
+      ],
+      "scale": 1.25
+    },
+    {
+      "pos": [
+        0,
+        56,
+        -46
+      ],
+      "scale": 1.05
+    },
+    {
+      "pos": [
+        -26,
+        22,
+        -2
+      ],
+      "scale": 0.95
+    }
+  ],
+  "decals": []
+}

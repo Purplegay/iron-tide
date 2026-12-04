@@ -1,0 +1,68 @@
+{
+  "id": "GACSPH_DAMAGED",
+  "faction": "allied",
+  "footprint": [
+    3,
+    4
+  ],
+  "base_span": [
+    84,
+    112
+  ],
+  "yaw_offset_deg": 0.0,
+  "build_base_y": 3.2,
+  "build_max_y": 51,
+  "build_glow": [
+    0.32,
+    0.9,
+    1
+  ],
+  "armor_tex": "tactical_composite_armor_tex.png",
+  "panel_map": "mtnk_surface.res",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 11946,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "anim": null
+    }
+  ],
+  "neons": [],
+  "fire_sites": [
+    {
+      "pos": [
+        0,
+        36,
+        14
+      ],
+      "scale": 1.15
+    },
+    {
+      "pos": [
+        -18,
+        24,
+        -36
+      ],
+      "scale": 0.95
+    }
+  ],
+  "decals": [],
+  "bounds": {
+    "min": [
+      -41.454,
+      0.0,
+      -55.18
+    ],
+    "max": [
+      41.454,
+      51.483,
+      55.18
+    ]
+  },
+  "height": 51.483,
+  "tri_count": 13652,
+  "source_3mf": "\u76df\u519b\u5efa\u7b51\u6811\u652f\u6491.3mf#oid=16"
+}

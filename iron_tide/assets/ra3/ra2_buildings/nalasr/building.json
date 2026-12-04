@@ -1,0 +1,151 @@
+{
+  "id": "NALASR",
+  "faction": "soviet",
+  "footprint": [
+    1,
+    1
+  ],
+  "base_span": [
+    36,
+    36
+  ],
+  "yaw_offset_deg": 0,
+  "build_base_y": 2.6,
+  "build_max_y": 23.9,
+  "build_glow": [
+    1,
+    0.54,
+    0.22
+  ],
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "panel_map": "htnk_surface.res",
+  "muzzle_local": [
+    28,
+    18.6,
+    0
+  ],
+  "muzzle_part": "turret_sentry",
+  "tesla_arcs": false,
+  "total_faces": 3248,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "faces": 1228,
+      "bounds": {
+        "min": [
+          -18,
+          -0.217,
+          -19.278
+        ],
+        "max": [
+          18,
+          11.6,
+          19.278
+        ]
+      },
+      "anim": null
+    },
+    {
+      "name": "turret_sentry",
+      "file": "turret_sentry.bin",
+      "faces": 2020,
+      "bounds": {
+        "min": [
+          -11.8,
+          9.6,
+          -8.25
+        ],
+        "max": [
+          27.8,
+          23.9,
+          8.25
+        ]
+      },
+      "anim": {
+        "type": "turret_track",
+        "pivot": [
+          0,
+          10.8,
+          0
+        ],
+        "recoil_dist": 3,
+        "recoil_pitch": 0
+      }
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        28,
+        18.6,
+        0
+      ],
+      "col": [
+        1,
+        0.76,
+        0.25
+      ],
+      "rad": 7.8,
+      "powerDriven": false,
+      "muzzleDriven": true,
+      "attachPart": "turret_sentry"
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        -7,
+        8.2,
+        -9
+      ],
+      "scale": 0.7
+    },
+    {
+      "pos": [
+        4.5,
+        20.5,
+        -4.5
+      ],
+      "scale": 0.62
+    }
+  ],
+  "decals": [
+    {
+      "tex": "soviet_star.png",
+      "pos": [
+        -4,
+        19,
+        8.6
+      ],
+      "normal": [
+        0,
+        0.15,
+        1
+      ],
+      "size": [
+        5.8,
+        5.8
+      ],
+      "part": "turret_sentry"
+    },
+    {
+      "tex": "stencil_soviet.png",
+      "pos": [
+        -4,
+        19,
+        -8.6
+      ],
+      "normal": [
+        0,
+        0.15,
+        -1
+      ],
+      "size": [
+        8.4,
+        4.2
+      ],
+      "part": "turret_sentry"
+    }
+  ]
+}

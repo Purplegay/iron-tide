@@ -1,0 +1,119 @@
+{
+  "id": "NACNST_DAMAGED",
+  "faction": "soviet",
+  "footprint": [
+    4,
+    4
+  ],
+  "base_span": [
+    120,
+    120
+  ],
+  "yaw_offset_deg": 0.0,
+  "build_base_y": 3.8,
+  "build_max_y": 68.117,
+  "build_glow": [
+    1,
+    0.56,
+    0.22
+  ],
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "panel_map": "htnk_surface.res",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 12970,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "anim": null
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        -6,
+        39.5,
+        -14.5
+      ],
+      "col": [
+        1,
+        0.34,
+        0.06
+      ],
+      "rad": 12,
+      "powerDriven": false
+    },
+    {
+      "pos": [
+        32,
+        54,
+        -30
+      ],
+      "col": [
+        1,
+        0.36,
+        0.08
+      ],
+      "rad": 9.5,
+      "powerDriven": false
+    },
+    {
+      "pos": [
+        -16,
+        5.5,
+        39
+      ],
+      "col": [
+        1,
+        0.38,
+        0.08
+      ],
+      "rad": 8.5,
+      "powerDriven": false
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        -6,
+        39,
+        -14.5
+      ],
+      "scale": 1.2
+    },
+    {
+      "pos": [
+        32,
+        53,
+        -30
+      ],
+      "scale": 1
+    },
+    {
+      "pos": [
+        -16,
+        5.5,
+        39
+      ],
+      "scale": 0.9
+    }
+  ],
+  "decals": [],
+  "bounds": {
+    "min": [
+      -59.22,
+      0.0,
+      -59.219
+    ],
+    "max": [
+      59.22,
+      51.582,
+      59.219
+    ]
+  },
+  "height": 51.582,
+  "tri_count": 10127,
+  "source_3mf": "\u82cf\u519b\u5efa\u7b51\u7f29\u5c0f\u5168\u90e8\u666e\u901a\u652f\u6491.3mf#oid=10"
+}

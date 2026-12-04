@@ -1,0 +1,68 @@
+{
+  "id": "GAWEAT_DAMAGED",
+  "faction": "allied",
+  "footprint": [
+    3,
+    3
+  ],
+  "base_span": [
+    84,
+    84
+  ],
+  "yaw_offset_deg": 0.0,
+  "build_base_y": 3.2,
+  "build_max_y": 88,
+  "build_glow": [
+    0.42,
+    0.88,
+    1
+  ],
+  "armor_tex": "tactical_composite_armor_tex.png",
+  "panel_map": "mtnk_surface.res",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 12556,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "anim": null
+    }
+  ],
+  "neons": [],
+  "fire_sites": [
+    {
+      "pos": [
+        0,
+        54,
+        0
+      ],
+      "scale": 1.1
+    },
+    {
+      "pos": [
+        -22,
+        16,
+        22
+      ],
+      "scale": 0.95
+    }
+  ],
+  "decals": [],
+  "bounds": {
+    "min": [
+      -41.059,
+      0.0,
+      -41.046
+    ],
+    "max": [
+      41.059,
+      61.494,
+      41.046
+    ]
+  },
+  "height": 61.494,
+  "tri_count": 12600,
+  "source_3mf": "\u76df\u519b\u5efa\u7b51\u6811\u652f\u6491.3mf#oid=34"
+}

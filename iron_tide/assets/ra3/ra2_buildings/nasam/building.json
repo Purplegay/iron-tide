@@ -1,0 +1,151 @@
+{
+  "id": "NASAM",
+  "faction": "allied",
+  "footprint": [
+    1,
+    1
+  ],
+  "base_span": [
+    36,
+    36
+  ],
+  "yaw_offset_deg": 0,
+  "build_base_y": 2.8,
+  "build_max_y": 34.95,
+  "build_glow": [
+    0.35,
+    0.84,
+    1
+  ],
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "panel_map": "htnk_surface.res",
+  "muzzle_local": [
+    12.5,
+    31.2,
+    0
+  ],
+  "muzzle_part": "turret_sam",
+  "tesla_arcs": false,
+  "total_faces": 5004,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "faces": 1280,
+      "bounds": {
+        "min": [
+          -18.2,
+          0,
+          -18.015
+        ],
+        "max": [
+          18.2,
+          14.2,
+          18.015
+        ]
+      },
+      "anim": null
+    },
+    {
+      "name": "turret_sam",
+      "file": "turret_sam.bin",
+      "faces": 3724,
+      "bounds": {
+        "min": [
+          -12.803,
+          14.05,
+          -13.35
+        ],
+        "max": [
+          13.024,
+          34.95,
+          13.35
+        ]
+      },
+      "anim": {
+        "type": "turret_track",
+        "pivot": [
+          0,
+          16,
+          0
+        ],
+        "recoil_dist": 2.8,
+        "recoil_pitch": 0.54
+      }
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        12.5,
+        31.2,
+        0
+      ],
+      "col": [
+        1,
+        0.68,
+        0.22
+      ],
+      "rad": 7.5,
+      "powerDriven": false,
+      "muzzleDriven": true,
+      "attachPart": "turret_sam"
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        -9.5,
+        9.5,
+        6.5
+      ],
+      "scale": 0.72
+    },
+    {
+      "pos": [
+        2,
+        26,
+        -7.5
+      ],
+      "scale": 0.65
+    }
+  ],
+  "decals": [
+    {
+      "tex": "allied_eagle.png",
+      "pos": [
+        0,
+        25.2,
+        13.5
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        6.8,
+        6.8
+      ],
+      "part": "turret_sam"
+    },
+    {
+      "tex": "stencil_allied.png",
+      "pos": [
+        0,
+        25.2,
+        -13.5
+      ],
+      "normal": [
+        0,
+        0,
+        -1
+      ],
+      "size": [
+        9.2,
+        4.6
+      ],
+      "part": "turret_sam"
+    }
+  ]
+}

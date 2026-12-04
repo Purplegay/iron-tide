@@ -1,0 +1,116 @@
+{
+  "id": "NACLON",
+  "faction": "soviet",
+  "footprint": [
+    2,
+    2
+  ],
+  "base_span": [
+    56,
+    56
+  ],
+  "yaw_offset_deg": 0,
+  "build_base_y": 3,
+  "build_max_y": 48.8,
+  "build_glow": [
+    1,
+    0.65,
+    0.22
+  ],
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "panel_map": "htnk_surface.res",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 7580,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "faces": 7580,
+      "bounds": {
+        "min": [
+          -28.8,
+          0,
+          -28.8
+        ],
+        "max": [
+          28.8,
+          48.8,
+          28.8
+        ]
+      },
+      "anim": null
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        0,
+        26,
+        4
+      ],
+      "col": [
+        1,
+        0.78,
+        0.24
+      ],
+      "rad": 12.5,
+      "powerDriven": true
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        0,
+        28,
+        4
+      ],
+      "scale": 0.95
+    },
+    {
+      "pos": [
+        -14,
+        14,
+        -12
+      ],
+      "scale": 0.8
+    }
+  ],
+  "decals": [
+    {
+      "tex": "soviet_star.png",
+      "pos": [
+        0,
+        11,
+        26.4
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        7.6,
+        7.6
+      ]
+    },
+    {
+      "tex": "high_voltage.png",
+      "pos": [
+        -19,
+        9,
+        24.4
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        5.8,
+        5.8
+      ]
+    }
+  ]
+}

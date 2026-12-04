@@ -1,0 +1,83 @@
+{
+  "id": "NAIRON",
+  "faction": "soviet",
+  "footprint": [
+    3,
+    3
+  ],
+  "base_span": [
+    84,
+    84
+  ],
+  "yaw_offset_deg": 0.0,
+  "build_base_y": 3.2,
+  "build_max_y": 77.5,
+  "build_glow": [
+    1,
+    0.24,
+    0.16
+  ],
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "panel_map": "htnk_surface.res",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 16000,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "anim": null
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        0,
+        38,
+        0
+      ],
+      "col": [
+        1,
+        0.24,
+        0.14
+      ],
+      "rad": 16,
+      "powerDriven": true
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        0,
+        44,
+        0
+      ],
+      "scale": 1.15
+    },
+    {
+      "pos": [
+        -22,
+        16,
+        14
+      ],
+      "scale": 0.95
+    }
+  ],
+  "decals": [],
+  "bounds": {
+    "min": [
+      -41.454,
+      0.0,
+      -36.974
+    ],
+    "max": [
+      41.454,
+      51.289,
+      36.974
+    ]
+  },
+  "height": 51.289,
+  "tri_count": 11492,
+  "source_3mf": "\u82cf\u519b\u5efa\u7b51\u7f29\u5c0f\u5168\u90e8\u666e\u901a\u652f\u6491.3mf#oid=12"
+}

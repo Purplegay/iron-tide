@@ -1,0 +1,68 @@
+{
+  "id": "NATECH_DAMAGED",
+  "faction": "soviet",
+  "footprint": [
+    3,
+    3
+  ],
+  "base_span": [
+    84,
+    84
+  ],
+  "yaw_offset_deg": 0.0,
+  "build_base_y": 3.2,
+  "build_max_y": 67,
+  "build_glow": [
+    1,
+    0.54,
+    0.22
+  ],
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "panel_map": "htnk_surface.res",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 7940,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "anim": null
+    }
+  ],
+  "neons": [],
+  "fire_sites": [
+    {
+      "pos": [
+        14,
+        28,
+        16
+      ],
+      "scale": 1.05
+    },
+    {
+      "pos": [
+        0,
+        62,
+        0
+      ],
+      "scale": 0.95
+    }
+  ],
+  "decals": [],
+  "bounds": {
+    "min": [
+      -41.399,
+      0.0,
+      -41.454
+    ],
+    "max": [
+      41.399,
+      76.573,
+      41.454
+    ]
+  },
+  "height": 76.573,
+  "tri_count": 12328,
+  "source_3mf": "\u82cf\u519b\u5efa\u7b51\u7f29\u5c0f\u5168\u90e8\u666e\u901a\u652f\u6491.3mf#oid=4"
+}

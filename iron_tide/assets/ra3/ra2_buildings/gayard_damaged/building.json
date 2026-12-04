@@ -1,0 +1,195 @@
+{
+  "id": "GAYARD_DAMAGED",
+  "faction": "allied",
+  "footprint": [
+    4,
+    4
+  ],
+  "base_span": [
+    116,
+    116
+  ],
+  "yaw_offset_deg": -90,
+  "build_base_y": 0.0,
+  "build_max_y": 105.84,
+  "build_glow": [
+    0.35,
+    0.84,
+    1.0
+  ],
+  "armor_tex": "tactical_composite_armor_tex.png",
+  "panel_map": "mtnk_surface.res",
+  "pbr_albedo_tex": "albedo_team.png",
+  "pbr_normal_tex": "normal.png",
+  "pbr_orm_tex": "orm.png",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 19633,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "faces": 14960,
+      "bounds": {
+        "min": [
+          -55.794,
+          -6.16,
+          -55.414
+        ],
+        "max": [
+          55.829,
+          62.832,
+          55.414
+        ]
+      },
+      "anim": null
+    },
+    {
+      "name": "crane_boom",
+      "file": "crane_boom.bin",
+      "faces": 4009,
+      "bounds": {
+        "min": [
+          -35.32,
+          61.305,
+          -15.021
+        ],
+        "max": [
+          77.785,
+          107.547,
+          14.99
+        ]
+      },
+      "anim": {
+        "type": "crane_prod",
+        "pivot": [
+          0.0,
+          62.832,
+          0.0
+        ],
+        "speed": 0.2,
+        "amp": 0.1,
+        "prod_amp": 0.78,
+        "prod_dip": 0.0
+      }
+    },
+    {
+      "name": "crane_cable",
+      "file": "crane_cable.bin",
+      "parent": "crane_boom",
+      "faces": 96,
+      "bounds": {
+        "min": [
+          71.686,
+          51.856,
+          -1.314
+        ],
+        "max": [
+          74.314,
+          81.872,
+          1.314
+        ]
+      },
+      "anim": {
+        "type": "crane_cable_stretch",
+        "pivot": [
+          73.0,
+          81.872,
+          0.0
+        ],
+        "base_len": 30.016,
+        "speed": 0.95,
+        "idle_drop": 4.8,
+        "prod_drop": 20.0,
+        "swing_speed": 0.52,
+        "swing_amp": 0.055,
+        "offset_static": [
+          1.59,
+          -7.735,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "crane_claw",
+      "file": "crane_claw.bin",
+      "parent": "crane_boom",
+      "faces": 568,
+      "bounds": {
+        "min": [
+          65.314,
+          29.989,
+          -8.612
+        ],
+        "max": [
+          82.293,
+          58.332,
+          8.813
+        ]
+      },
+      "anim": {
+        "type": "crane_hoist",
+        "pivot": [
+          73.0,
+          81.872,
+          0.0
+        ],
+        "speed": 0.95,
+        "idle_drop": 4.8,
+        "prod_drop": 20.0,
+        "swing_speed": 0.52,
+        "swing_amp": 0.055,
+        "offset_static": [
+          1.59,
+          -7.735,
+          0.0
+        ]
+      }
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        -12.0,
+        101.84,
+        0.0
+      ],
+      "col": [
+        0.38,
+        0.88,
+        1.0
+      ],
+      "rad": 7.2,
+      "powerDriven": true,
+      "attachPart": "crane_boom"
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        34,
+        42,
+        34
+      ],
+      "scale": 1.15
+    },
+    {
+      "pos": [
+        -28,
+        38,
+        -28
+      ],
+      "scale": 1.05
+    },
+    {
+      "pos": [
+        0,
+        66,
+        0
+      ],
+      "scale": 0.95
+    }
+  ],
+  "decals": []
+}

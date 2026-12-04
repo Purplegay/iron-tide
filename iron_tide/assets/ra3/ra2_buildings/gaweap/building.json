@@ -1,0 +1,91 @@
+{
+  "id": "GAWEAP",
+  "faction": "allied",
+  "footprint": [
+    3,
+    5
+  ],
+  "base_span": [
+    90,
+    148
+  ],
+  "yaw_offset_deg": 0.0,
+  "build_base_y": 3.2,
+  "build_max_y": 42.615,
+  "build_glow": [
+    0.35,
+    0.84,
+    1
+  ],
+  "armor_tex": "tactical_composite_armor_tex.png",
+  "panel_map": "mtnk_surface.res",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 13052,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "anim": null
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        0,
+        27,
+        53
+      ],
+      "col": [
+        0.38,
+        0.88,
+        1
+      ],
+      "rad": 7,
+      "powerDriven": true
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        6,
+        32,
+        6
+      ],
+      "scale": 1.2
+    },
+    {
+      "pos": [
+        -16,
+        34,
+        -54
+      ],
+      "scale": 1
+    },
+    {
+      "pos": [
+        -16,
+        6,
+        58
+      ],
+      "scale": 0.9
+    }
+  ],
+  "decals": [],
+  "bounds": {
+    "min": [
+      -40.944,
+      0.0,
+      -72.342
+    ],
+    "max": [
+      40.944,
+      52.341,
+      72.342
+    ]
+  },
+  "height": 52.341,
+  "tri_count": 12751,
+  "source_3mf": "\u76df\u519b\u5efa\u7b51\u6811\u652f\u6491.3mf#oid=6"
+}

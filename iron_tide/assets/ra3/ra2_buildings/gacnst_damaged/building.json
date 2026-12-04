@@ -1,0 +1,119 @@
+{
+  "id": "GACNST_DAMAGED",
+  "faction": "allied",
+  "footprint": [
+    4,
+    4
+  ],
+  "base_span": [
+    120,
+    120
+  ],
+  "yaw_offset_deg": 90.0,
+  "build_base_y": 3.8,
+  "build_max_y": 53.75,
+  "build_glow": [
+    0.35,
+    0.84,
+    1
+  ],
+  "armor_tex": "tactical_composite_armor_tex.png",
+  "panel_map": "mtnk_surface.res",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 31728,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "anim": null
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        20,
+        26,
+        41
+      ],
+      "col": [
+        1,
+        0.34,
+        0.06
+      ],
+      "rad": 12,
+      "powerDriven": false
+    },
+    {
+      "pos": [
+        -28,
+        6.5,
+        34
+      ],
+      "col": [
+        1,
+        0.38,
+        0.08
+      ],
+      "rad": 8.5,
+      "powerDriven": false
+    },
+    {
+      "pos": [
+        24.5,
+        26.5,
+        -19.5
+      ],
+      "col": [
+        1,
+        0.32,
+        0.06
+      ],
+      "rad": 7.5,
+      "powerDriven": false
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        19,
+        26.5,
+        40.5
+      ],
+      "scale": 1.15
+    },
+    {
+      "pos": [
+        -28,
+        5.5,
+        34
+      ],
+      "scale": 0.95
+    },
+    {
+      "pos": [
+        24.5,
+        25.5,
+        -19.5
+      ],
+      "scale": 0.85
+    }
+  ],
+  "decals": [],
+  "bounds": {
+    "min": [
+      -53.455,
+      0.0,
+      -59.784
+    ],
+    "max": [
+      53.455,
+      54.8,
+      59.784
+    ]
+  },
+  "height": 54.8,
+  "tri_count": 11624,
+  "source_3mf": "\u76df\u519b\u5efa\u7b51\u6811\u652f\u6491.3mf#oid=22"
+}

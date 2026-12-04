@@ -1,0 +1,103 @@
+{
+  "id": "GAPILL_DAMAGED",
+  "faction": "allied",
+  "footprint": [
+    1,
+    1
+  ],
+  "base_span": [
+    36,
+    36
+  ],
+  "yaw_offset_deg": 0.0,
+  "build_base_y": 2,
+  "build_max_y": 21.768,
+  "build_glow": [
+    0.35,
+    0.84,
+    1
+  ],
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "panel_map": "htnk_surface.res",
+  "muzzle_local": [
+    19.5,
+    11,
+    0
+  ],
+  "muzzle_part": "turret_gun",
+  "tesla_arcs": false,
+  "total_faces": 3712,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "anim": null
+    },
+    {
+      "name": "turret_gun",
+      "file": "turret_gun.bin",
+      "anim": {
+        "type": "turret_track",
+        "pivot": [
+          0,
+          11,
+          0
+        ],
+        "track_target": true,
+        "recoil_dist": 1.5
+      }
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        19.5,
+        11,
+        0
+      ],
+      "col": [
+        1,
+        0.78,
+        0.26
+      ],
+      "rad": 6.5,
+      "powerDriven": false,
+      "muzzleDriven": true,
+      "attachPart": "turret_gun"
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        -9.5,
+        11,
+        4.5
+      ],
+      "scale": 0.7
+    },
+    {
+      "pos": [
+        4.5,
+        18.5,
+        -3.5
+      ],
+      "scale": 0.58
+    }
+  ],
+  "decals": [],
+  "bounds": {
+    "min": [
+      -17.597,
+      0.0,
+      -17.222
+    ],
+    "max": [
+      17.597,
+      18.843,
+      17.222
+    ]
+  },
+  "height": 18.843,
+  "tri_count": 8066,
+  "source_3mf": "\u76df\u519b\u5efa\u7b51\u6811\u652f\u6491.3mf#oid=12"
+}

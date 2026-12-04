@@ -1,0 +1,172 @@
+{
+  "id": "TESLA_DAMAGED",
+  "faction": "soviet",
+  "footprint": [
+    1,
+    1
+  ],
+  "base_span": [
+    36,
+    36
+  ],
+  "yaw_offset_deg": 0,
+  "build_base_y": 1.5,
+  "build_max_y": 75.635,
+  "build_glow": [
+    0.42,
+    0.82,
+    1.0
+  ],
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "panel_map": "htnk_surface.res",
+  "pbr_albedo_tex": "albedo_team.png",
+  "pbr_normal_tex": "normal.png",
+  "pbr_orm_tex": "orm.png",
+  "muzzle_local": [
+    10.995,
+    67.602,
+    -6.871
+  ],
+  "muzzle_part": "",
+  "tesla_arcs": true,
+  "tesla_arc_spec": {
+    "orb": [
+      10.995,
+      67.602,
+      -6.871
+    ],
+    "orb_radius": 8.112,
+    "rings": [
+      {
+        "pos": [
+          1.357,
+          36.378,
+          -0.848
+        ],
+        "radius": 10.608
+      },
+      {
+        "pos": [
+          3.575,
+          43.561,
+          -2.234
+        ],
+        "radius": 8.892
+      },
+      {
+        "pos": [
+          5.656,
+          50.304,
+          -3.534
+        ],
+        "radius": 7.098
+      }
+    ],
+    "axis": [
+      0.29,
+      0.9397,
+      -0.1812
+    ]
+  },
+  "total_faces": 19282,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "faces": 18269,
+      "bounds": {
+        "min": [
+          -18.98,
+          0.0,
+          -18.977
+        ],
+        "max": [
+          18.98,
+          60.959,
+          18.977
+        ]
+      },
+      "anim": null
+    },
+    {
+      "name": "orb_sphere",
+      "file": "orb_sphere.bin",
+      "faces": 1013,
+      "bounds": {
+        "min": [
+          2.97,
+          59.005,
+          -14.933
+        ],
+        "max": [
+          19.007,
+          75.635,
+          1.133
+        ]
+      },
+      "anim": {
+        "type": "charge_spin",
+        "pivot": [
+          10.995,
+          67.602,
+          -6.871
+        ],
+        "idle_speed": 0.15,
+        "charge_speed": 4.2
+      }
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        10.995,
+        67.602,
+        -6.871
+      ],
+      "col": [
+        0.26,
+        0.74,
+        1.0
+      ],
+      "rad": 9.5,
+      "idle_energy": 0.16,
+      "powerDriven": true,
+      "chargeDriven": true
+    },
+    {
+      "pos": [
+        3.575,
+        43.561,
+        -2.234
+      ],
+      "col": [
+        0.18,
+        0.62,
+        1.0
+      ],
+      "rad": 7.0,
+      "idle_energy": 0.08,
+      "powerDriven": true,
+      "chargeDriven": true
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        -8.5,
+        11.0,
+        8.5
+      ],
+      "scale": 0.72
+    },
+    {
+      "pos": [
+        5.257,
+        40.399,
+        -3.223
+      ],
+      "scale": 0.68
+    }
+  ],
+  "decals": []
+}

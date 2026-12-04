@@ -1,0 +1,151 @@
+{
+  "id": "NAFLAK",
+  "faction": "soviet",
+  "footprint": [
+    1,
+    1
+  ],
+  "base_span": [
+    36,
+    36
+  ],
+  "yaw_offset_deg": 0,
+  "build_base_y": 2.6,
+  "build_max_y": 47.895,
+  "build_glow": [
+    1,
+    0.54,
+    0.22
+  ],
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "panel_map": "htnk_surface.res",
+  "muzzle_local": [
+    24.162154295455355,
+    46.35608094294511,
+    0
+  ],
+  "muzzle_part": "turret_flak",
+  "tesla_arcs": false,
+  "total_faces": 2912,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "faces": 1272,
+      "bounds": {
+        "min": [
+          -17.684,
+          0,
+          -17.517
+        ],
+        "max": [
+          17.684,
+          9.8,
+          17.517
+        ]
+      },
+      "anim": null
+    },
+    {
+      "name": "turret_flak",
+      "file": "turret_flak.bin",
+      "faces": 1640,
+      "bounds": {
+        "min": [
+          -10.359,
+          8.778,
+          -9.4
+        ],
+        "max": [
+          25.2,
+          47.895,
+          9.4
+        ]
+      },
+      "anim": {
+        "type": "turret_track",
+        "pivot": [
+          0,
+          11.4,
+          0
+        ],
+        "recoil_dist": 3.6,
+        "recoil_pitch": 0.84
+      }
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        24.162154295455355,
+        46.35608094294511,
+        0
+      ],
+      "col": [
+        1,
+        0.62,
+        0.18
+      ],
+      "rad": 9.2,
+      "powerDriven": false,
+      "muzzleDriven": true,
+      "attachPart": "turret_flak"
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        -9.5,
+        5.2,
+        9.5
+      ],
+      "scale": 0.72
+    },
+    {
+      "pos": [
+        -1,
+        19.5,
+        4.5
+      ],
+      "scale": 0.65
+    }
+  ],
+  "decals": [
+    {
+      "tex": "soviet_star.png",
+      "pos": [
+        -1.2,
+        20.5,
+        8.5
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        6.2,
+        6.2
+      ],
+      "part": "turret_flak"
+    },
+    {
+      "tex": "soviet_star.png",
+      "pos": [
+        -1.2,
+        20.5,
+        -8.5
+      ],
+      "normal": [
+        0,
+        0,
+        -1
+      ],
+      "size": [
+        6.2,
+        6.2
+      ],
+      "part": "turret_flak"
+    }
+  ]
+}

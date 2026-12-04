@@ -1,0 +1,83 @@
+{
+  "id": "GAOREP_DAMAGED",
+  "faction": "allied",
+  "footprint": [
+    3,
+    3
+  ],
+  "base_span": [
+    84,
+    84
+  ],
+  "yaw_offset_deg": 0.0,
+  "build_base_y": 3,
+  "build_max_y": 56.4,
+  "build_glow": [
+    1,
+    0.72,
+    0.24
+  ],
+  "armor_tex": "tactical_composite_armor_tex.png",
+  "panel_map": "mtnk_surface.res",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 10704,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "anim": null
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        0,
+        24,
+        0
+      ],
+      "col": [
+        1,
+        0.68,
+        0.2
+      ],
+      "rad": 12.5,
+      "powerDriven": true
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        0,
+        32,
+        0
+      ],
+      "scale": 1.05
+    },
+    {
+      "pos": [
+        -22,
+        14,
+        14
+      ],
+      "scale": 0.9
+    }
+  ],
+  "decals": [],
+  "bounds": {
+    "min": [
+      -41.059,
+      0.0,
+      -36.196
+    ],
+    "max": [
+      41.059,
+      54.281,
+      36.196
+    ]
+  },
+  "height": 54.281,
+  "tri_count": 14431,
+  "source_3mf": "\u76df\u519b\u5efa\u7b51\u6811\u652f\u6491.3mf#oid=14"
+}

@@ -1,0 +1,187 @@
+{
+  "id": "NAMISL",
+  "faction": "soviet",
+  "footprint": [
+    3,
+    3
+  ],
+  "base_span": [
+    84,
+    84
+  ],
+  "yaw_offset_deg": -90,
+  "build_base_y": 0.0,
+  "build_max_y": 72.131,
+  "build_glow": [
+    1.0,
+    0.36,
+    0.14
+  ],
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "panel_map": "htnk_surface.res",
+  "pbr_albedo_tex": "albedo_team.png",
+  "pbr_normal_tex": "normal.png",
+  "pbr_orm_tex": "orm.png",
+  "muzzle_local": [
+    0.0,
+    103.81,
+    0.0
+  ],
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "silo_base_clip_y": 9.952,
+  "total_faces": 22954,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "faces": 8755,
+      "bounds": {
+        "min": [
+          -42.77,
+          0.0,
+          -42.856
+        ],
+        "max": [
+          42.77,
+          23.231,
+          42.856
+        ]
+      },
+      "anim": null
+    },
+    {
+      "name": "silo_door_l",
+      "file": "silo_door_l.bin",
+      "faces": 5878,
+      "bounds": {
+        "min": [
+          -36.435,
+          9.8,
+          -33.852
+        ],
+        "max": [
+          25.205,
+          72.097,
+          0.0
+        ]
+      },
+      "anim": {
+        "type": "silo_door",
+        "pivot": [
+          -22.0,
+          10.752,
+          -22.0
+        ],
+        "slide": [
+          -3.2,
+          0.0,
+          -17.6
+        ],
+        "yaw_deg": 18.0
+      }
+    },
+    {
+      "name": "silo_door_r",
+      "file": "silo_door_r.bin",
+      "faces": 6318,
+      "bounds": {
+        "min": [
+          -36.374,
+          9.8,
+          -0.0
+        ],
+        "max": [
+          25.039,
+          72.131,
+          33.184
+        ]
+      },
+      "anim": {
+        "type": "silo_door",
+        "pivot": [
+          -22.0,
+          10.752,
+          22.0
+        ],
+        "slide": [
+          -3.2,
+          0.0,
+          17.6
+        ],
+        "yaw_deg": -18.0
+      }
+    },
+    {
+      "name": "silo_missile",
+      "file": "silo_missile.bin",
+      "faces": 2003,
+      "bounds": {
+        "min": [
+          -14.65,
+          8.2,
+          -15.586
+        ],
+        "max": [
+          15.673,
+          103.805,
+          16.314
+        ]
+      },
+      "anim": {
+        "type": "silo_missile",
+        "pivot": [
+          0.0,
+          10.752,
+          0.0
+        ],
+        "retract_y": -96.0,
+        "ready_y": 0.0
+      }
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        0.0,
+        14.25,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.28,
+        0.1
+      ],
+      "rad": 11.0,
+      "powerDriven": true,
+      "chargeDriven": true
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        22,
+        22,
+        18
+      ],
+      "scale": 1.15
+    },
+    {
+      "pos": [
+        -18,
+        44,
+        -18
+      ],
+      "scale": 1.05
+    },
+    {
+      "pos": [
+        12,
+        62,
+        8
+      ],
+      "scale": 1.0
+    }
+  ],
+  "decals": []
+}

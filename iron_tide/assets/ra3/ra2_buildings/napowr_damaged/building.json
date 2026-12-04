@@ -1,0 +1,97 @@
+{
+  "id": "NAPOWR_DAMAGED",
+  "faction": "soviet",
+  "footprint": [
+    2,
+    3
+  ],
+  "base_span": [
+    58,
+    88
+  ],
+  "yaw_offset_deg": 90.0,
+  "build_base_y": 3.2,
+  "build_max_y": 41.52,
+  "build_glow": [
+    1,
+    0.68,
+    0.24
+  ],
+  "armor_tex": "heavy_industrial_armor_tex.png",
+  "panel_map": "htnk_surface.res",
+  "muzzle_local": null,
+  "muzzle_part": "",
+  "tesla_arcs": false,
+  "total_faces": 19448,
+  "parts": [
+    {
+      "name": "body",
+      "file": "body.bin",
+      "anim": null
+    }
+  ],
+  "neons": [
+    {
+      "pos": [
+        0,
+        29,
+        -30
+      ],
+      "col": [
+        1,
+        0.34,
+        0.08
+      ],
+      "rad": 9,
+      "powerDriven": false
+    },
+    {
+      "pos": [
+        0,
+        35.6,
+        0
+      ],
+      "col": [
+        1,
+        0.4,
+        0.1
+      ],
+      "rad": 7.5,
+      "powerDriven": false
+    }
+  ],
+  "fire_sites": [
+    {
+      "pos": [
+        0,
+        28,
+        -30
+      ],
+      "scale": 1.05
+    },
+    {
+      "pos": [
+        -2,
+        34.6,
+        2
+      ],
+      "scale": 0.88
+    }
+  ],
+  "decals": [],
+  "bounds": {
+    "min": [
+      -16.002,
+      0.0,
+      -43.014
+    ],
+    "max": [
+      16.002,
+      39.252,
+      43.014
+    ]
+  },
+  "height": 39.252,
+  "tri_count": 10489,
+  "source_3mf": "\u82cf\u519b\u5efa\u7b51\u7f29\u5c0f\u5168\u90e8\u666e\u901a\u652f\u6491.3mf#oid=22"
+}
