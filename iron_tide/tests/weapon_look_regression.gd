@@ -219,7 +219,7 @@ func exercise_mode(mode:String) -> void:
 	await get_tree().process_frame
 
 func check_trooper_emitter(trooper:Unit,target:Unit,mode:String) -> void:
-	var sprite:Image=trooper._ra2.img
+	var sprite:Image=RA2Art.sprite_image(trooper._ra2)
 	var cell:=RA2Art.draw_rect(trooper._ra2,trooper.radius,range(8))
 	for look in ["stock","spectrum"]:
 		MetaProgress.set_cosmetic("SHK","weapon_fx",look)

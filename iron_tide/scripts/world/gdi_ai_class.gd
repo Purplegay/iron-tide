@@ -6,6 +6,8 @@ const COOLDOWN := 20.0
 const GUARD_RADIUS := 480.0
 
 static func tick(ai, delta: float) -> void:
+	if not preload("res://scripts/world/cnc4_skirmish_ai.gd").can_switch_class(int(ai.difficulty)):
+		return
 	var state: Dictionary = ai.ai_state
 	state.gdi_check_left = float(state.get("gdi_check_left",0.0)) - delta
 	if state.gdi_check_left > 0.0: return

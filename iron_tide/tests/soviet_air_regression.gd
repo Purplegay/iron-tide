@@ -148,13 +148,13 @@ func run_air() -> void:
 	var mount_point:Vector2=blimp.position-Vector2.from_angle(blimp.hull_angle)*50.0*Ra2Damage.PX_PER_CELL/256.0
 	var drop_lift:float=(750.0-140.0)*blimp.flight.HEIGHT_PIXEL
 	check(bomb.global_position.is_equal_approx(mount_point+RA2Art.art_dir(Vector2.UP*drop_lift)), "bomb leaves the native gondola mount")
-	bomb._physics_process(0.1)
+	bomb._physics_process(0.1 * BattleClock.NORMAL_SCALE)
 	check(bomb.target_point.is_equal_approx(mount_point) and not bomb.is_queued_for_deletion(), "bomb fixed on release")
 	var under_bay=battle.spawn_unit("HTNK","enemy",mount_point)
 	var expected:=Ra2Damage.quantize(CombatMath.with_defense(CombatMath.with_offense(Ra2Damage.target_damage(250,bomb.ra2_warhead,under_bay,0.0),bomb.attacker_bonus),under_bay.bonuses))
-	bomb._physics_process(0.7)
+	bomb._physics_process(0.7 * BattleClock.NORMAL_SCALE)
 	check(not bomb._detonated and bomb.target_point.is_equal_approx(mount_point),"bomb still falling after 24 rule ticks")
-	bomb._physics_process(1.0)
+	bomb._physics_process(1.0 * BattleClock.NORMAL_SCALE)
 	check(bomb._detonated and victim.hp == victim.max_hp, "escaped target avoids blast")
 	check(is_equal_approx(under_bay.max_hp-under_bay.hp,expected),"bomb splashes actual ground contact with native armour ratio")
 	var spy = battle.spawn_unit("SPY","enemy",dog.position + Vector2(10,0))
@@ -174,7 +174,7 @@ func run_air() -> void:
 	blimp._cd_timer=0.0
 	check(aim(blimp,under_bay),"second bomb released before save")
 	var falling:Projectile=blimp._pick_projectile_parent().get_child(-1)
-	falling._physics_process(0.5)
+	falling._physics_process(0.5 * BattleClock.NORMAL_SCALE)
 	var fall_pos:=falling.global_position
 	var released_at:=falling.target_point
 	var saved := BattleSaves.save_slot(battle, "slot1")
@@ -187,7 +187,7 @@ func run_air() -> void:
 		if shot is Projectile and shot.splinters.has("drop_height") and not shot._detonated: saved_bomb=shot
 	check(saved_bomb!=null and saved_bomb.global_position.is_equal_approx(fall_pos) and is_equal_approx(saved_bomb._arc_t,15.0),"falling bomb restores its vertical clock and position")
 	if saved_bomb!=null:
-		saved_bomb._physics_process(3.0)
+		saved_bomb._physics_process(3.0 * BattleClock.NORMAL_SCALE)
 		check(saved_bomb._detonated and saved_bomb.target_point.is_equal_approx(released_at),"restored bomb impacts original ground point")
 	chopper = actor("SCHP","ally")
 	check(actor("DOG","ally") != null and actor("SOV_DOG","ally") != null, "dog identities restored")

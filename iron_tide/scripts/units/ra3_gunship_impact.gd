@@ -6,6 +6,8 @@ const MATERIAL := preload("res://scripts/units/ra3_gunship_material.gd")
 const RESOLUTION := preload("res://scripts/units/ra3_fx_resolution.gd")
 static var definitions: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(ROOT+"gunship_effects.json"))
 static var cache: Dictionary={}
+static var _tex_cache: Dictionary={}
+static var _path_parts: Dictionary={}
 var media_folder:=ROOT
 var world: Battle
 var viewport: SubViewport
@@ -19,10 +21,25 @@ var budget:=0.0
 var effect_id: String
 var distortion: Sprite2D
 var draw_size:=480.0
+var heading := 0.0
+var anchor_actor_id := 0
+var anchor_bone := ""
+var anchor_follow := false
+var anchor_pending_sync := false
+var anchor_pos_3d := Vector3.ZERO
+var has_anchor_3d := false
 
 static func spawn(battle: Battle, point: Vector2, heroic: bool):
 	if DisplayServer.get_name()=="headless":return null
 	if not battle.position_visible_to("ally",point):return null
+	var in_cam: bool = battle.stage_3d.point_in_view(point, false, 0.0, 260.0) if Ra3World3DStage.is_active_for(battle) else Ra3World3DStage.visible_in_ra2_camera(battle, point, 160.0)
+	if not in_cam:
+		var eid := "FX_AlliedGunshipProtonHitVet" if heroic else "FX_AlliedGunshipProtonHit"
+		if definitions.get("effects", {}).has(eid):
+			for entry: Dictionary in child(definitions.effects[eid], "NuggetList").get("children", []):
+				if entry.tag == "Sound":
+					Ra2Sfx.play("RA3_EXP_" + str(entry.attrs.Value), point)
+		return null
 	var live:=battle.get_tree().get_nodes_in_group("ra3_gunship_impacts").filter(func(n):return battle.is_ancestor_of(n))
 	if live.size()>=16:live[0].free()
 	var effect=load("res://scripts/units/ra3_gunship_impact.gd").new()
@@ -33,12 +50,21 @@ static func spawn(battle: Battle, point: Vector2, heroic: bool):
 	return effect
 
 static func child(node: Dictionary, path: String) -> Dictionary:
+	var parts: PackedStringArray
+	if _path_parts.has(path):
+		parts = _path_parts[path]
+	else:
+		parts = path.split("/")
+		_path_parts[path] = parts
 	var result:=node
-	for tag in path.split("/"):
+	for tag in parts:
 		var found: Dictionary={}
-		for item: Dictionary in result.get("children",[]):
-			if item.tag==tag:found=item;break
+		var children = result.get("children")
+		if children is Array:
+			for item: Dictionary in children:
+				if item.tag==tag:found=item;break
 		result=found
+		if result.is_empty(): break
 	return result
 
 static func range_value(node: Dictionary, default: float=0.0) -> float:
@@ -63,22 +89,28 @@ func _build(bank:Dictionary=definitions,entries:Array=[]) -> void:
 		if entry.tag=="Sound":Ra2Sfx.play("RA3_EXP_"+str(entry.attrs.Value),position)
 		if entry.tag!="ParticleSystem" or entry.attrs.get("OnlyIfOnWater","")=="true":continue
 		var data: Dictionary=bank.particles[entry.attrs.Particle]
+		var orient := str(entry.attrs.get("OrientToObject", "")) == "true"
 		var bursts:=int(data.attrs.get("SystemLifetime",1))
 		var delay:=maxi(1,int(range_value(child(data,"BurstDelay"),1)))
 		for frame in range(0,bursts,delay):
-			for i in int(range_value(child(data,"BurstCount"),1)):_particle(data,frame/30.0)
+			for i in int(range_value(child(data,"BurstCount"),1)):_particle(data,frame/30.0,orient)
 	_sample()
 
 static func particle_texture(folder: String, id: String) -> Texture2D:
 	if id.to_lower() == "fxlenzflarehdr01":
 		return preload("res://assets/ra3/FXLenzflareHDR01.dds")
-	return load(folder + id + ".png")
+	var key := folder + id
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var tex: Texture2D = load(key + ".png")
+	_tex_cache[key] = tex
+	return tex
 
-func _particle(data: Dictionary, start: float) -> void:
+func _particle(data: Dictionary, start: float, orient := false) -> void:
 	var life:=range_value(child(data,"Lifetime"),30)/30.0
 	var drawable:=str(data.attrs.get("Drawable","")).to_lower()
 	var update:=child(data,"Update/RenderObject" if not drawable.is_empty() else "Update/Default")
-	var row: Dictionary={"data":data,"start":start,"life":life,"node":null,"material":null}
+	var row: Dictionary={"data":data,"start":start,"life":life,"node":null,"material":null,"orient":orient}
 	row.alpha_keys=sample_alpha_keys(data)
 	if not drawable.is_empty():
 		var key:=media_folder+drawable
@@ -167,17 +199,25 @@ static func color_at(data: Dictionary, relative: float) -> Color:
 	return Color(float(c.r),float(c.g),float(c.b))
 
 # Orthographic bounds of all eight corners, using the same linear projection.
-static func projected_extent(pose:Transform3D,bounds:AABB) -> float:
+static func projected_extent(pose:Transform3D,bounds:AABB,pitch:float=-PI/6.0) -> float:
 	var center:=pose*bounds.get_center()
 	var half:=bounds.size*0.5
 	var basis:=pose.basis
-	var k:=sqrt(0.75)
+	var s:=absf(sin(pitch))
+	var c:=absf(cos(pitch))
 	var x:=absf(center.x)+absf(basis.x.x)*half.x+absf(basis.y.x)*half.y+absf(basis.z.x)*half.z
-	var y:=absf(center.z*0.5-center.y*k)+absf(basis.x.z*0.5-basis.x.y*k)*half.x+absf(basis.y.z*0.5-basis.y.y*k)*half.y+absf(basis.z.z*0.5-basis.z.y*k)*half.z
+	var y:=absf(center.z*s-center.y*c)+absf(basis.x.z*s-basis.x.y*c)*half.x+absf(basis.y.z*s-basis.y.y*c)*half.y+absf(basis.z.z*s-basis.z.y*c)*half.z
 	return maxf(x,y)
 
 func _sample() -> void:
-	space.rotation.y=Iso.eff_angle()
+	var stage_active := not preview and is_instance_valid(world) and Ra3World3DStage.is_active_for(world)
+	var cam_yaw := float(world.stage_3d.cam_yaw) if stage_active else 0.0
+	space.rotation.y=Iso.eff_angle()+cam_yaw
+	var pitch := -PI/6.0
+	if stage_active and world.stage_3d._camera_3d != null:
+		pitch = clampf(world.stage_3d._camera_3d.rotation.x, -deg_to_rad(75.0), -deg_to_rad(15.0))
+	camera.rotation = Vector3(pitch, 0.0, 0.0)
+	camera.position = Vector3(0.0, -sin(pitch) * 400.0, cos(pitch) * 400.0)
 	var extent:=48.0
 	for row: Dictionary in particles:
 		var elapsed:=age-float(row.start)
@@ -188,6 +228,9 @@ func _sample() -> void:
 		for axis in 3:size_[axis]=maxf(0.0001,size_[axis]+row.rate[axis]*integral(frames,row.damping[axis]))
 		var opacity:=sampled_alpha(row.alpha_keys,elapsed/float(row.life)*100.0)
 		var point: Vector3=row.origin+row.velocity*integral(frames,float(row.drag))
+		var orient: bool = bool(row.get("orient", false))
+		if orient:
+			point = point.rotated(Vector3.UP, -heading)
 		if row.node is Sprite2D:
 			row.node.position=Vector2(point.x,-point.z)*1.5+RA2Art.art_dir(Vector2(0,-point.y*sqrt(0.75)*1.5))
 			row.node.rotation=Iso.eff_angle()
@@ -203,6 +246,8 @@ func _sample() -> void:
 					# face its upward velocity, not stand vertically in the battlefield.
 					row.node.basis=Basis(Quaternion(Vector3.RIGHT,(row.velocity as Vector3).normalized()))*Basis.from_euler(row.node.rotation)
 					row.node.scale=size_
+				if orient:
+					row.node.basis=Basis(Vector3.UP,-heading)*row.node.basis
 				row.material.set_shader_parameter("age",elapsed);row.material.set_shader_parameter("opacity",opacity)
 			else:
 				var c:=color_at(row.data,elapsed/float(row.life)*100.0)
@@ -215,7 +260,7 @@ func _sample() -> void:
 			# Fit the actual expanding mesh bounds. A fixed projectile viewport clips
 			# the original shockwave long before its native lifetime is over.
 			var bounds: AABB=row.node.mesh.get_aabb()
-			extent=maxf(extent,projected_extent(row.node.global_transform,bounds))
+			extent=maxf(extent,projected_extent(row.node.global_transform,bounds,pitch))
 	draw_size=extent*2.1*1.5
 	camera.size=draw_size/1.5
 	RESOLUTION.update(self, viewport, draw_size, 256)

@@ -8,12 +8,10 @@ uniform vec4 region_uv = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec4 outline_color : source_color = vec4(1.0, 0.85, 0.1, 1.0);
 uniform float anchor_x = 0.0;
 uniform float anchor_y = 0.34;
+uniform float dock_push = 0.0;
 uniform float forward_bias = -1.0;
 uniform float outline_z_bias = -0.06;
 uniform float border_px = 1.6;
-
-varying vec2 v_uv_step;
-varying vec2 v_local_uv;
 
 void vertex() {
 	vec3 cam_right = normalize(INV_VIEW_MATRIX[0].xyz);
@@ -25,24 +23,20 @@ void vertex() {
 	float forward_clear = (forward_bias >= 0.0 ? forward_bias : sy * 0.28) + outline_z_bias;
 	vec3 world_origin = MODEL_MATRIX[3].xyz + cam_right * (sx * anchor_x) + cam_up * (sy * anchor_y) + cam_back * forward_clear;
 
-	vec3 view_origin = (VIEW_MATRIX * vec4(world_origin, 1.0)).xyz;
-	float cam_dist = max(-view_origin.z, 1.0);
-	float world_per_px = (2.0 * cam_dist) / max(PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y, 1.0);
-	float pad_world = world_per_px * (border_px + 1.0);
-	float ex = sx + pad_world * 2.0;
-	float ey = sy + pad_world * 2.0;
-
-	v_uv_step = vec2(world_per_px * border_px / max(sx, 0.001), world_per_px * border_px / max(sy, 0.001));
-	vec2 pad_uv = vec2(pad_world / max(sx, 0.001), pad_world / max(sy, 0.001));
-	v_local_uv = mix(-pad_uv, vec2(1.0) + pad_uv, UV);
-
 	mat4 bb = mat4(
-		vec4(cam_right * ex, 0.0),
-		vec4(cam_up * ey, 0.0),
+		vec4(cam_right * sx, 0.0),
+		vec4(cam_up * sy, 0.0),
 		vec4(cam_back * sz, 0.0),
 		vec4(world_origin, 1.0)
 	);
 	MODELVIEW_MATRIX = VIEW_MATRIX * bb;
+	// Scale view-space coordinates together so perspective division preserves screen XY.
+	if (dock_push > 0.0) {
+		float ratio = max(0.01, 1.0 - dock_push / max(0.001, -MODELVIEW_MATRIX[3].z));
+		MODELVIEW_MATRIX[0].xyz *= ratio;
+		MODELVIEW_MATRIX[1].xyz *= ratio;
+		MODELVIEW_MATRIX[3].xyz *= ratio;
+	}
 }
 
 float sample_alpha(vec2 lu) {
@@ -54,17 +48,18 @@ float sample_alpha(vec2 lu) {
 }
 
 void fragment() {
+	vec2 v_uv_step = fwidth(UV) * border_px;
 	if (outline_color.a <= 0.01) {
 		discard;
 	}
-	if (sample_alpha(v_local_uv) >= 0.25) {
+	if (sample_alpha(UV) >= 0.25) {
 		discard;
 	}
 	float hit = 0.0;
 	for (int i = 0; i < 8; i++) {
 		float a = float(i) * 0.78539816339;
 		vec2 off = vec2(cos(a), sin(a)) * v_uv_step;
-		hit = max(hit, sample_alpha(v_local_uv + off));
+		hit = max(hit, sample_alpha(UV + off));
 	}
 	if (hit < 0.25) {
 		discard;

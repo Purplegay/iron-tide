@@ -14,22 +14,27 @@ func _ready() -> void:
 		var entry: Dictionary = pack.entries[key]
 		var stream: AudioStreamWAV = Ra2Sfx._stream(entry.file)
 		check(stream != null and stream.get_length() > 0.0 and stream.stereo == (int(entry.channels) == 2), "Godot loads " + key)
+	var expected: Dictionary = pack.units.duplicate(true)
+	for file in ["hollywood_audio","head_games_audio"]:
+		var extra: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/ra2/"+file+".json"))
+		for uid in extra.units:
+			expected.get_or_add(uid,{}).merge(extra.units[uid],true)
 	var covered := 0
-	for data in GameData.units:
+	for data in GameData.unit_index.values():
 		var uid: String = data.id
-		if not pack.units.has(uid):
+		if not expected.has(uid):
 			continue
 		covered += 1
-		for kind in pack.units[uid]:
-			check(Ra2Sfx.voice_id(data, kind) == pack.units[uid][kind], uid + " resolves original " + kind)
+		for kind in expected[uid]:
+			check(Ra2Sfx.voice_id(data, kind) == expected[uid][kind], uid + " resolves original " + kind)
 		for kind in ["select", "move", "attack"]:
-			if not pack.units[uid].has(kind):
+			if not expected[uid].has(kind):
 				continue
 			await reset()
 			check(Ra2Sfx.play_voice(data, kind, Vector2(99999, 99999), 0), uid + " accepts " + kind)
 			check(await peak() > 0.001, uid + " original " + kind + " reaches real mixer")
-	check(covered == 32, "all 29 current original units plus three prototype aliases", covered)
-	check(GameData.get_unit("YURIPR").is_empty(), "reserved voice mappings do not unlock Yuri Prime")
+	check(covered == 78, "original roster including campaign voice packs", covered)
+	check(GameData.unit_index.has("YURIPR") and Ra2Sfx.has_voice(GameData.get_unit("YURIPR"),"select"), "Yuri Prime selection")
 	check(not GameData.ra2_voice_overrides.has("swarm_drone"), "custom swarm keeps its own sounds")
 	var original: Dictionary = GameData.ra2_voice_overrides.duplicate(true)
 	GameData.ra2_voice_overrides.clear()

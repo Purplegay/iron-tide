@@ -40,6 +40,9 @@ static var _mesh_cache: Dictionary = {}
 static var _tex_cache: Dictionary = {}
 
 var map_id: String = ""
+const TreeSway := preload("res://scripts/world/ra3_tree_sway.gd")
+const RetailScene := preload("res://scripts/world/ra3_retail_scene.gd")
+var retail_scene: Dictionary = {}
 var meta: Dictionary = {}
 var world_px_per_3d: float = 11.0
 var map_center_2d: Vector2 = Vector2.ZERO
@@ -74,6 +77,8 @@ func setup(p_map_id: String, p_map_size_px: float) -> bool:
 	if not (meta_parsed is Dictionary):
 		return false
 	meta = meta_parsed
+	retail_scene = RetailScene.read(map_id)
+	RetailScene.lights(retail_scene, meta)
 	world_px_per_3d = float(meta.get("world_px_per_3d_unit", 11.0))
 	span_x_3d = float(meta.get("span_x_3d", 589.0))
 	span_z_3d = float(meta.get("span_z_3d", 439.0))
@@ -91,12 +96,16 @@ func setup(p_map_id: String, p_map_size_px: float) -> bool:
 	heights_raw.resize(vw * vh)
 	var h_png := str(hm_parsed.get("height_png", ""))
 	if not h_png.is_empty():
-		var abs_hp := ProjectSettings.globalize_path(base_dir + h_png)
-		var himg := Image.load_from_file(abs_hp) if FileAccess.file_exists(abs_hp) else null
-		if himg == null and ResourceLoader.exists(base_dir + h_png):
-			var ht := load(base_dir + h_png) as Texture2D
+		var h_path := base_dir + h_png
+		var himg: Image = null
+		if ResourceLoader.exists(h_path):
+			var ht := load(h_path) as Texture2D
 			if ht != null:
 				himg = ht.get_image()
+		if himg == null:
+			var abs_hp := ProjectSettings.globalize_path(h_path)
+			if FileAccess.file_exists(abs_hp):
+				himg = Image.load_from_file(abs_hp)
 		if himg == null:
 			return false
 		if himg.is_compressed():
@@ -124,7 +133,8 @@ func setup(p_map_id: String, p_map_size_px: float) -> bool:
 	_build_viewport()
 	_build_environment_and_sun()
 	_build_terrain_mesh(base_dir, heights_raw)
-	_build_ocean_planes(base_dir)
+	if RetailScene.has_water(retail_scene, meta):
+		_build_ocean_planes(base_dir)
 	_build_roads(base_dir)
 	_build_props(base_dir)
 
@@ -171,8 +181,10 @@ func _build_environment_and_sun() -> void:
 	# Rich RA3 sapphire-turquoise deep ocean border matching our FXOceanRA3 water shader
 	env.background_color = Color(0.02, 0.30, 0.46, 1.0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.36, 0.56, 0.74)
-	env.ambient_light_energy = 0.36
+	var ambient: Array = meta.lighting.ambient
+	env.ambient_light_color = Color(ambient[0],ambient[1],ambient[2])
+	env.ambient_light_energy = 1.0
+	RetailScene.fog(env)
 	# Filmic preserves vibrant tropical greens & bright ocean blues without clipping highlights
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.12
@@ -183,36 +195,7 @@ func _build_environment_and_sun() -> void:
 	we.environment = env
 	_root_3d.add_child(we)
 
-	# Light 0: Crisp tropical sunlight from NW-W matching 2D isometric units/buildings lighting.
-	# Note: Directional shadow map is intentionally disabled inside this SubViewport because
-	# Godot 4 GL Compatibility corrupts orthogonal MultiMesh shadow maps into vertical streaks
-	# when multiple own_world_3d SubViewports coexist in Battle; crisp directional contact shadows
-	# are rendered cleanly via a dedicated instanced ground-shadow MultiMesh in _build_props().
-	var sun := DirectionalLight3D.new()
-	sun.name = "TropicalSun"
-	sun.light_color = Color(1.0, 0.97, 0.91)
-	sun.light_energy = 1.28
-	sun.shadow_enabled = false
-	sun.look_at_from_position(Vector3(-140.0, 165.0, -70.0), Vector3.ZERO, Vector3.UP)
-	_root_3d.add_child(sun)
-
-	# Light 1: Iconic RA3 cyan-blue sky fill from opposite SE side
-	var sky_fill := DirectionalLight3D.new()
-	sky_fill.name = "Ra3SkyFill"
-	sky_fill.light_color = Color(0.44, 0.78, 1.0)
-	sky_fill.light_energy = 0.42
-	sky_fill.shadow_enabled = false
-	sky_fill.look_at_from_position(Vector3(140.0, 95.0, 110.0), Vector3.ZERO, Vector3.UP)
-	_root_3d.add_child(sky_fill)
-
-	# Light 2: Tropical island emerald bounce light
-	var bounce := DirectionalLight3D.new()
-	bounce.name = "TropicalBounce"
-	bounce.light_color = Color(0.46, 0.80, 0.64)
-	bounce.light_energy = 0.22
-	bounce.shadow_enabled = false
-	bounce.look_at_from_position(Vector3(-90.0, 110.0, 120.0), Vector3.ZERO, Vector3.UP)
-	_root_3d.add_child(bounce)
+	RetailScene.add_lights(retail_scene, _root_3d, 0)
 
 func get_vis_height_at(x: float, z: float) -> float:
 	if vw < 2 or vh < 2 or heights_vis.size() < vw * vh:
@@ -318,17 +301,19 @@ func _build_terrain_mesh(base_dir: String, heights_raw: PackedFloat32Array) -> v
 	mat.set_shader_parameter("albedo_array", _load_atlas_as_array(base_dir + "terrain_albedo_atlas.png", atlas_cols, atlas_rows))
 	mat.set_shader_parameter("normal_array", _load_atlas_as_array(base_dir + "terrain_normal_atlas.png", atlas_cols, atlas_rows))
 	mat.set_shader_parameter("splat_map", _load_lossless_tex(base_dir + "terrain_splat.png"))
-	if bool(meta.get("has_extra_splat", false)) and FileAccess.file_exists(base_dir + "terrain_splat_extra.png"):
-		mat.set_shader_parameter("splat_extra_map", _load_lossless_tex(base_dir + "terrain_splat_extra.png"))
-		mat.set_shader_parameter("use_extra_splat", true)
+	var extra_splat_path := base_dir + "terrain_splat_extra.png"
+	if bool(meta.get("has_extra_splat", false)) and (ResourceLoader.exists(extra_splat_path) or FileAccess.file_exists(extra_splat_path)):
+		var extra_splat_tex := _load_lossless_tex(extra_splat_path)
+		if extra_splat_tex != null:
+			mat.set_shader_parameter("splat_extra_map", extra_splat_tex)
+			mat.set_shader_parameter("use_extra_splat", true)
 	mat.set_shader_parameter("shadow_ao_map", _load_lossless_tex(base_dir + "terrain_shadow_ao.png"))
-	mat.set_shader_parameter("macro_tex", _load_tex(_resolve_asset(base_dir, "ea_fx/ts_noise_urb.png"), true))
-	mat.set_shader_parameter("cloud_tex", _load_tex(_resolve_asset(base_dir, "ea_fx/ts_cloud_med.png"), true))
+	mat.set_shader_parameter("macro_tex", _load_tex(_resolve_asset(base_dir, RetailScene.texture(retail_scene, 0)), true))
+	RetailScene.bind_ground(meta, mat, retail_scene)
+	mat.set_shader_parameter("cloud_tex", _load_tex(_resolve_asset(base_dir, RetailScene.texture(retail_scene, 1)), true))
 	mat.set_shader_parameter("map_tiles", Vector2(float(meta.get("full_tiles_x", 590)), float(meta.get("full_tiles_z", 440))))
 	mat.set_shader_parameter("layer_count", float(atlas_cols * atlas_rows))
 	mat.set_shader_parameter("slot_stride", slot_stride)
-	mat.set_shader_parameter("tile_repeat", 0.22)
-	mat.set_shader_parameter("normal_strength", 1.05)
 
 	var mi := MeshInstance3D.new()
 	mi.name = "Ra3Terrain3D"
@@ -345,11 +330,12 @@ func _build_ocean_planes(base_dir: String) -> void:
 	plane.subdivide_depth = 12
 	var mat := ShaderMaterial.new()
 	mat.shader = OCEAN_SHADER
-	mat.set_shader_parameter("depth_map", _load_lossless_tex(base_dir + "water_depth.png"))
+	RetailScene.bind_water(retail_scene, mat)
 	mat.set_shader_parameter("lut_depth_tint", _load_lossless_tex(_resolve_asset(base_dir, "ea_fx/lut_depth_tint.png")))
 	mat.set_shader_parameter("octave_nrm", _load_tex(_resolve_asset(base_dir, "ea_fx/octave3_nrm.png"), true))
 	mat.set_shader_parameter("foam_tex", _load_tex(_resolve_asset(base_dir, "ea_fx/ocean_foam.png"), true))
-	mat.set_shader_parameter("cloud_tex", _load_tex(_resolve_asset(base_dir, "ea_fx/ts_cloud_med.png"), true))
+	RetailScene.bind_cloud(meta, mat)
+	mat.set_shader_parameter("cloud_tex", _load_tex(_resolve_asset(base_dir, RetailScene.texture(retail_scene, 1)), true))
 
 	var ocean := MeshInstance3D.new()
 	ocean.name = "Ra3TropicalOcean"
@@ -489,15 +475,9 @@ func _build_props(base_dir: String) -> void:
 		var pid_l := pid.to_lower()
 		var shadow_radius := 0.0
 		var shadow_offset := Vector2(1.15, 0.58)
-		if pid_l.find("palm") >= 0 or pid_l.find("tree") >= 0:
-			shadow_radius = 2.65
-			shadow_offset = Vector2(2.1, 1.05)
-		elif pid_l.find("umbrella") >= 0:
+		if pid_l.find("umbrella") >= 0:
 			shadow_radius = 1.65
 			shadow_offset = Vector2(1.1, 0.55)
-		elif pid_l.find("bush") >= 0 or pid_l.find("shrub") >= 0:
-			shadow_radius = 1.35
-			shadow_offset = Vector2(0.75, 0.38)
 		elif pid_l.find("rock") >= 0 or pid_l.find("auto") >= 0 or pid_l.find("chair") >= 0:
 			shadow_radius = 1.45
 			shadow_offset = Vector2(0.85, 0.42)
@@ -516,6 +496,8 @@ func _build_props(base_dir: String) -> void:
 			mmi.name = "Prop_" + pid + "_" + str(prop_mesh_groups)
 			mmi.multimesh = mm
 			mmi.material_override = part_info.mat
+			if part_info.has("source_part"):
+				mmi.set_meta("source_part", part_info.source_part)
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_root_3d.add_child(mmi)
 			prop_mesh_groups += 1
@@ -587,7 +569,9 @@ func _load_prop_meshes(base_dir: String, pid: String) -> Array:
 		return []
 
 	var result: Array = []
-	for part in parsed.get("parts", []):
+	var source_parts: Array = parsed.get("parts", [])
+	for part_index in source_parts.size():
+		var part: Dictionary = source_parts[part_index]
 		var vraw: Array = part.get("vertices", [])
 		var nraw: Array = part.get("normals", [])
 		var uraw: Array = part.get("uvs", [])
@@ -616,8 +600,22 @@ func _load_prop_meshes(base_dir: String, pid: String) -> Array:
 		arrays[Mesh.ARRAY_NORMAL] = norms
 		arrays[Mesh.ARRAY_TEX_UV] = uvs
 		arrays[Mesh.ARRAY_INDEX] = indices
+		var sway_data := TreeSway.binding(pid, part_index)
+		if not sway_data.is_empty():
+			arrays[Mesh.ARRAY_COLOR] = TreeSway.vertex_colors(sway_data, vc)
+			if sway_data.has("tangents"):
+				arrays[Mesh.ARRAY_TANGENT] = str(sway_data.tangents).hex_decode().to_float32_array()
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		if not sway_data.is_empty():
+			var cloud: Texture2D = null
+			var macro: Texture2D = null
+			if sway_data.shader == "objectsterrain.fx":
+				macro = _load_tex(_resolve_asset(base_dir, RetailScene.texture(retail_scene, 0)), true)
+			if sway_data.shader in ["defaultw3d.fx", "objectsgeneric.fx", "objectsterrain.fx"]:
+				cloud = _load_tex(_resolve_asset(base_dir, RetailScene.texture(retail_scene, 1)), true)
+			result.append({"mesh": mesh, "mat": TreeSway.material(sway_data, retail_scene, meta, cloud, macro), "source_part": part_index})
+			continue
 
 		var mat := StandardMaterial3D.new()
 		var diff_name := str(part.get("diffuse", ""))
@@ -648,15 +646,6 @@ func _load_prop_meshes(base_dir: String, pid: String) -> Array:
 		if bool(part.get("alpha_test", false)):
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			mat.alpha_scissor_threshold = 0.44
-			# Native RA3 lush tropical foliage tinting (grass tufts, palms, bushes)
-			if diff_name.find("grass") >= 0:
-				mat.albedo_color = Color(0.84, 0.98, 0.74, 1.0)
-				mat.alpha_scissor_threshold = 0.38
-			elif diff_name.find("shrub") >= 0 or diff_name.find("bush") >= 0:
-				mat.albedo_color = Color(0.62, 0.80, 0.48, 1.0)
-				mat.alpha_scissor_threshold = 0.50
-			else:
-				mat.albedo_color = Color(0.84, 0.92, 0.78, 1.0)
 		if bool(part.get("double_sided", false)):
 			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		result.append({"mesh": mesh, "mat": mat})

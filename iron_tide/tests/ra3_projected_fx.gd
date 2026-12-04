@@ -73,12 +73,13 @@ func run() -> void:
 		st._sync_projectiles()
 		await capture(st)
 		var traveled := shell.global_position.distance_to(start)
-		var shown: bool = not st._proj_proxies.is_empty() and st._proj_proxies[0].visible
+		var rec: Dictionary = st.projectile_layer._nodes.get(shell.get_instance_id(), {})
+		var shown: bool = not rec.is_empty() and rec.root.is_visible_in_tree() and rec.root.get_child_count() > 0 and rec.kind == "cnc4_cannon"
 		print("FX flight=", traveled, " visible=", shown)
 		if not shown or traveled <= 0.0 or traveled >= start.distance_to(end): failed = true
 	shell.queue_free()
 	st._sync_projectiles()
-	if not st._proj_proxies.is_empty() and st._proj_proxies[0].visible: failed = true
+	if st.projectile_layer._nodes.has(shell.get_instance_id()): failed = true
 	print("RA3_PROJECTED_FX failed=", failed)
 	get_tree().quit(1 if failed else 0)
 

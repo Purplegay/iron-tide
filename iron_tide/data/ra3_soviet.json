@@ -49,7 +49,7 @@
       "ra3_armor": "SovietAntiVehicleVehicleTech2Armor",
       "speed": 93.75,
       "radius": 22,
-      "sight": 750,
+      "sight": 300,
       "tags": [
         "vehicle"
       ],
@@ -142,7 +142,7 @@
       "ra3_armor": "SovietAntiVehicleVehicleTech3Armor",
       "speed": 75,
       "radius": 30,
-      "sight": 750,
+      "sight": 300,
       "tags": [
         "vehicle"
       ],
@@ -230,7 +230,7 @@
       "ra3_armor": "SovietHeavyWalkerVehicleArmor",
       "speed": 120,
       "radius": 22,
-      "sight": 750,
+      "sight": 375,
       "tags": [
         "vehicle"
       ],
@@ -1255,7 +1255,7 @@
     "hp": 900,
     "armor": "structure",
     "radius": 22,
-    "sight": 750,
+    "sight": 375,
     "tags": [
       "defense"
     ],

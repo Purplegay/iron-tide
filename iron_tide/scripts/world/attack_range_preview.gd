@@ -49,14 +49,14 @@ static func ranges(world) -> Array[Dictionary]:
 			if represented.has(key): continue
 			represented[key] = true
 		result.append({"center": actor.global_position + (actor.bridge_contact_offset() if actor is Unit else Vector2.ZERO), "radius": radius,
-			"minimum": maxf(0.0, minimum), "active": active})
+			"minimum": maxf(0.0, minimum), "active": active, "actor": actor})
 	# Use the displayed cursor so UI, modifiers and double-click suppression all agree.
 	if world.selected_units.size() == 1 and world.command_mode.is_empty() and is_instance_valid(world.command_cursor) and world.command_cursor.state in ["deploy", "deploy_infantry"]:
 		var unit = world.selected_units[0]
 		if AlliedAbilities.alive(unit) and not unit.is_deployed():
 			var weapon: Dictionary = unit.deployed_weapon()
 			if float(weapon.get("range", 0.0)) > 0.0:
-				result.append({"center": unit.global_position + unit.bridge_contact_offset(), "radius": weapon.range, "minimum": weapon.get("min_range", 0.0), "active": true, "deploy_preview": true})
+				result.append({"center": unit.global_position + unit.bridge_contact_offset(), "radius": weapon.range, "minimum": weapon.get("min_range", 0.0), "active": true, "deploy_preview": true, "actor": unit})
 	return result
 
 static func dashed_ring(canvas: Node2D, points: PackedVector2Array, color: Color, width: float) -> void:

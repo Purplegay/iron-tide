@@ -16,7 +16,7 @@ func _ready() -> void:
 		check(ids.has(id),"draw "+id)
 		if GameData.get_skill(id).type=="active":check(preload("res://scripts/units/auto_w.gd").supported(id),"auto "+id)
 	BattleRequest.rules_mode=MatchRules.EXTENDED
-	BattleRequest.combat_context={"unit_talents":{"LCRF":{"fleet_cannon":3},"SAPC":{"fleet_rockets":3}},"card_ranks":{"ps_flank_cover":3}}
+	BattleRequest.combat_context={"bonuses":MatchRules.neutral_bonuses(),"unit_talents":{"LCRF":{"fleet_cannon":3},"SAPC":{"fleet_rockets":3}},"card_ranks":{"ps_flank_cover":3}}
 	var target:=Unit.new()
 	var ally:=Unit.new()
 	target.side="ally";ally.side="ally"
@@ -66,6 +66,39 @@ func _ready() -> void:
 
 func check_intel_preview() -> void:
 	const Campaign=preload("res://scripts/expedition/campaign.gd")
+	var pool := {}
+	for cycle in range(1, 31):
+		for stage in range(1, 31):
+			for task in ["defend", "escort", "attack"]:
+				for map_id in ["", Campaign.NAVAL[0]]:
+					for tactic in ["", "rapid_raiders", "armor_column"]:
+						var route := {"task":task, "map":map_id, "elite":tactic!="", "elite_tactic":tactic}
+						for wave in 2:
+							for uid in Campaign.preview_wave_units(stage, route, wave, cycle):
+								pool[uid] = true
+	for uid in ["C4GDI_TROOPER", "C4GDI_BULLDOG"]:
+		check(pool.has(uid), "GDI preview reachable " + uid)
+	var native_count := 0
+	for uid: String in pool.keys() + ["R3APOC"]:
+		var folder := R.GreenModel.model_folder(uid)
+		if folder.is_empty():
+			var sprite := R.GreenModel.preview_parts(uid)
+			check(not sprite.is_empty() and sprite.vis.has_area(), "sprite preview " + uid)
+			continue
+		if pool.has(uid): native_count += 1
+		var pack := preload("res://scripts/render/native_assets.gd").mesh_pack(folder)
+		check(not pack.skin.get("meshes", []).is_empty(), "native preview mesh " + uid)
+		if uid == "C4GDI_SPARTAN":
+			# 原始动画表为空，展示控件直接旋转刚体。
+			check(pack.skin.meshes.size() == 2 and AssetIO.has_json(folder + "animations.json"), "Spartan rigid model")
+		else:
+			check(not pack.clips.is_empty(), "native preview clips " + uid)
+		var tile := R.GreenModel.new()
+		tile.id = uid
+		add_child(tile)
+		check(tile._portrait != null or tile._live != null, "visible preview source " + uid)
+		tile.free()
+	print("INTEL_POOL units=",pool.size()," native=",native_count)
 	for uid in ["HTNK","HTK","TTNK","APOC","YTNK","DISK"]:
 		var parts:Dictionary=R.GreenModel.preview_parts(uid)
 		var turned:Dictionary=R.GreenModel.preview_parts(uid, 0.6)

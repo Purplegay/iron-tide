@@ -15,17 +15,16 @@ func exercise_mode(mode: String) -> void:
 	var rules: Dictionary = Econ.RULES.data
 	for id in Econ.index():
 		var entry: Array = Econ.index()[id]
-		var row: Array = rules.roles[entry[1]]
 		var data: Dictionary = GameData.get_unit(id)
 		if data.is_empty(): data=GameData.get_building(id)
 		check(not data.is_empty() and float(data.get("hp",0))>0 and float(data.get("cost",0))>0,"有效基础血量与造价 "+id)
 		if data.is_empty(): continue
-		var ratio:=Econ.durability(id,float(data.cost),row)
-		check(ratio>0,"有效耐久 "+id)
+		var kind := Econ.category(data,entry[1],not GameData.unit_index.has(id))
+		check(rules.fixed.has(kind),"有效固定类别 "+id)
 		var quantities: Array=[]
 		for budget in [5000,10000,20000]:
 			quantities.append(floori(float(budget)/float(data.cost)))
-		report.catalog[id]={"role":entry[1],"cost":data.cost,"hp":data.hp,"durability":ratio,"quantities":quantities}
+		report.catalog[id]={"role":entry[1],"cost":data.cost,"hp":data.hp,"category":kind,"quantities":quantities}
 	for id in IDS:
 		var shooter=actor(id,"ally",Vector2(1600,1800))
 		shooter._grant_veteran(0,false)
@@ -47,24 +46,29 @@ func exercise_mode(mode: String) -> void:
 			check(Econ.factor(victim,{"economy_origin":Econ.game_of(victim)},"AP")==1.0,"同作不换算 "+other)
 			remove_actor(victim)
 		remove_actor(shooter)
-	var baseline: Dictionary={"MTNK/MTNK":65.0,"HTNK/HTNK":90.0,"R3MIRAGE/R3MIRAGE":200.0,"C4GDI_HUNTER/C4GDI_HUNTER":78.0,"R3MIRAGE/MTNK":125.0}
+	var baseline: Dictionary={"MTNK/MTNK":65.0,"HTNK/HTNK":90.0,"R3MIRAGE/R3MIRAGE":200.0,"C4GDI_HUNTER/C4GDI_HUNTER":78.0}
 	for key in baseline:
 		check(is_equal_approx(report.shots[key],baseline[key]),"原有单发伤害 "+key)
+	var prism_hit := 200.0*1.3
+	check(is_equal_approx(report.shots["R3MIRAGE/MTNK"],prism_hit),"幻影光束只换算一次")
 	var apoc=make_target("R3APOC")
 	var factor:=Econ.factor(apoc,{"economy_origin":0},"AP")
-	check(is_equal_approx(factor,3000.0/800.0/(1.0+250.0/1750.0*0.55)),"RA2 对 RA3 天启按价格折算",factor)
+	check(is_equal_approx(factor,1.8),"RA2 对 RA3 重型固定倍率",factor)
+	apoc.data=apoc.data.duplicate(true)
+	apoc.data.cost*=3
+	apoc.data.hp*=2
 	apoc.hp=20
 	apoc.max_hp*=2
-	check(Econ.factor(apoc,{"economy_origin":0},"AP")==factor,"残血和升级不改变比例")
+	check(Econ.factor(apoc,{"economy_origin":0},"AP")==factor,"造价、基础血量、残血和升级不改变比例")
 	check(Econ.factor(apoc,{},"")==1.0,"无武器来源的伤害不映射")
 	remove_actor(apoc)
 	var dog=make_target("DOG")
 	var ra3_dog_fac:=Econ.factor(dog,{"economy_origin":1},"YR_SOV_SA")
-	check(ra3_dog_fac<1.0 and ra3_dog_fac>0.5,"RA3 打 RA2 警犬按战熊 150HP 折算",ra3_dog_fac)
+	check(is_equal_approx(ra3_dog_fac,0.44),"按步兵目标查表",ra3_dog_fac)
 	var cnc4_dog_fac:=Econ.factor(dog,{"economy_origin":2,"cnc4_attack":true,"economy_unit":"C4GDI_WOLF"},"SA")
-	check(cnc4_dog_fac>1.5 and cnc4_dog_fac<2.5,"C&C4 打 RA2 警犬按全局节奏折算",cnc4_dog_fac)
+	check(is_equal_approx(cnc4_dog_fac,3.5),"不同射手都按目标类别取值",cnc4_dog_fac)
 	remove_actor(dog)
-	check(Econ.index()["C4GDI_WOLF"][1]=="tank" and Econ.index()["C4GDI_TALON"][1]=="light" and Econ.index()["C4GDI_RHINO"][1]=="heavy","狼式/利爪/犀牛定位归属正确")
+	check(Econ.index()["C4GDI_WOLF"][1]=="anti_infantry" and Econ.index()["C4GDI_TALON"][1]=="light" and Econ.index()["C4GDI_RHINO"][1]=="heavy","狼式/利爪/犀牛定位归属正确")
 	for i in IDS.size():
 		for j in range(i+1,IDS.size()):
 			if IDS[j]=="HTNK" and IDS[i]=="MTNK": continue

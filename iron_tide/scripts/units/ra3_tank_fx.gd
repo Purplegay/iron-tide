@@ -4,6 +4,7 @@ extends "res://scripts/units/ra3_reaper_particles.gd"
 const ROOT_FX="res://assets/ra3/soviet/tank_fx/"
 const NativeImpact=preload("res://scripts/units/ra3_gunship_impact.gd")
 static var additive_distort:Shader
+static var multiply_distort:Shader
 static var bank:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(ROOT_FX+"source.json"))
 var emitter_materials:Dictionary={}
 var visual_pending:=0.0
@@ -38,34 +39,33 @@ static func impact_id(target,heading:float,tesla:bool) -> String:
 static func event(battle:Battle,point:Vector2,id:String,heading:float=0.0,anchor_actor=null,anchor_bone:String="",anchor_follow:=false,anchor_local_pos:=Vector3.INF) -> void:
 	event_from(battle, point, id, bank, ROOT_FX, heading, anchor_actor, anchor_bone, true, anchor_follow, anchor_local_pos)
 
-static func event_from(battle:Battle,point:Vector2,id:String,use_bank:Dictionary,use_folder:String,heading:float=0.0,actor=null,bone:String="",play_sound:=true,anchor_follow:=false,anchor_local_pos:=Vector3.INF) -> void:
+static func event_from(battle:Battle,point:Vector2,id:String,use_bank:Dictionary,use_folder:String,heading:float=0.0,actor=null,bone:String="",play_sound:=true,anchor_follow:=false,anchor_local_pos:=Vector3.INF,world_pos_3d:=Vector3.INF) -> void:
 	if DisplayServer.get_name()=="headless" or not is_instance_valid(battle) or not battle.position_visible_to("ally",point):return
 	if not use_bank.get("effects",{}).has(id):return
-	emit_entries_from(battle,point,Particle.child(use_bank.effects[id],"NuggetList").children,use_bank,use_folder,heading,false,actor,bone,play_sound,anchor_follow,anchor_local_pos)
+	emit_entries_from(battle,point,Particle.child(use_bank.effects[id],"NuggetList").children,use_bank,use_folder,heading,false,actor,bone,play_sound,anchor_follow,anchor_local_pos,world_pos_3d)
 
 static func emit_entries(battle:Battle,point:Vector2,entries:Array,heading:float,single_burst:=false,anchor_actor=null,anchor_bone:String="",anchor_follow:=false,anchor_local_pos:=Vector3.INF) -> void:
 	emit_entries_from(battle,point,entries,bank,ROOT_FX,heading,single_burst,anchor_actor,anchor_bone,true,anchor_follow,anchor_local_pos)
 
-static func emit_entries_from(battle:Battle,point:Vector2,entries:Array,use_bank:Dictionary,use_folder:String,heading:float,single_burst:=false,actor=null,bone:String="",play_sound:=true,anchor_follow:=false,anchor_local_pos:=Vector3.INF) -> void:
+static func emit_entries_from(battle:Battle,point:Vector2,entries:Array,use_bank:Dictionary,use_folder:String,heading:float,single_burst:=false,actor=null,bone:String="",play_sound:=true,anchor_follow:=false,anchor_local_pos:=Vector3.INF,world_pos_3d:=Vector3.INF) -> void:
 	if DisplayServer.get_name()=="headless" or not is_instance_valid(battle) or not is_instance_valid(battle.effects_root):return
 	if not battle.position_visible_to("ally",point):return
-	if not Ra3World3DStage.is_active_for(battle) and not battle.get_viewport_rect().grow(160).has_point(battle.get_global_transform_with_canvas()*point):return
+	var stage_active := Ra3World3DStage.is_active_for(battle)
+	var in_cam: bool = battle.stage_3d.point_in_view(point, false, 0.0, 260.0) if stage_active else Ra3World3DStage.visible_in_ra2_camera(battle, point, 160.0)
+	if not in_cam:
+		if play_sound and use_folder == ROOT_FX:
+			for entry in entries:
+				if str(entry.tag) == "Sound":
+					Ra2Sfx.play("RA3_TANK_"+str(entry.attrs.Value),point)
+		return
 	if battle.get_tree().get_node_count_in_group(&"reaper_particles") >= 160: return
 	var fx=load("res://scripts/units/ra3_tank_fx.gd").new()
 	fx.world=battle;fx.position=point;fx.texture_folder=use_folder;fx.particle_bank=use_bank.particles
 	var stage_anchor := Vector3.INF
-	if actor != null and is_instance_valid(actor) and Ra3World3DStage.is_active_for(battle):
-		var aid: int = actor.get_instance_id()
-		fx.anchor_actor_id = aid
-		fx.anchor_bone = bone
-		fx.anchor_follow = anchor_follow
-		if not bone.is_empty():
-			var pose: Transform3D = battle.stage_3d.actor_muzzle_pose_3d(aid, bone, -1)
-			if pose != Transform3D.IDENTITY:
-				stage_anchor = pose.origin
-		elif anchor_local_pos.is_finite():
-			stage_anchor = battle.stage_3d.actor_local_pos_3d(aid, anchor_local_pos)
-		if stage_anchor.is_finite():
+	if stage_active:
+		stage_anchor = _anchor_ra3_map(fx, battle, actor, bone, anchor_follow, anchor_local_pos)
+		if not stage_anchor.is_finite() and world_pos_3d.is_finite():
+			stage_anchor = world_pos_3d
 			fx.anchor_pos_3d = stage_anchor
 			fx.has_anchor_3d = true
 	battle.effects_root.add_child(fx);fx.add_to_group("reaper_particles")
@@ -85,6 +85,7 @@ static func emit_entries_from(battle:Battle,point:Vector2,entries:Array,use_bank
 				marks.add_scorch(point,float(attrs.get("Radius",15.0))*1.5,1.0)
 			"ParticleSystem":
 				if attrs.get("OnlyIfOnWater","")=="true" and not battle.in_water_world(point):continue
+				if attrs.get("OnlyIfOnLand","")=="true" and battle.in_water_world(point):continue
 				var pid := str(attrs.get("Particle",""))
 				if not particles_dict.has(pid):continue
 				var data:Dictionary=particles_dict[pid]
@@ -95,7 +96,7 @@ static func emit_entries_from(battle:Battle,point:Vector2,entries:Array,use_bank
 				if not Particle.child(data,"Draw/Lightning").is_empty():
 					continue
 				var gtype := str(Particle.child(data,"Draw/Gpu").get("attrs",{}).get("GeometryType",""))
-				if gtype=="TWO_QUADS" or gtype=="TWO_CONCENTRIC_QUADS":
+				if (gtype=="TWO_QUADS" or gtype=="TWO_CONCENTRIC_QUADS") and not Particle.child(data,"Update/RenderObject").is_empty():
 					var muzzle_node := preload("res://scripts/units/ra3_tank_muzzle.gd").new()
 					if stage_anchor.is_finite():
 						muzzle_node.anchor_pos_3d = stage_anchor
@@ -109,17 +110,51 @@ static func emit_entries_from(battle:Battle,point:Vector2,entries:Array,use_bank
 					continue
 				var delay:=maxi(1,roundi(Particle.range_value(Particle.child(data,"BurstDelay"),1)))
 				var frames:=1 if single_burst else mini(45, maxi(1, int(data.attrs.get("SystemLifetime",1))))
+				var prev_stride: int = int(fx.burst_stride)
+				var est_burst := maxi(1, int(Particle.range_value(Particle.child(data,"BurstCount"),1)))
+				var est_total := est_burst * maxi(1, ceili(float(frames) / float(delay)))
+				if est_total > 96:
+					fx.burst_stride = maxi(prev_stride, ceili(float(est_total) / 96.0))
 				for start in range(0,frames,delay):
 					fx.burst(pid,start+Particle.range_value(Particle.child(data,"InitialDelay")),heading-Iso.eff_angle() if attrs.get("OrientToObject","")=="true" else 0.0)
+				fx.burst_stride = prev_stride
 	if not drawable.is_empty():
 		var visual=NativeImpact.new()
 		visual.world=battle;visual.position=point;visual.media_folder=use_folder
+		visual.heading=heading
+		if stage_active:
+			visual.anchor_actor_id = fx.anchor_actor_id
+			visual.anchor_bone = fx.anchor_bone
+			visual.anchor_follow = fx.anchor_follow
+			visual.anchor_pending_sync = fx.anchor_pending_sync
+			if stage_anchor.is_finite():
+				visual.anchor_pos_3d = stage_anchor
+				visual.has_anchor_3d = true
 		battle.add_child(visual);visual.add_to_group("ra3_gunship_impacts")
 		visual._build(use_bank,drawable)
 	if fx.rows.is_empty():
 		fx.queue_free()
 	else:
 		fx._process(0)
+
+static func _anchor_ra3_map(fx, battle: Battle, actor, bone: String, anchor_follow: bool, anchor_local_pos: Vector3) -> Vector3:
+	var stage_anchor := Vector3.INF
+	if is_instance_valid(actor) and not (actor is Unit and actor.embarked_in != null):
+		var aid: int = actor.get_instance_id()
+		fx.anchor_actor_id = aid
+		fx.anchor_bone = bone
+		fx.anchor_follow = anchor_follow
+		if anchor_local_pos.is_finite():
+			stage_anchor = battle.stage_3d.actor_local_pos_3d(aid, anchor_local_pos)
+		else:
+			fx.anchor_pending_sync = true
+			var pose: Transform3D = battle.stage_3d.actor_muzzle_pose_3d(aid, bone, -1)
+			if pose != Transform3D.IDENTITY:
+				stage_anchor = pose.origin
+		if stage_anchor.is_finite():
+			fx.anchor_pos_3d = stage_anchor
+			fx.has_anchor_3d = true
+	return stage_anchor
 
 static func source_entry(id:String) -> Dictionary:
 	return {"tag":"ParticleSystem","attrs":{"Particle":id,"OrientToObject":"true"}}
@@ -139,12 +174,23 @@ func burst(id:String,start:float,heading:float=0.0) -> void:
 	var is_streak := str(data.attrs.get("Type","")) == "STREAK"
 	for i in range(first,rows.size()):
 		var row:Dictionary=rows[i]
+		if not row.light and str(gpu.get("Shader","")).to_lower()=="gpuparticledistortion.fx":
+			var mat: ShaderMaterial = row.sprite.material
+			mat.shader = preload("res://shaders/native_particle_distortion.gdshader")
+			mat.set_shader_parameter("columns", float(gpu.get("FramesPerRow", 1)))
+			mat.set_shader_parameter("frames", float(gpu.get("TotalFrames", 1)))
 		if not row.light and str(gpu.get("Shader","")).to_lower()=="gpuparticledistort.fx":
 			row.distorted=true
 			if not row.sprite.material.has_meta("tank_distortion_configured"):
 				row.sprite.material.set_meta("tank_distortion_configured",true)
 				var shader:=preload("res://shaders/ra3_tank_particle_distort.gdshader")
-				if data.attrs.get("Shader","")!="ALPHA":
+				var blend := str(data.attrs.get("Shader", ""))
+				if blend == "MULTIPLY":
+					if multiply_distort == null:
+						multiply_distort = Shader.new()
+						multiply_distort.code = shader.code.replace("render_mode unshaded;", "render_mode unshaded, blend_mul;\n#define INVERSE_SOURCE_COLOR")
+					shader = multiply_distort
+				elif blend != "ALPHA":
 					if additive_distort==null:
 						additive_distort=Shader.new()
 						additive_distort.code=shader.code.replace("render_mode unshaded;","render_mode unshaded, blend_add;")

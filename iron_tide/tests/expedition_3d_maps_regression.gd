@@ -1,6 +1,64 @@
 extends "res://tests/expedition_regression.gd"
 const StageMarks=preload("res://scripts/expedition/stage_markers.gd")
 
+class TerrainProbe extends Ra3World3DStage:
+	func screen_to_world_2d(pixel: Vector2) -> Vector2:
+		return Vector2(1100,850) + Vector2(-pixel.y,pixel.x)*2.0
+
+func check_projection_and_chute() -> void:
+	var order = preload("res://scripts/expedition/keepsake_orders.gd").new()
+	order.world = battle
+	var probe := TerrainProbe.new()
+	probe.ready_ok = true
+	battle.stage_3d = probe
+	var pixel := Vector2(120,90)
+	order.aim_anchor = order.aim_point(pixel)
+	order.aim_press_screen = pixel
+	order.aim_cursor_screen = pixel + Vector2(60,0)
+	check(order.aim_anchor == Vector2(920,1090) and order.aim_heading(order.aim_anchor).is_equal_approx(Vector2.DOWN),prefix+"地形拾取与拖拽方向")
+	battle.stage_3d = null
+	check(order.aim_point(pixel).is_equal_approx(battle.get_canvas_transform().affine_inverse()*pixel),prefix+"二维坐标回退")
+	probe.free()
+	order.free()
+	var sheet := Image.load_from_file("res://assets/ra2/shp/PARACH.png")
+	var original: Image = sheet.duplicate()
+	preload("res://scripts/world/american_paradrop.gd").whiten_canopy(sheet)
+	var white := 0
+	var intact := true
+	for y in range(372,465):
+		for x in range(102):
+			var a := original.get_pixel(x,y)
+			var b := sheet.get_pixel(x,y)
+			if a.a != b.a or (y >= 436 and a != b): intact = false
+			if b.a > 0.8 and b.r == b.g and b.g == b.b and b.r > 0.72: white += 1
+	check(intact and white > 100,prefix+"白色伞面保留透明度和伞绳",white)
+
+func check_stranded_box(runtime) -> void:
+	var nav = battle.path_service
+	var home: Vector2 = runtime.tasks.state.origin
+	var blocked := Vector2.INF
+	for i in range(1,101):
+		var p: Vector2 = home.lerp(Vector2.ZERO,i/100.0)
+		if nav.is_blocked(p):
+			blocked = p
+			break
+	check(blocked.is_finite(),prefix+"找到不可通行的黑匣子测试点")
+	if not blocked.is_finite(): return
+	var box := {"phase":"open","cargo":blocked,"position":runtime.tasks.state.points[1],"depot":home,"id":"probe_box","done":false,"failed":false}
+	var missions = runtime.field_ops.missions
+	missions.ensure_box_site(box)
+	var route: PackedVector2Array = nav.find_path(home,box.cargo)
+	check(not nav.is_blocked(box.cargo) and not route.is_empty() and route[-1].distance_to(box.cargo)<=missions.BOX_HALF_WIDTH,prefix+"黑匣子落点可抵达")
+	var carrier = battle.spawn_unit("HTK","ally",box.cargo)
+	carrier.position = box.cargo
+	missions.try_pick_box(box)
+	check(box.phase=="carry" and carrier.special.get("field_box","")==box.id,prefix+"防空履带车接触拾取")
+	if box.phase=="carry":
+		missions.send_box(box,carrier,0)
+		check(missions.near(carrier.position,home) or (carrier.has_move_order and missions.near(carrier.move_target,home)),prefix+"履带车获可达交付目标")
+		missions.drop_box(box,carrier)
+	carrier.queue_free()
+
 func _ready() -> void:
 	output_dir=OS.get_environment("IRON_TIDE_REPORT_DIR")
 	if output_dir.is_empty() or not OS.get_user_data_dir().contains("CodexIronTideValidation"):
@@ -62,8 +120,10 @@ func exercise_map(id:String,stage:int,lose:=false) -> void:
 	if not instantiate_battle():
 		await finish()
 		return
+	if stage==1: check_projection_and_chute()
 	var runtime=screen.expedition_runtime
 	var tasks=runtime.tasks
+	if stage==1: check_stranded_box(runtime)
 	check(battle.map_layout()==id and battle.path_service.native_map_id==id,prefix+"地图与寻路")
 	check(tasks.state.points.all(func(p):return battle.path_service.same_zone(tasks.state.origin,p)),prefix+"任务点可达")
 	var marks:=StageMarks.markers(tasks)

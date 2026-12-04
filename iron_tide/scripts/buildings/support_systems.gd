@@ -10,12 +10,11 @@ static func shared_charge(source) -> bool:
 	return SHARED_CHARGE_TYPES.has(source.sw_type())
 
 static func charge_controller(source, exclude_self := false):
-	var sw: String = source.sw_type()
-	if not SHARED_CHARGE_TYPES.has(sw): return source
+	if not source._sw_is_shared: return source
 	var src_battle = source.battle
 	var src_side: String = source.side
 	var fallback = null
-	for other in source.get_tree().get_nodes_in_group("charge_sites_" + sw):
+	for other in source.get_tree().get_nodes_in_group(source._sw_group_sn):
 		if exclude_self and other == source: continue
 		if not is_instance_valid(other) or other._dead or other.hp <= 0.0 or other.is_queued_for_deletion(): continue
 		if other.battle != src_battle or other.side != src_side or other.under_construction: continue
@@ -24,11 +23,10 @@ static func charge_controller(source, exclude_self := false):
 	return fallback
 
 static func sync_charge(source) -> void:
-	var sw: String = source.sw_type()
-	if not SHARED_CHARGE_TYPES.has(sw): return
+	if not source._sw_is_shared: return
 	var src_battle = source.battle
 	var src_side: String = source.side
-	for other in source.get_tree().get_nodes_in_group("charge_sites_" + sw):
+	for other in source.get_tree().get_nodes_in_group(source._sw_group_sn):
 		if other == source or not is_instance_valid(other) or other._dead or other.hp <= 0.0 or other.is_queued_for_deletion(): continue
 		if other.battle != src_battle or other.side != src_side: continue
 		other._sw_charge = source._sw_charge

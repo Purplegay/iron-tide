@@ -5,10 +5,60 @@ var _cnc4_charge_light: OmniLight3D = null
 var _cnc4_shield_mesh: MeshInstance3D = null
 var _cnc4_shield_mat: ShaderMaterial = null
 var _cnc4_ability_light: OmniLight3D = null
+var _is_charge_unit := false
+var _is_thruster_unit := false
+var _is_heavy_hover := false
+var _dust_mode := 0
+var _is_footstep_walker := false
+var _is_mcv_def := false
+var _charge_bone := "FXWEAPON01"
+var _charge_bone_idx := 0
+var _mirror_boosted := false
+
+const THRUSTER_UNITS := ["C4GDI_ORCA", "C4GDI_ARCHANGEL", "C4GDI_FIREHAWK", "C4GDI_HAMMERHEAD", "C4GDI_HURRICANE", "C4GDI_KODIAK", "C4GDI_PALADIN", "C4GDI_SPANNER", "C4GDI_THUNDERHEAD", "C4GDI_MCV_SUP", "C4GDI_CONDUCTOR"]
+const HEAVY_HOVER := ["C4GDI_ARCHANGEL", "C4GDI_KODIAK", "C4GDI_MCV_SUP", "C4GDI_CONDUCTOR"]
+const EXHAUST_BONES := ["FXEXHAUST01", "FXEXHAUST02", "FXEXHAUST03", "FXEXHAUST04", "FX_EXHAUST01", "FX_EXHAUST02", "FX_EXHAUST03", "FX_EXHAUST04", "FXENGINE01", "FXENGINE02", "FXENGINE03", "FXENGINE04", "FXTHRUSTERS_L", "FXTHRUSTERS_R", "FX_BURNER_BF", "FX_BURNER_BR", "FX_BURNER_LF", "FX_BURNER_LR"]
+
+# 舞台机身已包含飞行高度、插值位移、转向和倾斜，只更新骨骼局部坐标。
+func sync_stage_exhaust(body: Node3D, clock: float, pixels_per_unit: float) -> void:
+	if actor.unit_id not in THRUSTER_UNITS:
+		return
+	if not body.has_meta("cnc4_exhaust"):
+		var jets: Array = []
+		var heavy := actor.unit_id in HEAVY_HOVER
+		var tex := Cnc4GdiFx._tex("FXFlamesBlue_6x6" if heavy else "FXFlamesOrange_6x6")
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		material.billboard_keep_scale = true
+		material.albedo_texture = tex
+		material.albedo_color = Color(0.45, 0.86, 1.0, 0.78) if heavy else Color(1.0, 0.76, 0.38, 0.75)
+		for key in EXHAUST_BONES:
+			if not bone_indices.has(key) or tex == null:
+				continue
+			var flame := Sprite3D.new()
+			flame.texture = tex
+			flame.hframes = 6
+			flame.vframes = 6
+			flame.material_override = material
+			flame.pixel_size = (20.0 if heavy else 13.0) * Cnc4GdiFx.FX_SCALE * 6.0 / (tex.get_width() * pixels_per_unit * body.scale.x)
+			body.add_child(flame)
+			jets.append([bone_indices[key], flame])
+			if jets.size() == 4:
+				break
+		body.set_meta("cnc4_exhaust", jets)
+	for jet in body.get_meta("cnc4_exhaust"):
+		var flame: Sprite3D = jet[1]
+		flame.position = rig.get_bone_global_pose(jet[0]).origin
+		flame.frame = (int(clock * 180.0) + int(jet[0])) % 36
 
 func _cnc4_exhaust_world_points() -> Array:
+	if Ra3World3DStage.stage_active_for_actor(actor):
+		return []
 	var pts: Array = []
-	for bk in ["FXEXHAUST01", "FXEXHAUST02", "FXEXHAUST03", "FXEXHAUST04", "FX_EXHAUST01", "FX_EXHAUST02", "FX_EXHAUST03", "FX_EXHAUST04", "FXENGINE01", "FXENGINE02", "FXENGINE03", "FXENGINE04", "FXTHRUSTERS_L", "FXTHRUSTERS_R", "FX_BURNER_BF", "FX_BURNER_BR", "FX_BURNER_LF", "FX_BURNER_LR"]:
+	for bk in EXHAUST_BONES:
 		if bone_indices.has(bk):
 			pts.append(bone_world(bk))
 			if pts.size() >= 4:
@@ -60,20 +110,34 @@ func _attach_cnc4_unit_shield() -> void:
 func _update_cnc4_ability_3d_fx(delta: float) -> void:
 	if not is_instance_valid(actor):
 		return
-	var st_ab: Dictionary = actor.special.get("cnc4_ab", {})
-	var refract_on := Cnc4GdiAbilities.is_active(actor, "allied_cnc4_refract_shield")
-	var taunt_on := Cnc4GdiAbilities.is_active(actor, "allied_cnc4_taunt_shield")
-	var over_on := Cnc4GdiAbilities.is_active(actor, "allied_cnc4_overcharge") or (actor.has_method("buff_value") and float(actor.buff_value("cnc4_rage")) > 0.0)
-	var twin_on := Cnc4GdiAbilities.is_active(actor, "allied_cnc4_twin_laser")
-	var sprint_on := Cnc4GdiAbilities.is_active(actor, "allied_cnc4_sprint")
-	var reload_on := Cnc4GdiAbilities.is_active(actor, "allied_cnc4_reload")
-	var stasis_on := float(actor.special.get("cnc4_stasis_left", 0.0)) > 0.0
-	var mirror_on := float(actor.special.get("cnc4_mirror_left", 0.0)) > 0.0
-	var temp_sh_on := float(actor.special.get("cnc4_temp_shield", 0.0)) > 0.0
-	var rapid_on := float(actor.special.get("cnc4_rapid_left", 0.0)) > 0.0
-	var armor_on := bool(st_ab.get("armor_mode", false)) or Cnc4GdiAbilities.is_active(actor, "allied_cnc4_armor_up")
-	var repair_on := st_ab.has("repair_elapsed")
-	var flash_sec := float(st_ab.get("shield_flash", 0.0))
+	var s: Dictionary = actor.special
+	var s_empty := s.is_empty()
+	var has_ab := not s_empty and s.has("cnc4_ab")
+	var stasis_on := not s_empty and float(s.get("cnc4_stasis_left", 0.0)) > 0.0
+	var mirror_on := not s_empty and float(s.get("cnc4_mirror_left", 0.0)) > 0.0
+	var temp_sh_on := not s_empty and float(s.get("cnc4_temp_shield", 0.0)) > 0.0
+	var rapid_on := not s_empty and float(s.get("cnc4_rapid_left", 0.0)) > 0.0
+	var rage_on := not actor.buffs.is_empty() and float(actor.buff_value("cnc4_rage")) > 0.0
+	if not has_ab and not stasis_on and not mirror_on and not temp_sh_on and not rapid_on and not rage_on and not _is_mcv_def:
+		if _cnc4_shield_mesh != null and _cnc4_shield_mesh.visible:
+			_cnc4_shield_mesh.visible = false
+		if _cnc4_mirror_mat != null and _mirror_boosted:
+			_mirror_boosted = false
+			_cnc4_mirror_mat.set_shader_parameter("env_mult", 1.0)
+			_cnc4_mirror_mat.set_shader_parameter("bloom_intensity", 1.55)
+		if _cnc4_ability_light != null and _cnc4_ability_light.visible:
+			_cnc4_ability_light.visible = false
+		return
+	var st_ab: Dictionary = s.get("cnc4_ab", {}) if has_ab else {}
+	var refract_on := has_ab and Cnc4GdiAbilities.is_active(actor, "allied_cnc4_refract_shield")
+	var taunt_on := has_ab and Cnc4GdiAbilities.is_active(actor, "allied_cnc4_taunt_shield")
+	var over_on := (has_ab and Cnc4GdiAbilities.is_active(actor, "allied_cnc4_overcharge")) or rage_on
+	var twin_on := has_ab and Cnc4GdiAbilities.is_active(actor, "allied_cnc4_twin_laser")
+	var sprint_on := has_ab and Cnc4GdiAbilities.is_active(actor, "allied_cnc4_sprint")
+	var reload_on := has_ab and Cnc4GdiAbilities.is_active(actor, "allied_cnc4_reload")
+	var armor_on := has_ab and (bool(st_ab.get("armor_mode", false)) or Cnc4GdiAbilities.is_active(actor, "allied_cnc4_armor_up"))
+	var repair_on := has_ab and st_ab.has("repair_elapsed")
+	var flash_sec := float(st_ab.get("shield_flash", 0.0)) if has_ab else 0.0
 	var hf := clampf(flash_sec / 0.35, 0.0, 0.75)
 
 	if _cnc4_shield_mesh != null and _cnc4_shield_mat != null:
@@ -124,8 +188,11 @@ func _update_cnc4_ability_3d_fx(delta: float) -> void:
 			_cnc4_shield_mat.set_shader_parameter("hit_flash", hf)
 
 	if _cnc4_mirror_mat != null:
-		_cnc4_mirror_mat.set_shader_parameter("env_mult", 1.38 if (refract_on or mirror_on) else 1.0)
-		_cnc4_mirror_mat.set_shader_parameter("bloom_intensity", 2.05 if (refract_on or mirror_on) else 1.55)
+		var want_boost := refract_on or mirror_on
+		if want_boost != _mirror_boosted:
+			_mirror_boosted = want_boost
+			_cnc4_mirror_mat.set_shader_parameter("env_mult", 1.38 if want_boost else 1.0)
+			_cnc4_mirror_mat.set_shader_parameter("bloom_intensity", 2.05 if want_boost else 1.55)
 
 	if _cnc4_ability_light != null:
 		var pulse := 0.85 + 0.18 * sin(_cnc4_flow_time * 10.0)
@@ -316,8 +383,29 @@ func _pick_native_clip(step: float) -> String:
 	return _idle_clip()
 
 func _setup_faction_visuals() -> void:
+	var uid := actor.unit_id
+	_is_charge_unit = uid in ["C4GDI_TITAN", "C4GDI_REFRACTOR", "C4GDI_LANCER", "C4GDI_PALADIN", "C4GDI_THUNDERHEAD", "C4GDI_STRIKER"]
+	_is_thruster_unit = uid in THRUSTER_UNITS
+	_is_heavy_hover = uid in HEAVY_HOVER
+	_is_mcv_def = uid == "C4GDI_MCV_DEF"
+	_is_footstep_walker = uid in ["C4GDI_MASTODON", "C4GDI_JUGGERNAUT"]
+	if uid in ["C4GDI_MAMMOTH", "C4GDI_MCV_DEF", "C4GDI_RHINO"]:
+		_dust_mode = 2
+	elif uid in ["C4GDI_HUNTER", "C4GDI_BULLDOG", "C4GDI_SHOCKWAVE", "C4GDI_ARMADILLO", "C4GDI_REFRACTOR", "C4GDI_SHEPPARD", "C4GDI_SPARTAN", "C4GDI_STRIKER"]:
+		_dust_mode = 1
+	elif uid in ["C4GDI_TROOPER", "C4GDI_CAPTAIN", "C4GDI_DEFENDER", "C4GDI_ENFORCER", "C4GDI_RAIDER"]:
+		_dust_mode = 3
+	else:
+		_dust_mode = 0
+	_charge_bone = "FXWEAPON01"
+	if not bone_indices.has(_charge_bone):
+		for cb in ["FX_WEAPON_01", "FXWEAPON", "FX_WEAPON01", "INVISBONE01"]:
+			if bone_indices.has(cb):
+				_charge_bone = cb
+				break
+	_charge_bone_idx = int(bone_indices.get(_charge_bone, 0))
 	# EA PREATTACK native 3D muzzle charge orb + 3D blue point light inside hull 3D space
-	if actor.unit_id in ["C4GDI_TITAN", "C4GDI_REFRACTOR", "C4GDI_LANCER", "C4GDI_PALADIN", "C4GDI_THUNDERHEAD", "C4GDI_STRIKER"]:
+	if _is_charge_unit:
 		_cnc4_charge_orb = MeshInstance3D.new()
 		var sph := SphereMesh.new()
 		sph.radius = 5.5
@@ -352,52 +440,49 @@ func _tick_faction_animation(step_dt: float) -> void:
 	var want_tier := Cnc4Progression.unit_visual_tier(actor)
 	if want_tier != _cnc4_tech_tier:
 		sync_cnc4_tech_tier(want_tier)
-	var rec := float(actor.special.get("cnc4_recoil", 0.0))
-	if rec > 0.0: actor.special["cnc4_recoil"] = maxf(0.0, rec - step_dt * 3.8)
+	var s := actor.special
+	var s_empty := s.is_empty()
+	if not s_empty:
+		var rec := float(s.get("cnc4_recoil", 0.0))
+		if rec > 0.0: s["cnc4_recoil"] = maxf(0.0, rec - step_dt * 3.8)
 	# EA PREATTACK_A: 泰坦/折射棱镜/枪骑兵/圣骑士/雷头/打击者开火前炮口 3D 蓄力能量球+3D 蓝光+粒子
-	var titan_charging := false
-	var pre_left := float(actor.special.get("cnc4_preattack", 0.0))
-	var charge_bone := "FXWEAPON01"
-	if not bone_indices.has(charge_bone):
-		for cb in ["FX_WEAPON_01", "FXWEAPON", "FX_WEAPON01", "INVISBONE01"]:
-			if bone_indices.has(cb):
-				charge_bone = cb
-				break
-	if actor.unit_id in ["C4GDI_TITAN", "C4GDI_REFRACTOR", "C4GDI_LANCER", "C4GDI_PALADIN", "C4GDI_THUNDERHEAD", "C4GDI_STRIKER"] and AlliedAbilities.alive(actor.attack_target) and (pre_left > 0.0 or (actor._cd_timer > 0.0 and actor._cd_timer <= 0.75)):
-		var rng := float(actor.weapon.get("range", 370.0)) + 40.0
-		if actor.global_position.distance_to(actor.attack_target.global_position) <= rng:
-			titan_charging = true
-			Cnc4GdiFx.tick_titan_chargeup(actor, bone_world(charge_bone), _animation_delta)
-			if actor.unit_id == "C4GDI_TITAN" and Cnc4Progression.titan_dual_laser_unlocked(actor) and bone_indices.has("FXWEAPON02"):
-				Cnc4GdiFx.tick_titan_chargeup(actor, bone_world("FXWEAPON02"), _animation_delta)
-	if _cnc4_charge_orb != null:
-		_cnc4_charge_orb.visible = titan_charging
-		if _cnc4_charge_light != null:
-			_cnc4_charge_light.visible = titan_charging
-		if titan_charging:
-			var charge_k := clampf(1.0 - pre_left / maxf(0.1, float(actor.special.get("cnc4_preattack_total", 0.65))), 0.0, 1.0) if pre_left > 0.0 else clampf(1.0 - actor._cd_timer / 0.75, 0.0, 1.0)
-			var w_idx: int = bone_indices.get(charge_bone, 0)
-			var w_pos := rig.get_bone_global_pose(w_idx).origin
-			_cnc4_charge_orb.position = w_pos
-			var pulse := (0.45 + 1.05 * charge_k) * (1.0 + 0.16 * sin(_cnc4_flow_time * 28.0))
-			_cnc4_charge_orb.scale = Vector3.ONE * pulse
-			if _cnc4_charge_light != null:
-				_cnc4_charge_light.position = w_pos
-				_cnc4_charge_light.light_energy = 1.8 + 4.0 * charge_k
+	if _is_charge_unit:
+		var titan_charging := false
+		var pre_left := 0.0 if s_empty else float(s.get("cnc4_preattack", 0.0))
+		if (pre_left > 0.0 or (actor._cd_timer > 0.0 and actor._cd_timer <= 0.75)) and AlliedAbilities.alive(actor.attack_target):
+			var rng := float(actor.weapon.get("range", 370.0)) + 40.0
+			if actor.global_position.distance_squared_to(actor.attack_target.global_position) <= rng * rng:
+				titan_charging = true
+				Cnc4GdiFx.tick_titan_chargeup(actor, bone_world(_charge_bone), _animation_delta)
+				if actor.unit_id == "C4GDI_TITAN" and Cnc4Progression.titan_dual_laser_unlocked(actor) and bone_indices.has("FXWEAPON02"):
+					Cnc4GdiFx.tick_titan_chargeup(actor, bone_world("FXWEAPON02"), _animation_delta)
+		if _cnc4_charge_orb != null:
+			if _cnc4_charge_orb.visible != titan_charging:
+				_cnc4_charge_orb.visible = titan_charging
+			if _cnc4_charge_light != null and _cnc4_charge_light.visible != titan_charging:
+				_cnc4_charge_light.visible = titan_charging
+			if titan_charging:
+				var charge_k := clampf(1.0 - pre_left / maxf(0.1, float(s.get("cnc4_preattack_total", 0.65))), 0.0, 1.0) if pre_left > 0.0 else clampf(1.0 - actor._cd_timer / 0.75, 0.0, 1.0)
+				var w_pos := rig.get_bone_global_pose(_charge_bone_idx).origin
+				_cnc4_charge_orb.position = w_pos
+				var pulse := (0.45 + 1.05 * charge_k) * (1.0 + 0.16 * sin(_cnc4_flow_time * 28.0))
+				_cnc4_charge_orb.scale = Vector3.ONE * pulse
+				if _cnc4_charge_light != null:
+					_cnc4_charge_light.position = w_pos
+					_cnc4_charge_light.light_energy = 1.8 + 4.0 * charge_k
 	# EA MOVING: 全部 16 个轮式/履带/冲刺步兵移动扬尘 + 重型步行机甲脚步震尘
 	if _cnc4_moved:
-		if actor.unit_id in ["C4GDI_MAMMOTH", "C4GDI_MCV_DEF", "C4GDI_RHINO"]:
+		if _dust_mode == 2:
 			Cnc4GdiFx.tick_wheel_dust(actor, _animation_delta, true)
-		elif actor.unit_id in ["C4GDI_HUNTER", "C4GDI_BULLDOG", "C4GDI_SHOCKWAVE", "C4GDI_ARMADILLO", "C4GDI_REFRACTOR", "C4GDI_SHEPPARD", "C4GDI_SPARTAN", "C4GDI_STRIKER"]:
+		elif _dust_mode == 1:
 			Cnc4GdiFx.tick_wheel_dust(actor, _animation_delta, false)
-		elif actor.unit_id in ["C4GDI_TROOPER", "C4GDI_CAPTAIN", "C4GDI_DEFENDER", "C4GDI_ENFORCER", "C4GDI_RAIDER"] and Cnc4GdiAbilities.is_active(actor, "allied_cnc4_sprint"):
+		elif _dust_mode == 3 and not s_empty and s.has("cnc4_ab") and Cnc4GdiAbilities.is_active(actor, "allied_cnc4_sprint"):
 			Cnc4GdiFx.tick_wheel_dust(actor, _animation_delta, false)
-		if actor.unit_id in ["C4GDI_MASTODON", "C4GDI_JUGGERNAUT"]:
+		if _is_footstep_walker:
 			Cnc4GdiFx.tick_walker_footsteps(actor, _animation_delta)
 	# EA GDIAircraft* / GDICrawlerC / GDIVehicleAK / GDIVehicleAJ: 喷口尾焰与悬停下洗尘
-	if actor.unit_id in ["C4GDI_ORCA", "C4GDI_ARCHANGEL", "C4GDI_FIREHAWK", "C4GDI_HAMMERHEAD", "C4GDI_HURRICANE", "C4GDI_KODIAK", "C4GDI_PALADIN", "C4GDI_SPANNER", "C4GDI_THUNDERHEAD", "C4GDI_MCV_SUP", "C4GDI_CONDUCTOR"]:
-		var is_heavy_hv := actor.unit_id in ["C4GDI_ARCHANGEL", "C4GDI_KODIAK", "C4GDI_MCV_SUP", "C4GDI_CONDUCTOR"]
-		Cnc4GdiFx.tick_hover_and_thruster_fx(actor, _animation_delta, _cnc4_exhaust_world_points(), is_heavy_hv, _cnc4_moved)
+	if _is_thruster_unit:
+		Cnc4GdiFx.tick_hover_and_thruster_fx(actor, _animation_delta, _cnc4_exhaust_world_points(), _is_heavy_hover, _cnc4_moved)
 	_update_cnc4_ability_3d_fx(_animation_delta)
 
 func death_variant(unit: Unit):
@@ -453,7 +538,9 @@ func _sample_chassis(_step: float) -> void:
 					var widx: int = bone_indices[wkey]
 					var steer := Quaternion(Vector3.UP, _cnc4_steer_angle) if wi <= 2 else Quaternion.IDENTITY
 					var roll := Quaternion(Vector3.BACK, -_cnc4_wheel_angle)
-					rig.set_bone_pose_rotation(widx, (rests[widx].basis.get_rotation_quaternion() * steer * roll).normalized())
+					if _rest_quats.size() != rests.size():
+						_ensure_rest_quats()
+					rig.set_bone_pose_rotation(widx, (_rest_quats[widx] * steer * roll).normalized())
 		elif actor.unit_id == "C4GDI_SHOCKWAVE":
 			rig.force_update_all_bone_transforms()
 			for wkey in ["GP_TYRE_01", "GP_TYRE_02", "GP_TYRE_03", "GP_TYRE_04"]:
@@ -513,10 +600,10 @@ func sync_cnc4_tech_tier(tier: int) -> void:
 			_cnc4_transition_reverse = false
 			_cnc4_force_restart = true
 	if viewport != null:
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		Ra3World3DStage.request_actor_capture(actor, viewport)
 
 func _cnc4_muzzle_local_pos(barrel_idx := -1) -> Vector3:
-	var raw_b := int(actor.special.get("cnc4_barrel", 0)) if barrel_idx < 0 else barrel_idx
+	var raw_b := Cnc4GdiFx.launch_index(actor, actor.attack_target) if barrel_idx < 0 else barrel_idx
 	if actor.unit_id == "C4GDI_MCV_DEF" and bone_indices.has("TURRET"):
 		var b2 := raw_b % 2
 		# GUX_CrawlerA_SKN has no FXCannon* child bones; project twin barrels from the TURRET bone.
@@ -527,9 +614,11 @@ func _cnc4_muzzle_local_pos(barrel_idx := -1) -> Vector3:
 	return rig.get_bone_global_pose(bone).origin if bone >= 0 else Vector3.ZERO
 
 func _cnc4_muzzle_bone_name(barrel_override := -1) -> String:
-	var raw_b := int(actor.special.get("cnc4_barrel", 0)) if barrel_override < 0 else barrel_override
+	var raw_b := Cnc4GdiFx.launch_index(actor, actor.attack_target) if barrel_override < 0 else barrel_override
 	var b := raw_b % 2
 	match actor.unit_id:
+		"C4GDI_KODIAK":
+			return "ATTACHGUN01_FXMUZZLE%02d" % (1+int(actor.special.get("cnc4_port",0))%3)
 		"C4GDI_TITAN":
 			var k := ("FXWEAPON01" if b == 0 else "FXWEAPON02") if Cnc4Progression.titan_dual_laser_unlocked(actor) else "FXWEAPON01"
 			if bone_indices.has(k): return k
@@ -547,9 +636,9 @@ func _cnc4_muzzle_bone_name(barrel_override := -1) -> String:
 				if bone_indices.has(k_aa): return k_aa
 			var k := "T3_CANNON01" if b == 0 else "T3_CANNON02"
 			if bone_indices.has(k): return k
-		"C4GDI_MCV_SUP":
-			var sup_muzzles: Array[String] = ["FXTURRETTOP01", "FXTURRETTOP02", "FXTURRETBOTTOM01", "FXTURRETBOTTOM02"]
-			var k: String = sup_muzzles[raw_b % sup_muzzles.size()]
+		"C4GDI_MCV_SUP", "C4GDI_JUGGERNAUT":
+			var ports: Array = Cnc4GdiFx.BONES[actor.unit_id]
+			var k: String = ports[raw_b % ports.size()]
 			if bone_indices.has(k): return k
 		"C4GDI_TALON", "C4GDI_SANDSTORM":
 			var k := "ROCKETLAUNCH01" if b == 0 else "ROCKETLAUNCH02"
@@ -568,6 +657,10 @@ func _cnc4_muzzle_bone_name(barrel_override := -1) -> String:
 			if bone_indices.has("FXWEAPON"): return "FXWEAPON"
 		"C4GDI_HUNTER":
 			if bone_indices.has("BARREL"): return "BARREL"
+	var mapped: Array = Cnc4GdiFx.BONES.get(actor.unit_id, [])
+	if not mapped.is_empty():
+		var mk: String = str(mapped[posmod(raw_b, mapped.size())])
+		if bone_indices.has(mk): return mk
 	for cand in ["FXWEAPON", "FX_WEAPON01", "FX_WEAPON_01", "B_WEAPONA_FX", "FXWEAPON01", "FXBONE01", "ROCKETLAUNCH01", "FXMUZZLE01", "T1_CANNON01", "FX_MUZZLE01", "T3_CANNON01", "FXCANNON01", "FXTURRETTOP01", "T2_TURRET02"]:
 		if bone_indices.has(cand): return cand
 	return ""
@@ -625,8 +718,10 @@ func _prepare_pack(cache_key: String, file_prefix: String) -> void:
 		resources[cache_key].skin = AssetIO.load_json(folder + "dying.json")
 
 func _adjust_turrets() -> void:
-	if actor.unit_id == "C4GDI_MCV_DEF":
-		# EA GDICrawlerAVehicle.xml: POTENTIAL_WEAPON only while mobile (no active turret rotation on chassis).
+	for key in ["B_TURRET06","B_TURRET07","GAP_LASER_02_TURRET","GAP_LASER_03_TURRET","GAP_LASER_04_TURRET","GAP_LASER_05_TURRET"]:
+		if bone_indices.has(key) and not turret_bones.has(int(bone_indices[key])): turret_bones.append(int(bone_indices[key]))
+	if actor.unit_id in ["C4GDI_MCV_DEF", "C4GDI_FIREHAWK"]:
+		# EA GDICrawlerAVehicle.xml: POTENTIAL_WEAPON only while mobile; GDIAircraftH.xml: WeaponSlotHardpoint only (GM_Turret is fixed).
 		turret_bones.clear()
 	elif _is_cnc4 and bone_indices.has("T3_CANNONBULK") and bone_indices.has("T2_TURRET"):
 		# EA GDICrawlerBVehicle: T2_Turret is the static base ring; only T3_CANNONBULK / turret02 rotate.

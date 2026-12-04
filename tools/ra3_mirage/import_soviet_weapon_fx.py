@@ -46,7 +46,8 @@ TARGET_UNITS = {
 }
 
 EXTRA_PROJS = [
-    'SovietAntiStructureVehicleMIRVSubProjectile',
+    'SovietAntiStructureVehicleMIRVMiniRocketProjectile',
+    'SovietAntiStructureVehicleMIRVMiniRocketProjectile_Veteran',
     'SovietAntiNavyShipTech2SuperTorpedoProjectile',
     'SovietMortarcycleMolotovCocktailProjectile',
     'SovietBombingRunBombProjectile',
@@ -68,6 +69,7 @@ EXTRA_WEAPONS = [
 
 EXTRA_FX = [
     'FX_DogStun',
+    'FX_SovietManCannon',
     'FX_SovietPilotSnipeFire',
     'FX_SOV_Natasha_PilotSnipe',
     'FX_SovietSickleLand',
@@ -119,6 +121,7 @@ EXTRA_FX = [
     'FX_SovietMortarLaunch',
     'FX_SovietMortarLaunchVet',
     'FX_SOV_TeslaStingray_Nova',
+    'FX_SovPPXP',
 ]
 
 
@@ -351,7 +354,20 @@ def main():
                 need_fx.add(fxid)
                 if fxid not in evs:
                     evs.append(fxid)
+        ground_fx = None
+        for draw in po.iter():
+            ground = draw.get('GroundHitFX')
+            if ground in fxlists:
+                need_fx.add(ground)
+                ground_fx = ground
         proj_specs[pt] = dict(models=mdls, particles=ps_list, impacts=evs)
+        if ground_fx:
+            proj_specs[pt]['ground_impact'] = ground_fx
+
+    def inspect_nugget(n):
+        for entry in [n, *n.findall('{*}VeterancyProjectiles')]:
+            if entry.get('ProjectileTemplate'):
+                inspect_projectile(entry.get('ProjectileTemplate'))
 
     for uid, oid in TARGET_UNITS.items():
         go = objs.get(oid)
@@ -379,8 +395,7 @@ def main():
                 if n.get('DamageFXType'):
                     need_dmg_types.add(n.get('DamageFXType'))
             for n in w.findall('.//{*}ProjectileNugget'):
-                if n.get('ProjectileTemplate'):
-                    inspect_projectile(n.get('ProjectileTemplate'))
+                inspect_nugget(n)
 
     for pt in EXTRA_PROJS:
         inspect_projectile(pt)
@@ -396,8 +411,7 @@ def main():
             if n.get('ParalyzeFX') in fxlists:
                 need_fx.add(n.get('ParalyzeFX'))
         for n in w.findall('.//{*}ProjectileNugget'):
-            if n.get('ProjectileTemplate'):
-                inspect_projectile(n.get('ProjectileTemplate'))
+            inspect_nugget(n)
 
     # Collect DamageFX entries
     damage_out = {}

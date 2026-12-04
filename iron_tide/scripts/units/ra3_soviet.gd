@@ -40,16 +40,45 @@ static func use(unit,point: Vector2) -> bool:
 	unit.special.erase("harpoon_target")
 	if unit.unit_id=="R3TESLA":unit._deployed=unit.special.soviet_mode
 	else:
-		unit.weapon.range=float(unit.data.weapon.range)*(1.25 if unit.veteran_level>=3 else 1.0)*(2.0 if unit.special.soviet_mode else 1.0)
+		apply_apoc_ranges(unit)
 		unit._refresh_weapon_derived()
-		unit.sight=float(unit.data.sight)*(1.25 if unit.veteran_level>=3 else 1.0)*(1.65 if unit.special.soviet_mode else 1.0)
 	return true
+
+static func apply_apoc_ranges(unit) -> void:
+	# 初始武器可能与单位定义共用字典，切换不能改写基础射程。
+	if is_same(unit.weapon, unit.data.weapon):
+		unit.weapon = unit.weapon.duplicate()
+	var heroic := 1.25 if unit.veteran_level >= 3 else 1.0
+	var hook: bool = unit.special.get("soviet_mode", false)
+	# 起义两套武器各有独立射程，视觉加成只作用于视野。
+	unit.weapon.range = (300.0 * 1.5 if hook else float(unit.data.weapon.range)) * heroic
+	unit.sight = float(unit.data.sight) * heroic * (1.65 if hook else 1.0)
+
+static func restore_ranges(actor) -> void:
+	# 旧导入器把缺失的顶层视野回退为 500。只替换已知旧值。
+	var turret := actor is Building
+	var id: String = actor.building_id if turret else actor.unit_id
+	if id not in ["R3APOC", "R3TESLA", "R3REAPER", "R3REAPERTURRET"]: return
+	var base := 375.0 if id in ["R3REAPER", "R3REAPERTURRET"] else 300.0
+	if is_equal_approx(float(actor.data.get("sight", 0)), 750.0):
+		actor.data = actor.data.duplicate()
+		actor.data.sight = base
+	var scale := 1.25 if not turret and actor.veteran_level >= 3 else 1.0
+	if id == "R3APOC" and actor.special.get("soviet_mode", false): scale *= 1.65
+	if is_equal_approx(actor.sight, 750.0 * scale): actor.sight = base * scale
+	if id == "R3APOC" and float(actor.data.weapon.range) >= 450.0:
+		# 旧版反复切换曾把鱼叉倍率累计写回主炮定义。
+		actor.data = actor.data.duplicate()
+		actor.data.weapon = actor.data.weapon.duplicate()
+		actor.data.weapon.range = 225.0
+		apply_apoc_ranges(actor)
 
 static func weapon_hit(source,target,amount: float,kind: String,attack_type: String="cannon") -> void:
 	if not AlliedAbilities.alive(target):return
 	var damage:=CombatMath.with_offense(Ra3Expansion.raw_damage(amount,kind,target),source.bonuses)
-	var packet:Dictionary=source.bonuses
-	if CombatMath.FinalDamage.active():packet=CombatMath.FinalDamage.packet(source.bonuses,Ra3Expansion.raw_damage(amount,kind,target)*float(source.bonuses.get("veteran_attack",1.0)))
+	var packet:Dictionary=source.bonuses.duplicate()
+	packet.economy_unit = source.unit_id
+	if CombatMath.FinalDamage.active():packet=CombatMath.FinalDamage.packet(packet,Ra3Expansion.raw_damage(amount,kind,target)*float(source.bonuses.get("veteran_attack",1.0)))
 	target.receive_hit(damage,attack_type,packet,source,"RA3_EXPANSION")
 
 static func tick(unit,dt: float) -> void:
@@ -134,12 +163,17 @@ static func tick(unit,dt: float) -> void:
 			return
 		var distance:=preload("res://scripts/units/ra3_riot.gd").point_distance(t,unit.position)
 		var gap:=maxf(0.0,distance-unit.radius-10.0)
-		if t is Unit:t._stun_timer=maxf(t._stun_timer,0.1 * BattleClock.NORMAL_SCALE)
+		if t is Unit:
+			# 牵引期间清掉自行滑行速度，保留原命令与实体碰撞。
+			t.velocity = Vector2.ZERO
+			t._stun_timer = maxf(t._stun_timer, maxf(0.1, dt) * BattleClock.NORMAL_SCALE)
 		if gap>2.0:
 			var mover=t if t is Unit else unit
 			var dest:Vector2=unit.position if t is Unit else t.position
 			var step:=minf(gap,60.0*Unit.Training.scale(unit)*dt)
-			mover.move_with_traffic_exceptions(mover.position.direction_to(dest)*step)
+			var motion: Vector2 = mover.position.direction_to(dest) * step
+			if mover._domain_ok(mover.global_position + motion):
+				mover.move_with_traffic_exceptions(motion)
 			unit.special.erase("crush_contact")
 			return
 
@@ -243,6 +277,7 @@ static func volley(unit,target,key:String,count:int,interval:float,reload:float,
 	else:
 		var shot:=Projectile.new()
 		shot.owner_side=unit.side;shot.attacker_bonus=unit.bonuses.duplicate(true);shot._credit_source=weakref(unit)
+		shot.attacker_bonus.economy_unit = unit.unit_id
 		shot.position=muzzle;shot.target=target;shot.target_point=target.position
 		if key.begins_with("grenade"):
 			shot.target_point+=Vector2.from_angle(randf()*TAU)*sqrt(randf())*30.0

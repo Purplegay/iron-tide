@@ -1,20 +1,38 @@
 extends RefCounted
 const Tech = preload("res://scripts/rules/joint_ra2_production.gd")
 const KEY := "parallel_production"
+static var _lane_cache: Dictionary = {}
+static var _crawler_set: Dictionary = {}
+static var _factory_set: Dictionary = {}
 
 static func is_cnc4_crawler(b) -> bool:
-	return b != null and str(b.building_id) in GameData.CNC4_CRAWLER_BUILDINGS
+	if b == null: return false
+	if _crawler_set.is_empty():
+		for cid in GameData.CNC4_CRAWLER_BUILDINGS:
+			_crawler_set[cid] = true
+	return _crawler_set.has(b.building_id)
 
 static func enabled(b) -> bool:
 	if b == null: return false
 	if is_cnc4_crawler(b): return true
-	return b.building_id in Tech.FACTORIES and Tech.active(b.side)
+	if _factory_set.is_empty():
+		for fid in Tech.FACTORIES:
+			_factory_set[fid] = true
+	return _factory_set.has(b.building_id) and Tech.active(b.side)
 
 static func lane(uid: String) -> String:
+	var cached = _lane_cache.get(uid)
+	if cached != null:
+		return cached
 	var ud := GameData.get_unit(uid)
-	if ud.is_empty(): return "vehicle"
-	var cat := GameData.unit_production_category(ud)
-	return "vehicle" if cat == "support" else cat
+	var res: String
+	if ud.is_empty():
+		res = "vehicle"
+	else:
+		var cat := GameData.unit_production_category(ud)
+		res = "vehicle" if cat == "support" else cat
+	_lane_cache[uid] = res
+	return res
 
 static func heads(b) -> Array[String]:
 	var result: Array[String] = []

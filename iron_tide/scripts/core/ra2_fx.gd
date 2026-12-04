@@ -37,13 +37,16 @@ var follow_actor: Node = null
 var _age: float = 0.0
 
 ## Fire-and-forget callers can batch tiny rifle flashes without changing play() handles.
-static func play_transient(host: Node, pos: Vector2, image: String, px_scale: float = 1.0, is_bright: bool = false) -> bool:
+static func play_transient(host: Node, pos: Vector2, image: String, px_scale: float = 1.0, is_bright: bool = false, stage_height := 0.0) -> bool:
 	if host == null or image.is_empty(): return false
 	var batch = preload("res://scripts/core/rifle_fx_batch.gd")
-	if not batch.supports(image.to_upper()): return play(host, pos, image, px_scale, is_bright) != null
+	if not batch.supports(image.to_upper()):
+		var effect := play(host, pos, image, px_scale, is_bright)
+		if effect != null and stage_height > 0: effect.set_meta(&"stage_height", stage_height)
+		return effect != null
 	var anim := RA2Art.fx(image)
 	if anim.is_empty(): return false
-	batch.emit(host, pos, anim, px_scale, is_bright)
+	batch.emit(host, pos, anim, px_scale, is_bright, stage_height)
 	var sound := str(anim.get("sound", ""))
 	if not sound.is_empty(): Ra2Sfx.play(sound, pos)
 	return true
@@ -83,18 +86,18 @@ static func play_any(host: Node, pos: Vector2, images: Array, px_scale: float = 
 
 ## 弹着表现（第 8 批，统一入口）：AnimList 按伤害选档 + Sparky 火花 + Bright 闪光。
 ## 返回是否播放了动画；没有素材时返回 false，由调用方回退程序化特效。
-static func play_impact(host: Node, warhead_id: String, damage: float, pos: Vector2) -> bool:
+static func play_impact(host: Node, warhead_id: String, damage: float, pos: Vector2, stage_height := 0.0) -> bool:
 	if host == null or warhead_id == "" or not Ra2Damage.has(warhead_id):
 		return false
 	var bright := Ra2Damage.is_bright(warhead_id)
 	var anim := Ra2Damage.pick_impact_anim(warhead_id, damage)
 	var played := false
 	if anim != "":
-		played = play_transient(host, pos, anim, 1.0, bright)
+		played = play_transient(host, pos, anim, 1.0, bright, stage_height)
 	if Ra2Damage.is_sparky(warhead_id):
-		Effects.spawn_sparks(pos, clampi(int(damage / 12.0), 3, 14))
+		Effects.spawn_sparks(pos, clampi(int(damage / 12.0), 3, 14), Color(1.0, 0.85, 0.45), stage_height)
 	if bright and damage >= 50.0:
-		Effects.spawn_flash(pos, 16.0 + minf(damage, 400.0) * 0.05)
+		Effects.spawn_flash(pos, 16.0 + minf(damage, 400.0) * 0.05, Color(1.0, 0.86, 0.60), Vector2.ZERO, stage_height)
 	return played
 
 ## 地面灼痕（第 8 批）：由 [Warhead] Deform= / DeformThreshhold= 决定。

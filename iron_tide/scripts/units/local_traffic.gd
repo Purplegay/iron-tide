@@ -103,6 +103,31 @@ func tick_congestion(unit: Unit, delta: float) -> void:
 func _congestion_blocker_ahead(unit: Unit) -> bool:
 	var world: Battle = unit._combat_world if unit._combat_world != null else (unit._navigation_world() as Battle)
 	var origin := unit.position
+	if world != null and world.units.size() >= 96 and origin == unit.global_position and not unit.is_infantry and NativeRuntime.api != null:
+		var pf_n := Engine.get_physics_frames()
+		if (world._native_spatial_pf == pf_n and world._native_spatial_ucount == world.units.size()) or world.ensure_native_spatial(pf_n):
+			var waypoint_n: Vector2 = unit.move_target
+			if unit._path_pts.size() >= 2: waypoint_n = unit._path_pts[clampi(unit._path_i, 1, unit._path_pts.size() - 1)]
+			var dir_n := origin.direction_to(waypoint_n)
+			if BattleRequest._team_by_slot_count != BattleRequest.house_teams.size(): BattleRequest.sync_team_slots()
+			var tbs_n := BattleRequest._team_by_slot
+			var u_slot_n := unit._side_slot
+			var u_team_n := tbs_n[u_slot_n] if u_slot_n < tbs_n.size() else -1
+			var hit_idxs: PackedInt32Array = NativeRuntime.api.spatial_query_congestion(
+				unit._native_spatial_idx, origin.x, origin.y, dir_n.x, dir_n.y, unit.radius, u_slot_n, u_team_n
+			)
+			if hit_idxs.is_empty():
+				return false
+			var sp_units := world._native_spatial_units
+			var sp_len := sp_units.size()
+			for hi in hit_idxs:
+				if hi < 0 or hi >= sp_len: continue
+				var raw_o = sp_units[hi]
+				if not is_instance_valid(raw_o) or raw_o == unit: continue
+				var o: Unit = raw_o
+				if o._dead or o.embarked_in != null: continue
+				if not _friendly_pair_policy(unit, o): return true
+			return false
 	var contacts: Array
 	if world != null and world.units.size() >= 96 and origin == unit.global_position and not unit.is_infantry:
 		contacts = world.neighborhood.nearby_traffic_units(origin, unit.radius + world.neighborhood.max_unit_radius + 8.0)
@@ -377,6 +402,84 @@ func apply(unit:Unit, _delta: float) -> void:
 	if not unit.is_air and not unit.is_naval and unit.is_infantry:
 		if _query_world != null or not nearby.is_empty(): invalidate_query()
 		return
+	var _fast_world: Battle = unit._combat_world if unit._combat_world != null else (unit._navigation_world() as Battle)
+	if _fast_world != null and _fast_world.units.size() >= 96 and NativeRuntime.api != null:
+		if not unit.is_air and not unit.is_naval and passing(unit):
+			return
+		var pf_f := Engine.get_physics_frames()
+		if (_fast_world._native_spatial_pf == pf_f and _fast_world._native_spatial_ucount == _fast_world.units.size()) or _fast_world.ensure_native_spatial(pf_f):
+			var speed_f: float = unit.velocity.length()
+			var forward_f: Vector2 = unit.velocity.normalized()
+			var pos_f: Vector2 = unit.global_position
+			var remaining_f: float = pos_f.distance_to(unit.move_target)
+			var look_f := minf(maxf(60.0, speed_f * 0.8), remaining_f)
+			var check_lane_f: bool = not unit.is_air and not unit.is_naval and speed_f > 1.0 and remaining_f > 30.0
+			var actor_rad_f: float = unit.radius
+			var qmask_f := 8 if unit.is_air else 1
+			var dom_f := (1 if unit.is_air else 0) | (2 if unit.is_naval else 0)
+			if BattleRequest._team_by_slot_count != BattleRequest.house_teams.size(): BattleRequest.sync_team_slots()
+			var tbs_f := BattleRequest._team_by_slot
+			var tbs_f_len := tbs_f.size()
+			var u_slot_f := unit._side_slot
+			var u_team_f := tbs_f[u_slot_f] if u_slot_f < tbs_f_len else -1
+			var hit_idxs_f: PackedInt32Array = NativeRuntime.api.spatial_query_avoidance(
+				unit._native_spatial_idx, pos_f.x, pos_f.y, forward_f.x, forward_f.y,
+				actor_rad_f, look_f, check_lane_f, qmask_f, u_slot_f, u_team_f, dom_f
+			)
+			if _COUNTERS.owner != 0: _COUNTERS.iterations(26, hit_idxs_f.size())
+			if hit_idxs_f.is_empty():
+				return
+			var push_f := Vector2.ZERO
+			var head_on_f := 0.0
+			var wait_factor_f := 1.0
+			var sp_u := _fast_world._native_spatial_units
+			var sp_n := sp_u.size()
+			var px_f := pos_f.x; var py_f := pos_f.y
+			var dir_x_f := forward_f.x; var dir_y_f := forward_f.y
+			for hi in hit_idxs_f:
+				if hi < 0 or hi >= sp_n: continue
+				var raw_f = sp_u[hi]
+				if not is_instance_valid(raw_f) or raw_f == unit:
+					continue
+				var other_f: Unit = raw_f
+				if other_f._dead or other_f.hp <= 0.0 or other_f.embarked_in != null:
+					continue
+				if (other_f.collision_layer & qmask_f) == 0: continue
+				var o_slot_f := other_f._side_slot
+				var o_has_team_f := o_slot_f < tbs_f_len and tbs_f[o_slot_f] >= 0
+				if (u_slot_f == o_slot_f or o_has_team_f) and _friendly_pair_policy(unit, other_f): continue
+				if u_slot_f != o_slot_f and not o_has_team_f and friendly_unit_pair(unit, other_f): continue
+				var op_f := other_f.global_position
+				var off_x_f := op_f.x - px_f
+				var off_y_f := op_f.y - py_f
+				var clearance_f := actor_rad_f + other_f.radius + 4.0
+				var dist2_f := off_x_f * off_x_f + off_y_f * off_y_f
+				if dist2_f < clearance_f * clearance_f:
+					var dist_f := sqrt(dist2_f)
+					if dist_f > 0.01 and dist_f < clearance_f:
+						push_f -= Vector2(off_x_f, off_y_f) / dist_f * (clearance_f - dist_f) * 0.6
+				if check_lane_f:
+					var along_f := off_x_f * dir_x_f + off_y_f * dir_y_f
+					if along_f > 0.0 and along_f < look_f:
+						var lateral_f := absf(off_x_f * dir_y_f - off_y_f * dir_x_f)
+						if lateral_f < clearance_f:
+							if yield_target == Vector2.INF and (unit.has_move_order or unit.is_harvester):
+								var combined_rad_f: float = actor_rad_f + other_f.radius
+								if lateral_f < combined_rad_f and _request_yield_after_pair_check(unit, other_f, forward_f):
+									var contact_f := sqrt(maxf(0.0, combined_rad_f * combined_rad_f - lateral_f * lateral_f))
+									wait_factor_f = minf(wait_factor_f, clampf((along_f - contact_f - 4.0) / look_f, 0.0, 1.0))
+							if (other_f.has_move_order or other_f.is_harvester) and other_f.velocity.normalized().dot(forward_f) < -0.5:
+								head_on_f = maxf(head_on_f, 1.0 - along_f / look_f)
+								BridgeTraffic.record(unit, "head_on", other_f)
+			if head_on_f > 0.0:
+				var right_f := Vector2(-forward_f.y, forward_f.x)
+				if _fast_world.path_service != null:
+					var service_f = _fast_world.path_service
+					if service_f.line_walkable(pos_f, pos_f + right_f * 40.0, service_f.cost):
+						unit.velocity = (forward_f + right_f * head_on_f).normalized() * speed_f
+			if wait_factor_f < 1.0: BridgeTraffic.record(unit, "yield_slowdown")
+			unit.velocity = unit.velocity * wait_factor_f + push_f
+			return
 	ensure_candidates(unit)
 	# Passing ground units never steer away from friendly hulls. Keep the
 	# refreshed query for turn planning and the tick that restores collision.

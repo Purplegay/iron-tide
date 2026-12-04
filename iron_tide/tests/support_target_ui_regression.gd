@@ -103,7 +103,7 @@ func _ready() -> void:
 	# 2. 全量验证 15 项 C&C4 GDI 支援技能释放时 UI
 	for row in Cnc4PlayerPowers.POWERS:
 		var pid := str(row.id)
-		Cnc4PlayerPowers.side_state(w, "ally")["energy"] = 100.0
+		Cnc4PlayerPowers.side_state(w, "ally")["energy"] = Cnc4PlayerPowers.MAX_ENERGY
 		Cnc4PlayerPowers.side_state(w, "ally").get_or_add("cds", {}).erase(pid)
 		var pt: Vector2 = ally_u.global_position if str(row.get("target", "")) in ["ally", "ally_unit", "ally_bld"] else enemy_u.global_position
 		w.begin_cnc4_power_target(pid)
@@ -144,14 +144,14 @@ func _ready() -> void:
 
 	verify(Cnc4PlayerPowers.has_active_overlay(w), "释放支援后存在活跃场域/预警 UI")
 
-	# 3. 验证轨道离子炮瞄准 UI 与取消闭环
+	# 3. 验证轨道离子炮瞄准 UI 与取消闭环（EA 原版 200 秒满充能，初建不减半）
 	var bar = hud._sw_sidebar
 	var pid: String = Cnc4PlayerPowers.ION_SPEC.id
 	bar.refresh()
 	var ion: Button = bar.buttons.get(pid)
-	verify(is_instance_valid(ion) and ion.disabled and ion.icon != null and "0:45" in ion.text, "离子炮首次充能和图标")
+	verify(is_instance_valid(ion) and ion.disabled and ion.icon != null and "3:20" in ion.text, "离子炮首次充能 200 秒（3:20）和图标")
 	w.select_building(launcher)
-	Cnc4PlayerPowers.tick(w, 45.0)
+	Cnc4PlayerPowers.tick(w, 200.0)
 	# 前面的支援打击已结算，给离子炮独立目标。
 	enemy_b = w._place_building("C4GDI_GUARDIAN", "enemy", Vector2(2240, 1650), true, false)
 	bar.refresh()
@@ -171,7 +171,7 @@ func _ready() -> void:
 	verify(w.cnc4_pending_power == pid and w.confirm_cnc4_power_target(enemy_b.global_position), "选中控制中心可发射离子炮")
 	bar.refresh()
 	hud._update_sw_live()
-	verify(ion.disabled and hud._sw_btn.disabled and "1:30" in ion.text and not w.confirm_cnc4_power_target(enemy_b.global_position), "离子炮只发射一次，两入口同步冷却")
+	verify(ion.disabled and hud._sw_btn.disabled and "3:20" in ion.text and not w.confirm_cnc4_power_target(enemy_b.global_position), "离子炮只发射一次，两入口同步 3:20 冷却")
 	Cnc4PlayerPowers.tick(w, 3.0)
 	verify(not is_instance_valid(enemy_b) or enemy_b.hp < enemy_b.max_hp, "离子炮锁定后实际命中建筑")
 	launcher._die()
@@ -180,19 +180,22 @@ func _ready() -> void:
 	Cnc4PlayerPowers.tick(w, 5.0)
 	w._place_building("C4GDI_ION_CANNON", "ally", Vector2(1240, 1000), true, false)
 	bar.refresh()
-	verify("1:27" in bar.buttons[pid].text, "重建后继续剩余充能")
+	verify("3:20" in bar.buttons[pid].text, "全部控制中心被毁后重建从 3:20 重新充能")
+	Cnc4PlayerPowers.tick(w, 15.0)
+	bar.refresh()
+	verify("3:05" in bar.buttons[pid].text, "充能 15 秒后剩余 3:05")
 	var codec = preload("res://scripts/save/battle_snapshot.gd")
 	var saved: Dictionary = bytes_to_var(var_to_bytes(codec.new().capture(w)))
 	Cnc4PlayerPowers.tick(w, 10.0)
 	codec.new().restore(w, saved)
 	if get_tree().paused and w.paused: hud._toggle_pause()
 	bar.refresh()
-	verify("1:27" in bar.buttons[pid].text, "离子炮存档回读保留充能")
+	verify("3:05" in bar.buttons[pid].text, "离子炮存档回读保留充能")
 
 	var extra = w._place_building("C4GDI_ION_CANNON", "ally", Vector2(1750, 1020), true, false)
 	var shared: Button = bar.buttons[pid]
 	var count_before: int = bar.buttons.size()
-	Cnc4PlayerPowers.tick(w, 87.0)
+	Cnc4PlayerPowers.tick(w, 185.0)
 	bar.refresh()
 	verify(bar.buttons.size() == count_before and not shared.disabled, "多座控制中心共用一次充能")
 	shared.pressed.emit()
@@ -288,9 +291,9 @@ func _ready() -> void:
 			var e1 = w3.spawn_unit("C4GDI_MAMMOTH", "enemy", center + Vector2(40.0, 20.0))
 			var e2 = w3.spawn_unit("C4GDI_TITAN", "enemy", center + Vector2(-35.0, 55.0))
 			# 先释放一个持续侦察区，再举起声波火炮进入瞄准态，同时验证已释放场域与瞄准预览 UI
-			Cnc4PlayerPowers.side_state(w3, "ally")["energy"] = 100.0
+			Cnc4PlayerPowers.side_state(w3, "ally")["energy"] = Cnc4PlayerPowers.MAX_ENERGY
 			Cnc4PlayerPowers.cast(w3, "ally", "SpecialPower_GDI_ScoutDrone", center + Vector2(-170.0, -40.0))
-			Cnc4PlayerPowers.side_state(w3, "ally")["energy"] = 100.0
+			Cnc4PlayerPowers.side_state(w3, "ally")["energy"] = Cnc4PlayerPowers.MAX_ENERGY
 			w3.begin_cnc4_power_target("SpecialPower_GDI_SonicArtillery")
 			var pbar3 = screen3.hud.find_child("Cnc4PowersBar", true, false)
 			if pbar3 != null:

@@ -24,12 +24,13 @@ func setup(owner_hud) -> void:
 	add_child(row)
 	for id: String in IDS:
 		var button := UiKit.ra_icon_tile(40)
+		button.custom_minimum_size.x = 48
 		button.name = "Stance_" + id
 		button.set_meta("ra3_skip", true)
 		button.toggle_mode = true
 		var icon := TextureRect.new()
 		icon.texture = load("res://assets/ra3/ui/commands/" + id + ".png")
-		icon.position = Vector2(7, 1)
+		icon.position = Vector2(11, 1)
 		icon.size = Vector2(26, 22)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -37,12 +38,12 @@ func setup(owner_hud) -> void:
 		button.add_child(icon)
 		var label := UiKit.make_label(SHORT[id], 11)
 		label.position = Vector2(0, 22)
-		label.size = Vector2(40, 17)
+		label.size = Vector2(48, 17)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.add_child(label)
 		var hotkey := UiKit.make_label("", 9, UiKit.RA_CYAN)
-		hotkey.position = Vector2(30, 0)
+		hotkey.position = Vector2(38, 0)
 		hotkey.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.add_child(hotkey)
 		button.set_meta("hotkey_label", hotkey)

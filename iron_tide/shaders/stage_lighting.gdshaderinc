@@ -1,9 +1,10 @@
 // Shared by perspective battle models. Cloud UVs follow ra3_ground_layers.gdshaderinc.
+#include "res://shaders/ra3_cloud_uv.gdshaderinc"
 uniform vec3 stage_ambient;
 uniform sampler2D stage_cloud : hint_default_white, filter_linear_mipmap, repeat_enable;
 
-float stage_cloud_light(vec2 world_xz, float time_sec) {
-	vec2 uv = world_xz / 140.0 + time_sec * 0.007 * vec2(1.0, 0.65);
+float stage_cloud_light(vec3 world_pos, float time_sec) {
+	vec2 uv = retail_cloud_uv(world_pos, time_sec);
 	return pow(texture(stage_cloud, uv).r, 2.2);
 }
 

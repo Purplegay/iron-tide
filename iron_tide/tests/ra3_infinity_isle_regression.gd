@@ -73,6 +73,10 @@ func _run() -> void:
 	var dec1 := Ra3World3DStage._resolve_asset("res://assets/ra3/skirmish_3d/ra3_infinity_isle/", "ea_decals/ex_scorch01.png")
 	var dec2 := Ra3World3DStage._resolve_asset("res://assets/ra3/skirmish_3d/ra3_infinity_isle/", "ea_decals/decal_build_valid.png")
 	expect(FileAccess.file_exists(AssetIO.resolve_texture_path(dec1)) and FileAccess.file_exists(AssetIO.resolve_texture_path(dec2)), "Authentic RA3 Uprising ground decals (EXScorch01 + DecalBuildValidSegment) exported")
+	var preview_grass := b3d._root_3d.find_child("Prop_cc_grass07_*", false, false) as MultiMeshInstance3D
+	expect(preview_grass != null and preview_grass.material_override is ShaderMaterial
+		and preview_grass.material_override.shader == preload("res://shaders/ra3_foliage_wind_3d.gdshader")
+		and preview_grass.material_override.get_shader_parameter("albedo_tex").get_image().get_mipmap_count() == 7, "Preview uses retail TreeSway and DDS mips")
 	b3d.queue_free()
 
 	var preview := MapPreview.new()
@@ -552,7 +556,10 @@ func _verify_camera_input(st, world, hunter, focus: Vector2) -> void:
 	world.command_cursor.refresh(0.0)
 	var cursor = world.command_cursor
 	print("West pointer ", sp, " actual ", get_viewport().get_mouse_position(), " state ", cursor.state, " active ", world.world_input_enabled(), " UI ", world._pointer_over_ui())
-	expect(cursor.state == "move" and cursor.sprite.is_visible_in_tree() and cursor.sprite.texture in cursor.textures.move, "Selected Hunter shows move cursor over terrain")
+	var hunter_frame := preload("res://scripts/ui/cnc4_targeting.gd").sample("MoveTo", cursor.elapsed)
+	expect(cursor.state == "move" and cursor.sprite.is_visible_in_tree() and cursor.cursor_era == "cnc4"
+		and cursor.retail_key == "MoveTo" and not hunter_frame.is_empty() and cursor.sprite.texture == hunter_frame.texture
+		and cursor.frame == hunter_frame.index, "Selected Hunter shows CNC4 MoveTo frame over terrain")
 	for pressed in [true, false]:
 		var click := InputEventMouseButton.new()
 		click.button_index = MOUSE_BUTTON_RIGHT
@@ -569,10 +576,11 @@ func _verify_camera_input(st, world, hunter, focus: Vector2) -> void:
 	world.projectiles_root.add_child(shot)
 	shot.global_position = point
 	st._sync_projectiles()
-	expect(st._proj_proxies.any(func(p): return p.visible and p.position.distance_to(st.world_2d_to_3d(point, true, 1.8)) < 0.02), "Live projectile projected at terrain height")
+	var visual: Dictionary = st.projectile_layer._nodes.get(shot.get_instance_id(), {})
+	expect(not visual.is_empty() and visual.root.is_visible_in_tree() and visual.root.position.distance_to(st.world_2d_to_3d(point, true, 1.6)) < 0.02, "Live projectile projected at terrain height")
 	shot.hide()
 	st._sync_projectiles()
-	expect(not st._proj_proxies.any(func(p): return p.visible and p.position.distance_to(st.world_2d_to_3d(point, true, 1.8)) < 0.02), "Hidden projectile not projected")
+	expect(not st.projectile_layer._nodes.has(shot.get_instance_id()), "Hidden projectile not projected")
 	shot.queue_free()
 	Effects.spawn_beam(hunter.global_position, point, Color.CYAN, "laser", 2.0, 1.0, "", world.effects_root)
 	var flash := Effects.Flash.new()
@@ -596,7 +604,10 @@ func _verify_camera_input(st, world, hunter, focus: Vector2) -> void:
 	var impact_seen := false
 	for i in 90:
 		await RenderingServer.frame_post_draw
-		shot_seen = shot_seen or st._proj_proxies.any(func(mesh): return mesh.visible)
+		for pr in world.projectiles_root.get_children():
+			if not (pr is Projectile) or not pr.splinters.has("cnc4_origin"): continue
+			var record: Dictionary = st.projectile_layer._nodes.get(pr.get_instance_id(), {})
+			if not record.is_empty() and record.root.is_visible_in_tree(): shot_seen = true
 		if opponent.hp < hp_before and st.feedback.visuals > 0:
 			impact_seen = true
 			if shot_seen: break
@@ -686,12 +697,20 @@ func _verify_retail_grade(st) -> void:
 	for frame in 4:
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
+	var bloom: float = mat.get_shader_parameter("bloom_intensity")
+	expect(is_equal_approx(bloom,0.22), "Infinite Isle retail bloom intensity")
+	var composite := get_viewport().get_texture().get_image()
+	mat.set_shader_parameter("bloom_intensity",0.0)
+	for frame in 3: await RenderingServer.frame_post_draw
 	var output := get_viewport().get_texture().get_image()
+	mat.set_shader_parameter("bloom_intensity",bloom)
 	var scale_to_pixel := Vector2(output.get_size()) / get_viewport().get_visible_rect().size
 	for i in colors.size():
 		var uv := (patches[i].position + patches[i].size * 0.5) / Vector2(st._viewport.size)
 		var pos: Vector2 = st._vp_container.get_global_transform_with_canvas() * (uv * st._vp_container.size)
 		var actual := output.get_pixelv(Vector2i(pos * scale_to_pixel))
+		var with_bloom := composite.get_pixelv(Vector2i(pos * scale_to_pixel))
+		expect(with_bloom.get_luminance() > actual.get_luminance(), "Bloom lifts patch "+str(i))
 		var expected: Color = colors[i].lerp(mapped[i], 0.272)
 		var error := Vector3(actual.r-expected.r, actual.g-expected.g, actual.b-expected.b).abs()
 		print("WEST_GRADE patch=", i, " actual=", actual, " expected=", expected)
@@ -1066,7 +1085,11 @@ func _check_stage_models(world, center: Vector2) -> void:
 		stage._update_unit_proxy(key, u)
 		var rec: Dictionary = stage._unit_proxies[key]
 		if u.is_air:
-			var expected_y := stage.water_y_3d + (maxf(0.0, u._visual_lift() / stage.world_px_per_3d) if u._ra3_model != null else 7.0)
+			# RA2 普通战机在舞台上直接持有网格，不会设置英雄或原生模型字段。
+			if id == "ORCA":
+				expect(rec.has("ordinary") and not rec.quad.visible, "ORCA uses ordinary 3D geometry over water")
+			var modeled := u._ra3_model != null or rec.has("ordinary")
+			var expected_y := stage.water_y_3d + (maxf(0.0, u._visual_lift() / stage.world_px_per_3d) if modeled else 7.0)
 			expect(is_equal_approx(rec.root.position.y, expected_y) and rec.root.position.y > stage.water_y_3d + 1.0, id + " stays above water surface over deep seabed")
 		else:
 			expect(is_equal_approx(rec.root.position.y, stage.water_y_3d), id + " amphibious floats at water_y_3d over deep seabed")
@@ -1224,6 +1247,66 @@ func _check_stage_interpolation(world, center: Vector2) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	expect(ring_check.ok, "draw_ring renders visible 3D ground ring and safely skips behind-camera ring")
+
+	# 3D 攻击路线目标点必须落在空中单位真实 3D 机体位置，而非把 2D 等距 art_center() 偏移误投影到地面。
+	var saved_fog = world.fog
+	world.fog = null
+	var aa_shooter: Unit = world.spawn_unit("C4GDI_HUNTER", "ally", center + Vector2(-80.0, 40.0))
+	var air_foe: Unit = world.spawn_unit("C4GDI_ORCA", "enemy", center + Vector2(40.0, -20.0))
+	air_foe.logistics.air_lift = 1.0
+	var foe_key := air_foe.get_instance_id()
+	var shooter_key := aa_shooter.get_instance_id()
+	stage._spawn_unit_proxy(shooter_key, aa_shooter)
+	stage._spawn_unit_proxy(foe_key, air_foe)
+	stage._update_unit_proxy(shooter_key, aa_shooter, 0.0, true)
+	stage._update_unit_proxy(foe_key, air_foe, 0.0, true)
+	aa_shooter.selected = true
+	aa_shooter.attack_ordered = true
+	aa_shooter.attack_target = air_foe
+	world.selected_units = [aa_shooter]
+	var air_routes := Preview.routes(world, true, false)
+	var foe_lift_3d := stage._unit_extra_y(air_foe)
+	var foe_xz := stage.world_2d_to_3d_xz(air_foe.global_position)
+	expect(air_routes.size() == 1 and air_routes[0].actors.size() == 2 and air_routes[0].actors[1] == air_foe, "3D attack route carries live target actor reference")
+	var foe_anchor_3d: Vector3 = stage.actor_order_point_3d(air_foe, air_foe.global_position + RA2Art.art_dir(Vector2(0.0, -air_foe._visual_lift())), false)
+	var old_buggy_3d: Vector3 = stage.world_2d_to_3d(air_foe.global_position + RA2Art.art_dir(Vector2(0.0, -air_foe._visual_lift())), true, 0.12)
+	var foe_root_3d: Vector3 = stage._unit_proxies[foe_key].root.global_position
+	expect(foe_lift_3d > 1.5 and Vector2(foe_anchor_3d.x, foe_anchor_3d.z).distance_to(foe_xz) < 2.5 and foe_anchor_3d.y >= foe_lift_3d - 0.5, "3D attack target anchor stays on airborne Orca 3D body instead of ground")
+	expect(Vector2(old_buggy_3d.x, old_buggy_3d.z).distance_to(foe_xz) > 5.0 and foe_anchor_3d.distance_to(foe_root_3d) < 4.0, "3D attack target eliminates isometric art_center ground drift")
+	# 挂接真实 3D 网格后，验证 actor_order_point_3d 直接命中 3D 包围盒几何中心。
+	var src_mesh := MeshInstance3D.new()
+	var copy_mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(2.0, 2.0, 2.0)
+	src_mesh.mesh = box
+	copy_mesh.mesh = box
+	copy_mesh.position = Vector3(0.0, 1.5, 0.0)
+	stage._unit_proxies[foe_key].root.add_child(copy_mesh)
+	stage._unit_proxies[foe_key].quad.hide()
+	stage._unit_proxies[foe_key].parts = [[src_mesh, copy_mesh, false]]
+	var mesh_anchor_3d: Vector3 = stage.actor_order_point_3d(air_foe, air_routes[0].points[1], false)
+	expect(mesh_anchor_3d.distance_to(foe_root_3d + Vector3(0.0, 1.5, 0.0)) < 0.05, "3D attack target locks to live 3D mesh bounding center")
+	src_mesh.free()
+	var rot_pose := cam.global_transform
+	cam.global_transform = rot_pose.rotated(Vector3.UP, PI * 0.5)
+	var foe_screen_rot := stage.world_3d_to_screen(foe_anchor_3d)
+	var root_screen_rot := stage.world_3d_to_screen(foe_root_3d)
+	expect(foe_screen_rot.distance_to(root_screen_rot) < 48.0, "3D airborne attack point remains aligned with aircraft under rotated camera")
+	cam.global_transform = rot_pose
+	var ff_pt := ForceFirePoint.new()
+	ff_pt.position = center + Vector2(120.0, -40.0)
+	aa_shooter.attack_target = ff_pt
+	var ff_routes := Preview.routes(world, true, false)
+	var ff_anchor_3d: Vector3 = stage.actor_order_point_3d(ff_routes[0].actors[1], ff_routes[0].points[1], false)
+	expect(ff_routes[0].actors[1] == null and absf(ff_anchor_3d.y - 0.12) < 0.01, "ForceFirePoint attack route stays anchored on ground")
+	var orca_origin_3d: Vector3 = stage.actor_order_point_3d(air_foe, air_foe.global_position, true)
+	expect(orca_origin_3d.y >= foe_lift_3d - 0.5, "Airborne unit move route origin starts from aircraft 3D altitude")
+	world.fog = saved_fog
+	world.units.erase(aa_shooter)
+	world.units.erase(air_foe)
+	aa_shooter.free()
+	air_foe.free()
+	world.selected_units = [u]
 
 	u.global_position = center + Vector2(95.0, 45.0)
 	u.special["cnc4_deploying_left"] = 2.0

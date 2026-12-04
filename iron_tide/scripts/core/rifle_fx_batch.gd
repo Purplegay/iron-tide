@@ -15,7 +15,7 @@ class Entry extends RefCounted:
 static func supports(image: String) -> bool:
 	return image in ["PIFF", "PIFFPIFF", "MGUN-N", "MGUN-NE", "MGUN-E", "MGUN-SE", "MGUN-S", "MGUN-SW", "MGUN-W", "MGUN-NW"]
 
-static func emit(host: Node, point: Vector2, anim: Dictionary, scale: float, bright: bool) -> void:
+static func emit(host: Node, point: Vector2, anim: Dictionary, scale: float, bright: bool, stage_height := 0.0) -> void:
 	var key := NAME + ("Bright" if bright else "Normal")
 	var batch = host.get_node_or_null(key)
 	if batch == null:
@@ -30,6 +30,7 @@ static func emit(host: Node, point: Vector2, anim: Dictionary, scale: float, bri
 			batch.world = batch.world.get_parent()
 		host.add_child(batch)
 	var entry := Entry.new()
+	if stage_height > 0: entry.set_meta(&"stage_height", stage_height)
 	entry.anim = anim
 	entry.point = point
 	entry.scale = scale

@@ -41,6 +41,7 @@ var _body_visibility: VisibleOnScreenNotifier2D
 var _air_cull_lift := 0.0
 const CULLABLE_NATIVE_AIR := ["ORCA","BEAG","HORNET","ASW","ZEP","JUMPJET","SHAD","SCHP"]
 var _combat_world: Battle
+var _native_spatial_idx: int = -1
 const LocalTraffic = preload("res://scripts/units/local_traffic.gd")
 const SelectionOutline = preload("res://scripts/ui/unit_selection_outline.gd")
 var motion_pose := preload("res://scripts/units/unit_motion_pose.gd").new()
@@ -87,9 +88,35 @@ const _SF_CONCEAL := 1 << 18
 const _SF_TRAFFIC := 1 << 19
 const _SF_AI_NON_FIGHTER := 1 << 20
 const _SF_PROG_V2 := 1 << 21
+const _SF_PROTOCOL_FX := 1 << 22
+const _SF_T1_CNC4_EARLY := 1 << 23
 const _EMPTY_EXCEPTIONS: Array = []
 
 const _SPECIAL_KEY_FLAGS: Dictionary = {
+	"bomb_target": _SF_PROTOCOL_FX,
+	"r3p_bounty": _SF_PROTOCOL_FX,
+	"r3p_irradiated": _SF_PROTOCOL_FX,
+	"r3p_mag_lock": _SF_PROTOCOL_FX,
+	"cnc4_crystal": _SF_BONUS,
+	"t1_held": _SF_T1_CNC4_EARLY,
+	"t1_charges": _SF_T1_CNC4_EARLY,
+	"empty_cab": _SF_T1_CNC4_EARLY,
+	"cnc4_stasis_left": _SF_T1_CNC4_EARLY,
+	"cnc4_drop_left": _SF_T1_CNC4_EARLY,
+	"cnc4_deploying_left": _SF_T1_CNC4_EARLY,
+	"cnc4_taunt_left": _SF_T1_CNC4_EARLY,
+	"cnc4_rapid_left": _SF_T1_CNC4_EARLY,
+	"cnc4_mirror_left": _SF_T1_CNC4_EARLY,
+	"cnc4_temp_shield_left": _SF_T1_CNC4_EARLY,
+	"cnc4_dodge_debuff_t": _SF_T1_CNC4_EARLY,
+	"t1_windup": _SF_T1_CNC4_EARLY,
+	"t1_pack": _SF_T1_CNC4_EARLY,
+	"t1_roar": _SF_T1_CNC4_EARLY,
+	"t1_assembly": _SF_T1_CNC4_EARLY,
+	"t1_jump": _SF_T1_CNC4_EARLY | _SF_AIR_LIFT,
+	"t1_fall_rate": _SF_PROC_MID | _SF_AIR_LIFT,
+	"t1_wave": _SF_T1_CNC4_EARLY,
+	"t1_eject": _SF_T1_CNC4_EARLY,
 	"psi_crush": _SF_PROC_TOP,
 	"psi_holder": _SF_PROC_TOP,
 	"psi_flight": _SF_PROC_TOP,
@@ -147,7 +174,7 @@ const _SPECIAL_KEY_FLAGS: Dictionary = {
 	"gm_stationary": _SF_PROC_MID,
 	"para_target": _SF_PROC_MID,
 	"para_height": _SF_PROC_MID | _SF_AIR_LIFT,
-	"r3p_mag_lift": _SF_AIR_LIFT,
+	"r3p_mag_lift": _SF_AIR_LIFT | _SF_PROTOCOL_FX,
 	"spy_exit": _SF_PROC_MID,
 	"strike_run": _SF_PROC_MID,
 	MagnetPull.KEY: _SF_PROC_POST | _SF_AIR_LIFT,
@@ -193,6 +220,7 @@ const _SPECIAL_KEY_FLAGS: Dictionary = {
 	"spy_photo": _SF_FOG_REBUILD,
 	"convoy_rescue_shield": _SF_SHIELD,
 	"expedition_shield": _SF_SHIELD,
+	"cnc4_temp_shield": _SF_SHIELD,
 	"rescue_shield": _SF_SHIELD,
 	"psi_shield": _SF_SHIELD,
 	"c4_left": _SF_ALLIED_TICK | _SF_NATIVE_STATUS,
@@ -259,6 +287,8 @@ func _sync_special_flags() -> int:
 			var v1 = s.get("progression_v1")
 			if v1 is Dictionary and float((v1 as Dictionary).get("dive_cloak", 0.0)) > 0.0:
 				AlliedAbilities.register_dive_cloak(self)
+		if (flags & _SF_PROTOCOL_FX) != 0:
+			preload("res://scripts/rules/ra3_soviet_protocols.gd").track_status_actor(self)
 	return _special_flags
 
 var data: Dictionary = {}
@@ -355,6 +385,7 @@ var unit_id: String = "":
 		if NO_SHARE_WEAPON_IDS.has(value) or NATIVE_WEAPON_RESOLVERS.has(value):
 			uf |= _UF_NO_SHARE_OR_NATIVE
 		_uid_flags = uf
+		_is_r3s_unit = value.begins_with("R3S_")
 		match value:
 			"R3APOC": _weapon_target_rule = WeaponTargetRule.GRINDER
 			"SQD": _weapon_target_rule = WeaponTargetRule.SQUID
@@ -651,6 +682,7 @@ var fire_stance: String = "free":    # defend 自动防卫 / free 自由开火 /
 		elif value == "return": _fire_stance_id = FireStanceId.RETURN
 		elif value == "none": _fire_stance_id = FireStanceId.NONE
 		else: _fire_stance_id = -1
+var native_hurt_voice_left := 0.0
 var _return_timer: float = 0.0      # 「仅反击」姿态下的被击计时
 
 # --- 表现层动画状态 ---
@@ -715,6 +747,11 @@ var _auto_w_sig_hero: bool = false
 var _hover_locomotor := false
 var _samples_tracks := false
 var _is_soviet_ra3 := false
+var _is_r3s_unit := false
+var _has_cnc4_model := false
+var _is_gdi_unit := false
+var _is_t1_tech_unit := false
+var _has_r3s_speeds := false
 var _native_clock := false
 var _crawler_heal_radius := 0.0
 var _crawler_heal_rate := 0.0
@@ -869,7 +906,7 @@ func setup(p_data: Dictionary, p_side: String, p_pos: Vector2, layout := "") -> 
 	radius = CrossScale.effective_radius(p_data, _combat_world, 8.0)
 	sight = float(p_data.get("sight", 300))
 	crushable = _mv("crushable", false) == true
-	is_air = (p_data.get("tags", []) as Array).has("air")
+	is_air = (p_data.get("tags", []) as Array).has("air") and unit_id != "C4GDI_THUNDERHEAD"
 	var _role_str := str(p_data.get("role", ""))
 	is_infantry = _role_str == "infantry"
 	_is_vehicle_role = _role_str == "vehicle"
@@ -886,6 +923,10 @@ func setup(p_data: Dictionary, p_side: String, p_pos: Vector2, layout := "") -> 
 	_hover_locomotor = not is_air and str(_mv_cfg.get("speed_type","")).to_lower()=="hover"
 	_samples_tracks = unit_id in VehicleTracks.TRACKED
 	_is_soviet_ra3 = p_data.has("soviet_ra3")
+	_has_r3s_speeds = _is_r3s_unit and p_data.has("ra3_speeds")
+	_has_cnc4_model = p_data.has("cnc4_model")
+	_is_gdi_unit = _has_cnc4_model and preload("res://scripts/render/native_assets.gd").is_gdi(p_data)
+	_is_t1_tech_unit = _is_r3s_unit and T1.Tech.DEFINITIONS.has(unit_id)
 	_native_clock = BattleClock.native_seconds_clock(p_data)
 	_crawler_heal_radius = float(p_data.get("crawler_heal_radius", 0.0))
 	_crawler_heal_rate = float(p_data.get("crawler_heal_rate", 0.0))
@@ -898,7 +939,7 @@ func setup(p_data: Dictionary, p_side: String, p_pos: Vector2, layout := "") -> 
 	_has_special_weapon = p_data.has("special_weapon")
 	_has_deployed_weapon = p_data.has("deployed_weapon")
 	_has_deploy_building = not str(p_data.get("deploy_building", "")).is_empty()
-	_simple_loadout = unit_id != "BSUB" and not HOLLYWOOD_WEAPON_UNITS.has(unit_id) and unit_id != "BORIS" and unit_id != "SQD" and not NATIVE_WEAPON_RESOLVERS.has(unit_id) and not _has_anti_air_weapon
+	_simple_loadout = unit_id != "R3S_DRONE" and unit_id != "BSUB" and not HOLLYWOOD_WEAPON_UNITS.has(unit_id) and unit_id != "BORIS" and unit_id != "SQD" and not NATIVE_WEAPON_RESOLVERS.has(unit_id) and not _has_anti_air_weapon
 	_simple_aa_derived = _has_anti_air_weapon and unit_id != "BORIS" and not CommandoCombat.handles(self) and not NATIVE_WEAPON_RESOLVERS.has(unit_id) and not HOLLYWOOD_WEAPON_UNITS.has(unit_id) and unit_id != "BSUB" and unit_id != "SQD"
 	_is_missile_unit = MISSILE_UNITS.has(unit_id)
 	_is_missile_carrier = unit_id == "V3" or unit_id == "DRED"
@@ -1401,6 +1442,8 @@ func deployed_weapon() -> Dictionary:
 	return result
 
 func _weapon_for_target(target) -> Dictionary:
+	if embarked_in != null and not is_instance_valid(embarked_in):
+		embarked_in = null
 	var s: Dictionary = special
 	var check_mod := not s.is_empty() and (_sk_len != s.size() or (_special_flags & _SF_WEAPON_MOD) != 0)
 	if not check_mod:
@@ -1468,6 +1511,10 @@ func _loadout_weapon_for_target(target) -> Dictionary:
 	return _loadout_for_live_target(target if is_instance_valid(target) else null)
 
 func _loadout_for_live_target(target) -> Dictionary:
+	if embarked_in != null and not is_instance_valid(embarked_in):
+		embarked_in = null
+	if unit_id == "R3S_DRONE" and not special.get("t1_mode",false) and target is Unit and AlliedAbilities.infantry(target):
+		return data.get("special_weapon",weapon)
 	if unit_id in ["R3S_DRONE","R3S_FLAK","R3S_CONS"] and special.get("t1_mode",false): return weapon
 	if _simple_loadout and embarked_in == null and not (_deployed and _has_deployed_weapon):
 		return _ra2_weapon_override if not _ra2_weapon_override.is_empty() else weapon
@@ -1637,6 +1684,10 @@ func _request_pose_redraw() -> void:
 	if _combat_world == null or not Engine.is_in_physics_frame() or not _combat_world.is_processing() or not _combat_world.can_process():
 		queue_redraw()
 		return
+	if _combat_world.stage_3d != null and _combat_world.stage_3d.ready_ok:
+		return
+	if not visible:
+		return
 	_pose_redraw_pending = true
 	_combat_world.pending_pose_redraws.append(self)
 
@@ -1646,9 +1697,14 @@ func is_cnc4_orbital_dropping() -> bool:
 	return float(special.get("cnc4_drop_left", 0.0)) > 0.0
 
 func _physics_process(delta: float) -> void:
-	if data.has("ra3_speeds") and unit_id.begins_with("R3S_"):
+	var ndt := -1.0
+	if native_hurt_voice_left > 0.0:
+		ndt = BattleClock.native_delta(delta)
+		native_hurt_voice_left = maxf(0.0, native_hurt_voice_left - ndt)
+	if _has_r3s_speeds:
 		if _t1_audio==null: _t1_audio=preload("res://scripts/units/ra3_soviet_audio.gd").new()
-		_t1_audio.movement(self,_battle_world(),BattleClock.native_delta(delta))
+		if ndt < 0.0: ndt = BattleClock.native_delta(delta)
+		_t1_audio.movement(self,_battle_world(),ndt)
 	motion_pose.previous_hull = hull_angle
 	motion_pose.previous_turret = turret_angle
 	motion_pose.previous_position = global_position
@@ -1660,51 +1716,67 @@ func _physics_process(delta: float) -> void:
 			_play_vehicle_death_flash_end()
 			queue_free()
 		return
-	if special.has("t1_held") or special.has("t1_charges"): T1.Alt.tick_target(self,BattleClock.native_delta(delta))
-	if special.has("empty_cab") and T1.Tech.tick_cab(self,BattleClock.native_delta(delta)): return
-	if unit_id.begins_with("R3S_") and T1.tick(self,BattleClock.native_delta(delta)):
-		_tick_skills(delta)
-		return
-	if yuriko_model != null: yuriko_model.sync_actor(self,BattleClock.native_delta(delta))
-	if special.has("cnc4_stasis_left"):
-		var sleft: float = float(special.get("cnc4_stasis_left", 0.0)) - BattleClock.native_delta(delta)
-		velocity = Vector2.ZERO
-		has_move_order = false
-		if sleft <= 0.0:
-			special.erase("cnc4_stasis_left")
-			queue_redraw()
-		else:
-			special["cnc4_stasis_left"] = sleft
-		return
-	if special.has("cnc4_drop_left"):
-		var oleft: float = float(special.get("cnc4_drop_left", 0.0)) - BattleClock.native_visual_delta(delta)
-		velocity = Vector2.ZERO
-		has_move_order = false
-		if oleft <= 0.0:
-			var drop_cls := str(special.get("cnc4_drop_class", "offense"))
-			special.erase("cnc4_drop_left")
-			special.erase("cnc4_drop_class")
-			Cnc4GdiFx.spawn_crawler_land_fx(global_position, drop_cls)
-			Ra2Sfx.play_voice(data, "created", global_position, 150)
-			queue_redraw()
-		else:
-			special["cnc4_drop_left"] = oleft
+	var s: Dictionary = special
+	var s_sz := s.size()
+	var sf: int = 0 if (s_sz == 0 and _sk_len == 0) else (_special_flags if ((s_sz == 1 and _sk_len == 1 and s.has(_sk0)) or (s_sz == 2 and _sk_len == 2 and s.has(_sk0) and s.has(_sk1)) or (s_sz == _sk_len and s.has_all(_special_keys_snap))) else _sync_special_flags())
+	if (sf & _SF_T1_CNC4_EARLY) != 0:
+		if s.has("t1_held") or s.has("t1_charges"):
+			if ndt < 0.0: ndt = BattleClock.native_delta(delta)
+			T1.Alt.tick_target(self,ndt)
+		if s.has("empty_cab"):
+			if ndt < 0.0: ndt = BattleClock.native_delta(delta)
+			if T1.Tech.tick_cab(self,ndt): return
+	if _is_r3s_unit and (_is_t1_tech_unit or (sf & _SF_T1_CNC4_EARLY) != 0):
+		if ndt < 0.0: ndt = BattleClock.native_delta(delta)
+		if T1.tick(self,ndt):
+			_tick_skills(delta, sf)
+			return
+	if yuriko_model != null:
+		if ndt < 0.0: ndt = BattleClock.native_delta(delta)
+		yuriko_model.sync_actor(self,ndt)
+	if (sf & _SF_T1_CNC4_EARLY) != 0:
+		if s.has("cnc4_stasis_left"):
+			if ndt < 0.0: ndt = BattleClock.native_delta(delta)
+			var sleft: float = float(s.get("cnc4_stasis_left", 0.0)) - ndt
+			velocity = Vector2.ZERO
+			has_move_order = false
+			if sleft <= 0.0:
+				s.erase("cnc4_stasis_left")
+				queue_redraw()
+			else:
+				s["cnc4_stasis_left"] = sleft
+			return
+		if s.has("cnc4_drop_left"):
+			var oleft: float = float(s.get("cnc4_drop_left", 0.0)) - BattleClock.native_visual_delta(delta)
+			velocity = Vector2.ZERO
+			has_move_order = false
+			if oleft <= 0.0:
+				var drop_cls := str(s.get("cnc4_drop_class", "offense"))
+				s.erase("cnc4_drop_left")
+				s.erase("cnc4_drop_class")
+				Cnc4GdiFx.spawn_crawler_land_fx(global_position, drop_cls)
+				Ra2Sfx.play_voice(data, "created", global_position, 150)
+				queue_redraw()
+			else:
+				s["cnc4_drop_left"] = oleft
+				queue_redraw()
+				return
+		if s.has("cnc4_deploying_left"):
+			if ndt < 0.0: ndt = BattleClock.native_delta(delta)
+			var dleft: float = float(s.get("cnc4_deploying_left", 0.0)) - ndt
+			velocity = Vector2.ZERO
+			has_move_order = false
+			if dleft <= 0.0:
+				var dw := _battle_world()
+				if dw != null:
+					dw.deploy_construction_vehicle(self, true)
+				return
+			s["cnc4_deploying_left"] = dleft
 			queue_redraw()
 			return
-	if special.has("cnc4_deploying_left"):
-		var dleft: float = float(special.get("cnc4_deploying_left", 0.0)) - BattleClock.native_delta(delta)
-		velocity = Vector2.ZERO
-		has_move_order = false
-		if dleft <= 0.0:
-			var dw := _battle_world()
-			if dw != null:
-				dw.deploy_construction_vehicle(self, true)
-			return
-		special["cnc4_deploying_left"] = dleft
-		queue_redraw()
-		return
 	if _crawler_heal_radius > 0.0 and _crawler_heal_rate > 0.0 and not _dead and hp > 0.0 and embarked_in == null:
-		_crawler_heal_timer += BattleClock.native_delta(delta)
+		if ndt < 0.0: ndt = BattleClock.native_delta(delta)
+		_crawler_heal_timer += ndt
 		if _crawler_heal_timer >= 1.0:
 			var ticks := floori(_crawler_heal_timer)
 			_crawler_heal_timer -= float(ticks)
@@ -1723,8 +1795,8 @@ func _physics_process(delta: float) -> void:
 						healed_any = true
 				if healed_any:
 					Cnc4GdiFx.spawn_heal_pulse(global_position, _crawler_heal_radius, true)
-	var s: Dictionary = special
-	var sf: int = 0 if (s.is_empty() and _sk_len == 0) else _sync_special_flags()
+	if s.size() != _sk_len:
+		sf = _sync_special_flags()
 	var sonar_rate := 1.0
 	var top_ran := false
 	if (sf & _SF_PROC_TOP) != 0:
@@ -1765,7 +1837,7 @@ func _physics_process(delta: float) -> void:
 		_fire_clock_snapshot = preload("res://scripts/units/weapon_step_clock.gd").capture(self)
 	elif not _fire_clock_snapshot.is_empty():
 		_fire_clock_snapshot = {}
-	if top_ran or _is_ally or _is_gen1_unit or not passive.is_empty() or (sf & _SF_PROG_TICK) != 0 or _sk_len != s.size():
+	if BattleRequest._ext_enabled and (top_ran or _is_ally or _is_gen1_unit or not passive.is_empty() or (sf & _SF_PROG_TICK) != 0 or _sk_len != s.size()):
 		if ProgressionExpansion.tick(self, delta, true): return
 	var s_sz_post := s.size()
 	if s_sz_post == _sk_len and (s_sz_post == 0 or (not top_ran and not (_is_ally and BattleRequest.extensions_enabled())) or s.has_all(_special_keys_snap)):
@@ -1838,8 +1910,16 @@ func _physics_process(delta: float) -> void:
 	if _has_special_uid_tick and unit_id == "BORIS" and (s.has("airstrike_wing") or float(s.get("airstrike_cd",0.0)) > 0.0):
 		SovietSpecials.advance_sortie_reload(self,delta)
 		mid_mutated = true
+	if unit_id == "R3S_SICKLE" and AlliedAbilities.alive(attack_target):
+		var mount_world = _battle_world()
+		if mount_world != null:
+			var used := []
+			for slot in C4Mounts.SICKLE:
+				var chosen = C4Mounts.choose(self,mount_world,weapon,slot,used,attack_target)
+				if chosen != null: used.append(chosen)
+				C4Mounts.track(self,slot,chosen,BattleClock.native_delta(delta))
 	if has_mid and (s.has("reaper_focus") or s.has("split_focus") or s.has("reaper_heat")):
-		ReaperSplit.advance_focus(self,delta)
+		ReaperSplit.advance_focus(self,BattleClock.native_delta(delta))
 		mid_mutated = true
 	# A cached moving pose needs one more draw even if this tick stops or exits early.
 	if _drew_moving_pose:
@@ -1871,6 +1951,9 @@ func _physics_process(delta: float) -> void:
 			return
 		if s.has("para_target"):
 			preload("res://scripts/world/american_paradrop.gd").fly(self,delta)
+			return
+		if s.has("t1_fall_rate"):
+			preload("res://scripts/world/ra3_parachute.gd").descend(self,delta)
 			return
 		if s.has("para_height"):
 			preload("res://scripts/world/american_paradrop.gd").descend(self,delta)
@@ -1938,11 +2021,13 @@ func _physics_process(delta: float) -> void:
 		preload("res://scripts/units/ra3_soviet.gd").tick(self,BattleClock.native_delta(delta))
 		if is_queued_for_deletion() or s.has("walker_jump"):return
 		sf = _sync_special_flags(); has_post = (sf & _SF_PROC_POST) != 0
-	if data.has("cnc4_model"):
-		Cnc4GdiAbilities.tick(self, BattleClock.native_delta(delta))
-		if is_queued_for_deletion() or s.has("cnc4_jump"): return
-	if s.has("cnc4_taunt_left"):
-		Cnc4GdiAbilities.tick_taunt_victim(self, BattleClock.native_delta(delta))
+	if _is_gdi_unit or (_has_cnc4_model and (sf & _SF_T1_CNC4_EARLY) != 0):
+		if ndt < 0.0: ndt = BattleClock.native_delta(delta)
+		Cnc4GdiAbilities.tick(self, ndt)
+		if is_queued_for_deletion() or (not s.is_empty() and s.has("cnc4_jump")): return
+	if (sf & _SF_T1_CNC4_EARLY) != 0 and s.has("cnc4_taunt_left"):
+		if ndt < 0.0: ndt = BattleClock.native_delta(delta)
+		Cnc4GdiAbilities.tick_taunt_victim(self, ndt)
 	if _dead: return
 	if has_post and s.has("leizhu") and preload("res://scripts/units/leizhu_safety.gd").stopped(self):
 		velocity=Vector2.ZERO;_request_pose_redraw();return
@@ -2020,11 +2105,12 @@ func _physics_process(delta: float) -> void:
 	# 老兵 SELF_HEAL（RA2 精英自愈）：非交战时缓慢回血
 	if _hero_heal_interval <= 0.0 and _vet_self_heal > 0.0 and hp < max_hp and attack_target == null:
 		heal(_vet_self_heal * max_hp * delta)
-	_tick_skills(delta, sf)
+	if not buffs.is_empty() or _has_active_skills or _deployed or (sf & (_SF_BONUS | _SF_PROG_V1)) != 0 or _has_bonus_uid_hook or move_speed != _base_speed or bonuses.get("attack_bonus", -1.0) != _base_atk or bonuses.get("defense_bonus", -1.0) != _base_def or (_is_ally and not BattleRequest.combat_context.is_empty() and BattleRequest.combat_context.has("expedition")):
+		_tick_skills(delta, sf)
 	var fire_clock_before := _cd_timer
 	var fire_target_before = attack_target
 	var fire_clock_rate := sonar_rate
-	if s.has("cnc4_fire_rate"): fire_clock_rate *= float(s.cnc4_fire_rate)
+	if not s.is_empty() and s.has("cnc4_fire_rate"): fire_clock_rate *= float(s.cnc4_fire_rate)
 	if _native_clock: fire_clock_rate /= BattleClock.NORMAL_SCALE
 	if has_tail and s.has("academy_hero"):
 		if TankHero.cold(self): fire_clock_rate *= P.number("hero/tank/survival","frozen_fire")
@@ -2066,7 +2152,7 @@ func _physics_process(delta: float) -> void:
 		var _want_w: Dictionary = (data.elite_anti_air_weapon if veteran_level >= 2 else data.anti_air_weapon) if _wd_air else (deployed_weapon() if (_deployed and _has_deployed_weapon) else (_ra2_weapon_override if not _ra2_weapon_override.is_empty() else weapon))
 		if not (is_same(_want_w, _last_wd_dict) and _last_wd_range == attack_range and _last_wd_cd == cooldown):
 			_refresh_weapon_derived()
-	elif (_uid_flags & _UF_BORIS) != 0 or _is_commando_combat or _has_anti_air_weapon or (has_tail and s.has("peregrine")):
+	elif (_uid_flags & _UF_BORIS) != 0 or _is_commando_combat or unit_id == "R3S_DRONE" or _has_anti_air_weapon or (has_tail and s.has("peregrine")):
 		_refresh_weapon_derived()
 	if s.size() != _sk_len:
 		sf = _sync_special_flags(); has_tail = (sf & _SF_PROC_TAIL) != 0
@@ -2135,12 +2221,8 @@ func _physics_process(delta: float) -> void:
 			aim_dir = _aim_sync_vec
 	if has_mid and s.get("hero_skin",false) and TankHeroSkin.uses_3d(self):
 		var tm := HeroVehicle3DModel.current(self)
-		if tm != null:
-			tm.sync_pose(false)
-			if tm._render_needed and tm.viewport != null:
-				tm.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-				tm._render_needed = false
-				_request_pose_redraw()
+		if tm != null and tm.sync_physics_pose():
+			_request_pose_redraw()
 	if repairing or (is_harvester and weapon.is_empty()):
 		_cancel_burst()
 	# Skip dispatch only when the live firing state proves there is no clock work.
@@ -2157,6 +2239,11 @@ func _physics_process(delta: float) -> void:
 	var moving := spd_sq > 16.0
 	var hpf: float = 1.0 if (hp >= max_hp and max_hp >= 1.0) else clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
 	var turning := hull_angle != _hull_prev or turret_angle != _turret_prev
+	if turning and visible and _combat_world != null:
+		if _combat_world._turning_pf != phys_frame:
+			_combat_world._turning_pf = phys_frame
+			_combat_world._turning_units.clear()
+		_combat_world._turning_units.append(self)
 	if (selected and (refresh_idle_art or turning or is_air)) or hovered or moving or _muzzle > 0.0 or _recoil > 0.02 \
 			or _hp_flash > 0.0 or _hp_ghost > hpf + 0.004:
 		if not _pose_redraw_pending and _GRIZZLY_REFRESH.refresh(self):_request_pose_redraw()
@@ -2476,6 +2563,7 @@ func order_fog_engineer(site: Dictionary, append: bool) -> bool:
 		return true
 	var accepted := AlliedAbilities.use_fog_engineer(self, payload)
 	if accepted:
+		special.erase("cnc4_auto_harvest")
 		special.erase(ReverseAttack.ID)
 		clear_queue()
 	return accepted
@@ -2490,6 +2578,7 @@ func _start_interaction(action: String, target) -> bool:
 		"board": accepted = target.side == side and logistics.request_board(target)
 		_: accepted = AlliedAbilities.use(self, action, target)
 	if accepted:
+		special.erase("cnc4_auto_harvest")
 		special.erase(ReverseAttack.ID)
 		clear_queue()
 	return accepted
@@ -2509,6 +2598,7 @@ func start_target_order(target, forced: bool, planned: bool, offset := Vector2.Z
 	# Stop and deploy paths clear the active order. Keep the pending tail separate.
 	var pending := order_queue
 	order_queue = []
+	special.erase("cnc4_auto_harvest")
 	cancel_stance()
 	if forced or is_deployed():
 		order_stop(false)
@@ -2623,7 +2713,10 @@ func _chase_target(target_pos: Vector2, delta: float, retaliation := false) -> v
 func _move_toward(p: Vector2, delta: float, use_field: bool = true) -> void:
 	var _call_log_scope = _COUNTERS.enter(3) if _COUNTERS.owner != 0 else null
 	var dir := _steer_dir(p, use_field)
-	if use_field and not special.has("bridge_traffic_route") and not is_air and not is_naval: dir = _local_traffic.bridge_direction(self,dir)
+	if use_field and not is_air and not is_naval:
+		var cw_b := _combat_world
+		if (cw_b == null or cw_b.path_service == null or cw_b.path_service.has_any_decks()) and (special.is_empty() or not special.has("bridge_traffic_route")):
+			dir = _local_traffic.bridge_direction(self, dir)
 	velocity = dir * _ramped_speed(delta)
 	apply_separation(delta)
 	if not is_air and not is_naval: _avoid_obstacles(delta)
@@ -2681,12 +2774,12 @@ func turn_rate_rad() -> float:
 ## RA2 Accelerates=：仅 =yes 才做起停斜坡（AccelerationFactor= 秒内到最高速）。
 ## 缺省 no（盟军白名单内无单位开启），此时恒等于 move_speed，与迁移前完全一致。
 func _ramped_speed(delta: float) -> float:
-	if special.has("t1_held"): return 0.0
+	if (_special_flags & _SF_T1_CNC4_EARLY) != 0 and special.has("t1_held"): return 0.0
 	var top:=move_speed*Ra3Expansion.damaged_speed_factor(self) if Ra3Expansion.handles(self) else move_speed
-	if data.has("ra3_speeds"): top*=T1.speed_scale(self)
+	if _has_r3s_speeds: top*=T1.speed_scale(self)
 	if _is_soviet_ra3 and hp/max_hp<=0.5:top*=_soviet_ra3_dmg_speed
 	if Ra3Mirage.handles(self): top *= Ra3Mirage.damaged_speed_factor(self)
-	if special.has("prone_left"): top *= native_prone_speed
+	if (_special_flags & _SF_PROC_POST) != 0 and special.has("prone_left"): top *= native_prone_speed
 	var t := _accel_time
 	if t <= 0.0:
 		_spd_cur = top
@@ -2743,7 +2836,9 @@ func _limit_turn(delta: float) -> void:
 	var mx := rate * delta
 	var desired_hull := _drive_heading if is_finite(_drive_heading) else hull_angle
 	hull_angle = _hull_prev + clampf(angle_difference(_hull_prev, desired_hull), -mx, mx)
-	turret_angle = _turret_prev + clampf(angle_difference(_turret_prev, turret_angle), -mx, mx)
+	var tur_rot := float(_mv("turret_rot", 0.0))
+	var tur_mx := deg_to_rad(tur_rot) * (BattleClock.native_delta(delta) if _native_clock else delta) if tur_rot > 0.0 else mx
+	turret_angle = _turret_prev + clampf(angle_difference(_turret_prev, turret_angle), -tur_mx, tur_mx)
 
 ## RA2 碾压：Crusher=yes 的单位开过去直接碾死可被碾压的敌方步兵（含矿车 AutoCrush）。
 func _crush_tick(delta: float) -> void:
@@ -2805,8 +2900,9 @@ func _steer_dir(p: Vector2, use_field: bool = true) -> Vector2:
 				_path_epoch = current_epoch
 			else:
 				if not ai_path_allowed(): return Vector2.ZERO
-				if side != "ally" and world != null and world.path_service != null and not world.path_service.take_route_refresh():
-					return Vector2.ZERO
+				if world != null and world.path_service != null:
+					var granted: bool = world.path_service.take_ally_route_refresh() if side == "ally" else world.path_service.take_route_refresh()
+					if not granted: return Vector2.ZERO
 				_repath_now()
 		if _blocked_move_goal == p: return Vector2.ZERO
 		var pdir := _path_dir()
@@ -2909,6 +3005,8 @@ func _recover_stalled_path(waypoint: Vector2, chasing: bool) -> void:
 	var world := _navigation_world()
 	if side != "ally" and world is Battle and is_instance_valid(world.frame_pacing) and not world.frame_pacing.allow_stuck_retry(get_instance_id(), admitted):
 		return
+	if side == "ally" and not chasing and world is Battle and is_instance_valid(world.frame_pacing) and not world.frame_pacing.allow_ally_stuck_retry():
+		return
 	if not admitted:
 		return
 	_nav_stuck_t = 0.0
@@ -2933,7 +3031,12 @@ func _recover_stalled_path(waypoint: Vector2, chasing: bool) -> void:
 				return
 			# When the grid cannot resolve a tight crowd, keep collision-checked
 			# local yielding active. Stopping here would also freeze adjacent movers.
-	_repath_now()
+	var keep_current_route := not chasing and not attack_ordered and not special.has("bridge_traffic_route") \
+		and _path_pts.size() >= 2 and _path_epoch == _terrain_epoch() \
+		and _path_pts[_path_pts.size() - 1].is_equal_approx(move_target) \
+		and global_position.distance_squared_to(waypoint) <= 36.0 * PathService.CELL * PathService.CELL
+	if not keep_current_route:
+		_repath_now()
 	if on_bridge:
 		preload("res://scripts/world/bridge_traffic.gd").record(self,"stuck_repath")
 		# A sideways emergency dodge points into water and makes the following
@@ -3107,7 +3210,7 @@ func _face_while_firing(point: Vector2) -> void:
 	aim_dir = direction
 	turret_angle = angle
 	if changed or not preload("res://scripts/units/grizzly_visual_refresh.gd").rigid_vehicle(self):
-		queue_redraw()
+		_request_pose_redraw()
 
 func _face(p: Vector2) -> void:
 	var d := (p - global_position)
@@ -3324,7 +3427,8 @@ func _refresh_target() -> void:
 		if sp_has and sp.has("academy_hero") and MetaProgress.Academy.legacy_bonuses(self): bonus += P.number("mechanic/hero_common", "range_cells") * Ra2Damage.PX_PER_CELL
 		if _deployed and sp_has: bonus += maxf(0.0, float(sp.get("hero_range_aura", 0)))
 		outer_range = maxf(float(_weapon_for_target(null).get("range", attack_range)), float(aa.get("range", 0)) + bonus)
-	var fixed_search_range := attack_range if hold_fire_range else maxf(sight, attack_range)
+	var search_sight := preload("res://scripts/rules/native_combat.gd").acquisition(self) if _native_clock else sight
+	var fixed_search_range := attack_range if hold_fire_range else maxf(search_sight, attack_range)
 	var outer_limit := AiEngagement.area_guard_radius(self, outer_range) if area_guard else maxf(fixed_search_range, outer_range)
 	var outer_squared := outer_limit * outer_limit
 	var retaliator = retaliator_raw if not area_guard and _return_timer > 0.0 else null
@@ -3337,10 +3441,46 @@ func _refresh_target() -> void:
 	var is_dlph := (uf & _UF_DLPH) != 0
 	var is_dred := (uf & _UF_DRED) != 0
 	var local_search: bool = cover_world is Battle and cover_world.units.size() >= 96 and outer_limit < cover_world.map_size and (uf & _UF_NO_LOCAL_SEARCH) == 0
+	var vis_cells: PackedByteArray = cover_world.fog.visible_cells.get(side, cover_world._empty_bytes) if (cover_world is Battle and cover_world.fog != null) else PackedByteArray()
+	var def_gate := not attack_ordered and not attack_move and is_defend_stance
 	var contacts: Array
 	if route_complete:
 		# Stay at the final waypoint and answer only the actual shooter.
 		contacts = [retaliator]
+	elif local_search and not is_dlph and not is_dred and not is_dtruck and not is_instance_valid(retaliator) and NativeRuntime.api != null:
+		var pf_t := Engine.get_physics_frames()
+		var sp_u_ok: bool = (cover_world._native_spatial_pf == pf_t and cover_world._native_spatial_ucount == cover_world.units.size()) or cover_world.ensure_native_spatial(pf_t)
+		var sp_b_ok: bool = def_gate or (cover_world._native_sp_b_cnt == cover_world.buildings.size() and pf_t - cover_world._native_sp_b_pf < 15) or cover_world.ensure_native_spatial_buildings(pf_t)
+		if sp_u_ok and sp_b_ok:
+			if BattleRequest._team_by_slot_count != BattleRequest.house_teams.size(): BattleRequest.sync_team_slots()
+			var tbs_t := BattleRequest._team_by_slot
+			var my_team_t: int = tbs_t[_side_slot] if _side_slot >= 0 and _side_slot < tbs_t.size() else -1
+			var fog_w_t: int = cover_world.fog.width if cover_world.fog != null else 0
+			var fog_invc_t: float = cover_world.fog.INV_CELL if cover_world.fog != null else 0.025
+			var hit_ids: PackedInt32Array = NativeRuntime.api.spatial_query_enemies(
+				origin.x, origin.y, outer_limit, outer_limit, _side_slot, my_team_t,
+				def_gate, is_ai and not check_cover, false,
+				vis_cells, fog_w_t, fog_invc_t, cover_world.map_size
+			)
+			contacts = []
+			if not hit_ids.is_empty():
+				var sp_u_arr := cover_world._native_spatial_units
+				var sp_u_n := sp_u_arr.size()
+				var sp_b_arr := cover_world._native_spatial_buildings
+				var sp_b_n := sp_b_arr.size()
+				for hi in hit_ids:
+					if hi >= 0:
+						if hi < sp_u_n:
+							var ru = sp_u_arr[hi]
+							if is_instance_valid(ru): contacts.append(ru)
+					else:
+						var bi := ~hi
+						if bi < sp_b_n:
+							var rb = sp_b_arr[bi]
+							if is_instance_valid(rb): contacts.append(rb)
+		else:
+			var grid_fb = cover_world.neighborhood
+			contacts = grid_fb.target_contacts_opponents(origin, outer_limit, outer_limit + grid_fb.max_footprint, side)
 	elif local_search:
 		var grid = cover_world.neighborhood
 		var unit_padding: float = grid.max_unit_radius if is_dtruck else 0.0
@@ -3369,9 +3509,7 @@ func _refresh_target() -> void:
 	var unit_direct_dist := is_air or is_naval or not is_dtruck
 	var fixed_search_sq := fixed_search_range * fixed_search_range
 	var min_sq := min_range * min_range
-	var def_gate := not attack_ordered and not attack_move and is_defend_stance
 	var self_pos := global_position
-	var vis_cells: PackedByteArray = cover_world.fog.visible_cells.get(side, cover_world._empty_bytes) if (cover_world is Battle and cover_world.fog != null) else PackedByteArray()
 	for e in contacts:
 		if not is_instance_valid(e): continue
 		var e_is_unit := e is Unit
@@ -3449,7 +3587,7 @@ func _refresh_target() -> void:
 		else:
 			reach = float(candidate_weapon.get("range", 0.0)) if peregrine_guard else (attack_range if fixed_range else OpenTopped.command_range(self, e, candidate_weapon, cargo_domain, null, cargo_weapons))
 		var minimum := float(candidate_weapon.get("min_range", min_range)) if peregrine_guard else min_range
-		var search_range := fixed_search_range if fixed_range else (reach if peregrine_guard or hold_fire_range else maxf(sight, reach))
+		var search_range := fixed_search_range if fixed_range else (reach if peregrine_guard or hold_fire_range else maxf(search_sight, reach))
 		if d < minimum:
 			continue
 		if area_guard:
@@ -3541,12 +3679,16 @@ func _scan_rejects_air(resolved_weapon: Dictionary) -> bool:
 		and embarked_in == null and logistics.passengers.is_empty() and not CombatMath.can_hit_air(resolved_weapon)
 
 func _weapon_domain_valid(target, check_cover := false, resolved_weapon: Dictionary = {}, pre_cells: PackedByteArray = PackedByteArray(), force_order := false) -> bool:
+	if _is_gdi_unit and Cnc4GdiAbilities.weapons_locked(self): return false
+	if unit_id == "R3S_AKULA" and not NavalContact.akula_target(target): return false
 	var _call_log_scope = _COUNTERS.enter(47) if _COUNTERS.owner != 0 else null
 	if not is_instance_valid(target): return false
+	if unit_id == "R3S_BEAR" and not (target is Unit and AlliedAbilities.infantry(target)): return false
+	if unit_id == "R3S_ENG" and target is Building and not ForceFire.active(self, target): return false
 	if unit_id=="R3S_DRONE":
 		if special.get("t1_mode",false):
 			if not T1.Alt.valid_vehicle(target) or target.special.has("iron_left"): return false
-		elif not SovietWeapons.can_infest(target): return false
+		elif not SovietWeapons.can_infest(target, self): return false
 	if unit_id=="R3S_FLAK" and special.get("t1_mode",false) and not T1.Alt.bomb_target(target): return false
 	# Unit and Building share the same live-contact rule at this boundary.
 	# Reject a dead body before resolving weapons, domain, or visibility.
@@ -3618,6 +3760,7 @@ func _weapon_domain_valid(target, check_cover := false, resolved_weapon: Diction
 		if air:
 			if not CombatMath.can_hit_air(active) and not ((uf & _UF_TELE) != 0 and victim_is_own_magnetic_target(target)): return false
 		else:
+			if active.get("ra2_ag", true) == false: return false
 			if GameData.projectile_blocks_ground(str(active.get("ra2_projectile", ""))): return false
 			if _blocks_land_targeting:
 				if target_is_unit:
@@ -3811,7 +3954,6 @@ func _disc_center() -> Vector2:
 	return art_center() if _art_frame >= 0 else Effects.hit_position(self)
 
 func _weapon_muzzle(barrel_index := -1) -> Vector2:
-	if _ra3_model != null: return _ra3_model.muzzle()
 	if OpenTopped.active(self): return OpenTopped.muzzle(self)
 	if embarked_in is Building and embarked_in.data.has("fire_ports"):
 		var seat: int = embarked_in.special.get("occupants", []).find(self)
@@ -3821,6 +3963,7 @@ func _weapon_muzzle(barrel_index := -1) -> Vector2:
 			# MuzzleFlashN is measured from the original SHP canvas centre, even before its first draw.
 			var center := RA2Art.draw_center(embarked_in.global_position, embarked_in._ra2, embarked_in.radius, embarked_in.body_anchor_frames(embarked_in._body_damage_frame()))
 			return center + RA2Art.art_dir(Vector2(port[0],port[1]) * Building.RA2_SPRITE_SCALE)
+	if _ra3_model != null and embarked_in == null: return _ra3_model.muzzle()
 	if unit_id == "SCHP":
 		if night_skin!=null:return night_skin.muzzle(self)
 		var mount: Array = GameData.unit_index["SCHP"].ground_flh if _deployed else GameData.unit_index["SCHP"].air_flh
@@ -4114,16 +4257,17 @@ func _spawn_muzzle_fx(at: Vector2, wid: String) -> void:
 	var img := Ra2Fx.pick_directional(names, Iso.dir(aim_dir))
 	if img == "":
 		return
+	if Ra3World3DStage.legacy_flash(self, host, at, img, GameData.ra2_muzzle_bright(wid)): return
 	Ra2Fx.play_transient(host, at, img, 1.0, GameData.ra2_muzzle_bright(wid))
 
 ## 弹着表现（第 8 批）：AnimList= 按【伤害】选档 + Sparky 火花 + Bright 闪光 + 地面灼痕
-func _spawn_impact_anim(at: Vector2, dmg: float = 0.0, ground_hit := true) -> void:
+func _spawn_impact_anim(at: Vector2, dmg: float = 0.0, ground_hit := true, stage_height := 0.0) -> void:
 	var wid := str(_active_weapon().get("ra2_warhead", ""))
 	if wid == "":
 		return
 	var host := _effects_host()
-	if not Effects.Looks.impact(host,at,Effects.Looks.current(self)) and not Ra2Fx.play_impact(host, wid, dmg, at):
-		Effects.spawn_impact(at, Color(1.0, 0.85, 0.5), 8.0 + minf(dmg, 200.0) * 0.06)
+	if not Effects.Looks.impact(host,at,Effects.Looks.current(self)) and not Ra2Fx.play_impact(host, wid, dmg, at, stage_height):
+		Effects.spawn_impact(at, Color(1.0, 0.85, 0.5), 8.0 + minf(dmg, 200.0) * 0.06, stage_height)
 	if ground_hit: Ra2Fx.spawn_scorch(host, wid, dmg, at)
 
 func _disc_trace(stage: String, target, weapon_id := "") -> void:
@@ -4134,7 +4278,30 @@ func _disc_trace(stage: String, target, weapon_id := "") -> void:
 	elif target is Building: target_id = target.building_id
 	trace.mark("disc." + stage, {"shooter": get_instance_id(), "side": side, "target": target_id, "weapon": weapon_id})
 
+const C4Mounts = preload("res://scripts/units/cnc4_mounts.gd")
+
 func _fire_shot(target,first_in_volley:=false) -> void:
+	if unit_id != "R3S_SICKLE" or target is ForceFirePoint:
+		_fire_slot(target,first_in_volley)
+		return
+	var world = _battle_world()
+	if world == null: return
+	var used := []
+	for i in C4Mounts.SICKLE.size():
+		var slot: Array = C4Mounts.SICKLE[i]
+		var chosen = C4Mounts.choose(self,world,weapon,slot,used,target)
+		if chosen == null: continue
+		used.append(chosen)
+		if chosen != target: world.reveal_attack(self,chosen)
+		_fire_slot(chosen,first_in_volley and used.size()==1,i)
+
+func _fire_slot(target,first_in_volley: bool,slot_index := -1) -> void:
+	if _is_gdi_unit:
+		if Cnc4GdiAbilities.weapons_locked(self): return
+		if unit_id == "C4GDI_MCV_SUP" and target is Unit and target.is_air_target(): return
+		if target is Unit and target.is_air_target() and data.has("cnc4_secondary_weapon") and not CombatMath.can_hit_air(weapon): return
+		if unit_id == "C4GDI_THUNDERHEAD" and is_instance_valid(target) and (target is Unit and target.is_air_target()) != is_air: return
+	if unit_id == "R3S_AKULA" and not NavalContact.akula_target(target): return
 	if unit_id=="R3S_NAT" and is_instance_valid(target) and (target is Building or (target is Unit and not AlliedAbilities.infantry(target))):
 		T1.Tech.designate(self,target)
 		return
@@ -4197,7 +4364,7 @@ func _fire_shot(target,first_in_volley:=false) -> void:
 	if _seq.has(_fire_sequence()):
 		_fire_anim_time = 0.0
 	_recoil = 1.0
-	queue_redraw()
+	_request_pose_redraw()
 	# 命中判定：自身命中加成抵消目标闪避（紫）
 	var _fs_has_v2: bool = s_has and s.has("progression_v2")
 	if uid == "JUMPJET" or uid == "SHAD" or uid == "SCHP":
@@ -4211,7 +4378,7 @@ func _fire_shot(target,first_in_volley:=false) -> void:
 	if is_air and (uid == "ORCA" or uid == "BEAG"):
 		preload("res://scripts/units/expansion_2_aircraft.gd").firing(self)
 	if first_in_volley:preload("res://scripts/units/expansion_2_overload.gd").fired(self)
-	var barrel_index := -1
+	var barrel_index := slot_index
 	if uid == "APOC" and (weapon.name == "120mmx" or weapon.name == "120mmxE"):
 		barrel_index = posmod(int(weapon.burst) - _burst_left, 2)
 	const EliteCannonFx = preload("res://scripts/core/elite_cannon_fx.gd")
@@ -4277,6 +4444,13 @@ func _fire_shot(target,first_in_volley:=false) -> void:
 		dmg *= Cnc4Progression.unit_damage_mult(self)
 	var pspd := float(weapon.get("projectile_speed", 0.0))
 	var muzzle := MagneticWave.muzzle(self) if magnetic else _weapon_muzzle(barrel_index)
+	if uid == "C4GDI_KODIAK":
+		barrel_index = 0
+		special.cnc4_port = (int(special.get("cnc4_port",-1))+1)%3
+		muzzle = C4Mounts.muzzle(self,C4Mounts.port(C4Mounts.MAIN[0],special.cnc4_port),muzzle)
+	elif uid == "C4GDI_WOLF":
+		barrel_index = 0
+		muzzle = C4Mounts.muzzle(self,"FXMUZZLE01",muzzle)
 	if elite_flash: _spawn_elite_cannon_fx(muzzle, barrel_index)
 	if weapon.get("peregrine_aa",false):Effects.spawn_beam(muzzle,Effects.hit_position(target),Color(.95,.85,.55),"laser",1.0,.05)
 	if yr_finish!=null:yr_finish.fire(barrel_index,weapon,Iso.dir(muzzle-global_position))
@@ -4286,7 +4460,7 @@ func _fire_shot(target,first_in_volley:=false) -> void:
 	var cnc4_laser_miss := false
 	var cnc4_laser_miss_pt := Vector2.INF
 	if not commando_look.is_empty():
-		CommandoFx.spawn(_effects_host(),commando_look,CommandoSkin.shot_origin(self,muzzle),Effects.hit_position(target))
+		CommandoFx.spawn(_effects_host(),commando_look,CommandoSkin.shot_origin(self,muzzle),Effects.hit_position(target),false,self,target)
 	elif is_r3s_fx:
 		r3s_fx = Ra3SovietWeaponFx.on_fire(self, target, weapon, muzzle, barrel_index)
 	elif weapon.has("cnc4_fx"):
@@ -4304,10 +4478,15 @@ func _fire_shot(target,first_in_volley:=false) -> void:
 	# RA2 开火音效：weapon Report= → sound.ini → wav（与炮口火光同步）
 	if uid == "YTNK" and str(weapon.get("report", "")).begins_with("GattlingGunAttackLoop"):
 		preload("res://scripts/core/gatling_audio.gd").shot(self,weapon,_cd_timer)
+	elif uid == "R3S_GRIND" or (uid == "R3S_HAMMER" and s.get("t1_mode", false)) or (uid == "R3S_DESOL" and not s.get("t1_mode", false)):
+		preload("res://scripts/core/ra3_attack_audio.gd").shot(self, target)
+	elif bool(weapon.get("cnc4_fire_loop", false)):
+		Cnc4FireLoopAudio.shot(self, weapon, _cd_timer)
 	elif not is_mirage:
 		if not (uid == "DISK" and weapon.get("name", "") == "DiskDrain"):
 			if uid == "DISK": _disc_trace("audio.begin", target)
-			Ra2Sfx.play_weapon(weapon, muzzle)
+			if first_in_volley or not weapon.get("report_per_clip",false):
+				Ra2Sfx.play_weapon(weapon, muzzle)
 			if uid == "DISK": _disc_trace("audio.end", target)
 	if is_mirage:
 		Ra3Mirage.shoot(self, target, weapon, dmg, shot_bonus)
@@ -4323,15 +4502,15 @@ func _fire_shot(target,first_in_volley:=false) -> void:
 	if uid == "DISK" and weapon.get("name", "") in ["DiskLaser", "DiskLaserE"]:
 		_disc_trace("laser.begin", target)
 		var endpoint: Vector2 = target.art_center() if target.has_method("art_center") else Effects.hit_position(target)
-		Effects.spawn_beam(_disc_center(), endpoint, Color("ff454c"), "laser", 2.5, 0.24, "", null, false, false, true, global_position, target.global_position)
+		Effects.bind_stage(Effects.spawn_beam(_disc_center(), endpoint, Color("ff454c"), "laser", 2.5, 0.24, "", null, false, false, true, global_position, target.global_position), self, target, world)
 		_disc_trace("laser.created", target)
 		beam_drawn = true
 	elif not beam.is_empty():
 		var bcol: Color = beam.get("color", Color(1, 1, 1))
 		if (beam.get("house", false) == true):
 			bcol = _col
-		Effects.spawn_beam(muzzle, Effects.hit_position(target), bcol, str(beam.get("kind", "laser")),
-			float(beam.get("thickness", 2.5)), float(beam.get("duration", 0.12)), Effects.Looks.current(self,true),null,false,yr_finish!=null and uid=="TTNK")
+		Effects.bind_stage(Effects.spawn_beam(muzzle, Effects.hit_position(target), bcol, str(beam.get("kind", "laser")),
+			float(beam.get("thickness", 2.5)), float(beam.get("duration", 0.12)), Effects.Looks.current(self,true),null,false,yr_finish!=null and uid=="TTNK"), self, target, world)
 		beam_drawn = true
 	if target is ForceFirePoint and s_has and s.get("allied_first_team","")=="0941632C":
 		s.all01_bomb_released = true
@@ -4351,7 +4530,7 @@ func _fire_shot(target,first_in_volley:=false) -> void:
 		# YR Mechanical has no impact AnimList. Let the wreck flash/explosion read cleanly.
 		var sapper_hit: bool = target is Unit and wid == "YR_CAP_Sapper"
 		if at == "tesla" and not beam_drawn:
-			Effects.spawn_beam(muzzle, Effects.hit_position(target), Color(0.6, 0.9, 1.0), "tesla", 2.2, 0.09)
+			Effects.bind_stage(Effects.spawn_beam(muzzle, Effects.hit_position(target), Color(0.6, 0.9, 1.0), "tesla", 2.2, 0.09), self, target, world)
 		elif not beam_drawn and commando_look.is_empty() and not sapper_hit:
 			Effects.spawn_impact(Effects.hit_position(target), Color(0.9, 0.85, 0.7), 8.0)
 		# 瞬发武器（电弧/近战/光束）同样按弹头 AnimList= 播放真实命中动画（第 8 批：按伤害选档）
@@ -4359,7 +4538,7 @@ func _fire_shot(target,first_in_volley:=false) -> void:
 		if is_r3s_fx:
 			Ra3SovietWeaponFx.on_impact(world, Effects.hit_position(target), target, r3s_fx, float(r3s_fx.get("heading", turret_angle)))
 		elif not magnetic and not sapper_hit and not native_gdi_beam:
-			if commando_look.is_empty(): _spawn_impact_anim(Effects.hit_position(target), dmg, Effects.hit_position(target).is_equal_approx(target.global_position))
+			if commando_look.is_empty(): _spawn_impact_anim(Effects.hit_position(target), dmg, Effects.hit_position(target).is_equal_approx(target.global_position), Effects.hit_lift(target))
 			else: Effects.Looks.impact(_effects_host(), Effects.hit_position(target), commando_look)
 		if target.has_method("receive_hit"):
 			if uid == "DISK": _disc_trace("impact.end", target)
@@ -4374,19 +4553,39 @@ func _fire_shot(target,first_in_volley:=false) -> void:
 	else:
 		if uid == "DISK": _disc_trace("projectile.begin", target)
 		var p := Projectile.new()
-		p.setup(muzzle, target, weapon, dmg, shot_bonus, side, self, true)
+		var p_muzzle: Vector2 = r3s_fx.get("muzzle_origin", muzzle) if is_r3s_fx else muzzle
+		var launch := weapon
+		if uid == "C4GDI_KODIAK" or uid == "C4GDI_WOLF":
+			launch = weapon.duplicate()
+			launch.muzzle_bone = C4Mounts.port(C4Mounts.MAIN[0],special.cnc4_port) if uid == "C4GDI_KODIAK" else "FXMUZZLE01"
+		p.setup(p_muzzle, target, launch, dmg, shot_bonus, side, self, true)
 		if is_r3s_fx and not r3s_fx.is_empty():
 			p.splinters["ra3_sov_fx"] = r3s_fx
 		if uid=="R3S_HAMMER" and s.get("t1_mode",false):p.splinters.leech_beam=true
 		var proj_parent: Node = world.projectiles_root if (world != null and world.projectiles_root != null) else _pick_projectile_parent()
 		proj_parent.add_child(p)
 		var cnc4_slots := int(weapon.get("cnc4_slots", 1))
+		var used: Array = [target] if cnc4_slots > 1 else []
 		for slot_i in range(1, cnc4_slots):
 			var slot_muzzle := _weapon_muzzle(slot_i)
+			var slot_target = target
+			var slot_damage := dmg
+			var slot_weapon := weapon
+			if uid in ["C4GDI_KODIAK","C4GDI_WOLF"] and world != null:
+				var slot: Array = C4Mounts.MAIN[slot_i] if uid == "C4GDI_KODIAK" else []
+				slot_target = C4Mounts.choose(self,world,weapon,slot,used,target)
+				if slot_target == null: continue
+				used.append(slot_target)
+				var bone := C4Mounts.port(slot,special.cnc4_port) if uid == "C4GDI_KODIAK" else "FXMUZZLE02"
+				slot_muzzle = C4Mounts.muzzle(self,bone,slot_muzzle)
+				slot_weapon = weapon.duplicate()
+				slot_weapon.muzzle_bone = bone
+				slot_damage = CombatMath.with_offense(float(weapon.damage),shot_bonus) * Cnc4GdiAbilities.combat_chain_mult(weapon,slot_target) * Cnc4Progression.unit_damage_mult(self)
+				if slot_target != target: world.reveal_attack(self,slot_target)
 			if weapon.has("cnc4_fx"):
-				Cnc4GdiFx.fire_unit(self, target, slot_muzzle, slot_i, Vector2.INF)
+				Cnc4GdiFx.fire_unit(self,slot_target,slot_muzzle,slot_i,Vector2.INF)
 			var ps := Projectile.new()
-			ps.setup(slot_muzzle, target, weapon, dmg, shot_bonus, side, self, true)
+			ps.setup(slot_muzzle,slot_target,slot_weapon,slot_damage,shot_bonus,side,self,true)
 			proj_parent.add_child(ps)
 		if weapon.has("cnc4_paired_weapon"):
 			var paired: Dictionary = weapon["cnc4_paired_weapon"]
@@ -4542,7 +4741,7 @@ func _process_harvester(delta: float) -> void:
 				hull_angle = toward_ore.angle()
 				turret_angle = hull_angle
 				aim_dir = toward_ore.normalized()
-			queue_redraw()
+			_request_pose_redraw()
 			if not aligned:
 				_harvest_fx.remaining = 0.0
 			if resource_node.native_variant >= 0:
@@ -5216,8 +5415,9 @@ func receive_hit(damage: float, attack_type: String = "bullet", attacker_bonus: 
 	if damage > 0 and (_uid_flags & _UF_DRON) != 0 and has_v2 and preload("res://scripts/units/expansion_2_drone.gd").invulnerable(self): return
 	if s_has and s.has("progression_v1") and (s["progression_v1"] as Dictionary).has("succession"): return
 	var hit_reference:=CombatMath.FinalDamage.hit_reference(self,attacker_bonus,source)
+	var economy := 1.0
 	if damage > 0.0 and attack_type != "crush":
-		var economy := CombatMath.Economy.factor(self,attacker_bonus,warhead_id)
+		economy = CombatMath.Economy.factor(self,attacker_bonus,warhead_id)
 		damage *= economy
 		hit_reference *= economy
 	# Delayed damage can outlive its source. Keep resolving the hit without kill credit.
@@ -5234,7 +5434,8 @@ func receive_hit(damage: float, attack_type: String = "bullet", attacker_bonus: 
 	if damage > 0.0: s.reveal = 2.0; s_has = true
 	if _dead or hp <= 0.0: return
 	if embarked_in != null:
-		if not (embarked_in is Building and source is Projectile and source.target==embarked_in and source.splinters.get("t1_alt")=="R3S_CONS"): return
+		var garrison_protocol_hit := embarked_in is Building and attacker_bonus.has("protocol_side")
+		if not garrison_protocol_hit and not (embarked_in is Building and source is Projectile and source.target==embarked_in and source.splinters.get("t1_alt")=="R3S_CONS"): return
 	if ignores_warhead(warhead_id):
 		return
 	if _is_ally and GM.god_mode:
@@ -5277,7 +5478,7 @@ func receive_hit(damage: float, attack_type: String = "bullet", attacker_bonus: 
 	var defended := CombatMath.with_defense(damage, bonuses)
 	defended=CombatMath.FinalDamage.apply(defended,hit_reference*defended/offense_damage if offense_damage>0 else 0.0,self,attacker_bonus,source)
 	# Cross-game PRISM ratios retain fractions; Yuri warheads keep their rounding.
-	var final_dmg := defended if attacker_bonus.has("protocol_side") or attacker_bonus.get("cnc4_attack",false) or warhead_id in ["RA3_PRISM", "RA3_EXPANSION","CNC4Charge"] else Ra2Damage.quantize(defended)
+	var final_dmg := defended if economy != 1.0 or attacker_bonus.has("protocol_side") or attacker_bonus.get("cnc4_attack",false) or warhead_id in ["RA3_PRISM", "RA3_EXPANSION","CNC4Charge"] else Ra2Damage.quantize(defended)
 	if final_dmg > 0.0:
 		if unit_id in ["C4GDI_RHINO","C4GDI_ARMADILLO"] and warhead_id != "CNC4Reflect" and Cnc4GdiAbilities.Native.reflect(self,source,attack_type,final_dmg): return
 		if is_instance_valid(source):
@@ -5310,6 +5511,10 @@ func receive_hit(damage: float, attack_type: String = "bullet", attacker_bonus: 
 				Effects.spawn_sparks(art_center(), 8, Color.WHITE)
 		else:
 			_start_rock(damage, source, blast_center, blast_damage)
+	# 我方给载具施加毒素腐蚀会持续扣血，不应抢占协议就绪提示。
+	var friendly_protocol := attacker_bonus.has("protocol_side") and BattleRequest.friendly(side, str(attacker_bonus.protocol_side))
+	if final_dmg > 0.0 and not friendly_protocol and (unit_id.begins_with("R3") or unit_id.begins_with("C4")):
+		native_hurt_voice_left = 3.0
 	if (Ra3Mirage.handles(self) or Ra3Expansion.handles(self)) and final_dmg > 0.0: s.ra3_under_fire = 3.0
 	if damage > 0.0 and is_instance_valid(source):
 		# Damage and kill credit still use the impact source. Counterfire needs the live launcher.
@@ -5434,7 +5639,7 @@ func receive_hit(damage: float, attack_type: String = "bullet", attacker_bonus: 
 		var world := _battle_world()
 		if world != null: visible = world.actor_visible_to("ally", self)
 	if warhead_id == "RA3_PRISM" and absf(hp) < 0.000001: hp = 0.0
-	if side == "ally":
+	if side == "ally" and not friendly_protocol:
 		Events.emit_radar_ping(global_position, "attack")   # (B3) 雷达受袭闪烁
 		if is_ordinary_harvester():
 			Ra2Sfx.play_player_eva(_battle_world(), "EVA_OreMinerUnderAttack", 6000)
@@ -5460,7 +5665,7 @@ func receive_hit(damage: float, attack_type: String = "bullet", attacker_bonus: 
 		if not _is_ally and _combat_world != null: _combat_world.ai_dispatch._combat_watch[self] = true
 	if total_shield_absorbed <= 0.0:
 		Effects.spawn_text(Effects.hit_position(self) + Vector2(randf_range(-6, 6), -radius - 12), CombatMath.damage_caption(final_dmg), col)
-	queue_redraw()
+	_request_pose_redraw()
 
 # SelfHealing and elite SELF_HEAL grant the same trait. Keep its partial step in the battle save.
 func _tick_hero_self_heal(delta: float) -> void:
@@ -5493,7 +5698,7 @@ func heal(amount: float, healer = null, skill_heal:=false) -> void:
 	if hp > previous_hp and is_instance_valid(healer) and healer != self and special.has("squid"):
 		SovietSpecials.release_squid(self, true)
 	preload("res://scripts/ui/healing_indicator.gd").gained(self, previous_hp)
-	queue_redraw()
+	_request_pose_redraw()
 
 func _tick_gm_target(delta: float) -> void:
 	if not is_air:
@@ -5596,9 +5801,9 @@ func _die(killer = null, temporal_erasure := false, sapper := false) -> void:
 	var cnc4_died := false
 	if not temporal_erasure and not hull_crash:
 		preload("res://scripts/core/yr_death_combat.gd").destroyed(self)
-		cnc4_died = data.has("cnc4_model") and preload("res://scripts/render/native_fx.gd").spawn_unit_death(self, killer)
-		if data.has("cnc4_model") and world != null:
-			Cnc4PlayerPowers.on_unit_killed(world, self)
+		if data.has("cnc4_model"):
+			var husk := Cnc4PlayerPowers.on_unit_killed(world, self)
+			cnc4_died = preload("res://scripts/render/native_fx.gd").spawn_unit_death(self, killer, husk)
 		if cnc4_died:
 			pass
 		elif unit_id == Ra3Expansion.HARBINGER and _visual_lift() > 0.01:
@@ -5624,8 +5829,10 @@ func _die(killer = null, temporal_erasure := false, sapper := false) -> void:
 	if sapper and not temporal_erasure and not is_air and not AlliedAbilities.infantry(self) and Ra3World3DStage.is_active_for(world):
 		world.stage_3d.flash_sapper(self)
 	Events.unit_died.emit(self)
-	if unit_id in Cnc4Progression.CRAWLER_MCVS and world != null and world.has_method("notify_cnc4_crawler_destroyed"):
-		world.notify_cnc4_crawler_destroyed(side, global_position)
+	if unit_id in Cnc4Progression.CRAWLER_MCVS and world != null:
+		Cnc4PlayerPowers.on_crawler_destroyed(world, side, self)
+		if world.has_method("notify_cnc4_crawler_destroyed"):
+			world.notify_cnc4_crawler_destroyed(side, global_position)
 	if cargo > 0.0:
 		cargo = 0.0
 	cargo_gems = 0.0
@@ -5708,6 +5915,7 @@ func order_move(p: Vector2, p_attack_move: bool = false, p_field = null, p_path:
 	special.erase("formation_heading")
 	special.erase("mcv_deploy_at")
 	special.erase("mcv_deploy_facing")
+	special.erase("cnc4_auto_harvest")
 	if not AlliedAbilities._frozen_candidates.is_empty() and AlliedAbilities.frozen(self) and not (special.has("leizhu") and preload("res://scripts/units/leizhu_insulation.gd").mobile(self)): return
 	if AlliedAbilities.infantry_teleporter(self) and not p_attack_move and embarked_in == null:
 		if not AlliedAbilities.teleport(self, p) and side == "ally": Events.emit_message("传送落点被占用或不适合步兵", Color(1, 0.7, 0.4))
@@ -5893,6 +6101,7 @@ func order_stop(reset_fire_stance := true) -> void:
 	special.erase("formation_heading")
 	special.erase("mcv_deploy_at")
 	special.erase("mcv_deploy_facing")
+	special.erase("cnc4_auto_harvest")
 	special.erase("rolling_crush")
 	special.erase(VehicleSteering.REVERSAL)
 	if reset_fire_stance and side == "ally": fire_stance = "defend"
@@ -6151,7 +6360,7 @@ func _draw_pose() -> void:
 		draw_set_transform_matrix(Transform2D(Iso.eff_angle(),Vector2(1,Iso.inv_k()),0,Vector2.ZERO).translated_local(Vector2.UP*lift))
 	var r := radius
 	_draw_buffs(r)
-	_harvest_fx.draw_on(self, true)
+	if _harvest_fx.remaining > 0.0: _harvest_fx.draw_on(self, true)
 	if tank_finish!=null:tank_finish.draw_on(self,true)
 	var _has_body_pose := _rock_t > 0.0 or has_slope_pose()
 	if _has_body_pose: draw_set_transform_matrix(body_draw_transform())
@@ -6180,13 +6389,15 @@ func _draw_pose() -> void:
 		_draw_procedural_body(r)
 	if _outline_active: SelectionOutline.end(self)
 	if peregrine_fx!=null and not has_3d_hero_v:peregrine_fx.draw_over(self)
-	if not _dead and special.has("para_height"): preload("res://scripts/world/american_paradrop.gd").draw_chute(self)
+	if not _dead and special.has("para_height") and not special.has("t1_fall_rate"): preload("res://scripts/world/american_paradrop.gd").draw_chute(self)
 	if _rock_t > 0.0 or has_slope_pose(): Iso.begin(self)
-	_harvest_fx.draw_on(self, false)
+	if _harvest_fx.remaining > 0.0: _harvest_fx.draw_on(self, false)
 	if tank_finish!=null:tank_finish.draw_on(self,false)
 	if yr_finish!=null:yr_finish.draw_on(self)
-	AlliedAbilities.draw_status(self)
-	preload("res://scripts/units/expansion_visual.gd").draw(self)
+	if not special.is_empty() or not SovietSpecials._squid_grip_ids.is_empty():
+		AlliedAbilities.draw_status(self)
+	if not special.is_empty() or not passive.is_empty():
+		preload("res://scripts/units/expansion_visual.gd").draw(self)
 	if special.has("peregrine"):preload("res://scripts/units/peregrine_cards.gd").draw(self)
 	if special.has("leizhu"):preload("res://scripts/units/leizhu.gd").draw(self)
 	elif special.has("leizhu_control"):preload("res://scripts/units/leizhu_command.gd").draw(self)
@@ -6271,14 +6482,15 @@ func draw_hp_bar(ci: CanvasItem, origin: Vector2, show_values := false, known_re
 		shield = _SHIELD_READOUT.EMPTY
 	else:
 		shield = _SHIELD_READOUT.summary(self, false)
-		_SHIELD_VISUAL.sync(self, shield.amount)
+		_SHIELD_VISUAL.sync(self, maxf(shield.amount, float(s.get("cnc4_temp_shield", 0.0))))
 		if not (show_values or hp < max_hp or selected or _hp_flash > 0.0 or shield.amount > 0.0 or shield.protected or shield.psi_left > 0.0):
 			return
 	var rect := known_rect if known_rect.size.x > 0.0 else hp_bar_rect()
 	rect.position += origin
 	var pct: float = clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
 	HpBar.draw_bar(ci, rect, pct, HpBar.world_fill(side, pct), 0, _hp_ghost, _hp_flash, 0.0, HpBar.rim_for(side))
-	HpBar.draw_shield(ci,rect,shield,side,show_values)
+	if shield != _SHIELD_READOUT.EMPTY:
+		HpBar.draw_shield(ci,rect,shield,side,show_values)
 	if show_values: HpBar.draw_readout(ci,rect,side,hp,max_hp,shield.amount,shield.protected)
 
 # -------------------------------------------------- RA2 原图（SHP/VXL）
@@ -6366,7 +6578,7 @@ func rock_sideways(side_sign: float) -> void:
 	_rock_amp = 1.0
 	_rock_t = Ra2Damage.rocking_seconds()
 	rock_events += 1
-	queue_redraw()
+	_request_pose_redraw()
 
 func _start_rock(dmg: float, source, blast_center: Vector2, blast_damage: float) -> void:
 	if is_air or AlliedAbilities.infantry(self) or embarked_in != null or _rock_t > 0.0:
@@ -6387,7 +6599,7 @@ func _start_rock(dmg: float, source, blast_center: Vector2, blast_damage: float)
 	_rock_dir = direction.normalized()
 	_rock_t = Ra2Damage.rocking_seconds() * _rock_amp
 	rock_events += 1
-	queue_redraw()
+	_request_pose_redraw()
 
 
 func _rock_update(delta: float) -> void:
@@ -6396,7 +6608,7 @@ func _rock_update(delta: float) -> void:
 	_rock_t = maxf(0.0, _rock_t - delta)
 	if _rock_t <= 0.0:
 		_rock_amp = 0.0
-	queue_redraw()
+	_request_pose_redraw()
 var _deploy_frame: int = -1     # SHP 部署姿态首帧（按朝向 +index）；-1 = 不支持
 var _deploy_atk: float = 1.5    # 部署时攻击倍率
 var _deploy_def: float = 1.0    # 部署时防御倍率
@@ -6444,8 +6656,8 @@ func _draw_ra2_sprite(r: float) -> void:
 const _EMPTY_RECTS: Array = []
 const _ZERO_DRAW_OFFSET: Array = [0, 0]
 const _SWIM_SHP_IDS := {"DLPH": true, "SQD": true}
-const _DIVE_LIFT_IDS := {"R3S_AKULA":true,"SUB": true, "DLPH": true}
-const _DIVE_TINT_IDS := {"SQD": true, "SUB": true, "DLPH": true}
+const _DIVE_LIFT_IDS := {"R3S_AKULA":true,"SUB": true, "BSUB": true, "DLPH": true}
+const _DIVE_TINT_IDS := {"SQD": true, "SUB": true, "BSUB": true, "DLPH": true}
 const _INF_ARMOR_IDS := {"E1": true, "E2": true}
 const _COMMANDO_SKIN_IDS := {"TANY": true, "BORIS": true}
 const _IDLE_POSE_NMS := {"": true, "Tread": true, "Guard": true}
@@ -7464,7 +7676,7 @@ func _tick_skills(delta: float, sf := -1) -> void:
 				if ab.cd_left > 0.0 or ab.active_left > 0.0:
 					ab.tick(delta)
 	var flags := sf if sf >= 0 else _sync_special_flags()
-	if buffs.is_empty() and not _deployed and not special.has("cnc4_crystal") \
+	if buffs.is_empty() and not _deployed \
 			and (not _has_bonus_uid_hook or unit_id == "E2" or not get_tree().has_group(_SN_PEREGRINE_LEADERS)) \
 			and (flags & _SF_BONUS) == 0 \
 			and move_speed == _base_speed and bonuses.get("attack_bonus", -1.0) == _base_atk and bonuses.get("defense_bonus", -1.0) == _base_def \
@@ -7624,7 +7836,10 @@ func _tick_buffs(delta: float, refresh_bonuses := true) -> void:
 			changed = changed or kind!="tesla_emp"
 	if changed and refresh_bonuses:
 		_recompute_bonuses()
-	if changed or preload("res://scripts/units/grizzly_visual_refresh.gd").refresh(self):queue_redraw()
+	if changed:
+		_request_pose_redraw()
+	elif not _pose_redraw_pending and visible and preload("res://scripts/units/grizzly_visual_refresh.gd").refresh(self):
+		_request_pose_redraw()
 
 ## 供 HUD 直接渲染的条目（文案在单位侧生成，UI 保持哑）
 # Presentation only: never store the full tooltip rows or serialize these fields.
@@ -7856,7 +8071,7 @@ func command_voice_kind(kind: String) -> String:
 		return "secondary_attack"
 	if Ra3Mirage.handles(self): return Ra3Mirage.voice_kind(self, kind)
 	if Ra3Expansion.handles(self):return Ra3Expansion.voice_kind(self,kind)
-	return kind
+	return preload("res://scripts/core/native_voice_rules.gd").command(self, kind)
 
 func _reject_powered_command() -> bool:
 	var reason := power_disabled_reason()
@@ -8137,7 +8352,18 @@ func can_roll_fences() -> bool:
 	return not is_air and not is_naval and (_uid_flags & _UF_R3APOC) == 0 and _mv("crusher", false) == true
 
 func _slide_across_bridge_layers(dt: float) -> void:
+	if velocity.is_zero_approx():
+		return
 	var world := _combat_world if _combat_world != null else _navigation_world()
+	if collision_mask == 0 and Engine.is_in_physics_frame():
+		var before_free := position
+		position = before_free + velocity * dt
+		if not is_air and not is_naval and world != null and world._overpass != null:
+			world._overpass.record_move(self, before_free)
+		if _native_spatial_idx >= 0 and world != null and world._native_spatial_pf == Engine.get_physics_frames() and NativeRuntime.api != null:
+			var sp_p := global_position
+			NativeRuntime.api.spatial_update_unit(_native_spatial_idx, sp_p.x, sp_p.y, collision_layer)
+		return
 	var s: Dictionary = special
 	var s_has := not s.is_empty()
 	var s_sync := false
@@ -8163,6 +8389,9 @@ func _slide_across_bridge_layers(dt: float) -> void:
 				world._overpass.record_move(self, before_fast)
 			if s_has and ((sf & _SF_PROC_TOP) != 0 or not s_sync) and s.has(FoundationTransit.ANCHOR) and FoundationTransit.parkable(self, world, position, 0):
 				s.erase(FoundationTransit.ANCHOR)
+			if _native_spatial_idx >= 0 and world != null and world._native_spatial_pf == Engine.get_physics_frames() and NativeRuntime.api != null:
+				var sp_p := global_position
+				NativeRuntime.api.spatial_update_unit(_native_spatial_idx, sp_p.x, sp_p.y, collision_layer)
 			return
 		pretested_hit = true
 	var temporary := _traffic_collision_exceptions(velocity * dt, not pretested_hit, world)
@@ -8182,6 +8411,9 @@ func _slide_across_bridge_layers(dt: float) -> void:
 	if not temporary.is_empty():
 		for other in temporary: remove_collision_exception_with(other)
 	if s_has and ((sf & _SF_PROC_TOP) != 0 or not s_sync) and s.has(FoundationTransit.ANCHOR) and FoundationTransit.parkable(self, world, position, 0): s.erase(FoundationTransit.ANCHOR)
+	if _native_spatial_idx >= 0 and world != null and world._native_spatial_pf == Engine.get_physics_frames() and NativeRuntime.api != null:
+		var sp_p := global_position
+		NativeRuntime.api.spatial_update_unit(_native_spatial_idx, sp_p.x, sp_p.y, collision_layer)
 
 func move_with_traffic_exceptions(motion: Vector2, test_only := false) -> KinematicCollision2D:
 	var temporary := _traffic_collision_exceptions(motion)

@@ -20,6 +20,56 @@ func run_all() -> void:
 	await verify_factory_lane_and_threat_guard()
 	await verify_house_ai_multi_faction_and_save()
 	await verify_brutal_yuri_wall_id()
+	await verify_soviet_connections()
+	await verify_soviet_opening()
+
+func verify_soviet_opening() -> void:
+	_spawn_skirmish("苏联 (RA3)", 6, MatchRules.EXTENDED)
+	var walls: Array = battle.buildings.filter(func(b): return b.side == "enemy" and b.building_id == "R3S_WALL")
+	var axes := 0
+	var isolated := 0
+	for wall in walls:
+		if wall.soviet_wall_mask == 0: isolated += 1
+		if wall.soviet_wall_mask == 5: axes |= 1
+		if wall.soviet_wall_mask == 10: axes |= 2
+	check(walls.size() >= 4 and axes == 3 and isolated == 0, "Soviet AI builds connected walls along both axes", [walls.size(), axes, isolated])
+	var x := 800.0
+	for id in ["R3S_BARR", "R3S_FACT", "R3S_REF"]:
+		var line: Building = battle._place_building(id, "enemy", Vector2(x, 1600), true)
+		x += 400.0
+		for facing in 4:
+			line.set_cnc4_facing(facing)
+			var direction := Vector2.from_angle(facing * PI / 2)
+			var front := line.position + direction * (line.footprint_clearance(direction) + 120.0)
+			check(Brutal.in_soviet_exit(line, front) and not Brutal.in_soviet_exit(line, front + direction.orthogonal() * 100.0), "%s reserved exit facing %d" % [id, facing])
+	var model := {"hull": Node3D.new(), "model_scale": 0.64, "source": {"meshes": []}, "_mesh_entries": []}
+	for layer in ["", "SBWALLHUB", "SBWALLHUB", "SBWALLHUB_BLD"]:
+		model.source.meshes.append({"layer": layer})
+		var mesh := Node3D.new()
+		model.hull.add_child(mesh)
+		model._mesh_entries.append({"node": mesh})
+	for mask in 16:
+		Cnc4BuildingModel.T1Layers.wall_pose(model, mask)
+		var hub := mask not in [1, 2, 4, 5, 8, 10]
+		check(model.hull.get_child(0).visible != hub and model.hull.get_child(1).visible == hub and model.hull.get_child(2).visible == hub and not model.hull.get_child(3).visible, "wall layers mask %d" % mask)
+	model.hull.free()
+	await finish()
+
+func verify_soviet_connections() -> void:
+	_spawn_skirmish("尤里", 1)
+	var p := Vector2(1600, 1600)
+	var center = battle._place_building("R3S_WALL", "ally", p, true)
+	check(WallArt.soviet_hub(center.soviet_wall_mask), "isolated Soviet hub")
+	battle._place_building("R3S_WALL", "ally", p + Vector2.DOWN * 40, true)
+	check(center.soviet_wall_mask == 2 and is_equal_approx(center.cnc4_world_angle(), PI / 2), "vertical Soviet segment")
+	var right = battle._place_building("R3S_WALL", "ally", p + Vector2.RIGHT * 40, true)
+	check(center.soviet_wall_mask == 3 and WallArt.soviet_hub(3) and right.cnc4_world_angle() == 0.0, "corner hub and horizontal arm")
+	battle._place_building("R3S_WALL", "enemy", p + Vector2.UP * 40, true)
+	check(center.soviet_wall_mask == 3, "enemy wall excluded")
+	right.queue_free()
+	await get_tree().process_frame
+	check(center.soviet_wall_mask == 2 and not WallArt.soviet_hub(2), "removing arm restores straight wall")
+	await finish()
 
 func _spawn_skirmish(country: String, difficulty: int, mode := MatchRules.RA2) -> void:
 	BattleRequest.configure_skirmish(mode, {"difficulty": difficulty, "enemy_country": country, "map_size": 3200, "starting_funds": 20000, "fog_of_war": false})

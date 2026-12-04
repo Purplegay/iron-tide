@@ -323,7 +323,8 @@ static func water_point(world, origin: Vector2, goal: Vector2, max_range := INF)
 	return best
 
 static func naval_orders(ai, ship, visible: Array) -> void:
-	visible=ai.Campaign.defensive_contacts(ai,ship,visible)
+	if "Campaign" in ai:
+		visible=ai.Campaign.defensive_contacts(ai,ship,visible)
 	if ship.fire_stance == "none" or naval_counterfire(ai, ship): return
 	if ship.unit_id=="DLPH":
 		visible=visible.duplicate()
@@ -342,7 +343,7 @@ static func naval_orders(ai, ship, visible: Array) -> void:
 			if coast.is_finite() and (not ship.has_move_order or ship.move_target.distance_to(coast) > PathService.CELL):
 				ship.ai_order("move",coast,false)
 		return
-	if ai.ai_state.get("campaign_started",false) and ship.special.get(ai.Campaign.ROLE)=="guard": return
+	if "Campaign" in ai and ai.ai_state.get("campaign_started",false) and ship.special.get(ai.Campaign.ROLE)=="guard": return
 	if ship.has_move_order: return
 	var leg := int(ship.special.get("ai_sea_leg",0))
 	var front: Vector2 = ai.objective()
@@ -439,9 +440,12 @@ static func tick(ai) -> void:
 		if not is_instance_valid(unit) or unit.is_queued_for_deletion() or unit.hp <= 0.0 or unit._dead or unit.side != ai.house_id or unit.embarked_in != null: continue
 		if not (unit.special.get("ai_transport_reserved",false) or unit.hp < unit.max_hp*0.3 or unit.is_naval or unit.logistics.ammo_max>0 or unit.unit_id in ["SPY","SHAD","LCRF","SAPC","GHOST","BFRT"]): continue
 		if not world.ai_dispatch.defer_job(world,unit,"operations",true): unit_decision(ai,unit,visible)
+	var can_repair_bldg: bool = not ai.has_method("allows_building_repair") or bool(ai.allows_building_repair())
+	var can_use_sw: bool = not ai.has_method("allows_superweapons") or bool(ai.allows_superweapons())
 	for b in side_bldgs:
 		if not is_instance_valid(b) or b.is_queued_for_deletion() or b.hp <= 0.0 or b._dead or b.side != ai.house_id: continue
-		if b.hp < b.max_hp * 0.65 and not b.repairing and ai.funds - Tactics.committed(world,ai.house_id) > 300: b.set_repairing(true)
+		if can_repair_bldg and b.hp < b.max_hp * 0.65 and not b.repairing and ai.funds - Tactics.committed(world,ai.house_id) > 300: b.set_repairing(true)
+		if not can_use_sw: continue
 		if b.sw_ready(): preload("res://scripts/world/skirmish_support.gd").consider(ai, b, visible)
 		if b.sw_type().to_lower() == "ironcurtain" and b.sw_ready():
 			for unit in side_units:

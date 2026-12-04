@@ -101,6 +101,21 @@ class TechVectorIcon extends Control:
 					p.call(11, 14), p.call(14.5, 26), p.call(20, 17.5), p.call(25.5, 26), p.call(29, 14)
 				]), gold, 2.4 * k, true)
 				draw_circle(p.call(31, 10), 3.4 * k, Color("#4ade80"))
+			"gdi_engineer_auto_tiberium":
+				# 泰伯利亚绿/蓝晶簇 + 工程师自动采集环
+				draw_arc(p.call(20, 20), 15.0 * k, 0.35, TAU - 0.65, 24, Color(accent.r, accent.g, accent.b, 0.55), 1.6 * k, true)
+				var mid_cry := PackedVector2Array([p.call(20, 6), p.call(25, 16), p.call(22, 31), p.call(18, 31), p.call(15, 16)])
+				draw_colored_polygon(mid_cry, Color("#4ade80", 0.72))
+				draw_polyline(mid_cry + PackedVector2Array([p.call(20, 6)]), Color("#bbf7d0"), 1.5 * k, true)
+				var left_cry := PackedVector2Array([p.call(11, 14), p.call(15, 20), p.call(15, 31), p.call(9, 28)])
+				draw_colored_polygon(left_cry, Color("#22c55e", 0.58))
+				draw_polyline(left_cry + PackedVector2Array([p.call(11, 14)]), Color("#86efac"), 1.3 * k, true)
+				var right_cry := PackedVector2Array([p.call(29, 13), p.call(32, 27), p.call(25, 31), p.call(25, 19)])
+				draw_colored_polygon(right_cry, Color("#38bdf8", 0.68))
+				draw_polyline(right_cry + PackedVector2Array([p.call(29, 13)]), hi, 1.3 * k, true)
+				# 右上角工程师扳手标识
+				draw_line(p.call(27, 13), p.call(33, 7), gold, 2.4 * k, true)
+				draw_arc(p.call(34, 6), 3.2 * k, 0.6, TAU - 0.8, 12, gold, 1.6 * k, true)
 			"superweapon_damage_1":
 				draw_circle(p.call(20, 20), 14.0 * k, Color(accent.r, accent.g, accent.b, 0.16))
 				draw_arc(p.call(20, 20), 14.0 * k, 0.0, TAU, 28, accent, 1.8 * k, true)
@@ -254,7 +269,7 @@ const TechFX = preload("res://scripts/ui/tech_tree_fx.gd")
 
 const TECH_ORDER := [
 	"structure_queue", "unit_queue_1", "refinery_miner", "joint_ra2_production",
-	"repair_all", "production_recipes", "auto_w", "superweapon_damage_1"
+	"repair_all", "production_recipes", "gdi_engineer_auto_tiberium", "auto_w", "superweapon_damage_1"
 ]
 const BRANCH_SPECS := [
 	{
@@ -269,7 +284,7 @@ const BRANCH_SPECS := [
 		"code": "BRANCH 02 · 防御维修与配方自动化",
 		"color": "#4ade80",
 		"bg": Color(0.05, 0.16, 0.12, 0.38),
-		"ids": ["repair_all", "production_recipes"]
+		"ids": ["repair_all", "production_recipes", "gdi_engineer_auto_tiberium"]
 	},
 	{
 		"id": "tactical",
@@ -527,7 +542,7 @@ func _enhance_parent_scroll() -> void:
 func _accent_for(id: String) -> Color:
 	if id in ["structure_queue", "unit_queue_1", "refinery_miner", "joint_ra2_production"]:
 		return Color("#38bdf8")
-	if id in ["repair_all", "production_recipes"]:
+	if id in ["repair_all", "production_recipes", "gdi_engineer_auto_tiberium"]:
 		return Color("#4ade80")
 	if id == "auto_w":
 		return Color("#fbbf24")

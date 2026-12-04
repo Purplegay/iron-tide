@@ -5,6 +5,8 @@ description: 在 Iron Tide 中拆解、移植、续作或验收《命令与征�
 
 # C&C4（泰伯利亚黄昏）单位与阵营拆解移植指南
 
+涉及移植或一致性复核时，结合[跨游戏迁移审计](../game-porting-audit/SKILL.md)。从阵营名册、指令槽及研发前提出发，展开继承和部署形态，分别核对施放端、目标端与实际生效状态。
+
 ## 1. 开工前必查资料与事实源
 
 - 读取 `iron_tide/AGENTS.md` 与当前交接记录 [SESSION_2026-12-02_CNC4_GDI_SKIRMISH_PROTOTYPE.md](../../memory/SESSION_2026-12-02_CNC4_GDI_SKIRMISH_PROTOTYPE.md)。

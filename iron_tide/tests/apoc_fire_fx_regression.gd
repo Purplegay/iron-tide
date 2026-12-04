@@ -60,14 +60,14 @@ func _ready():
 		for tick in 90:
 			if a.rows.is_empty() or b.rows.is_empty():break
 			a._process(1.0/60.0);a._process(1.0/60.0)
-			b._process(1.0/60.0);b._process(1.0/60.0)
+			b._process(BattleClock.NORMAL_SCALE/60.0);b._process(BattleClock.NORMAL_SCALE/60.0)
 			check(equivalent(a,b),event+" 30Hz native motion/color/lifetime/animation "+str(tick))
 		a.free();b.free()
 	var pause_fx=make_fx(false,New.bank.cannon.fire)
 	pause_fx._process(1.0/120.0);var prior:float=pause_fx.age
 	battle.paused=true;pause_fx._process(1.0);battle.paused=false
 	check(pause_fx.age==prior and is_equal_approx(pause_fx.visual_pending,1.0/120.0),"pause does not accumulate visual time")
-	pause_fx._process(1.0/40.0)
+	pause_fx._process(BattleClock.NORMAL_SCALE/30.0 - 1.0/120.0)
 	check(is_equal_approx(pause_fx.age,1.0),"accumulated substeps reach native frame without time loss")
 	pause_fx.free()
 	var center:Vector2=battle.get_global_transform_with_canvas().affine_inverse()*battle.get_viewport_rect().get_center()

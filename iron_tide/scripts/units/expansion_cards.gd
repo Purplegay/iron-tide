@@ -73,48 +73,73 @@ static func tick(unit,dt:float) -> void:
 			mine(unit,at,"nest",P.number("mechanic/cards_legacy","nest_arm"));n.count+=1;n.left+=P.number("mechanic/cards_legacy","nest_interval")
 		if n.count>=P.count("mechanic/cards_legacy","nests"):s.erase("nests")
 
+static var _arc_towers: Dictionary = {}
+static var _arc_worlds_scanned: Dictionary = {}
+
+static func _register_arc_tower(tower) -> void:
+	if tower is Building:
+		_arc_towers[tower] = true
+
 static func world_tick(world,dt:float) -> void:
-	if world.allied_state.has("water_relays") or world.allied_state.has("water_relay_carriers"):preload("res://scripts/units/water_relay.gd").world_tick(world,dt)
-	if world.allied_state.has("leizhu_courts"):preload("res://scripts/units/leizhu_cards.gd").world_tick(world,dt)
-	preload("res://scripts/units/expansion_2_infantry.gd").world_tick(world,dt)
-	preload("res://scripts/units/expansion_2_calibration.gd").world_tick(world,dt)
-	preload("res://scripts/units/expansion_2_aircraft.gd").world_tick(world,dt)
-	preload("res://scripts/units/expansion_2_overload.gd").world_tick(world,dt)
-	preload("res://scripts/units/expansion_2_tractor.gd").world_tick(world,dt)
-	if (world.allied_state.has("leizhu_courts") or world.allied_state.has("expansion_zones") or world.allied_state.has("expansion_scraps") or world.allied_state.has("expansion_calibration") or world.allied_state.has("expansion_burning_fields") or world.allied_state.has("expansion_overload_targets") or world.allied_state.has("expansion_tractor_fields")) and not world.has_node("ExpansionFields"):
+	var ast: Dictionary = world.allied_state
+	if ast.has("water_relays") or ast.has("water_relay_carriers"):preload("res://scripts/units/water_relay.gd").world_tick(world,dt)
+	if ast.has("leizhu_courts"):preload("res://scripts/units/leizhu_cards.gd").world_tick(world,dt)
+	if ast.has("expansion_follow_shards"):preload("res://scripts/units/expansion_2_infantry.gd").world_tick(world,dt)
+	if ast.has("expansion_calibration"):preload("res://scripts/units/expansion_2_calibration.gd").world_tick(world,dt)
+	if ast.has("expansion_burning_fields"):preload("res://scripts/units/expansion_2_aircraft.gd").world_tick(world,dt)
+	if ast.has("expansion_overload_bursts") or ast.has("expansion_overload_targets"):preload("res://scripts/units/expansion_2_overload.gd").world_tick(world,dt)
+	if ast.has("expansion_tractor_fields"):preload("res://scripts/units/expansion_2_tractor.gd").world_tick(world,dt)
+	if (ast.has("leizhu_courts") or ast.has("expansion_zones") or ast.has("expansion_scraps") or ast.has("expansion_calibration") or ast.has("expansion_burning_fields") or ast.has("expansion_overload_targets") or ast.has("expansion_tractor_fields")) and not world.has_node("ExpansionFields"):
 		var visual=preload("res://scripts/units/expansion_field_visual.gd").new()
 		visual.name="ExpansionFields";visual.world=world;world.add_child(visual)
-	for tower in world.buildings:
-		if tower.special.has(R.KEY):
-			var state:=R.state(tower)
-			R.timer(state,"arc_idle",dt)
-			if not state.has("arc_idle"):state.arc_count=0;state.erase("arc_target")
-	var list:Array=world.allied_state.get("expansion_zones",[])
-	for zone in list.duplicate():
-		zone.left-=dt
-		var owner=zone.owner
-		if not AlliedAbilities.alive(owner):list.erase(zone);continue
-		if zone.kind=="scrap":R.area(owner,zone.point,zone.radius,0,zone.slow,P.number("mechanic/cards_legacy","slow_linger"))
-		elif zone.kind=="seismic":
-			zone.age+=dt
-			# Older saves keep their original four-second field; new casts carry their end time.
-			var ending:float=zone.get("end",4.0)
-			while zone.age>=zone.next and zone.next<=ending:
-				R.area(owner,zone.point,zone.radius,zone.damage if zone.pulse==0 else zone.tick,zone.slow,P.number("mechanic/cards_legacy","slow_linger"))
-				Effects.spawn_impact(zone.point,Color("#d7b384"),zone.radius)
-				zone.pulse+=1;zone.next+=P.number("mechanic/cards_legacy","seismic_interval")
-			if zone.age>=P.number("mechanic/cards_legacy","seismic_warning") and zone.age<ending:R.area(owner,zone.point,zone.radius,0,zone.slow,P.number("mechanic/cards_legacy","slow_linger"))
-		if zone.left<=0:list.erase(zone)
-	var scraps:Array=world.allied_state.get("expansion_scraps",[])
-	for piece in scraps.duplicate():
-		piece.left-=dt
-		if piece.left<=0:scraps.erase(piece);continue
-		for collector in world.units:
-			if not R.active(collector) or passive(collector)!="ps_spine_scrap" or not piece.sides.has(collector.side) or collector.position.distance_to(piece.point)>P.number("mechanic/cards_legacy","scrap_collect")*R.CELL:continue
-			var armor:Array=R.state(collector).get_or_add("scrap",[])
-			if armor.size()>=int(R.value(collector,"ps_spine_scrap","count")):continue
-			armor.append(collector.max_hp*R.value(collector,"ps_spine_scrap","hp"));scraps.erase(piece)
-			R.label(collector,"废铁装甲 %d"%armor.size());break
+	var wid: int = world.get_instance_id()
+	if not _arc_worlds_scanned.has(wid):
+		_arc_worlds_scanned[wid] = true
+		for tower in world.buildings:
+			if is_instance_valid(tower) and tower.special.has(R.KEY):
+				_arc_towers[tower] = true
+	if not _arc_towers.is_empty():
+		for tower in _arc_towers.keys():
+			if not is_instance_valid(tower) or tower._dead:
+				_arc_towers.erase(tower)
+				continue
+			if tower.battle != world: continue
+			if tower.special.has(R.KEY):
+				var state:=R.state(tower)
+				R.timer(state,"arc_idle",dt)
+				if not state.has("arc_idle"):
+					state.arc_count=0;state.erase("arc_target")
+					_arc_towers.erase(tower)
+			else:
+				_arc_towers.erase(tower)
+	if ast.has("expansion_zones"):
+		var list:Array=ast["expansion_zones"]
+		for zone in list.duplicate():
+			zone.left-=dt
+			var owner=zone.owner
+			if not AlliedAbilities.alive(owner):list.erase(zone);continue
+			if zone.kind=="scrap":R.area(owner,zone.point,zone.radius,0,zone.slow,P.number("mechanic/cards_legacy","slow_linger"))
+			elif zone.kind=="seismic":
+				zone.age+=dt
+				# Older saves keep their original four-second field; new casts carry their end time.
+				var ending:float=zone.get("end",4.0)
+				while zone.age>=zone.next and zone.next<=ending:
+					R.area(owner,zone.point,zone.radius,zone.damage if zone.pulse==0 else zone.tick,zone.slow,P.number("mechanic/cards_legacy","slow_linger"))
+					Effects.spawn_impact(zone.point,Color("#d7b384"),zone.radius)
+					zone.pulse+=1;zone.next+=P.number("mechanic/cards_legacy","seismic_interval")
+				if zone.age>=P.number("mechanic/cards_legacy","seismic_warning") and zone.age<ending:R.area(owner,zone.point,zone.radius,0,zone.slow,P.number("mechanic/cards_legacy","slow_linger"))
+			if zone.left<=0:list.erase(zone)
+	if ast.has("expansion_scraps"):
+		var scraps:Array=ast["expansion_scraps"]
+		for piece in scraps.duplicate():
+			piece.left-=dt
+			if piece.left<=0:scraps.erase(piece);continue
+			for collector in world.units:
+				if not R.active(collector) or passive(collector)!="ps_spine_scrap" or not piece.sides.has(collector.side) or collector.position.distance_to(piece.point)>P.number("mechanic/cards_legacy","scrap_collect")*R.CELL:continue
+				var armor:Array=R.state(collector).get_or_add("scrap",[])
+				if armor.size()>=int(R.value(collector,"ps_spine_scrap","count")):continue
+				armor.append(collector.max_hp*R.value(collector,"ps_spine_scrap","hp"));scraps.erase(piece)
+				R.label(collector,"废铁装甲 %d"%armor.size());break
 
 static func mine_tick(unit,dt:float) -> bool:
 	var t:Dictionary=unit.special.expansion_temporary
@@ -145,6 +170,7 @@ static func impact(actor,target,damage:float,extra:bool) -> float:
 	if passive(actor)=="ps_zero_arc":
 		if not is_same(s.get("arc_target"),target):s.arc_count=0
 		s.arc_target=target;s.arc_idle=P.number("mechanic/cards_legacy","arc_window");s.arc_count=int(s.get("arc_count",0))+1
+		_register_arc_tower(actor)
 		R.label(actor,"零点放电 %d/3"%s.arc_count)
 		if s.arc_count>=P.count("mechanic/cards_legacy","arc_hits"):
 			s.arc_count=0

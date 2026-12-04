@@ -578,6 +578,87 @@ static func description(row: Dictionary) -> String:
 		return str(entry.desc)
 	return ""
 
+const UPGRADE_SLOT_ORDER := [
+	"Upgrade_Tech_Up_Rank0", "Upgrade_Tech_Up_Rank1", "Upgrade_Tech_Up_Rank2",
+	# T1 基础强化（对齐 EA BuildAllGDIUpgrades.xml: Accuracy -> Range -> Reload -> Speed）
+	"Upgrade_GDI_Offense_Accuracy", "Upgrade_GDI_Defense_Accuracy", "Upgrade_GDI_Support_Accuracy",
+	"Upgrade_GDI_Offense_Range", "Upgrade_GDI_Defense_Range", "Upgrade_GDI_Support_Range",
+	"Upgrade_GDI_Offense_Reload", "Upgrade_GDI_Defense_Reload", "Upgrade_GDI_Support_Reload",
+	"Upgrade_GDI_Offense_Speed", "Upgrade_GDI_Defense_Speed", "Upgrade_GDI_Support_Speed",
+	# T2 科技升级（对齐 EA BuildAllGDIUpgrades.xml）
+	"Upgrade_GDI_Offense_CrawlerTech2", "Upgrade_GDIOffenseSelfResonator", "Upgrade_GDIMissileStorm", "Upgrade_GDIOffenseC4Charge",
+	"Upgrade_GDI_Defense_CrawlerTech2", "Upgrade_GDIDefenseInfantryMedkit", "Upgrade_GDIDefenseEnhancedRepair", "Upgrade_AssaultJump",
+	"Upgrade_GDI_Support_CrawlerTech2", "Upgrade_GDIAircraftODampen", "Upgrade_GDIAircraftQBerzerkerAbility", "Upgrade_GDIVehicleAJElectrolysis",
+	# T3 科技升级（对齐 EA BuildAllGDIUpgrades.xml + BackupSystems）
+	"Upgrade_GDI_Offense_CrawlerTech3", "Upgrade_BackupSystems", "Upgrade_RefractionArmor", "Upgrade_GDIVehicleLDepthCharges",
+	"Upgrade_GDI_Defense_CrawlerTech3", "Upgrade_GDIDefenseStickyBombs", "Upgrade_GDIDefenseDozerBlades", "Upgrade_GDIDefenseAdvancedShields",
+	"Upgrade_GDI_Support_CrawlerTech3", "Upgrade_GDIVehicleAKGravityLaser", "Upgrade_GDIAircraftFArmorUp", "Upgrade_GDIAircraftDMassRepair",
+]
+
+static func upgrade_tier(asset: String) -> int:
+	if asset == "Upgrade_Tech_Up_Rank2":
+		return 3
+	if asset == "Upgrade_Tech_Up_Rank1":
+		return 2
+	var spec: Dictionary = Commander.rules().upgrades.get(asset, {})
+	var reqs: Array = spec.get("requires", [])
+	if reqs.has("Upgrade_Tech_Up_Rank2"):
+		return 3
+	if reqs.has("Upgrade_Tech_Up_Rank1"):
+		return 2
+	return 1
+
+static func slot_rank(row: Dictionary) -> int:
+	var cat := category(row)
+	match cat:
+		"unit":
+			var idx := (GameData.CATALOG_ORDER.get("unit", []) as Array).find(str(row.get("unit", "")))
+			return idx if idx >= 0 else 10000
+		"structure":
+			var idx := (GameData.CATALOG_ORDER.get("defense", []) as Array).find(str(row.get("unit", "")))
+			return idx if idx >= 0 else 10000
+		"upgrade":
+			var idx := UPGRADE_SLOT_ORDER.find(str(row.get("asset", "")))
+			return idx if idx >= 0 else 10000
+		"power":
+			var asset := str(row.get("asset", ""))
+			for i in Cnc4PlayerPowers.POWERS.size():
+				if str(Cnc4PlayerPowers.POWERS[i].get("id", "")) == asset:
+					return i
+			return 10000
+	return 10000
+
+static func compare_entitlements(a: Dictionary, b: Dictionary) -> bool:
+	var a_active := bool(a.get("active", false))
+	var b_active := bool(b.get("active", false))
+	if a_active != b_active:
+		return a_active
+	var a_lv := int(a.get("level", int(a.get("row", {}).get("level", 99))))
+	var b_lv := int(b.get("level", int(b.get("row", {}).get("level", 99))))
+	if a_lv != b_lv:
+		return a_lv < b_lv
+	var a_play := bool(a.get("playable", false))
+	var b_play := bool(b.get("playable", false))
+	if a_play != b_play:
+		return a_play
+	var cat_rank := {"unit": 0, "structure": 1, "upgrade": 2, "power": 3}
+	var a_row: Dictionary = a.get("row", {})
+	var b_row: Dictionary = b.get("row", {})
+	var ca := int(cat_rank.get(str(a.get("cat", category(a_row))), 9))
+	var cb := int(cat_rank.get(str(b.get("cat", category(b_row))), 9))
+	if ca != cb:
+		return ca < cb
+	var cls_rank := {"HEAVY": 0, "DEFENSE": 1, "SUPPORT": 2}
+	var ra := int(cls_rank.get(str(a_row.get("class", "")), 9))
+	var rb := int(cls_rank.get(str(b_row.get("class", "")), 9))
+	if ra != rb:
+		return ra < rb
+	var sa := slot_rank(a_row)
+	var sb := slot_rank(b_row)
+	if sa != sb:
+		return sa < sb
+	return str(a.get("eid", "")) < str(b.get("eid", ""))
+
 static func category(row: Dictionary) -> String:
 	var kind := str(row.get("kind", ""))
 	if kind == "Upgrade":

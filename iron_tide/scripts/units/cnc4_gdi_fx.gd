@@ -25,22 +25,35 @@ static func attack_profile(actor, weapon: Dictionary) -> Dictionary:
 		"GDIStructureCWeapon_Upgraded": "GDIStructureCWeapon", "GDIMissileTurret": "GDIStructureDRocketPacks",
 		"GDIVehicleAShotgunMGUpgraded": "GDIVehicleAShotgunMG", "GDIVehicleABMachineGun_CrateUpgrade": "GDIVehicleABMachineGun",
 		"GDIVehicleLSweepWeapon": "GDIVehicleLCannonWeapon", "GDIStructureFRocketBarrage": "GDIStructureFRocketPacks",
-		"GDIAircraftPAntiRocketLaser1": "GDIAircraftPMainLaser"
+		"GDIAircraftPAntiRocketLaser1": "GDIAircraftPMainLaser", "GDIVehicleAKJetLaser": "GDIVehicleAKLaser"
 	}
 	return Attack.WEAPONS.get(id + "/" + str(aliases.get(key, key)), {})
 
 static func visual_bone(actor, barrel: int, current: String) -> String:
 	if not actor is Unit or actor._ra3_model == null:
 		return current
+	if not current.is_empty() and actor._ra3_model.bone_indices.has(current): return current
 	var choices: Array = BONES.get(actor.unit_id, [])
 	if choices.is_empty():
 		return current
 	var bone: String = choices[maxi(0, barrel) % choices.size()]
 	return bone if actor._ra3_model.bone_indices.has(bone) else current
 
+# GDICrawlerC uses slot 1 (top) for air and slot 2 (bottom) for ground.
+# Store the side independently of the target, then freeze the actual port per shot.
+static func launch_index(unit, target) -> int:
+	var cursor := int(unit.special.get("cnc4_barrel", 0))
+	if unit.unit_id == "C4GDI_JUGGERNAUT":
+		return posmod(cursor, 3)
+	var side := posmod(cursor, 2)
+	if unit.unit_id == "C4GDI_MCV_SUP" and is_instance_valid(target):
+		return side if target is Unit and target.is_air_target() else side + 2
+	return side
+
 const BONES := {
+	"C4GDI_MCV_SUP": ["FXTURRETTOP01", "FXTURRETTOP02", "FXTURRETBOTTOM01", "FXTURRETBOTTOM02"],
 	"C4GDI_ENGINEER": ["FXHEALINGBONE"], "C4GDI_DOZER": ["FXHEALINGBONE"],
-	"C4GDI_SPANNER": ["GAO_CLAW"], "C4GDI_ARCHANGEL": ["FXBEAM03", "FXBEAM02", "FXBEAM01"],
+	"C4GDI_SPANNER": ["GAO_CLAW"], "C4GDI_ARCHANGEL": ["FXBEAM03", "FXBEAM02", "FXBEAM01", "FXBEAM04"],
 	"C4GDI_SHEPPARD": ["BARREL"], "C4GDI_SPARTAN": ["MUZZLEFX"],
 	"C4GDI_ENFORCER": ["FX_WEAPON_01", "FX_WEAPON_02"], "C4GDI_DEFENDER": ["FX_WEAPON_01", "FX_WEAPON_02"],
 	"C4GDI_RAIDER": ["FX_WEAPON_01"], "C4GDI_CAPTAIN": ["FX_WEAPON_01"],
@@ -70,6 +83,14 @@ static func _target_group(target) -> String:
 
 # Keep XML world sizes in the same coordinate system as the source model.
 # Projected sprites get the camera transform once in Ra3StageFeedback.
+static var distortion_material: ShaderMaterial
+
+static func spawn_system_restore(target, initiating := false) -> void:
+	var layer := _layer()
+	if layer != null:
+		var effect: Array = Attack.EFFECTS.FX_GDISpecialPowerCast if initiating else Attack.EFFECTS.FX_SystemRestore
+		_particles(layer, effect, target.global_position, FX_SCALE, Vector2.ZERO, -Effects.hit_lift(target))
+
 static func _particles(layer: Cnc4FxLayer, names: Array, pos: Vector2, scale: float, dir := Vector2.ZERO, lift := 0.0) -> bool:
 	var emitted := false
 	for key in names:
@@ -77,7 +98,7 @@ static func _particles(layer: Cnc4FxLayer, names: Array, pos: Vector2, scale: fl
 		if key.contains("_Threads") or key.contains("_Core"):
 			continue
 		var tex := _tex(spec.texture)
-		if tex == null or spec.shader.contains("distort") or spec.texture in ["FXSphereNRM", "FXNRMStar"]:
+		if tex == null:
 			continue
 		var cone: bool = spec.shader.contains("perpendicular") and not dir.is_zero_approx()
 		var smoke: bool = spec.texture.contains("Smoke") or spec.texture.contains("Cloud") or spec.shader.contains("alpha")
@@ -93,20 +114,46 @@ static func _particles(layer: Cnc4FxLayer, names: Array, pos: Vector2, scale: fl
 			if count > 1:
 				vel = Vector2.from_angle(i * TAU / count + dir.angle()) * 32.0
 			fx.setup(tex, pos + offset, size, size, maxf(0.055, spec.life / 30.0), Color.WHITE, not smoke or spec.texture == "FXCloudCR01", clampf(spec.boost, 1.0, 2.2), int(spec.cols), ceili(float(spec.frames)/spec.cols), _iso_angle(dir) + PI if cone else 0.0, vel, lift)
+			if spec.shader == "gpuparticledistortion.fx":
+				if distortion_material == null:
+					distortion_material = ShaderMaterial.new()
+					distortion_material.shader = preload("res://shaders/native_particle_distortion.gdshader")
+				fx.material = distortion_material
 			layer.attach_fx(fx)
 			emitted = true
 	return emitted
 
+static func _is_lifted_endpoint(end: Vector2, target) -> bool:
+	return is_instance_valid(target) and Effects.hit_lift(target) > 0.0 and end.is_equal_approx(Effects.hit_position(target))
+
+static func _fire_end_ra3_map(end: Vector2, target, elevated: bool) -> Vector2:
+	return target.global_position if elevated else end
+
+static func _impact_ra2_map(layer: Cnc4FxLayer, profile: Dictionary, pos: Vector2, target, kind: String, aoe: float) -> bool:
+	if not profile.is_empty() and _particles(layer, profile[_target_group(target)], pos, profile.scale, Vector2.ZERO, 0.0): return true
+	return _impact_fallback(layer, kind, pos, aoe)
+
+static func _impact_ra3_map(layer: Cnc4FxLayer, profile: Dictionary, pos: Vector2, target, kind: String, aoe: float) -> bool:
+	var lift := -maxf(0.0, Effects.hit_lift(target))
+	pos -= RA2Art.art_dir(Vector2(0.0, lift))
+	if _particles(layer, profile[_target_group(target)], pos, profile.scale, Vector2.ZERO, lift): return true
+	return _impact_fallback(layer, kind, pos, aoe)
+
 static func _profile_fire(layer: Cnc4FxLayer, profile: Dictionary, muzzle: Vector2, end: Vector2, target, elite: bool, actor_id: int, bone: String, barrel: int, crate := false, is_miss := false) -> bool:
 	if profile.is_empty():
 		return false
-	if profile.model == "GDI_CondorBomb":
-		return true
 	var dir := muzzle.direction_to(end)
+	if profile.model == "GDI_CondorBomb":
+		# Additional release cue for the EA profile without FireFX.
+		var release_start := layer.get_child_count()
+		layer.spawn_sprite("FXGDICannonFlash", muzzle, 48.0, 26.0, 0.18, Color(1.0, 0.78, 0.38, 0.98), true, 1.5, 1, 1, _iso_angle(dir) + PI)
+		layer.spawn_sprite("FXLenzFlare04", muzzle, 44.0, 12.0, 0.22, Color(1.0, 0.60, 0.22, 0.92), true, 1.4)
+		_anchor_muzzle_sprites(layer, release_start, actor_id, bone, barrel, muzzle, _iso_angle(dir), dir)
+		return true
 	var actor = instance_from_id(actor_id) if actor_id else null
-	var elevated := is_instance_valid(target) and Effects.hit_lift(target) > 0.0 and end.is_equal_approx(Effects.hit_position(target))
-	if elevated and is_instance_valid(actor) and Ra3World3DStage.stage_active_for_actor(actor):
-		end = target.global_position
+	var elevated := _is_lifted_endpoint(end, target)
+	if is_instance_valid(actor) and Ra3World3DStage.stage_active_for_actor(actor):
+		end = _fire_end_ra3_map(end, target, elevated)
 	var names: Array = profile.veteran if elite and not profile.veteran.is_empty() else profile.muzzle
 	if profile.has("storm_muzzle") and is_instance_valid(actor) and actor.weapon.get("cnc4_storm", false):
 		names = profile.storm_muzzle
@@ -277,12 +324,12 @@ static func tick_projectile_trail(proj, delta: float) -> void:
 	var fx_kind := str(proj.cnc4_fx)
 	var is_rocket := fx_kind in ["missile_turret", "orca_rocket", "crawler_rocket", "commando_rocket"]
 	var is_sonic := fx_kind in ["sonic_blast", "sonic_heavy"]
-	if not is_rocket and not is_sonic and fx_kind != "artillery_shell":
+	if not is_rocket and not is_sonic and fx_kind not in ["artillery_shell", "condor_bomb"]:
 		return
 	var layer := _layer()
 	if layer == null:
 		return
-	var interval := 0.040 if is_sonic else 0.045
+	var interval := 0.040 if is_sonic or fx_kind == "condor_bomb" else 0.045
 	var acc := float(proj.splinters.get("_cnc4_trail_acc", 0.0)) + delta
 	if acc < interval:
 		proj.splinters["_cnc4_trail_acc"] = acc
@@ -290,6 +337,10 @@ static func tick_projectile_trail(proj, delta: float) -> void:
 	proj.splinters["_cnc4_trail_acc"] = 0.0
 	var pos: Vector2 = proj.global_position
 	var lift: float = -proj.presentation_lift(1.0)
+	if fx_kind == "condor_bomb":
+		# Short non-additive smoke stays visible over bright terrain.
+		layer.spawn_sprite("FXArtilleryBlast_4x4", pos, 13.0, 25.0, 0.19, Color(0.34, 0.32, 0.30, 0.65), false, 1.0, 4, 4, 0.0, Vector2.ZERO, lift)
+		return
 	var profile: Dictionary = proj.cnc4_visual
 	if not profile.is_empty():
 		_particles(layer, profile.trail, pos, profile.scale, Vector2.ZERO, lift)
@@ -393,13 +444,321 @@ static func spawn_laser(from_pos: Vector2, to_pos: Vector2, tint: Color, width: 
 		beam.target_lift = target_lift_override
 	return beam
 
-## EA GDIStructureJProps.xml: 离子炮 2.4s 聚焦期 6 束旋转合拢副光束（sky_lift 严格垂直垂落）
+## 原版贴地瞄准/裂地贴花 (TargetingDecal* / FXTiberium_Blast_Cracks)
+static func spawn_power_ground_decal(pos: Vector2, decal_name: String, radius: float, duration: float, peak_alpha := 0.72, tint := Color.WHITE, additive := false, rot_speed := 0.0) -> Cnc4PowerFx3D.GroundDecalNode:
+	var layer := _layer()
+	if layer == null:
+		return null
+	var node := Cnc4PowerFx3D.GroundDecalNode.new()
+	if not node.setup(pos, decal_name, radius, duration, peak_alpha, tint, additive, 0.35, 0.55, rot_speed):
+		node.free()
+		return null
+	layer.attach_fx(node)
+	return node
+
+## EA FX_GDIWarningFlare: 贴地原版 TargetingDecal + FXRing04 脉动环 + FXLenzFlare03 闪烁信标
+static func spawn_warning_flare(pos: Vector2, decal_name := "", radius := 100.0, duration := 2.0) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	if not decal_name.is_empty():
+		spawn_power_ground_decal(pos, decal_name, radius, duration, 0.68, Color.WHITE, false)
+	layer.spawn_sprite("FXRing04", pos, radius * 0.25, radius * 1.45, 0.60, Color(0.45, 0.88, 1.0, 0.92), true, 1.50)
+	layer.spawn_sprite("FXLenzFlare03", pos, 36.0, 14.0, 0.52, Color(0.60, 0.94, 1.0, 0.98), true, 1.65)
+
+## EA GDIDropPodBaseSML (GDI_DROPPOD_SML_SKN): 原版小型 3D 空降舱从天而降 + 贴地 TargetingDecal
+static func spawn_small_droppod(pos: Vector2, kind := "engineer", decal_name := "", radius := 70.0, house_col := Color(0.94, 0.71, 0.16, 1.0)) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	spawn_warning_flare(pos, decal_name, radius, 1.8)
+	var pod := Cnc4PowerFx3D.SmallDropPodNode.new()
+	if pod.setup(pos, kind, house_col):
+		layer.attach_fx(pod)
+	else:
+		pod.free()
+		spawn_droppod_sml_impact(pos, kind)
+
+## EA GDIDropPod_Landing_* / FX_GDI_MineDrop / FX_UpgradeCrateFlash*: 小空降舱触地原版尘爆、抛雷或补给闪光
+static func spawn_droppod_sml_impact(pos: Vector2, kind := "engineer") -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	layer.spawn_sprite("FXRing01", pos, 26.0, 118.0, 0.42, Color(0.65, 0.86, 1.0, 0.88), true, 1.55)
+	layer.spawn_sprite("FXFireball4x4_02", pos, 28.0, 62.0, 0.40, Color(1.0, 0.86, 0.58, 0.95), true, 1.45, 4, 4)
+	layer.spawn_sprite("FXLenzFlare04", pos, 72.0, 18.0, 0.30, Color(1.0, 0.80, 0.44, 0.98), true, 1.70)
+	for i in 6:
+		var ang := TAU * float(i) / 6.0 + randf_range(-0.2, 0.2)
+		var dir := Vector2.from_angle(ang)
+		layer.spawn_sprite("FXSmokeBallA", pos + dir * 24.0, 22.0, 56.0, 0.72, Color(0.76, 0.72, 0.64, 0.52), false, 1.0, 1, 1, randf() * TAU, dir * 48.0, 4.0)
+		layer.spawn_sprite("FXRocks", pos + dir * 14.0, 12.0, 8.0, 0.52, Color(0.65, 0.60, 0.50, 0.86), false, 1.0, 1, 1, randf() * TAU, dir * randf_range(40.0, 85.0) + Vector2(0, -34.0))
+	for i in 8:
+		var ang_e := randf() * TAU
+		var v_e := Vector2.from_angle(ang_e) * randf_range(42.0, 96.0) + Vector2(0, -26.0)
+		layer.spawn_sprite("FXEmbers", pos, 11.0, 4.0, 0.36, Color(1.0, 0.72, 0.32, 0.96), true, 1.60, 1, 1, _iso_angle(v_e), v_e)
+	if kind == "emp_mines":
+		# EA FX_GDI_MineDrop: 14 枚 3D GDIMine 旋转抛洒 + FXMissileStreak + FXLenzFlare01
+		var scatter := Cnc4PowerFx3D.MineScatter3DNode.new()
+		scatter.setup(pos, 102.0, 12)
+		layer.attach_fx(scatter)
+		layer.spawn_sprite("FXLenzFlare01", pos, 68.0, 20.0, 0.28, Color(0.45, 0.90, 1.0, 0.98), true, 1.65)
+		for j in 6:
+			var ma := TAU * float(j) / 6.0
+			var mv := Vector2.from_angle(ma) * 86.0
+			layer.spawn_sprite("FXMissileStreak", pos, 22.0, 8.0, 0.30, Color(0.38, 0.88, 1.0, 0.88), true, 1.45, 1, 1, _iso_angle(mv), mv, -28.0)
+	elif kind == "supply":
+		# EA FX_UpgradeCrateFlashBlue & FX_UpgradeCrateFlashGreen (FXCloudCR01)
+		layer.spawn_sprite("FXCloudCR01", pos + Vector2(-38.0, 0.0), 28.0, 74.0, 0.44, Color(0.35, 0.78, 1.0, 0.92), true, 1.55)
+		layer.spawn_sprite("FXCloudCR01", pos + Vector2(38.0, 0.0), 28.0, 74.0, 0.44, Color(0.35, 1.0, 0.58, 0.92), true, 1.55)
+
+## EA GDIScoutDrone (GDIAIRCRAFTZ): 原版 3D 侦察无人机高空盘旋 + TargetingDecalReconDrone
+static func spawn_scout_drone_fx(center: Vector2, radius: float, duration: float, house_col := Color(0.94, 0.71, 0.16, 1.0)) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	spawn_power_ground_decal(center, "TargetingDecalReconDrone", radius * 0.42, 2.2, 0.58, Color(0.45, 0.92, 1.0, 0.9), true, 0.35)
+	layer.spawn_sprite("FXRing04", center, radius * 0.20, radius * 1.15, 0.55, Color(0.40, 0.90, 1.0, 0.85), true, 1.45)
+	var drone := Cnc4PowerFx3D.ScoutDrone3DNode.new()
+	if drone.setup(center, radius, duration, house_col):
+		layer.attach_fx(drone)
+	else:
+		drone.free()
+
+## EA FX_GDIRepairPower & FX_Repair: FXRing04 + FXLenzFlare03 60星环 + FXHealingFlare + FXtracers02
+static func spawn_repair_zone_fx(pos: Vector2, radius: float, initial := true) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	if initial:
+		spawn_power_ground_decal(pos, "TargetingDecalFieldRepairs", radius * 0.62, 2.4, 0.62, Color(0.42, 1.0, 0.68, 0.92), true)
+	layer.spawn_sprite("FXRing04", pos, radius * 0.32, radius * 1.18, 0.78 if initial else 0.52, Color(0.36, 1.0, 0.64, 0.88 if initial else 0.56), true, 1.50)
+	layer.spawn_sprite("FXHealingFlare", pos, radius * 0.48, radius * 0.18, 0.46, Color(0.45, 1.0, 0.72, 0.78 if initial else 0.46), true, 1.50, 1, 1, 0.0, Vector2.ZERO, -12.0)
+	var spark_cnt := 14 if initial else 7
+	for i in spark_cnt:
+		var ang := TAU * float(i) / float(spark_cnt) + randf_range(-0.18, 0.18)
+		var pt := pos + Vector2.from_angle(ang) * randf_range(radius * 0.25, radius * 0.92)
+		layer.spawn_sprite("FXLenzFlare03", pt, 20.0, 6.0, 0.52, Color(0.42, 1.0, 0.68, 0.92), true, 1.55, 1, 1, 0.0, Vector2(0, -24.0), -10.0)
+	for i in (6 if initial else 3):
+		var a2 := randf() * TAU
+		var p2 := pos + Vector2.from_angle(a2) * randf_range(12.0, radius * 0.75)
+		layer.spawn_sprite("FXtracers02", p2, 16.0, 6.0, 0.38, Color(0.45, 1.0, 0.72, 0.90), true, 1.50, 1, 1, -PI * 0.5, Vector2(0, -48.0), -12.0)
+
+## EA FX_GDIBuff_StatusReboot & FX_Repair_Large: 原版 FXGDI_SP_StatusReboot 全息图腾 + FXHealingFlare + 3D FXLEVELUPRAYS
+static func spawn_status_reboot_fx(pos: Vector2, radius: float, targets: Array = []) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	spawn_power_ground_decal(pos, "TargetingDecalStatusReboot", radius * 0.75, 1.8, 0.68, Color(0.45, 1.0, 0.78, 0.95), true)
+	layer.spawn_sprite("FXHealingFlare", pos, radius * 0.85, radius * 0.22, 0.52, Color(0.48, 1.0, 0.78, 0.95), true, 1.65, 1, 1, 0.0, Vector2.ZERO, -16.0)
+	layer.spawn_sprite("FXRing04", pos, radius * 0.25, radius * 1.25, 0.58, Color(0.42, 1.0, 0.74, 0.92), true, 1.55)
+	for i in 12:
+		var ang := TAU * float(i) / 12.0
+		var pt := pos + Vector2.from_angle(ang) * (radius * randf_range(0.35, 0.90))
+		layer.spawn_sprite("FXLenzFlare03", pt, 22.0, 7.0, 0.48, Color(0.55, 1.0, 0.82, 0.96), true, 1.60, 1, 1, 0.0, Vector2(0, -32.0), -12.0)
+	var rays_tex := Cnc4PowerFx3D.shared_prop_texture(layer, "levelup_rays")
+	for t in targets:
+		if not is_instance_valid(t):
+			continue
+		var tp: Vector2 = t.global_position
+		layer.spawn_sprite("FXGDI_SP_StatusReboot", tp, 34.0, 44.0, 1.15, Color(0.55, 1.0, 0.82, 0.98), true, 1.55, 1, 1, 0.0, Vector2(0, -24.0), -34.0)
+		if rays_tex != null:
+			var rfx := Cnc4FlipSprite.new()
+			rfx.setup(rays_tex, tp, 56.0, 76.0, 0.72, Color(0.48, 1.0, 0.78, 0.90), true, 1.50, 1, 1, 0.0, Vector2(0, -18.0), -26.0)
+			layer.attach_fx(rfx)
+	if targets.is_empty():
+		layer.spawn_sprite("FXGDI_SP_StatusReboot", pos, 44.0, 56.0, 1.15, Color(0.55, 1.0, 0.82, 0.98), true, 1.55, 1, 1, 0.0, Vector2(0, -24.0), -34.0)
+
+## EA FX_GDIEnhanceConstruction & FX_GDIBuff_EnhanceConstruction: FXShieldStructure + FXGDI_AcceleratedConstruction 图腾
+static func spawn_enhance_construction_fx(pos: Vector2, radius: float, targets: Array = []) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	layer.spawn_sprite("FXShieldStructure", pos, radius * 0.45, radius * 1.25, 0.78, Color(1.0, 0.86, 0.38, 0.92), true, 1.55)
+	layer.spawn_sprite("FXRing04", pos, radius * 0.25, radius * 1.12, 0.62, Color(1.0, 0.82, 0.34, 0.86), true, 1.45)
+	for t in targets:
+		if not is_instance_valid(t):
+			continue
+		layer.spawn_sprite("FXGDI_AcceleratedConstruction", t.global_position, 42.0, 54.0, 1.25, Color(1.0, 0.90, 0.42, 0.98), true, 1.60, 1, 1, 0.0, Vector2(0, -22.0), -46.0)
+	if targets.is_empty():
+		layer.spawn_sprite("FXGDI_AcceleratedConstruction", pos, 44.0, 56.0, 1.25, Color(1.0, 0.90, 0.42, 0.98), true, 1.60, 1, 1, 0.0, Vector2(0, -22.0), -40.0)
+
+## EA FX_GDIBuff_Overkill: 原版 FXGDI_SP_Overkill 全息图腾 + TargetingDecalOverkill
+static func spawn_overkill_fx(pos: Vector2, radius: float, targets: Array = []) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	spawn_power_ground_decal(pos, "TargetingDecalOverkill", radius * 0.72, 1.8, 0.65, Color(1.0, 0.65, 0.28, 0.95), true)
+	layer.spawn_sprite("FXRing04", pos, radius * 0.24, radius * 1.18, 0.56, Color(1.0, 0.56, 0.22, 0.94), true, 1.60)
+	for t in targets:
+		if not is_instance_valid(t):
+			continue
+		layer.spawn_sprite("FXGDI_SP_Overkill", t.global_position, 34.0, 44.0, 1.15, Color(1.0, 0.68, 0.30, 0.98), true, 1.65, 1, 1, 0.0, Vector2(0, -22.0), -34.0)
+	if targets.is_empty():
+		layer.spawn_sprite("FXGDI_SP_Overkill", pos, 44.0, 56.0, 1.15, Color(1.0, 0.68, 0.30, 0.98), true, 1.65, 1, 1, 0.0, Vector2(0, -22.0), -34.0)
+
+## EA SpecialPower_GDI_PersonalShields: TargetingDecalPointDefenceShields + FXShieldStructure 护盾脉冲
+static func spawn_personal_shields_fx(pos: Vector2, radius: float, targets: Array = []) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	spawn_power_ground_decal(pos, "TargetingDecalPointDefenceShields", radius * 0.65, 1.8, 0.62, Color(0.40, 0.88, 1.0, 0.95), true)
+	layer.spawn_sprite("FXShieldStructure", pos, radius * 0.35, radius * 1.22, 0.68, Color(0.38, 0.86, 1.0, 0.92), true, 1.55)
+	for t in targets:
+		if not is_instance_valid(t):
+			continue
+		layer.spawn_sprite("FXShieldStructure", t.global_position, 24.0, 52.0, 0.52, Color(0.45, 0.92, 1.0, 0.92), true, 1.55, 1, 1, 0.0, Vector2.ZERO, -14.0)
+		layer.spawn_sprite("FXLenzFlare03", t.global_position, 34.0, 12.0, 0.36, Color(0.55, 0.95, 1.0, 0.96), true, 1.60, 1, 1, 0.0, Vector2.ZERO, -18.0)
+
+## EA SpecialPower_GDI_MirrorCoat: TargetingDecalMirrorCoat + FXShieldStructure + 棱镜折射闪光
+static func spawn_mirror_coat_fx(pos: Vector2, radius: float, targets: Array = []) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	spawn_power_ground_decal(pos, "TargetingDecalMirrorCoat", radius * 0.68, 1.8, 0.65, Color(0.62, 0.96, 1.0, 0.95), true)
+	layer.spawn_sprite("FXShieldStructure", pos, radius * 0.32, radius * 1.20, 0.64, Color(0.66, 0.96, 1.0, 0.95), true, 1.65)
+	spawn_refract_shield_burst(pos)
+	for t in targets:
+		if not is_instance_valid(t):
+			continue
+		layer.spawn_sprite("FXLenzFlare03", t.global_position, 40.0, 14.0, 0.42, Color(0.72, 0.98, 1.0, 0.98), true, 1.70, 1, 1, 0.0, Vector2.ZERO, -16.0)
+
+## EA GDIMassPromotionWeapon (SHOW_FLASH): 原版 FXGDI_SP_BattleHardening 图腾 + 3D FXLEVELUPRAYS 上升金光柱
+static func spawn_mass_promotion_fx(pos: Vector2, radius: float, targets: Array = []) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	spawn_power_ground_decal(pos, "TargetingDecalBattleHardening", radius * 0.66, 2.0, 0.66, Color(1.0, 0.88, 0.38, 0.95), true)
+	layer.spawn_sprite("FXRing04", pos, radius * 0.28, radius * 1.22, 0.64, Color(1.0, 0.88, 0.36, 0.94), true, 1.60)
+	var rays_tex := Cnc4PowerFx3D.shared_prop_texture(layer, "levelup_rays")
+	for t in targets:
+		if not is_instance_valid(t):
+			continue
+		var tp: Vector2 = t.global_position
+		layer.spawn_sprite("FXGDI_SP_BattleHardening", tp, 36.0, 48.0, 1.25, Color(1.0, 0.92, 0.42, 0.98), true, 1.65, 1, 1, 0.0, Vector2(0, -24.0), -36.0)
+		layer.spawn_sprite("FXLenzFlare03", tp, 46.0, 14.0, 0.44, Color(1.0, 0.92, 0.50, 1.0), true, 1.70, 1, 1, 0.0, Vector2.ZERO, -18.0)
+		if rays_tex != null:
+			var rfx := Cnc4FlipSprite.new()
+			rfx.setup(rays_tex, tp, 56.0, 82.0, 0.78, Color(1.0, 0.92, 0.44, 0.96), true, 1.65, 1, 1, 0.0, Vector2(0, -22.0), -28.0)
+			layer.attach_fx(rfx)
+	if targets.is_empty():
+		layer.spawn_sprite("FXGDI_SP_BattleHardening", pos, 46.0, 58.0, 1.25, Color(1.0, 0.92, 0.42, 0.98), true, 1.65, 1, 1, 0.0, Vector2(0, -24.0), -36.0)
+
+## EA FX_GDIBuff_Resonance: 原版 FXGDI_SP_DisplacementField 全息图腾 + GDISonicResonator_Rings (FXMGDefense)
+static func spawn_resonance_fx(pos: Vector2, radius: float, targets: Array = [], initial := true) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	if initial:
+		spawn_power_ground_decal(pos, "TargetingDecalDisplacementField", radius * 0.72, 2.4, 0.65, Color(0.45, 0.80, 1.0, 0.92), true, 0.45)
+	layer.spawn_sprite("FXMGDefense", pos, radius * 0.48, radius * 1.15, 0.62 if initial else 0.44, Color(0.42, 0.78, 1.0, 0.84 if initial else 0.50), true, 1.55)
+	layer.spawn_sprite("FXSonicShockwave", pos, radius * 0.24, radius * 1.10, 0.46, Color(0.45, 0.82, 1.0, 0.76 if initial else 0.42), true, 1.50)
+	for t in targets:
+		if not is_instance_valid(t):
+			continue
+		var tp: Vector2 = t.global_position
+		if initial:
+			layer.spawn_sprite("FXGDI_SP_DisplacementField", tp, 34.0, 44.0, 1.15, Color(0.52, 0.88, 1.0, 0.98), true, 1.60, 1, 1, 0.0, Vector2(0, -22.0), -34.0)
+		layer.spawn_sprite("FXMGDefense", tp, 24.0, 48.0, 0.42, Color(0.48, 0.84, 1.0, 0.88), true, 1.55, 1, 1, 0.0, Vector2.ZERO, -12.0)
+
+## EA FX_GDISonic_Artillery_Hit & FX_EMPEE: 声波火炮天降尾迹 + 10 层原版声波爆轰与 5x5 电磁闪电
+static func spawn_sonic_artillery_strike(pos: Vector2, radius := 115.0) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	var sc := clampf(radius / 95.0, 0.85, 1.65)
+	# GDISonicArt_Trail (天降 FXMissileStreak 轨迹)
+	var sky_off := RA2Art.art_dir(Vector2(0.0, -340.0))
+	var trail := layer.spawn_laser("FXMissileStreak", "FXEnergyBeam", pos + sky_off, pos, 14.0, 0.24, Color(0.48, 0.86, 1.0, 0.92), 1.0, 0.35, 0.0, -3.2, 1.55, pos, pos)
+	if trail != null:
+		trail.sky_lift = 36.0
+	# GDISonicHit_Blast / Flash / Light / Shockwave / Sphere / BlastCap / Sparks / Zaps
+	layer.spawn_sprite("FXFireBlast_5x5", pos, 36.0 * sc, 92.0 * sc, 0.56, Color(0.50, 0.88, 1.0, 0.96), true, 1.55, 5, 5)
+	layer.spawn_sprite("FXBlast01", pos, 44.0 * sc, 96.0 * sc, 0.28, Color(0.58, 0.92, 1.0, 0.98), true, 1.70)
+	layer.spawn_sprite("FXSonicShockwave", pos, 28.0 * sc, radius * 1.48, 0.44, Color(0.44, 0.84, 1.0, 0.98), true, 1.68)
+	layer.spawn_sprite("FXEmpDistort", pos, 24.0 * sc, radius * 1.28, 0.38, Color(0.42, 0.86, 1.0, 0.90), true, 1.60)
+	layer.spawn_sprite("FXBullethitAlien", pos, 26.0 * sc, 72.0 * sc, 0.42, Color(0.55, 0.92, 1.0, 0.94), true, 1.55)
+	layer.spawn_sprite("FXLenzFlare01", pos, 76.0 * sc, 22.0 * sc, 0.38, Color(0.65, 0.95, 1.0, 1.0), true, 1.75)
+	layer.spawn_sprite("FXLightning01Centered_5x5", pos, 54.0 * sc, 96.0 * sc, 0.48, Color(0.52, 0.92, 1.0, 0.98), true, 1.70, 5, 5, randf() * TAU, Vector2.ZERO, -10.0)
+	layer.spawn_sprite("FXNukeMarkA", pos, 24.0 * sc, 64.0 * sc, 0.52, Color(0.68, 0.78, 0.86, 0.45), false, 1.0)
+	for i in 10:
+		var ang := TAU * float(i) / 10.0 + randf_range(-0.2, 0.2)
+		var v := Vector2.from_angle(ang) * randf_range(55.0, 128.0)
+		layer.spawn_sprite("FXtracersGDIDiscThrower" if i % 2 == 0 else "FXEmbersLight_Blue", pos, 16.0, 5.0, randf_range(0.28, 0.52), Color(0.52, 0.92, 1.0, 0.98), true, 1.65, 1, 1, _iso_angle(v), v)
+
+## EA GDISeismicDisturbance (FX_Earthquake_CameraShake & FX_SeismicSlow_SeismicDistrubance):
+## 原版 FXTiberium_Blast_Cracks 大地裂缝贴花 + Earthquake_Dust(FXSmokeBallA) + Groundpound_Shockwave(FXRing01) + Groundpound_Debris(FXRocks) + Crystal_Ring(FX_Blades_White)
+static func spawn_seismic_disturbance_fx(pos: Vector2, radius := 480.0, first_wave := false, victims: Array = []) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	if first_wave:
+		spawn_power_ground_decal(pos, "FXTiberium_Blast_Cracks", radius * 0.78, 12.0, 0.88, Color(0.95, 0.90, 0.82, 0.92), false)
+		spawn_power_ground_decal(pos, "TargetingDecalSeismicDisturbance", radius * 0.55, 2.2, 0.55, Color(1.0, 0.62, 0.30, 0.90), true)
+	layer.spawn_sprite("FXRing01", pos, radius * 0.14, radius * 1.15, 0.68, Color(1.0, 0.72, 0.38, 0.92), true, 1.55)
+	layer.spawn_sprite("FXSonicShockwave", pos, radius * 0.12, radius * 1.02, 0.58, Color(0.96, 0.66, 0.34, 0.76), true, 1.45)
+	for i in 12:
+		var ang := TAU * float(i) / 12.0 + randf_range(-0.18, 0.18)
+		var dir := Vector2.from_angle(ang)
+		var dist := radius * randf_range(0.18, 0.76)
+		var pt := pos + dir * dist
+		layer.spawn_sprite("FXSmokeBallA", pt, 42.0, 108.0, 1.05, Color(0.72, 0.66, 0.54, 0.56), false, 1.0, 1, 1, randf() * TAU, dir * 32.0 + Vector2(0, -18.0), 4.0)
+		layer.spawn_sprite("FXRocks", pt, 16.0, 10.0, 0.64, Color(0.64, 0.58, 0.48, 0.90), false, 1.0, 1, 1, randf() * TAU, dir * randf_range(44.0, 96.0) + Vector2(0, -56.0))
+	for i in 8:
+		var ang_b := TAU * float(i) / 8.0 + randf_range(-0.2, 0.2)
+		var pt_b := pos + Vector2.from_angle(ang_b) * (radius * randf_range(0.15, 0.65))
+		layer.spawn_sprite("FX_Blades_White", pt_b, 26.0, 48.0, 0.55, Color(0.95, 0.78, 0.52, 0.88), true, 1.45, 1, 1, randf() * TAU)
+	for v in victims:
+		if not is_instance_valid(v):
+			continue
+		layer.spawn_sprite("FX_Blades_White", v.global_position, 24.0, 44.0, 0.52, Color(0.98, 0.82, 0.54, 0.92), true, 1.50, 1, 1, randf() * TAU)
+
+## EA GDIFirehawkAirstrike: 原版 3 架 3D GUAircraftM_SKN 火鹰俯冲编队 + 投弹火焰 + FX_GDIMissileHeavyMiss 爆轰
+static func spawn_firehawk_salvo_fx(from_pos: Vector2, drop_pt: Vector2, lift := 115.0) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	var dir := from_pos.direction_to(drop_pt)
+	layer.spawn_sprite("FXGDICannonFlash", from_pos, 32.0, 44.0, 0.18, Color(1.0, 0.82, 0.46, 0.96), true, 1.50, 1, 1, _iso_angle(dir) + PI, Vector2.ZERO, -lift)
+	layer.spawn_sprite("FXLenzFlare04", from_pos, 36.0, 12.0, 0.20, Color(1.0, 0.76, 0.34, 0.98), true, 1.60, 1, 1, 0.0, Vector2.ZERO, -lift)
+	var streak := layer.spawn_laser("FXMissileStreak", "FXEnergyBeam", from_pos, drop_pt, 8.0, 0.28, Color(1.0, 0.78, 0.40, 0.88), 1.0, 0.35, 0.0, -2.6, 1.45, from_pos, drop_pt)
+	if streak != null:
+		streak.sky_lift = maxf(6.0, lift / 10.0)
+
+static func spawn_firehawk_impact_fx(pos: Vector2, radius := 120.0) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	var sc := clampf(radius / 95.0, 0.95, 1.75)
+	layer.spawn_sprite("FXBlast01", pos, 46.0 * sc, 96.0 * sc, 0.28, Color(1.0, 0.86, 0.52, 0.98), true, 1.70)
+	layer.spawn_sprite("FXFireScroll2", pos, 42.0 * sc, 92.0 * sc, 0.56, Color(1.0, 0.78, 0.38, 0.96), true, 1.60, 4, 4)
+	layer.spawn_sprite("FXFlamesOrange_6x6", pos, 50.0 * sc, 108.0 * sc, 0.54, Color(1.0, 0.86, 0.58, 1.0), true, 1.60, 6, 6, 0.0, Vector2(0, -14.0), -12.0)
+	layer.spawn_sprite("FXLenzFlare04", pos, 88.0 * sc, 24.0 * sc, 0.38, Color(1.0, 0.82, 0.44, 1.0), true, 1.80)
+	layer.spawn_sprite("FXSmoke01", pos, 38.0 * sc, 98.0 * sc, 1.05, Color(0.28, 0.26, 0.24, 0.65), false, 1.0, 1, 1, randf() * TAU, Vector2(0, -26.0), -10.0)
+	layer.spawn_sprite("FXRing01", pos, 24.0 * sc, radius * 1.25, 0.44, Color(1.0, 0.70, 0.32, 0.82), true, 1.50)
+	for i in 8:
+		var ang := TAU * float(i) / 8.0 + randf_range(-0.2, 0.2)
+		var v := Vector2.from_angle(ang) * randf_range(50.0, 125.0) + Vector2(0, -36.0)
+		layer.spawn_sprite("FX_Debris01" if i % 2 == 0 else "FXEmbersLight", pos, 14.0, 6.0, 0.52, Color(1.0, 0.74, 0.36, 0.95) if i % 2 == 1 else Color(0.52, 0.48, 0.44, 0.88), i % 2 == 1, 1.55, 1, 1, _iso_angle(v), v)
+
+## EA FXIONCANNONEXPLOSION: 轨道离子炮锁定启动时挂载原版 17 子网格 225 帧 3D 光束动画 + TargetingDecalIonCannonStrike
+static func spawn_ion_cannon_lock_fx(pos: Vector2, radius := 240.0, duration := 2.4) -> void:
+	var layer := _layer()
+	if layer == null:
+		return
+	spawn_power_ground_decal(pos, "TargetingDecalIonCannonStrike", radius * 0.78, duration + 0.8, 0.74, Color(0.45, 0.94, 1.0, 0.96), true, 0.28)
+	var node := Cnc4PowerFx3D.IonCannonStrike3DNode.new()
+	if node.setup(pos, radius, duration):
+		layer.attach_fx(node)
+	else:
+		node.free()
+
+## EA GDIStructureJProps.xml: 离子炮 2.4s 聚焦期地面落点火花与无头回退光束
 static func tick_ion_cannon_converge(strike: Dictionary, delta: float) -> void:
 	var layer := _layer()
 	if layer == null:
 		return
 	var acc := float(strike.get("_fx_acc", 0.0)) + delta
-	if acc < 0.22:
+	if acc < 0.24:
 		strike["_fx_acc"] = acc
 		return
 	strike["_fx_acc"] = 0.0
@@ -409,38 +768,42 @@ static func tick_ion_cannon_converge(strike: Dictionary, delta: float) -> void:
 	var cur_r := maxf(8.0, rad * 0.72 * frac)
 	var spin := (1.0 - frac) * TAU * 1.4
 	var sky_off := RA2Art.art_dir(Vector2(0.0, -520.0))
-	for i in 6:
-		var ang := spin + TAU * float(i) / 6.0
+	for i in 7:
+		var ang := spin + TAU * float(i) / 7.0
 		var pt := pos + Vector2.from_angle(ang) * cur_r
-		var b := layer.spawn_laser("FXGDILaser", "FXEnergyBeam", pt + sky_off, pt, 8.0, 0.26, Color(0.45, 0.90, 1.0, 0.85), 0.9, 0.24, 0.0, -2.2, 1.50, pt, pt)
-		if b != null:
-			b.sky_lift = 44.0
-		layer.spawn_sprite("FXLenzFlare01", pt, 24.0, 8.0, 0.22, Color(0.50, 0.94, 1.0, 0.90), true, 1.55)
+		layer.spawn_sprite("FXLenzFlare02", pt, 26.0, 10.0, 0.24, Color(0.50, 0.94, 1.0, 0.92), true, 1.60)
+		if DisplayServer.get_name() == "headless":
+			var b := layer.spawn_laser("FXIonCannon", "FXEnergyBeam", pt + sky_off, pt, 8.0, 0.26, Color(0.45, 0.90, 1.0, 0.85), 0.9, 0.24, 0.0, -2.2, 1.50, pt, pt)
+			if b != null:
+				b.sky_lift = 44.0
 
-## EA GDIStructureJProps.xml: 轨道离子炮毁灭打击（垂直主光柱 + 能量芯 + 6 束合拢副柱 + 多层蓝白柱状核爆）
+## EA FX_GDI_IonCannon_Shockwave: 轨道离子炮毁灭爆发（FXIonCannonBlast_6x6 6x6 核爆 + FXIonLightning_5x5 + FXIonPulse + 三层 IonCannonAfterRing + FXDebris02）
 static func spawn_ion_cannon_strike(pos: Vector2, radius := 240.0) -> void:
 	var layer := _layer()
 	if layer == null:
 		return
 	var sky_off := RA2Art.art_dir(Vector2(0.0, -540.0))
-	var main_b := layer.spawn_laser("FXGDILaser", "FXEnergyBeam", pos + sky_off, pos, 44.0, 1.25, Color(0.48, 0.94, 1.0, 1.0), 0.8, 0.20, 0.0, -2.8, 1.75, pos, pos)
+	var main_b := layer.spawn_laser("FXIonCannon", "FXEnergyBeam", pos + sky_off, pos, 46.0, 1.35, Color(0.52, 0.95, 1.0, 1.0), 0.8, 0.20, 0.0, -2.8, 1.80, pos, pos)
 	if main_b != null:
 		main_b.sky_lift = 48.0
-	var core_b := layer.spawn_laser("FXGDILaser_Secondary", "FXRailDistort02", pos + sky_off, pos, 22.0, 1.15, Color(0.86, 0.98, 1.0, 0.96), 2.2, 0.8, 1.1, 0.0, 1.65, pos, pos)
+	var core_b := layer.spawn_laser("FXIonCannonFire", "FXRailDistort02", pos + sky_off, pos, 24.0, 1.20, Color(0.86, 0.98, 1.0, 0.96), 2.2, 0.8, 1.1, 0.0, 1.70, pos, pos)
 	if core_b != null:
 		core_b.sky_lift = 48.0
-	for i in 6:
-		var ang := TAU * float(i) / 6.0
-		var pt := pos + Vector2.from_angle(ang) * 28.0
-		var aux := layer.spawn_laser("FXGDILaser", "FXEnergyBeam", pt + sky_off, pt, 10.0, 0.65, Color(0.40, 0.86, 1.0, 0.85), 0.9, 0.24, 0.0, -2.4, 1.55, pt, pt)
-		if aux != null:
-			aux.sky_lift = 44.0
-	spawn_death_explosion(pos, 2.5)
-	layer.spawn_sprite("FXSonicShockwave", pos, 48.0, radius * 1.45, 0.65, Color(0.45, 0.92, 1.0, 0.98), true, 1.75)
-	layer.spawn_sprite("FXRing01", pos, 36.0, radius * 1.65, 0.72, Color(0.32, 0.82, 1.0, 0.85), true, 1.60)
-	layer.spawn_sprite("FXFlamesBlue_6x6", pos, 76.0, 196.0, 0.75, Color(0.48, 0.90, 1.0, 0.98), true, 1.70, 6, 6, 0.0, Vector2(0, -32.0), -26.0)
-	layer.spawn_sprite("FXLenzFlare03", pos, 160.0, 42.0, 0.62, Color(0.75, 0.98, 1.0, 1.0), true, 1.85, 1, 1, 0.0, Vector2.ZERO, -20.0)
-	spawn_repair_pulse(pos, radius, Color(0.45, 0.95, 1.0, 0.98))
+	# 原版 FXIonCannonBlast_6x6 柱状蓝白核爆 + FXIonLightning_5x5 / FXLightning01_5x5 闪电
+	layer.spawn_sprite("FXIonCannonBlast_6x6", pos, 96.0, radius * 1.48, 0.95, Color(0.62, 0.95, 1.0, 1.0), true, 1.80, 6, 6, 0.0, Vector2(0, -28.0), -24.0)
+	layer.spawn_sprite("FXIonPulse", pos, 54.0, radius * 1.65, 0.72, Color(0.45, 0.92, 1.0, 0.98), true, 1.75)
+	layer.spawn_sprite("FXIonLightning_5x5", pos, 92.0, radius * 1.15, 0.62, Color(0.68, 0.96, 1.0, 1.0), true, 1.80, 5, 5, 0.0, Vector2.ZERO, -32.0)
+	layer.spawn_sprite("FXLightning01_5x5", pos, 84.0, radius * 1.05, 0.54, Color(0.55, 0.92, 1.0, 0.96), true, 1.75, 5, 5, randf() * TAU, Vector2.ZERO, -18.0)
+	# IonCannonAfterRing / Bottom / Top (三层 FXRing01)
+	layer.spawn_sprite("FXRing01", pos, 36.0, radius * 1.72, 0.85, Color(0.42, 0.90, 1.0, 0.94), true, 1.65)
+	layer.spawn_sprite("FXRing01", pos, 24.0, radius * 1.40, 0.72, Color(0.68, 0.96, 1.0, 0.88), true, 1.60, 1, 1, 0.0, Vector2(0, -18.0), -26.0)
+	layer.spawn_sprite("FXRing01", pos, 20.0, radius * 1.18, 0.66, Color(0.48, 0.92, 1.0, 0.84), true, 1.55, 1, 1, 0.0, Vector2(0, -34.0), -54.0)
+	layer.spawn_sprite("FXBloomAdd", pos, 180.0, 56.0, 0.65, Color(0.75, 0.98, 1.0, 1.0), true, 1.85, 1, 1, 0.0, Vector2.ZERO, -20.0)
+	# IonCannonAfterDebris (FXDebris02)
+	for i in 12:
+		var ang := TAU * float(i) / 12.0 + randf_range(-0.2, 0.2)
+		var v := Vector2.from_angle(ang) * randf_range(68.0, 155.0) + Vector2(0, -52.0)
+		layer.spawn_sprite("FXDebris02", pos, 16.0, 8.0, 0.82, Color(0.62, 0.70, 0.78, 0.90), false, 1.0, 1, 1, randf() * TAU, v)
 	_spawn_blue_sparks(layer, pos, Vector2.UP, 14)
 
 ## EA GDIInfantryWProps.xml: 区域队长 5 束旋转迷你轨道离子炮打击
@@ -449,7 +812,7 @@ static func spawn_mini_ion_strike(pos: Vector2) -> void:
 	if layer == null:
 		return
 	var sky_off := RA2Art.art_dir(Vector2(0.0, -400.0))
-	var main_b := layer.spawn_laser("FXGDILaser", "FXEnergyBeam", pos + sky_off, pos, 16.0, 0.42, Color(0.55, 0.94, 1.0, 0.96), 0.9, 0.24, 0.0, -2.4, 1.60, pos, pos)
+	var main_b := layer.spawn_laser("FXIonCannon", "FXEnergyBeam", pos + sky_off, pos, 16.0, 0.42, Color(0.55, 0.94, 1.0, 0.96), 0.9, 0.24, 0.0, -2.4, 1.60, pos, pos)
 	if main_b != null:
 		main_b.sky_lift = 36.0
 	for i in 5:
@@ -459,35 +822,24 @@ static func spawn_mini_ion_strike(pos: Vector2) -> void:
 		if aux != null:
 			aux.sky_lift = 34.0
 	layer.spawn_sprite("FXSonicShockwave", pos, 18.0, 64.0, 0.34, Color(0.45, 0.90, 1.0, 0.92), true, 1.55)
-	layer.spawn_sprite("FXFlamesBlue_6x6", pos, 28.0, 64.0, 0.38, Color(0.52, 0.90, 1.0, 0.95), true, 1.55, 6, 6, 0.0, Vector2(0, -14.0), -10.0)
+	layer.spawn_sprite("FXIonCannonBlast_6x6", pos, 28.0, 64.0, 0.42, Color(0.58, 0.92, 1.0, 0.96), true, 1.60, 6, 6, 0.0, Vector2(0, -12.0), -10.0)
 	layer.spawn_sprite("FXLenzFlare01", pos, 54.0, 16.0, 0.30, Color(0.65, 0.96, 1.0, 1.0), true, 1.65)
 	_spawn_blue_sparks(layer, pos, Vector2.UP, 6)
 
-## 轨道空投通用垂直信标光柱 + 落地尘爆（精英工程师 / 补给箱 / EMP 地雷空投）
-static func spawn_orbital_drop_beam(pos: Vector2, tint := Color(0.48, 0.90, 1.0, 0.96), radius := 64.0) -> void:
-	var layer := _layer()
-	if layer == null:
-		return
-	var sky_off := RA2Art.art_dir(Vector2(0.0, -440.0))
-	var b := layer.spawn_laser("FXGDILaser", "FXEnergyBeam", pos + sky_off, pos, 18.0, 0.52, tint, 0.8, 0.22, 0.0, -2.4, 1.50, pos, pos)
-	if b != null:
-		b.sky_lift = 42.0
-	var b2 := layer.spawn_laser("FXGDILaser_Secondary", "FXRailDistort02", pos + sky_off, pos, 6.0, 0.60, Color(tint.r, tint.g, tint.b, 0.65), 1.8, 0.8, 0.75, 0.0, 1.25, pos, pos)
-	if b2 != null:
-		b2.sky_lift = 42.0
-	layer.spawn_sprite("FXArtilleryBlast_4x4", pos, 22.0, 52.0, 0.56, Color(0.76, 0.70, 0.58, 0.50), false, 1.0, 4, 4, randf() * TAU, Vector2.ZERO, 4.0)
-	spawn_ability_cast_burst(pos, tint, radius)
+## 轨道空投兼容入口（转调原版 3D 小型空降舱 GDI_DROPPOD_SML_SKN）
+static func spawn_orbital_drop_beam(pos: Vector2, _tint := Color(0.48, 0.90, 1.0, 0.96), radius := 64.0) -> void:
+	spawn_small_droppod(pos, "engineer", "TargetingDecalTechSupport", radius)
 
-## EMP 电磁冲击波与蓝电爆发（聚焦塔 EMP 模式 / 传导者静滞场 / EMP 地雷）
+## EA FX_EMPEE: EMP 电磁冲击波与 5x5 蓝电弧爆发（聚焦塔 EMP 模式 / 传导者静滞场 / EMP 地雷）
 static func spawn_emp_burst(pos: Vector2, radius := 52.0) -> void:
 	var layer := _layer()
 	if layer == null:
 		return
+	layer.spawn_sprite("FXLightning01Centered_5x5", pos, maxf(38.0, radius * 0.88), maxf(76.0, radius * 1.55), 0.48, Color(0.48, 0.92, 1.0, 0.98), true, 1.72, 5, 5, randf() * TAU, Vector2.ZERO, -8.0)
 	layer.spawn_sprite("FXEmpDistort", pos, 22.0, maxf(64.0, radius * 1.45), 0.36, Color(0.42, 0.88, 1.0, 0.95), true, 1.65)
-	layer.spawn_sprite("FXRing01", pos, 16.0, maxf(56.0, radius * 1.35), 0.38, Color(0.35, 0.84, 1.0, 0.82), true, 1.55)
+	layer.spawn_sprite("FXRing04", pos, 18.0, maxf(58.0, radius * 1.38), 0.40, Color(0.38, 0.86, 1.0, 0.86), true, 1.55)
 	layer.spawn_sprite("FXLenzFlare01", pos, 44.0, 14.0, 0.28, Color(0.55, 0.94, 1.0, 1.0), true, 1.65)
-	spawn_repair_pulse(pos, radius, Color(0.35, 0.88, 1.0, 0.92))
-	_spawn_blue_sparks(layer, pos, Vector2.UP, 7)
+	_spawn_blue_sparks(layer, pos, Vector2.UP, 8)
 
 ## EA GDIVehicleAKGravityLaser FX_GravityLaser_Hit: 雷头重力激光漩涡冲击
 static func spawn_gravity_burst(pos: Vector2, radius := 80.0) -> void:
@@ -553,18 +905,25 @@ static func spawn_arc_ordnance(from_pos: Vector2, to_pos: Vector2, duration: flo
 	node.setup(from_pos, to_pos, duration, kind, follow_target, attach_dur)
 	layer.attach_fx(node)
 
-## 火鹰编队空袭超音速 3 机编队拉烟掠过演出
-static func spawn_airstrike_flyby(center: Vector2, count := 3) -> void:
+## EA GDIFirehawkAirstrike: 贴地 TargetingDecalFireHawkAirstrike + 3 架原版 3D 火鹰 (GUAircraftM_SKN) 俯冲编队
+static func spawn_airstrike_flyby(center: Vector2, count := 3, house_col := Color(0.94, 0.71, 0.16, 1.0)) -> void:
 	var layer := _layer()
 	if layer == null:
 		return
+	spawn_warning_flare(center, "TargetingDecalFireHawkAirstrike", 150.0, 2.2)
 	var dir := Vector2(0.88, -0.47).normalized()
 	var side := dir.orthogonal()
 	for i in count:
-		var lane := (float(i) - float(count - 1) * 0.5) * 44.0
-		var p_from := center - dir * 560.0 + side * lane
-		var p_to := center + dir * 560.0 + side * lane
-		spawn_arc_ordnance(p_from, p_to, 1.25 + float(i) * 0.35, "firehawk_flyby")
+		var lane := (float(i) - float(count - 1) * 0.5) * 52.0
+		var drop_pt := center + Vector2(-75.0 + float(i) * 75.0, -25.0 + float(i) * 25.0)
+		var p_from := drop_pt - dir * 620.0 + side * lane
+		var p_to := drop_pt + dir * 620.0 + side * lane
+		var hawk := Cnc4PowerFx3D.FirehawkStrike3DNode.new()
+		if hawk.setup(p_from, p_to, drop_pt, 1.35 + float(i) * 0.36, house_col):
+			layer.attach_fx(hawk)
+		else:
+			hawk.free()
+			spawn_arc_ordnance(p_from, p_to, 1.25 + float(i) * 0.35, "firehawk_flyby")
 
 static func spawn_build_beam(from_pos: Vector2, to_pos: Vector2) -> void:
 	var layer := _layer()
@@ -612,6 +971,22 @@ static func spawn_refract_shield_hit(pos: Vector2, from_dir: Vector2) -> void:
 	var d := from_dir.normalized() if not from_dir.is_zero_approx() else Vector2.UP
 	layer.spawn_sprite("FXLenzFlare03", pos + d * 12.0, 42.0, 14.0, 0.24, Color(0.48, 0.95, 1.0, 1.0), true, 1.65, 1, 1, 0.0, Vector2.ZERO, -16.0)
 	_spawn_blue_sparks(layer, pos + d * 12.0, d, 5)
+
+# GDIVehicleD weapon slot 4 uses LaserStateID 1 and signed, non-scrolling UVs.
+static func spawn_taunt_laser(mammoth: Unit, victim: Unit) -> void:
+	var layer := _layer()
+	if layer == null: return
+	var bone := "FXTAUNTWEAPON01"
+	var model = mammoth._ra3_model
+	if model != null and not model.bone_indices.has(bone): bone = ""
+	var start: Vector2 = model.bone_world(bone) if model != null and not bone.is_empty() else mammoth._weapon_muzzle(0)
+	var end := beam_endpoint(mammoth, victim)
+	var beam := layer.spawn_laser("FXObeliskLaser", "FXEnergyBeam", start, end, 1.0, 2.0, Color.WHITE, 1.0, -1.0, 0.0, 0.0, 4.0)
+	if beam == null: return
+	_anchor_laser(beam, mammoth.get_instance_id(), bone, 0, victim)
+	beam.follow_target_id = victim.get_instance_id()
+	beam._mat.set_shader_parameter("v_tile1", 1.0)
+	beam._mat.set_shader_parameter("v_tile2", -1.0)
 
 ## 猛犸坦克 Mk.IV Q「激光嘲讽护盾」开启爆发
 static func spawn_taunt_shield_burst(pos: Vector2, radius := 280.0) -> void:
@@ -701,6 +1076,8 @@ static func tick_ability_aura_fx(unit, delta: float) -> void:
 		var sdir_o := Vector2.from_angle(ang_o)
 		var vel_o := sdir_o * randf_range(24.0, 52.0) + Vector2(0.0, -16.0)
 		layer.spawn_sprite("FXEmbersLight_Blue", pos + sdir_o * (rad * 0.65), 11.0, 4.0, 0.26, col_o, true, 1.60, 1, 1, _iso_angle(vel_o), vel_o, lift - 18.0)
+		if rapid_on and randf() < 0.32:
+			layer.spawn_sprite("FXGDI_SP_Overkill", pos, 24.0, 32.0, 0.65, Color(1.0, 0.68, 0.30, 0.88), true, 1.55, 1, 1, 0.0, Vector2(0, -18.0), lift - 30.0)
 	elif temp_sh_on:
 		var ang_sh := randf() * TAU
 		var d_sh := Vector2.from_angle(ang_sh)
@@ -721,9 +1098,9 @@ static func fire_unit(unit, target, muzzle: Vector2, _barrel_idx: int, miss_over
 	unit.special["cnc4_muzzle_flash"] = 0.22
 	unit.special["cnc4_fire_anim"] = 0.52
 	unit.special["cnc4_recoil"] = 1.0
-	var cur_barrel := _barrel_idx if fx_kind == "repair_beam" else int(unit.special.get("cnc4_barrel", 0)) % 2
+	var cur_barrel := _barrel_idx if fx_kind == "repair_beam" else launch_index(unit, target)
 	unit.special["cnc4_last_barrel"] = cur_barrel
-	unit.special["cnc4_barrel"] = (cur_barrel + 1) % 2
+	unit.special["cnc4_barrel"] = (cur_barrel + 1) % (3 if unit.unit_id == "C4GDI_JUGGERNAUT" else 2)
 	unit.special["_cnc4_charge_acc"] = 0.0
 	var is_miss := miss_override.is_finite()
 	var end: Vector2 = miss_override if is_miss else (aim_override if aim_override.is_finite() else (Effects.hit_position(target) if is_instance_valid(target) else muzzle + Vector2.from_angle(float(unit.turret_angle)) * 160.0))
@@ -749,6 +1126,10 @@ static func fire_unit(unit, target, muzzle: Vector2, _barrel_idx: int, miss_over
 				spawn_miss_popup(target.global_position)
 	var strong_cnt := Cnc4GdiAbilities.is_strong_counter(unit.weapon, target)
 	var primary_bone := "FXWEAPON01" if fx_kind == "titan_laser" else ""
+	if unit.unit_id == "C4GDI_KODIAK" and _barrel_idx in [0,1,2]:
+		var mounts = preload("res://scripts/units/cnc4_mounts.gd")
+		primary_bone = mounts.port(mounts.MAIN[_barrel_idx],int(unit.special.get("cnc4_port",0)))
+	elif unit.unit_id == "C4GDI_WOLF": primary_bone = "FXMUZZLE02" if _barrel_idx == 1 else "FXMUZZLE01"
 	_emit_fire(fx_kind, muzzle, end, target, unit.weapon, extra_muzzle, elite or strong_cnt or Cnc4GdiAbilities.is_active(unit, "allied_cnc4_overcharge") or Cnc4GdiAbilities.is_active(unit, "allied_cnc4_twin_laser"), bool(unit.special.get("cnc4_crate_upgrade", false)), unit.get_instance_id(), primary_bone, cur_barrel, is_miss)
 
 static func fire_paired_weapon(unit, target, muzzle: Vector2, paired_weapon: Dictionary) -> void:
@@ -756,7 +1137,7 @@ static func fire_paired_weapon(unit, target, muzzle: Vector2, paired_weapon: Dic
 	if fx_kind.is_empty():
 		return
 	var end: Vector2 = Effects.hit_position(target) if is_instance_valid(target) else muzzle + Vector2.from_angle(float(unit.turret_angle)) * 160.0
-	var elite := int(unit.veteran_level) >= 2
+	var elite := unit is Unit and int(unit.veteran_level) >= 2
 	var strong_cnt := Cnc4GdiAbilities.is_strong_counter(paired_weapon, target)
 	var pbone := str(paired_weapon.get("muzzle_bone", ""))
 	_emit_fire(fx_kind, muzzle, end, target, paired_weapon, Vector2.INF, elite or strong_cnt or Cnc4GdiAbilities.is_active(unit, "allied_cnc4_overcharge"), false, unit.get_instance_id(), pbone, -1)
@@ -1003,13 +1384,23 @@ static func _emit_fire(fx_kind: String, muzzle: Vector2, end: Vector2, target, w
 			var first := layer.get_child_count()
 			_particles(layer, ["HealingBeamFireFlash", "HealingBeamFireSmoke"], muzzle, 1.0, dir)
 			_anchor_muzzle_sprites(layer, first, actor_id, anchor_bone, anchor_barrel, muzzle, screen_ang, dir)
-			var projected := is_instance_valid(target) and Ra3World3DStage.stage_active_for_actor(actor)
-			var hit: Vector2 = target.global_position if projected else end
-			var br := layer.spawn_laser("FXGDIHealingBeam", "FXLaserOverlay", muzzle, hit, 5.0 / LASER_WIDTH_SCALE, 0.30, Color.WHITE, 0.9, 0.12, 0.8, 0.0, 1.35)
-			_anchor_laser(br, actor_id, anchor_bone, anchor_barrel, target)
-			if br != null and is_instance_valid(target):
-				br.repair_target_id = target.get_instance_id()
-			_particles(layer, ["HealingBeamHit"], hit, 1.0, Vector2.ZERO, -Effects.hit_lift(target) if projected else 0.0)
+			if is_instance_valid(target) and Ra3World3DStage.stage_active_for_actor(actor):
+				_repair_ra3_map(layer, muzzle, target, actor_id, anchor_bone, anchor_barrel)
+			else:
+				_repair_ra2_map(layer, muzzle, end, target, actor_id, anchor_bone, anchor_barrel)
+
+static func _repair_ra2_map(layer: Cnc4FxLayer, muzzle: Vector2, end: Vector2, target, actor_id: int, bone: String, barrel: int) -> void:
+	_emit_repair(layer, muzzle, end, target, actor_id, bone, barrel, 0.0)
+
+static func _repair_ra3_map(layer: Cnc4FxLayer, muzzle: Vector2, target, actor_id: int, bone: String, barrel: int) -> void:
+	_emit_repair(layer, muzzle, target.global_position, target, actor_id, bone, barrel, -Effects.hit_lift(target))
+
+static func _emit_repair(layer: Cnc4FxLayer, muzzle: Vector2, hit: Vector2, target, actor_id: int, anchor_bone: String, anchor_barrel: int, lift: float) -> void:
+	var br := layer.spawn_laser("FXGDIHealingBeam", "FXLaserOverlay", muzzle, hit, 5.0 / LASER_WIDTH_SCALE, 0.30, Color.WHITE, 0.9, 0.12, 0.8, 0.0, 1.35)
+	_anchor_laser(br, actor_id, anchor_bone, anchor_barrel, target)
+	if br != null and is_instance_valid(target):
+		br.repair_target_id = target.get_instance_id()
+	_particles(layer, ["HealingBeamHit"], hit, 1.0, Vector2.ZERO, lift)
 
 ## 100% 原生 C&C4 贴图弹体渲染（彻底淘汰 draw_line 假弹丸）：已处于 Projectile._draw() 的 Iso.begin(self) 直立空间内
 static func draw_projectile(proj: Node2D, fx_kind: String, heading: Vector2, lift: float, elite := false) -> bool:
@@ -1201,12 +1592,11 @@ static func impact_at(fx_kind: String, pos: Vector2, aoe := 0.0, impact_sound :=
 	var layer := _layer()
 	if layer == null:
 		return false
-	var lift := 0.0
-	if not profile.is_empty() and is_instance_valid(target) and Effects.hit_lift(target) > 0.0 and Ra3World3DStage.stage_active_for_actor(target):
-		lift = -Effects.hit_lift(target)
-		pos -= RA2Art.art_dir(Vector2(0.0, lift))
-	if not profile.is_empty() and _particles(layer, profile[_target_group(target)], pos, profile.scale, Vector2.ZERO, lift):
-		return true
+	if not profile.is_empty() and is_instance_valid(target) and Ra3World3DStage.stage_active_for_actor(target):
+		return _impact_ra3_map(layer, profile, pos, target, fx_kind, aoe)
+	return _impact_ra2_map(layer, profile, pos, target, fx_kind, aoe)
+
+static func _impact_fallback(layer: Cnc4FxLayer, fx_kind: String, pos: Vector2, aoe: float) -> bool:
 	if fx_kind == "mg_gun":
 		layer.spawn_sprite("FXLenzFlare04", pos, 18.0, 6.0, 0.14, Color(1.0, 0.84, 0.45, 0.95), true, 1.5)
 		layer.spawn_sprite("FXSmoke4x", pos, 10.0, 20.0, 0.30, Color(0.66, 0.64, 0.60, 0.36), false, 1.0, 2, 2, randf() * TAU, Vector2(0, -8))

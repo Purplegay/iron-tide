@@ -33,7 +33,6 @@ const BILLBOARD_SHADER := preload("res://shaders/ra3_unit_billboard_3d.gdshader"
 const BILLBOARD_OUTLINE_SHADER := preload("res://shaders/ra3_billboard_outline_3d.gdshader")
 const MODEL_OUTLINE_SHADER := preload("res://shaders/ra3_model_outline_3d.gdshader")
 const OUTLINE_OVERLAY_SHADER := preload("res://shaders/ra3_stage_outline_overlay.gdshader")
-const FOLIAGE_WIND_SHADER := preload("res://shaders/ra3_foliage_wind_3d.gdshader")
 const SelectionOutline = preload("res://scripts/ui/unit_selection_outline.gd")
 const ConstructionTransition = preload("res://scripts/world/construction_transition.gd")
 const BuildingSaleFx = preload("res://scripts/buildings/building_sale_fx.gd")
@@ -54,11 +53,16 @@ static var _tex_cache: Dictionary = {}
 static var _quad_mesh: QuadMesh = null
 var feedback := preload("res://scripts/world/ra3_stage_feedback.gd").new()
 var projectile_layer := preload("res://scripts/world/ra3_stage_projectiles.gd").new()
+const ProtocolMapBridge = preload("res://scripts/rules/ra3_protocol_map_bridge.gd")
+var protocol_fx_clock: float = 0.0
 static var _proj_mesh: SphereMesh = null
 
 var battle = null
 var expedition_tasks = null
 var map_id: String = ""
+const TreeSway := preload("res://scripts/world/ra3_tree_sway.gd")
+const RetailScene := preload("res://scripts/world/ra3_retail_scene.gd")
+var retail_scene: Dictionary = {}
 var meta: Dictionary = {}
 var world_px_per_3d: float = 11.0
 var map_center_2d: Vector2 = Vector2.ZERO
@@ -91,6 +95,9 @@ var _hud_bars: MultiMeshInstance2D
 var _overlay_2d: Control
 var _hint_label: Label
 var _terrain_mat: ShaderMaterial
+const MapAmbient := preload("res://scripts/world/ra3_map_ambient.gd")
+var _wakes: Node2D
+var _shoreline: MeshInstance2D
 var _ocean_mat: ShaderMaterial
 var _ocean_disp_static_mat: ShaderMaterial = null
 var _underwater_mat: ShaderMaterial = null
@@ -110,6 +117,7 @@ var _main_env: Environment = null
 var _outline_vp: SubViewport = null
 var _outline_cam: Camera3D = null
 var _outline_rect: TextureRect = null
+var _frame_outline_active: bool = false
 var _footprints: Dictionary = {}
 var _sun_direction := Vector3.UP
 var _sun_rgb := Vector3.ONE
@@ -124,10 +132,13 @@ var cam_pitch_deg: float = CAM_DEFAULT_PITCH_DEG
 var cam_goal_pitch_deg: float = CAM_DEFAULT_PITCH_DEG
 var cam_pitch_user_bias: float = 0.0
 var cam_height: float = CAM_DEFAULT_HEIGHT
+var _manual_zoom_out := false
+var _view_pitch := CAM_DEFAULT_PITCH_DEG
 var cam_goal_height: float = CAM_DEFAULT_HEIGHT
 
 var _orbiting: bool = false
 var _panning: bool = false
+var _pan_moved: bool = false
 var _right_ctrl := false
 var _right_shift := false
 var _box_selecting: bool = false
@@ -150,7 +161,34 @@ const Ra3Models = preload("res://scripts/render/ra3_stage_models.gd")
 const StageParticles = preload("res://scripts/world/ra3_stage_particles.gd")
 const UnitConditions = preload("res://scripts/units/ra3_unit_conditions.gd")
 const NativeFx = preload("res://scripts/render/native_fx.gd")
-var _death_proxies: Dictionary = {}     # Cnc4UnitDeathNode instance_id -> {root, body, parts}
+const NativeAssets = preload("res://scripts/render/native_assets.gd")
+const NativeMaps = preload("res://scripts/world/native_maps.gd")
+const VIEW_MARGIN_PX := 420.0
+static var _has_3d_map_cache: Dictionary = {}
+static var _struct_id_by_bid: Dictionary = {}
+var _has_heights: bool = false
+var _half_span_x: float = 294.5
+var _half_span_z: float = 219.5
+var _inv_span_x_cells: float = 0.0
+var _inv_span_z_cells: float = 0.0
+var _max_fx: float = 0.0
+var _max_fz: float = 0.0
+var _frame_cache_id: int = -1
+var _frame_ally_vis: Dictionary = {}
+var _frame_in_view: Dictionary = {}
+var _frame_vis_buildings: Array[Building] = []
+var _frame_vis_units: Array[Unit] = []
+var _frame_ally_cells: PackedByteArray = PackedByteArray()
+var _frame_view_rect: Rect2 = Rect2()
+var _frame_has_view: bool = false
+var _frame_has_aabb_2d: bool = false
+var _frame_view_aabb_2d: Rect2 = Rect2()
+var _frame_cam_origin: Vector3 = Vector3.INF
+var _frame_cam_basis: Basis = Basis.IDENTITY
+var _static_pos_3d: Dictionary = {}
+var _struct_last_seen: Dictionary = {}
+var _bld_last_seen: Dictionary = {}
+var _death_proxies: Dictionary = {}     # Cnc4UnitDeathNode / Cnc4BuildingDeathNode instance_id -> {root, body, parts}
 var _model_outline_mats: Dictionary = {}
 var _proj_proxies: Array = []           # pool of glowing 3D projectile meshes
 var _crater_nodes: Dictionary = {}      # Vector2i cell -> MeshInstance3D (EA Uprising EXScorch01 3D decals)
@@ -161,11 +199,18 @@ var _decal_scorch_mats: Array = []
 var _build_ghost_mesh: MeshInstance3D = null
 var _build_ghost_mat: StandardMaterial3D = null
 var build_preview = preload("res://scripts/world/ra3_build_preview.gd").new()
+var formation_preview = preload("res://scripts/world/ra3_formation_preview.gd").new()
 var _fog_quad: MeshInstance3D
 var _fog_material: ShaderMaterial
 
 static func has_3d_map(p_map_id: String) -> bool:
-	return not p_map_id.is_empty() and FileAccess.file_exists(MAPS_3D_ROOT + p_map_id + "/map_meta.json")
+	if p_map_id.is_empty():
+		return false
+	if _has_3d_map_cache.has(p_map_id):
+		return bool(_has_3d_map_cache[p_map_id])
+	var exists := FileAccess.file_exists(MAPS_3D_ROOT + p_map_id + "/map_meta.json")
+	_has_3d_map_cache[p_map_id] = exists
+	return exists
 
 static func is_active_for(p_battle) -> bool:
 	return p_battle != null and is_instance_valid(p_battle) and p_battle.get("stage_3d") != null and p_battle.stage_3d.ready_ok
@@ -181,7 +226,7 @@ static func _battle_of(actor: Node):
 
 ## Unified visibility gate for SubViewport-based 3D models (C&C4 buildings/units, RA3 units, 3D heroes).
 ## When Ra3World3DStage hides the legacy 2D Battle tree (`battle.visible = false`), `is_visible_in_tree()`
-## returns false for every child; models must query this helper instead so their SubViewports keep rendering.
+## returns false for every child; models must query this helper instead so animations keep advancing while the 3D stage owns drawing.
 static func actor_visible_for_3d_subviewport(actor: Node) -> bool:
 	if not is_instance_valid(actor):
 		return false
@@ -192,14 +237,44 @@ static func actor_visible_for_3d_subviewport(actor: Node) -> bool:
 		return false
 	if actor is CanvasItem and not (actor as CanvasItem).visible:
 		return false
-	if "embarked_in" in actor and actor.embarked_in != null:
+	if actor is Unit and (actor as Unit).embarked_in != null:
 		return false
-	if w.has_method("actor_visible_to") and not bool(w.actor_visible_to("ally", actor)):
+	var st = w.stage_3d
+	if not st.actor_in_view(actor):
 		return false
-	return w.stage_3d.actor_in_view(actor)
+	if w is Battle and not st.actor_ally_visible(actor):
+		return false
+	return true
+
+# 三维发光点在触发帧取样，随后车辆转向不会拖动已经出现的闪光。
+static func legacy_flash(actor: Node, host: Node, at: Vector2, image: String, bright: bool) -> bool:
+	var world = _battle_of(actor)
+	if not is_active_for(world): return false
+	var stage = world.stage_3d
+	var id := actor.get_instance_id()
+	var rec: Dictionary = stage._building_proxies.get(id,{}) if actor is Building else stage._unit_proxies.get(id,{})
+	if not rec.has("ordinary") and not rec.has("tower"): return false
+	var pose: Transform3D = stage.actor_muzzle_pose_3d(id)
+	if pose == Transform3D.IDENTITY: return false
+	var flash := Ra2Fx.play(host, at, image, 1.0, bright)
+	if flash == null: return false
+	flash.set_meta(&"legacy_emission_point",pose.origin)
+	flash.set_meta(&"legacy_source_id",id)
+	return true
 
 static func stage_active_for_actor(actor: Node) -> bool:
 	return is_active_for(_battle_of(actor))
+
+static func visible_in_ra2_camera(world: Battle, point: Vector2, margin: float) -> bool:
+	return world.get_viewport_rect().grow(margin).has_point(world.get_global_transform_with_canvas() * point)
+
+# Live actor captures are only consumed by the isometric map. Detached FX own their textures.
+static func request_actor_capture(actor: Node, view: SubViewport) -> void:
+	if not is_instance_valid(view): return
+	if stage_active_for_actor(actor):
+		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	else:
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 static func camera_yaw_for_actor(actor: Node) -> float:
 	var w = _battle_of(actor)
@@ -207,35 +282,68 @@ static func camera_yaw_for_actor(actor: Node) -> float:
 		return float(w.stage_3d.cam_yaw)
 	return 0.0
 
+const _MAGNET_PULL_KEY := preload("res://scripts/units/yr_magnetron_pull.gd").KEY
+var _frame_interp_frac := 1.0
+var _cached_fog_rev := -1
+var _static_bld_vis: Dictionary = {}
+
 func _unit_interp_blend(u: Unit) -> float:
-	if not ready_ok or (battle != null and battle.paused) or not u.can_process():
+	if _frame_interp_frac >= 1.0 or not u.can_process():
 		return 1.0
-	return u.motion_pose.fraction(u)
+	if not u.is_inside_tree() or not u.is_physics_interpolated_and_enabled():
+		return 1.0
+	return _frame_interp_frac
 
 func actor_visual_position(actor: Node2D) -> Vector2:
 	if actor is Unit:
 		var u := actor as Unit
+		var gp := u.global_position
+		if _frame_interp_frac >= 1.0:
+			return gp
+		var mp := u.motion_pose
+		if mp.previous_position == gp:
+			return gp
 		var blend := _unit_interp_blend(u)
-		return u.motion_pose.point(u, blend) if blend < 1.0 else u.global_position
+		return mp.previous_position.lerp(gp, blend) if blend < 1.0 else gp
 	return actor.global_position
 
 func unit_visual_hull(u: Unit) -> float:
+	var ha := u.hull_angle
+	if _frame_interp_frac >= 1.0:
+		return ha
+	var mp := u.motion_pose
+	if mp.previous_hull == ha:
+		return ha
 	var blend := _unit_interp_blend(u)
-	return u.motion_pose.hull(u, blend) if blend < 1.0 else u.hull_angle
+	return lerp_angle(mp.previous_hull, ha, blend) if blend < 1.0 else ha
 
 func unit_visual_turret(u: Unit) -> float:
+	var ta := u.turret_angle
+	if _frame_interp_frac >= 1.0:
+		return ta
+	var mp := u.motion_pose
+	if mp.previous_turret == ta:
+		return ta
 	var blend := _unit_interp_blend(u)
-	return u.motion_pose.turret(u, blend) if blend < 1.0 else u.turret_angle
+	return lerp_angle(mp.previous_turret, ta, blend) if blend < 1.0 else ta
 
 func _unit_is_elevated(u: Unit) -> bool:
-	return u._is_missile_unit or u.special.has("t1_fall_rate") or u.special.has("t1_jump") or u.special.has("para_height") or u.special.has("psi_air_pull") or u.special.has("r3p_mag_lift") or u.special.has(preload("res://scripts/units/yr_magnetron_pull.gd").KEY)
+	if u._is_missile_unit:
+		return true
+	var sp: Dictionary = u.special
+	var sz := sp.size()
+	if sz == 0:
+		return false
+	var sf := u._special_flags if u._sk_len == sz else u._sync_special_flags()
+	if (sf & (Unit._SF_AIR_LIFT | Unit._SF_PROC_TOP)) == 0:
+		return false
+	return sp.has("t1_fall_rate") or sp.has("t1_jump") or sp.has("para_height") or sp.has("psi_air_pull") or sp.has("r3p_mag_lift") or sp.has(_MAGNET_PULL_KEY)
 
 func _unit_extra_y(u: Unit) -> float:
 	var lift_px := float(u._visual_lift())
 	if u._is_underwater_type and (u.unit_id in ["SUB", "DLPH"] or Ra3Models.dives(u)):
 		lift_px -= NavalContact.DIVE_DEPTH_PIXELS * NavalContact.dive_fraction(u)
-	if u.is_air and lift_px <= 0.0 and u.logistics.air_state == "flying":
-		return 7.0
+	# 直升机在空地停稳后仍可处于 flying 状态，零高度就是地面。
 	return lift_px / maxf(0.01, world_px_per_3d)
 
 func _actor_uses_water_surface(actor: Node) -> bool:
@@ -249,20 +357,184 @@ func _actor_uses_water_surface(actor: Node) -> bool:
 		return b._on_water or bool(b.data.get("water_bound", false))
 	return bool(actor.get("_on_water")) if "_on_water" in actor else false
 
-func actor_in_view(actor: Node) -> bool:
-	if _camera_3d == null or _viewport == null or not is_instance_valid(actor) or not (actor is Node2D):
+var _frame_cam_fov := -1.0
+var _frame_vp_size := Vector2i.ZERO
+var _static_in_view: Dictionary = {}
+var _drills_layer_checked := false
+var _drills_layer: Node = null
+var _cam_view_rev: int = 0
+
+func _ensure_frame_cache() -> void:
+	var f := Engine.get_process_frames()
+	if _frame_cache_id != f:
+		_frame_cache_id = f
+		_frame_ally_vis.clear()
+		_frame_in_view.clear()
+		if not ready_ok or (battle != null and battle.paused) or not is_inside_tree() or get_tree().paused:
+			_frame_interp_frac = 1.0
+		else:
+			_frame_interp_frac = clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
+		if battle != null and battle.fog != null:
+			_frame_ally_cells = battle.fog.visible_cells.get("ally", battle._empty_bytes)
+			var frev: int = battle.fog.rebuild_count
+			if frev != _cached_fog_rev:
+				_cached_fog_rev = frev
+				_static_bld_vis.clear()
+		else:
+			_frame_ally_cells = battle._empty_bytes if battle != null else PackedByteArray()
+			if not _static_bld_vis.is_empty():
+				_static_bld_vis.clear()
+		if _camera_3d == null or _viewport == null or _camera_3d.global_position != _frame_cam_origin or _camera_3d.global_basis != _frame_cam_basis or _camera_3d.fov != _frame_cam_fov or _viewport.size != _frame_vp_size:
+			_static_in_view.clear()
+			_refresh_view_rect()
+	elif _camera_3d != null and (_camera_3d.global_position != _frame_cam_origin or _camera_3d.global_basis != _frame_cam_basis or _camera_3d.fov != _frame_cam_fov or (_viewport != null and _viewport.size != _frame_vp_size)):
+		_frame_in_view.clear()
+		_static_in_view.clear()
+		_refresh_view_rect()
+
+func _refresh_view_rect() -> void:
+	if _camera_3d == null or _viewport == null:
+		_frame_has_view = false
+		_frame_has_aabb_2d = false
+		_frame_vp_size = Vector2i.ZERO
+		return
+	_frame_vp_size = _viewport.size
+	_frame_cam_fov = _camera_3d.fov
+	var vp_sz := Vector2(_frame_vp_size)
+	if vp_sz.x <= 4.0 or vp_sz.y <= 4.0:
+		_frame_has_view = false
+		_frame_has_aabb_2d = false
+		return
+	_frame_has_view = true
+	_frame_view_rect = Rect2(Vector2.ZERO, vp_sz).grow(VIEW_MARGIN_PX)
+	_frame_cam_origin = _camera_3d.global_position
+	_frame_cam_basis = _camera_3d.global_basis
+	_cam_view_rev += 1
+	# Compute conservative 2D world AABB covering the expanded viewport frustum between y=-25 and y=+35.
+	var r := _frame_view_rect
+	var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	var min_x := INF
+	var min_y := INF
+	var max_x := -INF
+	var max_y := -INF
+	var valid_aabb := true
+	for c: Vector2 in corners:
+		var orig := _camera_3d.project_ray_origin(c)
+		var dir := _camera_3d.project_ray_normal(c)
+		if dir.y >= -0.05:
+			valid_aabb = false
+			break
+		for plane_y in [-25.0, 35.0]:
+			var t: float = (plane_y - orig.y) / dir.y
+			if t < 0.0:
+				valid_aabb = false
+				break
+			var hit := orig + dir * t
+			var p2 := xz_3d_to_world_2d(Vector2(hit.x, hit.z))
+			if p2.x < min_x: min_x = p2.x
+			if p2.x > max_x: max_x = p2.x
+			if p2.y < min_y: min_y = p2.y
+			if p2.y > max_y: max_y = p2.y
+		if not valid_aabb:
+			break
+	if valid_aabb and is_finite(min_x):
+		_frame_has_aabb_2d = true
+		_frame_view_aabb_2d = Rect2(min_x - 140.0, min_y - 140.0, (max_x - min_x) + 280.0, (max_y - min_y) + 280.0)
+	else:
+		_frame_has_aabb_2d = false
+
+func actor_ally_visible(actor: Node) -> bool:
+	if not is_instance_valid(actor) or battle == null:
+		return false
+	if _frame_cache_id != Engine.get_process_frames():
+		_ensure_frame_cache()
+	var aid: int = actor._cached_instance_id if (actor is Unit or actor is Building) else actor.get_instance_id()
+	if _frame_ally_vis.has(aid):
+		return bool(_frame_ally_vis[aid])
+	if actor is Building:
+		var b := actor as Building
+		if b._is_ally:
+			_frame_ally_vis[aid] = true
+			return true
+		var b_sz := b.special.size()
+		var b_sf := 0 if b_sz == 0 else (b._b_sflags if b._b_sk_len == b_sz else b._sync_b_special_flags())
+		if (b_sf & Building._BSF_FOG_VIS) == 0 and Ra3Mirage._source_ids.is_empty():
+			if _static_bld_vis.has(aid):
+				var cv: bool = _static_bld_vis[aid]
+				_frame_ally_vis[aid] = cv
+				return cv
+			var vis_b: bool = battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", b, null, false, null, _frame_ally_cells)
+			_static_bld_vis[aid] = vis_b
+			_frame_ally_vis[aid] = vis_b
+			return vis_b
+	if actor is Unit:
+		var u_vis := actor as Unit
+		if u_vis._is_ally:
+			_frame_ally_vis[aid] = true
+			return true
+		if battle.fog != null and not u_vis.visible:
+			_frame_ally_vis[aid] = false
+			return false
+	var vis: bool = battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", actor, null, false, null, _frame_ally_cells)
+	_frame_ally_vis[aid] = vis
+	return vis
+
+func point_in_view(pos_2d: Vector2, on_water: bool = false, extra_y: float = 0.0, margin: float = VIEW_MARGIN_PX) -> bool:
+	if _frame_cache_id != Engine.get_process_frames():
+		_ensure_frame_cache()
+	if not _frame_has_view:
 		return true
-	var pos_2d: Vector2 = actor_visual_position(actor as Node2D)
+	if _frame_has_aabb_2d and margin <= VIEW_MARGIN_PX and not _frame_view_aabb_2d.has_point(pos_2d):
+		return false
+	var p3 := world_2d_to_3d(pos_2d, on_water, extra_y)
+	if _camera_3d.is_position_behind(p3):
+		return false
+	var scr := _camera_3d.unproject_position(p3)
+	if margin == VIEW_MARGIN_PX:
+		return _frame_view_rect.has_point(scr)
+	return Rect2(Vector2.ZERO, Vector2(_viewport.size)).grow(margin).has_point(scr)
+
+func actor_in_view(actor: Node) -> bool:
+	if not is_instance_valid(actor) or not (actor is Node2D):
+		return true
+	if _frame_cache_id != Engine.get_process_frames():
+		_ensure_frame_cache()
+	if not _frame_has_view:
+		return true
+	var aid: int = actor._cached_instance_id if (actor is Unit or actor is Building) else actor.get_instance_id()
+	if _frame_in_view.has(aid):
+		return bool(_frame_in_view[aid])
+	var a2 := actor as Node2D
+	if actor is Building:
+		if _static_in_view.has(aid):
+			var cached_ok: bool = _static_in_view[aid]
+			_frame_in_view[aid] = cached_ok
+			return cached_ok
+		var b := actor as Building
+		if _frame_has_aabb_2d and not _frame_view_aabb_2d.has_point(b.global_position):
+			_static_in_view[aid] = false
+			_frame_in_view[aid] = false
+			return false
+		var p3_b: Vector3
+		if _static_pos_3d.has(aid):
+			p3_b = _static_pos_3d[aid]
+		else:
+			p3_b = world_2d_to_3d(b.global_position, _actor_uses_water_surface(b), 0.0)
+			_static_pos_3d[aid] = p3_b
+		var ok_b := not _camera_3d.is_position_behind(p3_b) and _frame_view_rect.has_point(_camera_3d.unproject_position(p3_b))
+		_static_in_view[aid] = ok_b
+		_frame_in_view[aid] = ok_b
+		return ok_b
+	if _frame_has_aabb_2d and not _frame_view_aabb_2d.has_point(a2.global_position):
+		_frame_in_view[aid] = false
+		return false
+	var pos_2d: Vector2 = actor_visual_position(a2)
 	var on_w := _actor_uses_water_surface(actor)
 	var extra_y := _unit_extra_y(actor as Unit) if actor is Unit else 0.0
 	var p3 := world_2d_to_3d(pos_2d, on_w, extra_y)
-	if _camera_3d.is_position_behind(p3):
-		return false
-	var vp_sz := Vector2(_viewport.size)
-	if vp_sz.x <= 4.0 or vp_sz.y <= 4.0:
-		return true
-	var scr := _camera_3d.unproject_position(p3)
-	return Rect2(Vector2.ZERO, vp_sz).grow(320.0).has_point(scr)
+	var ok := not _camera_3d.is_position_behind(p3) and _frame_view_rect.has_point(_camera_3d.unproject_position(p3))
+	_frame_in_view[aid] = ok
+	return ok
 
 func setup(p_battle, p_screen: Node) -> bool:
 	if DisplayServer.get_name() == "headless" or p_battle == null or p_screen == null:
@@ -271,6 +543,7 @@ func setup(p_battle, p_screen: Node) -> bool:
 	if not has_3d_map(map_id):
 		return false
 	battle = p_battle
+	process_priority = -10
 	map_center_2d = Vector2(float(battle.map_size) * 0.5, float(battle.map_size) * 0.5)
 
 	var base_dir := MAPS_3D_ROOT + map_id + "/"
@@ -278,6 +551,8 @@ func setup(p_battle, p_screen: Node) -> bool:
 	if not (meta_parsed is Dictionary):
 		return false
 	meta = meta_parsed
+	retail_scene = RetailScene.read(map_id)
+	RetailScene.lights(retail_scene, meta)
 	world_px_per_3d = float(meta.get("world_px_per_3d_unit", 11.0))
 	span_x_3d = float(meta.get("span_x_3d", 589.0))
 	span_z_3d = float(meta.get("span_z_3d", 439.0))
@@ -290,10 +565,13 @@ func setup(p_battle, p_screen: Node) -> bool:
 	_apply_map_color_grade(base_dir)
 	_build_terrain_mesh(base_dir)
 	_build_sky_and_lights()
-	_build_ocean_mesh(base_dir)
+	_init_camera_bounds()
+	if RetailScene.has_water(retail_scene, meta):
+		_build_ocean_mesh(base_dir)
 	_build_roads(base_dir)
 	_build_props(base_dir)
 	_load_uprising_decals(base_dir)
+	MapAmbient.populate(self)
 	_build_placement_ghost()
 
 	# Bind into Battle & hide old 2D visual layer (logic/physics/AI continue untouched!)
@@ -307,6 +585,9 @@ func setup(p_battle, p_screen: Node) -> bool:
 		focus_world_2d(map_center_2d, true)
 
 	ready_ok = true
+	preload("res://scripts/render/native_fx.gd").prewarm_all()
+	_prewarm_map_structures()
+	ProtocolMapBridge.ra3_ensure_presentation(battle)
 	if battle.attack_target_outlines != null:
 		battle.attack_target_outlines.refresh(battle)
 	_sync_entities(0.0)
@@ -319,6 +600,7 @@ func setup(p_battle, p_screen: Node) -> bool:
 
 func _exit_tree() -> void:
 	build_preview.clear()
+	formation_preview.clear()
 	feedback.release_glows()
 	projectile_layer.clear()
 	if is_instance_valid(_canvas_layer):
@@ -333,14 +615,25 @@ func _load_heightmap(base_dir: String) -> bool:
 	if vw < 2 or vh < 2:
 		return false
 	heights.resize(vw * vh)
+	_half_span_x = span_x_3d * 0.5
+	_half_span_z = span_z_3d * 0.5
+	_inv_span_x_cells = float(vw - 1) / maxf(0.0001, span_x_3d)
+	_inv_span_z_cells = float(vh - 1) / maxf(0.0001, span_z_3d)
+	_max_fx = float(vw - 1) - 0.0001
+	_max_fz = float(vh - 1) - 0.0001
+	_has_heights = true
 	var h_png := str(hm_parsed.get("height_png", ""))
 	if not h_png.is_empty():
-		var abs_hp := ProjectSettings.globalize_path(base_dir + h_png)
-		var himg := Image.load_from_file(abs_hp) if FileAccess.file_exists(abs_hp) else null
-		if himg == null and ResourceLoader.exists(base_dir + h_png):
-			var ht := load(base_dir + h_png) as Texture2D
+		var h_path := base_dir + h_png
+		var himg: Image = null
+		if ResourceLoader.exists(h_path):
+			var ht := load(h_path) as Texture2D
 			if ht != null:
 				himg = ht.get_image()
+		if himg == null:
+			var abs_hp := ProjectSettings.globalize_path(h_path)
+			if FileAccess.file_exists(abs_hp):
+				himg = Image.load_from_file(abs_hp)
 		if himg == null:
 			return false
 		if himg.is_compressed():
@@ -360,6 +653,19 @@ func _load_heightmap(base_dir: String) -> bool:
 		heights[i] = float(raw_vis[i])
 	return true
 
+func _sync_battle_resolution() -> void:
+	if not is_instance_valid(_vp_container) or not _vp_container.is_inside_tree():
+		return
+	# Canvas items keep the design resolution. Match the 3D target to physical
+	# pixels while keeping projection, picking and HUD bounds in canvas units.
+	var host := _vp_container.get_viewport()
+	var logical := host.get_visible_rect().size
+	if logical.x < 1.0 or logical.y < 1.0:
+		return
+	var pixels := (logical * host.get_stretch_transform().get_scale()).round().max(logical)
+	_vp_container.size = pixels
+	_vp_container.scale = logical / pixels
+
 func _build_viewport_layer(p_screen: Node) -> void:
 	_canvas_layer = CanvasLayer.new()
 	_canvas_layer.name = "Ra3World3DLayer"
@@ -368,7 +674,7 @@ func _build_viewport_layer(p_screen: Node) -> void:
 
 	_vp_container = SubViewportContainer.new()
 	_vp_container.name = "Ra3World3DContainer"
-	_vp_container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vp_container.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_vp_container.stretch = true
 	_vp_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas_layer.add_child(_vp_container)
@@ -383,6 +689,8 @@ func _build_viewport_layer(p_screen: Node) -> void:
 	_viewport.positional_shadow_atlas_size = 0
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_vp_container.add_child(_viewport)
+	p_screen.get_viewport().size_changed.connect(_sync_battle_resolution)
+	_sync_battle_resolution()
 
 	_root_3d = Node3D.new()
 	_root_3d.name = "Ra3PerspectiveWorld3D"
@@ -407,7 +715,7 @@ func _build_viewport_layer(p_screen: Node) -> void:
 	_outline_vp.msaa_3d = Viewport.MSAA_DISABLED
 	_outline_vp.positional_shadow_atlas_size = 0
 	_outline_vp.size = Vector2i(1280, 720)
-	_outline_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_outline_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_canvas_layer.add_child(_outline_vp)
 
 	_outline_cam = Camera3D.new()
@@ -435,6 +743,7 @@ func _build_viewport_layer(p_screen: Node) -> void:
 	var omat := ShaderMaterial.new()
 	omat.shader = OUTLINE_OVERLAY_SHADER
 	_outline_rect.material = omat
+	_outline_rect.hide()
 	_canvas_layer.add_child(_outline_rect)
 
 	# Lightweight 2D HUD overlay inside layer 1 for projected HP bars, box selection & camera hint
@@ -471,6 +780,7 @@ func _apply_map_color_grade(base_dir: String) -> void:
 	material.shader = preload("res://shaders/ra3_map_lookup.gdshader")
 	material.set_shader_parameter("blend_factor", 0.0)
 	_vp_container.material = material
+	preload("res://scripts/world/ra3_map_bloom.gd").setup(_canvas_layer, _viewport, material, meta.get("post_effects", []))
 	if is_instance_valid(battle._post_layer):
 		battle._post_layer.use_map_grade(material)
 	if grade.is_empty():
@@ -510,7 +820,7 @@ func _build_sky_and_lights() -> void:
 	env.tonemap_white = 4.0
 	env.adjustment_enabled = false
 	env.glow_enabled = false
-	env.fog_enabled = false
+	RetailScene.fog(env)
 	_main_env = env
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -561,22 +871,33 @@ void fragment() {
 	# Register the directional light once the shared GL viewports have rendered.
 	sun.hide()
 	_root_3d.add_child(sun)
+	RetailScene.add_lights(retail_scene, _root_3d, 1)
 	RenderingServer.frame_post_draw.connect(sun.show, CONNECT_ONE_SHOT)
 
 
 func get_height_at(x: float, z: float) -> float:
-	if vw < 2 or vh < 2 or heights.size() < vw * vh:
-		return 0.0
-	var fx := clampf((x + span_x_3d * 0.5) / span_x_3d * float(vw - 1), 0.0, float(vw - 1) - 0.0001)
-	var fz := clampf((z + span_z_3d * 0.5) / span_z_3d * float(vh - 1), 0.0, float(vh - 1) - 0.0001)
-	var ix := int(floor(fx))
-	var iz := int(floor(fz))
+	if not _has_heights:
+		if vw < 2 or vh < 2 or heights.size() < vw * vh:
+			return 0.0
+		_half_span_x = span_x_3d * 0.5
+		_half_span_z = span_z_3d * 0.5
+		_inv_span_x_cells = float(vw - 1) / maxf(0.0001, span_x_3d)
+		_inv_span_z_cells = float(vh - 1) / maxf(0.0001, span_z_3d)
+		_max_fx = float(vw - 1) - 0.0001
+		_max_fz = float(vh - 1) - 0.0001
+		_has_heights = true
+	var fx := clampf((x + _half_span_x) * _inv_span_x_cells, 0.0, _max_fx)
+	var fz := clampf((z + _half_span_z) * _inv_span_z_cells, 0.0, _max_fz)
+	var ix := int(fx)
+	var iz := int(fz)
 	var tx := fx - float(ix)
 	var tz := fz - float(iz)
-	var h00 := heights[iz * vw + ix]
-	var h10 := heights[iz * vw + ix + 1]
-	var h01 := heights[(iz + 1) * vw + ix]
-	var h11 := heights[(iz + 1) * vw + ix + 1]
+	var row0 := iz * vw + ix
+	var row1 := row0 + vw
+	var h00 := heights[row0]
+	var h10 := heights[row0 + 1]
+	var h01 := heights[row1]
+	var h11 := heights[row1 + 1]
 	if tx >= tz:
 		return h00 + tx * (h10 - h00) + tz * (h11 - h10)
 	return h00 + tz * (h01 - h00) + tx * (h11 - h01)
@@ -684,23 +1005,22 @@ func _build_terrain_mesh(base_dir: String) -> void:
 	_terrain_mat.set_shader_parameter("albedo_array", _load_atlas_as_array(base_dir + "terrain_albedo_atlas.png", atlas_cols, atlas_rows))
 	_terrain_mat.set_shader_parameter("normal_array", _load_atlas_as_array(base_dir + "terrain_normal_atlas.png", atlas_cols, atlas_rows))
 	_terrain_mat.set_shader_parameter("splat_map", _load_lossless_tex(base_dir + "terrain_splat.png"))
-	if bool(meta.get("has_extra_splat", false)) and FileAccess.file_exists(base_dir + "terrain_splat_extra.png"):
-		_terrain_mat.set_shader_parameter("splat_extra_map", _load_lossless_tex(base_dir + "terrain_splat_extra.png"))
-		_terrain_mat.set_shader_parameter("use_extra_splat", true)
+	var extra_splat_path := base_dir + "terrain_splat_extra.png"
+	if bool(meta.get("has_extra_splat", false)) and (ResourceLoader.exists(extra_splat_path) or FileAccess.file_exists(extra_splat_path)):
+		var extra_splat_tex := _load_lossless_tex(extra_splat_path)
+		if extra_splat_tex != null:
+			_terrain_mat.set_shader_parameter("splat_extra_map", extra_splat_tex)
+			_terrain_mat.set_shader_parameter("use_extra_splat", true)
 	_terrain_mat.set_shader_parameter("shadow_ao_map", _load_lossless_tex(base_dir + "terrain_shadow_ao.png"))
-	_terrain_mat.set_shader_parameter("depth_map", _load_lossless_tex(base_dir + "water_depth.png"))
-	_terrain_mat.set_shader_parameter("use_wet_shore", true)
 	_terrain_mat.set_shader_parameter("clip_mirror_seabed", true)
 	_terrain_mat.set_shader_parameter("water_level", water_y_3d)
-	_terrain_mat.set_shader_parameter("macro_tex", _load_tex(_resolve_asset(base_dir, "ea_fx/ts_noise_urb.png"), true))
-	_terrain_mat.set_shader_parameter("cloud_tex", _load_tex(_resolve_asset(base_dir, "ea_fx/ts_cloud_med.png"), true))
+	_terrain_mat.set_shader_parameter("macro_tex", _load_tex(_resolve_asset(base_dir, RetailScene.texture(retail_scene, 0)), true))
+	RetailScene.bind_ground(meta, _terrain_mat, retail_scene)
+	_terrain_mat.set_shader_parameter("cloud_tex", _load_tex(_resolve_asset(base_dir, RetailScene.texture(retail_scene, 1)), true))
 	_terrain_mat.set_shader_parameter("map_tiles", Vector2(float(meta.get("full_tiles_x", 590)), float(meta.get("full_tiles_z", 440))))
 	_terrain_mat.set_shader_parameter("layer_count", float(atlas_cols * atlas_rows))
 	_terrain_mat.set_shader_parameter("slot_stride", slot_stride)
 	# Each retail macrotile has four individually indexed subcells.
-	_terrain_mat.set_shader_parameter("retail_cell_uv", meta.has("texture_period_cells"))
-	_terrain_mat.set_shader_parameter("tile_repeat", 1.0 / float(meta.get("texture_period_cells", 4)))
-	_terrain_mat.set_shader_parameter("normal_strength", 0.75)
 
 	var mi := MeshInstance3D.new()
 	mi.name = "Ra3Terrain3D"
@@ -709,11 +1029,13 @@ func _build_terrain_mesh(base_dir: String) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_root_3d.add_child(mi)
 
-func _water_surface(plane: PlaneMesh) -> Mesh:
+func _init_camera_bounds() -> void:
 	_camera_extent = Vector2(span_x_3d, span_z_3d) * 0.5 - Vector2.ONE
 	_camera_drop = 0.5
 	for elevation in heights:
 		_camera_drop = maxf(_camera_drop, elevation - water_y_3d + 0.5)
+
+func _water_surface(plane: PlaneMesh) -> Mesh:
 	var areas: Array = meta.get("standing_water", [])
 	if areas.size() != 1 or areas[0].points.size() != 4:
 		return plane
@@ -770,6 +1092,26 @@ func _build_ocean_displacement_pipeline(octave_tex: Texture2D, sage_per_3d: floa
 	rect_static.size = Vector2(sz)
 	rect_static.material = _ocean_disp_static_mat
 	vp_static.add_child(rect_static)
+	if not retail_scene.get("waves", []).is_empty():
+		var coast := _load_lossless_tex(SHARED_3D_ROOT + "ea_fx/fxcoastwaves01.png")
+		_shoreline = RetailScene.shoreline(retail_scene, meta, OCEAN_DISP_SIZE / OCEAN_DISP_SPAN, coast)
+		if _shoreline != null:
+			_shoreline.position = -_disp_origin_xz * (OCEAN_DISP_SIZE / OCEAN_DISP_SPAN)
+			vp_static.add_child(_shoreline)
+	var density := OCEAN_DISP_SIZE / OCEAN_DISP_SPAN
+	for obj in retail_scene.get("objects", []):
+		if obj.name != "HotSpringsFX": continue
+		if _wakes == null:
+			_wakes = Node2D.new()
+			_wakes.position = -_disp_origin_xz * density
+			_wakes.material = ShaderMaterial.new()
+			_wakes.material.shader = preload("res://shaders/ra3_spring_wake.gdshader")
+			vp_static.add_child(_wakes)
+		var ring := ColorRect.new()
+		ring.use_parent_material = true
+		ring.size = Vector2.ONE * (160.0 * float(meta.scale_3d_per_sage) * density)
+		ring.position = MapAmbient.xz(meta,obj) * density - ring.size * 0.5
+		_wakes.add_child(ring)
 	_viewport.add_child(vp_static)
 
 	var vp_blur_u := SubViewport.new()
@@ -828,11 +1170,13 @@ func _build_ocean_mesh(base_dir: String) -> void:
 
 	_ocean_mat = ShaderMaterial.new()
 	_ocean_mat.shader = OCEAN_SHADER
+	RetailScene.bind_water(retail_scene, _ocean_mat)
 	_ocean_mat.set_shader_parameter("depth_map", _load_lossless_tex(base_dir + "water_depth.png"))
 	_ocean_mat.set_shader_parameter("octave_nrm", octave_tex)
 	_ocean_mat.set_shader_parameter("foam_tex", _load_tex(_resolve_asset(base_dir, "ea_fx/ocean_foam.png"), true))
 	_ocean_mat.set_shader_parameter("ocean_cubemap_strip", _load_lossless_tex(_resolve_asset(base_dir, "ea_fx/fx_ocean_cubemap_strip.png")))
-	_ocean_mat.set_shader_parameter("cloud_tex", _load_tex(_resolve_asset(base_dir, "ea_fx/ts_cloud_med.png"), true))
+	RetailScene.bind_cloud(meta, _ocean_mat)
+	_ocean_mat.set_shader_parameter("cloud_tex", _load_tex(_resolve_asset(base_dir, RetailScene.texture(retail_scene, 1)), true))
 	_ocean_mat.set_shader_parameter("disp_tex", disp_tex)
 	_ocean_mat.set_shader_parameter("disp_origin_xz", _disp_origin_xz)
 	_ocean_mat.set_shader_parameter("disp_span_world", OCEAN_DISP_SPAN)
@@ -851,7 +1195,7 @@ func _build_ocean_mesh(base_dir: String) -> void:
 	_ocean_mat.set_shader_parameter("sun_dir_world", _sun_direction)
 	_ocean_mat.set_shader_parameter("sun_color", Color(_sun_rgb.x, _sun_rgb.y, _sun_rgb.z))
 
-	var fx_depth_lut := _load_lossless_tex(_resolve_asset(base_dir, "ea_fx/fx_depth_lut.png"))
+	var fx_depth_lut := _load_lossless_tex(_resolve_asset(base_dir, RetailScene.texture(retail_scene, 3)))
 	var fx_caustics := _load_tex(_resolve_asset(base_dir, "ea_fx/fx_caustics.png"), true)
 
 	for i in 2:
@@ -877,6 +1221,7 @@ func _build_ocean_mesh(base_dir: String) -> void:
 			_underwater_mat.set_shader_parameter("water_level", water_y_3d)
 			_underwater_mat.set_shader_parameter("sun_dir_world", _sun_direction)
 			_underwater_mat.set_shader_parameter("sun_color", Color(_sun_rgb.x, _sun_rgb.y, _sun_rgb.z))
+			_underwater_mat.set_shader_parameter("sage_origin", RetailScene.sage_origin(meta))
 			_underwater_mat.set_shader_parameter("sage_units_per_3d", sage_per_3d)
 			var uw_quad := MeshInstance3D.new()
 			uw_quad.name = "Ra3UnderwaterDeferredQuad"
@@ -901,6 +1246,7 @@ func _build_ocean_mesh(base_dir: String) -> void:
 				refl_env.tonemap_mode = _main_env.tonemap_mode
 				refl_env.tonemap_exposure = _main_env.tonemap_exposure
 				refl_env.tonemap_white = _main_env.tonemap_white
+			RetailScene.fog(refl_env)
 			pass_camera.environment = refl_env
 		pass_view.add_child(pass_camera)
 		pass_camera.current = true
@@ -916,6 +1262,9 @@ func _sync_water_views() -> void:
 	)
 	if snapped != _disp_origin_xz:
 		_disp_origin_xz = snapped
+		if _wakes != null: _wakes.position = -snapped * (OCEAN_DISP_SIZE / OCEAN_DISP_SPAN)
+		if _shoreline != null:
+			_shoreline.position = -snapped * (OCEAN_DISP_SIZE / OCEAN_DISP_SPAN)
 		if _ocean_disp_static_mat != null:
 			_ocean_disp_static_mat.set_shader_parameter("disp_origin_xz", _disp_origin_xz)
 		if _ocean_mat != null:
@@ -977,7 +1326,7 @@ func _build_roads(base_dir: String) -> void:
 	const LAT_SLOPE := [-0.08, -0.04, 0.0, 0.04, 0.08]
 
 	var shadow_ao_tex := _load_lossless_tex(base_dir + "terrain_shadow_ao.png")
-	var cloud_tex := _load_tex(_resolve_asset(base_dir, "ea_fx/ts_cloud_med.png"), true)
+	var cloud_tex := _load_tex(_resolve_asset(base_dir, RetailScene.texture(retail_scene, 1)), true)
 
 	for tf: String in by_tex.keys():
 		var st := SurfaceTool.new()
@@ -1097,6 +1446,7 @@ func _build_roads(base_dir: String) -> void:
 				mat.set_shader_parameter("normal_tex", rnt)
 				mat.set_shader_parameter("has_normal", true)
 		mat.set_shader_parameter("shadow_ao_map", shadow_ao_tex)
+		RetailScene.bind_cloud(meta, mat)
 		mat.set_shader_parameter("cloud_tex", cloud_tex)
 		mat.set_shader_parameter("map_span", Vector2(span_x_3d, span_z_3d))
 		_road_mats.append(mat)
@@ -1210,6 +1560,8 @@ func _build_prop_instances(base_dir: String, parsed: Array) -> void:
 				mmi.name = "Prop_" + pid + ("_UW_" if is_underwater else "_") + str(prop_mesh_groups)
 				mmi.multimesh = mm
 				mmi.material_override = part_info.mat
+				if part_info.has("source_part"):
+					mmi.set_meta("source_part", part_info.source_part)
 				if is_underwater:
 					mmi.layers = UNDERWATER_PROP_LAYER
 					mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1221,15 +1573,9 @@ func _build_prop_instances(base_dir: String, parsed: Array) -> void:
 func _cliff_material(base_dir: String, diffuse: String, normal: String, spec: String) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = CLIFF_SHADER
-	mat.set_shader_parameter("yucatan_cap", diffuse.begins_with("yu_"))
-	mat.set_shader_parameter("ice_cap", diffuse.get_basename() == "il_cliffwall02")
-	for key in ["albedo_array", "normal_array", "splat_map", "splat_extra_map", "use_extra_splat",
-			"shadow_ao_map", "macro_tex", "cloud_tex", "map_tiles", "layer_count", "slot_stride",
-			"retail_cell_uv", "tile_repeat", "normal_strength"]:
-		var value = _terrain_mat.get_shader_parameter(key)
-		if value != null:
-			mat.set_shader_parameter(key, value)
-	mat.set_shader_parameter("terrain_span", Vector2(span_x_3d, span_z_3d))
+	RetailScene.bind_ground(meta, mat, retail_scene)
+	mat.set_shader_parameter("macro_tex", _terrain_mat.get_shader_parameter("macro_tex"))
+	mat.set_shader_parameter("cloud_tex", _terrain_mat.get_shader_parameter("cloud_tex"))
 	mat.set_shader_parameter("cliff_color", _load_tex(_resolve_asset(base_dir, "textures/" + diffuse), true))
 	mat.set_shader_parameter("cliff_normal", _load_tex(_resolve_asset(base_dir, "textures/" + normal), true))
 	mat.set_shader_parameter("cliff_spec", _load_tex(_resolve_asset(base_dir, "textures/" + spec), true))
@@ -1248,7 +1594,9 @@ func _load_prop_meshes(base_dir: String, pid: String) -> Array:
 		_prop_mesh_cache[cache_key] = []
 		return []
 	var result: Array = []
-	for part in parsed.get("parts", []):
+	var source_parts: Array = parsed.get("parts", [])
+	for part_index in source_parts.size():
+		var part: Dictionary = source_parts[part_index]
 		var vraw: Array = part.get("vertices", [])
 		var nraw: Array = part.get("normals", [])
 		var uraw: Array = part.get("uvs", [])
@@ -1273,44 +1621,30 @@ func _load_prop_meshes(base_dir: String, pid: String) -> Array:
 		arrays[Mesh.ARRAY_NORMAL] = norms
 		arrays[Mesh.ARRAY_TEX_UV] = uvs
 		arrays[Mesh.ARRAY_INDEX] = indices
+		var sway_data := TreeSway.binding(pid, part_index)
+		if not sway_data.is_empty():
+			arrays[Mesh.ARRAY_COLOR] = TreeSway.vertex_colors(sway_data, vc)
+			if sway_data.has("tangents"):
+				arrays[Mesh.ARRAY_TANGENT] = str(sway_data.tangents).hex_decode().to_float32_array()
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		if not sway_data.is_empty():
+			var cloud: Texture2D = null
+			var macro: Texture2D = null
+			if sway_data.shader == "objectsterrain.fx":
+				macro = _load_tex(_resolve_asset(base_dir, RetailScene.texture(retail_scene, 0)), true)
+			if sway_data.shader in ["defaultw3d.fx", "objectsgeneric.fx", "objectsterrain.fx"]:
+				cloud = _load_tex(_resolve_asset(base_dir, RetailScene.texture(retail_scene, 1)), true)
+			result.append({"mesh": mesh, "mat": TreeSway.material(sway_data, retail_scene, meta, cloud, macro), "source_part": part_index})
+			continue
 
 		var diff_name := str(part.get("diffuse", ""))
 		var nrm_name := str(part.get("normal", ""))
 		var spm_name := str(part.get("spec", ""))
-		var is_foliage := bool(part.get("alpha_test", false)) and (diff_name.find("grass") >= 0 or diff_name.find("shrub") >= 0 or diff_name.find("bush") >= 0 or diff_name.find("palm") >= 0 or diff_name.find("tree") >= 0 or diff_name.find("leaf") >= 0 or diff_name.find("foliage") >= 0)
 		var out_mat: Material
 		if _is_cliff_albedo(diff_name) and not nrm_name.is_empty() and not spm_name.is_empty():
 			mesh.regen_normal_maps()
 			out_mat = _cliff_material(base_dir, diff_name, nrm_name, spm_name)
-		elif is_foliage:
-			# Ultra High RA3 Uprising animated wind-swaying tropical foliage with emerald leaf backlight!
-			var fmat := ShaderMaterial.new()
-			fmat.shader = FOLIAGE_WIND_SHADER
-			if not diff_name.is_empty():
-				fmat.set_shader_parameter("albedo_tex", _load_tex(_resolve_asset(base_dir, "textures/" + diff_name), true))
-			if not nrm_name.is_empty():
-				var fnt := _load_tex(_resolve_asset(base_dir, "textures/" + nrm_name), true)
-				if fnt != null:
-					fmat.set_shader_parameter("normal_tex", fnt)
-					fmat.set_shader_parameter("has_normal", true)
-			if diff_name.find("grass") >= 0:
-				fmat.set_shader_parameter("tint_color", Color(0.86, 0.91, 0.78, 1.0))
-				fmat.set_shader_parameter("alpha_scissor", 0.36)
-				fmat.set_shader_parameter("wind_strength", 0.14)
-				fmat.set_shader_parameter("height_scale", 1.2)
-			elif diff_name.find("shrub") >= 0 or diff_name.find("bush") >= 0:
-				fmat.set_shader_parameter("tint_color", Color(0.84, 0.90, 0.78, 1.0))
-				fmat.set_shader_parameter("alpha_scissor", 0.48)
-				fmat.set_shader_parameter("wind_strength", 0.10)
-				fmat.set_shader_parameter("height_scale", 1.8)
-			else:
-				fmat.set_shader_parameter("tint_color", Color(0.94, 0.96, 0.90, 1.0))
-				fmat.set_shader_parameter("alpha_scissor", 0.44)
-				fmat.set_shader_parameter("wind_strength", 0.22)
-				fmat.set_shader_parameter("height_scale", 6.5)
-			out_mat = fmat
 		else:
 			var mat := StandardMaterial3D.new()
 			if not diff_name.is_empty():
@@ -1353,13 +1687,16 @@ static func _load_scorch_alpha_tex(path: String) -> Texture2D:
 		return _tex_cache[key]
 	var resolved := AssetIO.resolve_texture_path(path, PackedStringArray([SHARED_3D_ROOT + "textures/"]))
 	var img: Image = null
-	var abs_p := ProjectSettings.globalize_path(resolved)
-	if FileAccess.file_exists(abs_p):
-		img = Image.load_from_file(abs_p)
-	if img == null and ResourceLoader.exists(resolved):
+	if ResourceLoader.exists(resolved):
 		var raw_tex := load(resolved) as Texture2D
 		if raw_tex != null:
 			img = raw_tex.get_image()
+			if img != null:
+				img = img.duplicate() as Image
+	if img == null:
+		var abs_p := ProjectSettings.globalize_path(resolved)
+		if FileAccess.file_exists(abs_p):
+			img = Image.load_from_file(abs_p)
 	if img == null:
 		return null
 	if img.is_compressed():
@@ -1455,6 +1792,7 @@ func _build_placement_ghost() -> void:
 
 func focus_world_2d(pos_2d: Vector2, instant: bool = false) -> void:
 	var xz := world_2d_to_3d_xz(pos_2d)
+	_manual_zoom_out = false
 	cam_goal_xz = xz
 	if instant:
 		cam_target_xz = cam_goal_xz
@@ -1467,6 +1805,7 @@ func set_camera_pose(pos_2d: Vector2, yaw_deg: float, height_u: float = CAM_DEFA
 	cam_height = clampf(height_u, CAM_MIN_HEIGHT, CAM_MAX_HEIGHT)
 	cam_goal_height = cam_height
 	cam_pitch_deg = clampf(pitch_deg, CAM_MIN_PITCH_DEG, CAM_MAX_PITCH_DEG)
+	_view_pitch = cam_pitch_deg
 	cam_goal_pitch_deg = cam_pitch_deg
 	cam_pitch_user_bias = cam_pitch_deg - _pitch_at_height(cam_height)
 	_update_camera_transform(1.0)
@@ -1503,11 +1842,52 @@ func _fit_camera_to_surface() -> void:
 	var extra_high := high.max(Vector2.ZERO) * _camera_drop
 	var fit := (2.0 * _camera_extent - extra_high + extra_low) / (high - low)
 	cam_height = minf(cam_height, minf(fit.x, fit.y))
-	var offset := forward * (cam_height / tan(pitch))
-	var lower := -_camera_extent - low * cam_height - extra_low + offset
-	var upper := _camera_extent - high * cam_height - extra_high + offset
-	cam_goal_xz = cam_goal_xz.clamp(lower, upper.max(lower))
-	cam_target_xz = cam_target_xz.clamp(lower, upper.max(lower))
+	# Keep the requested zoom for the interior. Near a boundary only reduce
+	# height as far as necessary to continue following the requested focus.
+	var axis := forward / tan(pitch)
+	var near_span := (axis - low).max(Vector2.ONE * 0.0001)
+	var far_span := (high - axis).max(Vector2.ONE * 0.0001)
+	# Most frames are clear of every edge, even at the highest terrain point.
+	var safe_low := -_camera_extent - extra_low + near_span * cam_height
+	var safe_high := _camera_extent - extra_high - far_span * cam_height
+	if cam_target_xz == cam_target_xz.clamp(safe_low, safe_high) and cam_goal_xz == cam_goal_xz.clamp(safe_low, safe_high):
+		return
+	var minimum := cam_height if _manual_zoom_out else minf(cam_height, CAM_MIN_HEIGHT)
+	var left := Vector2(-cos(cam_yaw), sin(cam_yaw))
+	var clearance := 0.0 if _manual_zoom_out else _support_clearance()
+	# The far row of a perspective view is wider. Reserve extra travel toward
+	# that row, especially where two map edges meet under a diagonal view.
+	var far_allowance := 0.0 if _manual_zoom_out else 0.3
+	var min_low := Vector2.ONE * minimum * (Vector2.ONE + (left * clearance).min(forward * far_allowance).min(Vector2.ZERO))
+	var min_high := Vector2.ONE * minimum * (Vector2.ONE - (left * clearance).max(forward * far_allowance).max(Vector2.ZERO))
+	var requested := cam_goal_xz
+	var current := cam_target_xz
+	var drop := maxf(0.0, get_height_at(current.x, current.y) - water_y_3d) + 0.5
+	# Clamping onto a higher hill changes the footprint. Fall back to the
+	# map-wide height bound if a second sample still raises the camera.
+	for attempt in 3:
+		var lower := -_camera_extent - low.min(Vector2.ZERO) * drop
+		var upper := _camera_extent - high.max(Vector2.ZERO) * drop
+		var stop_low := lower + near_span * min_low
+		var stop_high := upper - far_span * min_high
+		cam_goal_xz = requested.clamp(stop_low, stop_high.max(stop_low))
+		cam_target_xz = current.clamp(stop_low, stop_high.max(stop_low))
+		var actual := drop if cam_target_xz == current or attempt == 2 else maxf(0.0, get_height_at(cam_target_xz.x, cam_target_xz.y) - water_y_3d) + 0.5
+		if actual <= drop:
+			var limit := ((cam_target_xz - lower) / near_span).min((upper - cam_target_xz) / far_span)
+			cam_height = minf(cam_height, minf(limit.x, limit.y))
+			break
+		drop = actual if attempt == 0 else maxf(_camera_drop, actual)
+
+func _support_clearance() -> float:
+	if not is_instance_valid(battle) or not is_instance_valid(battle.hud) or not is_instance_valid(_vp_container):
+		return 0.0
+	var bar: Cnc4PowersBar = battle.hud._cnc4_powers_bar
+	if not is_instance_valid(bar) or not bar.is_visible_in_tree() or bar._collapsed:
+		return 0.0
+	var view := _vp_container.get_global_rect()
+	var overlap := view.intersection(bar.get_global_rect())
+	return clampf(overlap.size.x * 2.0 / maxf(view.size.x, 1.0), 0.0, 0.4)
 
 func _update_camera_transform(alpha: float) -> void:
 	if _camera_3d == null:
@@ -1518,7 +1898,14 @@ func _update_camera_transform(alpha: float) -> void:
 	cam_target_xz = cam_target_xz.lerp(cam_goal_xz, alpha)
 	cam_yaw = lerp_angle(cam_yaw, cam_goal_yaw, alpha)
 	cam_height = lerpf(cam_height, cam_goal_height, alpha)
-	cam_pitch_deg = lerpf(cam_pitch_deg, cam_goal_pitch_deg, alpha)
+	_view_pitch = lerpf(_view_pitch, cam_goal_pitch_deg, alpha)
+	cam_pitch_deg = _view_pitch
+	# At a corner, the two far rays can block each other. Steepen the view
+	# gradually without overwriting the tilt selected by the player.
+	var gap := _camera_extent - cam_target_xz.abs()
+	var corner := 1.0 - smoothstep(28.0, 65.0, maxf(gap.x, gap.y))
+	if not _manual_zoom_out:
+		cam_pitch_deg = lerpf(_view_pitch, maxf(_view_pitch, 68.0), corner)
 	_fit_camera_to_surface()
 
 	var ground_y := maxf(water_y_3d, get_height_at(cam_target_xz.x, cam_target_xz.y))
@@ -1653,6 +2040,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if battle.paused or get_tree().paused or preload("res://scripts/ui/battle_hotkeys.gd").modal_count > 0:
 		_middle_pressed = false
+		_cancel_order_gesture()
+		battle.formation_gesture.reset()
+		formation_preview.clear()
 		battle.cancel_build_rotate()
 		return
 	if battle.is_build_rotating():
@@ -1679,6 +2069,9 @@ func _input(event: InputEvent) -> void:
 					battle.arm_command("")
 				get_viewport().set_input_as_handled()
 				return
+	if battle.formation_gesture.handle_3d(battle, self, event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and not event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and _point_over_hud(event.position):
 		_cancel_order_gesture()
 		return
@@ -1711,6 +2104,7 @@ func previewing_attack_move() -> bool:
 
 func _cancel_order_gesture() -> void:
 	_panning = false
+	_pan_moved = false
 	_orbiting = false
 	_box_selecting = false
 	_right_ctrl = false
@@ -1746,6 +2140,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			_manual_zoom_out = true
 			cam_goal_height = clampf(cam_goal_height * 1.13, CAM_MIN_HEIGHT, CAM_MAX_HEIGHT)
 			get_viewport().set_input_as_handled()
 			return
@@ -1753,6 +2148,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if mb.pressed:
 				_right_ctrl = mb.ctrl_pressed
 				_right_shift = mb.shift_pressed
+				_pan_moved = false
 				if mb.alt_pressed:
 					_orbiting = true
 				else:
@@ -1760,7 +2156,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_last_mouse_screen = sp
 				_box_start_screen = sp
 			else:
-				var moved := sp.distance_to(_box_start_screen) > 8.0
+				var moved := _pan_moved or sp.distance_to(_box_start_screen) > 8.0
 				var clicked := _panning and not moved and not _orbiting
 				var queued := _right_shift or mb.shift_pressed
 				var attack_move := _right_ctrl or mb.ctrl_pressed
@@ -1816,6 +2212,13 @@ func _unhandled_input(event: InputEvent) -> void:
 							battle.confirm_cnc4_power_target(w2)
 						elif not battle.armed_build.is_empty():
 							battle._try_place_building(w2)
+						elif battle.command_mode == "ra3_protocol":
+							# RA3 3D 地图独立协议调用入口：按 3D 屏幕射线与实体拾取部署，不混走 RA2 2D 路径。
+							const Protos = preload("res://scripts/rules/ra3_soviet_protocols.gd")
+							if battle._armed_protocol_slot.is_empty() or not Protos.can_cast_slot(battle, "ally", battle._armed_protocol_slot):
+								battle.arm_command("")
+							elif ProtocolMapBridge.ra3_cast_at(battle, "ally", battle._armed_protocol_slot, w2, sp):
+								battle.arm_command("")
 						elif not battle.command_mode.is_empty():
 							battle._issue_command_at(w2, mb.shift_pressed)
 						else:
@@ -1834,10 +2237,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if _panning:
-			var speed := cam_height * 0.0022
-			var right_v := Vector2(cos(cam_yaw), -sin(cam_yaw))
-			var fwd_v := Vector2(-sin(cam_yaw), -cos(cam_yaw))
-			cam_goal_xz += (-right_v * delta.x + fwd_v * delta.y) * speed
+			if not _pan_moved and sp.distance_to(_box_start_screen) > 6.0:
+				_pan_moved = true
+			if _pan_moved:
+				var speed := cam_height * 0.0022
+				var right_v := Vector2(cos(cam_yaw), -sin(cam_yaw))
+				var fwd_v := Vector2(-sin(cam_yaw), -cos(cam_yaw))
+				_manual_zoom_out = false
+				cam_goal_xz += (-right_v * delta.x + fwd_v * delta.y) * speed
 			get_viewport().set_input_as_handled()
 			return
 		if _box_selecting:
@@ -2005,6 +2412,9 @@ func _sprite_hits_screen_point(rec: Dictionary, actor: Node2D, sp: Vector2, pad:
 	var body_bounds := _proxy_billboard_rect(rec, false)
 	if body_bounds.has_area():
 		best = _sprite_layer_hits_point(body_bounds, body_art, int(rec.get("body_frame", 0)), sp, pad)
+	if rec.has("tower") and rec.tower.visible:
+		var tower_hit := _meshes_hit_screen_point(rec.tower_parts.values(),sp,pad)
+		if not tower_hit.is_empty(): return tower_hit
 	var tur_art: Dictionary = actor._ra2_tur if actor is Unit else (actor._turret_art.art if actor is Building else {})
 	if rec.get("tur_quad") != null and rec.tur_quad.visible and not tur_art.is_empty():
 		var tur_bounds := _proxy_billboard_rect(rec, true)
@@ -2032,7 +2442,7 @@ func _struct_meshes(rec: Dictionary) -> Array:
 	var stack: Array = [rec.node]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
-		if cur.name == &"_OutlineSil":
+		if cur.name == &"_OutlineSil" or cur == rec.get("shield_shell"):
 			continue
 		if cur is MeshInstance3D:
 			found.append(cur)
@@ -2127,13 +2537,126 @@ func _meshes_hit_screen_point(meshes: Array, sp: Vector2, pad: float = 5.0) -> D
 		return { "tier": 1, "dist": sp.distance_to(total.get_center()) }
 	return {}
 
+func _meshes_world_center_3d(meshes: Array) -> Vector3:
+	var lo := Vector3(INF, INF, INF)
+	var hi := Vector3(-INF, -INF, -INF)
+	var found := false
+	for item in meshes:
+		var mesh: MeshInstance3D = null
+		if item is Array:
+			mesh = item[1] as MeshInstance3D
+			if mesh == null or not is_instance_valid(mesh) or not mesh.is_visible_in_tree() or mesh.mesh == null:
+				continue
+			if not is_instance_valid(item[0]) or not (item[0] is VisualInstance3D) or (item[0].layers & 1) == 0:
+				continue
+		else:
+			mesh = item as MeshInstance3D
+			if mesh == null or not is_instance_valid(mesh) or not mesh.is_visible_in_tree() or mesh.mesh == null:
+				continue
+		var mat := mesh.material_override as ShaderMaterial
+		if mat != null and mat.shader != null:
+			var spath := mat.shader.resource_path.to_lower()
+			if "fx" in spath or "shield" in spath:
+				continue
+		var aabb := mesh.get_aabb()
+		if aabb.size.length_squared() <= 1e-6:
+			continue
+		var xform := mesh.global_transform
+		for n in 8:
+			var p3 := xform * aabb.get_endpoint(n)
+			lo = lo.min(p3)
+			hi = hi.max(p3)
+			found = true
+	return (lo + hi) * 0.5 if found else Vector3.INF
+
+func _billboard_center_3d(rec: Dictionary, fallback_art: Dictionary = {}) -> Vector3:
+	var quad: MeshInstance3D = rec.get("quad")
+	if quad == null or not quad.visible or _camera_3d == null:
+		return Vector3.INF
+	var mat: ShaderMaterial = rec.get("mat")
+	var ax_raw = rec.get("anchor_x", mat.get_shader_parameter("anchor_x") if mat != null else null)
+	var ay_raw = rec.get("anchor_y", mat.get_shader_parameter("anchor_y") if mat != null else null)
+	var fb_raw = rec.get("forward_bias", mat.get_shader_parameter("forward_bias") if mat != null else null)
+	var ax: float = float(ax_raw) if ax_raw != null else 0.0
+	var ay: float = float(ay_raw) if ay_raw != null else 0.34
+	var raw_fb: float = float(fb_raw) if fb_raw != null else -1.0
+	var fb := raw_fb if raw_fb >= 0.0 else quad.scale.y * 0.28
+	var axes := _camera_3d.global_basis
+	var sx := quad.scale.x
+	var sy := quad.scale.y
+	var center := quad.global_position + axes.x * (sx * ax) + axes.y * (sy * ay) + axes.z * fb
+	var art: Dictionary = rec.get("body_art", fallback_art)
+	if not art.is_empty():
+		var src := RA2Art.src_rect(art, int(rec.get("body_frame", 0)))
+		if src.size.x > 0.0 and src.size.y > 0.0:
+			var body_bounds: Dictionary = art.get("body_frame_bounds", {})
+			var crop: Rect2 = body_bounds.get(Rect2i(src), Rect2())
+			if crop.has_area():
+				var rel := crop.get_center() / src.size - Vector2(0.5, 0.5)
+				center += axes.x * (sx * rel.x) - axes.y * (sy * rel.y)
+	return center
+
+## RA3 三维舞台专用的命令路线/攻击目标 3D 挂点。
+## 不复用 2D 等距 art_center()（其内置的等距屏幕抬升偏移会被误当成地面坐标）。
+func actor_order_point_3d(actor: Node, fallback_2d: Vector2, ground_origin := false) -> Vector3:
+	if actor == null or not is_instance_valid(actor):
+		return world_2d_to_3d(fallback_2d, true, 0.12)
+	if actor is Unit:
+		var u := actor as Unit
+		var airborne := u.is_air or _unit_is_elevated(u)
+		if ground_origin and not airborne:
+			return world_2d_to_3d(actor_visual_position(u), _actor_uses_water_surface(u), 0.12)
+		var ukey: int = u._cached_instance_id if u._cached_instance_id != 0 else u.get_instance_id()
+		var urec: Dictionary = _unit_proxies.get(ukey, {})
+		if not urec.is_empty() and is_instance_valid(urec.get("root")) and urec.root.visible:
+			if urec.get("quad") != null and urec.quad.visible and urec.has("body_art"):
+				var bb_center := _billboard_center_3d(urec, u._ra2)
+				if bb_center.is_finite():
+					return bb_center
+			elif urec.has("vehicle_parts") or urec.has("parts"):
+				var m_center := _meshes_world_center_3d(urec.get("vehicle_parts", urec.get("parts", [])))
+				if m_center.is_finite():
+					return m_center
+			var lift_fallback := 0.0 if airborne else clampf(float(u.radius) * 0.45 / maxf(0.01, world_px_per_3d), 0.35, 1.8)
+			return urec.root.global_position + Vector3(0.0, lift_fallback, 0.0)
+		var extra_y := _unit_extra_y(u)
+		if not airborne:
+			extra_y += clampf(float(u.radius) * 0.45 / maxf(0.01, world_px_per_3d), 0.35, 1.8)
+		return world_2d_to_3d(actor_visual_position(u), _actor_uses_water_surface(u), extra_y)
+	if actor is Building:
+		var b := actor as Building
+		var bkey: int = b._cached_instance_id if b._cached_instance_id != 0 else b.get_instance_id()
+		if _struct_nodes.has(bkey):
+			var srec: Dictionary = _struct_nodes[bkey]
+			if is_instance_valid(srec.get("node")) and srec.node.visible:
+				var sc := _meshes_world_center_3d(_struct_meshes(srec))
+				if sc.is_finite():
+					return sc
+				return srec.node.global_position + Vector3(0.0, 1.8, 0.0)
+		if _building_proxies.has(bkey):
+			var brec: Dictionary = _building_proxies[bkey]
+			if is_instance_valid(brec.get("root")) and brec.root.visible:
+				if brec.has("ra2_3d"):
+					return brec.root.global_position + Vector3(0.0, float(brec.ra2_3d.get("top_y_3d", 4.0)) * 0.45, 0.0)
+				if brec.get("quad") != null and brec.quad.visible and brec.has("body_art"):
+					var bbc := _billboard_center_3d(brec, b._ra2)
+					if bbc.is_finite():
+						return bbc
+				if brec.has("parts"):
+					var bc := _meshes_world_center_3d(brec.parts)
+					if bc.is_finite():
+						return bc
+				return brec.root.global_position + Vector3(0.0, 1.8, 0.0)
+		return world_2d_to_3d(b.global_position, _actor_uses_water_surface(b), 1.8)
+	return world_2d_to_3d(fallback_2d, true, 0.12)
+
 func pick_actor_at_screen(sp: Vector2, ally_only: bool = true, enemy_only: bool = false, buildings_only: bool = false, want_building_side: String = ""):
 	if not ready_ok or _camera_3d == null or not is_instance_valid(battle):
 		return null
 	if sp.x < -5000.0 or sp.y < -5000.0:
 		return null
+	var best_u = null
 	if not buildings_only:
-		var best_u = null
 		var best_tier := 999
 		var best_dist := INF
 		var candidates: Array = get_tree().get_nodes_in_group(BattleRequest.foes_group("ally")) if enemy_only else battle.units
@@ -2164,12 +2687,13 @@ func pick_actor_at_screen(sp: Vector2, ally_only: bool = true, enemy_only: bool 
 				best_tier = tier
 				best_dist = dist
 				best_u = u
-		if best_u != null:
+		# 单位实体优先。透明边缘和容错范围要让给实际点中的建筑。
+		if best_tier == 0:
 			return best_u
 
 	var rect := _vp_container.get_global_rect()
 	if not rect.has_area():
-		return null
+		return best_u
 	var local := (sp - rect.position) * (Vector2(_viewport.size) / rect.size)
 	var origin := _camera_3d.project_ray_origin(local)
 	var direction := _camera_3d.project_ray_normal(local)
@@ -2196,10 +2720,11 @@ func pick_actor_at_screen(sp: Vector2, ally_only: bool = true, enemy_only: bool 
 		elif _building_proxies.has(key):
 			var brec: Dictionary = _building_proxies[key]
 			if brec.root.visible and not _camera_3d.is_position_behind(brec.root.global_position):
-				if brec.quad.visible:
+				# 部分 2D 建筑完全由动画层绘制，主体隐藏时仍按精灵拾取。
+				if brec.quad.visible or not brec.has("parts"):
 					hit = _sprite_hits_screen_point(brec, b, sp, 6.0)
 				else:
-					hit = _building_mesh_hit(brec.get("parts", []), origin, direction)
+					hit = _building_mesh_hit(brec.parts, origin, direction)
 		else:
 			var bsp := world_2d_to_screen(b.global_position, 2.5)
 			var bd := sp.distance_to(bsp)
@@ -2213,7 +2738,7 @@ func pick_actor_at_screen(sp: Vector2, ally_only: bool = true, enemy_only: bool 
 			b_tier = tier
 			b_dist = dist
 			best_b = b
-	return best_b
+	return best_b if best_u == null or b_tier == 0 else best_u
 
 func _sprite_in_box(rec: Dictionary, u: Unit, box: Rect2) -> bool:
 	var bounds := _proxy_billboard_rect(rec, false)
@@ -2274,25 +2799,28 @@ func _process(delta: float) -> void:
 	if not ready_ok or not is_instance_valid(battle):
 		return
 
-	var supplies = battle.get_node_or_null("Cnc4SupplyDisplay")
-	if is_instance_valid(supplies): supplies.sync_stage(self)
 	# Sync if external code (e.g. minimap click or regression test) moved battle.camera.position
 	if is_instance_valid(battle.camera):
 		if _last_cam2d_pos.is_finite() and battle.camera.position.distance_squared_to(_last_cam2d_pos) > 4.0:
 			focus_world_2d(battle.camera.position, false)
 
-	var pan_in: Vector2 = battle.camera_pan_input(not (_panning or _orbiting or _box_selecting or _middle_pressed))
+	var pan_in: Vector2 = battle.camera_pan_input(not (_panning or _orbiting or _box_selecting or _middle_pressed or battle.formation_gesture.held != 0))
 	if not pan_in.is_zero_approx():
 		var pan_dt := minf(delta, 0.2) if battle.edge_panning else delta
+		_manual_zoom_out = false
 		cam_goal_xz += pan_in.normalized().rotated(-cam_yaw) * (cam_height * 0.95 * pan_dt)
 
 	var ease_a := 1.0 - pow(1.0 - CAM_EASE, clampf(delta * 60.0, 0.2, 4.0))
 	_update_camera_transform(ease_a)
 
 	var sim_dt := 0.0 if battle.paused else delta
+	protocol_fx_clock += sim_dt
 	_sync_entities(sim_dt)
+	var supplies = battle.get_node_or_null("Cnc4SupplyDisplay")
+	if is_instance_valid(supplies): supplies.sync_stage(self)
 	_sync_shroud(delta)
 	_sync_build_ghost()
+	formation_preview.sync(self, battle)
 	if is_instance_valid(_overlay_2d):
 		_overlay_2d.queue_redraw()
 
@@ -2319,6 +2847,10 @@ func _sync_status(rec: Dictionary, actor) -> void:
 					parts.append(aq)
 	StageStatus.sync(rec, actor, parts)
 
+func flash_pilot_snipe(actor) -> void:
+	var proxy: Dictionary = _unit_proxies.get(actor.get_instance_id(), {})
+	if not proxy.is_empty() and proxy.root.visible: proxy.sdk_snipe = 0.35
+
 func flash_sapper(unit: Unit) -> void:
 	var proxy: Dictionary = _unit_proxies.get(unit.get_instance_id(), {})
 	if proxy.is_empty() or not proxy.root.visible or not battle.actor_visible_to("ally", unit):
@@ -2326,68 +2858,241 @@ func flash_sapper(unit: Unit) -> void:
 	proxy.flash_left = Unit.SAPPER_FLASH_SECONDS
 	_sync_status(proxy, unit)
 
+var _sync_stamp: int = 0
+
 func _sync_entities(sim_dt: float) -> void:
-	var alive_structs: Dictionary = {}
-	var alive_blds: Dictionary = {}
-	var alive_units: Dictionary = {}
+	_ensure_frame_cache()
+	_sync_stamp += 1
+	var stamp := _sync_stamp
+	_frame_outline_active = false
+	_frame_vis_buildings.clear()
+	_frame_vis_units.clear()
+	var fog_mem_shown: Dictionary = battle.fog.building_memory.shown if battle.fog != null else {}
+	var has_view := _frame_has_view
+	var has_aabb := _frame_has_aabb_2d
+	var view_aabb := _frame_view_aabb_2d
+	var static_iv := _static_in_view
+	var static_bv := _static_bld_vis
+	var no_mirage := Ra3Mirage._source_ids.is_empty()
+	var frame_iv := _frame_in_view
+	var frame_av := _frame_ally_vis
+	var has_fog := battle.fog != null
+	var struct_nodes := _struct_nodes
+	var bld_proxies := _building_proxies
+	var unit_proxies := _unit_proxies
+	var struct_seen := _struct_last_seen
+	var bld_seen := _bld_last_seen
 
 	# 1. Sync Buildings (native 3D map structures + 2D faction billboard proxies)
-	for b in battle.buildings:
-		if not is_instance_valid(b) or b._dead:
+	for raw_b in battle.buildings:
+		if not is_instance_valid(raw_b):
 			continue
-		var bid_key: int = b.get_instance_id()
-		var sid := _native_struct_id_for(b)
+		var b: Building = raw_b
+		if b._dead:
+			continue
+		var bid_key: int = b._cached_instance_id if b._cached_instance_id != 0 else b.get_instance_id()
+		var sid: String = b._stage_struct_id if b._stage_struct_id_ready else _native_struct_id_for(b)
+		var b_in_view: bool
+		if not has_view:
+			b_in_view = true
+		elif static_iv.has(bid_key):
+			b_in_view = static_iv[bid_key]
+		else:
+			b_in_view = actor_in_view(b)
 		if not sid.is_empty():
-			alive_structs[bid_key] = true
-			if not _struct_nodes.has(bid_key):
+			if not b_in_view:
+				var srec_off = struct_nodes.get(bid_key)
+				if srec_off != null:
+					srec_off["_stamp"] = stamp
+					if srec_off.node.visible:
+						srec_off.node.hide()
+				if not b._is_ally and not struct_seen.has(bid_key):
+					var s_vis_off: bool
+					if not has_fog:
+						s_vis_off = true
+					elif no_mirage and static_bv.has(bid_key) and ((0 if b.special.is_empty() else (b._b_sflags if b._b_sk_len == b.special.size() else b._sync_b_special_flags())) & Building._BSF_FOG_VIS) == 0:
+						s_vis_off = static_bv[bid_key]
+					else:
+						s_vis_off = actor_ally_visible(b)
+					if s_vis_off:
+						struct_seen[bid_key] = b.global_position
+						if srec_off != null:
+							srec_off.last_seen = b.global_position
+				continue
+			frame_iv[bid_key] = true
+			var s_vis: bool
+			if not has_fog or b._is_ally:
+				s_vis = true
+				frame_av[bid_key] = true
+			elif no_mirage and static_bv.has(bid_key) and ((0 if b.special.is_empty() else (b._b_sflags if b._b_sk_len == b.special.size() else b._sync_b_special_flags())) & Building._BSF_FOG_VIS) == 0:
+				s_vis = static_bv[bid_key]
+				frame_av[bid_key] = s_vis
+			else:
+				s_vis = actor_ally_visible(b)
+			if s_vis:
+				struct_seen[bid_key] = b.global_position
+			var srec = struct_nodes.get(bid_key)
+			if srec == null:
+				var s_mem := not s_vis and struct_seen.has(bid_key) and fog_mem_shown.has(struct_seen[bid_key])
+				if not s_vis and not s_mem:
+					continue
 				_spawn_native_3d_structure(bid_key, sid, b.global_position, b)
-			if _struct_nodes.has(bid_key):
-				var rec: Dictionary = _struct_nodes[bid_key]
-				if battle.fog == null or battle.actor_visible_to("ally", b):
-					rec.node.show()
+				srec = struct_nodes.get(bid_key)
+				if srec != null and struct_seen.has(bid_key):
+					srec.last_seen = struct_seen[bid_key]
+			if srec != null:
+				var rec: Dictionary = srec
+				rec["_stamp"] = stamp
+				if s_vis:
+					_frame_vis_buildings.append(b)
+					if not rec.node.visible:
+						rec.node.show()
 					rec.last_seen = b.global_position
 					_update_native_3d_structure(bid_key, b, sim_dt)
 					_sync_status(rec, b)
+					_sync_building_shield(rec, b)
 				else:
-					rec.node.visible = _remembered(rec)
+					var mem_vis := _remembered(rec)
+					if rec.node.visible != mem_vis:
+						rec.node.visible = mem_vis
 					_apply_model_outline(rec, _struct_meshes(rec), Color.TRANSPARENT)
 					_sync_status(rec, null)
 		else:
-			alive_blds[bid_key] = true
-			if not _building_proxies.has(bid_key):
+			if not b_in_view:
+				var brec_off = bld_proxies.get(bid_key)
+				if brec_off != null:
+					brec_off["_stamp"] = stamp
+					if brec_off.root.visible:
+						brec_off.root.hide()
+				if not b._is_ally and not bld_seen.has(bid_key):
+					var b_vis_off: bool
+					if not has_fog:
+						b_vis_off = true
+					elif no_mirage and static_bv.has(bid_key) and ((0 if b.special.is_empty() else (b._b_sflags if b._b_sk_len == b.special.size() else b._sync_b_special_flags())) & Building._BSF_FOG_VIS) == 0:
+						b_vis_off = static_bv[bid_key]
+					else:
+						b_vis_off = actor_ally_visible(b)
+					if b_vis_off:
+						bld_seen[bid_key] = b.global_position
+						if brec_off != null:
+							brec_off.last_seen = b.global_position
+				continue
+			frame_iv[bid_key] = true
+			var b_vis: bool
+			if not has_fog or b._is_ally:
+				b_vis = true
+				frame_av[bid_key] = true
+			elif no_mirage and static_bv.has(bid_key) and ((0 if b.special.is_empty() else (b._b_sflags if b._b_sk_len == b.special.size() else b._sync_b_special_flags())) & Building._BSF_FOG_VIS) == 0:
+				b_vis = static_bv[bid_key]
+				frame_av[bid_key] = b_vis
+			else:
+				b_vis = actor_ally_visible(b)
+			if b_vis:
+				bld_seen[bid_key] = b.global_position
+			var brec = bld_proxies.get(bid_key)
+			if brec == null:
+				var b_mem := not b_vis and bld_seen.has(bid_key) and fog_mem_shown.has(bld_seen[bid_key])
+				if not b_vis and not b_mem:
+					continue
 				_spawn_building_proxy(bid_key, b)
-			_update_building_proxy(bid_key, b, sim_dt)
+				brec = bld_proxies.get(bid_key)
+				if brec != null and bld_seen.has(bid_key):
+					brec.last_seen = bld_seen[bid_key]
+			if brec != null:
+				brec["_stamp"] = stamp
+			if b_vis:
+				_frame_vis_buildings.append(b)
+			_update_building_proxy(bid_key, b, sim_dt, 1 if b_vis else 0)
 
 	# 2. Sync 6 Land OreNodes as native in-world 3D animated structures
-	var drills_layer = battle.get_node_or_null("NativeOreDrills")
+	if not _drills_layer_checked or (_drills_layer != null and not is_instance_valid(_drills_layer)):
+		_drills_layer_checked = true
+		_drills_layer = battle.get_node_or_null("NativeOreDrills")
+	var drills_layer = _drills_layer
 	if drills_layer != null:
 		for drill in drills_layer.get_children():
 			if not is_instance_valid(drill):
 				continue
 			var did: int = drill.get_instance_id()
-			alive_structs[did] = true
-			if not _struct_nodes.has(did):
+			var drec = struct_nodes.get(did)
+			var d_in_view := point_in_view(drill.global_position, false, 0.0)
+			if not d_in_view:
+				if drec != null:
+					drec["_stamp"] = stamp
+					if drec.node.visible:
+						drec.node.hide()
+				continue
+			if drec == null:
 				_spawn_native_3d_structure(did, "nb_orenode", drill.global_position, drill)
-			_update_native_3d_structure(did, drill, sim_dt)
+				drec = struct_nodes.get(did)
+			if drec != null:
+				drec["_stamp"] = stamp
+				if not drec.node.visible:
+					drec.node.show()
+				_update_native_3d_structure(did, drill, sim_dt)
 
+	if _shield_material != null:
+		_shield_material.set_shader_parameter("age", protocol_fx_clock)
 	# 3. Sync Units (360-deg camera-yaw aware 2D sprite & 3D model bridge)
-	for u in battle.units:
-		if not is_instance_valid(u) or u._dead or u.embarked_in != null:
+	for raw_u in battle.units:
+		if not is_instance_valid(raw_u):
 			continue
-		var uid: int = u.get_instance_id()
-		alive_units[uid] = true
-		if not _unit_proxies.has(uid):
+		var u: Unit = raw_u
+		if u._dead or u.embarked_in != null:
+			continue
+		var uid: int = u._cached_instance_id
+		if has_view:
+			if has_aabb and not view_aabb.has_point(u.global_position):
+				frame_iv[uid] = false
+				var urec_o0 = unit_proxies.get(uid)
+				if urec_o0 != null:
+					urec_o0["_stamp"] = stamp
+					if urec_o0.root.visible:
+						urec_o0.root.hide()
+				continue
+			if not actor_in_view(u):
+				var urec_o = unit_proxies.get(uid)
+				if urec_o != null:
+					urec_o["_stamp"] = stamp
+					if urec_o.root.visible:
+						urec_o.root.hide()
+				continue
+		var u_vis: bool
+		if u._is_ally or not has_fog:
+			frame_av[uid] = true
+			u_vis = not u.is_cnc4_orbital_dropping()
+		else:
+			u_vis = actor_ally_visible(u) and not u.is_cnc4_orbital_dropping()
+		if not u_vis:
+			var urec_h = unit_proxies.get(uid)
+			if urec_h != null:
+				urec_h["_stamp"] = stamp
+				if urec_h.root.visible:
+					urec_h.root.hide()
+				if urec_h.has("sdk_body"): StageParticles.clear(urec_h)
+				Ra3Models.hidden(urec_h, u)
+			continue
+		_frame_vis_units.append(u)
+		var urec = unit_proxies.get(uid)
+		if urec == null:
 			_spawn_unit_proxy(uid, u)
-		_update_unit_proxy(uid, u, sim_dt)
-		var proxy: Dictionary = _unit_proxies[uid]
-		if u.special.has("parasite") or proxy.has("parasite_fx"):
+			urec = unit_proxies.get(uid)
+		if urec != null:
+			urec["_stamp"] = stamp
+		_update_unit_proxy(uid, u, sim_dt, true)
+		var proxy: Dictionary = urec
+		if proxy.root.visible and (proxy.has("shield_state") or u.special.has("cnc4_temp_shield") or u.data.has("cnc4_shield_max") or (not u.special.is_empty() and (u._special_keys_snap.size() != u.special.size() or (u._special_flags & Unit._SF_SHIELD) != 0))):
+			_sync_unit_shield(proxy, u)
+		if (not u.special.is_empty() and (u.special.has("t1_fall_rate") or u.special.has("para_height"))) or proxy.has("chute"):
+			preload("res://scripts/world/ra3_parachute.gd").sync(proxy,u,self,sim_dt)
+		if (not u.special.is_empty() and u.special.has("parasite")) or proxy.has("parasite_fx"):
 			UnitConditions.parasite(proxy, u, 1.5 / world_px_per_3d, sim_dt)
-		if u.is_harvester and u.special.has("ore_docking") and u.special.ore_docking.time >= 0:
+		if u.is_harvester and not u.special.is_empty() and u.special.has("ore_docking") and u.special.ore_docking.time >= 0:
 			var rig = preload("res://scripts/world/ore_docking.gd").resolve(battle, u.special.ore_docking.index)
 			var table := ore_table_transform(rig)
 			if table != Transform3D.IDENTITY: proxy.root.global_position = table.origin
 		elif u.is_harvester:
-			Ra3Models.dock(proxy, u, _building_proxies)
+			Ra3Models.dock(proxy, u, bld_proxies)
 		_sync_status(proxy, u if proxy.root.visible else null)
 
 	# 4. Sync Active Projectiles, 3D Death Models & Authentic RA3 Uprising 3D Ground Scorch/Crater Decals
@@ -2397,19 +3102,32 @@ func _sync_entities(sim_dt: float) -> void:
 	_sync_craters()
 	_sync_ore_piles(sim_dt)
 
-	# Cleanup removed entities
-	for k in _struct_nodes.keys():
-		if not alive_structs.has(k) and not _remembered(_struct_nodes[k]):
-			_struct_nodes[k].node.queue_free()
-			_struct_nodes.erase(k)
-	for k in _building_proxies.keys():
-		if not alive_blds.has(k) and not _remembered(_building_proxies[k]):
-			_building_proxies[k].root.queue_free()
-			_restore_plants(k)
-			_building_proxies.erase(k)
-	for k in _unit_proxies.keys():
-		if not alive_units.has(k):
-			var removed: Dictionary = _unit_proxies[k]
+	# Cleanup removed entities (zero .keys() array allocation in common steady-state frames)
+	var dead_s: Array = []
+	for k in struct_nodes:
+		var rec_s: Dictionary = struct_nodes[k]
+		if rec_s.get("_stamp", 0) != stamp and not _remembered(rec_s):
+			dead_s.append(k)
+	for k in dead_s:
+		struct_nodes[k].node.queue_free()
+		struct_nodes.erase(k)
+		struct_seen.erase(k)
+		_static_pos_3d.erase(k)
+	var dead_b: Array = []
+	for k in bld_proxies:
+		var rec_b: Dictionary = bld_proxies[k]
+		if rec_b.get("_stamp", 0) != stamp and not _remembered(rec_b):
+			dead_b.append(k)
+	for k in dead_b:
+		bld_proxies[k].root.queue_free()
+		_restore_plants(k)
+		bld_proxies.erase(k)
+		bld_seen.erase(k)
+		_static_pos_3d.erase(k)
+	var dead_u: Array = []
+	for k in unit_proxies:
+		var removed: Dictionary = unit_proxies[k]
+		if removed.get("_stamp", 0) != stamp:
 			if removed.has("sdk_body"): StageParticles.clear(removed)
 			for key in ["condition_fx","parasite_fx"]:
 				if is_instance_valid(removed.get(key)): removed[key].hide()
@@ -2418,8 +3136,11 @@ func _sync_entities(sim_dt: float) -> void:
 				removed.flash_left -= sim_dt
 				if removed.flash_left > 0.0:
 					continue
-			removed.root.queue_free()
-			_unit_proxies.erase(k)
+			dead_u.append(k)
+	for k in dead_u:
+		unit_proxies[k].root.queue_free()
+		unit_proxies.erase(k)
+	_sync_outline_view()
 
 func _sync_sale_proxies() -> void:
 	var alive_sales := {}
@@ -2504,8 +3225,11 @@ func _sync_death_proxies(sim_dt := 0.0) -> void:
 	var cnc4_layer: Node = fx_host.get_node_or_null("Cnc4NativeFxLayer") if is_instance_valid(fx_host) and battle.is_ancestor_of(fx_host) else null
 	if cnc4_layer != null:
 		var scale_to_map := 1.5 / world_px_per_3d
+		var shield_shader := preload("res://shaders/cnc4_shield_3d.gdshader")
 		for fx in cnc4_layer.get_children():
-			if not (fx is NativeFx.Cnc4UnitDeathNode) or fx.is_queued_for_deletion():
+			var is_unit_death := fx is NativeFx.Cnc4UnitDeathNode
+			var is_bldg_death := fx is NativeFx.Cnc4BuildingDeathNode
+			if (not is_unit_death and not is_bldg_death) or fx.is_queued_for_deletion():
 				continue
 			var model = fx._model
 			if model == null or not is_instance_valid(model) or not is_instance_valid(model.hull) or not is_instance_valid(model.rig):
@@ -2513,6 +3237,8 @@ func _sync_death_proxies(sim_dt := 0.0) -> void:
 			var did: int = fx.get_instance_id()
 			alive_deaths[did] = true
 			fx._stage_3d_rendered = true
+			if is_bldg_death and model.viewport != null:
+				model.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 			var hull: Node3D = model.hull
 			var rec: Dictionary
 			if not _death_proxies.has(did):
@@ -2527,6 +3253,9 @@ func _sync_death_proxies(sim_dt := 0.0) -> void:
 					if source is MeshInstance3D:
 						if (source.layers & 1) == 0:
 							continue
+						var smat := source.material_override as ShaderMaterial
+						if is_bldg_death and smat != null and smat.shader == shield_shader:
+							continue
 						var mesh := MeshInstance3D.new()
 						mesh.mesh = source.mesh
 						mesh.material_override = source.material_override
@@ -2534,13 +3263,8 @@ func _sync_death_proxies(sim_dt := 0.0) -> void:
 						mesh.skin = source.skin
 						if source.skin != null:
 							mesh.skeleton = mesh.get_path_to(model.rig)
-						var mat := mesh.material_override as ShaderMaterial
-						if mat != null and mat.shader == Ra3UnitModel.OBJECT_SHADER:
-							_bind_object_lighting(mat, hull.scale.y)
-						elif mat != null and mat.shader == Cnc4BuildingModel.CNC4_SHADER:
-							mat.set_shader_parameter("map_sun", _sun_direction)
-							mat.set_shader_parameter("map_sun_rgb", _sun_rgb)
-							mat.set_shader_parameter("map_model_scale", hull.scale.y)
+						if smat != null and (smat.shader == Ra3UnitModel.OBJECT_SHADER or smat.shader == Cnc4BuildingModel.CNC4_SHADER):
+							_bind_object_lighting(smat, hull.scale.y)
 						parts.append([source, mesh])
 				rec = {"root": root, "body": body, "parts": parts}
 				_death_proxies[did] = rec
@@ -2553,17 +3277,22 @@ func _sync_death_proxies(sim_dt := 0.0) -> void:
 				continue
 			var xz := world_2d_to_3d_xz(fx.global_position)
 			var gy := get_height_at(xz.x, xz.y)
-			var on_water: bool = fx._in_water and not fx._is_air
+			var on_water: bool = fx._in_water and (not is_unit_death or not fx._is_air)
 			var base_y := maxf(gy, water_y_3d) if on_water else gy
-			if fx._is_air:
+			if is_unit_death and fx._is_air:
 				base_y += maxf(0.0, fx.current_lift() / world_px_per_3d)
 			root.position = Vector3(xz.x, base_y, xz.y)
 			var yaw: float = Iso.ANGLE - fx._heading
 			var axes := Basis(Vector3.UP, yaw)
 			var tilt := Basis.from_euler(Vector3(hull.rotation.x, 0.0, hull.rotation.z))
 			var body: Node3D = rec.body
-			if fx._death.uses_stage_particles: Ra3Models.death(rec, fx, model.rig, sim_dt)
+			if is_unit_death and fx._death.uses_stage_particles: Ra3Models.death(rec, fx, model.rig, sim_dt)
 			body.transform = Transform3D((axes * tilt).scaled_local(hull.scale * scale_to_map), axes * hull.position * scale_to_map)
+			if is_bldg_death:
+				var stage_clip_y := maxf(-0.5, -hull.position.y * 0.85 - 0.5)
+				for mat in model.materials:
+					if mat is ShaderMaterial and mat.shader == Cnc4BuildingModel.CNC4_SHADER:
+						mat.set_shader_parameter("ground_clip_y", stage_clip_y)
 			for pair in rec.parts:
 				var source: Node3D = pair[0]
 				var copy: Node3D = pair[1]
@@ -2578,14 +3307,36 @@ func _sync_death_proxies(sim_dt := 0.0) -> void:
 			_death_proxies.erase(k)
 
 func _native_struct_id_for(b: Node) -> String:
-	var bid := str(b.get("building_id"))
-	if bid.begins_with("RA3_CIV_"): return bid.to_lower()
-	if bid == "RA3_TIKIHUT": return "yu_tikihut01"
-	if bid == "RA3_OBSPOST": return "nu_obspost"
-	var tech := preload("res://scripts/world/native_maps.gd").RA3_TECH
-	if tech.has(bid): return tech[bid][1]
-	if bid == "CAOILD": return "nb_oilderrick"
-	return ""
+	if b is Building:
+		var bb := b as Building
+		if bb._stage_struct_id_ready:
+			return bb._stage_struct_id
+		var bid: String = bb.building_id
+		var res: String
+		if _struct_id_by_bid.has(bid):
+			res = str(_struct_id_by_bid[bid])
+		else:
+			res = ""
+			if bid.begins_with("RA3_CIV_"): res = bid.to_lower()
+			elif bid == "RA3_TIKIHUT": res = "yu_tikihut01"
+			elif bid == "RA3_OBSPOST": res = "nu_obspost"
+			elif NativeMaps.RA3_TECH.has(bid): res = NativeMaps.RA3_TECH[bid][1]
+			elif bid == "CAOILD": res = "nb_oilderrick"
+			_struct_id_by_bid[bid] = res
+		bb._stage_struct_id = res
+		bb._stage_struct_id_ready = true
+		return res
+	var bid_o: String = str(b.get("building_id"))
+	if _struct_id_by_bid.has(bid_o):
+		return str(_struct_id_by_bid[bid_o])
+	var res_o := ""
+	if bid_o.begins_with("RA3_CIV_"): res_o = bid_o.to_lower()
+	elif bid_o == "RA3_TIKIHUT": res_o = "yu_tikihut01"
+	elif bid_o == "RA3_OBSPOST": res_o = "nu_obspost"
+	elif NativeMaps.RA3_TECH.has(bid_o): res_o = NativeMaps.RA3_TECH[bid_o][1]
+	elif bid_o == "CAOILD": res_o = "nb_oilderrick"
+	_struct_id_by_bid[bid_o] = res_o
+	return res_o
 
 const STRUCT_WORLD_SCALE := 0.135
 
@@ -2896,6 +3647,16 @@ static func _is_outlineable_mesh(mesh: MeshInstance3D) -> bool:
 func _sync_outline_view() -> void:
 	if _outline_vp == null or _outline_cam == null or _camera_3d == null or _viewport == null:
 		return
+	if not _frame_outline_active:
+		if _outline_vp.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+			_outline_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		if _outline_rect != null and _outline_rect.visible:
+			_outline_rect.hide()
+		return
+	if _outline_vp.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+		_outline_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	if _outline_rect != null and not _outline_rect.visible:
+		_outline_rect.show()
 	var sz := _viewport.size
 	if sz.x > 0 and sz.y > 0 and _outline_vp.size != sz:
 		_outline_vp.size = sz
@@ -2903,6 +3664,8 @@ func _sync_outline_view() -> void:
 	_outline_cam.fov = _camera_3d.fov
 
 func _apply_model_outline(rec: Dictionary, meshes: Array, col: Color) -> void:
+	if col.a > 0.01:
+		_frame_outline_active = true
 	if rec.get("outline_color", Color.TRANSPARENT) == col:
 		return
 	rec.outline_color = col
@@ -2952,6 +3715,8 @@ func _sync_billboard_outline(rec: Dictionary, base_mat: ShaderMaterial, col: Col
 	omat.set_shader_parameter("anchor_y", anchor_y)
 	omat.set_shader_parameter("forward_bias", forward_bias)
 	omat.set_shader_parameter("outline_z_bias", z_bias)
+	if rec.has("dock_push"):
+		omat.set_shader_parameter("dock_push", rec.dock_push)
 	if base_mat.next_pass != omat:
 		base_mat.next_pass = omat
 
@@ -2960,7 +3725,8 @@ func _sync_billboard_outline(rec: Dictionary, base_mat: ShaderMaterial, col: Col
 func _spawn_building_proxy(key: int, b: Building) -> void:
 	var root := Node3D.new()
 	root.name = "BldProxy_%d" % key
-	root.position = world_2d_to_3d(b.global_position, _actor_uses_water_surface(b), 0.0)
+	var anchor_2d := b.depth_anchor() if (not b._ra2_is_wall and not b.data.has("cnc4_model")) else b.global_position
+	root.position = world_2d_to_3d(anchor_2d, _actor_uses_water_surface(b), 0.0)
 	_root_3d.add_child(root)
 
 	var mat := ShaderMaterial.new()
@@ -2983,6 +3749,7 @@ func _spawn_building_proxy(key: int, b: Building) -> void:
 	_building_proxies[key] = {"root": root, "quad": mi, "mat": mat, "tur_quad": tur_mi, "tur_mat": tur_mat}
 
 func _remembered(rec: Dictionary) -> bool:
+	_hide_shield(rec)
 	if rec.has("sdk_body"): StageParticles.clear(rec)
 	if battle.fog == null or not rec.has("last_seen") or not battle.fog.building_memory.shown.has(rec.last_seen):
 		return false
@@ -3007,12 +3774,15 @@ func _remembered(rec: Dictionary) -> bool:
 		rec.frozen = true
 	return true
 
-func _update_building_proxy(key: int, b: Building, sim_dt := 0.0) -> void:
+func _update_building_proxy(key: int, b: Building, sim_dt := 0.0, known_vis := -1) -> void:
 	var rec: Dictionary = _building_proxies[key]
 	var root: Node3D = rec.root
-	if not battle.actor_visible_to("ally", b):
+	var is_vis: bool = (known_vis == 1) if known_vis >= 0 else actor_ally_visible(b)
+	if not is_vis:
 		_sync_status(rec, null)
-		root.visible = _remembered(rec)
+		var mem_vis := _remembered(rec)
+		if root.visible != mem_vis:
+			root.visible = mem_vis
 		if rec.has("parts"):
 			_apply_model_outline(rec, rec.parts, Color.TRANSPARENT)
 		if rec.mat.next_pass != null:
@@ -3028,7 +3798,8 @@ func _update_building_proxy(key: int, b: Building, sim_dt := 0.0) -> void:
 		return
 	if b.is_cnc4_orbital_dropping():
 		_sync_status(rec, null)
-		root.visible = false
+		if root.visible:
+			root.visible = false
 		if rec.has("parts"):
 			_apply_model_outline(rec, rec.parts, Color.TRANSPARENT)
 		if rec.mat.next_pass != null:
@@ -3042,21 +3813,74 @@ func _update_building_proxy(key: int, b: Building, sim_dt := 0.0) -> void:
 		rec.native.queue_free()
 		rec.erase("native")
 		rec.erase("parts")
+		rec.erase("ra2_3d")
 	if not _covered_plants.has(key): _cover_plants(b)
 	rec.last_seen = b.global_position
-	root.position = world_2d_to_3d(b.global_position, _actor_uses_water_surface(b), 0.0)
-	root.show()
+	if rec.get("cached_pos_2d", Vector2.INF) != b.global_position:
+		rec.cached_pos_2d = b.global_position
+		rec.cached_pos_3d = world_2d_to_3d(b.global_position, _actor_uses_water_surface(b), 0.0)
+	if not root.visible:
+		root.show()
 
 	if b._cnc4_model != null and is_instance_valid(b._cnc4_model.hull):
-		rec.tur_quad.visible = false
+		if not rec.has("is_ra3"):
+			rec.is_ra3 = NativeAssets.is_ra3(b.data)
+		if rec.is_ra3:
+			_sync_ra3_building_ra3_map(rec, b, sim_dt)
+		else:
+			_sync_cnc4_building_ra3_map(rec, b)
+		_sync_status(rec, b)
+	else:
+		if root.position != rec.cached_pos_3d:
+			root.position = rec.cached_pos_3d
+		_sync_ra2_building_ra3_map(rec, b, root, sim_dt)
+	_sync_building_shield(rec, b)
+
+func _sync_ra3_building_ra3_map(rec: Dictionary, b: Building, sim_dt: float) -> void:
+	_sync_stage_building_geometry(rec, b)
+	Ra3Models.building(rec, b, sim_dt)
+
+func _sync_cnc4_building_ra3_map(rec: Dictionary, b: Building) -> void:
+	_sync_stage_building_geometry(rec, b)
+
+func _sync_stage_building_geometry(rec: Dictionary, b: Building) -> void:
+	rec.tur_quad.visible = false
+	if rec.tur_mat.next_pass != null:
+		rec.tur_mat.next_pass = null
+	_hide_building_anim_layers(rec)
+	_sync_native_geometry(rec, b, b._cnc4_model, b._cnc4_model._world_angle, false)
+
+func _sync_ra2_building_ra3_map(rec: Dictionary, b: Building, root: Node3D, sim_dt: float = 0.0) -> void:
+	if Ra2Building3DStage.sync_stage_proxy(rec, b, self, sim_dt):
+		if rec.quad.visible:
+			rec.quad.visible = false
+		if rec.mat.next_pass != null:
+			rec.mat.next_pass = null
+		if rec.tur_quad.visible:
+			rec.tur_quad.visible = false
 		if rec.tur_mat.next_pass != null:
 			rec.tur_mat.next_pass = null
 		_hide_building_anim_layers(rec)
-		_sync_native_geometry(rec, b, b._cnc4_model, b._cnc4_model._world_angle, false)
-		if preload("res://scripts/render/native_assets.gd").is_ra3(b.data):
-			Ra3Models.building(rec, b, sim_dt)
+		_apply_model_outline(rec, rec.parts, _actor_outline_color(b))
 		_sync_status(rec, b)
 		return
+	# 2D RA2 建筑的 global_position 落在占地南角而非形心；3D 俯视角下将广告牌根锚定到占地形心 depth_anchor()，
+	# 并把画布像素同步减去对应艺术偏移，使贴图底盘与逻辑占地及地面攻击范围环居中对齐。
+	var art_shift: Vector2
+	if rec.get("ra2_fp_pos", Vector2.INF) == b.global_position and rec.has("art_shift"):
+		art_shift = rec.art_shift
+	else:
+		var fp_anchor := b.global_position if b._ra2_is_wall else b.depth_anchor()
+		var fp_off := fp_anchor - b.global_position
+		art_shift = Vector2.ZERO
+		if not fp_off.is_zero_approx():
+			var rot := fp_off.rotated(-Iso.eff_angle())
+			art_shift = Vector2(rot.x, rot.y / Building.ART_GROUND_K)
+			var next_rpos := world_2d_to_3d(fp_anchor, _actor_uses_water_surface(b), 0.0)
+			if root.position != next_rpos:
+				root.position = next_rpos
+		rec.ra2_fp_pos = b.global_position
+		rec.art_shift = art_shift
 	var mat: ShaderMaterial = rec.mat
 	var quad: MeshInstance3D = rec.quad
 	var tur_mat: ShaderMaterial = rec.tur_mat
@@ -3085,53 +3909,77 @@ func _update_building_proxy(key: int, b: Building, sim_dt := 0.0) -> void:
 	var base_px := Vector2.ZERO
 	var forward_bias := 0.45
 	var outline_col := _actor_outline_color(b)
+	var dim := b.power_tint().r
+	if rec.get("ra2_dim", -1.0) != dim:
+		rec.ra2_dim = dim
+		mat.set_shader_parameter("dim_factor", dim)
+		tur_mat.set_shader_parameter("dim_factor", dim)
 	if tex != null:
-		fsz = RA2Art.frame_size(art)
-		var frect: Rect2 = RA2Art.src_rect(art, frame_idx)
-		var tsz := tex.get_size()
-		if tsz.x > 0.0 and tsz.y > 0.0 and fsz.x > 0.0 and frect.size.x > 0.0:
-			var sc := float(art.get("detail_scale", 2.0 if art.get("detail_tex") != null else 1.0))
-			var u0 := (frect.position.x * sc) / tsz.x
-			var v0 := (frect.position.y * sc) / tsz.y
-			var du := (frect.size.x * sc) / tsz.x
-			var dv := (frect.size.y * sc) / tsz.y
-			var foot_px := RA2Art.anchor(art, anchor_frames)
-			base_px = Vector2(-foot_px.x, b.radius * 0.35 - foot_px.y) if foot_px != Vector2.ZERO else Vector2(-fsz.x * 0.5, -fsz.y * 0.84)
-			if building_up:
-				base_px += ConstructionTransition.deployment_shift(b)
-			var anchor_x := (base_px.x + fsz.x * 0.5) / fsz.x
-			var anchor_y := -(base_px.y + fsz.y * 0.5) / fsz.y
-			# Camera-aligned full billboard preserves 100% authentic RA2 isometric building aspect ratio (zero flattening!)
-			var w3 := (fsz.x / world_px_per_3d) * 1.10
-			var h3 := (fsz.y / world_px_per_3d) * 1.10
-			forward_bias = _billboard_forward_bias(art, frame_idx, fsz, h3, foot_px.y, true)
-			rec.body_art = art
-			rec.body_frame = frame_idx
-			rec.body_base_px = base_px
-			rec.body_fsz = fsz
-			rec.anchor_x = anchor_x
-			rec.anchor_y = anchor_y
-			rec.forward_bias = forward_bias
-			if hide_body:
-				quad.visible = false
-				mat.next_pass = null
-			else:
-				quad.visible = true
-				mat.set_shader_parameter("sprite_tex", tex)
-				mat.set_shader_parameter("region_uv", Vector4(u0, v0, du, dv))
-				mat.set_shader_parameter("apply_house_remap", b.side != "neutral")
-				mat.set_shader_parameter("house_color", Color(b._col.r, b._col.g, b._col.b, 1.0))
-				mat.set_shader_parameter("anchor_x", anchor_x)
-				mat.set_shader_parameter("anchor_y", anchor_y)
-				mat.set_shader_parameter("forward_bias", forward_bias)
-				mat.set_shader_parameter("cam_z_bias", 0.0)
-				quad.scale = Vector3(w3, h3, 1.0)
-				quad.position = Vector3.ZERO
-				_sync_billboard_outline(rec, mat, outline_col, tex, Vector4(u0, v0, du, dv), anchor_x, anchor_y, forward_bias, "", -0.06)
+		var use_remap := b.side != "neutral"
+		if not building_up and rec.get("ra2_b_ok", false) and rec.get("ra2_b_tex") == tex and rec.get("ra2_b_frame", -1) == frame_idx \
+				and rec.get("ra2_b_hide", false) == hide_body and rec.get("ra2_b_remap", false) == use_remap \
+				and rec.get("ra2_b_col") == b._col and rec.get("ra2_b_out") == outline_col:
+			fsz = rec.body_fsz
+			base_px = rec.body_base_px
+			forward_bias = rec.forward_bias
 			body_ok = true
+		else:
+			fsz = RA2Art.frame_size(art)
+			var frect: Rect2 = RA2Art.src_rect(art, frame_idx)
+			var tsz := tex.get_size()
+			if tsz.x > 0.0 and tsz.y > 0.0 and fsz.x > 0.0 and frect.size.x > 0.0:
+				var sc := float(art.get("detail_scale", 2.0 if art.get("detail_tex") != null else 1.0))
+				var u0 := (frect.position.x * sc) / tsz.x
+				var v0 := (frect.position.y * sc) / tsz.y
+				var du := (frect.size.x * sc) / tsz.x
+				var dv := (frect.size.y * sc) / tsz.y
+				var foot_px := RA2Art.anchor(art, anchor_frames)
+				base_px = Vector2(-foot_px.x, b.radius * 0.35 - foot_px.y) if foot_px != Vector2.ZERO else Vector2(-fsz.x * 0.5, -fsz.y * 0.84)
+				if building_up:
+					base_px += ConstructionTransition.deployment_shift(b)
+				base_px -= art_shift
+				var anchor_x := (base_px.x + fsz.x * 0.5) / fsz.x
+				var anchor_y := -(base_px.y + fsz.y * 0.5) / fsz.y
+				# Camera-aligned full billboard preserves 100% authentic RA2 isometric building aspect ratio (zero flattening!)
+				var w3 := (fsz.x / world_px_per_3d) * 1.10
+				var h3 := (fsz.y / world_px_per_3d) * 1.10
+				forward_bias = _billboard_forward_bias(art, frame_idx, fsz, h3, foot_px.y, true)
+				rec.body_art = art
+				rec.body_frame = frame_idx
+				rec.body_base_px = base_px
+				rec.body_fsz = fsz
+				rec.anchor_x = anchor_x
+				rec.anchor_y = anchor_y
+				rec.forward_bias = forward_bias
+				if hide_body:
+					if quad.visible: quad.visible = false
+					if mat.next_pass != null: mat.next_pass = null
+				else:
+					if not quad.visible: quad.visible = true
+					mat.set_shader_parameter("sprite_tex", tex)
+					mat.set_shader_parameter("region_uv", Vector4(u0, v0, du, dv))
+					mat.set_shader_parameter("apply_house_remap", use_remap)
+					mat.set_shader_parameter("house_color", Color(b._col.r, b._col.g, b._col.b, 1.0))
+					mat.set_shader_parameter("anchor_x", anchor_x)
+					mat.set_shader_parameter("anchor_y", anchor_y)
+					mat.set_shader_parameter("forward_bias", forward_bias)
+					mat.set_shader_parameter("cam_z_bias", 0.0)
+					var next_qscale := Vector3(w3, h3, 1.0)
+					if quad.scale != next_qscale: quad.scale = next_qscale
+					if quad.position != Vector3.ZERO: quad.position = Vector3.ZERO
+					_sync_billboard_outline(rec, mat, outline_col, tex, Vector4(u0, v0, du, dv), anchor_x, anchor_y, forward_bias, "", -0.06)
+				body_ok = true
+				rec.ra2_b_ok = not building_up
+				rec.ra2_b_tex = tex
+				rec.ra2_b_frame = frame_idx
+				rec.ra2_b_hide = hide_body
+				rec.ra2_b_remap = use_remap
+				rec.ra2_b_col = b._col
+				rec.ra2_b_out = outline_col
 	else:
-		quad.visible = false
-		mat.next_pass = null
+		rec.ra2_b_ok = false
+		if quad.visible: quad.visible = false
+		if mat.next_pass != null: mat.next_pass = null
 
 	if body_ok and not building_up and not b._ra2_is_wall and not b._ra2_anim.is_empty():
 		_sync_building_anim_layers(rec, b, base_px, forward_bias, outline_col, hide_body)
@@ -3149,48 +3997,69 @@ func _update_building_proxy(key: int, b: Building, sim_dt := 0.0) -> void:
 		var tur_tex: Texture2D = drawing_art.get("detail_tex") if drawing_art.get("detail_tex") != null else drawing_art.get("tex")
 		var anchors: Array = tur._pose_origins()
 		if tur_tex != null and tidx >= 0 and tidx < anchors.size():
-			var trect: Rect2 = RA2Art.src_rect(tur_art, tidx)
-			if pose > 0:
-				trect.position.y += (pose - 1) * (trect.size.y + RA2Art.VXL_PAD)
-			var ttsz := tur_tex.get_size()
-			var tfsz := RA2Art.frame_size(tur_art)
-			if ttsz.x > 0.0 and ttsz.y > 0.0 and trect.size.x > 0.0 and tfsz.x > 0.0 and tfsz.y > 0.0:
-				var tsc := float(drawing_art.get("detail_scale", 2.0 if drawing_art.get("detail_tex") != null else 1.0))
-				var origin_px := Vector2(float(anchors[tidx][0]), float(anchors[tidx][1]))
-				var tur_base_px := base_px + fsz * 0.5 + tur.offset - origin_px
-				var tur_anchor_x := (tur_base_px.x + tfsz.x * 0.5) / tfsz.x
-				var tur_anchor_y := -(tur_base_px.y + tfsz.y * 0.5) / tfsz.y
-				var tur_region := Vector4((trect.position.x * tsc) / ttsz.x, (trect.position.y * tsc) / ttsz.y, (trect.size.x * tsc) / ttsz.x, (trect.size.y * tsc) / ttsz.y)
-				var grade: Color = RA2Art.sprite_grade(tur_art)
-				tur_mat.set_shader_parameter("sprite_tex", tur_tex)
-				tur_mat.set_shader_parameter("region_uv", tur_region)
-				tur_mat.set_shader_parameter("tint_color", grade)
-				tur_mat.set_shader_parameter("apply_house_remap", b.side != "neutral")
-				tur_mat.set_shader_parameter("house_color", Color(b._col.r, b._col.g, b._col.b, 1.0))
-				tur_mat.set_shader_parameter("anchor_x", tur_anchor_x)
-				tur_mat.set_shader_parameter("anchor_y", tur_anchor_y)
-				tur_mat.set_shader_parameter("forward_bias", forward_bias)
-				tur_mat.set_shader_parameter("cam_z_bias", 0.28)
-				var tw3 := (tfsz.x / world_px_per_3d) * 1.10
-				var th3 := (tfsz.y / world_px_per_3d) * 1.10
-				tur_quad.visible = true
-				tur_quad.scale = Vector3(tw3, th3, 1.0)
-				tur_quad.position = Vector3.ZERO
-				rec.tur_frame = tidx
-				rec.tur_anchor_x = tur_anchor_x
-				rec.tur_anchor_y = tur_anchor_y
-				rec.tur_forward_bias = forward_bias + 0.28
-				_sync_billboard_outline(rec, tur_mat, outline_col, tur_tex, tur_region, tur_anchor_x, tur_anchor_y, forward_bias, "tur_", -0.08)
+			var tur_remap := b.side != "neutral"
+			if rec.get("tu_ok", false) and tur_quad.visible and rec.tu_tex == tur_tex and rec.tu_tidx == tidx \
+					and rec.tu_pose == pose and rec.tu_col == b._col and rec.tu_remap == tur_remap \
+					and rec.tu_base == base_px and rec.tu_fb == forward_bias and rec.tu_out == outline_col:
+				pass
 			else:
-				tur_quad.visible = false
-				tur_mat.next_pass = null
+				var trect: Rect2 = RA2Art.src_rect(tur_art, tidx)
+				if pose > 0:
+					trect.position.y += (pose - 1) * (trect.size.y + RA2Art.VXL_PAD)
+				var ttsz := tur_tex.get_size()
+				var tfsz := RA2Art.frame_size(tur_art)
+				if ttsz.x > 0.0 and ttsz.y > 0.0 and trect.size.x > 0.0 and tfsz.x > 0.0 and tfsz.y > 0.0:
+					var tsc := float(drawing_art.get("detail_scale", 2.0 if drawing_art.get("detail_tex") != null else 1.0))
+					var origin_px := Vector2(float(anchors[tidx][0]), float(anchors[tidx][1]))
+					var tur_base_px := base_px + fsz * 0.5 + tur.offset - origin_px
+					var tur_anchor_x := (tur_base_px.x + tfsz.x * 0.5) / tfsz.x
+					var tur_anchor_y := -(tur_base_px.y + tfsz.y * 0.5) / tfsz.y
+					var tur_region := Vector4((trect.position.x * tsc) / ttsz.x, (trect.position.y * tsc) / ttsz.y, (trect.size.x * tsc) / ttsz.x, (trect.size.y * tsc) / ttsz.y)
+					var grade: Color = RA2Art.sprite_grade(tur_art)
+					tur_mat.set_shader_parameter("sprite_tex", tur_tex)
+					tur_mat.set_shader_parameter("region_uv", tur_region)
+					tur_mat.set_shader_parameter("tint_color", grade)
+					tur_mat.set_shader_parameter("apply_house_remap", tur_remap)
+					tur_mat.set_shader_parameter("house_color", Color(b._col.r, b._col.g, b._col.b, 1.0))
+					tur_mat.set_shader_parameter("anchor_x", tur_anchor_x)
+					tur_mat.set_shader_parameter("anchor_y", tur_anchor_y)
+					tur_mat.set_shader_parameter("forward_bias", forward_bias)
+					tur_mat.set_shader_parameter("cam_z_bias", 0.28)
+					var tw3 := (tfsz.x / world_px_per_3d) * 1.10
+					var th3 := (tfsz.y / world_px_per_3d) * 1.10
+					if not tur_quad.visible: tur_quad.visible = true
+					var next_ts := Vector3(tw3, th3, 1.0)
+					if tur_quad.scale != next_ts: tur_quad.scale = next_ts
+					if tur_quad.position != Vector3.ZERO: tur_quad.position = Vector3.ZERO
+					rec.tur_frame = tidx
+					rec.tur_anchor_x = tur_anchor_x
+					rec.tur_anchor_y = tur_anchor_y
+					rec.tur_forward_bias = forward_bias + 0.28
+					_sync_billboard_outline(rec, tur_mat, outline_col, tur_tex, tur_region, tur_anchor_x, tur_anchor_y, forward_bias, "tur_", -0.08)
+					rec.tu_ok = true
+					rec.tu_tex = tur_tex
+					rec.tu_tidx = tidx
+					rec.tu_pose = pose
+					rec.tu_col = b._col
+					rec.tu_remap = tur_remap
+					rec.tu_base = base_px
+					rec.tu_fb = forward_bias
+					rec.tu_out = outline_col
+				else:
+					rec.tu_ok = false
+					tur_quad.visible = false
+					tur_mat.next_pass = null
 		else:
+			rec.tu_ok = false
 			tur_quad.visible = false
 			tur_mat.next_pass = null
 	else:
 		tur_quad.visible = false
 		tur_mat.next_pass = null
+	_towers.sync(self,rec,b,base_px+fsz*0.5+tur.offset,forward_bias,outline_col)
 	_sync_status(rec, b)
+
+var _towers := preload("res://scripts/world/ra3_legacy_towers.gd").new()
 
 func _hide_building_anim_layers(rec: Dictionary) -> void:
 	if not rec.has("anim_layers"):
@@ -3266,16 +4135,28 @@ func _sync_building_anim_layers(rec: Dictionary, b: Building, base_px: Vector2, 
 		var entry: Dictionary = layers[used]
 		var aq: MeshInstance3D = entry.quad
 		var amat: ShaderMaterial = entry.mat
+		var dim_f := b.power_tint().r
+		var apply_remap := b.side != "neutral"
+		var eff_out := outline_col if outline_anims else Color.TRANSPARENT
+		var z_bias := 0.06 + 0.025 * float(used)
+		if entry.get("al_ok", false) and aq.visible and entry.al_tex == a_tex and entry.al_v == v \
+				and entry.al_dim == dim_f and entry.al_col == b._col and entry.al_base == base_px \
+				and entry.al_fb == forward_bias and entry.al_out == eff_out and entry.al_remap == apply_remap \
+				and entry.al_zb == z_bias:
+			if entry.get("working_arm", false):
+				amat.set_shader_parameter("dock_push", 0.0)
+			used += 1
+			continue
 		var asc := float(a_art.get("detail_scale", 2.0 if a_art.get("detail_tex") != null else 1.0))
 		var anim_off: Vector2 = lay.get("_offset", Vector2.ZERO)
 		var anim_base_px := base_px + anim_off
 		var a_anchor_x := (anim_base_px.x + afsz.x * 0.5) / afsz.x
 		var a_anchor_y := -(anim_base_px.y + afsz.y * 0.5) / afsz.y
 		var a_region := Vector4((arect.position.x * asc) / atsz.x, (arect.position.y * asc) / atsz.y, (arect.size.x * asc) / atsz.x, (arect.size.y * asc) / atsz.y)
-		var z_bias := 0.06 + 0.025 * float(used)
 		amat.set_shader_parameter("sprite_tex", a_tex)
 		amat.set_shader_parameter("region_uv", a_region)
-		amat.set_shader_parameter("apply_house_remap", b.side != "neutral")
+		amat.set_shader_parameter("apply_house_remap", apply_remap)
+		amat.set_shader_parameter("dim_factor", dim_f)
 		amat.set_shader_parameter("house_color", Color(b._col.r, b._col.g, b._col.b, 1.0))
 		amat.set_shader_parameter("anchor_x", a_anchor_x)
 		amat.set_shader_parameter("anchor_y", a_anchor_y)
@@ -3283,18 +4164,32 @@ func _sync_building_anim_layers(rec: Dictionary, b: Building, base_px: Vector2, 
 		amat.set_shader_parameter("cam_z_bias", z_bias)
 		var aw3 := (afsz.x / world_px_per_3d) * 1.10
 		var ah3 := (afsz.y / world_px_per_3d) * 1.10
-		aq.scale = Vector3(aw3, ah3, 1.0)
-		aq.position = Vector3.ZERO
-		aq.visible = true
+		var next_as := Vector3(aw3, ah3, 1.0)
+		if aq.scale != next_as: aq.scale = next_as
+		if aq.position != Vector3.ZERO: aq.position = Vector3.ZERO
+		if not aq.visible: aq.visible = true
 		entry.art = a_art
 		entry.frame = v
 		entry.anchor_x = a_anchor_x
 		entry.anchor_y = a_anchor_y
 		entry.forward_bias = forward_bias + z_bias
+		if entry.get("working_arm", false):
+			amat.set_shader_parameter("dock_push", 0.0)
+		entry.working_arm = b._is_repair_arm_bldg and str(lay.kind).begins_with("specialanim")
 		if outline_anims:
 			_sync_billboard_outline(rec, amat, outline_col, a_tex, a_region, a_anchor_x, a_anchor_y, forward_bias, "anim_%d_" % used, -0.06)
 		elif amat.next_pass != null:
 			amat.next_pass = null
+		entry.al_ok = true
+		entry.al_tex = a_tex
+		entry.al_v = v
+		entry.al_dim = dim_f
+		entry.al_col = b._col
+		entry.al_base = base_px
+		entry.al_fb = forward_bias
+		entry.al_out = eff_out
+		entry.al_remap = apply_remap
+		entry.al_zb = z_bias
 		used += 1
 	for j in range(used, layers.size()):
 		var extra: Dictionary = layers[j]
@@ -3332,11 +4227,12 @@ func _sync_native_geometry(rec: Dictionary, actor: Node2D, model, facing: float,
 					_bind_object_lighting(mat, hull.scale.y)
 				elif mat != null and mat.shader == preload("res://shaders/cnc4_shield_3d.gdshader"):
 					mat.set_shader_parameter("map_model_scale", hull.scale.y)
-				rec.parts.append([source, mesh])
+					rec.native_shield = mesh
+				rec.parts.append([source, mesh, false])
 			elif source is OmniLight3D:
 				var lamp := OmniLight3D.new()
 				body.add_child(lamp)
-				rec.parts.append([source, lamp])
+				rec.parts.append([source, lamp, true])
 		if rec.has("quad"): rec.quad.hide()
 		rec.erase("outline_color")
 
@@ -3344,67 +4240,130 @@ func _sync_native_geometry(rec: Dictionary, actor: Node2D, model, facing: float,
 	for pair in rec.parts:
 		var source: Node3D = pair[0]
 		var copy: Node3D = pair[1]
-		copy.visible = source.visible
-		copy.transform = source.transform
-		if source is OmniLight3D:
-			copy.omni_range = source.omni_range * scale_to_map * hull.scale.y
-			copy.light_color = source.light_color
-			copy.light_energy = source.light_energy
+		var sv := source.visible
+		if copy.visible != sv:
+			copy.visible = sv
+		if sv:
+			var sx := source.transform
+			if copy.transform != sx:
+				copy.transform = sx
+			if pair.size() > 2 and pair[2]:
+				var src_light := source as OmniLight3D
+				var dst_light := copy as OmniLight3D
+				var o_range: float = src_light.omni_range * scale_to_map * hull.scale.y
+				if dst_light.omni_range != o_range:
+					dst_light.omni_range = o_range
+				if dst_light.light_color != src_light.light_color:
+					dst_light.light_color = src_light.light_color
+				if dst_light.light_energy != src_light.light_energy:
+					dst_light.light_energy = src_light.light_energy
 	if actor is Unit or actor is Building:
 		_apply_model_outline(rec, rec.parts, _actor_outline_color(actor))
 
 func _place_world_model(rec: Dictionary, actor: Node2D, hull: Node3D, body: Node3D, facing: float, follows_slope: bool, scale_to_map: float) -> void:
-	var elevated: bool = actor is Unit and _unit_is_elevated(actor)
+	var is_unit := actor is Unit
+	var elevated: bool = is_unit and _unit_is_elevated(actor)
 	if elevated: follows_slope = false
 	var root: Node3D = rec.root
-	var vis_pos := actor_visual_position(actor)
-	var xz := world_2d_to_3d_xz(vis_pos)
-	var on_water := _actor_uses_water_surface(actor)
-	var gy := get_height_at(xz.x, xz.y)
-	if on_water and gy < water_y_3d:
-		follows_slope = false
-	if follows_slope and not _footprints.has(actor.unit_id):
-		_footprints[actor.unit_id] = _mesh_support_points(hull)
-	var base := Vector3(xz.x, maxf(gy, water_y_3d) if on_water else gy, xz.y)
+	var vis_pos := actor_visual_position(actor) if is_unit else actor.global_position
+	var lift_y: float = (maxf(0.0, actor._visual_lift() / world_px_per_3d) if (actor.is_air or elevated) else 0.0) if is_unit else 0.0
+	var rock_active: bool = is_unit and actor._rock_t > 0.0 and not actor.special.is_empty() and actor.special.has("parasite") and actor._rock_amp > 0.0
+	if not rock_active and rec.get("pm_fast_ok", false) and rec.pm_vis_pos == vis_pos and rec.pm_facing == facing \
+			and rec.pm_lift == lift_y and rec.pm_slope == follows_slope and rec.pm_sc == scale_to_map \
+			and rec.pm_hrot_x == hull.rotation.x and rec.pm_hrot_z == hull.rotation.z \
+			and rec.pm_hscale == hull.scale and rec.pm_hpos == hull.position and not rec.pm_was_rock \
+			and is_same(rec.pm_body, body) and is_same(rec.pm_hull, hull):
+		if root.position != rec.pm_base:
+			root.position = rec.pm_base
+		return
+	var base: Vector3
 	var yaw := Iso.ANGLE - facing
-	var axes := Basis(Vector3.UP, yaw)
-	if follows_slope and rec.get("support_xz", Vector2.INF) == xz and rec.get("support_yaw", INF) == yaw:
-		base.y = rec.support_y
-		axes = rec.support_axes
-	elif follows_slope:
-		var extent := maxf(0.25, float(actor.radius) / world_px_per_3d * 0.7)
-		var slope_x := _footprint_gradient(xz, Vector2(axes.x.x, axes.x.z), extent)
-		var slope_z := _footprint_gradient(xz, Vector2(axes.z.x, axes.z.z), extent)
-		var up := (Vector3.UP - axes.x * slope_x - axes.z * slope_z).normalized()
-		var tangent := axes.x.slide(up).normalized()
-		axes = Basis(tangent, up, tangent.cross(up))
-		# The chassis rests on the highest support point relative to its fitted plane.
-		for a in [-1.0, 1.0]:
-			for b in [-1.0, 1.0]:
-				var off := (Basis(Vector3.UP, yaw) * Vector3(a, 0, b)) * extent * 0.7071
-				var rise := -(off.x * up.x + off.z * up.z) / up.y
-				base.y = maxf(base.y, get_height_at(xz.x + off.x, xz.y + off.z) - rise)
-		for contact: Vector3 in _footprints[actor.unit_id]:
-			var relative := axes * (contact * hull.scale * scale_to_map)
-			base.y = maxf(base.y, get_height_at(xz.x + relative.x, xz.y + relative.z) - relative.y)
-		rec.support_xz = xz
-		rec.support_yaw = yaw
-		rec.support_axes = axes
-		rec.support_y = base.y
-	elif actor is Unit and (actor.is_air or elevated):
-		base.y += maxf(0.0, actor._visual_lift() / world_px_per_3d)
-	root.position = base
+	var axes: Basis
+	if not is_unit and not follows_slope and rec.get("cached_pos_2d", Vector2.INF) == actor.global_position and rec.has("cached_pos_3d"):
+		base = rec.cached_pos_3d
+		axes = Basis(Vector3.UP, yaw)
+	else:
+		var xz := world_2d_to_3d_xz(vis_pos)
+		var on_water := _actor_uses_water_surface(actor)
+		var gy := get_height_at(xz.x, xz.y)
+		if on_water and gy < water_y_3d:
+			follows_slope = false
+		if follows_slope and not _footprints.has(actor.unit_id):
+			_footprints[actor.unit_id] = _mesh_support_points(hull)
+		base = Vector3(xz.x, maxf(gy, water_y_3d) if on_water else gy, xz.y)
+		axes = Basis(Vector3.UP, yaw)
+		if follows_slope and rec.get("support_xz", Vector2.INF) == xz and rec.get("support_yaw", INF) == yaw:
+			base.y = rec.support_y
+			axes = rec.support_axes
+		elif follows_slope:
+			var extent := maxf(0.25, float(actor.radius) / world_px_per_3d * 0.7)
+			var slope_x := _footprint_gradient(xz, Vector2(axes.x.x, axes.x.z), extent)
+			var slope_z := _footprint_gradient(xz, Vector2(axes.z.x, axes.z.z), extent)
+			var up := (Vector3.UP - axes.x * slope_x - axes.z * slope_z).normalized()
+			var tangent := axes.x.slide(up).normalized()
+			axes = Basis(tangent, up, tangent.cross(up))
+			# The chassis rests on the highest support point relative to its fitted plane.
+			var yaw_basis := Basis(Vector3.UP, yaw)
+			for a in [-1.0, 1.0]:
+				for b in [-1.0, 1.0]:
+					var off := (yaw_basis * Vector3(a, 0, b)) * extent * 0.7071
+					var rise := -(off.x * up.x + off.z * up.z) / up.y
+					base.y = maxf(base.y, get_height_at(xz.x + off.x, xz.y + off.z) - rise)
+			for contact: Vector3 in _footprints[actor.unit_id]:
+				var relative := axes * (contact * hull.scale * scale_to_map)
+				base.y = maxf(base.y, get_height_at(xz.x + relative.x, xz.y + relative.z) - relative.y)
+			rec.support_xz = xz
+			rec.support_yaw = yaw
+			rec.support_axes = axes
+			rec.support_y = base.y
+		elif is_unit and (actor.is_air or elevated):
+			base.y += lift_y
+		elif not is_unit and not follows_slope:
+			rec.cached_pos_2d = actor.global_position
+			rec.cached_pos_3d = base
+	if root.position != base:
+		root.position = base
+	# 换形态后新节点必须先应用一次变换，即使位置和朝向没有改变。
+	if not rock_active and rec.get("pm_body_id", 0) == body.get_instance_id() and rec.get("pm_axes") == axes and rec.get("pm_hrot_x", INF) == hull.rotation.x and rec.get("pm_hrot_z", INF) == hull.rotation.z \
+			and rec.get("pm_hscale") == hull.scale and rec.get("pm_hpos") == hull.position and rec.get("pm_sc", -1.0) == scale_to_map and not rec.get("pm_was_rock", false):
+		rec.pm_vis_pos = vis_pos
+		rec.pm_facing = facing
+		rec.pm_lift = lift_y
+		rec.pm_slope = follows_slope
+		rec.pm_base = base
+		rec.pm_body = body
+		rec.pm_hull = hull
+		rec.pm_fast_ok = true
+		return
 	var tilt := Basis.from_euler(Vector3(hull.rotation.x, 0.0, hull.rotation.z))
-	body.transform = Transform3D((axes * tilt).scaled_local(hull.scale * scale_to_map), axes * hull.position * scale_to_map)
+	var next_xform := Transform3D((axes * tilt).scaled_local(hull.scale * scale_to_map), axes * hull.position * scale_to_map)
 	# Roll the rendered chassis about its downhill edge without moving the ground anchor.
-	if actor is Unit and actor._rock_t > 0.0 and actor.special.has("parasite") and actor._rock_amp > 0.0:
+	if rock_active:
 		var progress: float = 1.0 - actor._rock_t / (Ra2Damage.rocking_seconds() * actor._rock_amp)
 		var angle := Ra2Damage.rocking_tilt(progress, actor._rock_amp)
 		var local_dir: Vector2 = actor._rock_dir.rotated(-facing)
 		var side := axes * Vector3(local_dir.x, 0.0, local_dir.y)
 		var pivot: Vector3 = side * (actor.radius / world_px_per_3d)
 		var roll := Basis(axes.y.cross(side).normalized(), angle)
-		body.transform = Transform3D(roll, pivot - roll * pivot) * body.transform
+		next_xform = Transform3D(roll, pivot - roll * pivot) * next_xform
+	if body.transform != next_xform:
+		body.transform = next_xform
+	rec.pm_body_id = body.get_instance_id()
+	rec.pm_axes = axes
+	rec.pm_hrot_x = hull.rotation.x
+	rec.pm_hrot_z = hull.rotation.z
+	rec.pm_hscale = hull.scale
+	rec.pm_hpos = hull.position
+	rec.pm_sc = scale_to_map
+	rec.pm_was_rock = rock_active
+	rec.pm_vis_pos = vis_pos
+	rec.pm_facing = facing
+	rec.pm_lift = lift_y
+	rec.pm_slope = follows_slope
+	rec.pm_base = base
+	rec.pm_body = body
+	rec.pm_hull = hull
+	rec.pm_fast_ok = not rock_active
 
 # One contact point per small sole/tread region. Cache once per unit type.
 func _mesh_support_points(hull: Node3D) -> PackedVector3Array:
@@ -3476,6 +4435,7 @@ func _bind_object_lighting(material: ShaderMaterial, model_scale: float) -> void
 		material.set_shader_parameter("stage_scale", model_scale)
 	material.set_shader_parameter("stage_ambient", _map_ambient)
 	if _terrain_mat != null:
+		RetailScene.bind_cloud(meta, material)
 		material.set_shader_parameter("stage_cloud", _terrain_mat.get_shader_parameter("cloud_tex"))
 
 # 只镜像可绘制层级；逻辑模型继续驱动骨骼、炮塔和材质。
@@ -3570,7 +4530,7 @@ func _sync_vehicle(rec: Dictionary, u: Unit, model) -> void:
 		scale_factor = model.frame_size.y / maxf(model.camera.size, 0.01) / world_px_per_3d
 	var vis_hull := unit_visual_hull(u)
 	if model is Ra3UnitModel or hero_model:
-		var follow_ground := not u.is_air and not u.is_naval and not (model is Ra3HeroInfantryModel)
+		var follow_ground := not u.is_air and (not u.is_naval or u.is_amphibious) and not (model is Ra3HeroInfantryModel)
 		_place_world_model(rec, u, hull, rec.vehicle, vis_hull, follow_ground, scale_factor)
 		if model is HeroVehicle3DModel:
 			if u.is_air:
@@ -3611,6 +4571,7 @@ func _clear_vehicle(rec: Dictionary) -> void:
 		rec.erase("vehicle_part_ids")
 		rec.erase("vehicle_hull_children")
 		rec.erase("vehicle_id")
+		rec.erase("ordinary")
 		rec.erase("hero_geometry")
 		rec.erase("neon")
 		rec.erase("neon_prism")
@@ -3618,29 +4579,119 @@ func _clear_vehicle(rec: Dictionary) -> void:
 		rec.erase("neon_flash")
 		rec.erase("support_xz")
 
-func _update_unit_proxy(key: int, u: Unit, sim_dt := 0.0) -> void:
+const ShieldReadout = preload("res://scripts/ui/shield_readout.gd")
+var _shield_mesh: Mesh
+var _shield_material: ShaderMaterial
+
+func _sync_unit_shield(proxy: Dictionary, u: Unit) -> void:
+	var state: Dictionary = ShieldReadout.summary(u, false)
+	proxy.shield_state = state
+	var dedicated: bool = u.yuriko_model != null and u.special.has("psi_shield")
+	if dedicated or u._dead or u.hp <= 0 or u.special.has("hero_wreck") or not (state.amount > 0 or u.special.has("rescue_shield") or ShieldVisual.has_extra_pool(u)):
+		_hide_shield(proxy)
+		return
+	_show_shield(proxy, proxy.root, unit_selection_ring_radius(u), Vector2.ZERO)
+
+const ShieldVisual = preload("res://scripts/units/unit_shield_visual.gd")
+
+func _hide_shield(proxy: Dictionary) -> void:
+	var shell: MeshInstance3D = proxy.get("shield_shell")
+	if shell != null: shell.hide()
+
+func _sync_building_shield(proxy: Dictionary, b: Building) -> void:
+	var bs: Dictionary = b.special
+	var has_b_shield := false
+	if not b._dead and b.hp > 0 and not b.under_construction:
+		if ShieldVisual.has_extra_pool(b):
+			has_b_shield = true
+		elif not bs.is_empty() and bs.has("brutal_shield") and BattleRequest.is_ai_house(b.side):
+			var bsv = bs.brutal_shield
+			has_b_shield = (float(bsv.get("hp", 0.0)) if bsv is Dictionary else float(bsv)) > 0.0
+	if not has_b_shield:
+		_hide_shield(proxy)
+		return
+	var nat_sh: MeshInstance3D = proxy.get("native_shield")
+	if is_instance_valid(nat_sh) and nat_sh.visible and proxy.get("native") != null and proxy.native.visible:
+		_hide_shield(proxy)
+		return
+	var cur_sh: MeshInstance3D = proxy.get("shield_shell")
+	if cur_sh != null and cur_sh.visible:
+		return
+	if false:
+		_hide_shield(proxy)
+		return
+	var ring := building_selection_ring(b)
+	var anchor: Node3D = proxy.get("root", proxy.get("node"))
+	_show_shield(proxy, anchor, ring.radius, (ring.center - b.global_position).rotated(-Iso.ANGLE))
+
+func _show_shield(proxy: Dictionary, anchor: Node3D, radius_px: float, offset: Vector2) -> void:
+	var native: MeshInstance3D = proxy.get("native_shield")
+	if is_instance_valid(native) and native.visible and proxy.get("native") != null and proxy.native.visible:
+		_hide_shield(proxy)
+		return
+	var shell: MeshInstance3D = proxy.get("shield_shell")
+	if _shield_mesh == null:
+		var body = preload("res://assets/ra3/yuriko/classic/JapanYurikoTech1.glb").instantiate()
+		_shield_mesh = body.find_child("YurikoShield", true, false).mesh
+		body.free()
+		var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ra3/yuriko/FXYURIKOSHIELD.json"))
+		_shield_material = preload("res://scripts/units/yuriko_power_fx.gd").shell_material(source)
+		_shield_material.set_shader_parameter("opacity", 1.15)
+	if shell == null:
+		shell = MeshInstance3D.new()
+		shell.mesh = _shield_mesh
+		shell.material_override = _shield_material
+		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		anchor.add_child(shell)
+		proxy.shield_shell = shell
+	var bounds := _shield_mesh.get_aabb()
+	var radius := radius_px / world_px_per_3d
+	var size := Vector3.ONE * radius * 2.0
+	var quad: MeshInstance3D = proxy.get("quad")
+	if quad != null and quad.visible:
+		size.x = maxf(size.x, absf(quad.scale.x) * 1.1)
+		size.y = maxf(size.y, absf(quad.scale.y) * 1.15)
+		size.z = size.x
+	var local_basis := anchor.basis.inverse()
+	shell.basis = local_basis.scaled_local(size / bounds.size)
+	var center := Vector3(offset.x / world_px_per_3d, size.y * 0.4, offset.y / world_px_per_3d)
+	shell.position = local_basis * center - shell.basis * bounds.get_center()
+	shell.show()
+
+func _update_unit_proxy(key: int, u: Unit, sim_dt := 0.0, known_vis := false) -> void:
 	var rec: Dictionary = _unit_proxies[key]
 	var root: Node3D = rec.root
-	var vis: bool = bool(battle.actor_visible_to("ally", u)) and not u.is_cnc4_orbital_dropping()
-	root.visible = vis
+	var vis: bool = true if known_vis else (actor_ally_visible(u) and not u.is_cnc4_orbital_dropping())
+	if root.visible != vis:
+		root.visible = vis
 	if not vis:
 		if rec.has("sdk_body"): StageParticles.clear(rec)
 		Ra3Models.hidden(rec, u)
 		return
+
+	if u._ra3_model != null and u.data.has("cnc4_model") and is_instance_valid(u._ra3_model.hull):
+		if not rec.has("is_ra3"):
+			rec.is_ra3 = NativeAssets.is_ra3(u.data)
+		if rec.is_ra3:
+			_sync_ra3_unit_ra3_map(rec, u, sim_dt)
+		else:
+			_sync_cnc4_unit_ra3_map(rec, u)
+		return
 	var vis_pos := actor_visual_position(u)
 	var extra_y := _unit_extra_y(u)
-	root.position = world_2d_to_3d(vis_pos, _actor_uses_water_surface(u), extra_y)
-
-	var mat: ShaderMaterial = rec.mat
-	var quad: MeshInstance3D = rec.quad
-	var tur_quad: MeshInstance3D = rec.tur_quad
-	var tur_mat: ShaderMaterial = rec.tur_mat
-	if u.data.has("cnc4_model") and u._ra3_model != null and is_instance_valid(u._ra3_model.hull):
-		tur_quad.hide()
-		_sync_native_geometry(rec, u, u._ra3_model, unit_visual_hull(u), not u.is_air and not u.is_naval)
-		if not preload("res://scripts/render/native_assets.gd").is_ra3(u.data): return
-		Ra3Models.unit(rec, u, self, sim_dt)
-		return
+	var on_w := _actor_uses_water_surface(u)
+	var pos3: Vector3
+	if rec.get("u_pos_ok", false) and rec.u_vis_pos == vis_pos and rec.u_extra_y == extra_y and rec.u_on_w == on_w:
+		pos3 = rec.u_pos3
+	else:
+		pos3 = world_2d_to_3d(vis_pos, on_w, extra_y)
+		rec.u_pos_ok = true
+		rec.u_vis_pos = vis_pos
+		rec.u_extra_y = extra_y
+		rec.u_on_w = on_w
+		rec.u_pos3 = pos3
+	if root.position != pos3:
+		root.position = pos3
 	var model = u._ra3_model if u._ra3_model != null else HeroVehicle3DModel.current(u)
 	if model == null and u.hero_art != null and "model_3d" in u.hero_art:
 		var infantry = u.hero_art.model_3d
@@ -3650,14 +4701,72 @@ func _update_unit_proxy(key: int, u: Unit, sim_dt := 0.0) -> void:
 		_sync_vehicle(rec, u, model)
 		Ra3Models.legacy(rec,u,model,self,sim_dt)
 		return
+	if rec.has("large_body"): rec.large_body.hide()
+	if _ordinary.sync(self, rec, u):
+		return
+	if u.uses_missile_pitch():
+		_clear_vehicle(rec)
+		projectile_layer.legacy.sync_large(self, rec, u)
+		return
+	_sync_ra2_unit_ra3_map(rec, u, root)
+
+var _ordinary := preload("res://scripts/world/ra3_legacy_fleet.gd").new()
+
+func _sync_cnc4_unit_ra3_map(rec: Dictionary, u: Unit) -> void:
+	_sync_stage_unit_geometry(rec, u)
+	if u._ra3_model.has_method("sync_stage_exhaust"):
+		u._ra3_model.sync_stage_exhaust(rec.native, protocol_fx_clock, world_px_per_3d)
+
+func _sync_ra3_unit_ra3_map(rec: Dictionary, u: Unit, sim_dt: float) -> void:
+	_sync_stage_unit_geometry(rec, u)
+	Ra3Models.unit(rec, u, self, sim_dt)
+
+func _sync_stage_unit_geometry(rec: Dictionary, u: Unit) -> void:
+	rec.tur_quad.hide()
+	_sync_native_geometry(rec, u, u._ra3_model, unit_visual_hull(u), not u.is_air and (not u.is_naval or u.is_amphibious))
+
+# Match Battle._update_depth_order without moving the projected sprite.
+func _dock_depth_push(u: Unit, root: Node3D, natural: float) -> float:
+	var deck = null
+	if u.repairing and u.special.get("repair_stage") == "inside":
+		deck = u.repair_depot
+	elif u.special.has("repair_exit_depot"):
+		deck = u.special.repair_exit_depot
+	elif u.is_harvester and u._is_unloading:
+		deck = u.home_base
+	if not is_instance_valid(deck) or deck.is_queued_for_deletion():
+		return 0.0
+	var platform: Dictionary = _building_proxies.get(deck.get_instance_id(), {})
+	if not platform.has("forward_bias") or not platform.root.visible or not platform.quad.visible:
+		return 0.0
+	var toward := _camera_3d.global_basis.z.normalized()
+	var delta: float = (platform.root.global_position - root.global_position).dot(toward)
+	var front: float = platform.forward_bias
+	for layer: Dictionary in platform.get("anim_layers", []):
+		if layer.quad.visible and not layer.get("working_arm", false):
+			front = maxf(front, layer.forward_bias)
+	var push := maxf(0.0, delta + front + 0.15 - natural)
+	for layer: Dictionary in platform.get("anim_layers", []):
+		if layer.quad.visible and layer.get("working_arm", false):
+			# Clear the turret (+0.28) as well as the hull.
+			var arm_push := maxf(0.0, natural + push - delta + 0.40 - layer.forward_bias)
+			layer.mat.set_shader_parameter("dock_push", arm_push)
+	return push
+
+func _sync_ra2_unit_ra3_map(rec: Dictionary, u: Unit, root: Node3D) -> void:
+	var mat: ShaderMaterial = rec.mat
+	var quad: MeshInstance3D = rec.quad
+	var tur_quad: MeshInstance3D = rec.tur_quad
+	var tur_mat: ShaderMaterial = rec.tur_mat
 	_clear_vehicle(rec)
-	quad.show()
+	if not quad.visible:
+		quad.show()
 
 	var dive := NavalContact.dive_fraction(u) if u._is_underwater_type else 0.0
 	var cloak_alpha := Ra3Mirage.CloakVisual.opacity(u) if (not u.special.is_empty() or not Ra3Mirage.CloakVisual._active_ids.is_empty()) else 1.0
 	var alpha_scale := clampf(cloak_alpha * (1.0 - 0.5 * dive), 0.15, 1.0)
 	var body_grade: Color = u._ra2_grade
-	if u._is_underwater_type and u.unit_id in ["SQD", "SUB", "DLPH"]:
+	if u._is_underwater_type and Unit._DIVE_TINT_IDS.has(u.unit_id):
 		body_grade *= Color.WHITE.lerp(Color(0.53, 0.76, 0.88), dive)
 	if u.powered_unit.offline:
 		body_grade = body_grade.darkened(0.45)
@@ -3713,40 +4822,65 @@ func _update_unit_proxy(key: int, u: Unit, sim_dt := 0.0) -> void:
 	if tex != null and fsz.x > 0.0 and fsz.y > 0.0:
 		rec.body_art = art
 		rec.body_frame = frame
-		var frect: Rect2 = RA2Art.src_rect(art, frame)
-		var tsz := tex.get_size()
 		var body_base_px := Vector2(-fsz.x * 0.5, -fsz.y * 0.84)
 		var body_forward_bias := 0.45
-		if tsz.x > 0.0 and tsz.y > 0.0 and frect.size.x > 0.0:
-			var sc := float(art.get("detail_scale", 2.0 if art.get("detail_tex") != null else 1.0))
-			if is_repacking:
-				body_base_px = repack.base
-			elif foot_px != Vector2.ZERO:
-				body_base_px = Vector2(-foot_px.x, u.radius * 0.35 - foot_px.y)
-			var anchor_x := (body_base_px.x + fsz.x * 0.5) / fsz.x
-			var anchor_y := -(body_base_px.y + fsz.y * 0.5) / fsz.y
-			var bb_scale := 1.10 if is_repacking else 1.08
-			var w3 := maxf(0.5, (fsz.x / world_px_per_3d) * bb_scale)
-			var h3 := maxf(0.5, (fsz.y / world_px_per_3d) * bb_scale)
-			body_forward_bias = _billboard_forward_bias(art, frame, fsz, h3, foot_px.y, is_repacking)
-			var region := Vector4((frect.position.x * sc) / tsz.x, (frect.position.y * sc) / tsz.y, (frect.size.x * sc) / tsz.x, (frect.size.y * sc) / tsz.y)
-			mat.set_shader_parameter("sprite_tex", tex)
-			mat.set_shader_parameter("region_uv", region)
-			mat.set_shader_parameter("tint_color", Color(body_grade.r, body_grade.g, body_grade.b, 1.0))
-			mat.set_shader_parameter("alpha_scale", alpha_scale)
-			mat.set_shader_parameter("apply_house_remap", apply_remap)
-			mat.set_shader_parameter("house_color", Color(u._col.r, u._col.g, u._col.b, 1.0))
-			mat.set_shader_parameter("anchor_x", anchor_x)
-			mat.set_shader_parameter("anchor_y", anchor_y)
-			mat.set_shader_parameter("forward_bias", body_forward_bias)
-			mat.set_shader_parameter("cam_z_bias", 0.0)
-			quad.scale = Vector3(w3, h3, 1.0)
-			quad.position = Vector3.ZERO
-			rec.anchor_x = anchor_x
-			rec.anchor_y = anchor_y
-			rec.forward_bias = body_forward_bias
-			var outline_col := _actor_outline_color(u)
-			_sync_billboard_outline(rec, mat, outline_col, tex, region, anchor_x, anchor_y, body_forward_bias, "", -0.06)
+		var outline_col := _actor_outline_color(u)
+		var has_dock_state: bool = (u.repairing and u.special.get("repair_stage") == "inside") or (not u.special.is_empty() and u.special.has("repair_exit_depot")) or (u.is_harvester and u._is_unloading)
+		if not is_repacking and not has_dock_state and rec.get("dock_push", 0.0) == 0.0 \
+				and rec.get("ra2_u_ok", false) and rec.get("ra2_u_tex") == tex and rec.get("ra2_u_frame", -1) == frame \
+				and rec.get("ra2_u_grade") == body_grade and rec.get("ra2_u_alpha", -1.0) == alpha_scale \
+				and rec.get("ra2_u_remap", false) == apply_remap and rec.get("ra2_u_col") == u._col \
+				and rec.get("ra2_u_out") == outline_col and rec.get("ra2_u_foot") == foot_px:
+			body_base_px = rec.ra2_u_base_px
+			body_forward_bias = rec.forward_bias
+		else:
+			var frect: Rect2 = RA2Art.src_rect(art, frame)
+			var tsz := tex.get_size()
+			if tsz.x > 0.0 and tsz.y > 0.0 and frect.size.x > 0.0:
+				var sc := float(art.get("detail_scale", 2.0 if art.get("detail_tex") != null else 1.0))
+				if is_repacking:
+					body_base_px = repack.base
+				elif foot_px != Vector2.ZERO:
+					body_base_px = Vector2(-foot_px.x, u.radius * 0.35 - foot_px.y)
+				var anchor_x := (body_base_px.x + fsz.x * 0.5) / fsz.x
+				var anchor_y := -(body_base_px.y + fsz.y * 0.5) / fsz.y
+				var bb_scale := 1.10 if is_repacking else 1.08
+				var w3 := maxf(0.5, (fsz.x / world_px_per_3d) * bb_scale)
+				var h3 := maxf(0.5, (fsz.y / world_px_per_3d) * bb_scale)
+				body_forward_bias = _billboard_forward_bias(art, frame, fsz, h3, foot_px.y, is_repacking)
+				var push := _dock_depth_push(u, root, body_forward_bias) if has_dock_state else 0.0
+				if push != 0.0 or rec.get("dock_push", 0.0) != 0.0:
+					rec.dock_push = push
+					mat.set_shader_parameter("dock_push", push)
+					tur_mat.set_shader_parameter("dock_push", push)
+				var region := Vector4((frect.position.x * sc) / tsz.x, (frect.position.y * sc) / tsz.y, (frect.size.x * sc) / tsz.x, (frect.size.y * sc) / tsz.y)
+				mat.set_shader_parameter("sprite_tex", tex)
+				mat.set_shader_parameter("region_uv", region)
+				mat.set_shader_parameter("tint_color", Color(body_grade.r, body_grade.g, body_grade.b, 1.0))
+				mat.set_shader_parameter("alpha_scale", alpha_scale)
+				mat.set_shader_parameter("apply_house_remap", apply_remap)
+				mat.set_shader_parameter("house_color", Color(u._col.r, u._col.g, u._col.b, 1.0))
+				mat.set_shader_parameter("anchor_x", anchor_x)
+				mat.set_shader_parameter("anchor_y", anchor_y)
+				mat.set_shader_parameter("forward_bias", body_forward_bias)
+				mat.set_shader_parameter("cam_z_bias", 0.0)
+				var next_qscale := Vector3(w3, h3, 1.0)
+				if quad.scale != next_qscale: quad.scale = next_qscale
+				if quad.position != Vector3.ZERO: quad.position = Vector3.ZERO
+				rec.anchor_x = anchor_x
+				rec.anchor_y = anchor_y
+				rec.forward_bias = body_forward_bias
+				rec.ra2_u_base_px = body_base_px
+				rec.ra2_u_ok = not is_repacking
+				rec.ra2_u_tex = tex
+				rec.ra2_u_frame = frame
+				rec.ra2_u_grade = body_grade
+				rec.ra2_u_alpha = alpha_scale
+				rec.ra2_u_remap = apply_remap
+				rec.ra2_u_col = u._col
+				rec.ra2_u_out = outline_col
+				rec.ra2_u_foot = foot_px
+				_sync_billboard_outline(rec, mat, outline_col, tex, region, anchor_x, anchor_y, body_forward_bias, "", -0.06)
 
 		# Separate turret sprite for classic RA2/YR tanks (Grizzly, Rhino, Prism, Apocalypse, etc.)
 		var tur_art: Dictionary = {} if (is_repacking or is_disguised or is_missile_pitch) else u._ra2_tur
@@ -3754,46 +4888,62 @@ func _update_unit_proxy(key: int, u: Unit, sim_dt := 0.0) -> void:
 		if tur_tex != null and not tur_art.is_empty():
 			var tfac := maxi(1, int(tur_art.get("facings", facings)))
 			var tidx := _projected_facing(root.position, vis_turret, tur_art, tfac)
-			var trect: Rect2 = RA2Art.src_rect(tur_art, tidx)
-			var ttsz := tur_tex.get_size()
-			var tfsz := RA2Art.frame_size(tur_art)
-			if ttsz.x > 0.0 and ttsz.y > 0.0 and trect.size.x > 0.0 and tfsz.x > 0.0 and tfsz.y > 0.0:
-				var tsc := float(tur_art.get("detail_scale", 2.0 if tur_art.get("detail_tex") != null else 1.0))
-				var draw_off_raw = tur_art.get("draw_offset")
-				var tur_off := Vector2(float(draw_off_raw[0]), float(draw_off_raw[1])) if draw_off_raw is Array and draw_off_raw.size() >= 2 else Vector2.ZERO
-				var tur_base_px := body_base_px + tur_off
-				var tur_anchor_x := (tur_base_px.x + tfsz.x * 0.5) / tfsz.x
-				var tur_anchor_y := -(tur_base_px.y + tfsz.y * 0.5) / tfsz.y
-				var tur_region := Vector4((trect.position.x * tsc) / ttsz.x, (trect.position.y * tsc) / ttsz.y, (trect.size.x * tsc) / ttsz.x, (trect.size.y * tsc) / ttsz.y)
-				var tur_grade: Color = RA2Art.sprite_grade(tur_art)
-				if u.powered_unit.offline:
-					tur_grade = tur_grade.darkened(0.45)
-				tur_mat.set_shader_parameter("sprite_tex", tur_tex)
-				tur_mat.set_shader_parameter("region_uv", tur_region)
-				tur_mat.set_shader_parameter("tint_color", Color(tur_grade.r, tur_grade.g, tur_grade.b, 1.0))
-				tur_mat.set_shader_parameter("alpha_scale", alpha_scale)
-				tur_mat.set_shader_parameter("apply_house_remap", true)
-				tur_mat.set_shader_parameter("house_color", Color(u._col.r, u._col.g, u._col.b, 1.0))
-				tur_mat.set_shader_parameter("anchor_x", tur_anchor_x)
-				tur_mat.set_shader_parameter("anchor_y", tur_anchor_y)
-				tur_mat.set_shader_parameter("forward_bias", body_forward_bias)
-				tur_mat.set_shader_parameter("cam_z_bias", 0.28)
-				var tw3 := maxf(0.5, (tfsz.x / world_px_per_3d) * 1.08)
-				var th3 := maxf(0.5, (tfsz.y / world_px_per_3d) * 1.08)
-				tur_quad.visible = true
-				tur_quad.scale = Vector3(tw3, th3, 1.0)
-				tur_quad.position = Vector3.ZERO
-				rec.tur_frame = tidx
-				rec.tur_anchor_x = tur_anchor_x
-				rec.tur_anchor_y = tur_anchor_y
-				rec.tur_forward_bias = body_forward_bias + 0.28
-				_sync_billboard_outline(rec, tur_mat, _actor_outline_color(u), tur_tex, tur_region, tur_anchor_x, tur_anchor_y, body_forward_bias, "tur_", -0.08)
-			else:
-				tur_quad.visible = false
-				tur_mat.next_pass = null
+			if not (rec.get("ra2_t_ok", false) and rec.get("ra2_t_tex") == tur_tex and rec.get("ra2_t_frame", -1) == tidx \
+					and rec.get("ra2_t_alpha", -1.0) == alpha_scale and rec.get("ra2_t_col") == u._col \
+					and rec.get("ra2_t_off", false) == u.powered_unit.offline and rec.get("ra2_t_out") == outline_col \
+					and rec.get("ra2_t_base") == body_base_px and rec.get("ra2_t_fb", -1.0) == body_forward_bias):
+				var trect: Rect2 = RA2Art.src_rect(tur_art, tidx)
+				var ttsz := tur_tex.get_size()
+				var tfsz := RA2Art.frame_size(tur_art)
+				if ttsz.x > 0.0 and ttsz.y > 0.0 and trect.size.x > 0.0 and tfsz.x > 0.0 and tfsz.y > 0.0:
+					var tsc := float(tur_art.get("detail_scale", 2.0 if tur_art.get("detail_tex") != null else 1.0))
+					var draw_off_raw = tur_art.get("draw_offset")
+					var tur_off := Vector2(float(draw_off_raw[0]), float(draw_off_raw[1])) if draw_off_raw is Array and draw_off_raw.size() >= 2 else Vector2.ZERO
+					var tur_base_px := body_base_px + tur_off
+					var tur_anchor_x := (tur_base_px.x + tfsz.x * 0.5) / tfsz.x
+					var tur_anchor_y := -(tur_base_px.y + tfsz.y * 0.5) / tfsz.y
+					var tur_region := Vector4((trect.position.x * tsc) / ttsz.x, (trect.position.y * tsc) / ttsz.y, (trect.size.x * tsc) / ttsz.x, (trect.size.y * tsc) / ttsz.y)
+					var tur_grade: Color = RA2Art.sprite_grade(tur_art)
+					if u.powered_unit.offline:
+						tur_grade = tur_grade.darkened(0.45)
+					tur_mat.set_shader_parameter("sprite_tex", tur_tex)
+					tur_mat.set_shader_parameter("region_uv", tur_region)
+					tur_mat.set_shader_parameter("tint_color", Color(tur_grade.r, tur_grade.g, tur_grade.b, 1.0))
+					tur_mat.set_shader_parameter("alpha_scale", alpha_scale)
+					tur_mat.set_shader_parameter("apply_house_remap", true)
+					tur_mat.set_shader_parameter("house_color", Color(u._col.r, u._col.g, u._col.b, 1.0))
+					tur_mat.set_shader_parameter("anchor_x", tur_anchor_x)
+					tur_mat.set_shader_parameter("anchor_y", tur_anchor_y)
+					tur_mat.set_shader_parameter("forward_bias", body_forward_bias)
+					tur_mat.set_shader_parameter("cam_z_bias", 0.28)
+					var tw3 := maxf(0.5, (tfsz.x / world_px_per_3d) * 1.08)
+					var th3 := maxf(0.5, (tfsz.y / world_px_per_3d) * 1.08)
+					if not tur_quad.visible: tur_quad.visible = true
+					var next_tscale := Vector3(tw3, th3, 1.0)
+					if tur_quad.scale != next_tscale: tur_quad.scale = next_tscale
+					if tur_quad.position != Vector3.ZERO: tur_quad.position = Vector3.ZERO
+					rec.tur_frame = tidx
+					rec.tur_anchor_x = tur_anchor_x
+					rec.tur_anchor_y = tur_anchor_y
+					rec.tur_forward_bias = body_forward_bias + 0.28
+					rec.ra2_t_ok = true
+					rec.ra2_t_tex = tur_tex
+					rec.ra2_t_frame = tidx
+					rec.ra2_t_alpha = alpha_scale
+					rec.ra2_t_col = u._col
+					rec.ra2_t_off = u.powered_unit.offline
+					rec.ra2_t_out = outline_col
+					rec.ra2_t_base = body_base_px
+					rec.ra2_t_fb = body_forward_bias
+					_sync_billboard_outline(rec, tur_mat, outline_col, tur_tex, tur_region, tur_anchor_x, tur_anchor_y, body_forward_bias, "tur_", -0.08)
+				else:
+					rec.ra2_t_ok = false
+					if tur_quad.visible: tur_quad.visible = false
+					if tur_mat.next_pass != null: tur_mat.next_pass = null
 		else:
-			tur_quad.visible = false
-			tur_mat.next_pass = null
+			rec.ra2_t_ok = false
+			if tur_quad.visible: tur_quad.visible = false
+			if tur_mat.next_pass != null: tur_mat.next_pass = null
 
 # Map-space barrel pose includes terrain tilt, turret rotation and recoil.
 func actor_muzzle_pose_3d(id: int, bone_name: String = "", barrel_idx: int = -1) -> Transform3D:
@@ -3802,9 +4952,17 @@ func actor_muzzle_pose_3d(id: int, bone_name: String = "", barrel_idx: int = -1)
 	var rec: Dictionary = _unit_proxies.get(id, {})
 	if rec.is_empty():
 		rec = _building_proxies.get(id, {})
+	if rec.has("tower") and rec.tower.visible:
+		return _towers.socket(rec)
+	if rec.has("ra2_3d"):
+		var rp := Ra2Building3DStage.muzzle_world_pose(rec.ra2_3d)
+		if rp != Transform3D.IDENTITY:
+			return rp
 	var body: Node3D = rec.get("native") if rec.has("native") else rec.get("vehicle")
 	if body == null or not is_instance_valid(body):
 		return Transform3D.IDENTITY
+	if rec.has("ordinary"):
+		return _ordinary.socket(rec,bone_name,barrel_idx)
 	var actor = instance_from_id(id)
 	if actor is Unit:
 		var model = actor._ra3_model
@@ -3953,11 +5111,26 @@ func _sync_ore_piles(dt: float) -> void:
 			_ore_piles.erase(cell)
 	for cell in battle.native_movement_ore:
 		var node = battle.native_movement_ore[cell]
+		var in_view := point_in_view(node.position, false, 0.0)
+		if not in_view:
+			if _ore_piles.has(cell):
+				var off_pile: MultiMeshInstance3D = _ore_piles[cell]
+				if off_pile.visible: off_pile.visible = false
+			continue
+		var vis: bool = not node.is_empty() and battle.position_visible_to("ally", node.position)
+		if not vis:
+			if _ore_piles.has(cell):
+				var hid_pile: MultiMeshInstance3D = _ore_piles[cell]
+				if hid_pile.visible: hid_pile.visible = false
+			continue
 		if not _ore_piles.has(cell):
 			_ore_piles[cell] = _make_ore_pile(node)
 		var pile: MultiMeshInstance3D = _ore_piles[cell]
-		pile.visible = not node.is_empty() and battle.position_visible_to("ally", node.position)
-		pile.multimesh.visible_instance_count = clampi((node.density_frame() + 1) * 3, 0, 36)
+		if not pile.visible:
+			pile.visible = true
+		var next_cnt := clampi((node.density_frame() + 1) * 3, 0, 36)
+		if pile.multimesh.visible_instance_count != next_cnt:
+			pile.multimesh.visible_instance_count = next_cnt
 
 func _sync_craters() -> void:
 	if _decal_scorch_mats.is_empty():
@@ -4106,8 +5279,51 @@ func actor_selection_ring(actor: Node) -> Dictionary:
 		return {"center": actor_visual_position(actor), "radius": unit_selection_ring_radius(actor)}
 	return {"center": actor.global_position if actor is Node2D else Vector2.ZERO, "radius": maxf(float(actor.get("radius")) * 1.2, 0.75 * world_px_per_3d)}
 
+func _prewarm_map_structures() -> void:
+	var seen := {"nb_orenode": true}
+	if battle != null:
+		for b in battle.buildings:
+			if not is_instance_valid(b) or b._dead:
+				continue
+			var sid := _native_struct_id_for(b)
+			if not sid.is_empty():
+				seen[sid] = true
+	for sid: String in seen.keys():
+		var folder := MAPS_3D_ROOT + map_id + "/structures/" + sid + "/"
+		if not AssetIO.has_json(folder + "skin.json"):
+			folder = SHARED_3D_ROOT + "structures/" + sid + "/"
+		if AssetIO.has_json(folder + "skin.json"):
+			var pack := _load_scaled_struct_pack(folder, STRUCT_WORLD_SCALE)
+			var sk: Dictionary = pack.get("skin", {})
+			for part in sk.get("meshes", []):
+				if part is Dictionary:
+					var mi_d: Dictionary = part.get("material", {})
+					for k in ["DiffuseTexture", "NormalMap", "SpecMap", "DamagedTexture"]:
+						var tf := str(mi_d.get(k, ""))
+						if not tf.is_empty():
+							_load_tex(folder + tf, true)
+
 func _building_hud_anchor(b: Building) -> Vector2:
-	var brec: Dictionary = _building_proxies.get(b.get_instance_id(), {})
+	var brec: Dictionary = _building_proxies.get(b._cached_instance_id, {})
+	var can_cache: bool = not brec.is_empty() and bool(brec.root.visible) and not b.under_construction and b._buildup_play < 0.0
+	var bframe := int(brec.get("body_frame", -1)) if can_cache else -1
+	var tidx := int(brec.get("tu_tidx", -1)) if can_cache else -1
+	if can_cache and brec.get("hud_anc_cam_rev", -1) == _cam_view_rev and brec.get("hud_anc_bf", -2) == bframe and brec.get("hud_anc_tf", -2) == tidx:
+		return brec.hud_anc_pos
+	var res := _building_hud_anchor_uncached(b, brec)
+	if can_cache:
+		brec.hud_anc_cam_rev = _cam_view_rev
+		brec.hud_anc_bf = bframe
+		brec.hud_anc_tf = tidx
+		brec.hud_anc_pos = res
+	return res
+
+func _building_hud_anchor_uncached(b: Building, brec: Dictionary) -> Vector2:
+	# brec passed in from _building_hud_anchor
+	if not brec.is_empty() and brec.root.visible and brec.has("ra2_3d"):
+		var r3d: Dictionary = brec.ra2_3d
+		var top_world: Vector3 = brec.root.global_position + Vector3(0.0, float(r3d.get("top_y_3d", 6.0)), 0.0)
+		return world_3d_to_screen(top_world) + Vector2(0.0, -8.0)
 	if not brec.is_empty() and brec.root.visible and not brec.has("native"):
 		var combined := Rect2()
 		var has_rect := false
@@ -4220,6 +5436,7 @@ func _draw_screen_overlay() -> void:
 		preload("res://scripts/expedition/stage_markers.gd").draw(self,_overlay_2d,expedition_tasks)
 	feedback.draw(self, _overlay_2d, battle)
 	build_preview.draw_ground_overlay(self, _overlay_2d)
+	formation_preview.draw_overlay(self, _overlay_2d, battle)
 	# Selected building rally point line & flag on 3D terrain
 	if is_instance_valid(battle.selected_building) and not battle.selected_building._dead and battle.selected_building.side == "ally":
 		var sb: Building = battle.selected_building
@@ -4241,27 +5458,35 @@ func _draw_screen_overlay() -> void:
 
 	# Projected crisp screen-space HP, C&C4 clip ammo & shield bars for units & buildings
 	var pulse_sec := float(Time.get_ticks_msec()) * 0.001
-	for b in battle.buildings:
-		if not is_instance_valid(b) or b._dead or b.is_cnc4_orbital_dropping() or not battle.actor_visible_to("ally", b):
+	var heal_active: Dictionary = HudHeal._active_ids
+	for b in _frame_vis_buildings:
+		if not is_instance_valid(b) or b._dead or b.is_cnc4_orbital_dropping():
 			continue
-		var has_cnc4_bar: bool = preload("res://scripts/render/native_assets.gd").is_gdi(b.data) and (not Cnc4GdiAbilities.clip_spec(b).is_empty() or Cnc4GdiAbilities.shield_max(b) > 0.0)
-		var occ: Array = b.special.get("occupants", []) if not b.special.is_empty() else []
-		var occ_cap: int = int(b.data.get("garrison_cap", 0))
+		var s_non_empty: bool = not b.special.is_empty()
+		var has_cnc4_bar: bool = b._cnc4_has_clip or b._cnc4_has_shield
+		var occ: Array = b.special.get("occupants", []) if s_non_empty else []
+		var occ_cap: int = int(b.data.get("garrison_cap", 0)) if not occ.is_empty() else 0
 		var show_occ: bool = not occ.is_empty() and occ_cap > 0
-		var show_power: bool = b._power_warning_visible and b.side == "ally"
+		var show_power: bool = b._power_warning_visible and b._is_ally
 		var show_build: bool = b.under_construction and b.build_total > 0.0
-		var show_hp: bool = b.selected or b.hovered or b.hp < b.max_hp
+		var shield: Dictionary = ShieldReadout.summary(b, false) if s_non_empty else ShieldReadout.EMPTY
+		var has_shield: bool = shield.amount > 0 or shield.protected or shield.psi_left > 0
+		var show_hp: bool = b.selected or b.hovered or b.hp < b.max_hp or has_shield or b._hp_flash > 0.0
 		var show_cnc4: bool = has_cnc4_bar and (show_hp or Cnc4GdiAbilities.clip_ammo(b) < Cnc4GdiAbilities.clip_max(b) or (Cnc4GdiAbilities.shield_max(b) > 0.0 and Cnc4GdiAbilities.shield_frac(b) < 0.999))
-		var clocks := HudCooldown.state(b, true) if b.side == "ally" else {}
-		if not show_hp and not show_cnc4 and clocks.is_empty() and not HudHeal._active_ids.has(b._cached_instance_id) and not show_occ and not show_power and not show_build:
+		var clocks := HudCooldown.state(b, true) if b._is_ally else {}
+		if not show_hp and not show_cnc4 and clocks.is_empty() and not heal_active.has(b._cached_instance_id) and not show_occ and not show_power and not show_build:
 			continue
 		var sp := _building_hud_anchor(b)
 		if sp.x < -100.0:
 			continue
-		if show_hp or not clocks.is_empty() or HudHeal._active_ids.has(b._cached_instance_id):
+		if show_hp or not clocks.is_empty() or heal_active.has(b._cached_instance_id):
 			_draw_actor_hud(b, sp, 54.0, show_hp, clocks)
+		var ammo_anchor := sp
+		if has_shield:
+			HpBar.draw_shield(_overlay_2d, Rect2(sp.round() - Vector2(27, 4), Vector2(54, 6)), shield, b.side, false)
+			ammo_anchor.y -= 20.0 if shield.psi_left > 0 else 6.0
 		if show_cnc4:
-			Cnc4GdiAbilities.draw_ammo_bar_on(_overlay_2d, b, sp + Vector2(0.0, -13.0 if show_hp else -4.0), 54.0)
+			Cnc4GdiAbilities.draw_ammo_bar_ra3_map(_overlay_2d, b, ammo_anchor, show_hp)
 		if show_build:
 			var bfrac := clampf(b.build_elapsed / maxf(0.01, b.build_total), 0.0, 1.0)
 			var brect := Rect2(sp.round() + Vector2(-27.0, 4.0), Vector2(54.0, 4.0))
@@ -4287,25 +5512,33 @@ func _draw_screen_overlay() -> void:
 			_overlay_2d.draw_colored_polygon(bolt, Color(1.0, 0.86, 0.16, blink))
 			_overlay_2d.draw_polyline(bolt, Color(0.12, 0.08, 0.02, blink), 1.2, true)
 
-	for u in battle.units:
-		if not is_instance_valid(u) or u._dead or u.embarked_in != null or u.is_cnc4_orbital_dropping() or not battle.actor_visible_to("ally", u):
+	for u in _frame_vis_units:
+		if not is_instance_valid(u) or u._dead or u.embarked_in != null or u.is_cnc4_orbital_dropping():
 			continue
-		var vis_pos := actor_visual_position(u)
-		var has_cnc4_bar: bool = preload("res://scripts/render/native_assets.gd").is_gdi(u.data) and (not Cnc4GdiAbilities.clip_spec(u).is_empty() or Cnc4GdiAbilities.shield_max(u) > 0.0)
-		var has_air_ammo: bool = u.side == "ally" and u.is_air and u.logistics.ammo_max > 0
+		var u_s_non_empty: bool = not u.special.is_empty()
+		var urec: Dictionary = _unit_proxies.get(u._cached_instance_id, {})
+		var has_cnc4_bar: bool = urec.has_cnc4_bar if urec.has("has_cnc4_bar") else (u._ra3_model != null and NativeAssets.is_gdi(u.data) and (not Cnc4GdiAbilities.clip_spec(u).is_empty() or Cnc4GdiAbilities.shield_max(u) > 0.0))
+		if not urec.is_empty() and not urec.has("has_cnc4_bar"): urec.has_cnc4_bar = has_cnc4_bar
+		var has_air_ammo: bool = u._is_ally and u.is_air and u.logistics.ammo_max > 0
 		var show_cargo: bool = u.is_harvester and u.cargo_cap > 0.0 and (u.cargo > 0.5 or u.selected or u.hovered)
-		var show_hp: bool = u.selected or u.hovered or u.hp < u.max_hp
+		# urec resolved above via _cached_instance_id
+		var shield: Dictionary = urec.get("shield_state", ShieldReadout.EMPTY)
+		var has_shield: bool = shield.amount > 0 or shield.protected or shield.psi_left > 0
+		var show_hp: bool = u.selected or u.hovered or u.hp < u.max_hp or has_shield or u._hp_flash > 0.0
 		var show_cnc4: bool = has_cnc4_bar and (show_hp or Cnc4GdiAbilities.clip_ammo(u) < Cnc4GdiAbilities.clip_max(u) or (Cnc4GdiAbilities.shield_max(u) > 0.0 and Cnc4GdiAbilities.shield_frac(u) < 0.999))
 		var show_air_ammo: bool = has_air_ammo and (u.selected or u.hovered or u.logistics.ammo < u.logistics.ammo_max)
-		var clocks := HudCooldown.state(u, true) if u.side == "ally" else {}
+		var clocks := HudCooldown.state(u, true) if u._is_ally else {}
 		var markers := unit_markers(u)
-		if markers: _draw_unit_markers(u, vis_pos, markers)
-		var recovering := float(u.special.get("chrono_left", 0.0)) > 0.0
-		if not recovering and not show_hp and not show_cnc4 and not show_air_ammo and not show_cargo and clocks.is_empty() and u.veteran_level <= 0 and not HudHeal._active_ids.has(u._cached_instance_id):
+		var recovering := u_s_non_empty and float(u.special.get("chrono_left", 0.0)) > 0.0
+		var needs_bar: bool = recovering or show_hp or show_cnc4 or show_air_ammo or show_cargo or not clocks.is_empty() or u.veteran_level > 0 or heal_active.has(u._cached_instance_id)
+		if markers == 0 and not needs_bar:
+			continue
+		var vis_pos := actor_visual_position(u)
+		if markers != 0: _draw_unit_markers(u, vis_pos, markers)
+		if not needs_bar:
 			continue
 		var sp := world_2d_to_screen(vis_pos, _unit_extra_y(u) + 3.2)
-		var urec: Dictionary = _unit_proxies.get(u.get_instance_id(), {})
-		if urec.get("hero_geometry", false) and urec.root.visible:
+		if (urec.get("hero_geometry", false) or urec.has("ordinary")) and urec.root.visible:
 			sp = _hero_bar_anchor(urec, sp)
 		elif not urec.is_empty() and urec.root.visible and urec.quad.visible:
 			var ubounds := _proxy_billboard_rect(urec, false)
@@ -4317,17 +5550,21 @@ func _draw_screen_overlay() -> void:
 			continue
 		if recovering:
 			WorldStatus.draw_world(u, _overlay_2d, sp, -1, Rect2(-20, -3, 40, 6))
-		if show_hp or not clocks.is_empty() or u.veteran_level > 0 or HudHeal._active_ids.has(u._cached_instance_id):
+		if show_hp or not clocks.is_empty() or u.veteran_level > 0 or heal_active.has(u._cached_instance_id):
 			_draw_actor_hud(u, sp, 40.0, show_hp, clocks)
+		var ammo_anchor := sp
+		if has_shield:
+			HpBar.draw_shield(_overlay_2d, Rect2(sp.round() - Vector2(20, 4), Vector2(40, 6)), shield, u.side, false)
+			ammo_anchor.y -= 20.0 if shield.psi_left > 0 else 6.0
 		if show_cnc4:
-			Cnc4GdiAbilities.draw_ammo_bar_on(_overlay_2d, u, sp + Vector2(0.0, -12.0 if show_hp else -4.0), 40.0)
+			Cnc4GdiAbilities.draw_ammo_bar_ra3_map(_overlay_2d, u, ammo_anchor, show_hp)
 		elif show_air_ammo:
 			var amax := maxi(1, int(u.logistics.ammo_max))
 			var acur := clampi(int(u.logistics.ammo), 0, amax)
 			var cw := 5.0
 			var tw := float(amax) * cw + float(amax - 1) * 1.5
 			var ax0 := sp.x - tw * 0.5
-			var ay := sp.y - (11.0 if show_hp else 4.0)
+			var ay := ammo_anchor.y - (11.0 if show_hp else 4.0)
 			_overlay_2d.draw_rect(Rect2(ax0 - 1.5, ay - 1.5, tw + 3.0, 6.0), Color(0.04, 0.07, 0.12, 0.78))
 			for ai in amax:
 				_overlay_2d.draw_rect(Rect2(ax0 + float(ai) * (cw + 1.5), ay, cw, 3.0), Color(0.95, 0.85, 0.28, 0.96) if ai < acur else Color(0.22, 0.28, 0.34, 0.55))
@@ -4510,11 +5747,14 @@ static func _load_atlas_as_array(path: String, cols: int, rows: int = -1) -> Tex
 	if _tex_cache.has(key):
 		return _tex_cache[key]
 	var resolved := AssetIO.resolve_texture_path(path)
-	var abs_p := ProjectSettings.globalize_path(resolved)
-	var img := Image.load_from_file(abs_p) if FileAccess.file_exists(abs_p) else null
-	if img == null and ResourceLoader.exists(resolved):
+	var img: Image = null
+	if ResourceLoader.exists(resolved):
 		var t := load(resolved) as Texture2D
 		if t != null: img = t.get_image()
+	if img == null:
+		var abs_p := ProjectSettings.globalize_path(resolved)
+		if FileAccess.file_exists(abs_p):
+			img = Image.load_from_file(abs_p)
 	if img == null:
 		return null
 	if img.is_compressed(): img.decompress()
@@ -4539,13 +5779,14 @@ static func _load_lossless_tex(path: String) -> Texture2D:
 	if _tex_cache.has(key):
 		return _tex_cache[key]
 	var tex: Texture2D = null
-	var abs_p := ProjectSettings.globalize_path(path)
-	if FileAccess.file_exists(abs_p):
-		var img := Image.load_from_file(abs_p)
-		if img != null:
-			tex = ImageTexture.create_from_image(img)
-	if tex == null and ResourceLoader.exists(path):
+	if ResourceLoader.exists(path):
 		tex = load(path) as Texture2D
+	if tex == null:
+		var abs_p := ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_p):
+			var img := Image.load_from_file(abs_p)
+			if img != null:
+				tex = ImageTexture.create_from_image(img)
 	_tex_cache[key] = tex
 	return tex
 
@@ -4560,17 +5801,30 @@ static func _load_tex(path: String, force_mipmaps: bool = false) -> Texture2D:
 		return _tex_cache[key]
 	var resolved := AssetIO.resolve_texture_path(path, PackedStringArray([SHARED_3D_ROOT + "textures/"]))
 	var tex: Texture2D = null
-	if force_mipmaps:
+	if ResourceLoader.exists(resolved):
+		tex = load(resolved) as Texture2D
+		if tex != null and force_mipmaps:
+			var needs_cliff_fix := _is_cliff_albedo(resolved.get_file())
+			if needs_cliff_fix or not preload("res://scripts/render/native_assets.gd").ctex_has_mipmaps(tex):
+				var rimg := tex.get_image()
+				if rimg != null and not rimg.is_empty():
+					rimg = rimg.duplicate() as Image
+					if rimg.is_compressed():
+						rimg.decompress()
+					if needs_cliff_fix:
+						rimg.fix_alpha_edges()
+					rimg.generate_mipmaps()
+					tex = ImageTexture.create_from_image(rimg)
+	if tex == null:
 		var abs_p := ProjectSettings.globalize_path(resolved)
 		if FileAccess.file_exists(abs_p):
 			var img := Image.load_from_file(abs_p)
-			if img != null:
-				# Extend edge RGB before filtering without changing the coverage mask.
-				if _is_cliff_albedo(resolved.get_file()):
-					img.fix_alpha_edges()
-				img.generate_mipmaps()
+			if img != null and not img.is_empty():
+				if force_mipmaps:
+					# Extend edge RGB before filtering without changing the coverage mask.
+					if _is_cliff_albedo(resolved.get_file()):
+						img.fix_alpha_edges()
+					img.generate_mipmaps()
 				tex = ImageTexture.create_from_image(img)
-	if tex == null and ResourceLoader.exists(resolved):
-		tex = load(resolved) as Texture2D
 	_tex_cache[key] = tex
 	return tex

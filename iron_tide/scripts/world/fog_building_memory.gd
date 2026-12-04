@@ -85,12 +85,13 @@ var _view := Vector2.INF
 var _observe_meta: Dictionary = {}
 var _empty_bytes := PackedByteArray()
 
+const _CIVILIAN_ORDERS := preload("res://scripts/units/civilian_orders.gd")
+
 static func engineer_cursor_for(building: Building) -> String:
-	if building.under_construction or building.special.get("expedition_protected", false): return ""
-	var civilian := preload("res://scripts/units/civilian_orders.gd")
+	if building.under_construction or (not building.special.is_empty() and building.special.get("expedition_protected", false)): return ""
 	if building.building_id == "CABHUT" and building.special.has("bridge_span") and not building.special.get("bridge_repaired", false):
 		return "repair"
-	if civilian.civilian_garrison(building) and building.side == "neutral":
+	if building._is_neutral and _CIVILIAN_ORDERS.civilian_garrison(building):
 		return "repair" if building.hp < building.max_hp else ""
 	if not BattleRequest.friendly(building.side, "ally") and AlliedAbilities.building_capturable(building):
 		return "enter"
@@ -110,7 +111,7 @@ func observe(building: Building) -> void:
 	var meta = _observe_meta.get(point)
 	if meta != null and records.has(point) and meta[0] == bid and is_same(meta[1], mat) \
 		and meta[2] == bside and meta[3] == bcol and meta[4] == brad and meta[5] == bdepth and meta[11] == ecursor:
-		if is_same(meta[10], pose) and meta[13] == model_3d:
+		if is_same(meta[10], pose) and (is_same(meta[13], model_3d) or meta[13] == model_3d):
 			return
 		meta[10] = pose
 		meta[13] = model_3d

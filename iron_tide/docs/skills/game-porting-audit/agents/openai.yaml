@@ -1,0 +1,4 @@
+interface:
+  display_name: "跨游戏迁移审计"
+  short_description: "从原版依赖追到实际运行，核对资源、行为与画面差异并验证修复"
+  default_prompt: "使用 $game-porting-audit 复核指定游戏的迁移范围，追踪原版依赖、运行调用与实战差异，给出验证结果和未决项。"

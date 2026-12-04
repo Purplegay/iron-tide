@@ -7,15 +7,17 @@ const ATTACK := Color(1.0, 0.27, 0.17, 0.95)
 static func _visual_origin(unit: Unit, interpolated: bool) -> Vector2:
 	return unit.presentation_position() if (interpolated and unit.can_process()) else unit.global_position
 
-static func _visual_target_point(target, interpolated: bool) -> Vector2:
+static func _visual_target_point(target, interpolated: bool, use_art_center := true) -> Vector2:
 	if target is ForceFirePoint:
 		return target.global_position
+	if not use_art_center:
+		return _visual_origin(target, interpolated) if target is Unit else target.global_position
 	var pt: Vector2 = target.art_center()
 	if interpolated and target is Unit and (target as Unit).can_process():
 		pt += (target as Unit).presentation_position() - (target as Unit).global_position
 	return pt
 
-static func routes(world, interpolated := false) -> Array[Dictionary]:
+static func routes(world, interpolated := false, use_art_center := true) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if world.ended: return result
 	# All lines in this synchronous pass use the same observer, without a
@@ -28,26 +30,39 @@ static func routes(world, interpolated := false) -> Array[Dictionary]:
 			continue
 		var origin := _visual_origin(unit, interpolated)
 		var points := PackedVector2Array([origin])
+		var actors: Array = [unit]
 		var target = unit.attack_target
 		var show_target: bool = AlliedAbilities.alive(target) and ((target is ForceFirePoint and unit.attack_ordered) or ((target is Unit or target is Building) and _visible(world, target, visible_targets)))
 		if unit.attack_ordered:
 			if not show_target: continue
-			points.append(_visual_target_point(target, interpolated))
+			points.append(_visual_target_point(target, interpolated, use_art_center))
+			actors.append(target if (target is Unit or target is Building) else null)
 		else:
 			# Automatic contacts are separate from the player's move/attack-move route.
 			if show_target and unit.fire_stance != "none" and not BattleRequest.friendly(unit.side, target.side):
-				result.append({"points": PackedVector2Array([origin, _visual_target_point(target, interpolated)]), "attack": true, "attack_move": false})
+				result.append({
+					"points": PackedVector2Array([origin, _visual_target_point(target, interpolated, use_art_center)]),
+					"actors": [unit, target if (target is Unit or target is Building) else null],
+					"attack": true,
+					"attack_move": false,
+				})
 			if not unit.has_move_order: continue
 			points.append(unit.move_target)
+			actors.append(null)
 		for order in unit.order_queue:
-			if order is Vector2: points.append(order)
+			if order is Vector2:
+				points.append(order)
+				actors.append(null)
 			elif order is Dictionary:
-				if order.has("position"): points.append(order.position)
+				if order.has("position"):
+					points.append(order.position)
+					actors.append(null)
 				else:
 					var queued_target = order.get("target")
 					if AlliedAbilities.alive(queued_target) and (queued_target is ForceFirePoint or _visible(world, queued_target, visible_targets)):
-						points.append(_visual_origin(queued_target, interpolated) if queued_target is Unit else queued_target.global_position)
-		result.append({"points": points, "attack": unit.attack_ordered, "attack_move": unit.attack_move or unit.attack_ordered})
+						points.append(_visual_target_point(queued_target, interpolated, use_art_center))
+						actors.append(queued_target if (queued_target is Unit or queued_target is Building) else null)
+		result.append({"points": points, "actors": actors, "attack": unit.attack_ordered, "attack_move": unit.attack_move or unit.attack_ordered})
 	return result
 
 static func _visible(world, target, checked: Dictionary) -> bool:

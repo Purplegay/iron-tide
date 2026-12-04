@@ -75,18 +75,22 @@ func exercise_mode(mode: String) -> void:
 			else:
 				unit.special.ra3_gun_mode = false
 				unit.special.ra3_mounts = {"side":{"flash":0.5},"rear":{"flash":0.5}}
+			await get_tree().process_frame
 			model._sample(0.0)
 			var count: int = primary.get_shader_parameter("muzzle_light_count")
 			check(count == (1 if id == "R3FUTURE" else 2), id + " firing illuminates the high material")
 			model.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 			await RenderingServer.frame_post_draw
 			var lit: Image = model.viewport.get_texture().get_image()
+			var lit_count: int = primary.get_shader_parameter("muzzle_light_count")
+			await get_tree().process_frame
 			for light in model.fire_lights: light.hide()
 			model._sync_surface_muzzle_lights()
 			model.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 			await RenderingServer.frame_post_draw
 			var dark: Image = model.viewport.get_texture().get_image()
-			check(primary.get_shader_parameter("muzzle_light_count") == 0 and lit.get_data() != dark.get_data(), id + " muzzle illumination changes rendered pixels and clears")
+			var dark_count: int = primary.get_shader_parameter("muzzle_light_count")
+			check(lit_count == count and dark_count == 0 and lit.get_data() != dark.get_data(), id + " muzzle illumination changes rendered pixels and clears", [lit_count,dark_count,lit.get_used_rect(),dark.get_used_rect(),lit.get_data()!=dark.get_data()])
 		if id == "R3MIRAGE":
 			check(model._body_material.shader == model.OBJECT_SHADER and model._tread_material.get_shader_parameter("alpha_test"), "Mirage body and treads use retail alpha test")
 		unit.hide()

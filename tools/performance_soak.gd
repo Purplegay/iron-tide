@@ -35,6 +35,7 @@ func _ready():
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	out=OS.get_environment("IRON_OUT")
 	if (DisplayServer.get_name()!="headless" and OS.get_environment("IRON_ISOLATED_DESKTOP")!="1") or not OS.get_user_data_dir().contains("CodexIronTideValidation") or out.is_empty():
+		push_error("SOAK_GUARD_FAIL display=%s iso=%s udir=%s out=%s" % [DisplayServer.get_name(), OS.get_environment("IRON_ISOLATED_DESKTOP"), OS.get_user_data_dir(), out])
 		get_tree().quit(2)
 		return
 	get_tree().current_scene=null
@@ -51,9 +52,12 @@ func run():
 	if not saved_source.is_empty():
 		DirAccess.make_dir_recursive_absolute(BattleSaves.DIRECTORY)
 		if DirAccess.copy_absolute(saved_source,ProjectSettings.globalize_path(BattleSaves.slot_path("slot1")))!=OK:
+			push_error("SOAK_COPY_FAIL " + saved_source)
 			get_tree().quit(2)
 			return
-		if not BattleSaves.load_into_scene("slot1").ok:
+		var _load_res: Dictionary = BattleSaves.load_into_scene("slot1")
+		if not _load_res.ok:
+			push_error("SOAK_LOAD_FAIL " + JSON.stringify(_load_res))
 			get_tree().quit(2)
 			return
 		while get_tree().current_scene==null: await get_tree().process_frame
@@ -73,6 +77,11 @@ func run():
 	var auto_w_disabled := preload("res://scripts/units/auto_w.gd").benchmark_suppressed()
 	if auto_w_disabled != (OS.get_environment("IRON_DISABLE_AUTO_W") == "1"):
 		push_error("Auto W benchmark isolation mismatch")
+		get_tree().quit(2)
+		return
+	var autosave_suppressed := preload("res://scripts/save/battle_autosave.gd").benchmark_suppressed()
+	if autosave_suppressed != (OS.get_environment("IRON_DISABLE_AUTOSAVE") == "1"):
+		push_error("Autosave benchmark isolation mismatch")
 		get_tree().quit(2)
 		return
 	if OS.get_environment("IRON_HIDE_EFFECTS")=="1":
@@ -97,8 +106,7 @@ func run():
 	for ai in world.house_controllers.values(): ai._rng.seed=713+game*17+str(ai.house_id).hash()
 	world.paused=false
 	get_tree().paused=false
-	GM.fast_forward=float(OS.get_environment("IRON_SPEED"))
-	Engine.time_scale=GM.fast_forward
+	BattleClock.set_speed(float(OS.get_environment("IRON_SPEED")))
 	var load_ms := (Time.get_ticks_usec()-load_begin)/1000.0
 	var duration := float(OS.get_environment("IRON_SECONDS"))
 	var fixed_workload := OS.get_environment("IRON_FIXED_WORKLOAD")=="1"
@@ -125,6 +133,7 @@ func run():
 	var frame_only := OS.get_environment("IRON_FRAME_ONLY")=="1"
 	if graphical and not frame_only: RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),true)
 	var begin := Time.get_ticks_usec()
+	var phys_begin := Engine.get_physics_frames()
 	var measurement_unix_start := Time.get_unix_time_from_system()
 	process_physics_priority=2000
 	process_priority=2000000
@@ -174,6 +183,7 @@ func run():
 			TimerProbe.samples.clear()
 			next_report+=30.0
 	var elapsed := (Time.get_ticks_usec()-begin)/1000000.0
+	var phys_steps := Engine.get_physics_frames() - phys_begin
 	var measurement_unix_end := Time.get_unix_time_from_system()
 	if native_profile:
 		Engine.print_to_stdout=true
@@ -181,7 +191,7 @@ func run():
 		EngineDebugger.profiler_enable("scripts",false)
 		print("IRON_FUNCTION_PROFILE_END_DONE")
 		Engine.print_to_stdout=previous_stdout
-	result={"completed":all_samples.size()==frame_limit if fixed_workload else elapsed>=duration,"fixed_workload":fixed_workload,"wall":elapsed,"sim":world.fog.sight_clock-sim_begin,"ai_count":world.house_controllers.size(),"speed":Engine.time_scale,"load_ms":load_ms,"ended":world.ended,"peak_units":peak_units,"windows":windows}
+	result={"completed":all_samples.size()==frame_limit if fixed_workload else elapsed>=duration,"fixed_workload":fixed_workload,"wall":elapsed,"sim":world.fog.sight_clock-sim_begin,"physics_steps":phys_steps,"ai_count":world.house_controllers.size(),"speed":GM.fast_forward,"engine_time_scale":Engine.time_scale,"load_ms":load_ms,"ended":world.ended,"peak_units":peak_units,"windows":windows}
 	result.measurement_unix_start_s=measurement_unix_start
 	result.measurement_unix_end_s=measurement_unix_end
 	result.initial_state=initial_state
@@ -191,7 +201,7 @@ func run():
 			"sample_fields":["viewport_render_cpu_ms","viewport_render_gpu_ms","draw_calls"],"samples":graphics_samples,"effects_hidden":OS.get_environment("IRON_HIDE_EFFECTS")=="1",
 			"scope":"Viewport render timings, not full-frame CPU; private desktop presentation differs from the user's active desktop.",
 			"render_thread_model":ProjectSettings.get_setting("rendering/driver/threads/thread_model"),"last_frame_draw_calls":Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)}
-	result.runtime={"editor":OS.has_feature("editor"),"engine":Engine.get_version_info().string,"auto_w_disabled":auto_w_disabled,
+	result.runtime={"editor":OS.has_feature("editor"),"engine":Engine.get_version_info().string,"auto_w_disabled":auto_w_disabled,"autosave_suppressed":autosave_suppressed,
 		"physics_hz":Engine.physics_ticks_per_second,"max_physics_steps_per_frame":Engine.max_physics_steps_per_frame}
 	if cpu_placement != null: result.runtime.cpu_policy = cpu_placement.report.duplicate(true)
 	result.meta_profile={"cosmetics":MetaProgress.unit_cosmetics.duplicate(true),"attachment_positions":MetaProgress.attachment_positions.duplicate(true)}
@@ -199,11 +209,13 @@ func run():
 	all_samples.sort()
 	if not all_samples.is_empty():
 		var total_ms := 0.0
+		var slow_60 := 0
 		var slow_30 := 0
 		for sample in all_samples:
 			total_ms += float(sample)
+			slow_60 += int(float(sample) > 1000.0 / 60.0)
 			slow_30 += int(float(sample) > 1000.0 / 30.0)
-		result.frame_stats={"slow_over_33_33_ms":slow_30,"frames":all_samples.size(),"mean_ms":total_ms/all_samples.size(),"p50_ms":all_samples[ceili(all_samples.size()*.50)-1],"p95_ms":all_samples[ceili(all_samples.size()*.95)-1],"p99_ms":all_samples[ceili(all_samples.size()*.99)-1],"max_ms":all_samples.back()}
+		result.frame_stats={"slow_over_16_67_ms":slow_60,"slow_over_33_33_ms":slow_30,"frames":all_samples.size(),"fps":all_samples.size()/maxf(0.001,elapsed),"mean_ms":total_ms/all_samples.size(),"p50_ms":all_samples[ceili(all_samples.size()*.50)-1],"p95_ms":all_samples[ceili(all_samples.size()*.95)-1],"p99_ms":all_samples[ceili(all_samples.size()*.99)-1],"max_ms":all_samples.back()}
 	logic_samples.sort()
 	if not logic_samples.is_empty():
 		var total_logic_ms := 0.0

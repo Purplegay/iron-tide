@@ -19,6 +19,7 @@ uniform float alpha_scale = 1.0;
 uniform float anchor_x = 0.0;
 uniform float anchor_y = 0.34;
 // Forward depth-clearance toward camera in world units; negative falls back to legacy sy * 0.28.
+uniform float dock_push = 0.0;
 uniform float forward_bias = -1.0;
 // Slight push toward camera (e.g. for tank turret layer above hull) in world units
 uniform float cam_z_bias = 0.0;
@@ -49,6 +50,13 @@ void vertex() {
 		vec4(world_origin, 1.0)
 	);
 	MODELVIEW_MATRIX = VIEW_MATRIX * bb;
+	// Scale view-space coordinates together so perspective division preserves screen XY.
+	if (dock_push > 0.0) {
+		float ratio = max(0.01, 1.0 - dock_push / max(0.001, -MODELVIEW_MATRIX[3].z));
+		MODELVIEW_MATRIX[0].xyz *= ratio;
+		MODELVIEW_MATRIX[1].xyz *= ratio;
+		MODELVIEW_MATRIX[3].xyz *= ratio;
+	}
 	if (fracture_side != 0.0) {
 		MODELVIEW_MATRIX[3].xy += fracture_offset(MODELVIEW_MATRIX[3].z, PROJECTION_MATRIX[1][1], VIEWPORT_SIZE.y);
 	}

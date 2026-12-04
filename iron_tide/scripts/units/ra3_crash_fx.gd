@@ -15,12 +15,15 @@ var share_material_updates := false
 var anchor_actor_id := 0
 var anchor_bone := ""
 var anchor_follow := false
+var anchor_pending_sync := false
 var anchor_pos_3d := Vector3.ZERO
 var has_anchor_3d := false
 var offsets_in_stage_3d := false
 
 static func spawn(battle:Battle,point:Vector2):
 	if DisplayServer.get_name()=="headless" or not battle.position_visible_to("ally",point):return null
+	var in_cam: bool = battle.stage_3d.point_in_view(point, false, 0.0, 260.0) if Ra3World3DStage.is_active_for(battle) else Ra3World3DStage.visible_in_ra2_camera(battle, point, 160.0)
+	if not in_cam: return null
 	var live=battle.get_tree().get_nodes_in_group("ra3_crash_fx").filter(func(n):return battle.is_ancestor_of(n))
 	if live.size()>=16:live[0].queue_free()
 	var fx=load("res://scripts/units/ra3_crash_fx.gd").new()

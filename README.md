@@ -1,5 +1,215 @@
 # Iron Tide / Godot 开发工程
 
+**v1.00.51.00 · C++20 空间寻敌扩容、独立炮位 O(N²) 热点消除、建筑/炮塔稳态休眠与 3D 舞台同步优化（2026-12-04）**　在 `IronTideNative` C++20 扩展新增 `BuildingSpatialGrid`、`spatial_sync_buildings` 与 `spatial_query_enemies`，将 `Unit._refresh_target` 与 `cnc4_mounts.gd::choose` 独立炮位寻敌接入原生空间网格（`choose` 含子耗时 `-92.5%`，`AlliedAbilities.alive` / `BattleRequest.friendly` 均暴砍 ~95%）；扩充被动静态建筑与闲置防御塔定时休眠（`Building._process` 调用 `-40%~54%`）、预编译骨骼动画通道（`_sample_channels` `-52.4%`）、改造 `Ra3World3DStage._sync_entities` 为零字典分配帧戳同步，并修复 `unit.gd` 中 `embarked_in` 悬空对象引用崩溃隐患。`ra3_sub_zero_hour`（152U / 210B / 6 AI）1.0× Release 同窗 2A vs 2B 对照均值 **45.08 → 48.44 FPS（+7.5%，单轮 49.42 FPS、P50 16.35 ms 跌破 60 FPS 线）**，P95 **36.21 → 33.39 ms（-7.8%）**，>33.33 ms 慢帧 **9.9% → 5.1%**，物理步与模拟推进等价（`439.0 vs 439.5` 步），16 项生产仓隔离无头回归全绿。[第二轮优化与实测记录](iron_tide/docs/memory/SESSION_2026-12-04_CPP_GDEXTENSION_PERF_PASS2.md)
+
+**v1.00.50.00 · 苏军战车工厂（NAWEAP）造飞机双翼外翻顶门与内部机库井（2026-12-04）**　挖通 `NAWEAP` 屋顶建成真实暗钢机库井并重制为左右双翼外翻式装甲顶门（`roof_door_l`/`roof_door_r`，正反面带加强筋），在 `Ra2Building3DStage` 新增 `roof_door_hinge` 驱动并联动 `building._exit_air` / 空军生产队列：造陆军战车开前门、造基洛夫/武装直升机自动掀开双翼顶门供飞行器升空（前门保持紧闭）。隔离桌面真实 GPU 验收 `tests/ra2_soviet_pair_tripo_gpu.tscn` 通过（零报错）。[移植与验收记录](iron_tide/docs/memory/SESSION_2026-12-04_RA2_BUILDINGS_3D_PORT.md)
+
+**v1.00.49.01 · RA2 3D 建筑售出拆解残留与中途售出平滑修复（2026-12-04）**　修复 `Ra2Building3DStage.spawn_sell_anim` 出售拆解期间磁暴电弧/双火花粒子（`tesla_rig`）、贴纸（`decals`）与火焰粒子未及时清理的问题，并使建造中途出售从当前建造进度平滑反向拆解。无头 `map_render_split_regression` **293/293** 及隔离桌面真实 GPU 验收 `ra2_tesla_tripo_gpu`、`ra2_namisl_tripo_gpu` 全通过（零报错）。[移植与验收记录](iron_tide/docs/memory/SESSION_2026-12-04_RA2_BUILDINGS_3D_PORT.md)
+
+**v1.00.49.00 · Tripo 多视图高精 PBR 统一双态核弹发射井（NAMISL）与发射空井闭门 / 3D 建售动画闭环（2026-12-04）**　在 RA3 三维战场将苏军核弹发射井（`NAMISL`）整合为单一统一 PBR 4 部件模型（融合 `苏联风格大门3d模型.glb` 与 `火箭3d模型.glb` 至单套 `2048×1024` `albedo_team` + `normal` + `orm`，红镰刀锤子/顶杠/弹头腰带支持实时动态阵营色且严格保护黄黑核辐射标志零串色），由 `Ra2Building3DStage` 完整驱动原版四态：闭合苏联大门 → 双门沿轨外展露出内部红钢发射架并从圆形井口垂直升弹（含着色器井底裁切零穿底）→ 核弹高耸待发 → **发射瞬间井内导弹立刻清空（少子弹）并缓缓合门**；同时补齐 `BuildingSaleFx` 与 `spawn_sell_anim` 的全路径 3D 建售动画闭环（售出自动藏弹闭门、暖金扫描沉降、彻底消除 2D 纸片重影）。隐藏隔离桌面真实 GPU 验收 `tests/ra2_namisl_tripo_gpu.tscn`（建/闭/开/待发/发射空井闭门/战损/3D 售出）与无头 `map_render_split_regression` **293/293** 全通过（零报错）。[移植与验收记录](iron_tide/docs/memory/SESSION_2026-12-04_RA2_BUILDINGS_3D_PORT.md)
+
+**v1.00.48.00 · Tripo 高精 PBR 苏军兵营/战车工厂接入与全 RA2 3D 建售动画（2026-12-04）**　在 RA3 三维战场将苏军兵营（`NAHAND`）与苏军战车工厂（`NAWEAP`）升级为 Tripo 多视图高精 PBR 模型并校准朝正东南 SE（红漆饰件支持实时动态阵营色、兵营保留铜金锤镰徽），拆离双建筑对开滑门并补建暗色内部通道，针对车厂平顶缺件补齐横梁钢桁架、散热装甲盖、双轨道与造车联动滑动屋顶龙门天车；同时在 `Ra2Building3DStage` 补齐全 RA2 3D 建筑通用的建造机械升起与售出 0.82 秒自顶向下暖金激光拆解动画（零 2D 纸片闪回）。隔离桌面真实 GPU 验收 `tests/ra2_soviet_pair_tripo_gpu.tscn` 与无头 `map_render_split_regression` **293/293** 全通过（零报错）。[移植与验收记录](iron_tide/docs/memory/SESSION_2026-12-04_RA2_BUILDINGS_3D_PORT.md)
+
+**v1.00.47.00 · Tripo 多视图高精 PBR 磁暴线圈（TESLA）接入与三环 3D 磁暴特效升级（2026-12-04）**　在 RA3 三维战场将苏军磁暴线圈（`TESLA`）升级为 Tripo 多视图高精 PBR 模型（`1024×1024` `albedo_team` + `normal` + `orm`，下部 4 片斜翼按 UV 空间门控转为实时动态阵营色，铜绕组与镀铬三环/放电球零串色），拆离可蓄能旋转反光的镀铬放电球并导出 20° 倾倒焦黑战损版；同时在 `Ra2Building3DStage` 落地数据驱动 `tesla_arc_spec` 多层级 3D 磁暴特效（通电待机静电丝、蓄能/充能/开火三环级联电弧 + 主高压电弧 + 带分支球体电晕鞭 + 球/环双电火花粒子 + 精确锁球心的 `ElectricBolt` 攻击闪电，断电自动熄灭、战损跟随倾倒）。隔离桌面真实 GPU 验收 `ra2_tesla_tripo_gpu`、`ra2_se_tesla_colors_gpu`、`ra2_batch2_defenses_live_gpu` 与无头 `map_render_split_regression` **293/293** 全通过（零报错）。[移植与验收记录](iron_tide/docs/memory/SESSION_2026-12-04_RA2_BUILDINGS_3D_PORT.md)
+
+**v1.00.46.00 · Tripo 多视图高精 PBR 盟军船坞（GAYARD）接入与钢缆升降联动动画（2026-12-04）**　在 RA3 三维战场将盟军船坞（`GAYARD`）升级为 Tripo 多视图高精 PBR 模型（`1024×1024` `albedo_team` + `normal` + `orm`，蓝色圆顶环与机房饰条转为动态阵营色），拆分为固定四墩船坞底座、正东南 SE 旋转吊臂+臂尖滑轮、补全的细钢索与三瓣黄色抓斗，并在 `Ra2Building3DStage` 新增 `crane_cable_stretch` / `crane_hoist` 联动动画（待机轻摆起伏，造船时吊臂外摆且钢索实时拉长下放抓斗至海面作业）。隔离桌面 `ra3_infinity_isle` 真实海面 GPU 验收 `tests/ra2_gayard_tripo_gpu.tscn` 与无头 `map_render_split_regression` **293/293** 全通过（零报错）。[移植与验收记录](iron_tide/docs/memory/SESSION_2026-12-04_RA2_BUILDINGS_3D_PORT.md)
+
+**v1.00.45.00 · C++20 原生 GDExtension 加速层（迷雾/寻路/空间避让）与 3D 舞台深度优化（2026-12-04）**　引入零第三方 DLL 依赖的 C++20 原生 GDExtension（`IronTideNative` + `NativeRuntime`，支持平滑回退纯 GDScript），将战争迷雾四合一栅格/RGBA 同步、`PathService.line_walkable` 与 128×128 双向链表空间避让/拥堵前探迁入原生 C++，并同步落地 7 项 GDScript 与 3D 舞台优化（`legacy_attack_3d` 增量特效跟踪、3D 建筑结构 ID 与静态可见性掩码去重、`has_ion_cannon` 仅扫 GDI、`Parallel.lane` 与 `production_work_rate` 缓存、尸体骨骼定格与视口裁剪、`.ctex` 原生 mipmap 头检测，以及 `tools/package_windows.py` 打包兼容）。`ra3_sub_zero_hour`（154 单位 / 207 建筑 / 6 AI）1.0× Release 同窗 A-B-B-A 对照均值 **40.73 → 46.54 FPS（+14.3%）**，P50 **21.06 → 17.98 ms**，P95 **38.60 → 33.28 ms（-13.8%）**，>33.33 ms 慢帧占比 **15.3% → 5.0%**，生产仓 16 项隔离无头回归全绿。[优化与实测记录](iron_tide/docs/memory/SESSION_2026-12-04_CPP_GDEXTENSION_PERF.md)
+
+**v1.00.44.03 · Tripo PBR 拉丝不锈钢 HDR 反射与法线手性修复（2026-12-04）**　修正 `ra2_building_3d.gdshader` 中 `cotangent_frame` 切线手性反号，并将 `has_pbr_maps` 分支升级为受地图实时太阳/环境光驱动的深暗环境球 + 窄双柔光条灯 HDR 金属反射：法国巨炮钢侧耳、耳轴与炮管呈现从亮银扫到深枪灰的拉丝不锈钢高光过渡，阵营色烤漆装甲保持深饱和光泽且零泛白。隔离桌面真实 GPU 验收 `tests/ra2_gtgcan_tripo_gpu.tscn` 通过（零报错）。[移植与验收记录](iron_tide/docs/memory/SESSION_2026-12-04_RA2_BUILDINGS_3D_PORT.md)
+
+**v1.00.44.02 · 版本更新（2026-12-04）**　沿用现有 CNC4 跨作平衡参数，本次仅更新版本号。
+
+**v1.00.44.01 · Tripo PBR 建筑金属质感与清漆高光修复（2026-12-04）**　修正 `ra2_building_3d.gdshader` 中 `has_pbr_maps` 分支因 Tripo 金属/粗糙度贴图区间偏保守导致法国巨炮金属质感偏哑的问题：展开锻钢金属度与粗糙度对比（混凝土底座保持哑光、炮台钢件与炮管呈高对比金属光泽、动态阵营色装甲叠加清漆锐利高光与俯视角立方体反射条纹且零泛白）。隔离桌面真实 GPU 验收 `tests/ra2_gtgcan_tripo_gpu.tscn` 通过（零报错），其余 34 座既有建筑零改动。[移植与验收记录](iron_tide/docs/memory/SESSION_2026-12-04_RA2_BUILDINGS_3D_PORT.md)
+
+**v1.00.44.00 · CNC4 跨作强度（2026-12-04）**　输出至少 2.75 倍，对 RA2、RA3 承伤分别不超过 0.54、0.68。旧结算对照中 36 组输出提升、21 组承伤降低。固定集火明显偏强，8 项平衡断言未通过。
+
+**v1.00.43.00 · CNC4 五类跨作伤害调整（2026-12-04）**　补调主战、重型、空军、建筑和岸对舰固定倍率，保留步兵、轻车与 RA2、RA3 互打。90 组实发通过，重型部队仍有预算差异。
+
+**v1.00.42.00 · Tripo 多视图高精 PBR 法国巨炮（GTGCAN）三件套接入（2026-12-04）**　在 RA3 三维战场将法国巨炮（`GTGCAN`）升级为 Tripo 多视图高清 PBR 模型（1024×1024 `albedo_team` + `normal` + `orm` 贴图），原蓝漆装甲转为 Alpha 动态阵营色遮罩支持实时多色切换，并通过精确平面切分拆为固定十字底座、360° 旋转炮台与嵌套式直线后坐炮管（内嵌伸缩炮筒防穿帮），同时扩展 `ra2_building_3d.gdshader` PBR 贴图分支与 `Ra2Building3DStage` 嵌套部件后坐驱动。隔离隐藏桌面真实 GPU 验收 `tests/ra2_gtgcan_tripo_gpu.tscn`（4 色阵营、旋转、12.5 单位炮管独立后坐、残血战损）全绿零报错，无头 `map_render_split_regression` **293/293** 零回归（RA2 二维等距地图零变动）；长局实战手感待实玩确认。[移植与验收记录](iron_tide/docs/memory/SESSION_2026-12-04_RA2_BUILDINGS_3D_PORT.md)
+
+**v1.00.41.00 · 独立炮位（2026-12-04）**　科迪亚克、镰刀等按各自角度和目标分配发射挂点。支援爬行者移动时分开对空、对地，补齐机枪碉堡与光棱塔的活动部件。
+
+**v1.00.40.00 · CNC4 跨作步兵与轻车（2026-12-04）**　保留 RA2 与 RA3 互打倍率，仅调整 RA3 与 CNC4 步兵、轻车的四个固定值。90 组实发通过。
+
+**v1.00.39.00 · 七类目标固定跨作伤害（2026-12-04）**　三作混战按受击类别及攻防双方查固定倍率，同作保持 1.00。四轮调整后，39 组同预算集火中有 17 组落在 40%–60%，低预算和部分轻车对阵仍偏科。
+
+**v1.00.38.00 · 副武器和空地切换（2026-12-04）**　雷暴默认只对地，按 Q 起飞后只对空。圣骑士反导与主激光互斥。补齐火箭、防空机枪和进攻爬行者的独立副炮。
+
+**v1.00.37.01 · 三维战场攻击路线目标点修复（2026-12-04）**　修复 RA3 三维地图下攻击奥卡战机等空中单位或建筑时，攻击路线终点红色菱形被 2D 等距 `art_center()` 偏移错误投到远处地面的问题；拆分 2D 等距与 3D 舞台路线锚点路径，`Ra3World3DStage.actor_order_point_3d()` 直接锁定目标 3D 主体网格/可见精灵中心与真实飞行高度，并同步修正 Shift 排队攻击目标与空中单位移动路线起点。隔离无头回归 `movement_order_regression` **54/54**、`map_render_split_regression` **293/293** 及 `ra3_infinity_isle_regression` 新增 6 项 3D 攻击点断言全通过，有头 GPU 实机画面待试玩确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_RA3_3D_ATTACK_ROUTE_POINT_FIX.md)
+
+**v1.00.37.00 · 三作统一伤害换算（2026-12-04）**　跨游戏伤害改用定位、造价和实测武器周期统一换算，移除阵营与指定单位对手倍率。9 组同作镜像逐次命中不变，主战坦克双向击杀时间差距不超过 8%。固定集火 8/27 组达到目标，旧经济回归 3 项及对照中已有的 8 项失败仍保留。 [实测记录](iron_tide/docs/memory/SESSION_2026-12-04_UNIFIED_CROSS_DAMAGE.md)
+
+**v1.00.36.03 · 征召兵开火位置与全链路开火定位修复（2026-12-04）**　修复 RA3 征召兵（及镰刀、双刃、米格、娜塔莎、工程师、哨戒炮）的 3D `DRAWABLE` 枪口焰缺 3D 骨骼锚点与 `OrientToObject` 朝向、3D 退壳粒子重力符号反号倒飞上天、首枪未即时触发 `ATKA` 姿态与 `stage_muzzle_bone`/`muzzle()` 漏覆 `R3S_*` 挂点的问题；同步修正磁暴线圈（`BONE_CONTACT_POINT_04` 球顶）、哨戒炮（`FXMUZZLEFLASH_01`）、防空炮（`FX_Weapon_01/02`）、恐怖机器人（`ARM01`/`ARM03`）与幻影（`FX_WEAPON`）挂点，拆分 `Cnc4BuildingModel` 双地图世界投影，修复驻军/敞篷载具开火被隐藏 3D 模型截胡与收割者 3D 发射锚点缺失。隔离无头回归 `ra3_muzzle_position_regression` **180/180**、`map_render_split_regression` **293/293**、`legacy_attack_3d_regression` **269/269**、`ra3_soviet_tech` **970/970** 与 `tank_muzzle_regression` 全通过，有头实机画面待试玩确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_MUZZLE_POSITIONS_FIX.md)
+
+**v1.00.36.02 · 可接管残骸显示（2026-12-04）**　猛犸、乳齿象和犀牛阵亡后，二维等距地图和三维地图都保留对应的受损模型与原朝向。接管、摧毁或超时后清除模型，读档时按残骸记录重建。
+
+**v1.00.36.00 · 接入 24 座原版 RA2 3MF 高精建筑并重构金属/镜面球反光着色（2026-12-04）**　将用户提供的盟/苏 `.3mf` 3D 打印原版红警 2 建筑合集中 24 座完整独立建筑（48 套完好+战损，原 10 万–38 万面保棱角压至 7.7k–14.4k 面）通过专属多材质 PBR 分色管线（含实时 8 色动态阵营色、折角磨损高光与专属核芯/鎏金/蓝玻璃/镀铬球材质）正式接入 RA3 三维战场，并与保留可旋转炮塔/3D 磁暴电弧/雕像/干船坞水池的 11 座精雕建筑组成全 35 座终极阵容，全部校准朝东南 SE；同时重做 `ra2_building_3d.gdshader` 三段式金属地平线反射与锐利针点高光，彻底消除镀铬球与白钢发白过曝。隔离桌面真实 GPU 全 35 座与 6 色/磁暴光棱实机验收全绿（零报错），无头 `map_render_split_regression` 零回归（RA2 二维地图零变动）。[移植与验收记录](iron_tide/docs/memory/SESSION_2026-12-04_RA2_BUILDINGS_3D_PORT.md)
+
+**v1.00.36.01 · 真空内爆弹落弹显示（2026-12-04）**　修复真空内爆弹在落点上方缺少弹体、尾焰和烟迹的问题。保留发射井动画、3 秒预警和吸附伤害时点。
+
+**v1.00.35.00 · 2026-12-04**　CNC4 跨作平衡调整，补齐铁锤等 4 项甲型映射，按目标定位调整 9 个单位。猎手正面击毁铁锤从 36.1 秒缩短到 18.1 秒，5000 预算纯猎手仍处劣势。同作基础伤害不变。7 个场景通过，全名册保留 7 项既有支援失败。 [实测记录](iron_tide/docs/memory/SESSION_2026-12-04_CNC4_MIXED_BALANCE.md)
+
+**v1.00.34.01 · RA3 持续攻击音效（2026-12-04）**　恢复铁锤吸取、化学部队喷射、粉碎者碾压和恐怖机器人寄生拆解的原版声音，修正牛蛙晋升及读档后的对空音效。
+
+**v1.00.34.00 · RA3 三维大混战新一轮热点优化（2026-12-04）**　针对 6 家冷酷 AI（199 单位 / 254 建筑，含 C&C4 GDI、RA3 苏联、RA2 美苏）的 3D 地图 `ra3_sub_zero_hour` 完成 5 批独立热点优化（16 个脚本）：建区折线与建筑 HUD 锚点按镜头/帧号缓存（`_surf` -99.8%、`world_3d_to_screen` -83.9%、`get_height_at` -72.4%）、修复冷酷 AI 建筑 `brutal_shield` 阻断 3D 静态迷雾缓存失效（`actor_visible_to_slot` -37.8%）、合并 C&C4 2D FX 重复 3D 投影（`draw_fx` -41.1%）与跳过 `LegacyAttack3D` 单位/建筑反射、C&C4 治疗光束与阵营查询按阵营裁剪（`can_repair` -98.4%、`has_support_crawler`/`usage` -82%）、3D 护盾零分配早退、C&C4 骨骼静态单帧与零技能 FX 快路、RA3/C&C4 建筑快路（`tick_clip` -62.9%）、进局预热 C&C4 共享 FX 贴图（中局 `_tex` -99.2%），并修复 2 处既有脚本报错实现 30s 剖析 0 错。1.0× Release 同窗 A-B-B-A 正式对照由 **26.50 → 30.48 FPS（+15.0%）**，P50 **36.64 → 31.23 ms**，P95 **57.84 → 52.06 ms**，P99 **90.94 → 68.20 ms（-25.0%）**，>33.33 ms 慢帧 **57.1% → 44.6%**，真实物理推进反超（438.0 → 439.5 步）；14 项隔离无头回归全绿（`map_render_split` 229/229、`world_health_batch` 14,561/14,561、`legacy_attack_3d` 269/269、`ra3_skirmish_ports` 15,544/15,544），主桌面实机观感待试玩复核。[剖析与实测记录](iron_tide/docs/memory/SESSION_2026-12-04_3D_MAP_PERF_PASS2.md)
+
+**v1.00.33.01 · RA3 攻击音效修复（2026-12-04）**　镰刀机甲每轮同时播放两层开火声，动员兵按原版延迟补播第二层，哨戒炮在连射时顺序循环，停火或换弹时播放尾音。
+
+**v1.00.33.00 · RA3 三维战场全面落地 RA2 盟苏 35 座核心建筑 3D 化（2026-12-04）**　在 RA3 三维舞台完成红警 2 盟军与苏军全部 35 座核心可建造建筑（70 套完好/真实几何战损 3D 模型）的全实时 PBR 化移植，涵盖开局基建、防御塔、经济军工、干船坞、高科实验室与全部超级武器，并对后两批 23 座建筑完成高精度军工重制（中空双曲线核冷却塔+绿色核芯、真实凹面带背肋雷达/间谍卫星锅、下凹港池+钢桁架龙门吊干船坞、经纬钢肋超时空/天气/铁幕、双开防爆井盖核弹井）。全部建筑统一朝东南 SE（`GAPILE`/`NAPOWR` 3D 地图同步旋转 3×2 占地与出兵口），修复背光发黑与花斑，补齐 8 色动态阵营色、全 35 座高清军事贴纸、10 类实时部件动画、炮塔 360° 追踪后坐与 3D 炮口锚点、磁暴线圈 3D 高频锯齿电弧与 3D 放电球攻击闪电锚点、≤50% 几何战损与 3D 着火黑烟；并内置外部 `.glb` 运行时优先接管与 `.stl`/`.3mf` 3D 打印模型一键自动填色导入工具。RA2 2D 等距地图零变动；无头 `--import`、`map_render_split_regression` 与 3 组隔离桌面真实 GPU 实机验收全绿，尤里阵营建筑待后续批次续作。[移植与验收记录](iron_tide/docs/memory/SESSION_2026-12-04_RA2_BUILDINGS_3D_PORT.md)
+
+**v1.00.32.00 · 2D 等距大混战与全地图建筑/主循环热点优化（2026-12-04）**　针对 6 家冷酷 AI（317 单位 / 331 建筑）的 2D 等距地图 `yr_isleland` 完成 7 项热点优化（12 个脚本，2D/3D 通用热路径同步受益）：统一收口 2D 离屏单位重绘（`Unit._draw` 调用减半 -50.1%）并改用真实转向列表驱动 `BattleFramePacing`（-63.1%）；通过 `_BSF_PROC_ANY` 特殊键位掩码与全局低电位掩码彻底解放冷酷 AI 建筑快路，同步优化 `Building.is_operational`（`_actor_power_low` -91.5%）、超武充能、离屏矿厂与生产出口缓存；为 2D 血条层新增视口建筑缓存与迷雾显隐复用、为深度排序补物理步守卫与高架桥静止快路、为电力/矿脉/扩展卡/目标轮廓清冗余，并修复 `tank_hero` 空指针报错。原生剖析 `gameplay_self` 由 **27.47 → 23.75 ms/f**，1.0× Release 同负载对照 **39.81 → 41.37 FPS**（低噪声单测 **45.46 FPS / P50 16.29 ms**），生产仓 11 项隔离无头回归全绿（`world_health_batch` 14,561/14,561、`map_render_split` 229/229、`ra3_skirmish_ports` 15,544/15,544），实机主桌面观感待试玩复核。[剖析与后续路线](iron_tide/docs/memory/SESSION_2026-12-04_2D_MAP_PERF.md)
+
+**v1.00.31.03 · 三维地图爆闪缩小（2026-12-04）**　云雀轰炸的四次爆闪沿各自航线落下。三维地图同类命中爆闪的半径上限为 70，技能作用范围和二维绘制保持原样。三套无头回归通过，实机观感待确认。
+
+**v1.00.31.02 · 雷鸣潜艇潜水表现（2026-12-04）**　雷鸣潜艇待机时显示下潜，开火或受伤时从水下逐渐上浮，脱战后重新下潜。修正艇身偏移、水下着色与透明度，三维艇身共用同一深度计算。交战、侦测和存档规则不变。
+
+**v1.00.31.00 · 修复并优化 Ctrl+右键攻击移动大编队卡顿（2026-12-04）**　定位 `Ctrl+右键` 攻击移动卡顿根因（玩家单位此前被排除在原生 C++ `AStarGrid2D` 之外且编队分散槽位导致缓存全失手、高架桥多出口无剪枝重复寻路、接敌后排拥堵同步重算雪崩），通过启用玩家原生 `AStarGrid2D` 寻路与整图临时阻挡支持、新增同批编队共享走廊复用（首尾段实时斜坡 `line_walkable` 校验）、高架桥欧氏下界剪枝以及玩家独立逐帧重算配额，60 单位单次 `Ctrl+右键` 在 `yr_bayopigs` 降至 **48.21 ms（原 988.62 ms，20.5×）**、`ra3_infinity_isle` 降至 **14.45 ms（原 522.35 ms，36.1×）**、`yr_hills` 降至 **52.69 ms（原 224.21 ms，4.3×）**，50 坦克高架桥接敌拥堵物理步 P95 由 **472.74 ms → 101.32 ms（4.7×）**。8 项隔离无头回归与 `--import` 全绿，有头实机多倍速体感待试玩确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_CTRL_RMB_ATTACK_MOVE_PERF.md)
+
+**v1.00.30.00 · RA3 三维战场 1.0× 第二阶段热点优化与 60 FPS 边界实测（2026-12-04）**　在 `v1.00.25.00` 基础上继续对存档 1（156 单位 / 157 建筑 / 5 AI，全画质 1600×900，1.0× 尤复速度 4）完成 6 组独立热点优化（18 个脚本）：小地图单位/矿点圆点纹理合批与相机框脏标（Draw Calls 降 18.9%）、迷雾 RGBA 缓冲直写/错开物理步与建筑记忆缓存、苏军协议活跃索引消除 3 处每帧全图扫描、3D 舞台静态可见性/动画层/炮塔/插值/静止载具缓存、空闲静态建筑与空民房快路、`Unit._physics_process` 位掩码剪枝及无桥地图跳过 `bridge_direction`、`PathService.line_walkable` 无斜坡快路。1.0× Release 同窗 A-B-B-A 对照实测 **35.81 → 39.16 FPS（相对原版 15.11 FPS 达 2.59×，低负载达 42.13 FPS）**，P50 **24.54 → 21.29 ms（低负载 19.20 ms）**，>16.67 ms 慢帧 **86.2% → 69.4%**（30.6% 帧已进入 60+ FPS，但受纯 GDScript 单线程 15 Hz 物理步边界限制，P95 为 42.04 ms 尚未稳 60 FPS）；隔离无头回归 9 项全绿（`map_render_split` 229/229、`fog_rules`/`fog_expiry`/`fog_hold` 0 错、`ra3_protocol_2d_3d` 133/133、`cnc4_gdi_skirmish` 0 错、`cnc4_engineer_auto_harvest` 45/45、`ra3_skirmish_ports` 15544/15544），实机主桌面画面观感待试玩复核。[第二阶段实测与边界记录](iron_tide/docs/memory/SESSION_2026-12-04_SLOT1_60FPS_SPRINT.md)
+
+**v1.00.29.00 · 补齐 C&C4 建筑连续战损、多点烟火与双地图 3D 倒塌动画（2026-12-04）**　补齐全部 13 座 C&C4 GDI 建筑从轻损到重损的连续贴图/焦痕过渡与多骨骼挂点烟火（修复 RA3 三维地图下受损挂点随镜头偏位）；修复建筑倒塌不裁地、残留护盾/灯光及 RA3 三维舞台漏接 `Cnc4BuildingDeathNode` 导致跳回 2D 贴片的缺陷，并将 3D 物理残骸提前至倒塌初期抛射且补齐滞空燃烧烟火拖尾。隔离无头回归 `cnc4_building_damage_collapse_regression` **384/384**、`map_render_split_regression` **229/229**、`cnc4_gdi_material_regression` **0 错**、`cnc4_sale_regression` **420/420**、`cnc4_gdi_skirmish_regression` **0 错**，有头 GPU 实机观感待试玩确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_CNC4_BUILDING_DAMAGE_COLLAPSE.md)
+
+**v1.00.28.02 · 远征敌援预览修复（2026-12-04）**　区域装甲兵、斗牛犬突击车等 GDI 敌援接入绿色旋转展示，无法创建模型时显示头像。无头回归 346/346，实机画面待确认。
+
+**v1.00.28.01 · 指挥官排序修复（2026-12-04）**　修正 C&C4 指挥官卡片与授权总览的排序回调，保留原有排序规则。发行版无头回归通过 35/35，GDI 遭遇战零错误。原启动报错在修复前的隔离环境中未复现，常规启动仍待实机确认。 [验证记录](iron_tide/docs/memory/SESSION_2026-12-04_CNC4_SORT_CALLBACK.md)
+
+**v1.00.28.00 · 修复 RA3 恐怖机器人游泳并全量校准两栖单位陆海状态（2026-12-04）**　对照《红色警戒 3：起义时刻》官方 XML 与零售骨骼全量核查所有两栖单位：修复恐怖机器人（`R3S_DRONE`）水中移动误播跳水过渡 `SWMA` 为游泳循环 `SWMB` 并补齐上下岸过渡与水中死亡 `WDTA`；为勘探车（`R3S_SPUT`）补齐原版两栖浮筒模型与水陆展开/收回动画；修复黄貂鱼水上开火弹腿及两栖舰艇上陆斜坡贴地；补齐工程师水中死亡 `BOAT_DIEA`（双路径同步小艇显隐）/晕眩/浮空、娜塔莎水上点标 `WPNTA`/晕眩/入水音、战熊水中晕眩、粉碎者水速与过岸音、百合子水上死亡，并修复通用骨骼状态机水上开火别名重映射卡死问题。隔离无头回归 `ra3_t1_shore` **141/141**、`ra3_infantry_death_regression` **0 错**、`ra3_t1_audio` **224/224**、`map_render_split_regression` **223/223**、`ra3_soviet_tech` **965/965** 全通过，有头 GPU 实机画面待试玩确认。[审计与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_AMPHIBIOUS_STATES_AUDIT.md)
+
+**v1.00.26.01 · 结算面板居中修复（2026-12-04）**　普通对局结算面板按实际尺寸居中。奖励过长时只滚动明细，底部四个按钮保持可见。 [验证记录](iron_tide/docs/memory/SESSION_2026-12-04_RESULT_LAYOUT.md)
+
+**v1.00.27.00 · 优化 C&C4 GDI 生产栏、研发菜单与指挥官界面排序（2026-12-04）**　对照 EA《泰伯利亚黄昏》官方 XML（`BuildAllGDIStructures.xml`、`BuildAllGDIUnitsUniversal.xml`、`BuildAllGDIUnits.xml`、`BuildAllGDIUpgrades.xml`），在 `game_data.gd` 的 `CATALOG_ORDER` 补齐 C&C4 GDI 全部 1 建筑、9 防御建筑与 35 作战单位的 T1→T2→T3 官方槽位顺序，彻底消除退化为英文 ID 字母序的错乱；同时重构局内「单位研发」下拉菜单按 T1/T2/T3 分组与等级升序排列，并统一指挥官养成界面卡片槽位序。隔离无头回归 `production_catalog_regression` **1331/1331**、`cnc4_commander_screen_regression` **34/34**、`cnc4_gdi_skirmish_regression` 0 错全通过，有头实机 UI 排版待试玩确认。[核对与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_CNC4_SORTING.md)
+
+**v1.00.26.00 · 火鹰战机投弹反馈（2026-12-04）**　GDI 火鹰普通投弹时，机腹出现短促暖色闪光，航弹沿下落路径留下短灰烟，方便在雪地辨认出手时机。伤害、射速、弹药和支援空袭保持原样。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_FIREHAWK_RELEASE.md)
+
+**v1.00.25.03 · 基洛夫投弹可见性修复（2026-12-04）**　RA2 基洛夫在 RA3 三维地图投弹时，战争迷雾按固定落点判断可见性，避免空中高度偏移导致炸弹消失或在视野外显示。增大三维弹体并加上识别色环，伤害和投弹节奏保持不变。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_KIROV_SIGHT.md)
+
+**v1.00.25.02 · 三维模型切换修复（2026-12-04）**　修复三维地图上武装直升机部署、收起及武装采矿车卸矿时模型异常放大、朝向错误的问题。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_FORM_SCALE.md)
+
+**v1.00.25.01 · 阿库拉潜艇攻击目标修复（2026-12-04）**　修复阿库拉潜艇普通和精英鱼雷可攻击岸上目标、爆炸波及空军的问题，恢复对已探测潜艇的攻击。两栖单位上岸后不再被鱼雷伤害。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_AKULA.md)
+
+**v1.00.25.00 · RA3 三维战场与大规模混战大热点性能优化（2026-12-04）**　针对 156 单位 / 157 建筑 / 5 AI 的 `ra3_sub_zero_hour` 存档 1 完成 8 轮独立热点优化（三维舞台视锥 AABB 快拒与单遍可见实体复用、广告牌与模型姿态按脏更新、空闲轮廓视口暂停、3D 离屏粒子/闪光剔除、停用 3D 地图冗余 `Ra3GroundShadow` 与 10.8 万次 `ra3_lighting._process`、寻路斜坡平地内联、单位物理入口与 C&C4 支援/指挥点全阵营缓存）。同窗 1.0× Release A-B-B-A 对照实测 **15.11 → 35.50 FPS（2.35×）**，P50 **61.86 → 25.05 ms（-59.5%）**，P95 **85.23 → 44.13 ms（-48.2%）**，>33.33 ms 卡顿帧 **99.3% → 24.4%**；无头编译与 9 项核心无头回归全通过（`map_render_split` 223/223、`cnc4_engineer_auto_harvest` 45/45、`ra3_protocol_2d_3d` 133/133，0 新增回归），距 1.0× 60 FPS 剩余 `Unit._physics_process` 与 `FogOfWar.rebuild` 热点待下轮续作。[剖析与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_SLOT1_3D_PERF.md)
+
+**v1.00.24.05 · RA3 闪光绘制修复（2026-12-04）**　修复三维地图上坦克开火闪光偶发的多边形三角化报错。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_FLASH_QUAD.md)
+
+**v1.00.24.04 · 单位与建筑护盾外罩（2026-12-04）**　有数值护盾时显示随身球罩，破盾隐藏，重新获得时恢复。已有专属护盾优先显示。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_STAGE_SHIELDS.md)
+
+**v1.00.24.03 · 苏军围墙连接（2026-12-04）**　RA3 苏军直墙随邻格转向，拐角和交叉口显示墙柱。最高难度开局围总部时会尝试避开障碍，并预留生产出口。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_SOVIET_WALL.md)
+
+**v1.00.24.02 · RA3 地图七种普通单位恢复尤复原版模型（2026-12-04）**　灰熊、犀牛、多功能步兵车、武装采矿车、坦克杀手、磁暴坦克和鹞式战机改用原版 VXL 与 HVA 烘焙模型。步兵车根据乘员切换四套炮塔。英雄外观与 RA2 地图保持原有路径。[实战记录](iron_tide/docs/memory/SESSION_2026-12-04_RA3_ORIGINAL_SEVEN.md)
+
+**v1.00.24.01 · RA3 地图经典单位转向、光束与分离部件对齐（2026-12-04）**　转向首发改用当帧可见部件的位置。修正尤里奴隶矿场、维修车的光束起点和 V3、无畏舰、驱逐舰分离时的位置跳动。RA2 地图沿用等距绘制。[实战记录](iron_tide/docs/memory/SESSION_2026-12-04_RA3_TURN_FX.md)
+
+**v1.00.24.00 · 科技树新增 GDI 空闲工程师基地内自动采泰伯利亚矿与寻路优化（2026-12-04）**　在局外科技树新增永久科技「GDI 工程师自动采泰矿」（40 战略核心，仅扩展模式新对局生效）：己方基地范围内的空闲 GDI 工程师每隔 1 秒检测空余并自动寻路拾取、运回绿/蓝泰伯利亚水晶，不干扰基地外前线工程师、正在维修及玩家手动指令；配套预建 GDI 工程师索引、基地范围纯数学前置过滤、单次预求路直传消除二次 A*、防多工程师重复认领与不可达 5 秒退避缓存。隔离无头回归 `cnc4_engineer_auto_harvest_regression` **45/45**、`technology_groups_regression` **69/69**、`cnc4_mining_regression` 0 错、`cnc4_gdi_skirmish_regression` 0 错全通过，有头实机 UI 卡片排版待试玩确认。[实现与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_GDI_ENGINEER_AUTO_TIBERIUM.md)
+
+**v1.00.23.01 · 攻击特效回归修复（2026-12-04）**　修复战役高度图读取、模型阴影视口和指令点击区域，更新三维载具状态与战斗时钟等测试。[逐项归因](iron_tide/docs/memory/SESSION_2026-12-04_ATTACK_REGRESSION.md)
+
+**v1.00.23.00 · 三阵营舰船、空投和炮塔的 RA3 地图三维显示（2026-12-04）**　RA3 舞台接入盟军、苏联、尤里的舰船和可用体素引用，空降运输机、伞面与七组建筑炮塔采用三维表现。二维帧图单位保留原外观，RA2 地图继续使用原绘制路径。 [验证记录](iron_tide/docs/memory/SESSION_2026-12-04_RA3_NAVAL_REFERENCES.md)
+
+**v1.00.22.01 · 修复轨道离子炮与全工程离屏加色/序列帧特效缺陷（2026-12-04）**　修复 C&C4 轨道离子炮 3D 离屏视口以 `BLEND_MODE_MIX` 叠加导致的黑边、地面 8 朵星芒被误卷 UV 截断以及视口底边裁切/下偏问题（RA2 2D 与 RA3 3D 双路径同步改用纯加色视口合成 `viewport_add_material()` 与精确地面锚点）；同步排查修复 RA3 机密协议 2D 离屏 6 个纯发光 3D 模型黑边、`cnc4_mesh_fx.gdshader` 与大小空降舱反推喷焰雪地暗环，以及 `FXSmokeBallA` / `FXSmoke4x` / `FXEmbersLight*` / `FXBullethitAlien` / `FXRocks` / `FX_Debris01` 多格图集误传 `1×1`/`2×2` 整表贴屏问题。隔离无头回归 `fx_additive_atlas_regression` **39/39**、`cnc4_gdi_skirmish_regression` 0 错、`cnc4_gdi_material_regression` 0 错、`ra3_protocol_2d_3d_regression` **133/133**、`map_render_split_regression` **206/206** 全通过，有头 GPU 实机画面待试玩确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_ION_CANNON_AND_FX_AUDIT.md)
+
+**v1.00.22.00 · 三维战场攻击特效（2026-12-04）**　多功能步兵车、部署重装大兵等使用三维弹体和同轨迹尾迹。补充对空命中、光束挂点、枪火和爆炸的深度表现。[专项与回归范围](iron_tide/docs/memory/SESSION_2026-12-04_LEGACY_ATTACK_3D.md)。
+
+**v1.00.21.01 · 修复 C&C4 GDI 离子炮建造限制/充能与全部支援技能派系及点数获取时间（2026-12-04）**　对照 EA《泰伯利亚黄昏》官方 XML 补齐 GDI 防御建筑的科技等级、指挥官等级与数量上限门禁（离子炮控制中心需防御系 + T3 科技 + 指挥官 Lv.20 + 每方限 1 座，地下通道网络 T2 且限 2 座）；离子炮取消初建半价 45 秒并校准为 200 秒完整充能（全毁重建重置）；15 项 GDI 支援技能收紧为支援系爬行者专属（进攻/防御系隐藏 15 按钮且不涨点），点数上限与获取速率对齐原版 `0 起步 / 50 上限 / 60 秒 1 档`（充能电容器 `30 秒 1 档`、爬行者阵亡或切离支援系清零）、Rank 1~3 走 T1 / Rank 4~5 走 T2 及 2 秒公共冷却，同时解耦远征 NPC 助战小队常数。隔离无头回归 `cnc4_gdi_full_roster_regression` **976/976**、`support_target_ui_regression` **163/163**、`cnc4_research_regression` **80/80**、`cnc4_growth_regression` **84/84**、`expedition_gdi_squad_regression` **39/39**、`repair_feedback_regression` **13/13**、`cnc4_gdi_skirmish_regression` 全通过，有头实机 UI 排版与节奏体感待试玩确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_CNC4_ION_CANNON_AND_SUPPORT_POWERS_FIX.md)
+
+**v1.00.21.00 · RA3 地图上的 RA2 普通载具三维化（2026-12-04）**　RA3 三维舞台复用 7 套现有模型，另接入 33 套 VXL/HVA 烘焙资源。遭遇战实际生成 37 种，另 3 种只验证网格读取。RA2 地图保持原绘制，未改单位属性、经济与存档。 [验证记录](iron_tide/docs/memory/SESSION_2026-12-04_RA3_LEGACY_FLEET.md)
+
+**v1.00.20.05 · 三维贴地绘制（2026-12-04）**　修复支援范围圈、CNC4 与 RA3 贴花在投影轮廓交叉时的三角剖分报错。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_GROUND_PROJECTION.md)
+
+**v1.00.20.04 · 修复 RA3 三维战场攻击范围圈与 2D 建筑及 2D 表现对不上的问题（2026-12-04）**　修复 3D 地图隐藏 2D `battle` 节点导致 `Building.art_center()` 退回建筑底角（使红色攻击虚线与目标菱形远超射程环落至建筑底端）的缺陷；将 RA3 三维舞台中 2D RA2 建筑广告牌与放置虚影的根锚点居中至逻辑占地形心 `depth_anchor()` 并同步对齐受损火焰与维修图标，消除 3D 俯视角下逻辑占地北偏于贴图底盘造成的射程环悬空错位；同时补齐 3D 攻击范围环的移动单位插值跟随与部署/最小射程虚线样式以对齐 2D `AttackRangePreview`。隔离无头回归 `ra3_stage_building_turret_regression` **103/103**、`map_render_split_regression` **206/206**、`dock_depth_regression` **15/15**、`ra3_stage_2d_fx_regression` **11/11** 全通过（`ra3_infinity_isle_regression` 98/99 保持既有 `ORCA` 深海基线，无新增回归），有头 GPU 实机观感待试玩确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_RA3_3D_ATTACK_RANGE_2D_ALIGN.md)
+
+**v1.00.20.03 · 三维地图边缘镜头（2026-12-04）**　继续推向边缘可拉近观察，角落自动俯视，GDI 支援栏展开时左侧可多移动。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_RA3_EDGE_CAMERA.md)
+
+**v1.00.20.02 · 修复 RA3 与 C&C4 鼠标左右键同按阵型预览无响应与反馈缺失（2026-12-04）**　为 RA3 三维战场（`Ra3World3DStage`）补齐左右键同按双键阵型手势与真实 3D 全息绿影预览（新增 `ra3_formation_preview.gd`，按地形高度与坡度渲染 RA3/C&C4/英雄 3D 全息模型与 RA2 精灵虚影，并叠加槽位绿圈、引导虚线、实时朝向箭头与列数浮标），右键拖屏增加 6px 死区防微抖；同步修复 2D 地图 `formation_mesh_view.gd` 丢失 `cnc4_scale` 缩放与炮塔骨归中问题、放宽双键切入容错至 14px、支持滑过侧边栏松手提交并补齐 2D 槽位圈/朝向箭头及 RA2/RA3/C&C4 三代移动光标联动。隔离无头回归 `formation_3d_cnc4_regression` **46/46**、`map_render_split_regression` **206/206**、`cnc4_cursor_regression` **1,232/1,232**、`cursor_regression` **122/122** 全通过，有头 GPU 实机观感与手感待试玩确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_RA3_CNC4_FORMATION_CHORD.md)
+
+**v1.00.20.01 · 修复 RA3 机密协议升级缺少语音与经验涨得太快的问题（2026-12-04）**　对照《红色警戒 3：起义时刻》1.1 零售版提取并接入 3 项被动协议授权 EVA 语音及配套音效、12 项主动协议确认解锁/升级即时就绪播报（批量同线升阶仅报最高阶、冷却继承不误报、暂停确认正常发声）与升阶获点提示音 `U_PowerPointReceived`；同时移除早先遗留的击杀直加 12% 造价经验逻辑，将协议经验恢复为纯时间速率 `1.0/s × 警戒区倍率 (1.0×/1.5×/2.0×)`（每格 `15/10/7.5s`、每点 `6/4/3` 分钟）并将威胁阈值对齐起义 1.1 零售版 `20000 / 49000 / 50000`（衰减 `50 / 150 / 50 /s`）。隔离无头回归 `ra3_soviet_protocols`（定帧与变帧各 **178/178**）、`ra3_protocol_2d_3d_regression` **133/133**、`support_target_ui_regression` **162/162** 全通过，实机听感与整局节奏待试玩确认。[逆向核对与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_RA3_PROTOCOL_VOICE_AND_XP.md)
+
+**v1.00.20.00 · 优化 RA3 建造栏全页签卡片排序（2026-12-04）**　对照《红色警戒 3：起义时刻》1.1 零售版 `StaticStream.big` 的 `LogicCommandSet` 二进制槽位顺序，在 `game_data.gd` 的 `CATALOG_ORDER` 补齐 RA3 苏联全部 6 页签（建筑 9 / 防御 6 / 步兵 8 / 载具 12 / 空军 3 / 海军 7）及 RA2 扩展模式 RA3 单位（盟军 `幻影坦克 → 未来坦克`、苏军 `收割者 → 磁暴坦克 → 天启坦克`）排序，彻底消除此前回退英文 ID 字母序导致的错乱，同步惠及侧栏、生产配方、开局指令与远征目录。隔离无头回归 `production_catalog_regression` **1281/1281**、`yr_baseline_regression` **578/578**、`ra3_soviet_tech` **965/965** 全通过，有头实机侧栏观感待确认。[逆向与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_RA3_BUILD_QUEUE_SORT.md)
+
+**v1.00.19.01 · 三维地图上的红警 2 车辆维修与卸矿遮挡（2026-12-04）**　停靠时让车身和轮廓显示在平台上方，工作中的维修臂覆盖炮塔。离开后恢复常规深度。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_RA2_DOCK_DEPTH.md)
+
+**v1.00.19.00 · RA3 崖顶黑缝与高分辨率地表（2026-12-04）**　修正崖顶透明边缘的实心投影。三维战场按窗口像素渲染，保留界面布局，并用原版材质补充近景纹理与法线细节。
+
+**v1.00.18.00 · 补齐 RA3 苏军真空内爆弹遭遇战 AI 主动发射逻辑（2026-12-04）**　对照《红色警戒 3：起义时刻》原版 `Command_VacuumBomb`（`PLAYER_AOE_ATTACK` / `MaxTargetSpeed="0.0"` / 全友伤 `ALLIES ENEMIES NEUTRALS`），在 `skirmish_support.gd` 新增 `VacuumBomb` 分支与 `choose_vacuum_target()` 选点评估并接入 `skirmish_operations.gd` 常规超武巡检：遵循视野与已探索校验（不盲发）、按建筑 `450 px` 脉冲与陆海空 `300 px` 吸入双圈估值、跳过铁幕/力场/潜航/平民目标、严控友军与己方基地自伤、防多阵营盟友同点叠放，并服从 RA3 难度 `allows_superweapons()` 门控（简单禁用，普通及以上启用），发射后自动触发既有预警、双雷达提示与原版 EVA 语音。隔离无头回归 `ra3_cnc4_ai_difficulty_regression` **67/67**、`ra3_soviet_tech` **965/965**、`yr_difficulty_regression` **169/169** 全通过，有头实战选点体感待确认。[逆向与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_RA3_VACUUM_BOMB_AI_LAUNCH.md)
+
+**v1.00.17.00 · RA3 苏联机密协议全链路逆向递归复核与原版 3D/粒子/贴花/残骸替换（2026-12-04）**　对照《红色警戒 3：起义时刻》1.1 官方 XML 与零售 BIG 直提苏联全部 15 项指挥官机密协议原版资源：13 套 3D 模型与骨骼动画（`SUSATELITEA/B/C`、`GPFLAREGEO`、`FXPRODUCTIONKICKBACK`、`SUTOXICCORROSIONSATELLITE`、`FXMAGNETICSATELLITE*`、`FXTESLASINGULARITY_SKN` 7 骨 400 帧 `_A/_B/_C` + `CORE`、`SUSUPPORTBOMBER`/`BOMB`）、3 套轨道卫星 `_COL` 物理残骸（9/14/17 块 + 焦黑贴图）、8 张贴地加性贴花（`Target_Soviet_*` × 6 + `EX/FXToxicDecal`）、8 个原版 `FXList` / 76 个粒子 / 20 张粒子贴图及 16 组 79 条补充音频；彻底移除 RA2 2D 与 RA3 3D 舞台中的全部手绘几何占位，补齐轨道垃圾投放前奏流星 + 真实 `orbit_store` 载具 3D 下坠解体及毒素腐蚀死亡 5000 辐射爆发。隔离无头 `--import` 0 错（63 张新增 PNG 全开 Mipmap），`ra3_protocol_2d_3d_regression` **133/133**、`ra3_soviet_protocols` **160/160**、`map_render_split_regression` **206/206**、`support_target_ui_regression` **162/162**、`ra3_stage_2d_fx_regression` **11/11**、`ra3_reactor_blast_regression` **37/37** 全通过；有头 GPU 实机画面观感待确认。[逆向核对与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_RA3_SOVIET_PROTOCOLS_NATIVE_FX.md)
+
+**v1.00.16.00 · RA3 与 C&C4 独立遭遇战 AI 拆分与原版难度分级（2026-12-04）**　将 RA3 苏联与 C&C4 GDI 的遭遇战 AI 彻底从 RA2/YR 共用脚本剥离，对照 EA 官方 `Uprising/Xml/SkirmishAI` 与 `Tiberian Twilight/Xml/SkirmishAI` 源码新增 `ra3_skirmish_ai.gd` + `data/ra3/skirmish_ai.json` 与 `cnc4_skirmish_ai.gd` + `data/cnc4/skirmish_ai.json`，还原两作各自的资源/建造倍率、开局节奏、科技时间门控、指挥官人格与三系爬行者分级、简单禁 T3 防御塔/超武/自动技能与单位上限，并完整保留 RA2/YR AI 零回归。隔离无头回归 `ra3_cnc4_ai_difficulty_regression` **52/52**、`cnc4_gdi_skirmish_regression` 0 错、`gdi_ai_class_regression` **26/26**、`cnc4_mining_regression` 0 错、`yr_difficulty_regression` **169/169**、`expedition_ra3_soviet_contacts_regression` **212/212** 全通过；有头实机多局难度节奏待试玩确认。[逆向与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_RA3_CNC4_SEPARATE_AI_DIFFICULTY.md)
+
+**v1.00.15.09 · 修复 RA3 与 C&C4 胜利结算图未接通的问题（2026-12-04）**　从正版《泰伯利亚黄昏》与《起义时刻》`Apt.big`（`tacticalendgamedialog`）直提原版 C&C4 GDI/Nod 胜利勋章与 RA3 旭日胜利海报，在 `battle_screen.gd` 补齐 `ra3_soviet` / `ra3_allied` / `ra3_japan` / `gdi` / `nod` 胜利结算图映射与横宽勋章自适应尺寸。隔离无头回归 `victory_poster_regression` **80/80** 通过，有头实机画面观感待试玩确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_VICTORY_POSTER_FIX.md)
+
+**v1.00.15.08 · 修复 C&C4 飞机与机枪子弹音效过吵的问题（2026-12-04）**　对照 EA 官方 `Tiberian Twilight` `SoundEffects.xml` 与 `FiringLoopSound` 机制，新增 `cnc4_fire_loop_audio.gd` 为飓风、锤头鲨及同源机枪接入单单位单轨持续循环音（换弹/停火/失目标 0.08s 平滑淡出、全场 `Limit=3` 封顶），在 `ra2_sfx.gd` 补齐可选 `limit` 与 `min_gap_ms` 并发节流，并校准 21 条 C&C4 飞机、机枪与重爆音效音量回落至 RA2 舒适响度区间（`-15.8 ~ -23.6 dBFS`）。隔离无头 `--import` 0 错、`cnc4_gdi_full_roster_regression` **954/954** 与 `audio_lifecycle_regression` **78/78** 全通过；有头实机编队听感待试玩确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_CNC4_AIRCRAFT_AUDIO_FIX.md)
+
+**v1.00.15.07 · 修复 C&C4 牧羊人等单位与聚焦光束塔炮台不转动的问题（2026-12-04）**　对照 EA 官方 `Tiberian Twilight` XML 补齐 `native_unit_model.gd` 与 `cnc4_building_model.gd` 遗漏的炮塔骨骼白名单（牧羊人 `TURRET_01`、犰狳 `GM_TURRET`、区域枪骑兵 `T_TURRET`、锤头鲨 `GAQ_TURRET`、飓风 `TURRET_L`/`TURRET_R`、圣骑士 `GAP_BIRDYBACK` 与聚焦光束塔 `GG_HULL` + `FXWEAPON*` 双炮口），在 `cnc4_unit_model.gd` 排除硬点战机火鹰 `GM_Turret` 防误转，并统一回落 `Cnc4GdiFx.BONES` 修复牧羊人 `BARREL` 3D 炮口火光错位；RA2 等距与 RA3 3D 舞台共用骨骼同步修复。隔离无头回归 `cnc4_gdi_full_roster_regression` **954/954**、`map_render_split_regression` **205/205** 全通过，有头 GPU 画面待试玩确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_CNC4_TURRET_BONES_FIX.md)
+
+**v1.00.15.06 · 修复 RA3 超级反应堆被毁无核爆的问题（2026-12-04）**　对照《起义时刻》1.1 零售版 `SovietPowerPlantAdvancedDeathWeapon` 与 `FX_SovPPXP`，补齐 RA3 苏联超级反应堆（`R3S_REACTOR`）完工被毁后 0.5 秒延时核爆（半径 375 px、伤害 1500→300、RA3 `EXPLOSIVE` 护甲倍率、敌我中立全伤且波及空军与海面、支持相邻反应堆连锁殉爆；施工/展开/出售/抹除与普通反应堆豁免），直提原版 `Sov_PP_Flash` / `Sov_PP_Smoke` 与 `SOV_SuperReactor_Die` / `SOV_SuperReactor_DieFireballExplosion` 音效并打通 RA2 2D 与 RA3 3D 舞台双路渲染。隔离无头回归 `ra3_reactor_blast_regression` **37/37**、`map_render_split_regression` **205/205** 与 `check-cross-economy.mjs` 0 错全通过，有头 GPU 画面与音效待实机确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_RA3_SUPER_REACTOR_NUKE.md)
+
+**v1.00.15.05 · 修复米格战机停在未建好机场的问题（2026-12-04）**　统一补齐施工中与落地脚手架展开中机场的运行、生产、停机位容量、选家返航、降落与召回门禁，并同步 RA3 苏联建筑落地展开的 3D 脚手架进度与逻辑计时（消除 16.67s 视觉脚手架与 30s 展开计时的脱节）；同步拦截 RA2 空指部展开动画期间停机。隔离无头回归 `cross_air_idle` **128/128**、`world_scan_regression` **720/720**、`ra3_t1_audio` **224/224** 通过，有头 GPU 画面待实机确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_MIG_UNFINISHED_AIRFIELD.md)
+
+**v1.00.15.04 · C&C4 建筑出售收起动画修复（2026-12-04）**　修复 C&C4 GDI 建筑出售直接消失、缺少收回动画的问题：接管原 3D 模型倒放部署剪辑（含 `BUILD.` 施工层切换、采矿站根骨沉地、`ground_clip_y = -0.5` 裁切、护盾/灯光隐藏与半途出售无缝接续），分别对接 RA2 等距地图与 RA3 三维舞台双路径并遵守战争迷雾与暂停冻结；同步补齐 `Cnc4BuildingModel.sync_pose()` 离体防护。无头隔离回归 `cnc4_sale_regression` **420/420**、`map_render_split_regression` **205/205** 与 `cnc4_gdi_skirmish_regression` 0 错全通过，有头 GPU 画面待试玩确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_CNC4_BUILDING_SALE_ANIM.md)
+
+**v1.00.15.03 · RA3 地图的 2D 建筑点选（2026-12-04）**　修复 RA3 地图上仅由动画层绘制的 2D 建筑点不到，以及单位透明边缘抢走建筑点击的问题。保留单位实体优先和战争迷雾限制。 [验证记录](iron_tide/docs/memory/SESSION_2026-12-04_RA3_ENEMY_SPRITE_PICK.md)
+
+**v1.00.15.02 · 远征三维瞄准、黑匣子接力与白伞（2026-12-04）**　RA3 地图按地形选点并投影战术支援范围、方向和航迹。黑匣子显示地面箱体与携带图标，修正不可达落点并为送回命令增加有限绕行。远征常规空投使用白伞，原生特殊技能伞保持不变。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_EXPEDITION_RA3_SUPPORT.md)
+
+**v1.00.15.01 · 三维地图护盾显示修复（2026-12-04）**　三维地图恢复单位护盾外罩、单位与建筑保护条及灵能倒计时。修正护航弹仓和两种英雄护盾的显示筛选。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_STAGE_SHIELDS.md)
+
+**v1.00.15.00 · 远征 GDI 三系小队与高周目敌军（2026-12-04）**　第 6 周目起，NPC 按预约派出一次性小队。进攻系突击，防御系用独立电量施工，支援系跟队救援。守军和敌援分周目混编 GDI 单位。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_GDI_EXPEDITION_SQUADS.md)
+
+**v1.00.14.02 · C&C4 矿晶搬运跳跃位移与交付延迟修复（2026-12-04）**　修复 C&C4 GDI 单位搬运泰伯利亚矿晶回基地时在 RA2 等距地图上每 0.20 秒跳跃瞬移与入圈延迟结算的问题：有携带者时按帧重绘并叠加地形高程/单位抬升，空载与 RA3 3D 地图自动停用 2D 帧更新，进入返还圈当步即时结算并消除 3D 舞台一帧滞后。隔离无头导入与 4 套回归（含 `map_render_split_regression` **188/188**）全通过，有头实机画面待确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_CNC4_CRYSTAL_SMOOTH_FOLLOW.md)
+
+**v1.00.14.01 · CNC4 飞机尾焰位置修复（2026-12-04）**　三维地图的尾焰跟随发动机喷口。九种飞机的挂点回归通过，实机观感待确认。[验证记录](iron_tide/docs/memory/PRESENTATION.md)
+
+**v1.00.14.00 · 遭遇战地图按人数分类子菜单（2026-12-04）**　遭遇战大厅「地图（含原版地图）」下拉选择升级为按支持人数分类的两级子菜单（2 / 3 / 4 / 5 / 6 / 8 人地图），子菜单内按 Iron Tide 自制、红警 2 / 尤里的复仇、红警 3 分区并自适应高度滚动；补齐全部 182 张地图轻量人数索引，完整兼容既有大厅偏好与出生点选位。无头隔离回归 `lobby_map_player_submenu_regression` **60/60** 与 `lobby_preferences_regression` **289/289** 全部通过，有头窗口实机观感待确认。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_LOBBY_MAP_PLAYER_SUBMENU.md)
+
+**v1.00.13.00 · 真空内爆弹建成和发射预警（2026-12-04）**　敌方真空内爆弹建成和发动时分别播放《起义时刻》原版 EVA，沿用建筑持续显形、倒计时及发射地点和落点雷达提示。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_VACUUM_EVA.md)
+
+**v1.00.12.01 · 修复起义时刻辐射工兵的紫白飞溅（2026-12-04）**　苏军化学部队的喷射液滴和毒液命中粒子恢复反源色乘法混合，保留绿色云雾与画面扭曲。伤害和攻击频率不变。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_TOXIC_DRIP.md)
+
+**v1.00.12.00 · C&C4 原版鼠标光标提取与三代分流（2026-12-04）**　直提正版《泰伯利亚黄昏》全套 31 个 `.ani` 光标（60 定义 / 67 序列 / 245 帧），实现 RA2 尤复、RA3 起义时刻与 C&C4 三代光标按选中单位、技能、指挥官支援与玩家阵营自动切换，并规避原版 `SCCTargetAbility`（`DUMMY`）占位图；隔离无头导入 0 错、6 套光标与采矿回归全通过（含新增 `cnc4_cursor_regression` **1,232/1,232**），有头实机观感与打包待确认。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_CNC4_CURSORS.md)
+
+**v1.00.11.00 · 起义植被与地表（2026-12-04）**　战场与预览共用原版植被、地表和崖壁材质数据，保留原始贴图层级和风摆权重，移除额外染色与人工崖顶草皮。[原版核对与验证](iron_tide/docs/memory/SESSION_2026-12-04_RA3_TREE_SWAY.md)
+
+**v1.00.10.01 · RA3 与 CNC4 原版效果和净化修复（2026-12-04）**　修复喷流混色、扭曲粒子、地形编译、支援机等级特效及净化技能。[引用与验收](iron_tide/docs/memory/SESSION_2026-12-04_NATIVE_RESOLUTION.md)
+
+**v1.00.10.00 · 起义地图地表和水下效果（2026-12-04）**　对齐地表纹理位置、海底深度与焦散投影。[48 处调用的证据与验证](iron_tide/docs/memory/SESSION_2026-12-04_RA3_RECEIVERS.md)
+
+**v1.00.09.01 · RA3 与 CNC4 实战和特效修复（2026-12-04）**　恢复苏联工程师普通攻击，修正化学部队抛射材质、V4 分裂效果与多处发射挂点。[逐对象审计和验证范围](iron_tide/docs/memory/SESSION_2026-12-04_NATIVE_RECURSIVE.md)
+
+**v1.00.09.00 · 起义地图云影、水面与泛光（2026-12-04）**　50 图按主光和高度投射云影，按地图参数处理浅水。Grinder Gulch 跳过无水场景的水面绘制。31 图使用原版三层泛光尺寸。[逐条调用核对与验收](iron_tide/docs/memory/SESSION_2026-12-04_RA3_INDIRECT.md)
+
+**v1.00.08.01 · RA3 化学部队喷流修复（2026-12-04）**　喷流跟随原版喷嘴，按原贴图与 XML 参数绘制。切到抛射模式时结束喷流，喷射命中不再触发抛射爆炸。
+
+**v1.00.08.00 · C&C4 GDI 援助与轨道离子炮原版特效逆向直提（2026-12-04）**　对照 EA 官方 XML 从正版 C&C4 BIG 直提全部 15 项 GDI 指挥官援助与轨道离子炮超武原版资源：小型 3D 空降舱 `GDI_DROPPOD_SML_SKN`、17 子网格 225 帧 3D 轨道离子炮 `FXIONCANNONEXPLOSION`、3D 侦察无人机 `GDIAIRCRAFTZ`、3D EMP 地雷 `GDIMINE`、3D 治疗/晋升光柱 `FXLEVELUPRAYS`、16 张原版贴地瞄准与地震裂地贴花及 33 张专属 Buff 全息图腾/闪电/核爆贴图，并在 2D 等距与 3D 舞台双路全面替换原有拼凑特效（含 3 架 3D 火鹰编队俯冲投弹）。无头 `--import` 0 错（63 张新增贴图全开 Mipmap），`cnc4_gdi_full_roster_regression` **926/926**、`support_target_ui_regression` **162/162**、`cnc4_gdi_skirmish_regression` 0 错、`map_render_split_regression` **55/55** 全部通过；有头 GPU 画面待试玩确认。[详细清单](iron_tide/docs/memory/SESSION_2026-12-04_CNC4_GDI_POWERS_NATIVE_FX.md)
+
+**v1.00.07.00 · RA3 与 C&C4 单位和建筑复核（2026-12-04）**　补齐苏军英雄级弹体、尾迹与命中特效，等距地图改用原网格投影。修正米格主动返航、米格和黄貂鱼基础生命、收割者双形态预热、苏军建筑粒子与猛犸嘲讽激光。 [逐对象核验记录](iron_tide/docs/memory/SESSION_2026-12-04_NATIVE_ROSTER_FX.md)
+
+**v1.00.06.01 · C&C4 原始 XML 读取修复（2026-12-04）**　读取时修复两处标签缺失并记录一份空驻军占位。审计解析错误从 3 降至 0，50 个对象逐项一致。[核验记录](iron_tide/docs/memory/SESSION_2026-12-04_NATIVE_VOICE_NUMERIC.md#cnc4-xml-复查)
+
+**v1.00.06.00 · 起义遭遇战地图光照、岸浪和场景补全（2026-12-04）**　50 张图读取各自时段主光、辅助光和环境贴图，31 张按配置启用泛光，17 张接入 113 条岸浪路径。三张图补回 132 处焦痕，温泉图接入 59 处蒸汽、薄雾和水波。Battlebase Octopon 补入 12 座可驻军民居。保留混战兼容矿堆和战争迷雾。[原版依据、验证与未覆盖项](iron_tide/docs/memory/SESSION_2026-12-04_RA3_SCENE.md)
+
+**v1.00.05.01 · RA2 2D / RA3 3D 地图苏联机密协议调用分离与伤害/特效修复（2026-12-04）**　新增 `ra3_protocol_map_bridge.gd` 将 RA2 2D 地图与 RA3 3D 地图的协议拾取、边界、呈现挂载、水面内爆与施放入口彻底拆离；修复 3D 地图开启战争迷雾时因 `(0,0)` 单点迷雾拦截导致全部苏军协议特效消失的根因，改由 `Ra3StageFx.draw_protocols()` 在 3D 舞台直驱绘制并补齐 3D 贴地填充盘/毒泡/爆炸火球与火星；同步修复辐射空袭无法击杀建筑驻军、建筑小数协议伤害被截断、3D 透视下毒素腐蚀点不中载具、协议迷雾显形、恐怖机器人奇袭载具名单与磁力卫星吸取磁暴步兵。无头回归 `ra3_protocol_2d_3d_regression` **54/54**、`ra3_soviet_protocols` **160/160**、`ra3_stage_2d_fx_regression` **11/11**、`support_target_ui_regression` **162/162** 及隔离 GPU 真机 3D/2D 回归 **58/58**（0 错 0 警 + 关键帧目检）全部通过；全量 50 张 3D 地图逐图实玩与打包待确认。[验证记录](iron_tide/docs/memory/SESSION_2026-12-03_RA3_SOVIET_PROTOCOLS.md)
+
+**v1.00.05.00 · 三代语音分流与数值复查（2026-12-04）**　单位按来源应答，指挥官按玩家阵营播报。修正苏军初级单位沿用尤复模板、部分装填重复换算、索敌与开雾混用，以及基洛夫落弹重复加速。新增 253 个单位与建筑的运行时属性检查。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_NATIVE_VOICE_NUMERIC.md)
+
+**v1.00.04.02 · RA3 牛蛙纯防空回归与开火定位修复（2026-12-04）**　对照《红色警戒 3：起义时刻》原版 `SovietAntiAirShip` 移除牛蛙（`R3S_FROG`）借用的 RA2 对地武器与 `flak_scatter` 随机乱偏，还原纯防空双管高射炮 `SovietAntiAirShipFlakCannon`（严禁对地、0.20s 速射、射程 450、可移动射击、炮塔 720°/s），补齐 `ra2_ag == false` 全链路禁对地与纯防空 AOE 不误伤地面隔离，并修复牛蛙双管炮口骨骼交替、`Bone_Turret_Pitch` 仰角瞄准与 3D 舞台空中 `FX_FlakHit` 爆点定位。无头隔离回归 `check-cross-economy` 225/225 0 错、`ra3_soviet_t1` **453/453**、`ra3_soviet_tech` **840/840**、`cross_economy_regression` **1,052/1,052** 全部通过；有头实机观感待试玩确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-04_BULLFROG_AA_FIX.md)
+
+**v1.00.04.01 · 打包版与启动游戏全仓一致性审计与修复（2026-12-04）**　统一 `Ra3World3DStage`（5 处）与 `Ra3SkirmishBackdrop3D`（1 处）为 `ResourceLoader` 优先加载，让 `启动游戏.bat` 与打包版走 100% 同一条 `.ctex` 链路；批量修复 105 个数据通道（`_SPM`/`_NRM`/`_Metal`/海浪位移 `octave3_nrm`/遮罩）及 RA3 步兵阵营色 Alpha 贴图 `.import`（关闭 `fix_alpha_border`、补开 `octave3_nrm` mipmaps），并核实全仓 6,263 张图片均无损导入且 PCK 零扩展名遗漏。无头隔离校验 **70/70** 全部字节级一致通过；重打发布包与实机画面待确认。[审计与验证记录](iron_tide/docs/memory/SESSION_2026-12-03_PACKAGED_MAP_SEAM_FIX.md)
+
+**v1.00.04.00 · 跨地图渲染分流补全（2026-12-04）**　等距地图与三维舞台分别处理事件刷新、采矿与补给、协议特效、小地图、光标和调色。三维补给模型直接创建，舞台保留需要转绘的特效纹理。[无头验证与限制](iron_tide/docs/memory/README.md)。
+
+**v1.00.03.01 · 攻击红边与建筑断电（2026-12-04）**　修复透视地图中 RA2 精灵目标缺少攻击红边的问题。需要供电的建筑离线时变暗、暂停运转动画，复电后恢复。[验证记录](iron_tide/docs/memory/SESSION_2026-12-04_ATTACK_POWER.md)
+
+**v1.00.03.00 · 放大战场克制红绿光标角标与铭牌提示（2026-12-04）**　将战场鼠标指向敌军时的零延迟红绿克制角标由 `16×16` 扩大至 `34×34` 并加入深色护底圆盘与高对比绿/红/灰外环，调整右上偏移避开攻击准星与下方铭牌；同步将悬停铭牌红绿克制字号由 `12px` 放大至 `15px` 并加描边。无头隔离回归 `counter_feedback_regression` **98/98**、`cross_armor_regression` **79/79** 零报错通过，有头实机观感待试玩确认。[记录](iron_tide/docs/memory/SESSION_2026-12-03_UNIT_COUNTER_UI.md)
+
+**v1.00.02.00 · 起义战场鼠标、技能选点与牛蛙空降（2026-12-04）**　RA3 单位使用起义鼠标和独立维修图标，七个选点技能按各自目标显示提示。牛蛙投人使用原版落点贴图、弹射特效和三维伞具，二维与三维地图均已通过隔离 GPU 投人检查。RA2 空降保持独立。[验证与边界](iron_tide/docs/memory/SESSION_2026-12-04_RA3_TARGETING.md)
+
+**v1.00.01.01 · 天启射程与跨代牵引修复（2026-12-04）**　修复 RA3 天启反复切换鱼叉后主炮射程累加、跨代牵引受目标惯性干扰的问题。校正天启、磁暴坦克、收割者及其固定炮塔视野，旧档恢复时纠正已知异常值。隔离无头回归 228 项通过，未做有头试玩。
+
+**v1.00.01.00 · 按地图拆分战场渲染（2026-12-04）**　RA2 等距地图与 RA3 三维地图分别更新模型和绘制特效。三维舞台接管后，原生单位和建筑继续推进动画，停用常规等距离屏刷新。新增分流回归，见[项目记录](iron_tide/docs/memory/README.md)。仅做无头验证，未验收 GPU 画面。
+
+**v1.00.00.01 · 修复打包版 3D 地图地形拼接裂缝与第 3 层混合丢失（2026-12-03）**　定位并修复仅在 Windows 打包版 PCK 触发的 3 处地形拼接缺陷：① `Ra3World3DStage` / `Ra3SkirmishBackdrop3D` 改用 `ResourceLoader.exists` 检测 `terrain_splat_extra.png`，恢复全部 50 张 RA3 3D 地图打包版第 3 层地表混合；② 关闭 362 个 RA3 地形 `.import` 的 `process/fix_alpha_border`，消除哑光高光 Alpha 通道被误当透明跨格污染 RGB 引起的瓦片接缝（`ra3_infinity_isle` 图集 `.ctex` 偏差由 `190,247` 像素归零）；③ 补齐打包版 `_load_tex(..., true)` 崖壁边缘修复与 mipmap 补生成，并扩充 `tools/package_smoke.gd`。无头隔离 `--import` 0 报错、打包地形验证 **60/60** 通过；重打 v1.00.00.01 发布包与实机画面待确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-03_PACKAGED_MAP_SEAM_FIX.md)
+
 **v1.00.00.00 · 正式启用 1.0 基线与四段式两位小版本号规则（2026-12-03）**　将 `iron_tide/project.godot` 升级至 `1.00.00.00`，正式启用 `1.A.B.C` 四段式两位零填充小版本号规则（`A`=新功能、`B`=功能补充、`C`=修 bug，后续每次修复或版本交付自动递增并同步 `project.godot`、`docs/CHANGELOG.md` 与 `README.md`），规则已写入 `iron_tide/AGENTS.md`；不改变存档格式与游戏逻辑。
 
 **v0.38 · RA3 苏联建筑默认斜 45° 朝右下与开局 0° 锁死修复（2026-12-03）**　修复 2D 地图下 RA3 苏联开局 3D 建筑锁死在 `0°` 水平显示及默认方位不一致的问题：统一 `Ra3SovietLayers`、建筑放置与选址预览的默认朝向为 `Cnc4BuildingModel.DEFAULT_FACING`（东南 SE，3D 偏航 `-45°` / `315°`，如兵营大门、建造厂斜坡、精炼厂倒矿台均默认朝向屏幕右下方），并关闭 `Cnc4BuildingModel` 子视口物理插值且在入树与插值重置后强制刷新 `hull` 变换。Godot 4.7.2 无头 `--import` 0 报错、`ra3_soviet_t1` **435/435**、`ra3_3d_build_preview_regression` **8/8**、`cnc4_gdi_skirmish_regression` `errors=0`，私有隔离桌面真机 GPU 单帧终验（0 ERROR / 0 WARNING）确认开局 4 座建筑全部对齐 45° 等距格朝向右下；其余建筑逐座摆放与 3D 地图试玩观感待确认。[排查与验证记录](iron_tide/docs/memory/SESSION_2026-12-03_RA3_SOVIET_DEFAULT_FACING_FIX.md)

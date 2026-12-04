@@ -105,7 +105,16 @@ func _run() -> void:
 		_check(not rec.is_empty(), bid + " has building proxy")
 		if rec.is_empty():
 			continue
-		_check(rec.get("tur_quad") != null and rec.tur_quad.visible, bid + " turret visible on 3D stage")
+		_check(rec.has("tower") and rec.tower.visible and not rec.tur_quad.visible, bid + " turret visible on 3D stage")
+		var socket: Transform3D = st.actor_muzzle_pose_3d(b.get_instance_id())
+		_check(socket != Transform3D.IDENTITY and socket.origin.is_finite(), bid + " 3D effect socket")
+		var angle: float = b._turret_art.angle
+		b._turret_art.angle += 1.2
+		st._update_building_proxy(b.get_instance_id(),b)
+		var moved: Transform3D = st.actor_muzzle_pose_3d(b.get_instance_id())
+		_check(moved.origin.distance_to(socket.origin)>0.05,bid+" moving effect socket")
+		b._turret_art.angle = angle
+		st._update_building_proxy(b.get_instance_id(),b)
 		var tmat: ShaderMaterial = rec.get("tur_mat")
 		_check(tmat != null and tmat.get_shader_parameter("sprite_tex") != null, bid + " turret texture bound")
 		_check(float(tmat.get_shader_parameter("cam_z_bias")) > 0.0, bid + " turret pushed in front of base")
@@ -156,12 +165,12 @@ func _run() -> void:
 		sentry.hp = sentry.max_hp * 0.45
 		st._update_building_proxy(sid, sentry)
 		_check(int(srec.get("body_frame", -1)) == 1, "NALASR 45% hp uses damaged body frame 1 (not shadow frame 3)")
-		_check(srec.tur_quad.visible, "NALASR 45% hp keeps turret visible")
+		_check(srec.tower.visible, "NALASR 45% hp keeps turret visible")
 
 		sentry.hp = sentry.max_hp * 0.20
 		st._update_building_proxy(sid, sentry)
 		_check(int(srec.get("body_frame", -1)) == 2, "NALASR 20% hp uses heavy damaged body frame 2")
-		_check(srec.tur_quad.visible, "NALASR 20% hp keeps turret visible")
+		_check(srec.tower.visible, "NALASR 20% hp keeps turret visible")
 
 		# Rotating turret updates projected frame and aligns with 2D facing at default yaw=0.
 		st.set_camera_pose(sentry.global_position, 0.0, 36.0, 48.0)
@@ -181,7 +190,11 @@ func _run() -> void:
 		st.set_camera_pose(center, 45.0, 36.0, 74.0)
 		st._update_camera_transform(1.0)
 		st._update_building_proxy(sid, sentry)
-		var tur_rect: Rect2 = st._proxy_billboard_rect(srec, true)
+		var tower_mesh: MeshInstance3D = srec.tower_parts.base
+		var tur_rect := Rect2()
+		for i in 8:
+			var corner: Vector2 = st.world_3d_to_screen(tower_mesh.to_global(tower_mesh.get_aabb().get_endpoint(i)))
+			tur_rect = Rect2(corner,Vector2.ZERO) if i == 0 else tur_rect.expand(corner)
 		_check(tur_rect.has_area(), "NALASR turret screen rect valid")
 		if tur_rect.has_area():
 			var picked = st.pick_actor_at_screen(tur_rect.get_center(), true, false, true, "ally")
@@ -190,11 +203,11 @@ func _run() -> void:
 		# Buildup state hides separate turret and uses buildup art; completion restores turret.
 		sentry._buildup_play = 0.15
 		st._update_building_proxy(sid, sentry)
-		_check(not srec.tur_quad.visible, "NALASR hides turret during buildup animation")
+		_check(not srec.tower.visible, "NALASR hides turret during buildup animation")
 		_check(is_same(srec.get("body_art"), sentry._buildup_art), "NALASR uses buildup art during buildup")
 		sentry._buildup_play = -1.0
 		st._update_building_proxy(sid, sentry)
-		_check(srec.tur_quad.visible, "NALASR restores turret after buildup completes")
+		_check(srec.tower.visible, "NALASR restores turret after buildup completes")
 
 	# GTGCAN recoil pose switches to recoil texture cleanly.
 	var gtg = spawned.get("GTGCAN")
@@ -206,7 +219,7 @@ func _run() -> void:
 		st._update_building_proxy(gid, gtg)
 		var gtex = grec.tur_mat.get_shader_parameter("sprite_tex")
 		var expected_recoil_tex = gtg._turret_art.recoil_art.get("detail_tex", gtg._turret_art.recoil_art.get("tex"))
-		_check(grec.tur_quad.visible and gtex == expected_recoil_tex, "GTGCAN uses recoil texture during recoil pose")
+		_check(grec.tower.visible and grec.tower_parts.barrel.position.x < 0 and gtex == expected_recoil_tex, "GTGCAN uses recoil texture during recoil pose")
 
 	# YAGGUN spin pose advances into second 32-facing block without bounds error.
 	var yag = spawned.get("YAGGUN")
@@ -216,7 +229,7 @@ func _run() -> void:
 		yag._turret_art.spin_pose = 1
 		st._update_building_proxy(yid, yag)
 		var tfac := int(yag._turret_art.art.get("facings", 32))
-		_check(yrec.tur_quad.visible and int(yrec.get("tur_frame", -1)) >= tfac, "YAGGUN spin_pose=1 selects spun frame block")
+		_check(yrec.tower.visible and yrec.tower_parts.alternate.visible and not yrec.tower_parts.base.visible and int(yrec.get("tur_frame", -1)) >= tfac, "YAGGUN spin_pose=1 selects spun frame block")
 
 	# Building selection/hover ring scales with footprint instead of fixed 6.0 * world_px_per_3d floor,
 	# and centers on RA2 billboard base centroid (rotating with cam_yaw) while keeping 3D structs centered.
@@ -316,7 +329,7 @@ func _run() -> void:
 			_check(mid_f >= 0 and mid_f < start_f, "3D stage repack frame counts backward (%d -> %d)" % [start_f, mid_f])
 			Transition.tick(smcv, GameData.ra2_buildup_seconds() * 2.0)
 			st._update_unit_proxy(ukey, smcv)
-			_check(is_same(urec.get("body_art"), smcv._ra2), "3D stage restores SMCV vehicle sprite after repack completes")
+			_check(urec.has("ordinary") and urec.ordinary.id == "SMCV" and urec.vehicle.visible and not urec.quad.visible, "3D stage restores SMCV mesh after repack completes")
 			st._unit_proxies[ukey].root.free()
 			st._unit_proxies.erase(ukey)
 			world.units.erase(smcv)
@@ -347,5 +360,66 @@ func _run() -> void:
 		world.buildings.erase(yard)
 		yard.free()
 
+	# 2D RA2 building on 3D stage: art_center() must match 2D draw_center even when battle.visible == false,
+	# and billboard root must anchor on footprint centroid depth_anchor() with matching art_shift.
+	var air_d: Dictionary = GameData.get_building("GAAIRC")
+	if not air_d.is_empty():
+		var air := preload("res://scripts/buildings/building.gd").new()
+		air.setup(air_d, "enemy", center + Vector2(-120.0, 260.0), world, true)
+		air._buildup_play = -1.0
+		air.under_construction = false
+		air._art_source = {}
+		air._art_frame = -1
+		var expected_ac: Vector2 = RA2Art.draw_center(air.global_position, air._ra2, air.radius, air.body_anchor_frames(0), 0.0, air.RA2_SPRITE_SCALE)
+		_check(air.art_center().is_equal_approx(expected_ac) and air.art_center().distance_to(air.global_position) > 100.0, "3D hidden 2D GAAIRC art_center matches 2D draw_center")
+		var akey: int = air.get_instance_id()
+		st._spawn_building_proxy(akey, air)
+		st._update_building_proxy(akey, air)
+		var arec: Dictionary = st._building_proxies[akey]
+		var expected_root: Vector3 = st.world_2d_to_3d(air.depth_anchor(), false, 0.0)
+		_check(arec.root.position.is_equal_approx(expected_root), "3D RA2 GAAIRC billboard anchors on footprint centroid depth_anchor")
+		var fp_rot: Vector2 = (air.depth_anchor() - air.global_position).rotated(-Iso.eff_angle())
+		var expected_shift := Vector2(fp_rot.x, fp_rot.y / Building.ART_GROUND_K)
+		_check(Vector2(arec.get("art_shift", Vector2.ZERO)).is_equal_approx(expected_shift), "3D RA2 GAAIRC records inverse art_shift matching depth_anchor")
+		st._building_proxies[akey].root.free()
+		st._building_proxies.erase(akey)
+		air.free()
+
+	# 3D tactical range rings: follow interpolated unit visual position and draw dashed rings for min_range.
+	var RangeProbe := preload("res://scripts/world/ra3_stage_2d_fx.gd")
+	var v3 = world.spawn_unit("V3", "ally", center + Vector2(120.0, -140.0))
+	if v3 != null:
+		v3.motion_pose.previous_position = v3.global_position - Vector2(40.0, 0.0)
+		v3.selected = true
+		world.selected_units = [v3]
+		var canvas := Control.new()
+		var solid_calls: Array = []
+		var dashed_calls: Array = []
+		var fb_probe := _RangeFeedbackProbe.new(solid_calls, dashed_calls)
+		RangeProbe._draw_tactical_ranges(fb_probe, st, canvas, world)
+		var expected_vis: Vector2 = st.actor_visual_position(v3) + v3.bridge_contact_offset()
+		_check(solid_calls.size() == 1 and Vector2(solid_calls[0].center).is_equal_approx(expected_vis) and is_equal_approx(float(solid_calls[0].radius), v3.attack_range), "3D tactical range ring uses interpolated unit visual position")
+		_check(dashed_calls.size() == 1 and is_equal_approx(float(dashed_calls[0].radius), v3.min_range) and Color(dashed_calls[0].color).is_equal_approx(preload("res://scripts/world/attack_range_preview.gd").BLIND), "3D tactical min_range uses dashed blind ring")
+		v3.fire_stance = "none"
+		solid_calls.clear()
+		dashed_calls.clear()
+		RangeProbe._draw_tactical_ranges(fb_probe, st, canvas, world)
+		_check(dashed_calls.size() == 1 and Color(dashed_calls[0].color).is_equal_approx(preload("res://scripts/world/attack_range_preview.gd").INACTIVE), "3D tactical min_range turns INACTIVE when fire_stance is none")
+		world.selected_units.clear()
+		canvas.free()
+		world.units.erase(v3)
+		v3.free()
+
 	print("RESULT checks=%d failed=%d" % [_checks, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)
+
+class _RangeFeedbackProbe extends RefCounted:
+	var _solid: Array
+	var _dashed: Array
+	func _init(solid: Array, dashed: Array) -> void:
+		_solid = solid
+		_dashed = dashed
+	func draw_ring(_stage, _canvas, pos: Vector2, radius: float, color: Color) -> void:
+		_solid.append({"center": pos, "radius": radius, "color": color})
+	func draw_dashed_ring(_stage, _canvas, pos: Vector2, radius: float, color: Color, width: float = 2.0) -> void:
+		_dashed.append({"center": pos, "radius": radius, "color": color, "width": width})

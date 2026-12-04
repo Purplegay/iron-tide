@@ -831,6 +831,10 @@
       "currency": "cores",
       "cost": 40
     },
+    "gdi_engineer_auto_tiberium": {
+      "currency": "cores",
+      "cost": 40
+    },
     "refinery_miner_2": {
       "currency": "cores",
       "cost": 80

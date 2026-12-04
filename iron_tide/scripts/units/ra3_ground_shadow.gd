@@ -30,10 +30,6 @@ func build() -> void:
 	capture = SubViewport.new()
 	capture.size = Vector2i(384, 384)
 	capture.transparent_bg = true
-	# Models are built before the actor enters the tree. Share an explicit world
-	# rather than querying Node3D's not-yet-entered or private viewport world.
-	model.viewport.own_world_3d = false
-	model.viewport.world_3d = World3D.new()
 	capture.world_3d = model.viewport.world_3d
 	capture.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	capture.msaa_3d = Viewport.MSAA_2X
@@ -71,6 +67,16 @@ func build() -> void:
 	refresh()
 
 func refresh() -> void:
+	if not is_instance_valid(model) or not is_instance_valid(model.actor):
+		return
+	if Ra3World3DStage.stage_active_for_actor(model.actor):
+		visible = false
+		if model.surface_lighting != null and not model.surface_lighting.lights.is_empty():
+			model.surface_lighting.lights[0].shadow_enabled = false
+		if capture != null:
+			capture.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		set_process(false)
+		return
 	var actor = model.actor
 	var alpha: float = Ra3Mirage.CloakVisual.opacity(actor)
 	if actor.unit_id == Ra3Mirage.ID: alpha *= model.body_opacity()
@@ -137,6 +143,14 @@ func _update_building_casters() -> void:
 func _process(delta: float) -> void:
 	if not is_instance_valid(model) or not is_instance_valid(model.actor):
 		queue_free(); return
+	if Ra3World3DStage.stage_active_for_actor(model.actor):
+		visible = false
+		if model.surface_lighting != null and not model.surface_lighting.lights.is_empty():
+			model.surface_lighting.lights[0].shadow_enabled = false
+		if capture != null:
+			capture.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		set_process(false)
+		return
 	building_clock -= delta
 	clock += delta
 	if not model.actor.get_viewport_rect().grow(250).has_point(model.actor.get_global_transform_with_canvas().origin):

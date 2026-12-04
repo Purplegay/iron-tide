@@ -41,3 +41,25 @@ Godot 4.7.2 隔离 APPDATA，工程目录执行 Godot --headless --fixed-fps 60 
 - 独立隔离 `APPDATA` 无头 `--fixed-fps 60` 运行 `res://tests/ra3_soviet_protocols.tscn`：**160/160 通过，stderr 0 行报错**（覆盖 24 格经验环进度、满级全亮、威胁条三段像素色相校验、击杀 `0.75×`/阵亡 `3.0×` 威胁增长、黄/橙/红三区格数与 `1.0×/1.5×/2.0×` 倍率及衰减、存读档保留）。
 - `res://tests/support_target_ui_regression.tscn`：162/162 通过（该测试 stderr 含仓内无关并行脚本 `ra3_expansion_model.gd` 报错，非本次改动引入）。
 - 待验证：有头实机遭遇战实战动态增长、缩放清晰度与长局威胁值手感待试玩确认。
+
+## 2026-12-04 RA2 2D / RA3 3D 地图调用分离与 3D 协议伤害/特效修复（v1.00.05.01）
+
+### 查实根因与原版依据
+1. **3D 地图迷雾下协议特效 100% 消失**：`Ra3ProtocolFx` 节点挂在 2D `world.effects_root` 下且 `global_position` 恒为 `(0,0)`；`ra3_stage_feedback.gd` 遍历 `effects_root` 时在分发 `Ra3StageFx.draw_effect_node` 之前执行单点迷雾过滤 `if not stage.battle.position_visible_to("ally", fx.global_position): continue`，导致开启战争迷雾（遭遇战默认）的 3D 地图上只要 `(0,0)` 在迷雾里，全部苏军协议特效（轨道、辐射、磁力卫星、磁力奇点、悬赏、腐蚀、真空内爆弹）完全不绘制；同理 `Ra3WeaponFx`、`TankBeam`、`Ra3SovietStreamFx`、`YurikoPowerFx` 等多点特效节点也存在被 `(0,0)` 迷雾误裁风险。
+2. **2D 与 3D 地图调用逻辑耦合**：`ra3_soviet_protocols.gd` 直接混调 2D `Ra3ProtocolFx` 挂载和 3D `stage_3d` 水面，且 `pick_irradiate_target()` 仅做 2D 地面距离判断，3D 透视下点击高大载具车身顶部常因地面射线偏后而无法施放毒素腐蚀。
+3. **2D/3D 双端伤害与原版名单漏洞**（核对 `refs/ra3-sdk/unpacked/XMLFiles/`）：
+   - `unit.gd` `receive_hit` 在 `embarked_in != null` 时未放行 `attacker_bonus.has("protocol_side")`，导致辐射空袭对建筑内驻军步兵伤害为 0；
+   - `building.gd` `receive_hit` 未对 `protocol_side` 豁免 `Ra2Damage.quantize`，且无 `source` 时未调用 `fog.reveal_building_hit`；
+   - 原版 `DesolatorField_DesolatorBomb.xml` / `MagneticSingularityEffect.xml` 具 `INERT_SHROUD_REVEALER`、`MagneticSatelliteEffect.xml` 具 `VisionInfo(50/100)`，此前未在目标点揭开施放方迷雾；
+   - 原版 `SovietTerrorDroneSpawnUpgradePlayerPower` 挂于全部 8 类苏军地面/两栖载具，原白名单漏掉 `R3S_HAMMER`/`R3S_V4`/`R3APOC` 等；`MagneticSatelliteEffect.xml` 显式 `<IncludeThing>SovietHeavyAntiVehicleInfantry</IncludeThing>`，原过滤排除了 `R3S_TROOP`（磁暴步兵）。
+
+### 实际改动
+- **新增地图调用隔离层** `scripts/rules/ra3_protocol_map_bridge.gd`：严格分离 `ra2_*`（2D 平面边界、2D 拾取、2D `effects_root/Ra3ProtocolFx`、2D 水面）与 `ra3_*`（3D 边界、3D 屏幕实体拾取与近距吸附、3D 舞台直驱呈现并停用 2D 节点、3D 海洋着色器）。
+- **规则层与双端伤害/迷雾修复**：`scripts/rules/ra3_soviet_protocols.gd` 全面接入 `MapBridge`，补全原版载具与磁暴步兵名单；`scripts/world/fog_of_war.gd` 新增 `reveal_protocol_area()`；`scripts/units/unit.gd` 放行驻军协议伤害；`scripts/buildings/building.gd` 保留建筑协议小数伤害并支持无 `source` 建筑受击显形。
+- **3D 舞台独立协议渲染与特效增强**：`scripts/world/ra3_world_3d_stage.gd` 独立接管 `command_mode == "ra3_protocol"` 左键施放（传屏幕坐标走 `MapBridge.ra3_cast_at`）并维护独立 `protocol_fx_clock`；`scripts/world/ra3_stage_feedback.gd` 新增贴地 3D 填充盘 `draw_disc()` 并在单点迷雾前分发多点 RA3 特效；`scripts/world/ra3_stage_ra3_fx.gd` 通过 `draw_protocols()` 直接在 3D 舞台渲染全套协议特效（填充盘、毒泡、轰炸机、陨石、爆炸火球/火星、光柱、漩涡触手、鱼雷尾迹等）；`scripts/units/ra3_protocol_fx.gd`、`scripts/world/battle.gd` 与 `scripts/ui/support_target_overlay.gd` 同步隔离 2D 与 3D 调用。
+
+### 验证范围与结果
+- Godot 4.7.2 无头隔离 `--import`：`IMPORT_EXIT=0`（零错误）。
+- 无头隔离回归：`tests/ra3_protocol_2d_3d_regression.tscn` **54/54**（覆盖 2D `yr_dryheat` 与 `ra3_infinity_isle` 双图全开战争迷雾下全协议伤害/驻军伤害/迷雾显形/名单/管线分离）、`tests/ra3_soviet_protocols.tscn` **160/160**、`tests/ra3_stage_2d_fx_regression.tscn` **11/11**、`tests/support_target_ui_regression.tscn` **162/162** 均 0 失败。
+- 私有隔离桌面真机 GPU（RTX 5060 Ti，`windows_isolated_desktop.py`）：`tests/ra3_protocol_2d_3d_regression.tscn` **58/58**（`headless=false`，0 ERROR / 0 WARNING），实测 `ra3_infinity_isle` 真 3D 舞台在 `(0,0)` 处于战争迷雾下全部协议真实伤害、3D 屏幕拾取命中车身、3D 协议视觉计数 > 0，并目检关键帧 `ra3_3d_protocols_fx.png` 确认目标区迷雾揭开与 3D 贴地辐射毒区/毒泡/轨道爆炸核心显示清晰。
+- 未验证范围：未逐一试玩全部 50 张 3D 地图或实机多人局，未重新打包。

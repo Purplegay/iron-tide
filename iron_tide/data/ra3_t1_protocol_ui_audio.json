@@ -77,6 +77,43 @@
         "loop": false,
         "limit": 1,
         "range": 27.27273
+      },
+      "r3sfx_protocol_point_awarded": {
+        "source": "AudioEventOverridable:U_PowerPointReceived",
+        "sounds": [
+          "r3sfx_spavailableb"
+        ],
+        "volume": 60,
+        "priority": 10,
+        "loop": false,
+        "limit": 1,
+        "range": 27.27273
+      },
+      "r3sfx_protocol_grinder_treads": {
+        "source": "AudioEvent:SOV_GrinderTreads",
+        "sounds": [
+          "r3sfx_spgrind_treastara",
+          "r3sfx_spgrind_treastarb",
+          "r3sfx_spgrind_treastarc",
+          "r3sfx_spgrind_treastard",
+          "r3sfx_spgrind_treastare"
+        ],
+        "volume": 45,
+        "priority": 10,
+        "loop": false,
+        "limit": 2,
+        "range": 27.27273
+      },
+      "r3sfx_protocol_mass_production": {
+        "source": "AudioEvent:SOV_Mass_Production",
+        "sounds": [
+          "r3sfx_ssp_massproductiona"
+        ],
+        "volume": 50,
+        "priority": 10,
+        "loop": false,
+        "limit": 2,
+        "range": 27.27273
       }
     },
     "entries": {
@@ -91,6 +128,48 @@
         "sampleRate": 48000,
         "channels": 2,
         "durMs": 371
+      },
+      "r3sfx_spavailableb": {
+        "file": "res://assets/ra3/t1_soviet/protocol_ui_audio/AudioFile_SPAvailableB.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 2000
+      },
+      "r3sfx_spgrind_treastara": {
+        "file": "res://assets/ra3/t1_soviet/protocol_ui_audio/AudioFile_SPGrind_treaStara.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 1623
+      },
+      "r3sfx_spgrind_treastarb": {
+        "file": "res://assets/ra3/t1_soviet/protocol_ui_audio/AudioFile_SPGrind_treaStarb.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 1367
+      },
+      "r3sfx_spgrind_treastarc": {
+        "file": "res://assets/ra3/t1_soviet/protocol_ui_audio/AudioFile_SPGrind_treaStarc.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 1650
+      },
+      "r3sfx_spgrind_treastard": {
+        "file": "res://assets/ra3/t1_soviet/protocol_ui_audio/AudioFile_SPGrind_treaStard.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 1594
+      },
+      "r3sfx_spgrind_treastare": {
+        "file": "res://assets/ra3/t1_soviet/protocol_ui_audio/AudioFile_SPGrind_treaStare.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 1630
+      },
+      "r3sfx_ssp_massproductiona": {
+        "file": "res://assets/ra3/t1_soviet/protocol_ui_audio/AudioFile_SSP_massProductionA.wav",
+        "sampleRate": 44100,
+        "channels": 2,
+        "durMs": 3006
       }
     }
   }

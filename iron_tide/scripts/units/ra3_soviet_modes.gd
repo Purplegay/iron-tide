@@ -22,8 +22,9 @@ static func hold(u,target) -> void:
 	if not target.special.has("t1_held"):
 		Feedback.cue("drone_fire",u.global_position)
 		if w is Battle:
-			Ra3SovietWeaponFx.play_fx(w,u._weapon_muzzle(0),"FX_SOV_TerrorDrone_WeaponFire",u.global_position.direction_to(target.global_position).angle(),u)
+			Ra3SovietWeaponFx.play_fx(w,u._weapon_muzzle(0),"FX_SOV_TerrorDrone_WeaponFire",u.global_position.direction_to(target.global_position).angle(),u,"ARM03")
 	target.special.t1_held=0.3
+	target._sync_special_flags()
 	target.velocity=Vector2.ZERO
 	target._spd_cur=0.0
 	u._muzzle=0.09
@@ -31,7 +32,7 @@ static func hold(u,target) -> void:
 		u._ra3_model.show_stasis_cycle(float(u.weapon.cooldown))
 	u.special.reveal=2.0
 	if w is Battle:
-		Ra3SovietWeaponFx.spawn_laser(w,u,target,"R3S_DRONE",u._weapon_muzzle(0),"",0.32,1.0)
+		Ra3SovietWeaponFx.spawn_laser(w,u,target,"R3S_DRONE",u._weapon_muzzle(0),"ARM03",0.32,1.0)
 
 static func nearby(world,center:Vector2,radius:float) -> Array:
 	if world.units.size()<96: return world.units+world.buildings

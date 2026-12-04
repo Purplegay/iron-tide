@@ -329,6 +329,40 @@
         "impact": "CNC4_C4GDI_CRAWLER_impact"
       },
       "desc": "C&C4 GDI 进攻型移动爬行者：T1 为封闭无武装机动底盘，升至 T2 后顶盖升出双联自卫重炮（T3 解锁防空副炮）；按 J 就地展开为进攻爬行者基地，主产泰坦 Mk.II 与主力装甲突击群。",
+      "cnc4_secondary_weapon": {
+        "name": "GDICrawlerBRocketWeapon",
+        "range": 400,
+        "damage": 6.25,
+        "clip": 4,
+        "cooldown": 0.1,
+        "reload": 4.6,
+        "barrels": 1,
+        "ra2_ag": true,
+        "ra2_aa": true,
+        "attack_type": "missile",
+        "projectile_speed": 820,
+        "aoe": 10,
+        "cnc4_fx": "crawler_rocket",
+        "cnc4_category": "ROCKET",
+        "report": "CNC4_C4GDI_TALON_fire"
+      },
+      "cnc4_machine_gun": {
+        "name": "GDICrawlerBMGWeapon",
+        "range": 400,
+        "damage": 1,
+        "clip": 0,
+        "cooldown": 0.06,
+        "reload": 0,
+        "barrels": 1,
+        "ra2_ag": true,
+        "ra2_aa": true,
+        "attack_type": "bullet",
+        "projectile_speed": 1400,
+        "aoe": 0,
+        "cnc4_fx": "mg_gun",
+        "cnc4_category": "GUN",
+        "report": "CNC4_C4GDI_WOLF_fire"
+      },
       "weapon": {
         "name": "GDICrawlerBCannonWeapon",
         "damage": 65,
@@ -789,7 +823,8 @@
           "clip_reload_time": 3.2,
           "firing_duration": 0.22,
           "draw_bar": true
-        }
+        },
+        "cnc4_fire_loop": true
       },
       "desc": "C&C4 GDI T1 重装双联加特林步行机甲，24 发高射速链炮弹匣无情收割轻甲载具与步兵集群；按 Q 开启「加特林超频」强化火力与射速。",
       "cnc4_armor": "medium_ground",
@@ -1068,6 +1103,23 @@
         "impact": "CNC4_C4GDI_MAMMOTH_impact",
         "die": "CNC4_C4GDI_MAMMOTH_die"
       },
+      "cnc4_secondary_weapon": {
+        "name": "GDIVehicleDRocketPods",
+        "range": 250,
+        "damage": 40,
+        "clip": 2,
+        "cooldown": 0.1,
+        "reload": 9.8,
+        "barrels": 1,
+        "ra2_ag": true,
+        "ra2_aa": true,
+        "attack_type": "missile",
+        "projectile_speed": 820,
+        "aoe": 10,
+        "cnc4_fx": "crawler_rocket",
+        "cnc4_category": "ROCKET",
+        "report": "CNC4_C4GDI_TALON_fire"
+      },
       "weapon": {
         "name": "GDIVehicleDCannon",
         "damage": 145,
@@ -1077,7 +1129,7 @@
         "cooldown": 0.25,
         "attack_type": "cannon",
         "projectile_speed": 1080,
-        "ra2_aa": true,
+        "ra2_aa": false,
         "ra2_ag": true,
         "ra2_warhead": "AP",
         "report": "CNC4_C4GDI_MAMMOTH_fire",
@@ -1093,13 +1145,13 @@
           "draw_bar": true
         }
       },
-      "desc": "C&C4 GDI T3 标志性陆战之王！2100 HP 钢铁巨兽，双联重炮齐射配防空火箭且可行进间开火；按 Q 开启「激光嘲讽护盾」获得 45% 减伤并强行吸引周边敌军火力。",
+      "desc": "双联主炮只对地，火箭舱独立攻击空中和地面目标。取得装备升级后增加第二个火箭舱。",
       "cnc4_armor": "heavy",
       "cnc4_directional_armor": true,
       "cross_radius": 20,
       "cnc4_spawns_husk": true,
       "cnc4_taunt_laser": {
-        "range": 280,
+        "range": 250,
         "duration": 2.5,
         "interval": 2
       }
@@ -1159,7 +1211,7 @@
         "cooldown": 0.45,
         "attack_type": "cannon",
         "projectile_speed": 960,
-        "ra2_aa": true,
+        "ra2_aa": false,
         "ra2_ag": true,
         "ra2_warhead": "HE",
         "report": "CNC4_C4GDI_MASTODON_fire",
@@ -1177,7 +1229,7 @@
         "cnc4_sweep_shots": 4,
         "cnc4_sweep_spread": 46
       },
-      "desc": "C&C4 GDI T3 终极四足攻城巨兽，460px 超远射程 4 连发重炮齐射（65px 大范围爆破溅射）兼备防空副翼；按 Q 释放「深水震荡炸弹」对周围 180px 敌军造成 300 毁灭性爆破。",
+      "desc": "重炮对地扫射，两侧火箭舱独立攻击空中和地面目标。",
       "cnc4_armor": "heavy",
       "cnc4_directional_armor": true,
       "cross_radius": 22,
@@ -1185,18 +1237,20 @@
       "cnc4_sweep_strafe": true,
       "cnc4_secondary_weapon": {
         "name": "GDIVehicleLRocketWeapon",
+        "range": 300,
         "damage": 40,
-        "aoe": 14,
-        "range": 340,
-        "cooldown": 1.65,
+        "clip": 2,
+        "cooldown": 0.1,
+        "reload": 9.6,
+        "barrels": 2,
+        "ra2_ag": true,
+        "ra2_aa": true,
         "attack_type": "missile",
         "projectile_speed": 820,
-        "ra2_aa": true,
-        "ra2_ag": true,
-        "ra2_warhead": "AP",
-        "report": "CNC4_C4GDI_TALON_fire",
+        "aoe": 10,
         "cnc4_fx": "crawler_rocket",
-        "cnc4_category": "ROCKET"
+        "cnc4_category": "ROCKET",
+        "report": "CNC4_C4GDI_TALON_fire"
       }
     },
     {
@@ -1590,7 +1644,8 @@
           "clip_reload_time": 2.2,
           "firing_duration": 0.16,
           "draw_bar": true
-        }
+        },
+        "cnc4_fire_loop": true
       },
       "desc": "C&C4 GDI 防御系 T1 前线突击步兵：速射突击步枪专克步兵与轻甲，具备攀崖、冲刺与手动快速换弹能力。"
     },
@@ -1783,7 +1838,8 @@
         "report": "CNC4_C4GDI_ARMADILLO_fire",
         "cnc4_fx": "mg_gun",
         "cnc4_category": "GUN",
-        "can_fire_while_moving": true
+        "can_fire_while_moving": true,
+        "cnc4_fire_loop": true
       },
       "desc": "C&C4 GDI 防御系 T2 重型装甲运兵车：1600 HP 巨盾装甲，可搭载 5 名步兵对外开火并持续治疗车内乘员。"
     },
@@ -2125,7 +2181,8 @@
           "clip_reload_time": 3,
           "firing_duration": 0.14,
           "draw_bar": true
-        }
+        },
+        "cnc4_fire_loop": true
       },
       "desc": "C&C4 GDI 支援系 T1 速射机炮直升机：反步兵与轻甲空中杀手，具备反隐与紧急装填技能。"
     },
@@ -2252,7 +2309,7 @@
         "cnc4_category": "LASER",
         "can_fire_while_moving": true
       },
-      "desc": "C&C4 GDI 支援系 T1 点防御激光战机：自动拦截附近敌方导弹与炮弹，并配备高精准对地/对空脉冲激光。"
+      "desc": "默认使用主激光攻击空中和地面目标。切换至反导模式后停用主激光，仅拦截可被选中的导弹。"
     },
     {
       "ra2": true,
@@ -2298,6 +2355,23 @@
         "turret": false,
         "movement_zone": "Fly"
       },
+      "cnc4_secondary_weapon": {
+        "name": "GDIAircraftQRocketWeapon",
+        "range": 250,
+        "damage": 10,
+        "clip": 4,
+        "cooldown": 0.1,
+        "reload": 5.6,
+        "barrels": 1,
+        "ra2_ag": true,
+        "ra2_aa": true,
+        "attack_type": "missile",
+        "projectile_speed": 820,
+        "aoe": 10,
+        "cnc4_fx": "crawler_rocket",
+        "cnc4_category": "ROCKET",
+        "report": "CNC4_C4GDI_TALON_fire"
+      },
       "weapon": {
         "name": "GDIAircraftQGatlingGunWeapon",
         "damage": 26,
@@ -2318,9 +2392,10 @@
           "clip_reload_time": 3.2,
           "firing_duration": 0.18,
           "draw_bar": true
-        }
+        },
+        "cnc4_fire_loop": true
       },
-      "desc": "C&C4 GDI 支援系 T2 重装甲武装炮艇：1000 HP，双联重机炮与火箭弹幕持续压制，按 Q 开启狂暴过载火力全开。"
+      "desc": "机炮与四发火箭舱分别射击、独立装填，均可攻击空中和地面目标。"
     },
     {
       "ra2": true,
@@ -2366,6 +2441,23 @@
         "turret": false,
         "movement_zone": "Fly"
       },
+      "cnc4_secondary_weapon": {
+        "name": "GDIAircraftHRocket",
+        "range": 250,
+        "damage": 30,
+        "clip": 2,
+        "cooldown": 0.25,
+        "reload": 20,
+        "barrels": 1,
+        "ra2_ag": false,
+        "ra2_aa": true,
+        "attack_type": "missile",
+        "projectile_speed": 820,
+        "aoe": 10,
+        "cnc4_fx": "crawler_rocket",
+        "cnc4_category": "ROCKET",
+        "report": "CNC4_C4GDI_TALON_fire"
+      },
       "weapon": {
         "name": "GDIAircraftHBomb",
         "damage": 220,
@@ -2375,7 +2467,7 @@
         "cooldown": 0.45,
         "attack_type": "missile",
         "projectile_speed": 880,
-        "ra2_aa": true,
+        "ra2_aa": false,
         "ra2_ag": true,
         "ra2_warhead": "HE",
         "report": "CNC4_C4GDI_FIREHAWK_fire",
@@ -2512,7 +2604,7 @@
         "cooldown": 2.25,
         "attack_type": "laser",
         "projectile_speed": 0,
-        "ra2_aa": true,
+        "ra2_aa": false,
         "ra2_ag": true,
         "ra2_warhead": "AP",
         "report": "CNC4_C4GDI_THUNDERHEAD_fire",
@@ -2520,7 +2612,7 @@
         "cnc4_category": "LASER",
         "can_fire_while_moving": true
       },
-      "desc": "C&C4 GDI 支援系 T3 变形重型激光战机：470px 超远程重型激光，按 Q 切换对地重炮与高速制空形态。"
+      "desc": "地面形态只对地，起飞后只对空，按 Q 切换形态。"
     },
     {
       "ra2": true,
@@ -2629,6 +2721,23 @@
         "turret": true,
         "movement_zone": "Fly"
       },
+      "cnc4_secondary_weapon": {
+        "name": "GDIAircraftFWeaponB",
+        "range": 300,
+        "damage": 0.8,
+        "clip": 0,
+        "cooldown": 0.06,
+        "reload": 0,
+        "barrels": 3,
+        "ra2_ag": false,
+        "ra2_aa": true,
+        "attack_type": "bullet",
+        "projectile_speed": 1400,
+        "aoe": 0,
+        "cnc4_fx": "mg_gun",
+        "cnc4_category": "GUN",
+        "report": "CNC4_C4GDI_WOLF_fire"
+      },
       "weapon": {
         "name": "GDIAircraftFWeaponA",
         "damage": 130,
@@ -2654,7 +2763,7 @@
         },
         "impact_sound": "CNC4_C4GDI_MASTODON_impact"
       },
-      "desc": "C&C4 GDI 支援系 T3 终极旗舰空中战列舰：三联装巨炮高空齐射轰炸地面，按 Q 启动重装甲强化大幅减伤。"
+      "desc": "三座主炮对地，三座防空机枪独立对空。进入防御机动姿态后全部停火。"
     }
   ],
   "buildings": [
@@ -2712,6 +2821,40 @@
         "door_open": "CNC4_C4GDI_CRAWLER_door_open",
         "fire": "CNC4_C4GDI_CRAWLER_fire",
         "impact": "CNC4_C4GDI_CRAWLER_impact"
+      },
+      "cnc4_secondary_weapon": {
+        "name": "GDICrawlerBRocketWeapon",
+        "range": 400,
+        "damage": 6.25,
+        "clip": 4,
+        "cooldown": 0.1,
+        "reload": 4.6,
+        "barrels": 1,
+        "ra2_ag": true,
+        "ra2_aa": true,
+        "attack_type": "missile",
+        "projectile_speed": 820,
+        "aoe": 10,
+        "cnc4_fx": "crawler_rocket",
+        "cnc4_category": "ROCKET",
+        "report": "CNC4_C4GDI_TALON_fire"
+      },
+      "cnc4_machine_gun": {
+        "name": "GDICrawlerBMGWeapon",
+        "range": 400,
+        "damage": 1,
+        "clip": 0,
+        "cooldown": 0.06,
+        "reload": 0,
+        "barrels": 1,
+        "ra2_ag": true,
+        "ra2_aa": true,
+        "attack_type": "bullet",
+        "projectile_speed": 1400,
+        "aoe": 0,
+        "cnc4_fx": "mg_gun",
+        "cnc4_category": "GUN",
+        "report": "CNC4_C4GDI_WOLF_fire"
       },
       "weapon": {
         "name": "GDICrawlerBCannonWeapon",
@@ -3091,7 +3234,8 @@
         "ra2_warhead": "SA",
         "report": "CNC4_C4GDI_BUNKER_fire",
         "cnc4_fx": "mg_gun",
-        "cnc4_category": "GUN"
+        "cnc4_category": "GUN",
+        "cnc4_fire_loop": true
       },
       "desc": "C&C4 GDI 防御系 T1 重机枪碉堡：高耐久反步兵与轻甲自动机枪塔，并支持驻守步兵增援火力。"
     },
@@ -3124,7 +3268,8 @@
       "sight": 440,
       "power": -20,
       "adjacent": 5,
-      "tech_level": 1,
+      "tech_level": 2,
+      "buildlimit": 2,
       "tags": [
         "building",
         "defense"
@@ -3138,7 +3283,7 @@
         "hps": 12,
         "target_air": false
       },
-      "desc": "C&C4 GDI 防御系 T1 地下通道枢纽：建造两座以上时，驻防附近提供战地快速维修与前线调兵节点。"
+      "desc": "C&C4 GDI 防御系 T2 地下通道枢纽（限造 2 座）：建成两座后支持跨图调兵，并在附近提供战地维修。"
     },
     {
       "ra2": true,
@@ -3394,6 +3539,7 @@
       "power": -100,
       "adjacent": 4,
       "tech_level": 3,
+      "buildlimit": 1,
       "tags": [
         "building",
         "defense",
@@ -3403,7 +3549,7 @@
         "C4GDI_CRAWLER_DEF"
       ],
       "cnc4_ion_cannon": true,
-      "desc": "C&C4 GDI 防御系 T3 终极轨道超级武器：充能完毕后可在全图任意位置召唤毁灭性轨道离子炮光柱打击。"
+      "desc": "C&C4 GDI 防御系 T3 终极轨道超级武器（每方限造 1 座）：建成后需 200 秒完整充能，充能完毕可在全图任意位置召唤毁灭性轨道离子炮光柱打击。"
     }
   ],
   "source_units": {
@@ -3779,9 +3925,11 @@
           "cnc4_ausiege_weaimpactb",
           "cnc4_ausiege_weaimpactc"
         ],
-        "volume": 90,
+        "volume": 48,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3,
+        "min_gap_ms": 140
       },
       "CNC4_C4GDI_MCV_select": {
         "sounds": [
@@ -3936,9 +4084,11 @@
           "cnc4_ausiege_weaimpactb",
           "cnc4_ausiege_weaimpactc"
         ],
-        "volume": 90,
+        "volume": 48,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3,
+        "min_gap_ms": 140
       },
       "CNC4_C4GDI_MCV_DEF_select": {
         "sounds": [
@@ -4083,9 +4233,11 @@
           "cnc4_gbcrasu_crac_rocketweaponfireb",
           "cnc4_gbcrasu_crac_rocketweaponfirec"
         ],
-        "volume": 90,
+        "volume": 62,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3,
+        "min_gap_ms": 90
       },
       "CNC4_C4GDI_CRAWLER_SUP_impact": {
         "sounds": [
@@ -4093,9 +4245,11 @@
           "cnc4_juyari_torpedoexplob",
           "cnc4_juyari_torpedoexploc"
         ],
-        "volume": 90,
+        "volume": 55,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3,
+        "min_gap_ms": 110
       },
       "CNC4_C4GDI_MCV_SUP_select": {
         "sounds": [
@@ -4540,9 +4694,11 @@
           "cnc4_guorca_rockfireb",
           "cnc4_guorca_rockfirec"
         ],
-        "volume": 90,
+        "volume": 62,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3,
+        "min_gap_ms": 90
       },
       "CNC4_C4GDI_ORCA_impact": {
         "sounds": [
@@ -4550,9 +4706,11 @@
           "cnc4_juyari_torpedoexplob",
           "cnc4_juyari_torpedoexploc"
         ],
-        "volume": 90,
+        "volume": 55,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3,
+        "min_gap_ms": 110
       },
       "CNC4_C4GDI_ORCA_ammo_reloaded": {
         "sounds": [
@@ -4823,9 +4981,10 @@
           "cnc4_guinf_b_weaploopa",
           "cnc4_guinf_b_weaploopb"
         ],
-        "volume": 88,
+        "volume": 38,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3
       },
       "CNC4_C4GDI_COMMANDO_select": {
         "sounds": [
@@ -5095,9 +5254,11 @@
           "cnc4_ausiege_weaimpactb",
           "cnc4_ausiege_weaimpactc"
         ],
-        "volume": 90,
+        "volume": 48,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3,
+        "min_gap_ms": 140
       },
       "CNC4_C4GDI_MASTODON_select": {
         "sounds": [
@@ -5173,9 +5334,11 @@
           "cnc4_ausiege_weaimpactb",
           "cnc4_ausiege_weaimpactc"
         ],
-        "volume": 90,
+        "volume": 48,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3,
+        "min_gap_ms": 140
       },
       "CNC4_C4GDI_REFRACTOR_select": {
         "sounds": [
@@ -5515,9 +5678,10 @@
           "cnc4_guzonee_infs_machgunweaponfire1l2a",
           "cnc4_guzonee_infs_machgunweaponfire1l2b"
         ],
-        "volume": 88,
+        "volume": 44,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3
       },
       "CNC4_C4GDI_DEFENDER_select": {
         "sounds": [
@@ -5945,9 +6109,11 @@
           "cnc4_gupalad_airp_laserweaponfirea",
           "cnc4_gupalad_airp_laserweaponfireb"
         ],
-        "volume": 90,
+        "volume": 45,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3,
+        "min_gap_ms": 140
       },
       "CNC4_C4GDI_FOCUS_deploy": {
         "sounds": [
@@ -6150,9 +6316,10 @@
           "cnc4_guhurri_airc_machinegunweaponfire1la",
           "cnc4_guhurri_airc_machinegunweaponfire1lb"
         ],
-        "volume": 88,
+        "volume": 38,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3
       },
       "CNC4_C4GDI_SPANNER_select": {
         "sounds": [
@@ -6206,9 +6373,11 @@
           "cnc4_guengin_infj_healbeamlaserweaponfirea",
           "cnc4_guengin_infj_healbeamlaserweaponfireb"
         ],
-        "volume": 90,
+        "volume": 52,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3,
+        "min_gap_ms": 200
       },
       "CNC4_C4GDI_PALADIN_select": {
         "sounds": [
@@ -6262,9 +6431,11 @@
           "cnc4_gupalad_airp_laserweaponfirea",
           "cnc4_gupalad_airp_laserweaponfireb"
         ],
-        "volume": 90,
+        "volume": 40,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3,
+        "min_gap_ms": 140
       },
       "CNC4_C4GDI_HAMMERHEAD_select": {
         "sounds": [
@@ -6318,9 +6489,10 @@
           "cnc4_guhammer_airq_machinegunweaponfirel2a",
           "cnc4_guhammer_airq_machinegunweaponfirel2b"
         ],
-        "volume": 88,
+        "volume": 42,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3
       },
       "CNC4_C4GDI_FIREHAWK_select": {
         "sounds": [
@@ -6374,9 +6546,11 @@
           "cnc4_gufireh_wea1firea",
           "cnc4_gufireh_wea1fireb"
         ],
-        "volume": 90,
+        "volume": 58,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3,
+        "min_gap_ms": 120
       },
       "CNC4_C4GDI_CONDUCTOR_select": {
         "sounds": [
@@ -6486,9 +6660,11 @@
           "cnc4_guthund_vehak_laserweaponfirea",
           "cnc4_guthund_vehak_laserweaponfireb"
         ],
-        "volume": 90,
+        "volume": 58,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3,
+        "min_gap_ms": 120
       },
       "CNC4_C4GDI_ARCHANGEL_select": {
         "sounds": [
@@ -6589,9 +6765,11 @@
           "cnc4_guair_f_weapfire1a",
           "cnc4_guair_f_weapfire1b"
         ],
-        "volume": 90,
+        "volume": 58,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3,
+        "min_gap_ms": 120
       },
       "CNC4_POWER_SCOUT_DRONE": {
         "sounds": [
@@ -6733,9 +6911,10 @@
           "cnc4_guarmad_vehm_machgunweaponfirel1a",
           "cnc4_guarmad_vehm_machgunweaponfirel1b"
         ],
-        "volume": 88,
+        "volume": 30,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3
       },
       "CNC4_C4GDI_CAPTAIN_fire": {
         "sounds": [
@@ -6751,9 +6930,11 @@
           "cnc4_guengin_infj_healbeamlaserweaponfirea",
           "cnc4_guengin_infj_healbeamlaserweaponfireb"
         ],
-        "volume": 88,
+        "volume": 52,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3,
+        "min_gap_ms": 200
       },
       "CNC4_C4GDI_BULLDOG_die": {
         "sounds": [
@@ -6909,9 +7090,10 @@
           "cnc4_gbbunke_strb_machgunweapfire1ld",
           "cnc4_gbbunke_strb_machgunweapfire1le"
         ],
-        "volume": 88,
+        "volume": 45,
         "priority": 10,
-        "loop": false
+        "loop": false,
+        "limit": 3
       }
     },
     "entries": {

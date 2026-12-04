@@ -3,6 +3,7 @@ extends Cnc4BuildingModel
 const Layers = preload("res://scripts/buildings/ra3_soviet_layers.gd")
 
 func _extra_muzzle(bname: String) -> bool:
+	if actor.building_id == "R3S_SENTRY": return bname.begins_with("FXMUZZLEFLASH_")
 	return actor.building_id == "R3S_COIL" and bname == "BONE_CONTACT_POINT_04"
 
 func _flash_color() -> Color:

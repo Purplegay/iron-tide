@@ -30,16 +30,19 @@ static func advance(world, dt: float) -> void:
 		var deposit: Dictionary = deposits[key]
 		if deposit.reset <= 0: continue
 		deposit.reset = maxf(0.0, deposit.reset - BattleClock.native_delta(dt))
-		if not is_instance_valid(world.stage_3d): continue
-		var layer = world.get_node_or_null("NativeOreDrills")
-		if layer == null or int(key) >= layer.get_child_count(): continue
-		var rig = layer.get_child(int(key))
-		var t: float = RECOVERY - deposit.reset
-		if deposit.reset <= 0:
-			world.stage_3d.set_ore_docking(rig, &"idle", 0.0, 0.0)
-		elif t < RETURN:
-			world.stage_3d.set_ore_docking(rig, &"DOCKING_RETURN", t / RETURN, PI * (1.0 - t / RETURN))
-		elif t < RETURN + EXTRACT:
-			world.stage_3d.set_ore_docking(rig, &"DOCKING_EXTRACT", (t - RETURN) / EXTRACT, 0.0)
-		else:
-			world.stage_3d.set_ore_docking(rig, &"DOCKING_MOVEBACK", (t - RETURN - EXTRACT) / MOVE_BACK, 0.0)
+		if Ra3World3DStage.is_active_for(world):
+			_sync_drill_ra3_map(world, int(key), deposit.reset)
+
+static func _sync_drill_ra3_map(world, index: int, remaining: float) -> void:
+	var layer = world.get_node_or_null("NativeOreDrills")
+	if layer == null or index >= layer.get_child_count(): return
+	var rig = layer.get_child(index)
+	var t: float = RECOVERY - remaining
+	if remaining <= 0:
+		world.stage_3d.set_ore_docking(rig, &"idle", 0.0, 0.0)
+	elif t < RETURN:
+		world.stage_3d.set_ore_docking(rig, &"DOCKING_RETURN", t / RETURN, PI * (1.0 - t / RETURN))
+	elif t < RETURN + EXTRACT:
+		world.stage_3d.set_ore_docking(rig, &"DOCKING_EXTRACT", (t - RETURN) / EXTRACT, 0.0)
+	else:
+		world.stage_3d.set_ore_docking(rig, &"DOCKING_MOVEBACK", (t - RETURN - EXTRACT) / MOVE_BACK, 0.0)

@@ -35,10 +35,11 @@ static func draw(fb, stage, canvas: Control, world) -> int:
 	count += _draw_tactical_ranges(fb, stage, canvas, world)
 	# 1. Persistent ruins & reverse-buildup sale animations
 	if tree != null:
-		for n in tree.get_nodes_in_group(&"yr_building_rubble"):
-			if is_instance_valid(n) and not n.is_queued_for_deletion() and n.visible and n is BuildingRubble and n.world == world:
-				count += _draw_building_rubble(fb, stage, canvas, world, n)
-		if stage == null or not stage.has_method("_sync_sale_proxies"):
+		if tree.has_group(&"yr_building_rubble"):
+			for n in tree.get_nodes_in_group(&"yr_building_rubble"):
+				if is_instance_valid(n) and not n.is_queued_for_deletion() and n.visible and n is BuildingRubble and n.world == world:
+					count += _draw_building_rubble(fb, stage, canvas, world, n)
+		if (stage == null or not stage.has_method("_sync_sale_proxies")) and tree.has_group(&"building_sale_visuals"):
 			for n in tree.get_nodes_in_group(&"building_sale_visuals"):
 				if is_instance_valid(n) and not n.is_queued_for_deletion() and n.visible and n is BuildingSaleFx and n.world == world:
 					count += _draw_building_sale(fb, stage, canvas, world, n)
@@ -50,14 +51,19 @@ static func draw(fb, stage, canvas: Control, world) -> int:
 	var now_sec := float(now_ms) * 0.001
 	var beacons: Dictionary = YuriSupport.active_beacons(world)
 	var has_beacons := not beacons.is_empty()
-	for b in world.buildings:
-		if not is_instance_valid(b) or b._dead or not world.actor_visible_to("ally", b):
+	for b in stage._frame_vis_buildings:
+		if not is_instance_valid(b) or b._dead:
 			continue
-		if b._damage_fire != null and b._damage_fire.visible:
+		var has_fire: bool = b._damage_fire != null and b._damage_fire.visible
+		var has_rep: bool = b._repair_indicator != null and b._repair_indicator.visible
+		var has_sp: bool = not b.special.is_empty()
+		if not has_fire and not has_rep and not has_sp:
+			continue
+		if has_fire:
 			count += _draw_building_fire(fb, stage, canvas, b, b._damage_fire, cam, cam_axes, px_to_3d)
-		if b._repair_indicator != null and b._repair_indicator.visible:
+		if has_rep:
 			count += _draw_repair_indicator(stage, canvas, b, b._repair_indicator)
-		if not b.special.is_empty():
+		if has_sp:
 			if b.special.has("airstrike_mark"):
 				count += _draw_boris_laser(fb, stage, canvas, b)
 			if b.special.has("ivan_bomb") or float(b.special.get("c4_left", 0.0)) > 0.0:
@@ -65,28 +71,33 @@ static func draw(fb, stage, canvas: Control, world) -> int:
 			if b.special.has("controller") or b.special.has("dominator_source") or (has_beacons and b.special.has("head_games_wing")):
 				count += _draw_mind_control_link(fb, stage, canvas, world, b, beacons, now_ms)
 	# 3. 2D Unit damage smoke, Tesla EMP, airborne shadows, parachutes, squid grip, Ivan bombs & mind control
-	for u in world.units:
-		if not is_instance_valid(u) or u._dead or u.embarked_in != null or not world.actor_visible_to("ally", u):
+	for u in stage._frame_vis_units:
+		if not is_instance_valid(u) or u._dead or u.embarked_in != null:
+			continue
+		var u_sp_non_empty: bool = not u.special.is_empty()
+		var u_is_2d: bool = u._ra3_model == null and not u.data.has("cnc4_model")
+		var maybe_air_sh: bool = u_is_2d and (u.is_air or u._visual_lift() > 0.6) and not u.uses_missile_pitch()
+		var maybe_smoke: bool = u_is_2d and not u.is_naval and u.hp < u.max_hp * 0.42
+		var maybe_emp: bool = u._stun_timer > 0.0
+		if not maybe_air_sh and not maybe_smoke and not maybe_emp and not u_sp_non_empty:
 			continue
 		var vis_pos: Vector2 = stage.actor_visual_position(u)
-		var extra_y: float = stage._unit_extra_y(u)
-		if u._ra3_model == null and not u.data.has("cnc4_model") and extra_y > 0.6 and not u.uses_missile_pitch():
+		var extra_y: float = stage._unit_extra_y(u) if (maybe_air_sh or u_sp_non_empty) else 0.0
+		if maybe_air_sh and extra_y > 0.6:
 			count += _draw_air_shadow(fb, stage, canvas, vis_pos, u.radius, extra_y)
-		if u.special.has("para_height") and not u.special.has("t1_flight"):
-			count += _draw_parachute(fb, stage, canvas, u, vis_pos, extra_y)
-		if u.special.get("squid") != null:
-			count += _draw_squid_grip(fb, stage, canvas, u, vis_pos)
-		if u.special.has("ivan_bomb"):
-			count += _draw_actor_bomb(fb, stage, canvas, u, false)
-		if u.special.has("controller") or u.special.has("dominator_source") or (has_beacons and u.special.has("head_games_wing")):
-			count += _draw_mind_control_link(fb, stage, canvas, world, u, beacons, now_ms)
-		if u._stun_timer > 0.0 and u.has_buff("tesla_emp"):
+		if u_sp_non_empty:
+			if u.special.has("para_height") and not u.special.has("t1_fall_rate") and not stage._unit_proxies.get(u.get_instance_id(),{}).has("chute"):
+				count += _draw_parachute(fb, stage, canvas, u, vis_pos, extra_y)
+			if u.special.get("squid") != null:
+				count += _draw_squid_grip(fb, stage, canvas, u, vis_pos)
+			if u.special.has("ivan_bomb"):
+				count += _draw_actor_bomb(fb, stage, canvas, u, false)
+			if u.special.has("controller") or u.special.has("dominator_source") or (has_beacons and u.special.has("head_games_wing")):
+				count += _draw_mind_control_link(fb, stage, canvas, world, u, beacons, now_ms)
+		if maybe_emp and u.has_buff("tesla_emp"):
 			count += _draw_unit_emp(fb, stage, canvas, u, now_sec)
-		if u._ra3_model == null and not u.data.has("cnc4_model") and not u.is_naval and u.hp < u.max_hp * 0.42:
+		if maybe_smoke:
 			count += _draw_unit_smoke(fb, stage, canvas, u, now_sec)
-	# 4. Soviet Nuclear Missiles (ascending & descending)
-	if not world.allied_state.get("soviet_nukes", []).is_empty():
-		count += _draw_soviet_nukes(fb, stage, canvas, world)
 	# 5. Psychic Sensor warning rings & enemy order prediction lines
 	if tree != null and tree.has_group(&"psychic_sensors"):
 		count += _draw_psychic_sensor_orders(fb, stage, canvas, world, now_sec)
@@ -94,15 +105,6 @@ static func draw(fb, stage, canvas: Control, world) -> int:
 	var storm_node = world.get_node_or_null("StormPresentation")
 	if is_instance_valid(storm_node) and storm_node is StormPresentation:
 		count += _draw_storm_clouds(fb, stage, canvas, world)
-	# 7. Any Ra2Fx or RifleBatch parented directly on Battle instead of effects_root
-	for child in world.get_children():
-		if not (child is Node2D) or not child.visible or child.is_queued_for_deletion():
-			continue
-		if child is Ra2Fx and child.anim.get("tex") != null:
-			if world.position_visible_to("ally", child.global_position):
-				count += _draw_ra2_fx(fb, stage, canvas, child)
-		elif child is RifleBatch:
-			count += _draw_rifle_batch(fb, stage, canvas, world, child)
 	return count
 
 static func draw_effect_node(fb, stage, canvas: Control, world, fx: Node2D) -> int:
@@ -124,46 +126,11 @@ static func draw_effect_node(fb, stage, canvas: Control, world, fx: Node2D) -> i
 		return _draw_elite_cannon(fb, stage, canvas, world, fx)
 	if fx is CommandoShotFx:
 		return _draw_commando_shot(fb, stage, canvas, world, fx)
-	if fx is WeaponLook:
-		return _draw_weapon_look(fb, stage, canvas, world, fx)
 	if fx is BlueArcFx:
 		return _draw_blue_arc(fb, stage, canvas, world, fx)
-	if fx is YrSignatureFx:
-		return _draw_yr_signature(fb, stage, canvas, world, fx)
 	if fx is QuietSonar:
 		return _draw_quiet_sonar(fb, stage, canvas, world, fx)
 	return 0
-
-static func _draw_ra2_fx(fb, stage, canvas: Control, fx: Ra2Fx) -> int:
-	var scale: float = fb.pixel_scale(stage, fx.global_position)
-	var screen: Vector2 = fb.surface(stage, fx.global_position, 1.0)
-	var dim: Vector2 = fx.anim.cell * fx.node_scale * scale
-	var dst := Rect2(screen + fx.draw_offset * scale - dim * 0.5, dim)
-	var src: Rect2 = RA2Art.fx_rect(fx.anim, fx.frame)
-	if src.size == Vector2.ZERO and fx.anim.cell != Vector2.ZERO:
-		src = Rect2(Vector2.ZERO, fx.anim.cell)
-	if fx.material != null:
-		var ritem: RID = fb._glow_layer(canvas, fx.material)
-		RenderingServer.canvas_item_add_texture_rect_region(ritem, dst, fx.anim.tex.get_rid(), src, fx.tint)
-	else:
-		canvas.draw_texture_rect_region(fx.anim.tex, dst, src, fx.tint)
-	return 1
-
-static func _draw_rifle_batch(fb, stage, canvas: Control, world, fx: RifleBatch) -> int:
-	var ritem: RID = fb._glow_layer(canvas, fx.material) if fx.material != null else RID()
-	var drawn := 0
-	for e in fx.entries:
-		if not e.visible or not world.position_visible_to("ally", e.point):
-			continue
-		var size: Vector2 = e.anim.cell * e.scale * fb.pixel_scale(stage, e.point)
-		var dst := Rect2(fb.surface(stage, e.point, 1.0) - size * 0.5, size)
-		var src: Rect2 = RA2Art.fx_rect(e.anim, e.frame)
-		if ritem.is_valid():
-			RenderingServer.canvas_item_add_texture_rect_region(ritem, dst, e.anim.tex.get_rid(), src, Color.WHITE)
-		else:
-			canvas.draw_texture_rect_region(e.anim.tex, dst, src)
-		drawn += 1
-	return drawn
 
 static func _draw_yr_death_fx(fb, stage, canvas: Control, world, fx: YrDeathFx) -> int:
 	if fx.retiring or fx.texture == null or fx.art.is_empty():
@@ -230,10 +197,13 @@ static func _draw_building_fire(fb, stage, canvas: Control, b: Building, df: Dam
 	if n <= 0 or cam == null:
 		return 0
 	var rec: Dictionary = stage._building_proxies.get(b.get_instance_id(), {})
+	if rec.has("ra2_3d"):
+		return 0
 	var has_proxy: bool = not rec.is_empty() and is_instance_valid(rec.get("root")) and rec.root.visible
+	var art_shift: Vector2 = rec.get("art_shift", Vector2.ZERO) if has_proxy else Vector2.ZERO
 	var root_pos: Vector3 = rec.root.position if has_proxy else stage.world_2d_to_3d(b.global_position, b._on_water, 0.0)
 	var fbias: float = float(rec.get("forward_bias", 0.6)) + 0.18
-	var sc: float = fb.pixel_scale(stage, b.global_position) * 1.10
+	var sc: float = fb.pixel_scale(stage, b.depth_anchor() if (has_proxy and not art_shift.is_zero_approx()) else b.global_position) * 1.10
 	var bscale := maxf(0.01, float(b.RA2_SPRITE_SCALE))
 	var types: Array = DamageFire.config.types
 	if types.is_empty():
@@ -243,7 +213,7 @@ static func _draw_building_fire(fb, stage, canvas: Control, b: Building, df: Dam
 		var anim := RA2Art.fx(str(types[index % types.size()]))
 		if anim.is_empty() or anim.get("tex") == null:
 			continue
-		var fpos_px := df.fire_position(index) / bscale
+		var fpos_px := df.fire_position(index) / bscale - art_shift
 		var p3 := root_pos + cam_axes.x * (fpos_px.x * px_to_3d) + cam_axes.y * (-fpos_px.y * px_to_3d) + cam_axes.z * fbias
 		if cam.is_position_behind(p3):
 			continue
@@ -255,15 +225,19 @@ static func _draw_building_fire(fb, stage, canvas: Control, b: Building, df: Dam
 	return drawn
 
 static func _draw_repair_indicator(stage, canvas: Control, b: Building, ri: RepairIndicator) -> int:
-	if not ri.active() or RepairIndicator.textures.is_empty():
+	if not ri.active() or (not ri.retail and RepairIndicator.textures.is_empty()):
 		return 0
-	var sp: Vector2 = stage.world_2d_to_screen(b.global_position, 6.2)
+	var sp: Vector2 = stage.world_2d_to_screen(b.depth_anchor(), 6.2)
 	if sp.x < -100.0:
 		return 0
 	var frame := ri.frame_index()
-	var offset: Array = RepairIndicator.metadata.frames[frame].offset
 	var at := (sp + Vector2(-20.0, -40.0)).round()
-	canvas.draw_texture(RepairIndicator.textures[frame], at + Vector2(float(offset[0]) - 12.0, float(offset[1]) - 7.0))
+	if ri.retail:
+		var icon: Texture2D = RepairIndicator.uprising_frames[frame]
+		canvas.draw_texture(icon,at+Vector2(20,20)-icon.get_size()*0.5)
+	else:
+		var offset: Array = RepairIndicator.metadata.frames[frame].offset
+		canvas.draw_texture(RepairIndicator.textures[frame], at + Vector2(float(offset[0]) - 12.0, float(offset[1]) - 7.0))
 	if b.repair_waiting_funds:
 		canvas.draw_string(ThemeDB.fallback_font, at + Vector2(43, 22), "等待资金", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.82, 0.3))
 	return 1
@@ -338,8 +312,13 @@ static func _draw_magnetic_wave(fb, stage, canvas: Control, world, fx: YrMagneti
 		return 0
 	var a_w := fx.first.lerp(fx.last, start)
 	var b_w := fx.first.lerp(fx.last, end)
-	var p0: Vector2 = fb.surface(stage, a_w, 1.8)
-	var p1: Vector2 = fb.surface(stage, b_w, 1.5)
+	var layer = stage.projectile_layer.legacy
+	var origin: Vector3 = layer.anchor(stage, fx.shooter, fx.last if fx.reversed else fx.first, true)
+	var target: Vector3 = layer.anchor(stage, fx.victim, fx.first if fx.reversed else fx.last, false)
+	var a := target if fx.reversed else origin
+	var b := origin if fx.reversed else target
+	var p0: Vector2 = stage.world_3d_to_screen(a.lerp(b, start))
+	var p1: Vector2 = stage.world_3d_to_screen(a.lerp(b, end))
 	var span := p1 - p0
 	var slen := span.length()
 	if slen < 2.0:
@@ -409,8 +388,8 @@ static func _draw_yuri_super_fx(fb, stage, canvas: Control, world, fx: YuriSuppo
 static func _draw_disk_ray(fb, stage, canvas: Control, _world, fx: DiskDrain.DiskRayFx) -> int:
 	if not is_instance_valid(fx.disc) or not is_instance_valid(fx.target):
 		return 0
-	var p0: Vector2 = fb.surface(stage, fx.disc.global_position, 7.0)
-	var p1: Vector2 = fb.surface(stage, fx.target.global_position, 1.2)
+	var p0: Vector2 = fb.surface(stage, fx.disc.global_position, maxf(1.2, stage._unit_extra_y(fx.disc)))
+	var p1: Vector2 = stage.world_3d_to_screen(stage.projectile_layer.legacy.anchor(stage, fx.target, fx.target.global_position, false))
 	var sc: float = fb.pixel_scale(stage, fx.target.global_position)
 	var height := maxf(24.0, p1.y - p0.y)
 	var tex: Texture2D = fx.anim.get("tex")
@@ -494,6 +473,9 @@ static func _draw_commando_shot(fb, stage, canvas: Control, world, fx: CommandoS
 		return 0
 	var p0: Vector2 = fb.surface(stage, fx.global_position, 1.3)
 	var p1: Vector2 = fb.surface(stage, end_w, 1.3)
+	if fx.has_meta("stage_origin"):
+		p0 = stage.world_3d_to_screen(fx.get_meta("stage_origin"))
+		p1 = stage.world_3d_to_screen(fx.get_meta("stage_end"))
 	var sc: float = fb.pixel_scale(stage, fx.global_position)
 	var t := clampf(fx.age / maxf(0.01, fx.lifetime), 0.0, 1.0)
 	var fade := 1.0 - t
@@ -538,59 +520,11 @@ static func _draw_commando_shot(fb, stage, canvas: Control, world, fx: CommandoS
 			canvas.draw_arc(c, sz, 0.0, TAU, 12, Color(0.43, 1.0, 0.96, 0.9 * fade), 1.1, true)
 	return 1
 
-static func _draw_weapon_look(fb, stage, canvas: Control, world, fx: WeaponLook) -> int:
-	if not world.position_visible_to("ally", fx.global_position):
-		return 0
-	var sp: Vector2 = fb.surface(stage, fx.global_position, 1.1)
-	var sc: float = fb.pixel_scale(stage, fx.global_position)
-	if fx.style == "love_peace":
-		var t := clampf(fx.age / WeaponLook.LOVE_INTRO_SECONDS, 0.0, 1.0)
-		var alpha := 1.0 - smoothstep(0.68, 1.0, t)
-		var tex: Texture2D = WeaponLook.BIG_HEART
-		var sz := tex.get_size() * (0.45 + 0.55 * t) * sc
-		canvas.draw_texture_rect(tex, Rect2(sp - sz * 0.5, sz), false, Color(1.0, 1.0, 1.0, alpha))
-		return 1
-	var t := clampf(fx.age / 0.32, 0.0, 1.0)
-	var fade := 1.0 - smoothstep(0.62, 1.0, t)
-	var blast := fx.style == "pixel_blast"
-	var tex: Texture2D = WeaponLook.BLAST if blast else WeaponLook.POINTER
-	var sz := tex.get_size() * lerpf(0.43, 0.73, smoothstep(0.0, 0.42, t)) * sc
-	canvas.draw_texture_rect(tex, Rect2(sp - sz * 0.5, sz), false, Color(1.0, 1.0, 1.0, fade))
-	return 1
-
 static func _draw_blue_arc(fb, stage, canvas: Control, world, fx: BlueArcFx) -> int:
-	if fx.age < 0.0 or not world.position_visible_to("ally", fx.global_position):
-		return 0
-	var sp: Vector2 = fb.surface(stage, fx.global_position, 1.2)
-	var sc: float = fb.pixel_scale(stage, fx.global_position)
-	var item: RID = fb._glow_layer(canvas, Ra2Fx.additive_material())
-	if fx.muzzle:
-		var t := clampf(fx.age / BlueArcFx.FLAME_SECONDS, 0.0, 1.0)
-		var flare := 1.0 - smoothstep(0.23, 0.94, t)
-		if flare > 0.0:
-			var sz := Vector2(80.0, 55.0) * sc * (0.7 + 0.4 * flare)
-			RenderingServer.canvas_item_add_texture_rect(item, Rect2(sp - sz * 0.5, sz), BlueArcFx.FLARE.get_rid(), false, Color(BlueArcFx.BLUE, 0.88 * flare))
-		return 1
-	var it := clampf(fx.age / BlueArcFx.IMPACT_LIFE, 0.0, 1.0)
-	if it < 1.0:
-		var alpha := 1.0 - smoothstep(0.35, 1.0, it)
-		var sz := Vector2.ONE * (lerpf(28.0, 88.0, it) * sc)
-		RenderingServer.canvas_item_add_texture_rect(item, Rect2(sp - sz * 0.5, sz), BlueArcFx.FLARE.get_rid(), false, Color(BlueArcFx.CYAN, alpha))
-		fb.draw_ring(stage, canvas, fx.global_position, BlueArcFx.GROUND_RADIUS * (0.25 + 0.75 * it), Color(BlueArcFx.BLUE, alpha * 0.75))
-		return 1
-	return 0
-
-static func _draw_yr_signature(fb, stage, canvas: Control, world, fx: YrSignatureFx) -> int:
-	if not world.position_visible_to("ally", fx.global_position):
-		return 0
-	var sp: Vector2 = fb.surface(stage, fx.global_position, 1.1)
-	var sc: float = fb.pixel_scale(stage, fx.global_position)
-	var t := clampf(float(fx.get("age")) / 0.55, 0.0, 1.0)
-	var fade := 1.0 - t
-	var col := YrSignatureFx.GOLD if str(fx.get("style")) == "molten_gold" else YrSignatureFx.EMBER
-	var item: RID = fb._glow_layer(canvas, Ra2Fx.additive_material())
-	var sz := Vector2.ONE * (lerpf(20.0, 56.0, t) * sc)
-	RenderingServer.canvas_item_add_texture_rect(item, Rect2(sp - sz * 0.5, sz), YrSignatureFx.GLOW.get_rid(), false, Color(col, fade))
+	if fx.muzzle or fx.age < 0 or fx.age >= BlueArcFx.IMPACT_LIFE or not world.position_visible_to("ally", fx.global_position): return 0
+	var it := fx.age / BlueArcFx.IMPACT_LIFE
+	var alpha := 1.0 - smoothstep(0.35, 1.0, it)
+	fb.draw_ring(stage, canvas, fx.global_position, BlueArcFx.GROUND_RADIUS * (0.25 + 0.75 * it), Color(BlueArcFx.BLUE, alpha * 0.75))
 	return 1
 
 static func _draw_quiet_sonar(fb, stage, canvas: Control, world, fx: QuietSonar) -> int:
@@ -638,21 +572,38 @@ static func _draw_unit_smoke(fb, stage, canvas: Control, u: Unit, now_sec: float
 static func _draw_tactical_ranges(fb, stage, canvas: Control, world) -> int:
 	var drawn := 0
 	var ranges := AttackRangePreview.ranges(world)
+	var has_dashed: bool = fb.has_method("draw_dashed_ring")
 	for entry: Dictionary in ranges:
-		var col: Color = AttackRangePreview.DEPLOY if entry.get("deploy_preview", false) else (AttackRangePreview.READY if entry.get("active", true) else AttackRangePreview.INACTIVE)
-		if ranges.size() > 1:
-			col.a *= 0.65
-		fb.draw_ring(stage, canvas, entry.center, float(entry.radius), col)
+		var deploy: bool = bool(entry.get("deploy_preview", false))
+		var active: bool = bool(entry.get("active", true))
+		var center: Vector2 = entry.center
+		var actor = entry.get("actor")
+		if actor is Unit and is_instance_valid(actor):
+			center = stage.actor_visual_position(actor) + actor.bridge_contact_offset()
+		if deploy:
+			if has_dashed:
+				fb.draw_dashed_ring(stage, canvas, center, float(entry.radius), AttackRangePreview.DEPLOY, 2.5)
+			else:
+				fb.draw_ring(stage, canvas, center, float(entry.radius), AttackRangePreview.DEPLOY)
+		else:
+			var col: Color = AttackRangePreview.READY if active else AttackRangePreview.INACTIVE
+			if ranges.size() > 1:
+				col.a *= 0.65
+			fb.draw_ring(stage, canvas, center, float(entry.radius), col)
 		var min_r := float(entry.get("minimum", 0.0))
-		if min_r > 1.0:
-			fb.draw_ring(stage, canvas, entry.center, min_r, AttackRangePreview.BLIND)
+		if min_r > 0.0:
+			var min_col: Color = AttackRangePreview.BLIND if (deploy or active) else AttackRangePreview.INACTIVE
+			if has_dashed:
+				fb.draw_dashed_ring(stage, canvas, center, min_r, min_col, 1.5)
+			else:
+				fb.draw_ring(stage, canvas, center, min_r, min_col)
 		drawn += 1
 	var slot: int = world.cast_slot if world.cast_slot >= 0 else world.hover_ability
 	if slot >= 0 and not world.selected_units.is_empty():
 		var leader = world.selected_units[0]
 		if is_instance_valid(leader) and leader is Unit and not leader._dead:
 			var ab: Ability = leader.ability_at(slot)
-			if ab != null and not Cnc4GdiAbilities.handles_id(ab.id):
+			if ab != null and ab.id not in preload("res://scripts/ui/ra3_targeting.gd").TARGETS and not Cnc4GdiAbilities.handles_id(ab.id):
 				var cr := float(ab.cast_range)
 				if cr > 0.0:
 					fb.draw_ring(stage, canvas, stage.actor_visual_position(leader), cr, Color(0.35, 0.88, 1.0, 0.72))
@@ -683,7 +634,7 @@ static func _draw_air_shadow(fb, stage, canvas: Control, pos_2d: Vector2, radius
 
 static func _draw_parachute(fb, stage, canvas: Control, u: Unit, vis_pos: Vector2, extra_y: float) -> int:
 	var spec := AmericanParadrop.profile()
-	var art := RA2Art.art(spec.chute)
+	var art := AmericanParadrop.chute_art(u)
 	var tex: Texture2D = art.get("detail_tex") if art.get("detail_tex") != null else art.get("tex")
 	if tex == null:
 		return 0
@@ -754,30 +705,6 @@ static func _draw_actor_bomb(fb, stage, canvas: Control, actor, is_building: boo
 		canvas.draw_string_outline(ThemeDB.fallback_font, label_at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color.BLACK)
 		canvas.draw_string(ThemeDB.fallback_font, label_at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
 	return 1
-
-static func _draw_soviet_nukes(fb, stage, canvas: Control, world) -> int:
-	var art := RA2Art.fx("SILO_MISSILES")
-	var tex: Texture2D = art.get("tex")
-	if tex == null:
-		return 0
-	var px_per_3d := maxf(0.01, float(stage.world_px_per_3d))
-	var drawn := 0
-	for launch in world.allied_state.get("soviet_nukes", []):
-		var pose: Dictionary = SovietSpecials.missile_pose(launch)
-		if not bool(pose.get("show", false)) or not world.position_visible_to("ally", pose.point):
-			continue
-		var rising: bool = str(pose.image) == "NKMSLUP"
-		var frame := 0 if rising else 2
-		var house: Color = launch.get("house", HouseColor.color_for_side(str(launch.side), "#ff5b4a"))
-		var lift_3d := maxf(0.0, float(pose.lift)) / px_per_3d
-		var sp: Vector2 = fb.surface(stage, pose.point, lift_3d)
-		var sc: float = fb.pixel_scale(stage, pose.point) * 1.10
-		var sz: Vector2 = art.cell * sc
-		var rect := Rect2(sp - Vector2(sz.x * 0.5, sz.y), sz)
-		canvas.draw_texture_rect_region(tex, rect, RA2Art.fx_rect(art, frame))
-		canvas.draw_texture_rect_region(tex, rect, RA2Art.fx_rect(art, frame + 1), house)
-		drawn += 1
-	return drawn
 
 static func _draw_mind_control_link(fb, stage, canvas: Control, world, target, beacons: Dictionary, clock_ms: int) -> int:
 	var source = YuriSupport.visible_control_source(world, target, beacons)

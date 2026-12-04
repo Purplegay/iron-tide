@@ -150,12 +150,8 @@ static func fly(plane, delta: float) -> void:
 static func descend(unit, delta: float) -> void:
 	var world = unit._battle_world()
 	if world.paused or world.ended or world.get_tree().paused: return
-	if unit.special.has("t1_flight"):
-		delta=preload("res://scripts/units/ra3_soviet_t1.gd").advance_flight(unit,delta)
-		if delta<=0: return
 	unit.special.para_age += delta
 	var fall_pixels_per_second: float = float(profile().fall_leptons) * BattleClock.RULE_TICKS_PER_SECOND * unit.flight.HEIGHT_PIXEL
-	if unit.special.has("t1_fall_rate"): fall_pixels_per_second=unit.special.t1_fall_rate
 	unit.special.para_height = move_toward(float(unit.special.para_height), 0.0, fall_pixels_per_second * delta)
 	if unit.special.para_height <= 0:
 		var landing := open_ground(world,unit.position,unit,maxf(9.0,float(unit.radius)))
@@ -166,7 +162,7 @@ static func descend(unit, delta: float) -> void:
 		unit.collision_mask = int(unit.special.para_collision[1])
 		unit.remove_from_group("air_units")
 		unit.add_to_group("ground_units")
-		for key in ["para_height","para_age","para_collision","t1_fall_rate"]: unit.special.erase(key)
+		for key in ["para_height","para_age","para_collision"]: unit.special.erase(key)
 		if not landing.is_finite():
 			unit.hp = 0
 			unit._die()
@@ -178,10 +174,44 @@ static func descend(unit, delta: float) -> void:
 			if move_goal.is_finite(): unit.order_move(move_goal,true)
 	unit.queue_redraw()
 
+# Keep the source sheet and faction-specific T1 parachutes untouched.
+static var white_sheet: Texture2D
+
+static func whiten_canopy(image: Image) -> void:
+	for y in image.get_height():
+		for x in image.get_width():
+			var c := image.get_pixel(x,y)
+			if c.a < 0.01: continue
+			# Preserve the dark rigging, outlines and transparent margins.
+			if y >= 186 and y % 186 >= 64: continue
+			var shade := c.get_luminance()
+			if shade < 0.10: continue
+			var value := clampf(0.52 + 0.65 * shade, 0.0, 1.0)
+			image.set_pixel(x,y,Color(value,value,value,c.a))
+
+static func chute_art(unit) -> Dictionary:
+	var art := RA2Art.art(profile().chute)
+	var world = unit._battle_world()
+	if world == null or not world.allied_state.has("expedition_task") or unit.special.has("t1_fall_rate"):
+		return art
+	var source: Texture2D = art.get("tex")
+	if source == null: return art
+	if white_sheet == null:
+		var image := source.get_image()
+		if image == null or image.is_empty(): return art
+		if image.is_compressed() and image.decompress() != OK: return art
+		image.clear_mipmaps()
+		image.convert(Image.FORMAT_RGBA8)
+		whiten_canopy(image)
+		white_sheet = ImageTexture.create_from_image(image)
+	var result := art.duplicate()
+	for key in ["detail","detail_tex","detail_scale"]: result.erase(key)
+	result.tex = white_sheet
+	return result
+
 static func draw_chute(unit) -> void:
-	if unit.special.has("t1_flight"): return
 	var spec := profile()
-	var art := RA2Art.art(spec.chute)
+	var art := chute_art(unit)
 	if art.is_empty(): return
 	var frame := int(float(unit.special.para_age) * float(spec.fps))
 	if frame > int(spec.loop_end):

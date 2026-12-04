@@ -45,8 +45,12 @@ static func clear(u) -> void:
 	if rig != null: reset_pose(world, rig)
 
 static func reset_pose(world, rig) -> void:
-	if is_instance_valid(world.stage_3d):
-		world.stage_3d.set_ore_docking(rig, &"idle", 0.0, 0.0)
+	sync_drill_pose(world, rig, &"idle", 0.0, 0.0)
+
+static func sync_drill_pose(world, rig, phase: StringName, progress: float, turn: float) -> void:
+	# On isometric maps NativeOreDrill drives its own atlas animation.
+	if Ra3World3DStage.is_active_for(world):
+		world.stage_3d.set_ore_docking(rig, phase, progress, turn)
 
 static func priority(world, u, state: Dictionary) -> bool:
 	for other in world.units:
@@ -115,8 +119,7 @@ static func tick(u, delta: float) -> bool:
 	if state.has("leg"): turn = PI * minf(t / TURN, 1.0)
 	u.hull_angle = dir.angle() + PI - turn
 	u.turret_angle = u.hull_angle
-	if is_instance_valid(world.stage_3d):
-		world.stage_3d.set_ore_docking(rig, phase, progress, turn)
+	sync_drill_pose(world, rig, phase, progress, turn)
 	if t < TURN * 2 + DROP: return true
 	reset_pose(world, rig)
 	state.time = -1.0

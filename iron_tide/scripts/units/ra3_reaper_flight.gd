@@ -18,7 +18,7 @@ static func launch(shot,unit) -> void:
 	s.reaper_drift=randf_range(-1.0,1.0)*float(rule.curve.get("SidewaysDrift",0))*1.5
 	s.duration=maxf(0.025,shot.position.distance_to(shot.target_point)/(randf_range(rule.speed_min,rule.speed_max)*1.5))
 	update(shot,0.0)
-	Particles.show_event(unit._battle_world(),shot.position,event(s,"launch"),s.reaper_yaw)
+	Particles.show_event(unit._battle_world(),shot.position,event(s,"launch"),s.reaper_yaw,unit,str(unit.special.get("soviet_muzzle","")))
 
 static func update(shot,t:float) -> void:
 	var s:Dictionary=shot.splinters

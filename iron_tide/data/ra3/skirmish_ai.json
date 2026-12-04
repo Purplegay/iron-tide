@@ -1,0 +1,372 @@
+{
+  "source": "Command & Conquer: Red Alert 3 Uprising (EA Official XML: Uprising/Xml/SkirmishAI)",
+  "notes": "Independent RA3 Skirmish AI parameters derived from BasePersonality, CoopBasePersonality, SovietCoopBaseSkirmishPersonality, SovietBalanced (Oleg), SovietAirMarshall (Zhana), SovietShockSpecialist (Moskvin), SovietBaseStates, SovietOpeningMoves, BalancedStates, and AIMicroManagerLibrary.",
+  "difficulties": {
+    "0": {
+      "id": "easy",
+      "label": "简单",
+      "resource_mult": 1.0,
+      "starting_funds_mult": 1.0,
+      "build_speed_mult": 0.85,
+      "decision_interval": 3.5,
+      "repair_buildings": false,
+      "conyard_emergency": false,
+      "expansion_interval": -1.0,
+      "max_refineries": 1,
+      "max_miners": 1,
+      "unit_selection": "random",
+      "defense_cap": 2,
+      "tech_min_times": {
+        "R3S_REACTOR": 600.0,
+        "R3S_LAB": 900.0,
+        "R3S_IRON": 1200.0,
+        "R3S_VAC": 1800.0
+      },
+      "unit_caps": {
+        "R3S_MIG": 0,
+        "R3S_TWIN": 1,
+        "R3S_KIROV": 1,
+        "R3S_DREAD": 1,
+        "R3S_DRONE": 1,
+        "R3S_NAT": 0,
+        "R3S_V4": 1,
+        "R3S_DESOL": 1,
+        "R3S_GRIND": 1,
+        "R3S_BEAR": 3
+      },
+      "wave": {
+        "min_units": 3,
+        "max_units": 4,
+        "max_types": 1,
+        "cooldown": 55.0,
+        "home_guard": 2,
+        "harass": false,
+        "harass_after": 9999.0
+      },
+      "micro": {
+        "update_interval": 3.0,
+        "use_protocols": false,
+        "use_superweapons": false,
+        "pullback_injured": false,
+        "protocol_delay": 999.0,
+        "refill_fast": false
+      },
+      "opening_tier": "easy"
+    },
+    "1": {
+      "id": "medium",
+      "label": "普通",
+      "resource_mult": 1.0,
+      "starting_funds_mult": 1.0,
+      "build_speed_mult": 1.0,
+      "decision_interval": 2.0,
+      "repair_buildings": true,
+      "conyard_emergency": true,
+      "expansion_interval": 240.0,
+      "max_refineries": 2,
+      "max_miners": 3,
+      "unit_selection": "counter_limited",
+      "defense_cap": 5,
+      "tech_min_times": {
+        "R3S_REACTOR": 180.0,
+        "R3S_LAB": 360.0,
+        "R3S_IRON": 360.0,
+        "R3S_VAC": 420.0
+      },
+      "unit_caps": {
+        "R3S_MIG": 2,
+        "R3S_KIROV": 2,
+        "R3S_DREAD": 2,
+        "R3S_NAT": 1,
+        "R3S_BEAR": 6,
+        "R3S_DRONE": 6
+      },
+      "wave": {
+        "min_units": 8,
+        "max_units": 16,
+        "max_types": 2,
+        "cooldown": 38.0,
+        "home_guard": 5,
+        "harass": true,
+        "harass_after": 180.0
+      },
+      "micro": {
+        "update_interval": 2.0,
+        "use_protocols": true,
+        "use_superweapons": true,
+        "pullback_injured": true,
+        "protocol_delay": 24.0,
+        "refill_fast": false
+      },
+      "opening_tier": "standard"
+    },
+    "2": {
+      "id": "hard",
+      "label": "困难",
+      "resource_mult": 1.0,
+      "starting_funds_mult": 1.0,
+      "build_speed_mult": 1.0,
+      "decision_interval": 1.25,
+      "repair_buildings": true,
+      "conyard_emergency": true,
+      "expansion_interval": 120.0,
+      "max_refineries": 3,
+      "max_miners": 4,
+      "unit_selection": "counter",
+      "defense_cap": 8,
+      "tech_min_times": {
+        "R3S_REACTOR": 150.0,
+        "R3S_LAB": 300.0,
+        "R3S_IRON": 360.0,
+        "R3S_VAC": 360.0
+      },
+      "unit_caps": {
+        "R3S_BEAR": 6,
+        "R3S_DRONE": 10,
+        "R3S_FROG": 20,
+        "R3S_DREAD": 6,
+        "R3S_NAT": 1
+      },
+      "wave": {
+        "min_units": 12,
+        "max_units": 22,
+        "max_types": 0,
+        "cooldown": 26.0,
+        "home_guard": 6,
+        "harass": true,
+        "harass_after": 90.0
+      },
+      "micro": {
+        "update_interval": 0.5,
+        "use_protocols": true,
+        "use_superweapons": true,
+        "pullback_injured": true,
+        "protocol_delay": 10.0,
+        "refill_fast": false
+      },
+      "opening_tier": "standard"
+    },
+    "3": {
+      "id": "brutal",
+      "label": "凶残",
+      "resource_mult": 2.0,
+      "starting_funds_mult": 1.5,
+      "build_speed_mult": 1.25,
+      "decision_interval": 0.85,
+      "repair_buildings": true,
+      "conyard_emergency": true,
+      "expansion_interval": 60.0,
+      "max_refineries": 4,
+      "max_miners": 6,
+      "unit_selection": "counter",
+      "defense_cap": 10,
+      "tech_min_times": {
+        "R3S_REACTOR": 120.0,
+        "R3S_LAB": 240.0,
+        "R3S_IRON": 300.0,
+        "R3S_VAC": 300.0
+      },
+      "unit_caps": {
+        "R3S_BEAR": 6,
+        "R3S_DRONE": 10,
+        "R3S_FROG": 20,
+        "R3S_DREAD": 6,
+        "R3S_NAT": 1
+      },
+      "wave": {
+        "min_units": 14,
+        "max_units": 24,
+        "max_types": 0,
+        "cooldown": 20.0,
+        "home_guard": 8,
+        "harass": true,
+        "harass_after": 60.0
+      },
+      "micro": {
+        "update_interval": 0.5,
+        "use_protocols": true,
+        "use_superweapons": true,
+        "pullback_injured": true,
+        "protocol_delay": 5.0,
+        "refill_fast": true
+      },
+      "opening_tier": "brutal"
+    }
+  },
+  "base_unit_modifiers": {
+    "R3S_BEAR": 0.5,
+    "R3S_CONS": 0.8,
+    "R3S_FLAK": 0.8,
+    "R3S_TROOP": 1.0,
+    "R3S_BIKE": 1.0,
+    "R3S_DESOL": 1.0,
+    "R3S_NAT": 2.5,
+    "R3S_SICKLE": 1.5,
+    "R3S_DRONE": 0.9,
+    "R3S_FROG": 1.0,
+    "R3S_HAMMER": 2.4,
+    "R3S_GRIND": 1.8,
+    "R3S_V4": 1.8,
+    "R3S_RAY": 0.9,
+    "R3S_AKULA": 1.2,
+    "R3S_DREAD": 1.6,
+    "R3S_TWIN": 1.4,
+    "R3S_MIG": 1.6,
+    "R3S_KIROV": 1.0
+  },
+  "personalities": {
+    "oleg": {
+      "commander": "欧列格",
+      "source_id": "1SovietBalanced",
+      "unit_modifiers": {
+        "R3S_HAMMER": 1.35,
+        "R3S_SICKLE": 1.15,
+        "R3S_BEAR": 1.1
+      },
+      "protocol_preferences": [
+        "PlayerTech_Soviet_CrushPuppies",
+        "PlayerTech_Soviet_ProductionKickbacks",
+        "PlayerTech_Soviet_MagneticSatellite_Rank_1",
+        "PlayerTech_Soviet_OrbitalRefuse_Rank1",
+        "PlayerTech_Soviet_MagneticSatellite_Rank_2",
+        "PlayerTech_Soviet_OrbitalRefuse_Rank2",
+        "PlayerTech_Soviet_MagneticSatellite_Rank_3",
+        "PlayerTech_Soviet_OrbitalRefuse_Rank3",
+        "PlayerTech_ProductionBonus_Soviet"
+      ],
+      "openings": {
+        "easy": [
+          {"time": 10.0, "build": "R3S_BARR"},
+          {"time": 30.0, "build": "R3S_POWER"},
+          {"time": 50.0, "build": "R3S_REF"},
+          {"time": 70.0, "unit": "R3S_CONS"},
+          {"time": 85.0, "unit": "R3S_CONS"},
+          {"time": 110.0, "build": "R3S_POWER"},
+          {"time": 130.0, "unit": "R3S_CONS"},
+          {"time": 160.0, "unit": "R3S_FLAK"},
+          {"time": 280.0, "build": "R3S_FACT"}
+        ],
+        "standard": [
+          {"time": 0.0, "build": "R3S_BARR"},
+          {"time": 0.0, "build": "R3S_POWER"},
+          {"time": 0.0, "build": "R3S_REF"},
+          {"time": 0.0, "build": "R3S_POWER"},
+          {"time": 0.0, "build": "R3S_FACT"},
+          {"time": 0.0, "unit": "R3S_SICKLE"},
+          {"time": 0.0, "unit": "R3S_SICKLE"}
+        ],
+        "brutal": [
+          {"time": 0.0, "build": "R3S_BARR"},
+          {"time": 0.0, "build": "R3S_POWER"},
+          {"time": 0.0, "build": "R3S_REF"},
+          {"time": 0.0, "build": "R3S_POWER"},
+          {"time": 0.0, "build": "R3S_FACT"},
+          {"time": 0.0, "unit": "R3S_SICKLE"},
+          {"time": 0.0, "unit": "R3S_SICKLE"},
+          {"time": 0.0, "unit": "R3S_SICKLE"}
+        ]
+      }
+    },
+    "zhana": {
+      "commander": "夏娜",
+      "source_id": "3SovietAirMarshall",
+      "unit_modifiers": {
+        "R3S_TWIN": 2.2,
+        "R3S_MIG": 1.6,
+        "R3S_KIROV": 2.4,
+        "R3S_V4": 1.35,
+        "R3S_AKULA": 1.4
+      },
+      "protocol_preferences": [
+        "PlayerTech_Soviet_TerrorDroneEggs",
+        "PlayerTech_Soviet_MagneticSatellite_Rank_1",
+        "PlayerTech_Soviet_OrbitalRefuse_Rank1",
+        "PlayerTech_Soviet_MagneticSatellite_Rank_2",
+        "PlayerTech_Soviet_OrbitalRefuse_Rank2",
+        "PlayerTech_Soviet_MagneticSatellite_Rank_3",
+        "PlayerTech_Soviet_OrbitalRefuse_Rank3",
+        "PlayerTech_ProductionBonus_Soviet"
+      ],
+      "openings": {
+        "easy": [
+          {"time": 10.0, "build": "R3S_POWER"},
+          {"time": 40.0, "build": "R3S_REF"},
+          {"time": 70.0, "build": "R3S_BARR"},
+          {"time": 90.0, "unit": "R3S_CONS"},
+          {"time": 115.0, "unit": "R3S_CONS"},
+          {"time": 180.0, "build": "R3S_AIR"},
+          {"time": 230.0, "unit": "R3S_TWIN"}
+        ],
+        "standard": [
+          {"time": 0.0, "build": "R3S_BARR"},
+          {"time": 0.0, "build": "R3S_POWER"},
+          {"time": 0.0, "build": "R3S_REF"},
+          {"time": 0.0, "build": "R3S_REACTOR"},
+          {"time": 0.0, "build": "R3S_AIR"},
+          {"time": 0.0, "unit": "R3S_TWIN"},
+          {"time": 0.0, "unit": "R3S_TWIN"}
+        ],
+        "brutal": [
+          {"time": 0.0, "build": "R3S_BARR"},
+          {"time": 0.0, "build": "R3S_POWER"},
+          {"time": 0.0, "build": "R3S_REF"},
+          {"time": 0.0, "build": "R3S_REACTOR"},
+          {"time": 0.0, "build": "R3S_AIR"},
+          {"time": 0.0, "unit": "R3S_TWIN"},
+          {"time": 0.0, "unit": "R3S_TWIN"}
+        ]
+      }
+    },
+    "moskvin": {
+      "commander": "莫斯克文",
+      "source_id": "2SovietShockSpecialist",
+      "unit_modifiers": {
+        "R3S_DRONE": 2.4,
+        "R3S_SICKLE": 1.6,
+        "R3S_TROOP": 1.8,
+        "R3S_V4": 1.5,
+        "R3S_RAY": 1.5,
+        "R3S_FROG": 1.35,
+        "R3S_KIROV": 0.5
+      },
+      "protocol_preferences": [
+        "PlayerTech_Soviet_TerrorDroneEggs",
+        "PlayerTech_Soviet_IrradiateTarget",
+        "PlayerTech_Soviet_DesolatorBomb_Rank1",
+        "PlayerTech_Soviet_DesolatorBomb_Rank2",
+        "PlayerTech_Soviet_DesolatorBomb_Rank3",
+        "PlayerTech_Soviet_MagneticSingularity"
+      ],
+      "openings": {
+        "easy": [
+          {"time": 10.0, "build": "R3S_BARR"},
+          {"time": 30.0, "build": "R3S_POWER"},
+          {"time": 50.0, "build": "R3S_REF"},
+          {"time": 80.0, "unit": "R3S_CONS"},
+          {"time": 110.0, "build": "R3S_POWER"},
+          {"time": 150.0, "unit": "R3S_FLAK"},
+          {"time": 280.0, "build": "R3S_FACT"}
+        ],
+        "standard": [
+          {"time": 0.0, "build": "R3S_POWER"},
+          {"time": 0.0, "build": "R3S_REF"},
+          {"time": 0.0, "build": "R3S_FACT"},
+          {"time": 0.0, "unit": "R3S_DRONE"},
+          {"time": 0.0, "unit": "R3S_SICKLE"},
+          {"time": 0.0, "unit": "R3S_SICKLE"},
+          {"time": 0.0, "build": "R3S_BARR"}
+        ],
+        "brutal": [
+          {"time": 0.0, "build": "R3S_POWER"},
+          {"time": 0.0, "build": "R3S_REF"},
+          {"time": 0.0, "build": "R3S_FACT"},
+          {"time": 0.0, "unit": "R3S_DRONE"},
+          {"time": 0.0, "unit": "R3S_DRONE"},
+          {"time": 0.0, "unit": "R3S_SICKLE"},
+          {"time": 0.0, "unit": "R3S_SICKLE"},
+          {"time": 0.0, "build": "R3S_BARR"}
+        ]
+      }
+    }
+  }
+}

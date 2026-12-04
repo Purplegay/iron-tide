@@ -249,15 +249,19 @@ static func ai_tick(ai, delta: float) -> void:
 	state.resource_orders = float(state.get("resource_orders",0.0))-BattleClock.native_delta(delta)
 	if state.resource_orders<=0.0:
 		state.resource_orders = 2.0
-		secure_resources(ai)
-		if Cnc4Progression.tech_tier(ai.battle,ai.house_id)<3: Cnc4Progression.start_research(ai.battle,ai.house_id)
+		var cnc4_ai = preload("res://scripts/world/cnc4_skirmish_ai.gd")
+		if cnc4_ai.can_collect_crystals(ai):
+			secure_resources(ai)
+		var cur_tier := Cnc4Progression.tech_tier(ai.battle,ai.house_id)
+		if cur_tier < 3 and cnc4_ai.can_research_tier(ai, cur_tier + 1):
+			Cnc4Progression.start_research(ai.battle,ai.house_id)
 
 static func single_build(ai) -> void:
 	var world = ai.battle
 	if world.enemy_struct_ready.has(STATION):
 		var site := expansion_site(ai)
 		if site.is_finite() and world.deliver_ready_structure(STATION,ai.house_id,site)!=null:
-			ai.ai_state.mining_delay = EXPANSION_DELAY
+			ai.ai_state.mining_delay = preload("res://scripts/world/cnc4_skirmish_ai.gd").mining_expansion_delay(ai.difficulty)
 		elif not site.is_finite():
 			world.enemy_struct_ready.erase(STATION)
 			world.credit_side(ai.house_id,GameData.get_building(STATION).cost,true)

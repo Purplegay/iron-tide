@@ -37,6 +37,8 @@ static func play(b, manual_cancel := false) -> Node2D:
 		fx.progress = clampf(b.build_elapsed / maxf(0.01, b.build_total), 0.0, 1.0)
 		# Keep early cancellations visible without jumping ahead in the build clip.
 		fx.reverse_rate = fx.progress / maxf(0.35, DURATION * fx.progress)
+	elif b._cnc4_unpack_left > 0:
+		fx.progress = clampf(1.0 - b._cnc4_unpack_left / maxf(0.01, b._cnc4_unpack_total), 0.0, 1.0)
 	elif m._buildup_left > 0:
 		fx.progress = clampf(1.0 - m._buildup_left / maxf(0.01, m._buildup_duration), 0.0, 1.0)
 	b.get_parent().add_child(fx)
@@ -98,17 +100,23 @@ func _dust(radius: float) -> void:
 
 func _render_model() -> void:
 	if Ra3World3DStage.is_active_for(world):
-		var stage = world.stage_3d
-		if not is_instance_valid(proxy.get("root")):
-			proxy = {"root": Node3D.new()}
-			stage._root_3d.add_child(proxy.root)
-		stage._sync_native_geometry(proxy, self, model, model._world_angle, false)
-		preload("res://scripts/world/ra3_stage_particles.gd").sale(proxy,self,get_process_delta_time())
-		model.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_render_sale_ra3_map()
 	else:
-		model.hull.rotation.y = Iso.eff_angle() - model._world_angle
-		model.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-		queue_redraw()
+		_render_sale_ra2_map()
+
+func _render_sale_ra3_map() -> void:
+	var stage = world.stage_3d
+	if not is_instance_valid(proxy.get("root")):
+		proxy = {"root": Node3D.new()}
+		stage._root_3d.add_child(proxy.root)
+	stage._sync_native_geometry(proxy, self, model, model._world_angle, false)
+	preload("res://scripts/world/ra3_stage_particles.gd").sale(proxy,self,get_process_delta_time())
+	model.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+func _render_sale_ra2_map() -> void:
+	model.hull.rotation.y = Iso.eff_angle() - model._world_angle
+	model.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	queue_redraw()
 
 func _draw() -> void:
 	if Ra3World3DStage.is_active_for(world): return

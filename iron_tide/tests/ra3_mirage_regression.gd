@@ -61,8 +61,8 @@ func exercise_mode(mode: String) -> void:
 	var aircraft_hp: float = aircraft.hp
 	tank._fire_shot(enemy)
 	resolve_ra3_hits()
-	check(is_equal_approx(hp_before-enemy.hp,125.0), "normal prism applies adapted 125 once")
-	check(is_equal_approx(neighbor_hp-nearby.hp,15.625), "secondary prism applies adapted 15.625 once")
+	check(is_equal_approx(hp_before-enemy.hp,260.0), "normal prism applies 200 × 1.30 once")
+	check(is_equal_approx(neighbor_hp-nearby.hp,32.5), "secondary prism applies 25 × 1.30 once")
 	check(friend.hp == friend_hp and aircraft.hp == aircraft_hp, "scatter excludes friendly and air")
 	check(not Ra3Mirage.disguised(tank), "shot reveals tank")
 	check(tank.use_ability(q) and Ra3Mirage.field_active(tank), "real Q switches to field mode")
@@ -99,7 +99,7 @@ func exercise_mode(mode: String) -> void:
 	hp_before = enemy.hp
 	tank._fire_shot(enemy)
 	resolve_ra3_hits()
-	check(is_equal_approx(hp_before-enemy.hp,156.25) and tank._active_weapon().range == 281.25, "elite weapon changes damage and range")
+	check(is_equal_approx(hp_before-enemy.hp,325.0) and tank._active_weapon().range == 281.25, "elite weapon changes damage and range")
 	Ra3Mirage.tick(tank,2.1); tank.use_ability(q)
 	screen.hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	screen.hud.set_process(false)

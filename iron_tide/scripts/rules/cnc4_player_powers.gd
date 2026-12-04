@@ -4,21 +4,29 @@ extends RefCounted
 ## 后备系统重型载具残骸接管（Backup Systems Husk）、斯巴达自动炮塔残骸与 EMP 电磁雷区。
 ## 全部运行时状态以纯标量/字典存入 Cnc4Progression._root(battle)，天然支持存读档。
 
-const MAX_ENERGY := 100.0
-const START_ENERGY := 45.0
-const BASE_REGEN := 1.6
-const SUPPORT_REGEN := 2.6
-const ION_CHARGE_SECONDS := 90.0
+# EA GlobalData/GlobalDefines.xml & PlayerThreatTracker.xml:
+# Support Class Threat: 5 ranks × 10 = 50 max, 60s/rank (30s/rank with Charge Capacitors), starts at 0,
+# requires Support Crawler alive and clears on Crawler death; base ReloadTime = 2.0s.
+# EA GDIStructureJ.xml: CHARGE_AMOUNT=100, UpdateInterval=2.0s => 200s full charge, AvailableAtStart=false.
+const MAX_ENERGY := 50.0
+const START_ENERGY := 0.0
+const POINTS_PER_RANK := 10.0
+const RANK_GAIN_SECONDS := 60.0
+const BASE_REGEN := 0.0
+const SUPPORT_REGEN := POINTS_PER_RANK / RANK_GAIN_SECONDS
+const SUPPORT_POWER_COOLDOWN := 2.0
+const ION_CHARGE_SECONDS := 200.0
 
 const POWERS: Array[Dictionary] = [
-	# ---- T1 (5) ----
+	# ---- Rank 1 (3, T1, 10点 / 60s自然积攒) ----
 	{
 		"id": "SpecialPower_GDI_ScoutDrone",
 		"name": "侦察无人机",
 		"short": "侦察",
+		"rank": 1,
 		"tier": 1,
-		"cost": 15.0,
-		"cooldown": 25.0,
+		"cost": 10.0,
+		"cooldown": SUPPORT_POWER_COOLDOWN,
 		"radius": 300.0,
 		"duration": 25.0,
 		"color": "#4ce6ff",
@@ -29,28 +37,13 @@ const POWERS: Array[Dictionary] = [
 		"desc": "部署高空侦察无人机，持续 25 秒揭开半径 300 战争迷雾并侦测隐形单位。",
 	},
 	{
-		"id": "SpecialPower_GDI_RepairZone",
-		"name": "维修区域",
-		"short": "维修区",
-		"tier": 1,
-		"cost": 20.0,
-		"cooldown": 35.0,
-		"radius": 200.0,
-		"duration": 12.0,
-		"color": "#42eb82",
-		"target": "ally",
-		"cursor": "power",
-		"icon": "res://assets/cnc4/gdi/ui/entitlements/GDI_SP_FieldRepairs.png",
-		"audio": "CNC4_POWER_REPAIR_ZONE",
-		"desc": "在目标区域建立持续 12 秒的纳米维修场，每秒修复范围内友军单位与建筑 26 点生命。",
-	},
-	{
 		"id": "SpecialPower_GDI_Restoration",
 		"name": "状态重启",
 		"short": "重启",
+		"rank": 1,
 		"tier": 1,
-		"cost": 20.0,
-		"cooldown": 35.0,
+		"cost": 10.0,
+		"cooldown": SUPPORT_POWER_COOLDOWN,
 		"radius": 140.0,
 		"duration": 1.0,
 		"color": "#52ffb8",
@@ -61,12 +54,48 @@ const POWERS: Array[Dictionary] = [
 		"desc": "瞬间恢复半径 140 内友军 45% 生命值并清除 EMP 瘫痪、减速与嘲讽等全部负面状态。",
 	},
 	{
+		"id": "SpecialPower_GDI_RapidFire",
+		"name": "火力过载",
+		"short": "过载",
+		"rank": 1,
+		"tier": 1,
+		"cost": 10.0,
+		"cooldown": SUPPORT_POWER_COOLDOWN,
+		"radius": 170.0,
+		"duration": 12.0,
+		"color": "#ff993b",
+		"target": "ally_unit",
+		"cursor": "iron",
+		"icon": "res://assets/cnc4/gdi/ui/entitlements/GDI_SP_Overkill.png",
+		"audio": "CNC4_POWER_RAPID_FIRE",
+		"desc": "激活半径 170 内全部友军过载火控 12 秒：攻击力 +25%、射速显著加快。",
+	},
+	# ---- Rank 2 (3, T1, 20点 / 120s自然积攒) ----
+	{
+		"id": "SpecialPower_GDI_RepairZone",
+		"name": "维修区域",
+		"short": "维修区",
+		"rank": 2,
+		"tier": 1,
+		"cost": 20.0,
+		"cooldown": SUPPORT_POWER_COOLDOWN,
+		"radius": 200.0,
+		"duration": 12.0,
+		"color": "#42eb82",
+		"target": "ally",
+		"cursor": "power",
+		"icon": "res://assets/cnc4/gdi/ui/entitlements/GDI_SP_FieldRepairs.png",
+		"audio": "CNC4_POWER_REPAIR_ZONE",
+		"desc": "在目标区域建立持续 12 秒的纳米维修场，每秒修复范围内友军单位与建筑 26 点生命。",
+	},
+	{
 		"id": "SpecialPower_GDI_EnhanceConstruction",
 		"name": "强化建造",
 		"short": "强建",
+		"rank": 2,
 		"tier": 1,
 		"cost": 20.0,
-		"cooldown": 40.0,
+		"cooldown": SUPPORT_POWER_COOLDOWN,
 		"radius": 220.0,
 		"duration": 20.0,
 		"color": "#ffd44d",
@@ -77,29 +106,13 @@ const POWERS: Array[Dictionary] = [
 		"desc": "强化半径 220 内己方爬行者与建筑 20 秒：大幅修复耐久、提供 30% 减伤与额外补给效率。",
 	},
 	{
-		"id": "SpecialPower_GDI_RapidFire",
-		"name": "火力过载",
-		"short": "过载",
-		"tier": 1,
-		"cost": 25.0,
-		"cooldown": 45.0,
-		"radius": 170.0,
-		"duration": 12.0,
-		"color": "#ff993b",
-		"target": "ally_unit",
-		"cursor": "iron",
-		"icon": "res://assets/cnc4/gdi/ui/entitlements/GDI_SP_Overkill.png",
-		"audio": "CNC4_POWER_RAPID_FIRE",
-		"desc": "激活半径 170 内全部友军过载火控 12 秒：攻击力 +25%、射速显著加快。",
-	},
-	# ---- T2 (6) ----
-	{
 		"id": "SpecialPower_GDI_EngineerElite",
 		"name": "精英工程师空投",
 		"short": "工兵空投",
-		"tier": 2,
-		"cost": 30.0,
-		"cooldown": 50.0,
+		"rank": 2,
+		"tier": 1,
+		"cost": 20.0,
+		"cooldown": SUPPORT_POWER_COOLDOWN,
 		"radius": 70.0,
 		"duration": 1.0,
 		"color": "#5cd6ff",
@@ -109,13 +122,15 @@ const POWERS: Array[Dictionary] = [
 		"audio": "CNC4_POWER_ENGINEER_ELITE",
 		"desc": "轨道空投 1 名 3 星满级精英 GDI 工程师直达前线，可立即修复友军或抢占重型载具残骸。",
 	},
+	# ---- Rank 3 (3, T1, 30点 / 180s自然积攒) ----
 	{
 		"id": "SpecialPower_GDI_EMPMineDrop",
 		"name": "EMP 地雷空投",
 		"short": "EMP 雷",
-		"tier": 2,
+		"rank": 3,
+		"tier": 1,
 		"cost": 30.0,
-		"cooldown": 50.0,
+		"cooldown": SUPPORT_POWER_COOLDOWN,
 		"radius": 110.0,
 		"duration": 45.0,
 		"color": "#4cb8ff",
@@ -129,9 +144,10 @@ const POWERS: Array[Dictionary] = [
 		"id": "SpecialPower_GDI_PersonalShields",
 		"name": "单兵能量护盾",
 		"short": "单兵盾",
-		"tier": 2,
-		"cost": 35.0,
-		"cooldown": 55.0,
+		"rank": 3,
+		"tier": 1,
+		"cost": 30.0,
+		"cooldown": SUPPORT_POWER_COOLDOWN,
 		"radius": 300.0,
 		"duration": 15.0,
 		"color": "#4dcfff",
@@ -145,9 +161,10 @@ const POWERS: Array[Dictionary] = [
 		"id": "SpecialPower_GDI_SupplyDrop",
 		"name": "轨道补给空投",
 		"short": "补给箱",
-		"tier": 2,
-		"cost": 35.0,
-		"cooldown": 55.0,
+		"rank": 3,
+		"tier": 1,
+		"cost": 30.0,
+		"cooldown": SUPPORT_POWER_COOLDOWN,
 		"radius": 90.0,
 		"duration": 1.0,
 		"color": "#5cff85",
@@ -157,13 +174,15 @@ const POWERS: Array[Dictionary] = [
 		"audio": "CNC4_POWER_SUPPLY_DROP",
 		"desc": "向目标点空投 2 个 GDI 强化装备箱与战地补给，拾取即刻回血、晋升强化并获得资金补给。",
 	},
+	# ---- Rank 4 (3, T2, 40点 / 240s自然积攒) ----
 	{
 		"id": "SpecialPower_GDI_MirrorCoat",
 		"name": "镜面反射涂层",
 		"short": "镜面甲",
+		"rank": 4,
 		"tier": 2,
-		"cost": 35.0,
-		"cooldown": 55.0,
+		"cost": 40.0,
+		"cooldown": SUPPORT_POWER_COOLDOWN,
 		"radius": 200.0,
 		"duration": 12.0,
 		"color": "#7ef2ff",
@@ -177,9 +196,10 @@ const POWERS: Array[Dictionary] = [
 		"id": "SpecialPower_GDI_MassPromotion",
 		"name": "群体晋升",
 		"short": "群晋升",
+		"rank": 4,
 		"tier": 2,
 		"cost": 40.0,
-		"cooldown": 65.0,
+		"cooldown": SUPPORT_POWER_COOLDOWN,
 		"radius": 300.0,
 		"duration": 1.0,
 		"color": "#ffe252",
@@ -189,14 +209,32 @@ const POWERS: Array[Dictionary] = [
 		"audio": "CNC4_POWER_MASS_PROMOTION",
 		"desc": "立即将半径 300 内全部己方作战单位提升 1 级老兵/精英星级并回复 25% 生命。",
 	},
-	# ---- T3 (4) ----
+	{
+		"id": "SpecialPower_GDI_SonicArtillery",
+		"name": "声波火炮轰炸",
+		"short": "声波炮",
+		"rank": 4,
+		"tier": 2,
+		"cost": 40.0,
+		"cooldown": SUPPORT_POWER_COOLDOWN,
+		"radius": 250.0,
+		"duration": 4.0,
+		"color": "#ff7840",
+		"target": "enemy",
+		"cursor": "nuke",
+		"icon": "res://assets/cnc4/gdi/ui/entitlements/GDI_SP_SonicArtillery.png",
+		"audio": "CNC4_POWER_SONIC_ARTILLERY",
+		"desc": "呼叫远程声波火炮对半径 250 区域连续轰击 5 发高爆声波炮弹，重创敌方装甲与防御工事。",
+	},
+	# ---- Rank 5 (3, T2, 50点 / 300s自然积攒) ----
 	{
 		"id": "SpecialPower_GDI_Resonance",
 		"name": "声波共鸣场",
 		"short": "声波场",
-		"tier": 3,
-		"cost": 45.0,
-		"cooldown": 70.0,
+		"rank": 5,
+		"tier": 2,
+		"cost": 50.0,
+		"cooldown": SUPPORT_POWER_COOLDOWN,
 		"radius": 200.0,
 		"duration": 10.0,
 		"color": "#64b0ff",
@@ -207,28 +245,13 @@ const POWERS: Array[Dictionary] = [
 		"desc": "在目标区激活持续 10 秒的声波共鸣场：友军攻防 +20%，敌军持续承受声波震荡伤害并减速 40%。",
 	},
 	{
-		"id": "SpecialPower_GDI_SonicArtillery",
-		"name": "声波火炮轰炸",
-		"short": "声波炮",
-		"tier": 3,
-		"cost": 50.0,
-		"cooldown": 75.0,
-		"radius": 250.0,
-		"duration": 4.0,
-		"color": "#ff7840",
-		"target": "enemy",
-		"cursor": "nuke",
-		"icon": "res://assets/cnc4/gdi/ui/entitlements/GDI_SP_SonicArtillery.png",
-		"audio": "CNC4_POWER_SONIC_ARTILLERY",
-		"desc": "呼叫远程声波火炮对半径 250 区域连续轰击 5 发高爆声波炮弹，重创敌方装甲与防御工事。",
-	},
-	{
 		"id": "SpecialPower_GDI_FirehawkStrike",
 		"name": "火鹰编队空袭",
 		"short": "火鹰袭",
-		"tier": 3,
-		"cost": 55.0,
-		"cooldown": 80.0,
+		"rank": 5,
+		"tier": 2,
+		"cost": 50.0,
+		"cooldown": SUPPORT_POWER_COOLDOWN,
 		"radius": 175.0,
 		"duration": 3.0,
 		"color": "#ff6a33",
@@ -242,9 +265,10 @@ const POWERS: Array[Dictionary] = [
 		"id": "SpecialPower_GDI_SeismicDisturbance",
 		"name": "地震冲击波",
 		"short": "地震波",
-		"tier": 3,
-		"cost": 60.0,
-		"cooldown": 90.0,
+		"rank": 5,
+		"tier": 2,
+		"cost": 50.0,
+		"cooldown": SUPPORT_POWER_COOLDOWN,
 		"radius": 480.0,
 		"duration": 4.5,
 		"color": "#ff522b",
@@ -345,7 +369,7 @@ static func side_state(battle, side: String = "ally") -> Dictionary:
 		sides[side] = {
 			"energy": START_ENERGY,
 			"cds": {},
-			"ion_cd": ION_CHARGE_SECONDS * 0.5,
+			"ion_cd": ION_CHARGE_SECONDS,
 			"ai_cd": 10.0,
 		}
 	return sides[side]
@@ -364,16 +388,142 @@ static func cooldown_left(battle, side: String, power_id: String) -> float:
 	var cds: Dictionary = ss.get("cds", {})
 	return maxf(0.0, float(cds.get(power_id, 0.0)))
 
+static var _ion_cache_bid: int = 0
+static var _ion_cache_pf: int = -1
+static var _ion_cache_rf: int = -1
+static var _ion_cache_count: int = -1
+static var _ion_cache_sides: Dictionary = {}
+
 static func is_ion_source(b, side: String) -> bool:
 	return AlliedAbilities.alive(b) and b.side == side and b.building_id == "C4GDI_ION_CANNON" and not b.under_construction and not b.is_cnc4_unpacking()
 
-static func has_ion_cannon(battle, side: String) -> bool:
+static func has_ion_cannon(battle, side: String, exclude = null) -> bool:
 	if battle == null:
 		return false
+	if exclude == null:
+		var bid: int = battle.get_instance_id()
+		var pf := Engine.get_physics_frames()
+		var bcnt: int = battle.buildings.size()
+		if _ion_cache_bid != bid or _ion_cache_pf != pf or _ion_cache_count != bcnt:
+			_ion_cache_bid = bid
+			_ion_cache_pf = pf
+			_ion_cache_count = bcnt
+			_ion_cache_sides.clear()
+			if battle is Battle:
+				for s_k in battle._countries:
+					if battle.roster_faction(str(s_k)) != "gdi": continue
+					var sn: String = str(s_k)
+					for b in battle._buildings_for_side(sn):
+						if is_instance_valid(b) and not b._dead and b.building_id == "C4GDI_ION_CANNON" and not b.under_construction and not b.is_cnc4_unpacking() and not b.is_queued_for_deletion() and b.hp > 0.0:
+							_ion_cache_sides[sn] = true
+							break
+			else:
+				for b in battle.buildings:
+					if is_instance_valid(b) and not b._dead and b.building_id == "C4GDI_ION_CANNON" and not b.under_construction and not b.is_cnc4_unpacking() and not b.is_queued_for_deletion() and b.hp > 0.0:
+						_ion_cache_sides[b.side] = true
+		return _ion_cache_sides.has(side)
 	for b in battle.buildings:
-		if is_ion_source(b, side):
+		if b != exclude and is_ion_source(b, side):
 			return true
 	return false
+
+static var _sup_cache_bid: int = 0
+static var _sup_cache_pf: int = -1
+static var _sup_cache_rf: int = -1
+static var _sup_cache_bcnt: int = -1
+static var _sup_cache_ucnt: int = -1
+static var _sup_cache_sides: Dictionary = {}
+
+static func has_support_crawler(battle, side: String = "ally", exclude = null) -> bool:
+	if battle == null:
+		return false
+	if exclude == null:
+		var bid: int = battle.get_instance_id()
+		var pf := Engine.get_physics_frames()
+		var bcnt: int = battle.buildings.size()
+		var ucnt: int = battle.units.size()
+		var orev: int = Cnc4Progression.Points.order_rev
+		if _sup_cache_bid != bid or _sup_cache_pf != pf or _sup_cache_rf != orev or _sup_cache_bcnt != bcnt or _sup_cache_ucnt != ucnt:
+			_sup_cache_bid = bid
+			_sup_cache_pf = pf
+			_sup_cache_rf = orev
+			_sup_cache_bcnt = bcnt
+			_sup_cache_ucnt = ucnt
+			_sup_cache_sides.clear()
+			if battle is Battle:
+				for s_k in battle._countries:
+					if battle.roster_faction(str(s_k)) != "gdi": continue
+					var sn: String = str(s_k)
+					var found := false
+					for b in battle._buildings_for_side(sn):
+						if is_instance_valid(b) and not b._dead and b.building_id == "C4GDI_CRAWLER_SUP" and b.hp > 0.0 and not b.is_queued_for_deletion():
+							_sup_cache_sides[sn] = true
+							found = true
+							break
+					if not found:
+						for u in battle._units_for_side(sn):
+							if is_instance_valid(u) and not u._dead and u.unit_id == "C4GDI_MCV_SUP" and u.hp > 0.0 and not u.is_queued_for_deletion():
+								_sup_cache_sides[sn] = true
+								break
+			else:
+				for b in battle.buildings:
+					if is_instance_valid(b) and not b._dead and b.building_id == "C4GDI_CRAWLER_SUP" and b.hp > 0.0 and not b.is_queued_for_deletion():
+						_sup_cache_sides[b.side] = true
+				for u in battle.units:
+					if is_instance_valid(u) and not u._dead and u.unit_id == "C4GDI_MCV_SUP" and u.hp > 0.0 and not u.is_queued_for_deletion():
+						_sup_cache_sides[u.side] = true
+		return _sup_cache_sides.has(side)
+	for b in battle.buildings:
+		if b != exclude and AlliedAbilities.alive(b) and b.side == side and b.building_id == "C4GDI_CRAWLER_SUP":
+			return true
+	for u in battle.units:
+		if u != exclude and AlliedAbilities.alive(u) and u.side == side and u.unit_id == "C4GDI_MCV_SUP":
+			return true
+	return false
+
+static func current_regen_rate(battle, side: String = "ally") -> float:
+	if battle == null or not has_support_crawler(battle, side):
+		return 0.0
+	var regen := SUPPORT_REGEN
+	if Cnc4Progression.Commander.has_upgrade(battle, side, "Upgrade_GDI_Support_CrawlerTech3"):
+		regen *= 2.0
+	return regen
+
+static func on_ion_cannon_destroyed(battle, side: String, dying_bld = null) -> void:
+	if battle == null:
+		return
+	if not has_ion_cannon(battle, side, dying_bld):
+		var ss := side_state(battle, side)
+		ss["ion_cd"] = ION_CHARGE_SECONDS
+		if side == "ally" and "cnc4_pending_power" in battle and str(battle.cnc4_pending_power) == ION_SPEC.id:
+			battle.cancel_cnc4_power_target()
+
+static func on_crawler_destroyed(battle, side: String, dying_actor = null) -> void:
+	if battle == null:
+		return
+	var other_alive := false
+	for b in battle.buildings:
+		if b != dying_actor and AlliedAbilities.alive(b) and b.side == side and b.building_id in Cnc4Progression.CRAWLER_BUILDINGS:
+			other_alive = true
+			break
+	if not other_alive:
+		for u in battle.units:
+			if u != dying_actor and AlliedAbilities.alive(u) and u.side == side and u.unit_id in Cnc4Progression.CRAWLER_MCVS:
+				other_alive = true
+				break
+	if not other_alive:
+		side_state(battle, side)["energy"] = 0.0
+	if side == "ally" and not has_support_crawler(battle, side, dying_actor):
+		if "cnc4_pending_power" in battle and not str(battle.cnc4_pending_power).is_empty() and str(battle.cnc4_pending_power) != ION_SPEC.id:
+			battle.cancel_cnc4_power_target()
+
+static func on_class_changed(battle, side: String, new_class: String) -> void:
+	if battle == null:
+		return
+	if new_class != "support":
+		side_state(battle, side)["energy"] = 0.0
+		if side == "ally" and "cnc4_pending_power" in battle and not str(battle.cnc4_pending_power).is_empty() and str(battle.cnc4_pending_power) != ION_SPEC.id:
+			battle.cancel_cnc4_power_target()
 
 static func is_power_unlocked(battle, side: String, power_id: String) -> bool:
 	if power_id == ION_SPEC.id:
@@ -403,8 +553,10 @@ static func cast_reason(battle, side: String, power_id: String) -> String:
 		if icd > 0.05:
 			return "离子炮充能中（剩余 %ds）" % int(ceil(icd))
 		return ""
-	if not battle.has_gdi_crawler(side):
-		return "需要己方爬行者存活"
+	if not has_support_crawler(battle, side):
+		if battle.has_gdi_crawler(side):
+			return "仅支援系爬行者可使用 GDI 支援技能"
+		return "需要己方支援爬行者存活"
 	if power_id == "SpecialPower_GDI_EngineerElite":
 		var cp_reason := Cnc4Progression.Points.reason(battle, side, "C4GDI_ENGINEER")
 		if not cp_reason.is_empty(): return cp_reason
@@ -441,6 +593,11 @@ static func cast(battle, side: String, power_id: String, point: Vector2) -> bool
 		ss["energy"] = maxf(0.0, float(ss.get("energy", 0.0)) - float(sp.get("cost", 0.0)))
 		var cds: Dictionary = ss.get_or_add("cds", {})
 		cds[power_id] = float(sp.get("cooldown", 30.0))
+	return apply_power_effect(battle, side, power_id, point)
+
+# 远征小队独立结算能量和冷却，复用指挥官技能的实际效果。
+static func apply_power_effect(battle, side: String, power_id: String, point: Vector2) -> bool:
+	var sp := spec_of(power_id)
 	var audio_key := str(sp.get("audio", ""))
 	if not audio_key.is_empty():
 		Ra2Sfx.play(audio_key, point)
@@ -450,14 +607,16 @@ static func cast(battle, side: String, power_id: String, point: Vector2) -> bool
 	var zones: Array = st.get_or_add("zones", [])
 	var strikes: Array = st.get_or_add("strikes", [])
 
+	var house_col: Color = battle.side_color(side) if battle.has_method("side_color") else Color(0.94, 0.71, 0.16, 1.0)
 	match power_id:
 		"SpecialPower_GDI_ScoutDrone":
 			zones.append({"uid": _next_uid(battle), "kind": "scout", "side": side, "pos": point, "radius": rad, "left": dur, "total": dur, "acc": 0.0})
-			Cnc4GdiFx.spawn_repair_pulse(point, rad, Color(0.35, 0.90, 1.0, 0.92))
+			Cnc4GdiFx.spawn_scout_drone_fx(point, rad, dur, house_col)
 		"SpecialPower_GDI_RepairZone":
 			zones.append({"uid": _next_uid(battle), "kind": "repair", "side": side, "pos": point, "radius": rad, "left": dur, "total": dur, "acc": 0.0})
-			Cnc4GdiFx.spawn_heal_pulse(point, rad, true)
+			Cnc4GdiFx.spawn_repair_zone_fx(point, rad, true)
 		"SpecialPower_GDI_Restoration":
+			var restored_targets: Array = []
 			for u in battle.units:
 				if AlliedAbilities.alive(u) and BattleRequest.friendly(u.side, side) and u.embarked_in == null and u.global_position.distance_to(point) <= rad + float(u.radius):
 					u.heal(float(u.max_hp) * 0.45)
@@ -468,26 +627,32 @@ static func cast(battle, side: String, power_id: String, point: Vector2) -> bool
 					u.special.erase("cnc4_dodge_debuff_v")
 					u.buffs = u.buffs.filter(func(b): return not str(b.get("kind", "")) in ["electric_slow", "leizhu_slow_20", "leizhu_slow_25", "leizhu_slow_30", "leizhu_slow_35"])
 					u._recompute_bonuses()
+					restored_targets.append(u)
 			for b in battle.buildings:
 				if AlliedAbilities.alive(b) and BattleRequest.friendly(b.side, side) and b.global_position.distance_to(point) <= rad + float(b.radius):
 					b.restore_hp_direct(float(b.max_hp) * 0.35)
 					b.queue_redraw()
-			Cnc4GdiFx.spawn_heal_pulse(point, rad, true)
+					restored_targets.append(b)
+			Cnc4GdiFx.spawn_status_reboot_fx(point, rad, restored_targets)
 			Effects.spawn_text(point, "状态重启 · 净化回血", Color(0.42, 1.0, 0.72))
 		"SpecialPower_GDI_EnhanceConstruction":
 			zones.append({"uid": _next_uid(battle), "kind": "enhance", "side": side, "pos": point, "radius": rad, "left": dur, "total": dur, "acc": 0.0})
+			var enh_targets: Array = []
 			for b in battle.buildings:
 				if AlliedAbilities.alive(b) and BattleRequest.friendly(b.side, side) and b.global_position.distance_to(point) <= rad + float(b.radius):
 					b.restore_hp_direct(float(b.max_hp) * 0.25)
 					b.special["cnc4_enhanced_left"] = dur
 					b.queue_redraw()
-			Cnc4GdiFx.spawn_repair_pulse(point, rad, Color(0.95, 0.82, 0.32, 0.92))
+					enh_targets.append(b)
+			Cnc4GdiFx.spawn_enhance_construction_fx(point, rad, enh_targets)
 		"SpecialPower_GDI_RapidFire":
+			var rapid_targets: Array = []
 			for u in battle.units:
 				if AlliedAbilities.alive(u) and BattleRequest.friendly(u.side, side) and u.embarked_in == null and u.global_position.distance_to(point) <= rad + float(u.radius):
 					u.add_buff("attack", dur * BattleClock.NORMAL_SCALE, 0.25, "火力过载")
 					u.special["cnc4_rapid_left"] = dur
-			Cnc4GdiFx.spawn_ability_cast_burst(point, Color(1.0, 0.56, 0.24, 0.95), rad * 0.55)
+					rapid_targets.append(u)
+			Cnc4GdiFx.spawn_overkill_fx(point, rad, rapid_targets)
 			Effects.spawn_text(point, "火力过载 +25%", Color(1.0, 0.72, 0.34))
 		"SpecialPower_GDI_EngineerElite":
 			var drop_pt := point
@@ -500,20 +665,22 @@ static func cast(battle, side: String, power_id: String, point: Vector2) -> bool
 				eng._grant_veteran(2, false)
 				if side == "ally":
 					Ra2Sfx.play_voice(eng.data, "created", drop_pt, 150)
-			Cnc4GdiFx.spawn_orbital_drop_beam(drop_pt, Color(0.45, 0.88, 1.0, 0.96), 68.0)
+			Cnc4GdiFx.spawn_small_droppod(drop_pt, "engineer", "TargetingDecalTechSupport", rad, house_col)
 			Effects.spawn_text(drop_pt, "精英工程师空投", Color(0.55, 0.92, 1.0))
 		"SpecialPower_GDI_EMPMineDrop":
 			deploy_mines(battle, side, point, 5, 85.0, 4.0, rad)
-			Cnc4GdiFx.spawn_orbital_drop_beam(point, Color(0.38, 0.84, 1.0, 0.92), rad * 0.7)
+			Cnc4GdiFx.spawn_small_droppod(point, "emp_mines", "TargetingDecalEMPMineDrop", rad, house_col)
 			Effects.spawn_text(point, "EMP 电磁雷区", Color(0.45, 0.85, 1.0))
 		"SpecialPower_GDI_PersonalShields":
+			var sh_targets: Array = []
 			for u in battle.units:
 				if AlliedAbilities.alive(u) and BattleRequest.friendly(u.side, side) and u.embarked_in == null and u.global_position.distance_to(point) <= rad + float(u.radius):
 					u.special["cnc4_temp_shield"] = 260.0
 					u.special["cnc4_temp_shield_max"] = 260.0
 					u.special["cnc4_temp_shield_left"] = dur
 					u.queue_redraw()
-			Cnc4GdiFx.spawn_repair_pulse(point, rad, Color(0.32, 0.82, 1.0, 0.95))
+					sh_targets.append(u)
+			Cnc4GdiFx.spawn_personal_shields_fx(point, rad, sh_targets)
 			Effects.spawn_text(point, "单兵能量护盾 +260", Color(0.42, 0.88, 1.0))
 		"SpecialPower_GDI_SupplyDrop":
 			for i in 2:
@@ -524,47 +691,58 @@ static func cast(battle, side: String, power_id: String, point: Vector2) -> bool
 						u.heal(float(u.max_hp) * 0.40)
 						u.special["cnc4_crate_upgrade"] = true
 						u.add_buff("attack", 20.0 * BattleClock.NORMAL_SCALE, 0.15, "补给强化")
-				Cnc4GdiFx.spawn_orbital_drop_beam(spt, Color(0.45, 1.0, 0.55, 0.95), 54.0)
+			Cnc4GdiFx.spawn_small_droppod(point, "supply", "TargetingDecalSupplyDrop", rad, house_col)
 			battle.credit_income(side, 350.0)
 			Effects.spawn_text(point, "轨道补给空投 +$350", Color(0.45, 1.0, 0.62))
 		"SpecialPower_GDI_MirrorCoat":
+			var mir_targets: Array = []
 			for u in battle.units:
 				if AlliedAbilities.alive(u) and BattleRequest.friendly(u.side, side) and u.embarked_in == null and u.global_position.distance_to(point) <= rad + float(u.radius):
 					u.special["cnc4_mirror_left"] = dur
 					u.add_buff("defense", dur * BattleClock.NORMAL_SCALE, 0.35, "镜面反射")
-			Cnc4GdiFx.spawn_refract_shield_burst(point)
+					mir_targets.append(u)
+			Cnc4GdiFx.spawn_mirror_coat_fx(point, rad, mir_targets)
 			Effects.spawn_text(point, "镜面反射涂层", Color(0.55, 0.95, 1.0))
 		"SpecialPower_GDI_MassPromotion":
 			var promoted := 0
+			var promo_targets: Array = []
 			for u in battle.units:
 				if AlliedAbilities.alive(u) and BattleRequest.friendly(u.side, side) and u.embarked_in == null and u.global_position.distance_to(point) <= rad + float(u.radius):
 					if u.veteran_level < 2:
 						u._grant_veteran(u.veteran_level + 1, side == "ally")
 					u.heal(float(u.max_hp) * 0.25)
 					promoted += 1
-			Cnc4GdiFx.spawn_ability_cast_burst(point, Color(1.0, 0.88, 0.32, 0.96), rad * 0.55)
+					promo_targets.append(u)
+			Cnc4GdiFx.spawn_mass_promotion_fx(point, rad, promo_targets)
 			Effects.spawn_text(point, "群体晋升 ×%d" % maxi(1, promoted), Color(1.0, 0.90, 0.38))
 		"SpecialPower_GDI_Resonance":
 			zones.append({"uid": _next_uid(battle), "kind": "resonance", "side": side, "pos": point, "radius": rad, "left": dur, "total": dur, "acc": 0.0})
-			Cnc4GdiFx.spawn_repair_pulse(point, rad, Color(0.32, 0.72, 1.0, 0.95))
+			var res_targets: Array = []
+			for u in battle.units:
+				if AlliedAbilities.alive(u) and u.embarked_in == null and u.global_position.distance_to(point) <= rad + float(u.radius):
+					res_targets.append(u)
+			Cnc4GdiFx.spawn_resonance_fx(point, rad, res_targets, true)
 		"SpecialPower_GDI_SonicArtillery":
 			for i in 5:
 				var ang := float(i) * TAU / 5.0
 				var off := Vector2.ZERO if i == 0 else Vector2.from_angle(ang) * (rad * 0.45)
 				strikes.append({"uid": _next_uid(battle), "kind": "sonic_shell", "side": side, "pos": point + off, "radius": 115.0, "damage": 180.0, "left": 0.65 + float(i) * 0.62, "total": 0.65 + float(i) * 0.62})
+			Cnc4GdiFx.spawn_warning_flare(point, "TargetingDecalSonicArtillery", rad, 3.6)
 			Effects.spawn_text(point, "声波火炮锁定！", Color(0.45, 0.82, 1.0))
 		"SpecialPower_GDI_FirehawkStrike":
 			for i in 3:
 				var off := Vector2(-75.0 + float(i) * 75.0, -25.0 + float(i) * 25.0)
 				strikes.append({"uid": _next_uid(battle), "kind": "firehawk_bomb", "side": side, "pos": point + off, "radius": 120.0, "damage": 240.0, "left": 0.85 + float(i) * 0.52, "total": 0.85 + float(i) * 0.52})
-			Cnc4GdiFx.spawn_airstrike_flyby(point, 3)
+			Cnc4GdiFx.spawn_airstrike_flyby(point, 3, house_col)
 			Effects.spawn_text(point, "火鹰编队空袭！", Color(1.0, 0.68, 0.28))
 		"SpecialPower_GDI_SeismicDisturbance":
 			for i in 3:
-				strikes.append({"uid": _next_uid(battle), "kind": "seismic", "side": side, "pos": point, "radius": rad, "damage": 175.0, "left": 0.80 + float(i) * 1.15, "total": 0.80 + float(i) * 1.15})
+				strikes.append({"uid": _next_uid(battle), "kind": "seismic", "wave": i, "side": side, "pos": point, "radius": rad, "damage": 175.0, "left": 0.80 + float(i) * 1.15, "total": 0.80 + float(i) * 1.15})
+			Cnc4GdiFx.spawn_warning_flare(point, "TargetingDecalSeismicDisturbance", rad * 0.55, 1.4)
 			Effects.spawn_text(point, "地震冲击波预警！", Color(1.0, 0.55, 0.24))
 		"SpecialPower_GDI_IonCannon":
 			strikes.append({"uid": _next_uid(battle), "kind": "ion_cannon", "side": side, "pos": point, "radius": rad, "damage": 1200.0, "left": ION_SPEC.duration, "total": ION_SPEC.duration})
+			Cnc4GdiFx.spawn_ion_cannon_lock_fx(point, rad, ION_SPEC.duration)
 			Effects.spawn_text(point, "警告：轨道离子炮锁定！", Color(0.42, 0.92, 1.0))
 			if side == "ally":
 				Events.emit_message("轨道离子炮已锁定目标坐标，2.4 秒后降下毁灭光柱！", Color(0.42, 0.92, 1.0))
@@ -591,11 +769,11 @@ static func deploy_mines(battle, side: String, center: Vector2, count: int, dama
 	Cnc4GdiFx.spawn_repair_pulse(center, spread, Color(0.38, 0.80, 1.0, 0.88))
 
 ## Spawn Backup Systems Husk (Mammoth / Mastodon / Rhino) or Spartan Auto-Turret on death
-static func on_unit_killed(battle, unit) -> void:
+static func on_unit_killed(battle, unit) -> Dictionary:
 	if battle == null or not is_instance_valid(unit) or not unit.data.has("cnc4_model"):
-		return
+		return {}
 	if bool(unit.special.get("cnc4_suicided", false)):
-		return
+		return {}
 	var st := _state(battle)
 	if bool(unit.data.get("cnc4_spartan_turret", false)):
 		var turrets: Array = st.get_or_add("spartan_turrets", [])
@@ -612,7 +790,7 @@ static func on_unit_killed(battle, unit) -> void:
 			"left": 45.0,
 		})
 		Effects.spawn_text(unit.global_position, "斯巴达自动炮塔展开", Color(0.55, 0.88, 1.0))
-		return
+		return {}
 	if bool(unit.data.get("cnc4_spawns_husk", false)):
 		var husks: Array = st.get_or_add("husks", [])
 		var max_h := maxf(260.0, float(unit.max_hp) * 0.28)
@@ -631,6 +809,8 @@ static func on_unit_killed(battle, unit) -> void:
 			"left": 38.0,
 		})
 		Effects.spawn_text(unit.global_position, "残骸可被工程师接管", Color(0.96, 0.84, 0.36))
+		return husks.back()
+	return {}
 
 static func husks_of(battle) -> Array:
 	if battle == null:
@@ -684,20 +864,9 @@ static func tick(battle, delta: float) -> void:
 			gdi_sides.append(s)
 	for s in gdi_sides:
 		var ss := side_state(battle, s)
-		var has_sup := false
-		for b in battle.buildings:
-			if AlliedAbilities.alive(b) and b.side == s and b.building_id == "C4GDI_CRAWLER_SUP":
-				has_sup = true
-				break
-		if not has_sup:
-			for u in battle.units:
-				if AlliedAbilities.alive(u) and u.side == s and u.unit_id == "C4GDI_MCV_SUP":
-					has_sup = true
-					break
-		var regen := SUPPORT_REGEN if has_sup else BASE_REGEN
-		if has_sup and Cnc4Progression.Commander.has_upgrade(battle,s,"Upgrade_GDI_Support_CrawlerTech3"):
-			regen *= 2.0
-		ss["energy"] = minf(MAX_ENERGY, float(ss.get("energy", START_ENERGY)) + regen * delta)
+		var regen := current_regen_rate(battle, s)
+		if regen > 0.0:
+			ss["energy"] = minf(MAX_ENERGY, float(ss.get("energy", START_ENERGY)) + regen * delta)
 		var cds: Dictionary = ss.get_or_add("cds", {})
 		for k in cds.keys():
 			var nv := float(cds[k]) - delta
@@ -739,32 +908,32 @@ static func tick(battle, delta: float) -> void:
 					if AlliedAbilities.alive(b) and BattleRequest.friendly(b.side, zside) and b.global_position.distance_to(zpos) <= zrad + float(b.radius):
 						b.restore_hp_direct(16.0)
 						b.queue_redraw()
-				Cnc4GdiFx.spawn_heal_pulse(zpos, zrad * 0.72, false)
+				Cnc4GdiFx.spawn_repair_zone_fx(zpos, zrad * 0.86, false)
 			elif zkind == "scout":
 				if battle.fog != null and battle.fog.has_method("_reveal"):
 					battle.fog._reveal(zside, zpos, zrad, 1.0)
 				for u in battle.units:
 					if AlliedAbilities.alive(u) and not BattleRequest.friendly(u.side, zside) and u.global_position.distance_to(zpos) <= zrad:
 						u.special["cnc4_detected_left"] = 1.5
-				var layer_sc := Cnc4GdiFx._layer()
-				if layer_sc != null:
-					var orbit := float(z.get("left", 0.0)) * 2.2
-					var drone_pt := zpos + Vector2.from_angle(orbit) * (zrad * 0.32)
-					layer_sc.spawn_sprite("FXLenzFlare01", drone_pt, 24.0, 10.0, 0.45, Color(0.38, 0.90, 1.0, 0.85), true, 1.55, 1, 1, 0.0, Vector2.ZERO, -95.0)
 			elif zkind == "resonance":
+				var tick_res_targets: Array = []
 				for u in battle.units:
 					if not AlliedAbilities.alive(u) or u.embarked_in != null or u.global_position.distance_to(zpos) > zrad + float(u.radius):
 						continue
+					tick_res_targets.append(u)
 					if BattleRequest.friendly(u.side, zside):
 						u.add_buff("attack", 1.2 * BattleClock.NORMAL_SCALE, 0.20, "声波共鸣")
 					else:
 						u.receive_hit(18.0, "blast", {}, null, "GDISonicResonance")
 						u.add_buff("electric_slow", 1.2 * BattleClock.NORMAL_SCALE, 0.40, "声波共鸣减速")
-				Cnc4GdiFx.spawn_repair_pulse(zpos, zrad * 0.85, Color(0.32, 0.76, 1.0, 0.75))
+				Cnc4GdiFx.spawn_resonance_fx(zpos, zrad * 0.90, tick_res_targets, false)
 			elif zkind == "enhance":
+				var enh_layer := Cnc4GdiFx._layer()
 				for b in battle.buildings:
 					if AlliedAbilities.alive(b) and BattleRequest.friendly(b.side, zside) and b.global_position.distance_to(zpos) <= zrad + float(b.radius):
 						b.restore_hp_direct(12.0)
+						if enh_layer != null and randf() < 0.35:
+							enh_layer.spawn_sprite("FXGDI_AcceleratedConstruction", b.global_position, 32.0, 42.0, 0.72, Color(1.0, 0.90, 0.42, 0.86), true, 1.55, 1, 1, 0.0, Vector2(0, -18.0), -42.0)
 		z["acc"] = acc
 		if float(z["left"]) <= 0.0:
 			zones.remove_at(i)
@@ -786,6 +955,7 @@ static func tick(battle, delta: float) -> void:
 		var sk_kind := str(sk.get("kind", "sonic_shell"))
 		if sk_kind == "ion_cannon" and battle.fog != null and battle.fog.has_method("reveal_superweapon_impact"):
 			battle.fog.reveal_superweapon_impact(sk_pos, sk_rad)
+		var strike_victims: Array = []
 		for u in battle.units:
 			if not AlliedAbilities.alive(u) or BattleRequest.friendly(u.side, sk_side) or u.embarked_in != null:
 				continue
@@ -795,6 +965,7 @@ static func tick(battle, delta: float) -> void:
 			if d <= sk_rad + float(u.radius):
 				var falloff := clampf(1.0 - 0.45 * (d / maxf(1.0, sk_rad)), 0.45, 1.0)
 				u.receive_hit(sk_dmg * falloff, "blast", {}, null, "CNC4PlayerPower")
+				strike_victims.append(u)
 				if sk_kind in ["seismic", "sonic_shell", "ion_cannon"]:
 					u.add_buff("electric_slow", 3.5 * BattleClock.NORMAL_SCALE, 0.45, "震荡减速")
 		for b in battle.buildings:
@@ -808,12 +979,11 @@ static func tick(battle, delta: float) -> void:
 		if sk_kind == "ion_cannon":
 			Cnc4GdiFx.spawn_ion_cannon_strike(sk_pos, sk_rad)
 		elif sk_kind == "firehawk_bomb":
-			Cnc4GdiFx.spawn_death_explosion(sk_pos, 1.6)
+			Cnc4GdiFx.spawn_firehawk_impact_fx(sk_pos, sk_rad)
 		elif sk_kind == "seismic":
-			Cnc4GdiFx.spawn_death_explosion(sk_pos, 1.75)
-			Cnc4GdiFx.spawn_repair_pulse(sk_pos, sk_rad, Color(1.0, 0.65, 0.25, 0.92))
+			Cnc4GdiFx.spawn_seismic_disturbance_fx(sk_pos, sk_rad, int(sk.get("wave", 0)) == 0, strike_victims)
 		else:
-			Cnc4GdiFx.impact_at("sonic_heavy", sk_pos, sk_rad)
+			Cnc4GdiFx.spawn_sonic_artillery_strike(sk_pos, sk_rad)
 
 	# Tick EMP mines
 	var mines: Array = st.get("mines", [])
@@ -932,13 +1102,16 @@ static func tick(battle, delta: float) -> void:
 				Ra2Sfx.play("CNC4_C4GDI_SPARTAN_fire", tpos)
 
 static func _tick_ai_powers(battle, side: String) -> void:
-	if has_ion_cannon(battle, side) and cooldown_left(battle, side, ION_SPEC.id) <= 0.05:
+	var cnc4_ai = preload("res://scripts/world/cnc4_skirmish_ai.gd")
+	if has_ion_cannon(battle, side) and cooldown_left(battle, side, ION_SPEC.id) <= 0.05 and cnc4_ai.support_power_allowed(battle, side, ION_SPEC.id):
 		for b in battle.buildings:
 			if AlliedAbilities.alive(b) and not BattleRequest.friendly(b.side, side):
 				cast(battle, side, ION_SPEC.id, b.global_position)
 				return
+	if not has_support_crawler(battle, side):
+		return
 	var en := energy(battle, side)
-	if en < 25.0:
+	if en < POINTS_PER_RANK:
 		return
 	var tier := Cnc4Progression.tech_tier(battle, side)
 	# Pick a frontline combat cluster for offensive or supportive power
@@ -952,13 +1125,13 @@ static func _tick_ai_powers(battle, side: String) -> void:
 				ally_hurt_pt = u.global_position
 		elif not enemy_pt.is_finite():
 			enemy_pt = u.global_position
-	if ally_hurt_pt.is_finite() and cast_reason(battle, side, "SpecialPower_GDI_RepairZone").is_empty():
+	if ally_hurt_pt.is_finite() and cnc4_ai.support_power_allowed(battle, side, "SpecialPower_GDI_RepairZone") and cast_reason(battle, side, "SpecialPower_GDI_RepairZone").is_empty():
 		cast(battle, side, "SpecialPower_GDI_RepairZone", ally_hurt_pt)
 		return
 	if enemy_pt.is_finite():
 		var off_list := ["SpecialPower_GDI_SeismicDisturbance", "SpecialPower_GDI_FirehawkStrike", "SpecialPower_GDI_SonicArtillery", "SpecialPower_GDI_EMPMineDrop"]
 		for pid in off_list:
-			if tier >= int(spec_of(pid).get("tier", 1)) and cast_reason(battle, side, pid).is_empty():
+			if tier >= int(spec_of(pid).get("tier", 1)) and cnc4_ai.support_power_allowed(battle, side, pid) and cast_reason(battle, side, pid).is_empty():
 				cast(battle, side, pid, enemy_pt)
 				return
 

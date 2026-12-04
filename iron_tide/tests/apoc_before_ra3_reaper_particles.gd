@@ -47,8 +47,11 @@ func burst(id:String,start:float,heading:float=0.0) -> void:
 		var row:Dictionary=rows.back()
 		var cylinder:Dictionary=Particle.child(data,"Volume/Cylinder").get("attrs",{})
 		if not cylinder.is_empty():
-			var disk:=Vector2.from_angle(randf()*TAU)*sqrt(randf())*float(cylinder.get("Radius",0))
-			row.origin+=Vector3(disk.x,0,disk.y)
+			var radius := maxf(0.0, float(cylinder.get("Radius",0)) + start * float(cylinder.get("RadiusRate",0)))
+			if str(cylinder.get("IsHollow","")).to_lower() != "true": radius *= sqrt(randf())
+			var disk := Vector2.from_angle(randf()*TAU)*radius
+			var length := float(cylinder.get("Length",0))
+			row.origin+=Vector3(disk.x,randf_range(-0.5,0.5)*length if length>0 else 0.0,disk.y)
 		if data.attrs.get("Shader","")=="ALPHA_TEST":
 			row.sprite.material.shader=preload("res://shaders/ra3_damage_particle.gdshader")
 		if id.begins_with("Soviet_SickleLand_"):row.gravity=float(Particle.child(data,"Physics/Default").get("attrs",{}).get("Gravity",0.0))

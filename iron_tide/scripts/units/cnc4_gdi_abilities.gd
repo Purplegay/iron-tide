@@ -169,10 +169,12 @@ const SPECS := {
 	},
 	"allied_cnc4_purge_debuff": {
 		"name": "净化脉冲",
-		"desc": "清除半径 220 内友军全部减速与 EMP 状态，并使敌军减速 30% 持续 6 秒（冷却 22 秒）。",
-		"cooldown": 22.0,
-		"duration": 6.0,
-		"targeted": false,
+		"desc": "指定距离 200 内的地点，在半径 200 内移除友方的攻防减益或敌方的攻防增益。包含自身，每个单位最多移除一项，冷却 30 秒。",
+		"cooldown": 30.0,
+		"duration": 0.0,
+		"targeted": true,
+		"range": 200.0,
+		"area": 200.0,
 		"glyph": "deploy",
 	},
 	"allied_cnc4_stasis_field": {
@@ -186,8 +188,8 @@ const SPECS := {
 	},
 	"allied_cnc4_thunder_mode": {
 		"name": "空地形态切换",
-		"desc": "在悬停重炮对地形态与高速制空防空形态之间自由切换（冷却 3 秒）。",
-		"cooldown": 3.0,
+		"desc": "地面形态只对地，飞行形态只对空。着陆耗时 1.1 秒，切换冷却 5 秒。",
+		"cooldown": 5.0,
 		"duration": 0.0,
 		"targeted": false,
 		"glyph": "deploy",
@@ -218,7 +220,7 @@ const SPECS := {
 	},
 	"allied_cnc4_paladin_pd": {
 		"name": "反导拦截开关（免费）",
-		"desc": "切换圣骑士反导点防激光：开启时拦截半径 260 内来袭飞弹，关闭时改为专注激光输出（伤害 +20%、移速 +15%，冷却 2 秒）。",
+		"desc": "切换主激光与反导模式。反导时仅拦截来袭飞弹，切换冷却 2 秒。",
 		"cooldown": 2.0,
 		"duration": 0.0,
 		"targeted": false,
@@ -259,7 +261,7 @@ static func handles_id(skill_id: String) -> bool:
 
 static func spec(id: String, unit = null) -> Dictionary:
 	if Native.SPECS.has(id): return Native.SPECS[id]
-	if not Native.legacy() and id in RESEARCH_SKILLS: return RESEARCH_SKILLS[id]
+	if id == "allied_cnc4_armor_up" or (not Native.legacy() and id in RESEARCH_SKILLS): return RESEARCH_SKILLS[id]
 	var row: Dictionary = SPECS.get(id,{})
 	if not Native.legacy() and id == "allied_cnc4_sprint":
 		row = row.duplicate()
@@ -298,7 +300,7 @@ static func definitions_for(unit) -> Array:
 	var rows: Array = []
 	for sk_id in all_slots_for(unit.unit_id):
 		var id_s := str(sk_id)
-		if id_s.is_empty(): continue
+		if id_s.is_empty() or expedition_locked(id_s): continue
 		var s: Dictionary = spec(id_s, unit)
 		if s.is_empty(): continue
 		rows.append([id_s.trim_prefix("allied_"), s.name, s.desc, bool(s.targeted)])
@@ -317,6 +319,40 @@ static func _state(unit) -> Dictionary:
 	if not unit.special.has("cnc4_ab"):
 		unit.special["cnc4_ab"] = {}
 	return unit.special["cnc4_ab"]
+
+static func weapons_locked(unit) -> bool:
+	var st: Dictionary = unit.special.get("cnc4_ab",{})
+	if unit.unit_id == "C4GDI_PALADIN": return not st.get("paladin_pd_off",true)
+	return st.has("landing_left") or st.get("armor_mode",false)
+
+static func apply_mode(unit, restoring := false) -> void:
+	var st := _state(unit)
+	if unit.unit_id == "C4GDI_THUNDERHEAD":
+		var air: bool = st.get("thunder_aa_mode",false)
+		unit.is_air = air or st.has("landing_left")
+		unit.logistics.air_lift = 1.0 if unit.is_air else 0.0
+		if unit.embarked_in == null:
+			unit.collision_layer = 8 if unit.is_air else 1
+			unit.collision_mask = 8 if unit.is_air else 7
+			unit.remove_from_group("ground_units" if unit.is_air else "air_units")
+			unit.add_to_group("air_units" if unit.is_air else "ground_units")
+		unit.weapon = GameData.get_unit(unit.unit_id).weapon.duplicate(true)
+		unit.weapon.ra2_aa = air
+		unit.weapon.ra2_ag = not air
+		if air: unit.weapon.name = "GDIVehicleAKJetLaser"
+		unit.path_field = null
+		unit._path_epoch = -1
+	elif unit.unit_id == "C4GDI_PALADIN":
+		unit.weapon = GameData.get_unit(unit.unit_id).weapon.duplicate(true)
+	else:
+		return
+	if not restoring or weapons_locked(unit) or (is_instance_valid(unit.attack_target) and not unit.attack_domain_valid(unit.attack_target)):
+		unit.attack_target = null
+		unit.attack_ordered = false
+		unit._burst_left = 0
+		unit._burst_target = null
+		for key in ["cnc4_preattack","cnc4_preattack_ready","cnc4_preattack_total"]: unit.special.erase(key)
+	unit._refresh_weapon_derived()
 
 static func _cd_left(unit, id: String) -> float:
 	return maxf(0.0, float(_state(unit).get("cd_" + id, 0.0)))
@@ -341,11 +377,12 @@ static func info(unit, ability: Ability) -> Dictionary:
 	var is_active_now: bool = act > 0.0
 	match id:
 		"allied_cnc4_storm": is_active_now = bool(st_i.get("storm", false))
-		"allied_cnc4_paladin_pd": is_active_now = not bool(st_i.get("paladin_pd_off", false))
+		"allied_cnc4_paladin_pd": is_active_now = not bool(st_i.get("paladin_pd_off", true))
 		"allied_cnc4_arch_buff": is_active_now = str(st_i.get("arch_mode", "heal")) == "buff"
 		"allied_cnc4_arch_debuff": is_active_now = str(st_i.get("arch_mode", "heal")) == "debuff"
 		"allied_cnc4_armor_up": is_active_now = act > 0.0 or bool(st_i.get("armor_mode", false))
-	var is_toggle: bool = id in ["allied_cnc4_storm", "allied_cnc4_paladin_pd", "allied_cnc4_arch_buff", "allied_cnc4_arch_debuff"] or (id == "allied_cnc4_armor_up" and not Native.legacy())
+		"allied_cnc4_thunder_mode": is_active_now = st_i.get("thunder_aa_mode",false)
+	var is_toggle: bool = id in ["allied_cnc4_thunder_mode","allied_cnc4_storm", "allied_cnc4_paladin_pd", "allied_cnc4_arch_buff", "allied_cnc4_arch_debuff"] or id == "allied_cnc4_armor_up"
 	return {
 		"id": id,
 		"name": str(s.get("name", ability.display_name)),
@@ -361,7 +398,14 @@ static func info(unit, ability: Ability) -> Dictionary:
 		"icon": GameData.ra2_cameo_path(unit.unit_id),
 	}
 
+static func expedition_locked(id:String) -> bool:
+	return not BattleRequest.combat_context.get("expedition",{}).is_empty() and id in [
+		"allied_cnc4_lancer_deploy","allied_cnc4_rhino_deploy",
+		"allied_cnc4_armor_up","allied_cnc4_arch_buff","allied_cnc4_arch_debuff",
+		"allied_cnc4_storm","allied_cnc4_dozer_build"]
+
 static func use(unit, id: String, point := Vector2.INF) -> bool:
+	if expedition_locked(id):return false
 	if not handles_id(id) or id not in all_slots_for(unit.unit_id):
 		return false
 	if not AlliedAbilities.alive(unit) or unit.embarked_in != null or AlliedAbilities.frozen(unit) or unit._stun_timer > 0.0:
@@ -369,7 +413,7 @@ static func use(unit, id: String, point := Vector2.INF) -> bool:
 	if unit.special.has("cnc4_jump") or _cd_left(unit, id) > 0.01:
 		return false
 	if not Native.available(unit,id): return false
-	if not Native.legacy() and id in RESEARCH_SKILLS:
+	if id == "allied_cnc4_armor_up" or (not Native.legacy() and id in RESEARCH_SKILLS):
 		return cast_research(unit,id)
 	if Native.SPECS.has(id): return Native.cast(unit,id,point)
 	var s: Dictionary = spec(id,unit)
@@ -553,21 +597,22 @@ static func use(unit, id: String, point := Vector2.INF) -> bool:
 			Ra2Sfx.play_voice(unit.data, "attack", unit.global_position, 220)
 			return true
 		"allied_cnc4_purge_debuff":
+			var world = unit._battle_world()
+			if world == null or not point.is_finite() or unit.global_position.distance_to(point) > float(s.range):
+				return false
 			st["cd_" + id] = cd_val
-			var w_pg = unit._battle_world()
-			if w_pg != null:
-				for cand in w_pg.units:
-					if not AlliedAbilities.alive(cand) or cand.embarked_in != null or cand.global_position.distance_to(unit.global_position) > 220.0:
-						continue
-					if BattleRequest.friendly(cand.side, unit.side):
-						cand._stun_timer = 0.0
-						cand.special.erase("cnc4_taunt_target")
-						cand.special.erase("cnc4_taunt_left")
-						cand.buffs = cand.buffs.filter(func(b): return not str(b.get("kind", "")) in ["electric_slow"])
-						cand.heal(65.0)
-					else:
-						cand.add_buff("electric_slow", 6.0 * BattleClock.NORMAL_SCALE, 0.30, "电磁减速")
-			Cnc4GdiFx.spawn_heal_pulse(unit.global_position, 220.0, true)
+			Cnc4GdiFx.spawn_system_restore(unit, true)
+			for target in world.units:
+				if not AlliedAbilities.alive(target) or target.embarked_in != null or target.global_position.distance_to(point) > float(s.area):
+					continue
+				var friendly := BattleRequest.friendly(unit.side, target.side)
+				for buff in target.buffs:
+					var kind := str(buff.get("kind", ""))
+					if friendly and kind not in ["cnc4_atk_debuff", "cnc4_dampen"]: continue
+					if not friendly and kind not in ["attack", "red_alert_attack", "defense", "cnc4_rage"]: continue
+					target.clear_buff(kind)
+					Cnc4GdiFx.spawn_system_restore(target)
+					break
 			return true
 		"allied_cnc4_stasis_field":
 			if not point.is_finite(): return false
@@ -592,22 +637,9 @@ static func use(unit, id: String, point := Vector2.INF) -> bool:
 			st["cd_" + id] = cd_val
 			var air_mode := not bool(st.get("thunder_aa_mode", false))
 			st["thunder_aa_mode"] = air_mode
-			var base_tw: Dictionary = GameData.get_unit(unit.unit_id).get("weapon", {}).duplicate(true)
-			if air_mode:
-				base_tw["ra2_ag"] = false
-				base_tw["ra2_aa"] = true
-				base_tw["cooldown"] = 1.25
-				unit.base_speed = 168.0
-				Effects.spawn_text(unit.global_position, "制空加速形态", Color(0.42, 0.90, 1.0))
-			else:
-				base_tw["ra2_ag"] = true
-				base_tw["ra2_aa"] = true
-				unit.base_speed = 126.0
-				Effects.spawn_text(unit.global_position, "重炮轰炸形态", Color(1.0, 0.78, 0.35))
-				Cnc4GdiFx.spawn_groundpound_fx(unit.global_position, 60.0)
-			unit.move_speed = unit.base_speed
-			unit.weapon = base_tw
-			unit._refresh_weapon_derived()
+			if not air_mode: st["landing_left"] = 1.1
+			apply_mode(unit)
+			Effects.spawn_text(unit.global_position, "起飞制空" if air_mode else "降落对地", Color.SKY_BLUE)
 			Cnc4GdiFx.spawn_ability_cast_burst(unit.global_position, Color(0.45, 0.85, 1.0, 0.92), 48.0)
 			return true
 		"allied_cnc4_mass_repair":
@@ -620,15 +652,6 @@ static func use(unit, id: String, point := Vector2.INF) -> bool:
 						cand.add_buff("attack", 8.0 * BattleClock.NORMAL_SCALE, 0.20, "大天使增幅")
 			Cnc4GdiFx.spawn_heal_pulse(unit.global_position, 280.0, true)
 			Effects.spawn_text(unit.global_position, "群体紧急大修", Color(0.45, 1.0, 0.68))
-			return true
-		"allied_cnc4_armor_up":
-			st["cd_" + id] = cd_val
-			st["act_" + id] = float(s.duration)
-			st["shield_flash"] = 0.55
-			unit.add_buff("defense", float(s.duration) * BattleClock.NORMAL_SCALE, 0.45, "重装甲强化")
-			unit.heal(250.0)
-			Cnc4GdiFx.spawn_taunt_shield_burst(unit.global_position, 140.0)
-			Effects.spawn_text(unit.global_position, "重装甲强化", Color(1.0, 0.82, 0.38))
 			return true
 		"allied_cnc4_dozer_build":
 			if unit.special.has("gdi_patrol"): return false
@@ -648,24 +671,18 @@ static func use(unit, id: String, point := Vector2.INF) -> bool:
 			return true
 		"allied_cnc4_paladin_pd":
 			st["cd_" + id] = cd_val
-			var pd_off := not bool(st.get("paladin_pd_off", false))
-			st["paladin_pd_off"] = pd_off
-			var base_pw: Dictionary = GameData.get_unit(unit.unit_id).get("weapon", {}).duplicate(true)
-			if pd_off:
-				base_pw["damage"] = float(base_pw.get("damage", 24.0)) * 1.20
-				unit.base_speed = float(GameData.get_unit(unit.unit_id).get("speed", 140.0)) * 1.15
-				Effects.spawn_text(unit.global_position, "反导关闭 · 激光增幅", Color(1.0, 0.78, 0.36))
-			else:
-				unit.base_speed = float(GameData.get_unit(unit.unit_id).get("speed", 140.0))
-				Effects.spawn_text(unit.global_position, "反导拦截开启", Color(0.45, 0.92, 1.0))
-			unit.move_speed = unit.base_speed
-			unit.weapon = base_pw
-			unit._refresh_weapon_derived()
+			st["paladin_pd_off"] = not bool(st.get("paladin_pd_off", true))
+			apply_mode(unit)
+			Effects.spawn_text(unit.global_position, "主激光" if st.paladin_pd_off else "反导拦截", Color.SKY_BLUE)
 			Cnc4GdiFx.spawn_ability_cast_burst(unit.global_position, Color(0.55, 0.94, 1.0, 0.90), 38.0)
 			Ra2Sfx.play_voice(unit.data, "move", unit.global_position, 200)
 			return true
 		"allied_cnc4_firehawk_rtb":
 			st["cd_" + id] = cd_val
+			if int(st.get("secondary_index",0)) > 0:
+				st.rocket_rtb = true
+				st.secondary_index = 0
+				st.secondary_left = float(unit.data.cnc4_secondary_weapon.reload)
 			var w_fh = unit._battle_world()
 			var home_fh = Cnc4Progression.find_crawler(w_fh, unit.side) if w_fh != null else null
 			st["clip_reloading"] = true
@@ -744,12 +761,58 @@ static func tick_research(u,st: Dictionary,dt: float) -> void:
 				if ally != u and AlliedAbilities.alive(ally) and ally.embarked_in == null and BattleRequest.friendly(ally.side,u.side) and ally.global_position.distance_to(u.global_position) <= 250.0:
 					ally.add_buff("cnc4_escort",2.0*BattleClock.NORMAL_SCALE,0.25,"旗舰护航")
 
+const NativeAssets = preload("res://scripts/render/native_assets.gd")
+const _AUTO_W = preload("res://scripts/units/auto_w.gd")
+
 static func tick(unit, delta: float) -> void:
 	if not AlliedAbilities.alive(unit) or not unit.data.has("cnc4_model"):
+		return
+	var u_sp: Dictionary = unit.special
+	if not NativeAssets.is_gdi(unit.data):
+		# Non-GDI 3D models (e.g. RA3 Soviet R3S_*) only need external C&C4 buff/debuff timers.
+		if u_sp.is_empty():
+			return
+		if u_sp.has("cnc4_rapid_left"):
+			var rl_ng := float(u_sp["cnc4_rapid_left"]) - delta
+			if rl_ng <= 0.0:
+				u_sp.erase("cnc4_rapid_left")
+			else:
+				u_sp["cnc4_rapid_left"] = rl_ng
+				if unit._cd_timer > 0.0:
+					unit._cd_timer = maxf(0.0, unit._cd_timer - delta * 0.35)
+		if u_sp.has("cnc4_mirror_left"):
+			var ml_ng := float(u_sp["cnc4_mirror_left"]) - delta
+			if ml_ng <= 0.0: u_sp.erase("cnc4_mirror_left")
+			else: u_sp["cnc4_mirror_left"] = ml_ng
+		if u_sp.has("cnc4_temp_shield_left"):
+			var tsl_ng := float(u_sp["cnc4_temp_shield_left"]) - delta
+			if tsl_ng <= 0.0 or float(u_sp.get("cnc4_temp_shield", 0.0)) <= 0.0:
+				u_sp.erase("cnc4_temp_shield_left")
+				u_sp.erase("cnc4_temp_shield")
+				u_sp.erase("cnc4_temp_shield_max")
+			else:
+				u_sp["cnc4_temp_shield_left"] = tsl_ng
+		if u_sp.has("cnc4_dodge_debuff_t"):
+			var dt_ng := float(u_sp["cnc4_dodge_debuff_t"]) - delta
+			if dt_ng <= 0.0:
+				u_sp.erase("cnc4_dodge_debuff_t")
+				u_sp.erase("cnc4_dodge_debuff_v")
+			else:
+				u_sp["cnc4_dodge_debuff_t"] = dt_ng
 		return
 	if unit.unit_id in Cnc4Progression.CRAWLER_MCVS:
 		Cnc4Progression.Mining.tick_mobile(unit,delta)
 	var st := _state(unit)
+	if st.has("landing_left"):
+		st.landing_left -= delta
+		if st.landing_left <= 0.0:
+			st.erase("landing_left")
+			apply_mode(unit)
+			Cnc4GdiFx.spawn_groundpound_fx(unit.global_position,60.0)
+	if unit.unit_id == "C4GDI_MCV_SUP":
+		preload("res://scripts/units/cnc4_secondary.gd").support(unit,st,delta)
+	if unit.data.has("cnc4_secondary_weapon"):
+		preload("res://scripts/units/cnc4_secondary.gd").tick(unit,st,delta)
 	if st.has("repair_elapsed") or st.get("armor_mode",false): tick_research(unit,st,delta)
 	if st.has("manual_remaining"):
 		st.manual_remaining = float(st.manual_remaining)-delta
@@ -758,39 +821,43 @@ static func tick(unit, delta: float) -> void:
 			st["clip_ammo"] = clip_max(unit)
 			st["clip_reloading"] = false
 			st["clip_reload_acc"] = 0.0
-	for k in st.keys():
-		if k.begins_with("cd_") or k.begins_with("act_"):
+	var erase_keys: Array = []
+	for k in st:
+		if k is String and ((k as String).begins_with("cd_") or (k as String).begins_with("act_")):
 			var v := float(st[k]) - delta
 			if v <= 0.0:
-				st.erase(k)
+				erase_keys.append(k)
 			else:
 				st[k] = v
+	for ek in erase_keys:
+		st.erase(ek)
 
 	# Active fire-rate boost for Hunter Overcharge / Orca Rapid Reload / RapidFire power
 	if Native.legacy() and is_active(unit, "allied_cnc4_overcharge") and unit._cd_timer > 0.0:
 		unit._cd_timer = maxf(0.0, unit._cd_timer - delta * 0.30)
 	if is_active(unit, "allied_cnc4_reload") and unit._cd_timer > 0.0:
 		unit._cd_timer = maxf(0.0, unit._cd_timer - delta * 0.65)
-	if unit.special.has("cnc4_rapid_left"):
-		var rl := float(unit.special["cnc4_rapid_left"]) - delta
-		if rl <= 0.0:
-			unit.special.erase("cnc4_rapid_left")
-		else:
-			unit.special["cnc4_rapid_left"] = rl
-			if unit._cd_timer > 0.0:
-				unit._cd_timer = maxf(0.0, unit._cd_timer - delta * 0.35)
-	if unit.special.has("cnc4_mirror_left"):
-		var ml := float(unit.special["cnc4_mirror_left"]) - delta
-		if ml <= 0.0: unit.special.erase("cnc4_mirror_left")
-		else: unit.special["cnc4_mirror_left"] = ml
-	if unit.special.has("cnc4_temp_shield_left"):
-		var tsl := float(unit.special["cnc4_temp_shield_left"]) - delta
-		if tsl <= 0.0 or float(unit.special.get("cnc4_temp_shield", 0.0)) <= 0.0:
-			unit.special.erase("cnc4_temp_shield_left")
-			unit.special.erase("cnc4_temp_shield")
-			unit.special.erase("cnc4_temp_shield_max")
-		else:
-			unit.special["cnc4_temp_shield_left"] = tsl
+	if not u_sp.is_empty():
+		if u_sp.has("cnc4_rapid_left"):
+			var rl := float(u_sp["cnc4_rapid_left"]) - delta
+			if rl <= 0.0:
+				u_sp.erase("cnc4_rapid_left")
+			else:
+				u_sp["cnc4_rapid_left"] = rl
+				if unit._cd_timer > 0.0:
+					unit._cd_timer = maxf(0.0, unit._cd_timer - delta * 0.35)
+		if u_sp.has("cnc4_mirror_left"):
+			var ml := float(u_sp["cnc4_mirror_left"]) - delta
+			if ml <= 0.0: u_sp.erase("cnc4_mirror_left")
+			else: u_sp["cnc4_mirror_left"] = ml
+		if u_sp.has("cnc4_temp_shield_left"):
+			var tsl := float(u_sp["cnc4_temp_shield_left"]) - delta
+			if tsl <= 0.0 or float(u_sp.get("cnc4_temp_shield", 0.0)) <= 0.0:
+				u_sp.erase("cnc4_temp_shield_left")
+				u_sp.erase("cnc4_temp_shield")
+				u_sp.erase("cnc4_temp_shield_max")
+			else:
+				u_sp["cnc4_temp_shield_left"] = tsl
 	# Active C&C4 healer beams (Engineer, Dozer, Spanner, Archangel 3-beam)
 	if bool(unit.data.get("cnc4_healer", false)):
 		_tick_healer_beams(unit, delta)
@@ -891,16 +958,22 @@ static func tick(unit, delta: float) -> void:
 		return
 
 	# AI auto-cast for enemy/AI C&C4 units (player native Q/E stays under player control; suppressed in perf benchmarks)
-	if unit.side != "ally" and not preload("res://scripts/units/auto_w.gd").benchmark_suppressed():
+	if unit.side != "ally" and not _AUTO_W.benchmark_suppressed():
 		_tick_auto(unit, delta)
 
 static func _tick_auto(unit, delta: float) -> void:
+	var world = unit._battle_world()
+	var delay_rng: Vector2 = preload("res://scripts/world/cnc4_skirmish_ai.gd").unit_ability_delay_range(world, unit.side)
+	if delay_rng.x < 0.0:
+		return
 	var st := _state(unit)
+	var gate := float(st.get("auto_gate", 0.45))
 	var acc := float(st.get("auto_acc", 0.0)) + delta
-	if acc < 0.45:
+	if acc < gate:
 		st["auto_acc"] = acc
 		return
 	st["auto_acc"] = 0.0
+	st["auto_gate"] = randf_range(delay_rng.x, maxf(delay_rng.x, delay_rng.y))
 	var has_target: bool = AlliedAbilities.alive(unit.attack_target)
 	var dist: float = unit.global_position.distance_to(unit.attack_target.global_position) if has_target else 9999.0
 	var rng := float(unit.weapon.get("range", 280.0))
@@ -1006,6 +1079,15 @@ static func clip_ammo(actor) -> int:
 		return int(st["orca_ammo"])
 	return cmax
 
+static func is_reloading(actor) -> bool:
+	if not is_instance_valid(actor):
+		return false
+	var cs := clip_spec(actor)
+	if cs.is_empty():
+		return false
+	var st := _state(actor)
+	return bool(st.get("clip_reloading", false))
+
 static func clip_reload_frac(actor) -> float:
 	var cs := clip_spec(actor)
 	if cs.is_empty():
@@ -1024,6 +1106,11 @@ static func clip_reload_frac(actor) -> float:
 	return clampf(float(st.get("clip_reload_acc", 0.0)) / reload_t, 0.0, 1.0)
 
 static func tick_clip(actor, delta: float) -> void:
+	if actor == null:
+		return
+	var w: Dictionary = actor.weapon if (actor is Unit or actor is Building) else {}
+	if w.is_empty() or not w.has("cnc4_clip"):
+		return
 	var cs := clip_spec(actor)
 	if cs.is_empty():
 		return
@@ -1117,6 +1204,9 @@ static func on_unit_shot(unit) -> void:
 static func prepare_fire(actor, _target) -> bool:
 	if not is_instance_valid(actor) or not actor.data.has("cnc4_model"):
 		return true
+	if actor is Unit and weapons_locked(actor): return false
+	if actor is Unit and actor.unit_id == "C4GDI_MCV_SUP" and _target is Unit and _target.is_air_target(): return false
+	if actor is Unit and actor.data.has("cnc4_secondary_weapon") and _target is Unit and _target.is_air_target() and not CombatMath.can_hit_air(actor.weapon): return false
 	if actor is Unit and (_state(actor).has("manual_remaining") or _state(actor).get("armor_mode",false) or _state(actor).has("repair_elapsed")): return false
 	if not Cnc4Progression.crawler_weapon_unlocked(actor):
 		return false
@@ -1165,8 +1255,8 @@ const FOREIGN_ARMOR := {
 	"DEST":"medium_ground", "AEGIS":"medium_ground", "SUB":"medium_ground", "HYD":"medium_ground",
 	"SAPC":"medium_ground", "YHVR":"medium_ground", "LCRF":"medium_ground", "R3MIRAGE":"medium_ground",
 	"R3TESLA":"medium_ground", "R3REAPER":"medium_ground", "R3S_MINER":"medium_ground", "R3S_FROG":"medium_ground",
-	"R3S_RAY":"medium_ground", "R3S_SPUT":"medium_ground",
-	"DRON":"light", "FV":"light", "DLPH":"light", "SQD":"light",
+	"R3S_HAMMER":"medium_ground", "R3S_RAY":"medium_ground", "R3S_SPUT":"medium_ground",
+	"ROBO":"medium_ground", "CDEST":"medium_ground", "R3S_BIKE":"light", "DRON":"light", "FV":"light", "DLPH":"light", "SQD":"light",
 	"R3S_DRONE":"light", "R3S_SICKLE":"light",
 	"GTGCAN":"reinforced", "ATESLA":"reinforced", "TESLA":"reinforced", "YAPSYT":"reinforced",
 	"NABNKR":"reinforced", "NATBNK":"reinforced", "GAWALL":"reinforced", "NAWALL":"reinforced",
@@ -1443,6 +1533,11 @@ static func draw_ammo_bar(actor) -> void:
 	var anchor := Vector2(bar.get_center().x, bar.position.y - 9.0)
 	draw_ammo_bar_on(actor, actor, anchor, bar.size.x)
 
+static func draw_ammo_bar_ra3_map(canvas: CanvasItem, actor, screen_pos: Vector2, show_hp: bool) -> void:
+	var building := actor is Building
+	var offset := (-13.0 if building else -12.0) if show_hp else -4.0
+	draw_ammo_bar_on(canvas, actor, screen_pos + Vector2(0.0, offset), 54.0 if building else 40.0)
+
 ## Shared screen-space / local-space renderer used by both 2D Unit/Building._draw and Ra3World3DStage._draw_screen_overlay
 static func draw_ammo_bar_on(canvas: CanvasItem, actor, anchor: Vector2, shield_w := 44.0) -> void:
 	if not is_instance_valid(canvas) or not is_instance_valid(actor) or actor._dead:
@@ -1528,6 +1623,9 @@ static func damage_laser_line(unit: Unit, primary, end: Vector2, weapon: Diction
 			continue
 		if victim is Unit and victim.embarked_in != null:
 			continue
+		# 平面投影相交不等于同一高度。穿透沿用本次开火的目标层。
+		var airborne := victim is Unit and (victim as Unit).is_air_target()
+		if not (weapon.get("ra2_aa",false) if airborne else weapon.get("ra2_ag",true)): continue
 		var intersects := false
 		if victim is Building:
 			var poly: PackedVector2Array = victim.footprint_poly()
@@ -1615,6 +1713,21 @@ static func can_repair(unit, target) -> bool:
 static func repair_range(unit, target) -> float:
 	return float(unit.weapon.get("range", 210.0)) + float(target.radius)
 
+# GDIAircraftD: the emitters cover overlapping 180 degree sectors.
+static func _beam_slot(unit,target,used: Array) -> int:
+	if unit.unit_id != "C4GDI_ARCHANGEL": return 0
+	var angle: float = rad_to_deg(float(unit.hull_angle)-unit.global_position.angle_to_point(target.global_position))
+	var best := -1
+	var distance := 90.001
+	for i in 4:
+		if i in used: continue
+		var offset := absf(wrapf(angle-45.0-i*90.0,-180.0,180.0))
+		if offset < distance:
+			distance = offset
+			best = i
+	if best >= 0: used.append(best)
+	return best
+
 static func _repair_one(unit, target, slot: int) -> void:
 	var amount := float(unit.weapon.damage)
 	if target is Building:
@@ -1636,7 +1749,8 @@ static func _tick_healer_beams(unit, delta: float) -> void:
 	st["heal_acc"] = acc
 	if acc + 0.000001 < cd:
 		return
-	var max_targets := 3 if unit.unit_id == "C4GDI_ARCHANGEL" else 1
+	var used_beams := []
+	var max_targets := 4 if unit.unit_id == "C4GDI_ARCHANGEL" else 1
 	var arch_mode := str(st.get("arch_mode", "heal")) if unit.unit_id == "C4GDI_ARCHANGEL" else "heal"
 	if arch_mode == "buff" or arch_mode == "debuff":
 		var rng_m := float(unit.weapon.get("range", 310.0))
@@ -1648,15 +1762,17 @@ static func _tick_healer_beams(unit, delta: float) -> void:
 			if arch_mode == "buff" and not is_ally: continue
 			if arch_mode == "debuff" and is_ally: continue
 			if cand.global_position.distance_to(unit.global_position) > rng_m + float(cand.radius): continue
-			var arch_bone := "FXBEAM0" + str(mini(3, hits + 1))
+			var emitter := _beam_slot(unit,cand,used_beams)
+			if emitter < 0: continue
+			var arch_bone: String = Cnc4GdiFx.BONES[unit.unit_id][emitter]
 			var arch_orig: Vector2 = unit._ra3_model.bone_world(arch_bone) if (unit._ra3_model != null and unit._ra3_model.has_method("bone_world") and unit._ra3_model.bone_indices.has(arch_bone)) else unit.global_position
-			var arch_end: Vector2 = cand.global_position if Ra3World3DStage.stage_active_for_actor(unit) else Effects.hit_position(cand)
+			var arch_end: Vector2 = Cnc4GdiFx.beam_endpoint(unit, cand)
 			if arch_mode == "buff":
 				cand.add_buff("attack", 2.2 * BattleClock.NORMAL_SCALE, 0.25, "大天使增伤光束")
-				Cnc4GdiFx.spawn_laser(arch_orig, arch_end, Color(1.0, 0.85, 0.30, 0.92), 5.0, 0.32, "FXGDIHealingBeam", "FXLaserOverlay", unit, arch_bone, hits, cand)
+				Cnc4GdiFx.spawn_laser(arch_orig, arch_end, Color(1.0, 0.85, 0.30, 0.92), 5.0, 0.32, "FXGDIHealingBeam", "FXLaserOverlay", unit, arch_bone, emitter, cand)
 			else:
 				cand.add_buff("cnc4_atk_debuff", 2.2 * BattleClock.NORMAL_SCALE, 0.25, "大天使削弱光束")
-				Cnc4GdiFx.spawn_laser(arch_orig, arch_end, Color(0.95, 0.36, 0.88, 0.92), 5.0, 0.32, "FXGDIHealingBeam", "FXLaserOverlay", unit, arch_bone, hits, cand)
+				Cnc4GdiFx.spawn_laser(arch_orig, arch_end, Color(0.95, 0.36, 0.88, 0.92), 5.0, 0.32, "FXGDIHealingBeam", "FXLaserOverlay", unit, arch_bone, emitter, cand)
 			hits += 1
 		if hits > 0:
 			st.heal_acc = 0.0
@@ -1668,32 +1784,73 @@ static func _tick_healer_beams(unit, delta: float) -> void:
 	if can_repair(unit, priority):
 		if unit.global_position.distance_to(priority.global_position) > repair_range(unit, priority):
 			return
-		_repair_one(unit, priority, healed)
+		_repair_one(unit, priority, _beam_slot(unit,priority,used_beams))
 		healed += 1
 	elif float(st.get("repair_scan", 0.0)) > delta:
 		st.repair_scan -= delta
 		return
+	var up: Vector2 = unit.global_position
+	var base_rng: float = float(unit.weapon.get("range", 210.0))
+	var friend_sides: Array[String] = [unit.side]
+	if world is Battle:
+		var teams: Dictionary = BattleRequest.house_teams
+		var my_t = teams.get(unit.side)
+		if my_t != null:
+			for s_name in teams:
+				if str(s_name) != unit.side and teams[s_name] == my_t:
+					friend_sides.append(str(s_name))
 	var cleansed: Array = []
 	if bool(unit.data.get("cnc4_engineer", false)) and healed < max_targets:
-		for cand in world.units:
-			if cand == priority or not can_cleanse_parasite(unit, cand) or not can_repair(unit, cand): continue
-			if unit.global_position.distance_to(cand.global_position) > repair_range(unit, cand): continue
-			_repair_one(unit, cand, healed)
-			cleansed.append(cand)
-			healed += 1
+		var u_lists: Array = []
+		if world is Battle:
+			for fs in friend_sides: u_lists.append(world._units_for_side(fs))
+		else:
+			u_lists.append(world.units)
+		for ul in u_lists:
 			if healed >= max_targets: break
-	for group in [world.units, world.buildings]:
-		if healed >= max_targets: break
-		for cand in group:
-			if cand == priority or cand in cleansed or not can_repair(unit, cand): continue
-			if unit.global_position.distance_to(cand.global_position) > repair_range(unit, cand): continue
-			_repair_one(unit, cand, healed)
-			healed += 1
+			for cand in ul:
+				if cand == unit or cand == priority or not is_instance_valid(cand) or cand._dead or cand.hp <= 0.0: continue
+				if cand.special.is_empty(): continue
+				var cp: Vector2 = cand.global_position
+				var rr: float = base_rng + float(cand.radius)
+				if absf(cp.x - up.x) > rr or absf(cp.y - up.y) > rr or up.distance_squared_to(cp) > rr * rr: continue
+				if not can_cleanse_parasite(unit, cand) or not can_repair(unit, cand): continue
+				var emitter := _beam_slot(unit,cand,used_beams)
+				if emitter < 0: continue
+				_repair_one(unit,cand,emitter)
+				cleansed.append(cand)
+				healed += 1
+				if healed >= max_targets: break
+	if healed < max_targets:
+		var groups: Array = []
+		if world is Battle:
+			for fs in friend_sides: groups.append(world._units_for_side(fs))
+			for fs in friend_sides: groups.append(world._buildings_for_side(fs))
+		else:
+			groups.append(world.units)
+			groups.append(world.buildings)
+		var is_eng := bool(unit.data.get("cnc4_engineer", false))
+		for group in groups:
 			if healed >= max_targets: break
+			for cand in group:
+				if cand == unit or cand == priority or not is_instance_valid(cand) or cand._dead or cand.hp <= 0.0: continue
+				if cand.hp >= cand.max_hp and (not is_eng or cand.special.is_empty()): continue
+				var cp: Vector2 = cand.global_position
+				var rr: float = base_rng + float(cand.radius)
+				if absf(cp.x - up.x) > rr or absf(cp.y - up.y) > rr or up.distance_squared_to(cp) > rr * rr: continue
+				if not cleansed.is_empty() and cand in cleansed: continue
+				if not can_repair(unit, cand): continue
+				var emitter := _beam_slot(unit,cand,used_beams)
+				if emitter < 0: continue
+				_repair_one(unit,cand,emitter)
+				healed += 1
+				if healed >= max_targets: break
 	if healed == 0:
 		st.repair_scan = 0.2
+		st.erase("healed_recently")
 		return
 	st.erase("repair_scan")
+	st["healed_recently"] = true
 	st.heal_acc = 0.0
 	if not str(unit.weapon.get("report", "")).is_empty():
 		Ra2Sfx.play_weapon(unit.weapon, unit.global_position)
@@ -1729,27 +1886,42 @@ static func _tick_point_defense(unit, delta: float) -> void:
 	if world == null or world.projectiles_root == null or unit._stun_timer > 0.0:
 		return
 	var st := _state(unit)
-	if bool(st.get("paladin_pd_off", false)):
+	if bool(st.get("paladin_pd_off", true)):
 		return
 	var acc := float(st.get("pd_acc", 0.0)) + delta
-	if acc < 0.45:
+	if acc < 0.7:
 		st["pd_acc"] = acc
 		return
-	st["pd_acc"] = 0.0
+	st["pd_acc"] = 0.7
+	var fired := 0
+	var mounts = preload("res://scripts/units/cnc4_mounts.gd")
+	var used := []
 	for p in world.projectiles_root.get_children():
 		if not (p is Projectile) or not is_instance_valid(p) or p.is_queued_for_deletion():
 			continue
 		if BattleRequest.friendly(str(p.owner_side), unit.side):
 			continue
-		if p.global_position.distance_to(unit.global_position) <= 260.0:
+		if p._detonated or p.attacker_bonus.get("uninterceptable",false): continue
+		if not p.cnc4_visual.get("targetable_missile",p.attack_type in ["missile","rocket"] and not p.ra2_arcing): continue
+		if p.global_position.distance_to(unit.global_position) <= 400.0:
 			# EA GDIAircraftP.xml ModuleTag_AntiRocketLaserDraw1..4: FXSightLaser x FXEnergyBeam
-			var pd_muzzle: Vector2 = unit._weapon_muzzle(0) if unit.has_method("_weapon_muzzle") else unit.global_position
+			var bone := ""
+			for slot in mounts.PD:
+				if slot[5] in used or not mounts.inside(unit,p,slot): continue
+				bone = slot[5]
+				used.append(bone)
+				mounts.track(unit,slot,p,acc)
+				break
+			if bone.is_empty(): continue
+			var pd_muzzle: Vector2 = mounts.muzzle(unit,bone,unit.global_position)
 			var p_lift := maxf(1.6, float(p.presentation_lift(0.0)) / 11.0)
-			Cnc4GdiFx.spawn_laser(pd_muzzle, p.global_position, Color(0.65, 0.96, 1.0, 0.98), 5.0, 0.20, "FXSightLaser", "FXEnergyBeam", unit, "FXWEAPON01", 0, null, 0.0, p_lift)
+			Cnc4GdiFx.spawn_laser(pd_muzzle, p.global_position, Color(0.65, 0.96, 1.0, 0.98), 5.0, 0.20, "FXSightLaser", "FXEnergyBeam", unit, bone, 0, null, 0.0, p_lift)
 			Cnc4GdiFx.spawn_ability_cast_burst(p.global_position, Color(0.55, 0.94, 1.0, 0.9), 18.0)
 			Ra2Sfx.play_weapon(unit.weapon, unit.global_position)
 			p.queue_free()
-			return
+			st["pd_acc"] = 0.0
+			fired += 1
+			if fired == 4: return
 
 ## Mastodon EA GDIVehicleLSweepWeapon (4-shot sweeping sonic cannon while moving) + independent dual AA/AG rocket pods
 static func trigger_mastodon_sweep(unit, target_pos: Vector2) -> void:
@@ -1800,45 +1972,6 @@ static func _tick_mastodon_combat(unit, delta: float) -> void:
 			p.target_point = pt
 			world.projectiles_root.add_child(p)
 			Ra2Sfx.play_weapon(unit.weapon, sw_muzzle)
-	# 2. Independent dual AA/AG rocket pods (GDIVehicleLRocketWeapon)
-	var sec: Dictionary = unit.data.get("cnc4_secondary_weapon", {})
-	if sec.is_empty():
-		return
-	var rcd := float(st.get("sec_rocket_cd", 0.0)) - delta
-	if rcd > 0.0:
-		st["sec_rocket_cd"] = rcd
-		return
-	var rng := float(sec.get("range", 340.0))
-	var best = null
-	var best_score := -1.0
-	for cand in world.units:
-		if not AlliedAbilities.alive(cand) or BattleRequest.friendly(cand.side, unit.side) or cand.embarked_in != null:
-			continue
-		var d: float = cand.global_position.distance_to(unit.global_position)
-		if d > rng + float(cand.radius): continue
-		var sc := (2000.0 if cand.is_air_target() else 1000.0) - d
-		if cand != unit.attack_target: sc += 180.0
-		if sc > best_score:
-			best_score = sc
-			best = cand
-	if best != null:
-		st["sec_rocket_cd"] = float(sec.get("cooldown", 1.65))
-		var rdmg := float(sec.get("damage", 40.0)) * Cnc4Progression.unit_damage_mult(unit)
-		for bi in 2:
-			var barrel_sign := -1.0 if bi == 0 else 1.0
-			var off: Vector2 = Vector2.from_angle(unit.hull_angle).orthogonal() * (barrel_sign * 12.0)
-			var r_orig: Vector2 = unit.global_position + off
-			var r_bone := "FXMISSILE0" + str(bi + 1)
-			if unit._ra3_model != null and unit._ra3_model.has_method("bone_world"):
-				if unit._ra3_model.bone_indices.has(r_bone):
-					r_orig = unit._ra3_model.bone_world(r_bone)
-				else:
-					r_orig = unit._weapon_muzzle(bi)
-			Cnc4GdiFx.fire_paired_weapon(unit, best, r_orig, sec)
-			var mp := Projectile.new()
-			mp.setup(r_orig, best, sec, rdmg, {}, unit.side, unit, true)
-			world.projectiles_root.add_child(mp)
-		Ra2Sfx.play(str(sec.get("report", "CNC4_C4GDI_TALON_fire")), unit.global_position)
 
 ## Mammoth Tank EA GDIVehicleDTauntTargetWeapon: periodic & active taunt laser forcing enemies to target Mammoth
 static func apply_taunt(mammoth, victim, duration: float = 2.5) -> void:
@@ -1851,10 +1984,7 @@ static func apply_taunt(mammoth, victim, duration: float = 2.5) -> void:
 	victim.attack_target = mammoth
 	if victim.has_method("order_attack"):
 		victim.order_attack(mammoth)
-	# EA GDIVehicleD.xml ModuleTag_TauntLaserDraw: FXObeliskLaser x FXEnergyBeam anchored to turret
-	var t_muzzle: Vector2 = mammoth._weapon_muzzle(0) if mammoth.has_method("_weapon_muzzle") else mammoth.global_position
-	var t_end: Vector2 = victim.global_position if Ra3World3DStage.stage_active_for_actor(mammoth) else Effects.hit_position(victim)
-	Cnc4GdiFx.spawn_laser(t_muzzle, t_end, Color(1.0, 0.36, 0.16, 0.95), 5.0, 0.45, "FXObeliskLaser", "FXEnergyBeam", mammoth, "FXWEAPON01", 0, victim)
+	Cnc4GdiFx.spawn_taunt_laser(mammoth, victim)
 
 static func _tick_mammoth_taunt(unit, delta: float) -> void:
 	var world = unit._battle_world()
@@ -1868,7 +1998,7 @@ static func _tick_mammoth_taunt(unit, delta: float) -> void:
 	if tcd > 0.0:
 		st["taunt_laser_cd"] = tcd
 		return
-	var rng := float(cfg.get("range", 280.0))
+	var rng := float(cfg.get("range", 250.0))
 	var dur := float(cfg.get("duration", 2.5))
 	var best = null
 	var best_d := rng

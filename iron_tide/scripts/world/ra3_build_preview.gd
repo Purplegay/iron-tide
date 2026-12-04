@@ -54,6 +54,7 @@ uniform vec4 region_uv = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec4 tint_color : source_color = vec4(0.65, 1.0, 0.75, 0.72);
 uniform vec4 house_color = vec4(0.3411764706, 0.6588235294, 1.0, 1.0);
 uniform bool apply_house_remap = true;
+uniform float anchor_x = 0.0;
 uniform float anchor_y = 0.34;
 uniform float cam_z_bias = 0.25;
 
@@ -73,7 +74,7 @@ void vertex() {
 	float sy = length(MODEL_MATRIX[1].xyz);
 	float sz = length(MODEL_MATRIX[2].xyz);
 	float forward_clear = sy * 0.30 + cam_z_bias;
-	vec3 world_origin = MODEL_MATRIX[3].xyz + cam_up * (sy * anchor_y) + cam_back * forward_clear;
+	vec3 world_origin = MODEL_MATRIX[3].xyz + cam_right * (sx * anchor_x) + cam_up * (sy * anchor_y) + cam_back * forward_clear;
 	mat4 bb = mat4(
 		vec4(cam_right * sx, 0.0),
 		vec4(cam_up * sy, 0.0),
@@ -117,6 +118,14 @@ var _cnc4_cache: Dictionary = {} # key -> {"root": Node3D, "mats": Array[ShaderM
 var _active_cnc4_key := ""
 var _bb_mesh: MeshInstance3D = null
 var _bb_mat: ShaderMaterial = null
+var _proj_edges_cache := PackedVector2Array()
+var _proj_edges_cam_rev: int = -1
+var _proj_edges_rev: int = -1
+var _proj_edges_vp_rect := Rect2()
+var _proj_exp_cache := PackedVector2Array()
+var _proj_exp_cam_rev: int = -1
+var _proj_exp_rev: int = -1
+var _proj_exp_vp_rect := Rect2()
 var _last_req: Dictionary = {}
 
 static func _get_ghost_3d_shader() -> Shader:
@@ -470,17 +479,34 @@ func _sync_billboard_ghost(stage, bid: String, bd: Dictionary, pos: Vector2, ok:
 	var faction := str(bd.get("faction", "allied"))
 	var house := HouseColor.player_building_preview_color(faction)
 	var tint := Color(0.68, 1.0, 0.78, 0.72) if ok else Color(1.0, 0.42, 0.40, 0.68)
+	var fp_off := Vector2.ZERO
+	var art_shift := Vector2.ZERO
+	if not WallArt.is_wall(bd):
+		var fpoly := Building.placement_poly(bd, -1)
+		if fpoly.size() >= 3:
+			for fp in fpoly:
+				fp_off += fp
+			fp_off /= float(fpoly.size())
+			if not fp_off.is_zero_approx():
+				var rot := fp_off.rotated(-Iso.eff_angle())
+				art_shift = Vector2(rot.x, rot.y / Building.ART_GROUND_K)
+	var foot_px := RA2Art.anchor(art, [0])
+	var rad := float(bd.get("radius", 30.0))
+	var base_px := (Vector2(-foot_px.x, rad * 0.35 - foot_px.y) if foot_px != Vector2.ZERO else Vector2(-fsz.x * 0.5, -fsz.y * 0.84)) - art_shift
+	var anchor_x := (base_px.x + fsz.x * 0.5) / fsz.x
+	var anchor_y := -(base_px.y + fsz.y * 0.5) / fsz.y
 	_bb_mat.set_shader_parameter("sprite_tex", tex)
 	_bb_mat.set_shader_parameter("region_uv", Vector4(u0, v0, du, dv))
 	_bb_mat.set_shader_parameter("house_color", Color(house.r, house.g, house.b, 1.0))
 	_bb_mat.set_shader_parameter("apply_house_remap", true)
 	_bb_mat.set_shader_parameter("tint_color", tint)
-	_bb_mat.set_shader_parameter("anchor_y", 0.34)
+	_bb_mat.set_shader_parameter("anchor_x", anchor_x)
+	_bb_mat.set_shader_parameter("anchor_y", anchor_y)
 	_bb_mat.set_shader_parameter("cam_z_bias", 0.35)
 
 	var w3: float = (fsz.x / stage.world_px_per_3d) * 1.10
 	var h3: float = (fsz.y / stage.world_px_per_3d) * 1.10
-	_bb_mesh.position = stage.world_2d_to_3d(pos, true, 0.08)
+	_bb_mesh.position = stage.world_2d_to_3d(pos + fp_off, true, 0.08)
 	_bb_mesh.scale = Vector3(w3, h3, 1.0)
 	_bb_mesh.visible = true
 
@@ -497,9 +523,27 @@ func draw_ground_overlay(stage, canvas: Control) -> void:
 	# 1. Build-range territory boundaries (cyan = current buildable reach, green = new reach after placement)
 	var brp = battle.build_range_preview
 	if brp != null and not brp.edges.is_empty():
-		_draw_projected_segments(stage, canvas, brp.edges, Color(0.01, 0.12, 0.18, 0.72), Color(0.30, 0.88, 1.0, 0.90))
+		var crev: int = stage._cam_view_rev
+		var vrect: Rect2 = stage._vp_container.get_global_rect() if stage._vp_container != null else Rect2()
+		if _proj_edges_cam_rev != crev or _proj_edges_rev != brp.edges_rev or _proj_edges_vp_rect != vrect:
+			_proj_edges_cache = _project_segments_cached(stage, brp.edges)
+			_proj_edges_cam_rev = crev
+			_proj_edges_rev = brp.edges_rev
+			_proj_edges_vp_rect = vrect
+		if not _proj_edges_cache.is_empty():
+			canvas.draw_multiline(_proj_edges_cache, Color(0.01, 0.12, 0.18, 0.72), 4.2, true)
+			canvas.draw_multiline(_proj_edges_cache, Color(0.30, 0.88, 1.0, 0.90), 2.0, true)
 	if brp != null and not brp.expansion_edges.is_empty():
-		_draw_projected_segments(stage, canvas, brp.expansion_edges, Color(0.02, 0.16, 0.04, 0.76), Color(0.55, 1.0, 0.35, 0.96))
+		var crev2: int = stage._cam_view_rev
+		var vrect2: Rect2 = stage._vp_container.get_global_rect() if stage._vp_container != null else Rect2()
+		if _proj_exp_cam_rev != crev2 or _proj_exp_rev != brp.expansion_edges_rev or _proj_exp_vp_rect != vrect2:
+			_proj_exp_cache = _project_segments_cached(stage, brp.expansion_edges)
+			_proj_exp_cam_rev = crev2
+			_proj_exp_rev = brp.expansion_edges_rev
+			_proj_exp_vp_rect = vrect2
+		if not _proj_exp_cache.is_empty():
+			canvas.draw_multiline(_proj_exp_cache, Color(0.02, 0.16, 0.04, 0.76), 4.2, true)
+			canvas.draw_multiline(_proj_exp_cache, Color(0.55, 1.0, 0.35, 0.96), 2.0, true)
 
 	if _last_req.is_empty():
 		return
@@ -591,11 +635,11 @@ static func _all_on_screen(pts: PackedVector2Array) -> bool:
 			return false
 	return true
 
-func _draw_projected_segments(stage, canvas: Control, segs: PackedVector2Array, bg_col: Color, fg_col: Color) -> void:
+func _project_segments_cached(stage, segs: PackedVector2Array) -> PackedVector2Array:
 	var n := segs.size()
-	if n < 2:
-		return
 	var projected := PackedVector2Array()
+	if n < 2:
+		return projected
 	var i := 0
 	while i + 1 < n:
 		var pa := _surf(stage, segs[i], 0.14)
@@ -604,6 +648,10 @@ func _draw_projected_segments(stage, canvas: Control, segs: PackedVector2Array, 
 			projected.append(pa)
 			projected.append(pb)
 		i += 2
+	return projected
+
+func _draw_projected_segments(stage, canvas: Control, segs: PackedVector2Array, bg_col: Color, fg_col: Color) -> void:
+	var projected := _project_segments_cached(stage, segs)
 	if projected.is_empty():
 		return
 	canvas.draw_multiline(projected, bg_col, 4.2, true)

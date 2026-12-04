@@ -228,6 +228,20 @@ static func data(id:String) -> Dictionary:
 		row.ramp_mask = ramp_mask
 		row.elevation_mask = elevation_mask
 		row.bridge_cell_mask = bridge_cell_mask
+		var has_slope_edges := false
+		var first_elev := -1
+		for ri in ramp_mask.size():
+			if ramp_mask[ri] != 0:
+				has_slope_edges = true
+				break
+			var ev := int(elevation_mask[ri])
+			if ev != 255:
+				if first_elev < 0:
+					first_elev = ev
+				elif ev != first_elev:
+					has_slope_edges = true
+					break
+		row.has_slope_edges = has_slope_edges
 		_cache[id]=row
 	return _cache[id]
 

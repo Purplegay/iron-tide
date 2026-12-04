@@ -9,7 +9,7 @@ static func available(b) -> bool:
 
 static func cast(w) -> void:
 	var b = w.selected_building
-	if not available(b) or not b.is_operational() or b.under_construction:
+	if not available(b) or not b.is_operational() or b.is_building_unfinished():
 		Events.emit_message("建筑尚未就绪")
 		return
 	if b.building_id=="R3S_AIR":

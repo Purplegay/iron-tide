@@ -108,7 +108,8 @@ static func departure_start(building, uid: String, end: Vector2) -> Vector2:
 	if building.building_id in ["R3S_FACT", "R3S_BARR"]:
 		facing = building.cnc4_exit_dir()
 	var start := center + facing * maxf(0.0, building.footprint_clearance(facing) - 32.0)
-	if building.building_id == "GAPILE" and supported(building):
+	var is_ra3_se_pile: bool = building.building_id == "GAPILE" and is_instance_valid(building.battle) and building.battle.has_method("map_layout") and str(building.battle.map_layout()).begins_with("ra3_")
+	if building.building_id == "GAPILE" and supported(building) and not is_ra3_se_pile:
 		start = art_point(building, PORTS.GAPILE.pixel)
 	if yard:
 		# Back up only through continuous water, stopping before the pier.

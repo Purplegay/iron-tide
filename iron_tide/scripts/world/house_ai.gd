@@ -69,7 +69,6 @@ func run_decisions(delta: float, _nbuild: int = 0) -> void:
 		state.erase("subsidy_time")
 	Economy.subsidy(self,delta)
 	advance_construction(delta)
-	if enemy_base=="gdi": _tick_gdi(delta)
 	_tick_oil_retry(delta)
 	if not swarm:
 		Micro.tick(self,delta)
@@ -130,24 +129,14 @@ func _hatch(state: Dictionary, buildings: Array) -> void:
 func _manage_base(state: Dictionary, buildings: Array, units: Array) -> void:
 	var _call_log_scope = _COUNTERS.enter(17) if _COUNTERS.owner != 0 else null
 	place_ready_construction(buildings)
-	if difficulty==6 and enemy_base != "gdi":
+	if difficulty==6:
 		Brutal.house_opening(battle,house_id,Brutal.wall_id(self),state)
 	var next := {}
 	var defense_reserve := 0.0
-	if enemy_base=="gdi" and Cnc4Progression.find_crawler(battle,house_id) is Unit:
-		_recover_base()
-		return
-	if enemy_base=="gdi" and not construction_pending("building"):
-		var mine := Cnc4Progression.Mining.plan(self)
-		if mine.is_finite():
-			next = GameData.get_building(Cnc4Progression.Mining.STATION)
-			if funds-Tactics.committed(battle,house_id)>=float(next.cost):
-				queue_construction(next,mine)
-				next = {}
-	if enemy_base!="gdi" and not battle.owned_building_ids(house_id).has(battle.roster_id("GACNST",house_id)):
+	if not battle.owned_building_ids(house_id).has(battle.roster_id("GACNST",house_id)):
 		_recover_base()
 	elif next.is_empty():
-		if enemy_base not in ["gdi","ra3_soviet"]: defense_reserve = prepare_air_defense(buildings,difficulty)
+		defense_reserve = prepare_air_defense(buildings,difficulty)
 		state.erase("planned_site")
 		next = next_structure(buildings)
 		if not next.is_empty() and funds-Tactics.committed(battle,house_id) >= float(next.cost):
@@ -157,7 +146,7 @@ func _manage_base(state: Dictionary, buildings: Array, units: Array) -> void:
 			if point.is_finite():
 				queue_construction(next,point)
 				next = {}
-	if enemy_base!="gdi": Economy.replace_miners(self)
+	Economy.replace_miners(self)
 	state.reserve = next.get("cost",0) + defense_reserve
 	if not uses_yr_strategy() or Retail.can_train_reserves(self): train_army(buildings,units,next,defense_reserve)
 	# Multiple houses on the same six-second clock can all plan rallies and
@@ -172,7 +161,7 @@ func _manage_base(state: Dictionary, buildings: Array, units: Array) -> void:
 	state.ops_left = float(state.get("ops_left",0))-2.0
 	if state.ops_left <= 0:
 		state.ops_left = 6.0
-		if enemy_base!="gdi": Economy.manage(self)
+		Economy.manage(self)
 		if enemy_base=="soviet": Operations.staff_soviet_defense(self)
 		elif enemy_base=="yuri": Operations.staff_yuri_power(self)
 		Operations.tick(self)
@@ -320,40 +309,6 @@ func place_ready_construction(buildings: Array) -> void:
 			blocked_site_counts.clear()
 
 func next_structure(buildings: Array) -> Dictionary:
-	if battle.roster_faction(house_id) == "ra3_soviet":
-		if construction_pending("building"): return {}
-		var next_t1 := ra3_t1_structure(battle.owned_building_ids(house_id))
-		if next_t1.is_empty() or construction_pending(battle.structure_category(next_t1)): return {}
-		return GameData.get_building(next_t1)
-	if battle.roster_faction(house_id) == "gdi":
-		if construction_pending("defense"): return {}
-		var owned_g: Array = battle.owned_building_ids(house_id)
-		# Only Defense Crawler (C4GDI_CRAWLER_DEF) unlocks GDI defensive structures
-		if not owned_g.has("C4GDI_CRAWLER_DEF"): return {}
-		var gdi_tier := Cnc4Progression.tech_tier(battle, house_id)
-		var pwr: Dictionary = battle._side_power(house_id)
-		var free_p: float = pwr.produced - pwr.drain
-		var def_plan: Array = [
-			["C4GDI_GUARDIAN", 2, 1, 35.0],
-			["C4GDI_MISSILE", 2, 1, 40.0],
-			["C4GDI_BUNKER", 1, 1, 30.0],
-			["C4GDI_FALCON", 2, 2, 50.0],
-			["C4GDI_FOCUS", 2, 2, 55.0],
-			["C4GDI_SKYSTRIKE", 1, 3, 75.0],
-			["C4GDI_CRYSTAL_SHIELD", 1, 3, 80.0],
-			["C4GDI_ION_CANNON", 1, 3, 120.0],
-		]
-		for row in def_plan:
-			var bid := str(row[0])
-			var lim := int(row[1])
-			var req_t := int(row[2])
-			var req_p := float(row[3])
-			if gdi_tier < req_t or free_p < req_p:
-				continue
-			var cnt := buildings.filter(func(b): return b.building_id == bid).size()
-			if cnt < lim and GameData.get_building(bid).size() > 0:
-				return GameData.get_building(bid)
-		return {}
 	# A long tech build must not block recovery after a generator is lost.
 	if Power.needed(self): return GameData.get_building(battle.roster_id("GAPOWR",house_id))
 	if construction_pending("building"): return {}
@@ -410,38 +365,6 @@ func next_structure(buildings: Array) -> Dictionary:
 
 func train_army(buildings: Array, units: Array, next: Dictionary, defense_reserve := 0.0) -> void:
 	if battle.ai_population_full(house_id): return
-	if battle.roster_faction(house_id) == "gdi":
-		var gdi_tier := Cnc4Progression.tech_tier(battle, house_id)
-		if ai_state.get("gdi_wait_queue",false): return
-		var avail_g: float = funds - Tactics.committed(battle, house_id) - float(next.get("cost", 0))
-		for b in buildings:
-			if not (b.building_id in Battle.GDI_CRAWLER_BUILDINGS) or not b.is_operational() or b.under_construction or not b.production.is_empty(): continue
-			var gdi_pool: Array = []
-			if b.building_id == "C4GDI_CRAWLER":
-				gdi_pool = ["C4GDI_TROOPER", "C4GDI_ENGINEER", "C4GDI_BULLDOG", "C4GDI_TALON", "C4GDI_STRIKER", "C4GDI_HUNTER", "C4GDI_WOLF", "C4GDI_TITAN"]
-				if gdi_tier >= 2:
-					gdi_pool.append_array(["C4GDI_COMMANDO", "C4GDI_SHOCKWAVE", "C4GDI_SANDSTORM"])
-				if gdi_tier >= 3:
-					gdi_pool.append_array(["C4GDI_MAMMOTH", "C4GDI_MASTODON", "C4GDI_REFRACTOR"])
-			elif b.building_id == "C4GDI_CRAWLER_SUP":
-				gdi_pool = ["C4GDI_ENGINEER", "C4GDI_SHEPPARD", "C4GDI_HURRICANE", "C4GDI_ORCA", "C4GDI_SPANNER", "C4GDI_PALADIN"]
-				if gdi_tier >= 2:
-					gdi_pool.append_array(["C4GDI_HAMMERHEAD", "C4GDI_FIREHAWK", "C4GDI_CONDUCTOR"])
-				if gdi_tier >= 3:
-					gdi_pool.append_array(["C4GDI_THUNDERHEAD", "C4GDI_ARCHANGEL", "C4GDI_KODIAK"])
-			else:
-				gdi_pool = ["C4GDI_ENGINEER", "C4GDI_TROOPER", "C4GDI_DOZER", "C4GDI_SPARTAN", "C4GDI_LANCER"]
-				if gdi_tier >= 2:
-					gdi_pool.append_array(["C4GDI_ENFORCER", "C4GDI_DEFENDER", "C4GDI_RAIDER", "C4GDI_ARMADILLO"])
-				if gdi_tier >= 3:
-					gdi_pool.append_array(["C4GDI_CAPTAIN", "C4GDI_RHINO", "C4GDI_JUGGERNAUT"])
-			var pick: String = gdi_pool[posmod(units.size() + int(ai_state.get("gdi_pick", 0)), gdi_pool.size())]
-			var ud := GameData.get_unit(pick)
-			var price := float(ud.get("cost", 0))
-			if price > 0.0 and avail_g >= price and b.can_queue(pick) and b.enqueue(pick):
-				ai_state["gdi_pick"] = int(ai_state.get("gdi_pick", 0)) + 1
-				avail_g -= price
-		return
 	var counts := {}
 	var refinery: String = battle.roster_id("GAREFN",house_id)
 	var miner: String = battle.roster_id("CMIN",house_id)
@@ -488,7 +411,7 @@ func choose_combat_unit(line, budget: float, counts: Dictionary, opponents: Arra
 	var best := ""
 	var best_score := -INF
 	var side_faction := battle.roster_faction(house_id)
-	var flagship := "APOC" if side_faction=="soviet" else ("TELE" if side_faction=="yuri" else ("R3S_HAMMER" if side_faction=="ra3_soviet" else "SREF"))
+	var flagship := "APOC" if side_faction=="soviet" else ("TELE" if side_faction=="yuri" else "SREF")
 	var preferred := str(ai_state.get("preferred_recruit", ""))
 	var exp_friendly_yuri: bool = side_faction == "yuri" and BattleRequest.friendly("ally", house_id) and preload("res://scripts/expedition/rules.gd").active()
 	for uid: String in line.buildable:

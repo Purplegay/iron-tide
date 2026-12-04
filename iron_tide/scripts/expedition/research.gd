@@ -554,6 +554,50 @@ class GreenModel extends Control:
 		clip_contents = true
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	var _live: TextureRect
+	var _portrait: Texture2D
+
+	static func model_folder(uid: String) -> String:
+		var data := GameData.get_unit(uid)
+		if data.has("soviet_ra3"):
+			return "res://assets/ra3/soviet/" + uid + "/"
+		return str(data.get("cnc4_model", ""))
+
+	static func fallback_texture(uid: String, folder: String) -> Texture2D:
+		var paths := [GameData.ra2_cameo_path(uid)]
+		if not folder.is_empty():
+			paths = [folder + "portrait.png", folder + "button.png"] + paths
+		for path: String in paths:
+			if path.is_empty(): continue
+			var resolved := AssetIO.resolve_texture_path(path)
+			if ResourceLoader.exists(resolved):
+				var tex := load(resolved) as Texture2D
+				if tex != null: return tex
+		return null
+
+	func _ready() -> void:
+		if id.is_empty() or not preview_parts(id).is_empty(): return
+		var folder := model_folder(id)
+		if not folder.is_empty() and DisplayServer.get_name() != "headless" and AssetIO.has_json(folder + "skin.json") and AssetIO.has_json(folder + "animations.json"):
+			var view = load("res://scripts/ui/unit_showcase.gd").new()
+			add_child(view)
+			view.show_unit(id)
+			if view.actor != null and view.actor._ra3_model != null:
+				_live = view
+				_live.custom_minimum_size = Vector2.ZERO
+				_live.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				_live.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+				_live.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				_live.self_modulate = TINT
+				_live.show_behind_parent = true
+			else:
+				view.free()
+		if _live == null:
+			_portrait = fallback_texture(id, folder)
+		# 展示控件自行驱动旋转，静态头像也无需逐帧查询精灵。
+		set_process(false)
+		queue_redraw()
+
 	func _process(delta: float) -> void:
 		if id.is_empty() or not is_visible_in_tree():
 			return
@@ -661,9 +705,20 @@ class GreenModel extends Control:
 		}
 
 	func _draw() -> void:
-		var parts := preview_parts(id, _elapsed)
-		if parts.is_empty():
-			return
+		if _live == null:
+			if _portrait != null:
+				var dims := _portrait.get_size()
+				var extent := dims * minf(size.x / dims.x, size.y / dims.y)
+				draw_texture_rect(_portrait, Rect2((size - extent) * 0.5, extent), false, TINT)
+			else:
+				var parts := preview_parts(id, _elapsed)
+				if not parts.is_empty():
+					_draw_sprite_parts(parts)
+				else:
+					draw_string(get_theme_default_font(), Vector2(0, size.y * 0.6), "暂无影像", HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, TINT)
+		_draw_badge()
+
+	func _draw_sprite_parts(parts: Dictionary) -> void:
 		_drawn_id = id
 		_drawn_frame = int(parts.frame)
 		_drawn_tur_frame = int(parts.tur_frame)
@@ -679,6 +734,8 @@ class GreenModel extends Control:
 			var tur_src: Rect2 = parts.tur_src
 			var tur_offset: Vector2 = parts.tur_offset
 			RA2Art.draw_sprite(self, tur, Rect2(origin + tur_offset * scale, tur_src.size * scale), tur_src, TINT)
+
+	func _draw_badge() -> void:
 		if elite_marked:
 			var font := get_theme_default_font()
 			if font != null:
@@ -719,7 +776,7 @@ static func intel_panel(screen,box,run:Dictionary,route:Dictionary) -> void:
 	var counts:Dictionary={}
 	for wave in (2 if level>=5 else 1):
 		counts.clear()
-		for id in Campaign.preview_wave_units(run.stage,route,wave):
+		for id in Campaign.preview_wave_units(run.stage,route,wave,int(run.get("cycle",1))):
 			counts[id]=int(counts.get(id,0))+1
 		var section:=VBoxContainer.new()
 		section.size_flags_horizontal=Control.SIZE_EXPAND_FILL

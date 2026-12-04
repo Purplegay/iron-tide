@@ -124,11 +124,15 @@ func run_role(w,role: String) -> void:
 			check(A.Native.protect(ram,30.0,w) == 0.0,"机动防护矩阵")
 		"support":
 			var jet = w.spawn_unit("C4GDI_THUNDERHEAD","ally",pos)
-			enemy.receive_hit(10.0,"laser",{"cnc4_attack":true},jet)
-			check(enemy.buff_value("cnc4_lock") > 0.0,"重力锁定")
+			# 前一轮电解已对共享目标造成伤害。用独立、满血的对地目标验证实际开火。
+			var gravity_target = w.spawn_unit("C4GDI_HUNTER","enemy",pos+Vector2(180,0))
+			var initial_hp: float = gravity_target.hp
+			jet.attack_target = gravity_target
+			jet._fire_shot(gravity_target,true)
+			check(gravity_target.hp < initial_hp and gravity_target.buff_value("cnc4_lock") > 0.0,"重力锁定")
 			P.side_state(w).energy = 0.0
-			P.tick(w,1.0)
-			check(is_equal_approx(P.side_state(w).energy,5.2),"充能电容器")
+			P.tick(w,30.0)
+			check(is_equal_approx(P.side_state(w).energy,10.0),"充能电容器（30 秒 1 档 = 10 点）")
 			var codec = preload("res://scripts/save/battle_snapshot.gd")
 			var snapshot: Dictionary = bytes_to_var(var_to_bytes(codec.new().capture(w)))
 			codec.new().restore(w,snapshot)

@@ -114,7 +114,7 @@ static func texture(id: String) -> Texture2D:
 		if id.contains(pair[0]):
 			glyph = pair[1]
 			break
-	var exclusive_glyphs := {"auto_w":"focus","ps_chrono_commission":"rank","ps_chrono_sabotage":"hourglass","reaper_split_fire":"split","ap_tesla_chain":"split","ap_decoy":"split","ps_phase":"spark","ap_twin":"focus","ps_limiter":"speed","ap_buoy":"sight","ps_contact":"queue","ap_slope":"guard","ps_barrage":"attack"}
+	var exclusive_glyphs := {"auto_w":"focus","gdi_engineer_auto_tiberium":"coin","ps_chrono_commission":"rank","ps_chrono_sabotage":"hourglass","reaper_split_fire":"split","ap_tesla_chain":"split","ap_decoy":"split","ps_phase":"spark","ap_twin":"focus","ps_limiter":"speed","ap_buoy":"sight","ps_contact":"queue","ap_slope":"guard","ps_barrage":"attack"}
 	glyph=exclusive_glyphs.get(id,glyph)
 	if id == "joint_ra2_production": glyph = "build"
 	if id == "superweapon_damage_1": glyph = "explosive"

@@ -52,10 +52,15 @@ func exercise_mode(mode: String) -> void:
 	cursor.state = "attack"
 	cursor._refresh_hover_name(enemy_apoc, Vector2(520, 400), 0.0, "attack")
 	check(cursor._counter_badge.visible and cursor._counter_badge.grade == "strong", "单选犀牛指天启零延迟显示绿色克制角标", cursor._counter_badge.grade)
+	check(cursor._counter_badge.size.x >= 32.0 and cursor._counter_badge.size.y >= 32.0, "克制光标红绿角标尺寸已放大至 >=32px", str(cursor._counter_badge.size))
 	cursor._refresh_hover_name(enemy_apoc, Vector2(520, 400), (cursor.NAME_DELAY + 0.02) * Engine.time_scale, "attack")
 	check(cursor._name_plate.visible and cursor._name_label.text == enemy_apoc.display_name, "铭牌首行保持纯单位名", cursor._name_label.text)
 	check(cursor._armor_label.visible and cursor._armor_label.text == "重甲", "敌军铭牌附带5大护甲标签", cursor._armor_label.text)
 	check(cursor.counter_hint_text().contains("▲ 克制"), "单选犀牛指天启显示强克制", cursor.counter_hint_text())
+	var badge_rect := Rect2(cursor._counter_badge.position, cursor._counter_badge.size)
+	var plate_rect := Rect2(cursor._name_plate.position, cursor._name_plate.get_combined_minimum_size())
+	check(not badge_rect.intersects(plate_rect), "放大后的光标克制角标与下方铭牌不重叠", "%s vs %s" % [str(badge_rect), str(plate_rect)])
+	check(int(cursor._counter_labels[0].get_theme_font_size("font_size")) >= 15, "铭牌克制红绿行字号已放大至 >=15px")
 
 	# 单选动员兵打重坦 -> 刮痧 + 红角标
 	battle.clear_selection()

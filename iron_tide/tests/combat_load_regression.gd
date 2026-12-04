@@ -16,6 +16,8 @@ func _ready() -> void:
 
 func exercise_load(count: int) -> void:
 	start(MatchRules.RA2)
+	# Synthetic populations must not be truncated by skirmish AI production caps.
+	battle.gm_unit_lab = true
 	GM.god_mode = false
 	GM.one_shot_kill = false
 	for b in battle.buildings: b.free()
@@ -30,12 +32,17 @@ func exercise_load(count: int) -> void:
 		var row := index / 5
 		var pos := Vector2(1050 - column * 32 if side == "ally" else 1200 + column * 32, 600 + row * 32)
 		var u = battle.spawn_unit("MTNK" if index % 3 == 0 else "E1", side, pos)
+		if not is_instance_valid(u):
+			check(false, "spawn failed at %d of %d" % [i, count])
+			await finish()
+			return
 		u.process_mode = Node.PROCESS_MODE_ALWAYS
 		u.set_process(false)
 		u.set_physics_process(false)
 		u.order_guard()
 		actors.append(u)
 		initial_hp += u.hp
+	check(actors.size() == count, "full load population %d" % count)
 	var holder: Node = actors[0]._pick_projectile_parent()
 	var times: Array = []
 	var shots := 0

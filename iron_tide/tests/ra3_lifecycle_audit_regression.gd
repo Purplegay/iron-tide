@@ -1,5 +1,6 @@
 extends "res://tests/allied_abilities_regression.gd"
 ## XML-derived passive healing through the real Unit tick and snapshot consumer.
+## Unit receives scaled physics time and converts it back to native seconds.
 func exercise_mode(mode: String) -> void:
 	if mode == MatchRules.RA2: return
 	setup_logistics_scene(mode, "美国")
@@ -20,12 +21,12 @@ func exercise_mode(mode: String) -> void:
 			unit.special.erase("ra3_passive_heal_remaining")
 			unit.special.erase("ra3_heal_remaining")
 			var start: float = unit.hp
-			unit._physics_process(0.9)
+			unit._physics_process(0.9 * BattleClock.NORMAL_SCALE)
 			check(is_equal_approx(unit.hp, start), id + " rank %d no early healing" % rank)
-			unit._physics_process(0.1)
+			unit._physics_process(0.1 * BattleClock.NORMAL_SCALE)
 			var pulse: float = (0.0 if id == "R3MIRAGE" else 2.0) + (3.0 if rank == 3 else 0.0)
 			check(is_equal_approx(unit.hp - start, pulse), id + " rank %d native heal at one second" % rank, unit.hp - start)
-			unit._physics_process(1.0)
+			unit._physics_process(1.0 * BattleClock.NORMAL_SCALE)
 			check(is_equal_approx(unit.hp - start, pulse * 3), id + " rank %d catches up two half-second pulses" % rank, unit.hp - start)
 			check(unit.hp <= unit.max_hp, id + " healing respects max health")
 		unit.hp = unit.max_hp - 100
@@ -41,10 +42,10 @@ func exercise_mode(mode: String) -> void:
 	await get_tree().physics_frame
 	for unit in battle.units:
 		var start: float = unit.hp
-		unit._physics_process(0.2)
+		unit._physics_process(0.2 * BattleClock.NORMAL_SCALE)
 		var passive: float = 0.0 if unit.unit_id == "R3MIRAGE" else 2.0
 		check(is_equal_approx(unit.hp - start, passive), unit.unit_id + " load resumes passive timer without restarting hero timer")
-		unit._physics_process(0.2)
+		unit._physics_process(0.2 * BattleClock.NORMAL_SCALE)
 		check(is_equal_approx(unit.hp - start, passive + 3.0), unit.unit_id + " load resumes separate heroic timer")
 	# The generic HUD used to label RA3's highest rank and next rank as Elite.
 	for unit in battle.units:

@@ -50,7 +50,7 @@ static func tick(unit: Unit, dt: float, live_checked := false) -> bool:
 			var prev_a := int(ex_d.get("arc_count", 0))
 			if prev_a != 0: ex_d["arc_count"] = 0
 			ex_d["shot_idle"] = float(ex_d["shot_idle"]) + dt
-			if prev_a > 0 or unit.hp < unit.max_hp * 0.42: unit.queue_redraw()
+			if prev_a > 0 or unit.hp < unit.max_hp * 0.42: unit._request_pose_redraw()
 			return false
 	if existing == null and not unit._is_gen1_unit and (not has_passive or not _passive_is_expansion(str(unit.passive.get("id", "")))):
 		return false

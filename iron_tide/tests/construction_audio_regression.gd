@@ -80,7 +80,7 @@ func construction(mode: String) -> void:
 	var placed = battle.buildings.back()
 	for i in 5: placed._process(0.1)
 	check(Ra2Sfx.a_plays == before + 1, mode + " buildup animation frames do not replay the sound")
-	await get_tree().create_timer(1.1).timeout
+	await get_tree().create_timer(Ra2Sfx._global_pool[0].stream.get_length() + 0.2, true, false, true).timeout
 	check(not Ra2Sfx._global_pool[0].playing, mode + " one-shot ends without an infinite loop")
 	await reset()
 	# Legacy in-place construction shares the same placement event.

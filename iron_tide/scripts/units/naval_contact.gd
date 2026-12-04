@@ -7,6 +7,17 @@ const SENSOR_CELLS := {"R3S_AKULA":7,"DEST": 8, "DLPH": 8, "SUB": 7, "SQD": 8, "
 const UNDERWATER_UNITS := {"R3S_AKULA":true,"DLPH": true, "SUB": true, "SQD": true, "BSUB": true}
 const NAVAL_TARGETING_SUB := {1: true, 2: true, 3: true, 4: true, 5: true, 7: true}
 
+# Ordinary Akula torpedoes use the victim's current layer, including at impact.
+static func akula_target(target) -> bool:
+	if not is_instance_valid(target): return false
+	if target is ForceFirePoint: return target.is_naval
+	if target is Building: return target.data.get("water_bound", false)
+	if not target is Unit or target.embarked_in != null or target.is_air_target(): return false
+	if target.is_amphibious:
+		var world = target._battle_world()
+		return world != null and world.in_water_world(target.global_position)
+	return target.is_naval or underwater_type(target)
+
 static func underwater_type(actor) -> bool:
 	if not is_instance_valid(actor) or not (actor is Unit): return false
 	var u: Unit = actor
@@ -63,7 +74,7 @@ static func tick(sub, delta: float) -> void:
 
 ## Fade through the water during the final part of the dive delay.
 static func dive_fraction(actor) -> float:
-	if actor.unit_id not in ["SUB", "SQD", "DLPH","R3S_AKULA"]: return 0.0
+	if not UNDERWATER_UNITS.has(actor.unit_id): return 0.0
 	return maxf(float(actor.special.get("rise_depth", 0.0)), 1.0 - smoothstep(0.0, 0.5, float(actor.special.get("dive_remaining", 0.0))))
 
 # WAKE1 is the YR General/Wake animation. Tie the breach to actual rise progress
@@ -125,6 +136,7 @@ static func weapon_allows(unit: Unit, target, known_underwater_type = null) -> b
 	# targets need neither a hero-rank lookup nor a second type test.
 	var underwater: bool = underwater_type(target) if known_underwater_type == null else known_underwater_type
 	if not underwater: return unit.unit_id != "ASW"
+	if unit.unit_id == "R3S_AKULA": return akula_target(target)
 	var targeting: int = GameData.unit_naval_targeting(unit.unit_id)
 	if targeting == 6: return false
 	if NAVAL_TARGETING_SUB.has(targeting): return true

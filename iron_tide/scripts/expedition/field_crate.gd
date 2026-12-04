@@ -63,7 +63,7 @@ func _process(delta: float) -> void:
 		pulse = fposmod(pulse + BattleClock.control_delta(delta), CrateVolume.PULSE_PERIOD)
 	_sync_body_state()
 	if objective.phase == "open" and missions.world != null and is_instance_valid(missions.world):
-		hovered = missions.world.get_global_mouse_position().distance_squared_to(position) <= pow(CrateVolume.PICKUP_RADIUS + 10.0, 2)
+		hovered = missions.world.world_mouse_pos().distance_squared_to(position) <= pow(CrateVolume.PICKUP_RADIUS + 10.0, 2)
 	else:
 		hovered = false
 	queue_redraw()

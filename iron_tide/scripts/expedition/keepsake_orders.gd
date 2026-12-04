@@ -114,7 +114,7 @@ func press() -> void:
 			fee *= 2
 			start_cooldown(Gifts.use_cooldown(240,id,Expedition.state))
 		world.credit_side("ally", fee)
-		var center := get_canvas_transform().affine_inverse() * get_viewport_rect().get_center()
+		var center := aim_point(get_viewport_rect().get_center())
 		show_freight_receipt(center, fee)
 		Ra2Sfx.play("Bonus")
 		finish(joint)
@@ -158,6 +158,11 @@ func press() -> void:
 		else: hint("点战场指定目标，再点指令可取消。")
 	refresh()
 
+func aim_point(pixel: Vector2) -> Vector2:
+	if is_instance_valid(world.stage_3d) and world.stage_3d.ready_ok:
+		return world.stage_3d.screen_to_world_2d(pixel)
+	return world.get_canvas_transform().affine_inverse() * pixel
+
 func _input(event:InputEvent) -> void:
 	if not aiming or not ready_to_act() or not world.world_input_enabled():return
 	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
@@ -168,7 +173,7 @@ func _input(event:InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and not world._pointer_over_ui():
 		if event.button_index==MOUSE_BUTTON_RIGHT:aiming=false
 		elif event.button_index==MOUSE_BUTTON_LEFT:
-			var point:Vector2=world.get_canvas_transform().affine_inverse() * event.position
+			var point:Vector2=aim_point(event.position)
 			aiming=not fire_at(point)
 		else:return
 		get_viewport().set_input_as_handled()
@@ -194,7 +199,7 @@ func directional_input(event: InputEvent) -> bool:
 	if event.button_index != MOUSE_BUTTON_LEFT:return false
 	if event.pressed:
 		if world._pointer_over_ui():return false
-		var point: Vector2 = world.get_canvas_transform().affine_inverse() * event.position
+		var point: Vector2 = aim_point(event.position)
 		if Rect2(Vector2.ZERO, Vector2.ONE * world.map_size).has_point(point):
 			aim_anchor = point
 			aim_press_screen = event.position
@@ -573,7 +578,7 @@ const FIRST_IMPACT := 1.25
 func aim_heading(point: Vector2) -> Vector2:
 	var axis: Vector2 = world.player_start().direction_to(point)
 	if aim_anchor.is_finite() and aim_cursor_screen.distance_to(aim_press_screen) >= Battle.SELECTION_CLICK_SLOP:
-		var cursor: Vector2 = world.get_canvas_transform().affine_inverse() * aim_cursor_screen
+		var cursor: Vector2 = aim_point(aim_cursor_screen)
 		axis = aim_anchor.direction_to(cursor)
 	return Vector2.RIGHT if axis == Vector2.ZERO else axis
 
@@ -615,7 +620,11 @@ func update_charge_mask() -> void:
 func show_freight_receipt(anchor: Vector2, fee: int) -> void:
 	var holder := Node2D.new()
 	holder.transform = Transform2D(Iso.eff_angle(), Iso.up(), 0.0, anchor)
-	add_child(holder)
+	if Ra3World3DStage.is_active_for(world):
+		holder.transform = Transform2D(0.0, get_viewport_rect().get_center())
+		world.stage_3d._overlay_2d.add_child(holder)
+	else:
+		add_child(holder)
 	var label := Label.new()
 	label.text = "+%d" % fee
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -642,6 +651,10 @@ func advance_cooldown(seconds:float) -> void:
 	if ceili(previous) != ceili(remaining): refresh()
 	else: update_charge_mask()
 
+func effect_in_view(actor) -> bool:
+	if Ra3World3DStage.is_active_for(world): return world.stage_3d.actor_in_view(actor)
+	return world.get_viewport_rect().has_point(world.get_global_transform_with_canvas() * actor.position)
+
 func advance_exposure(seconds:float) -> void:
 	var before:=float(state.burn_left)
 	var left:=maxf(0.0,before-seconds)
@@ -650,7 +663,7 @@ func advance_exposure(seconds:float) -> void:
 		for actor in world.units+world.buildings:
 			if not world.actor_alive(actor) or not BattleRequest.is_house(actor.side) or BattleRequest.friendly("ally",actor.side):continue
 			if actor is Unit and actor.embarked_in!=null:continue
-			if world.get_viewport_rect().has_point(world.get_global_transform_with_canvas()*actor.position):
+			if effect_in_view(actor):
 				Effects.spawn_impact(Effects.hit_position(actor),Color.ORANGE_RED,24)
 			hurt(actor,60.0 if state.burn_joint else 30.0,"fire")
 			if state.burn_joint:state.record_pending=true
@@ -684,6 +697,15 @@ func advance_tank(event:Dictionary, previous:float) -> void:
 		actor.special.qiao_track_hit = true
 		hurt(actor, event.power * (2.0 if actor is Building else 1.0))
 		if event.joint: state.record_pending = true
+
+func lark_lane_offset(axis: Vector2, lane: int) -> Vector2:
+	return axis.orthogonal() * (float(lane) - 1.5) * 48.0
+
+func lark_impact_point(event: Dictionary) -> Vector2:
+	if not Ra3World3DStage.is_active_for(world): return event.at
+	var axis: Vector2 = world.player_start().direction_to(event.at)
+	if axis == Vector2.ZERO: axis = Vector2.RIGHT
+	return event.at + lark_lane_offset(axis, event.lane)
 
 func advance(seconds:float) -> void:
 	if state.has("watch_left"):
@@ -745,7 +767,7 @@ func advance(seconds:float) -> void:
 			if previous > 1.0 and event.left <= 1.0:
 				var radius := float(event.get("radius",Gifts.ITEMS.seojin.area.radius))
 				reveal_impact(event.at, radius)
-				Effects.spawn_impact(event.at,Color.ORANGE,radius)
+				Effects.spawn_impact(lark_impact_point(event),Color.ORANGE,radius)
 				for actor in targets(event.at,radius):
 					hurt(actor,event.power)
 					if event.joint: state.record_pending = true
@@ -778,7 +800,7 @@ func advance(seconds:float) -> void:
 				if event.get("joint", false): state.record_pending = true
 		elif event.kind == "global_clock":
 			for unit in clock_targets():
-				if world.actor_visible_to("ally", unit) and world.get_viewport_rect().has_point(world.get_global_transform_with_canvas() * unit.position):
+				if world.actor_visible_to("ally", unit) and effect_in_view(unit):
 					Effects.spawn_impact(unit.position, COLOR, 32)
 				hurt(unit, event.power)
 				state.record_pending = true
@@ -868,7 +890,7 @@ func _draw() -> void:
 		if event.kind == "lark":
 			var axis:Vector2 = world.player_start().direction_to(event.at)
 			if axis == Vector2.ZERO: axis = Vector2.RIGHT
-			var plane_at:Vector2 = event.at + axis * (1.0 - float(event.left)) * 400 + axis.orthogonal() * (float(event.lane)-1.5) * 48
+			var plane_at:Vector2 = event.at + axis * (1.0 - float(event.left)) * 400 + lark_lane_offset(axis, event.lane)
 			var art := RA2Art.art("BEAG")
 			var size := RA2Art.frame_size(art)
 			var frame := RA2Art.facing_index(axis.angle(),int(art.get("facings",8))) + int(art.get("facing_offset",0))

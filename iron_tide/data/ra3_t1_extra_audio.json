@@ -179,6 +179,41 @@
         "loop": false,
         "limit": 2,
         "range": 27.27273
+      },
+      "r3sfx_reactor_die": {
+        "source": "AudioEvent:SOV_SuperReactor_Die",
+        "sounds": [
+          "r3sfx_sbsupreact_diea"
+        ],
+        "volume": 105,
+        "priority": 10,
+        "loop": false,
+        "limit": 1,
+        "range": 27.27273
+      },
+      "r3sfx_reactor_blast": {
+        "source": "AudioEvent:SOV_SuperReactor_DieFireballExplosion",
+        "sounds": [
+          "r3sfx_wiexplo_genelarg1a",
+          "r3sfx_wiexplo_genelarg1b",
+          "r3sfx_wiexplo_genelarg1c",
+          "r3sfx_wiexplo_genelarg1d",
+          "r3sfx_wiexplo_genelarg1e",
+          "r3sfx_wiexplo_genelarg1f",
+          "r3sfx_wiexplo_metalarg1a",
+          "r3sfx_wiexplo_metalarg1b",
+          "r3sfx_wiexplo_metalarg1c",
+          "r3sfx_wiexplo_metalarg1d",
+          "r3sfx_wiexplo_metalarg1e",
+          "r3sfx_wiexplo_metalarg1f",
+          "r3sfx_wiexplo_woodlarg1a",
+          "r3sfx_wiexplo_woodlarg1b"
+        ],
+        "volume": 150,
+        "priority": 10,
+        "loop": false,
+        "limit": 3,
+        "range": 27.27273
       }
     },
     "entries": {
@@ -403,6 +438,96 @@
         "sampleRate": 48000,
         "channels": 1,
         "durMs": 3737
+      },
+      "r3sfx_sbsupreact_diea": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_SBSupReact_diea.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2050
+      },
+      "r3sfx_wiexplo_metalarg1f": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_WIExplo_metaLarg1f.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5239
+      },
+      "r3sfx_wiexplo_metalarg1e": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_WIExplo_metaLarg1e.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3041
+      },
+      "r3sfx_wiexplo_metalarg1d": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_WIExplo_metaLarg1d.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4757
+      },
+      "r3sfx_wiexplo_metalarg1c": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_WIExplo_metaLarg1c.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3369
+      },
+      "r3sfx_wiexplo_metalarg1b": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_WIExplo_metaLarg1b.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3936
+      },
+      "r3sfx_wiexplo_metalarg1a": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_WIExplo_metaLarg1a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3595
+      },
+      "r3sfx_wiexplo_genelarg1f": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_WIExplo_geneLarg1f.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5167
+      },
+      "r3sfx_wiexplo_genelarg1e": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_WIExplo_geneLarg1e.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3067
+      },
+      "r3sfx_wiexplo_genelarg1d": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_WIExplo_geneLarg1d.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4753
+      },
+      "r3sfx_wiexplo_genelarg1c": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_WIExplo_geneLarg1c.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5082
+      },
+      "r3sfx_wiexplo_genelarg1b": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_WIExplo_geneLarg1b.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4223
+      },
+      "r3sfx_wiexplo_genelarg1a": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_WIExplo_geneLarg1a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3497
+      },
+      "r3sfx_wiexplo_woodlarg1b": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_WIExplo_woodLarg1b.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4216
+      },
+      "r3sfx_wiexplo_woodlarg1a": {
+        "file": "res://assets/ra3/t1_soviet/extra_audio/AudioFile_WIExplo_woodLarg1a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5845
       }
     }
   }

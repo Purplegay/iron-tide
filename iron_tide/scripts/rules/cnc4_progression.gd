@@ -375,6 +375,9 @@ static func apply_to_building(b, tier: int = -1, animate := false) -> void:
 					st_ab["shield_hp"] = minf(sh_max, float(st_ab["shield_hp"]) + (sh_max - old_sh_max))
 		# EA XML: Crawlers are unarmed at T1 (turret meshes TECH2/TECH3 hidden & stowed);
 		# upgrading to T2 opens roof hatches, raises the turret (UT1-UT2) and unlocks self-defense weapons.
+		if b.building_id == "C4GDI_CRAWLER" and not b.data.has("cnc4_machine_gun"):
+			b.data = b.data.duplicate()
+			for slot in ["cnc4_secondary_weapon","cnc4_machine_gun"]: b.data[slot] = base_b[slot]
 		var base_w: Dictionary = base_b.get("weapon", {})
 		if not crawler_weapon_unlocked(b, tier) or base_w.is_empty():
 			b.weapon = {}
@@ -387,8 +390,7 @@ static func apply_to_building(b, tier: int = -1, animate := false) -> void:
 			var dmg_mul := 1.20 if tier == 2 else 1.44
 			w_copy["damage"] = base_dmg * dmg_mul
 			w_copy["range"] = base_rng + (35.0 if tier >= 2 else 0.0) + (25.0 if tier >= 3 else 0.0)
-			if tier >= 3 and (b.building_id == "C4GDI_CRAWLER" or is_def):
-				w_copy["ra2_aa"] = true
+			if b.building_id == "C4GDI_CRAWLER": w_copy["crawler_aux"] = tier >= 3
 			# EA GDICrawlerAStructureWeaponUpgraded: T3 unlocks 2nd rear dual-cannon turret -> ClipSize 2 -> 4
 			if tier >= 3 and is_def and w_copy.has("cnc4_clip") and w_copy["cnc4_clip"] is Dictionary:
 				var old_clip := int((b.weapon.get("cnc4_clip", {}) as Dictionary).get("size", 2))
@@ -500,6 +502,14 @@ static func apply_to_unit(u, tier: int = -1) -> void:
 			var base_spd := float(base_data.get("speed", 80.0))
 			u.base_speed = base_spd * (1.0 if tier == 1 else (1.15 if tier == 2 else 1.30))
 			u.move_speed = u.base_speed
+		if u.unit_id == "C4GDI_MCV":
+			if is_same(u.data,base_data): u.data = u.data.duplicate()
+			u._has_anti_air_weapon = tier >= 3
+			u._simple_loadout = false
+			for slot in ["cnc4_secondary_weapon","cnc4_machine_gun"]: u.data[slot] = base_data[slot]
+			for slot in ["anti_air_weapon","elite_anti_air_weapon"]:
+				if tier >= 3: u.data[slot] = base_data.cnc4_secondary_weapon
+				else: u.data.erase(slot)
 		var base_w: Dictionary = base_data.get("weapon", {})
 		if not crawler_weapon_unlocked(u, tier) or base_w.is_empty():
 			u.weapon = {}
@@ -510,8 +520,7 @@ static func apply_to_unit(u, tier: int = -1) -> void:
 			var w_copy: Dictionary = base_w.duplicate(true)
 			var base_dmg := float(base_w.get("damage", 50.0))
 			w_copy["damage"] = base_dmg * (1.20 if tier == 2 else 1.44)
-			if tier >= 3 and u.unit_id == "C4GDI_MCV":
-				w_copy["ra2_aa"] = true
+			if u.unit_id == "C4GDI_MCV": w_copy["crawler_aux"] = tier >= 3
 			u.weapon = w_copy
 			u.attack_range = float(w_copy.get("range", 360.0))
 			u.cooldown = maxf(0.05, float(w_copy.get("cooldown", 0.25)))

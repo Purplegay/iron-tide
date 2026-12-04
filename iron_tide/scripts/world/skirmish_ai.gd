@@ -46,7 +46,7 @@ var _miss_sfx := false      # 只提示一次缺语音
 func setup(p_battle, p_diff: int, p_enemy_base: String, home := Vector2.INF) -> void:
 	battle = p_battle
 	difficulty = clampi(p_diff, 0, GameData.DIFFICULTY_NAMES.size() - 1)
-	enemy_base = battle.roster_faction(house_id) if battle.roster_faction(house_id) in ["gdi","ra3_soviet"] else p_enemy_base
+	enemy_base = p_enemy_base
 	tuning = GameData.skirmish_ai_tuning(difficulty)
 	_rng.randomize()
 	base_center = home if home.is_finite() else battle.enemy_base_center
@@ -105,7 +105,6 @@ func run_decisions(dt: float, nbuild: int = 0) -> void:
 	if scripted: retire_custom_wave()
 	preload("res://scripts/world/air_relief.gd").tick(self,dt)
 	BaseAccess.tick(self,dt)
-	if enemy_base=="gdi": _tick_gdi(dt)
 	if difficulty == 6: Brutal.tick(self, dt)
 	Economy.subsidy(self,dt)
 	_tick_oil_retry(dt)
@@ -127,9 +126,9 @@ func run_decisions(dt: float, nbuild: int = 0) -> void:
 		if enemy_base == "swarm":
 			_train_t /= battle.ai_build_factor(house_id)
 		else:
-			if enemy_base!="gdi": _replace_miners()
+			_replace_miners()
 			_try_build()
-			if enemy_base!="gdi": Economy.manage(self)
+			Economy.manage(self)
 			if enemy_base == "soviet": Operations.staff_soviet_defense(self)
 			elif enemy_base == "yuri": Operations.staff_yuri_power(self)
 			if not scripted:
@@ -171,41 +170,12 @@ func _count_buildings() -> int:
 			n += 1
 	return n
 
-func _train_ra3_t1(reserve: float) -> void:
-	var budget: float = funds - Tactics.committed(battle,house_id) - reserve
-	for line in battle._buildings_for_side(house_id):
-		if not line.is_operational() or not line.production.is_empty(): continue
-		var choices: Array = {
-			"R3S_BARR":["R3S_CONS","R3S_FLAK","R3S_BEAR","R3S_TROOP","R3S_DESOL","R3S_BIKE"],
-			"R3S_FACT":["R3S_SICKLE","R3S_DRONE","R3S_FROG","R3S_HAMMER","R3S_V4","R3S_GRIND"],
-			"R3S_NAV":["R3S_RAY","R3S_FROG","R3S_AKULA","R3S_DREAD"],
-			"R3S_AIR":["R3S_TWIN","R3S_MIG","R3S_KIROV"]
-		}.get(line.building_id,[])
-		choices=choices.filter(func(id):return line.can_queue(id))
-		if choices.is_empty(): continue
-		var pick_key: String = "t1_pick_"+line.building_id
-		var index := int(ai_state.get(pick_key,0))
-		var uid: String = choices[index % choices.size()]
-		if line.building_id=="R3S_FACT" and not _has_miner(): uid="R3S_MINER"
-		var cost: float = battle.production_price(GameData.get_unit(uid),house_id)
-		if budget>=cost and line.can_queue(uid) and line.enqueue(uid):
-			ai_state[pick_key]=index+1
-			budget-=cost
-
-func _tick_gdi(delta: float) -> void:
-	Cnc4Progression.Mining.ai_tick(self,delta)
-	preload("res://scripts/world/gdi_ai_class.gd").tick(self,delta)
-
 func _try_train(construction_reserve := 0.0) -> void:
-	if enemy_base == "gdi" and ai_state.get("gdi_wait_queue",false): return
 	if uses_yr_strategy() and not Retail.can_train_reserves(self): return
 	if battle.ai_population_full(house_id): return
-	if enemy_base not in ["swarm", "gdi"] and battle.mcv_opening() and not _has_miner():
+	if enemy_base != "swarm" and battle.mcv_opening() and not _has_miner():
 		return
 	if _unit_pool.is_empty():
-		return
-	if enemy_base=="ra3_soviet":
-		_train_ra3_t1(construction_reserve)
 		return
 	if enemy_base != "swarm":
 		var reserve: float = Economy.reserve(self) + maxf(construction_reserve,Power.reserve(self))
@@ -218,8 +188,8 @@ func _try_train(construction_reserve := 0.0) -> void:
 		if naval_turn==0 and kirovs==0:Operations.train_navy(self,reserve,true,navy_contacts)
 		var factory_id: String = battle.roster_id("GAWEAP",house_id)
 		var barracks_id: String = battle.roster_id("GAPILE",house_id)
-		var tech := "APOC" if enemy_base == "soviet" else ("TELE" if enemy_base == "yuri" else ("C4GDI_TITAN" if enemy_base == "gdi" else "SREF"))
-		var main := "HTNK" if enemy_base == "soviet" else ("LTNK" if enemy_base == "yuri" else ("C4GDI_HUNTER" if enemy_base == "gdi" else "MTNK"))
+		var tech := "APOC" if enemy_base == "soviet" else ("TELE" if enemy_base == "yuri" else "SREF")
+		var main := "HTNK" if enemy_base == "soviet" else ("LTNK" if enemy_base == "yuri" else "MTNK")
 		var tech_factory = null
 		var escort_count := 3 if difficulty == 0 else 1
 		var aa_vehicle := "HTK" if enemy_base == "soviet" else ("YTNK" if enemy_base == "yuri" else "FV")
@@ -379,23 +349,7 @@ func _recover_base() -> void:
 			factory.enqueue(mcv_id)
 			return
 
-func ra3_t1_structure(owned: Array) -> String:
-	var power: Dictionary = battle._side_power(house_id)
-	for id in ["R3S_POWER","R3S_REF","R3S_BARR","R3S_FACT","R3S_SENTRY","R3S_AA","R3S_REACTOR","R3S_AIR","R3S_NAV","R3S_COIL","R3S_CRANE","R3S_LAB","R3S_IRON","R3S_VAC"]:
-		if id in owned or not battle.production_prereqs_ok(id,house_id): continue
-		if id=="R3S_NAV" and not Operations.has_build_spot(self,id): continue
-		var spec := GameData.get_building(id)
-		if power.produced-power.drain+spec.power<0: return "R3S_POWER"
-		return id
-	return ""
-
 func _try_build() -> void:
-	if enemy_base=="gdi":
-		if Cnc4Progression.find_crawler(battle,house_id) is Unit:
-			_recover_base()
-			return
-		Cnc4Progression.Mining.single_build(self)
-		return
 	var owned: Array = battle.owned_building_ids(house_id)
 	if not owned.has(battle.roster_id("GACNST", house_id)):
 		_recover_base()
@@ -444,10 +398,6 @@ func _try_build() -> void:
 			if wall_mode == "perimeter" and placed != null:
 				WallBuilder.bridge_perimeter(self, placed)
 	owned = battle.owned_building_ids(house_id)
-	if enemy_base=="ra3_soviet":
-		var next := ra3_t1_structure(owned)
-		if not next.is_empty(): battle.request_structure(next,house_id)
-		return
 	if not battle.side_power_low(house_id):
 		_try_defense(owned)
 		if difficulty == 6: Brutal.request_cover(self, owned)

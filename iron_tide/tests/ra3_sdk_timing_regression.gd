@@ -73,9 +73,9 @@ func exercise_mode(mode: String) -> void:
 	BattleSaves.Snapshot.new().restore(battle,snapshot)
 	var restored_target=battle.units.filter(func(u):return u.unit_id=="MTNK")[0]
 	resolve_ra3_hits(0.01)
-	check(is_equal_approx(before-restored_target.hp,125.0),"saved remaining delay applies exactly one125 adapted damage")
+	check(is_equal_approx(before-restored_target.hp,260.0),"saved remaining delay applies exactly one hit of 260")
 	resolve_ra3_hits(0.1)
-	check(is_equal_approx(before-restored_target.hp,125.0),"queued impact cannot deal damage twice")
+	check(is_equal_approx(before-restored_target.hp,260.0),"queued impact cannot deal damage twice")
 	var restored_tank=battle.units.filter(func(u):return u.unit_id=="R3MIRAGE")[0]
 	restored_tank.credit_kill(4800,"enemy")
 	check(restored_tank.veteran_level==1 and restored_tank._vet_kills==0,"SDK4800 cumulative promotes veteran")

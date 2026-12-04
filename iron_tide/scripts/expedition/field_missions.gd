@@ -207,13 +207,81 @@ func radio(o:Dictionary) -> void:
 		else:Events.emit_message("电台暴露：是假信号！另一座电台仍在呼救。",UiKit.COL_SIDE_MISSION)
 		return
 
+# Only track explicit return orders. A player redirect always takes priority.
+var return_goal := Vector2.INF
+var return_last := Vector2.INF
+var stalled_seconds := 0.0
+var return_attempt := 0
+
+func ensure_box_site(o: Dictionary) -> void:
+	if o.phase != "open": return
+	var home: Vector2 = world.allied_state.expedition_task.origin
+	var nav = world.path_service
+	for i in 25:
+		var candidate: Vector2 = o.cargo + Vector2.from_angle(i * TAU / 8.0) * ceilf(i / 8.0) * 90.0
+		var point: Vector2 = nav.nearest_reachable(candidate, home, false, 6)
+		if not point.is_finite() or point.distance_to(candidate) > 210.0 or nav.is_blocked(point): continue
+		var path: PackedVector2Array = nav.find_path(home, point)
+		if not path.is_empty() and path[-1].distance_to(point) <= BOX_HALF_WIDTH:
+			o.cargo = point
+			return
+	# Last resort for a stranded drop on an isolated cliff or island.
+	var fallback: Vector2 = nav.nearest_reachable(o.cargo, home, false, 32)
+	var alternatives: Array = [fallback, o.get("position",home)]
+	alternatives.append_array(world.allied_state.expedition_task.get("points",[]))
+	for point: Vector2 in alternatives:
+		if not point.is_finite() or point == home or nav.is_blocked(point): continue
+		var path: PackedVector2Array = nav.find_path(home,point)
+		if not path.is_empty() and path[-1].distance_to(point) <= BOX_HALF_WIDTH:
+			o.cargo = point
+			return
+	var ground: Vector2 = nav.ground_near_base(home)
+	if ground.is_finite(): o.cargo = ground
+
+func send_box(o: Dictionary, carrier, attempt: int) -> void:
+	return_goal = Vector2.INF
+	var nav = world.path_service
+	for i in 9:
+		var goal: Vector2 = o.depot
+		if i > 0 or attempt > 0:
+			goal += Vector2.from_angle((i + attempt * 3) * TAU / 8.0) * (REACH * 0.72)
+		var point: Vector2 = nav.nearest_reachable(goal, carrier.position, false, 4)
+		if not near(point, o.depot): continue
+		var path: PackedVector2Array = nav.find_path(carrier.position, point)
+		if path.is_empty() or not near(path[-1], o.depot): continue
+		carrier.hold_position = false
+		carrier.order_move(point)
+		return_goal = carrier.move_target
+		return_last = carrier.position
+		return_attempt = attempt
+		stalled_seconds = 0.0
+		return
+	Events.emit_message("交付点暂时无法抵达，请清理通道或放下黑匣子换人接力。", UiKit.COL_SIDE_MISSION)
+
+func check_return(o: Dictionary, carrier, seconds: float) -> void:
+	if not return_goal.is_finite(): return
+	if not carrier.has_move_order or carrier.move_target != return_goal or carrier.hold_position or carrier.attack_target != null:
+		return_goal = Vector2.INF
+		return
+	if carrier.position.distance_to(return_last) >= 20.0:
+		return_last = carrier.position
+		stalled_seconds = 0.0
+		return
+	stalled_seconds += seconds
+	if stalled_seconds < 4.0: return
+	if return_attempt < 3:
+		send_box(o, carrier, return_attempt + 1)
+	else:
+		return_goal = Vector2.INF
+		Events.emit_message("携带者受阻，请手动绕行或放下黑匣子换人接力。", UiKit.COL_SIDE_MISSION)
+
 func drop_box(o:Dictionary,u) -> void:
+	return_goal = Vector2.INF
 	u.special.erase("field_box")
 	_box_holder=null
-	var origin:Vector2=world.allied_state.expedition_task.origin
-	var p:Vector2=world.path_service.nearest_reachable(u.position,origin,false,24)
-	o.cargo=p if p.is_finite() else u.position
+	o.cargo = u.position
 	o.phase="open"
+	ensure_box_site(o)
 	CrateVolume.play_pickup_pulse(world,o.cargo,Color("#8cdfff"))
 
 func box_holder(id:String):
@@ -246,17 +314,23 @@ func try_pick_box(o:Dictionary) -> void:
 func black_box(o:Dictionary,data:Dictionary,seconds:float) -> void:
 	if o.phase=="carry":
 		var carrier=box_holder(o.id)
-		if carrier==null:o.phase="open";return
+		if carrier==null:
+			return_goal = Vector2.INF
+			o.phase="open"
+			ensure_box_site(o)
+			return
 		if not operable(carrier):
 			drop_box(o,carrier);return
 		o.cargo=carrier.position
 		if near(carrier.position,o.depot):
+			return_goal = Vector2.INF
 			carrier.special.erase("field_box")
 			_box_holder=null
 			data.wave_intel=true
 			data.kits=int(data.get("kits",0))+1
 			finish(o,"黑匣子已送达；胜利后带回 1 个维修包并揭示下一关首波敌军")
 			return
+		check_return(o, carrier, seconds)
 		o.pulse=float(o.pulse)-seconds
 		if o.pulse<=0:
 			o.pulse=5.0
@@ -343,8 +417,7 @@ func act(o:Dictionary,data:Dictionary,action:String) -> void:
 		if carrier!=null:
 			if action=="送回交付点":
 				if operable(carrier):
-					carrier.hold_position=false
-					carrier.order_move(o.depot)
+					send_box(o, carrier, 0)
 				return
 			drop_box(o,carrier);carrier.special.field_box_dropped=true
 			Events.emit_message("黑匣子已放下。可由其他部队接手，原携带者离开标记后也可返回拾取。",UiKit.COL_SIDE_MISSION)

@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/disk_spin_3d_regression.gd" id="1"]
+
+[node name="DiskSpin3DRegression" type="Node"]
+script = ExtResource("1")
+

@@ -6,6 +6,7 @@ func exercise_mode(mode: String) -> void:
 	battle.water_rects = []
 	battle.path_service.set_water([])
 	if battle.fog != null: battle.fog.free(); battle.fog = null
+	BattleClock.set_speed(1.0)
 	var origin := Vector2(1550, 1550)
 	var tank = actor("R3APOC", "ally", origin)
 	var turret = battle._place_building("GTGCAN", "enemy", origin + Vector2(0, -160), true)
@@ -25,11 +26,11 @@ func exercise_mode(mode: String) -> void:
 		tank.turret_angle = PI / 2.0
 		var fired := false
 		for frame in 265:
-			tank._physics_process(1.0/60)
+			tank._physics_process(Engine.time_scale / 60.0)
 			for shot in battle.projectiles_root.get_children():
 				if shot is Projectile and shot.target == turret and not shot.is_queued_for_deletion():
 					var hp_before: float = turret.hp
-					shot._physics_process(1)
+					shot._physics_process(Engine.time_scale)
 					fired = turret.hp < hp_before
 			if fired: break
 		check(fired == (stance != "none"), stance + " rear target return damage obeys stance")
@@ -79,7 +80,7 @@ func exercise_landed_chopper() -> void:
 	check(chopper.set_deployed(true, false), "siege chopper starts landing")
 	battle.select_unit(drone, false)
 	check(not drone.attack_domain_valid(chopper) and not hook.attack_domain_valid(chopper), "descent alone does not grant ground contact")
-	for frame in 400: Chopper.tick(chopper, 1.0 / 60.0)
+	for frame in 400: Chopper.tick(chopper, Engine.time_scale / 60.0)
 	check(chopper._ra2.get("key") == "SCHD" and battle.command_cursor.resolve(chopper.position) == "attack", "deployed chopper has drone attack cursor")
 	battle.select_unit(hook, false)
 	check(battle.command_cursor.resolve(chopper.position) == "attack", "deployed chopper has harpoon attack cursor")
@@ -95,13 +96,16 @@ func exercise_landed_chopper() -> void:
 	drone.hull_angle = drone.position.angle_to_point(chopper.position)
 	check(drone.attack_target == chopper and drone._try_fire_ready() and drone.special.has("pounce"), "drone starts an ordered leap at grounded chopper")
 	check(chopper.set_deployed(false, false), "chopper begins takeoff")
-	for frame in 180: Chopper.tick(chopper, 1.0 / 60.0)
+	Chopper.tick(chopper, Chopper.duration())
+	check(not chopper.special.has("siege_progress"), "fold animation completes before liftoff")
+	Chopper.tick(chopper, chopper.flight.height / chopper.flight.climb)
+	check(chopper.is_air_target(), "airborne before checking hook release")
 	Pounce.tick(drone, 0.1)
 	Soviet.tick(hook, 0.1)
 	check(drone.embarked_in == null and not hook.special.has("harpoon_target"), "takeoff before contact prevents infestation and breaks the hook")
 	drone.position = chopper.position - Vector2(50, 0)
 	check(chopper.set_deployed(true, false), "free pad permits second landing")
-	for frame in 400: Chopper.tick(chopper, 1.0 / 60.0)
+	for frame in 400: Chopper.tick(chopper, Engine.time_scale / 60.0)
 	drone.position = chopper.position - Vector2(drone.radius + chopper.radius - 1, 0)
 	drone._cd_timer = 0
 	battle._issue_order(chopper.position)
@@ -127,7 +131,7 @@ func exercise_harpoon() -> void:
 	check(not tank._try_fire_ready(),"turret alone cannot aim the hull harpoon")
 	var hp:float=enemy.hp
 	for frame in 240:
-		tank._physics_process(1.0/60.0)
+		tank._physics_process(Engine.time_scale / 60.0)
 		if tank.special.has("harpoon_target"):break
 	check(tank.special.get("harpoon_target")==enemy and absf(angle_difference(tank.hull_angle,tank.position.angle_to_point(enemy.position)))<=deg_to_rad(1.0),"real attack order rotates hull before hook")
 	check(is_equal_approx(hp-enemy.hp,Ra3Expansion.raw_damage(1,"CANNON",enemy)),"single cannon point on hook")
@@ -155,4 +159,5 @@ func exercise_harpoon() -> void:
 	check(tank._try_fire_ready(),"can hook a construction yard")
 	var yard_hp:float=yard.hp
 	Soviet.tick(tank,1.0)
-	check(is_equal_approx(yard_hp-yard.hp,4*Ra3Expansion.raw_damage(50,"EXPLOSIVE",yard)),"building receives four scaled pulses without vehicle crush")
+	var pulse := Ra3Expansion.raw_damage(50, "EXPLOSIVE", yard) * CombatMath.Economy.factor(yard, tank.bonuses, "RA3_EXPANSION")
+	check(is_equal_approx(yard_hp-yard.hp,4*pulse),"building receives four scaled pulses without vehicle crush")

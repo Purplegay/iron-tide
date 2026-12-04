@@ -13,6 +13,19 @@ var chase_replans := 0
 var _retry_frame := -1
 var _retry_waiting: Dictionary = {}
 var _retry_grants: Dictionary = {}
+var _ally_stuck_tick := -1
+var _ally_stuck_count := 0
+
+# 分摊同帧爆发的玩家拥堵重寻路，避免大编队攻击移动接敌时数十单位在同一物理步集中重算。
+func allow_ally_stuck_retry(max_per_tick := 4) -> bool:
+	var tick := Engine.get_physics_frames()
+	if tick != _ally_stuck_tick:
+		_ally_stuck_tick = tick
+		_ally_stuck_count = 0
+	if _ally_stuck_count >= max_per_tick:
+		return false
+	_ally_stuck_count += 1
+	return true
 
 # Stalled units can share the same retry clock after a load or a group order.
 # Keep requests queued until the caller also holds its AI dispatch slot. A
@@ -203,13 +216,31 @@ func _process(_delta: float) -> void:
 	_presentation_left -= BattleClock.control_delta(_delta)
 	if _presentation_owner != null and _presentation_left <= 0.0:
 		_presentation_left = 1.0 / 30.0
-		for entry in _presentation_owner.battle.units:
-			if not is_instance_valid(entry): continue
-			var unit: Unit = entry
-			if not unit.visible: continue
-			var mp := unit.motion_pose
-			if (mp.previous_hull != unit.hull_angle or mp.previous_turret != unit.turret_angle) and mp.turning(unit):
-				unit.queue_redraw()
+		var b: Battle = _presentation_owner.battle
+		if b != null and (b.stage_3d == null or not b.stage_3d.ready_ok):
+			var cur_pf := Engine.get_physics_frames()
+			if b._turning_pf == cur_pf and not b._turning_units.is_empty():
+				b._ensure_view_world_bounds()
+				var vl: float = b._view_w_l
+				var vr: float = b._view_w_r
+				var vt: float = b._view_w_t
+				var vb: float = b._view_w_b
+				var iso_ok: bool = Iso.K >= 0.35
+				for entry in b._turning_units:
+					if not is_instance_valid(entry): continue
+					var unit: Unit = entry
+					if not unit.visible: continue
+					var mp := unit.motion_pose
+					if (mp.previous_hull != unit.hull_angle or mp.previous_turret != unit.turret_angle) and mp.turning(unit):
+						if unit._body_visibility != null and not unit._body_visibility.is_on_screen() and not unit.selected and not unit.hovered:
+							var p: Vector2 = unit.global_position
+							var pad: float = unit._body_visibility.rect.size.x * 0.5
+							if p.x < vl - pad or p.x > vr + pad or p.y < vt - pad or p.y > vb + pad:
+								if not unit.is_air or (iso_ok and unit._visual_lift() <= unit._air_cull_lift):
+									var s: Dictionary = unit.special
+									if s.is_empty() or (not s.has("controlled") and not s.has("airstrike_mark") and not s.has("buoy_left") and not s.has("echo_left") and not s.has("para_height")):
+										continue
+						unit.queue_redraw()
 	var now := Time.get_ticks_usec()
 	if _last_frame_us > 0: observe_frame(now - _last_frame_us)
 	_last_frame_us = now

@@ -142,15 +142,33 @@ static func lift(art: Dictionary, radius: float) -> float:
 		center_y = (base[0].y + base[1].y + base[2].y + base[3].y) / 4.0
 	return radius * 0.35 + (center_y - anchor.y) * SCALE
 
+# 从当前邻格推导，不覆盖玩家选定朝向，也不写入存档。
+static func soviet_hub(mask: int) -> bool:
+	return mask == 0 or ((mask & 5) != 0 and (mask & 10) != 0)
+
+static func soviet_angle(mask: int) -> float:
+	return PI * 0.5 if (mask & 5) == 0 and (mask & 10) != 0 else 0.0
+
+static func refresh_soviet(wall: Building) -> void:
+	if wall.building_id != "R3S_WALL" or not wall.battle is Battle or wall.is_queued_for_deletion() or wall.is_dead():
+		return
+	var mask := mask_at_world(wall.battle, wall.global_position, wall.building_id, wall.side)
+	wall.soviet_wall_mask = mask
+	if is_instance_valid(wall._cnc4_model):
+		Cnc4BuildingModel.T1Layers.wall_pose(wall._cnc4_model, mask)
+		wall._cnc4_model.set_world_angle(soviet_angle(mask))
+
 static func refresh_neighbors(wall: Node) -> void:
 	if not wall.is_inside_tree():
 		return
 	var pitch := float(wall.special.get("native_wall_pitch", CELL))
 	if wall is Building and wall.battle is Battle and not wall.battle.wall_cells.is_empty():
+		if wall.building_id == "R3S_WALL": refresh_soviet(wall)
 		var pos: Vector2 = wall.global_position
 		for i in 4:
 			var other = wall.battle.wall_cells.get(cell_at(pos + DIRECTIONS[i] * pitch))
 			if is_instance_valid(other) and other != wall and other.building_id == wall.building_id and other.global_position.distance_to(pos) <= pitch + 0.1:
+				if other.building_id == "R3S_WALL": refresh_soviet(other)
 				other.queue_redraw()
 		return
 	for other in wall.get_tree().get_nodes_in_group("buildings"):

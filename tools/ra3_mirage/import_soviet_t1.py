@@ -122,6 +122,14 @@ def voices(pack,rows=ROWS,resolve=source,audio=None,prefix='t1_'):
         entry['voice']=voice
         print(entry['id'],sorted(voice))
 
+def native_health(obj):
+    # These two base-game SDK health values changed in retail Uprising.
+    if obj.get('id') in ('SovietFighterAircraft', 'SovietAntiNavyShipTech1'):
+        path = ROOT/'refs/ea-modding-support/Uprising/Xml/Soviet/Units'/(obj.get('id')+'.xml')
+        obj = ET.parse(path).find('.//{*}GameObject')
+    return next(n.get('MaxHealth') for n in obj.iter() if n.get('MaxHealth'))
+
+
 def catalog():
     yr = skin.read(DATA/'yr_soviet.json')
     templates = {o['id']:o for k in ['units','buildings'] for o in yr[k]}
@@ -138,7 +146,7 @@ def catalog():
         if building:
             duration = next(n.get('UnpackTime') for n in obj.iter() if n.get('UnpackTime'))
             duration = defines.get(duration.removeprefix('=$'),duration)
-        hp = next(n.get('MaxHealth') for n in obj.iter() if n.get('MaxHealth'))
+        hp = native_health(obj)
         producers = [] if factories=='-' else list(map(uid,factories.split(',')))
         req = [ids[n.text.strip()] for n in obj.findall('.//{*}RequiredObject') if n.text.strip() in ids]
         if not building: req = producers if len(producers)==1 else ['R3S_FACTORY_ANY']

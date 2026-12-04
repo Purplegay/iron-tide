@@ -1,0 +1,953 @@
+{
+  "C4GDI_ARCHANGEL": {
+    "shroud": 500.0,
+    "source": "GDIAircraftD",
+    "vision": 400.0
+  },
+  "C4GDI_ARMADILLO": {
+    "shroud": 500.0,
+    "source": "GDIVehicleM",
+    "vision": 350.0
+  },
+  "C4GDI_BULLDOG": {
+    "shroud": 500.0,
+    "source": "GDIVehicleA",
+    "vision": 250.0
+  },
+  "C4GDI_BUNKER": {
+    "shroud": 500.0,
+    "source": "GDIStructureB",
+    "vision": 350.0
+  },
+  "C4GDI_CAPTAIN": {
+    "shroud": 500.0,
+    "source": "GDIInfantryW",
+    "vision": 450.0
+  },
+  "C4GDI_COMMANDO": {
+    "shroud": 500.0,
+    "source": "GDICommandoA",
+    "vision": 300.0
+  },
+  "C4GDI_CONDUCTOR": {
+    "shroud": 500.0,
+    "source": "GDIVehicleAJ",
+    "vision": 350.0
+  },
+  "C4GDI_CRAWLER": {
+    "shroud": 500.0,
+    "source": "GDICrawlerBStructure",
+    "vision": 500.0
+  },
+  "C4GDI_CRAWLER_DEF": {
+    "shroud": 500.0,
+    "source": "GDICrawlerAStructure",
+    "vision": 500.0
+  },
+  "C4GDI_CRAWLER_SUP": {
+    "shroud": 500.0,
+    "source": "GDICrawlerCStructure",
+    "vision": 500.0
+  },
+  "C4GDI_CRYSTAL_SHIELD": {
+    "shroud": 500.0,
+    "source": "GDIStructureI",
+    "vision": 400.0
+  },
+  "C4GDI_DEFENDER": {
+    "shroud": 500.0,
+    "source": "GDIInfantryO",
+    "vision": 300.0
+  },
+  "C4GDI_DOZER": {
+    "shroud": 500.0,
+    "source": "GDIInfantryU",
+    "vision": 225.0
+  },
+  "C4GDI_ENFORCER": {
+    "shroud": 500.0,
+    "source": "GDIInfantryS",
+    "vision": 300.0
+  },
+  "C4GDI_ENGINEER": {
+    "shroud": 500.0,
+    "source": "GDIInfantryJ",
+    "vision": 300.0
+  },
+  "C4GDI_FALCON": {
+    "shroud": 500.0,
+    "source": "GDIStructureF",
+    "vision": 475.0
+  },
+  "C4GDI_FIREHAWK": {
+    "shroud": 500.0,
+    "source": "GDIAircraftH",
+    "vision": 350.0
+  },
+  "C4GDI_FOCUS": {
+    "shroud": 500.0,
+    "source": "GDIStructureG",
+    "vision": 500.0
+  },
+  "C4GDI_GUARDIAN": {
+    "shroud": 500.0,
+    "source": "GDIStructureC",
+    "vision": 450.0
+  },
+  "C4GDI_HAMMERHEAD": {
+    "shroud": 500.0,
+    "source": "GDIAircraftQ",
+    "vision": 300.0
+  },
+  "C4GDI_HUNTER": {
+    "shroud": 500.0,
+    "source": "GDIVehicleV",
+    "vision": 300.0
+  },
+  "C4GDI_HURRICANE": {
+    "shroud": 500.0,
+    "source": "GDIAircraftC",
+    "vision": 250.0
+  },
+  "C4GDI_ION_CANNON": {
+    "shroud": 500.0,
+    "source": "GDIStructureJ",
+    "vision": 400.0
+  },
+  "C4GDI_JUGGERNAUT": {
+    "shroud": 500.0,
+    "source": "GDIVehicleG",
+    "vision": 800.0
+  },
+  "C4GDI_KODIAK": {
+    "shroud": 500.0,
+    "source": "GDIAircraftF",
+    "vision": 650.0
+  },
+  "C4GDI_LANCER": {
+    "shroud": 400.0,
+    "source": "GDIInfantryT",
+    "vision": 350.0
+  },
+  "C4GDI_MAMMOTH": {
+    "shroud": 500.0,
+    "source": "GDIVehicleD",
+    "vision": 300.0
+  },
+  "C4GDI_MASTODON": {
+    "shroud": 500.0,
+    "source": "GDIVehicleL",
+    "vision": 500.0
+  },
+  "C4GDI_MCV": {
+    "shroud": 500.0,
+    "source": "GDICrawlerBVehicle",
+    "vision": 500.0
+  },
+  "C4GDI_MCV_DEF": {
+    "shroud": 500.0,
+    "source": "GDICrawlerAVehicle",
+    "vision": 500.0
+  },
+  "C4GDI_MCV_SUP": {
+    "shroud": 500.0,
+    "source": "GDICrawlerCVehicle",
+    "vision": 500.0
+  },
+  "C4GDI_MISSILE": {
+    "shroud": 500.0,
+    "source": "GDIStructureD",
+    "vision": 400.0
+  },
+  "C4GDI_ORCA": {
+    "shroud": 500.0,
+    "source": "GDIAircraftA",
+    "vision": 250.0
+  },
+  "C4GDI_PALADIN": {
+    "shroud": 500.0,
+    "source": "GDIAircraftP",
+    "vision": 350.0
+  },
+  "C4GDI_RAIDER": {
+    "shroud": 500.0,
+    "source": "GDIInfantryV",
+    "vision": 300.0
+  },
+  "C4GDI_REFRACTOR": {
+    "shroud": 500.0,
+    "source": "GDIVehicleAF",
+    "vision": 350.0
+  },
+  "C4GDI_RHINO": {
+    "shroud": 500.0,
+    "source": "GDIVehicleAG",
+    "vision": 750.0
+  },
+  "C4GDI_SANDSTORM": {
+    "shroud": 500.0,
+    "source": "GDIVehicleH",
+    "vision": 450.0
+  },
+  "C4GDI_SHEPPARD": {
+    "shroud": 500.0,
+    "source": "GDIVehicleAH",
+    "vision": 300.0
+  },
+  "C4GDI_SHOCKWAVE": {
+    "shroud": 500.0,
+    "source": "GDIVehicleP",
+    "vision": 300.0
+  },
+  "C4GDI_SKYSTRIKE": {
+    "shroud": 500.0,
+    "source": "GDIStructureH",
+    "vision": 850.0
+  },
+  "C4GDI_SPANNER": {
+    "shroud": 500.0,
+    "source": "GDIAircraftO",
+    "vision": 250.0
+  },
+  "C4GDI_SPARTAN": {
+    "shroud": 500.0,
+    "source": "GDIVehicleY",
+    "vision": 300.0
+  },
+  "C4GDI_STRIKER": {
+    "shroud": 500.0,
+    "source": "GDIVehicleAD",
+    "vision": 300.0
+  },
+  "C4GDI_TALON": {
+    "shroud": 500.0,
+    "source": "GDIVehicleAC",
+    "vision": 300.0
+  },
+  "C4GDI_THUNDERHEAD": {
+    "shroud": 500.0,
+    "source": "GDIVehicleAK",
+    "vision": 700.0
+  },
+  "C4GDI_TITAN": {
+    "shroud": 500.0,
+    "source": "GDIVehicleAE",
+    "vision": 350.0
+  },
+  "C4GDI_TROOPER": {
+    "shroud": 500.0,
+    "source": "GDIInfantryR",
+    "vision": 300.0
+  },
+  "C4GDI_TUNNEL": {
+    "shroud": 325.0,
+    "source": "GDIStructureE",
+    "vision": 300.0
+  },
+  "C4GDI_WOLF": {
+    "shroud": 500.0,
+    "source": "GDIVehicleAB",
+    "vision": 300.0
+  },
+  "R3APOC": {
+    "expected": {
+      "hp": 3000.0
+    },
+    "shroud": 750.0,
+    "source": "SovietAntiVehicleVehicleTech3",
+    "vision": 300.0
+  },
+  "R3FUTURE": {
+    "expected": {
+      "hp": 3000.0
+    },
+    "shroud": 750.0,
+    "source": "AlliedFutureTank",
+    "vision": 412.5
+  },
+  "R3HARBINGER": {
+    "expected": {
+      "hp": 5000.0
+    },
+    "shroud": 750.0,
+    "source": "AlliedGunshipAircraft",
+    "vision": 637.5
+  },
+  "R3MIRAGE": {
+    "expected": {
+      "hp": 500.0
+    },
+    "shroud": 750.0,
+    "source": "AlliedAntiVehicleVehicleTech3",
+    "vision": 300.0
+  },
+  "R3REAPER": {
+    "expected": {
+      "hp": 600.0
+    },
+    "shroud": 750.0,
+    "source": "SovietHeavyWalkerVehicle",
+    "vision": 375.0
+  },
+  "R3REAPERTURRET": {
+    "expected": {
+      "hp": 900.0
+    },
+    "shroud": 750.0,
+    "source": "SovietHeavyWalkerDeployedTurret",
+    "vision": 375.0
+  },
+  "R3S_AA": {
+    "expected": {
+      "build_time": 20.0,
+      "hp": 2000.0,
+      "power": -25.0
+    },
+    "shroud": 750.0,
+    "source": "SovietBaseDefenseAir",
+    "vision": 465.0,
+    "weapon": {
+      "aoe": 30.0,
+      "attack_type": "flak",
+      "burst": 5,
+      "burst_delay": 0.2,
+      "cooldown": 1.25,
+      "damage": 25.0,
+      "min_range": 0.0,
+      "name": "SovietBaseDefenseAirFlakCannon",
+      "projectile_speed": 0,
+      "ra2_aa": true,
+      "ra2_ag": false,
+      "range": 450.0,
+      "report": "ra3_R3S_AA_fire",
+      "report_per_clip": false
+    }
+  },
+  "R3S_AIR": {
+    "expected": {
+      "build_time": 30.0,
+      "hp": 1800.0,
+      "power": -50.0
+    },
+    "shroud": 750.0,
+    "source": "SovietAirfield",
+    "vision": 225.0
+  },
+  "R3S_AKULA": {
+    "expected": {
+      "build_time": 20.0,
+      "hp": 1250.0
+    },
+    "shroud": 750.0,
+    "source": "SovietAntiNavyShipTech2",
+    "timing": {
+      "burst_delay": 0.25,
+      "cooldown": 3.5
+    },
+    "vision": 300.0
+  },
+  "R3S_BARR": {
+    "expected": {
+      "build_time": 10.0,
+      "hp": 1250.0,
+      "power": -25.0
+    },
+    "shroud": 450.0,
+    "source": "SovietBarracks",
+    "vision": 225.0
+  },
+  "R3S_BEAR": {
+    "expected": {
+      "build_time": 2.0,
+      "hp": 150.0
+    },
+    "shroud": 1125.0,
+    "source": "SovietScoutInfantry",
+    "vision": 300.0,
+    "weapon": {
+      "aoe": 0.0,
+      "attack_type": "bullet",
+      "burst": 1,
+      "burst_delay": 1.0,
+      "cooldown": 2.0,
+      "damage": 200.0,
+      "min_range": 0.0,
+      "name": "SovietScoutInfantryMaul",
+      "projectile_speed": 0,
+      "ra2_aa": false,
+      "ra2_ag": true,
+      "range": 30.0,
+      "report": ""
+    }
+  },
+  "R3S_BIKE": {
+    "expected": {
+      "build_time": 10.0,
+      "hp": 300.0
+    },
+    "shroud": 750.0,
+    "source": "SovietMortarcycle",
+    "timing": {
+      "burst_delay": 1.0,
+      "cooldown": 1.1
+    },
+    "vision": 337.5
+  },
+  "R3S_BUNKER": {
+    "expected": {
+      "hp": 1500.0
+    },
+    "shroud": 450.0,
+    "source": "SovietBunker",
+    "vision": 450.0
+  },
+  "R3S_COIL": {
+    "expected": {
+      "build_time": 30.0,
+      "hp": 2000.0,
+      "power": -75.0
+    },
+    "shroud": 750.0,
+    "source": "SovietBaseDefenseAdvanced",
+    "vision": 540.0
+  },
+  "R3S_CONS": {
+    "expected": {
+      "build_time": 4.0,
+      "hp": 100.0
+    },
+    "shroud": 750.0,
+    "source": "SovietAntiInfantryInfantry",
+    "vision": 300.0,
+    "weapon": {
+      "aoe": 0.0,
+      "attack_type": "bullet",
+      "burst": 3,
+      "burst_delay": 0.1,
+      "cooldown": 0.7,
+      "damage": 5.0,
+      "min_range": 0.0,
+      "name": "SovietAntiInfantryInfantryAK47",
+      "projectile_speed": 0,
+      "ra2_aa": false,
+      "ra2_ag": true,
+      "range": 225.0,
+      "report": "ra3_R3S_CONS_fire",
+      "report_per_clip": true
+    }
+  },
+  "R3S_CRANE": {
+    "expected": {
+      "build_time": 20.0,
+      "hp": 1500.0,
+      "power": -50.0
+    },
+    "shroud": 750.0,
+    "source": "SovietCrane",
+    "vision": 150.0
+  },
+  "R3S_DESOL": {
+    "expected": {
+      "build_time": 15.0,
+      "hp": 900.0
+    },
+    "shroud": 750.0,
+    "source": "SovietDesolatorInfantry",
+    "timing": {
+      "burst_delay": 0.25,
+      "cooldown": 1.25
+    },
+    "vision": 412.5
+  },
+  "R3S_DREAD": {
+    "expected": {
+      "build_time": 30.0,
+      "hp": 1500.0
+    },
+    "shroud": 750.0,
+    "source": "SovietAntiStructureShip",
+    "timing": {
+      "burst_delay": 1.0,
+      "cooldown": 7.5
+    },
+    "vision": 1125.0
+  },
+  "R3S_DRONE": {
+    "expected": {
+      "build_time": 5.0,
+      "hp": 50.0
+    },
+    "inside": {
+      "aoe": 0.0,
+      "attack_type": "melee",
+      "burst": 1,
+      "burst_delay": 1.0,
+      "cooldown": 2.0,
+      "damage": 50.0,
+      "min_range": 0.0,
+      "name": "SovietScoutVehicleMeleeWeapon",
+      "projectile_speed": 0,
+      "ra2_aa": false,
+      "ra2_ag": true,
+      "range": 37.5,
+      "report": ""
+    },
+    "shroud": 750.0,
+    "source": "SovietScoutVehicle",
+    "special_weapon": {
+      "aoe": 0.0,
+      "attack_type": "melee",
+      "burst": 1,
+      "burst_delay": 0.5,
+      "cooldown": 1.0,
+      "damage": 20000.0,
+      "min_range": 0.0,
+      "name": "SovietScoutVehicleAntiInfantryWeapon",
+      "projectile_speed": 0,
+      "ra2_aa": false,
+      "ra2_ag": true,
+      "range": 75.0,
+      "report": ""
+    },
+    "vision": 150.0,
+    "weapon": {
+      "aoe": 0.0,
+      "attack_type": "melee",
+      "burst": 1,
+      "burst_delay": 1.0,
+      "cooldown": 1.1,
+      "damage": 50.0,
+      "min_range": 0.0,
+      "name": "SovietScoutVehicleMeleeAttachWeapon",
+      "projectile_speed": 0,
+      "ra2_aa": false,
+      "ra2_ag": true,
+      "range": 37.5,
+      "report": ""
+    }
+  },
+  "R3S_ENG": {
+    "expected": {
+      "build_time": 10.0,
+      "hp": 50.0
+    },
+    "shroud": 150.0,
+    "source": "SovietEngineer",
+    "vision": 150.0,
+    "weapon": {
+      "aoe": 0.0,
+      "attack_type": "bullet",
+      "burst": 1,
+      "burst_delay": 0.5,
+      "cooldown": 3.0,
+      "damage": 50.0,
+      "min_range": 0.0,
+      "name": "SovietEngineerPistol",
+      "projectile_speed": 0,
+      "ra2_aa": false,
+      "ra2_ag": true,
+      "range": 150.0,
+      "report": "ra3_R3S_ENG_fire",
+      "report_per_clip": false
+    }
+  },
+  "R3S_FACT": {
+    "expected": {
+      "build_time": 20.0,
+      "hp": 3200.0,
+      "power": -50.0
+    },
+    "shroud": 750.0,
+    "source": "SovietWarFactory",
+    "vision": 225.0
+  },
+  "R3S_FLAK": {
+    "anti_air_weapon": {
+      "aoe": 30.0,
+      "attack_type": "flak",
+      "burst": 1,
+      "burst_delay": 0.0,
+      "cooldown": 1.0,
+      "damage": 25.0,
+      "min_range": 0.0,
+      "name": "SovietAntiVehicleFlakLauncher_Aircraft",
+      "projectile_speed": 0,
+      "ra2_aa": true,
+      "ra2_ag": false,
+      "range": 450.0,
+      "report": "ra3_R3S_FLAK_fire",
+      "report_per_clip": false
+    },
+    "expected": {
+      "build_time": 5.0,
+      "hp": 100.0
+    },
+    "shroud": 750.0,
+    "source": "SovietAntiVehicleInfantry",
+    "vision": 300.0,
+    "weapon": {
+      "aoe": 30.0,
+      "attack_type": "flak",
+      "burst": 1,
+      "burst_delay": 0.0,
+      "cooldown": 1.0,
+      "damage": 25.0,
+      "min_range": 0.0,
+      "name": "SovietAntiVehicleFlakLauncher",
+      "projectile_speed": 0,
+      "ra2_aa": false,
+      "ra2_ag": true,
+      "range": 262.5,
+      "report": "ra3_R3S_FLAK_fire",
+      "report_per_clip": false
+    }
+  },
+  "R3S_FROG": {
+    "expected": {
+      "build_time": 10.0,
+      "hp": 300.0
+    },
+    "shroud": 750.0,
+    "source": "SovietAntiAirShip",
+    "vision": 487.5,
+    "weapon": {
+      "aoe": 22.5,
+      "attack_type": "flak",
+      "burst": 1,
+      "burst_delay": 0.2,
+      "cooldown": 0.2,
+      "damage": 15.0,
+      "min_range": 0.0,
+      "name": "SovietAntiAirShipFlakCannon",
+      "projectile_speed": 0,
+      "ra2_aa": true,
+      "ra2_ag": false,
+      "range": 450.0,
+      "report": "ra3_R3S_FROG_fire",
+      "report_per_clip": false
+    }
+  },
+  "R3S_GRIND": {
+    "expected": {
+      "build_time": 15.0,
+      "hp": 1200.0
+    },
+    "shroud": 750.0,
+    "source": "SovietGrinderVehicle",
+    "timing": {
+      "burst_delay": 0.12,
+      "cooldown": 0.24
+    },
+    "vision": 300.0
+  },
+  "R3S_HAMMER": {
+    "expected": {
+      "build_time": 10.0,
+      "hp": 550.0
+    },
+    "shroud": 750.0,
+    "source": "SovietAntiVehicleVehicleTech1",
+    "timing": {
+      "burst_delay": 0.2,
+      "cooldown": 0.8
+    },
+    "vision": 300.0
+  },
+  "R3S_IRON": {
+    "expected": {
+      "build_time": 30.0,
+      "hp": 5000.0,
+      "power": -75.0
+    },
+    "shroud": 150.0,
+    "source": "SovietSuperWeapon",
+    "vision": 150.0
+  },
+  "R3S_KIROV": {
+    "expected": {
+      "build_time": 25.0,
+      "hp": 6000.0
+    },
+    "shroud": 750.0,
+    "source": "SovietBomberAircraft",
+    "timing": {
+      "burst_delay": 0.1,
+      "cooldown": 0.9
+    },
+    "vision": 225.0
+  },
+  "R3S_LAB": {
+    "expected": {
+      "build_time": 60.0,
+      "hp": 2000.0,
+      "power": -75.0
+    },
+    "shroud": 750.0,
+    "source": "SovietTechStructure",
+    "vision": 225.0
+  },
+  "R3S_MCV": {
+    "expected": {
+      "build_time": 60.0,
+      "hp": 5000.0
+    },
+    "shroud": 750.0,
+    "source": "SovietMCV",
+    "vision": 300.0
+  },
+  "R3S_MIG": {
+    "expected": {
+      "build_time": 10.0,
+      "hp": 200.0
+    },
+    "shroud": 750.0,
+    "source": "SovietFighterAircraft",
+    "timing": {
+      "burst_delay": 1.0,
+      "cooldown": 12.0
+    },
+    "vision": 600.0
+  },
+  "R3S_MINER": {
+    "expected": {
+      "build_time": 20.0,
+      "hp": 500.0
+    },
+    "shroud": 750.0,
+    "source": "SovietMiner",
+    "unarmed": true,
+    "vision": 300.0
+  },
+  "R3S_NAT": {
+    "expected": {
+      "build_time": 30.0,
+      "hp": 300.0
+    },
+    "shroud": 750.0,
+    "source": "SovietCommandoTech1",
+    "timing": {
+      "burst_delay": 1.5,
+      "cooldown": 2.0
+    },
+    "vision": 487.5
+  },
+  "R3S_NAV": {
+    "expected": {
+      "build_time": 20.0,
+      "hp": 3200.0,
+      "power": -50.0
+    },
+    "shroud": 750.0,
+    "source": "SovietNavalYard",
+    "vision": 225.0
+  },
+  "R3S_POST": {
+    "expected": {
+      "build_time": 5.0,
+      "hp": 500.0
+    },
+    "shroud": 1125.0,
+    "source": "SovietOutpost",
+    "vision": 225.0
+  },
+  "R3S_POWER": {
+    "expected": {
+      "build_time": 10.0,
+      "hp": 1000.0,
+      "power": 100.0
+    },
+    "shroud": 450.0,
+    "source": "SovietPowerPlant",
+    "vision": 225.0
+  },
+  "R3S_RAY": {
+    "expected": {
+      "build_time": 10.0,
+      "hp": 360.0
+    },
+    "shroud": 750.0,
+    "source": "SovietAntiNavyShipTech1",
+    "vision": 300.0,
+    "weapon": {
+      "aoe": 0.0,
+      "attack_type": "tesla",
+      "burst": 2,
+      "burst_delay": 0.0,
+      "cooldown": 1.75,
+      "damage": 40.0,
+      "min_range": 0.0,
+      "name": "SovietAntiNavyShipTech1TeslaGun",
+      "projectile_speed": 0,
+      "ra2_aa": false,
+      "ra2_ag": true,
+      "range": 187.5,
+      "report": "ra3_R3S_RAY_fire",
+      "report_per_clip": true
+    }
+  },
+  "R3S_REACTOR": {
+    "expected": {
+      "build_time": 30.0,
+      "hp": 4000.0,
+      "power": 350.0
+    },
+    "shroud": 750.0,
+    "source": "SovietPowerPlantAdvanced",
+    "vision": 225.0
+  },
+  "R3S_REF": {
+    "expected": {
+      "build_time": 20.0,
+      "hp": 2500.0,
+      "power": -50.0
+    },
+    "shroud": 750.0,
+    "source": "SovietRefinery",
+    "vision": 225.0
+  },
+  "R3S_SENTRY": {
+    "expected": {
+      "build_time": 20.0,
+      "hp": 625.0,
+      "power": -25.0
+    },
+    "shroud": 750.0,
+    "source": "SovietBaseDefenseGround",
+    "vision": 465.0,
+    "weapon": {
+      "aoe": 0.0,
+      "attack_type": "bullet",
+      "burst": 5,
+      "burst_delay": 0.25,
+      "cooldown": 1.5,
+      "damage": 40.0,
+      "min_range": 0.0,
+      "name": "SovietBaseDefenseGroundSentryGun",
+      "projectile_speed": 0,
+      "ra2_aa": false,
+      "ra2_ag": true,
+      "range": 450.0,
+      "report": "ra3_R3S_SENTRY_fire",
+      "report_per_clip": true
+    }
+  },
+  "R3S_SICKLE": {
+    "expected": {
+      "build_time": 10.0,
+      "hp": 450.0
+    },
+    "shroud": 750.0,
+    "source": "SovietAntiInfantryVehicle",
+    "vision": 300.0,
+    "weapon": {
+      "aoe": 0.0,
+      "attack_type": "bullet",
+      "burst": 5,
+      "burst_delay": 0.2,
+      "cooldown": 2.0,
+      "damage": 5.0,
+      "min_range": 0.0,
+      "name": "SovietAntiInfantryVehicleChaingun",
+      "projectile_speed": 0,
+      "ra2_aa": false,
+      "ra2_ag": true,
+      "range": 225.0,
+      "report": "ra3_R3S_SICKLE_fire",
+      "report_per_clip": true
+    }
+  },
+  "R3S_SPUT": {
+    "expected": {
+      "build_time": 20.0,
+      "hp": 500.0
+    },
+    "shroud": 375.0,
+    "source": "SovietSurveyor",
+    "vision": 300.0
+  },
+  "R3S_TROOP": {
+    "expected": {
+      "build_time": 10.0,
+      "hp": 200.0
+    },
+    "shroud": 750.0,
+    "source": "SovietHeavyAntiVehicleInfantry",
+    "timing": {
+      "burst_delay": 1.3,
+      "cooldown": 2.1
+    },
+    "vision": 300.0
+  },
+  "R3S_TWIN": {
+    "expected": {
+      "build_time": 15.0,
+      "hp": 500.0
+    },
+    "shroud": 750.0,
+    "source": "SovietAntiGroundAircraft",
+    "timing": {
+      "burst_delay": 0.1,
+      "cooldown": 8.8
+    },
+    "vision": 300.0
+  },
+  "R3S_V4": {
+    "expected": {
+      "build_time": 15.0,
+      "hp": 400.0
+    },
+    "shroud": 750.0,
+    "source": "SovietAntiStructureVehicle",
+    "timing": {
+      "burst_delay": 1.0,
+      "cooldown": 6.0
+    },
+    "vision": 750.0
+  },
+  "R3S_VAC": {
+    "expected": {
+      "build_time": 30.0,
+      "hp": 5000.0,
+      "power": -75.0
+    },
+    "shroud": 150.0,
+    "source": "SovietSuperWeaponAdvanced",
+    "vision": 150.0
+  },
+  "R3S_WALL": {
+    "expected": {
+      "build_time": 5.0,
+      "hp": 300.0,
+      "power": 0.0
+    },
+    "shroud": 75.0,
+    "source": "SovietWallPiece",
+    "vision": 15.0
+  },
+  "R3S_YARD": {
+    "expected": {
+      "build_time": 2.0,
+      "hp": 5000.0,
+      "power": 50.0
+    },
+    "shroud": 1500.0,
+    "source": "SovietConstructionYard",
+    "vision": 225.0
+  },
+  "R3TESLA": {
+    "expected": {
+      "hp": 750.0
+    },
+    "shroud": 750.0,
+    "source": "SovietAntiVehicleVehicleTech2",
+    "vision": 300.0
+  },
+  "YURIKO": {
+    "expected": {
+      "hp": 350.0
+    },
+    "shroud": 600.0,
+    "source": "BaseYuriko",
+    "vision": 225.0
+  }
+}

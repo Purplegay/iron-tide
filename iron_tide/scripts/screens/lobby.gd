@@ -93,10 +93,7 @@ func _build() -> void:
 	_fog_check.tooltip_text = "未探索区域隐藏；已探索地形保留，失去视野的敌军不可选取或持续锁定。双方遵守相同视野规则；开局仅标明各自最近矿区的地形位置，不揭露敌军。"
 	rule_row.add_child(_fog_check)
 	_color_opt = HouseColor.color_picker(HouseColor.player_id)
-	_layout_opt = _opt(rule_row, "地图（含原版地图）", preload("res://scripts/world/skirmish_maps.gd").NAMES, 0)
-	for i in Preferences.OPTIONS.map_layout.size():
-		var map_id:String=Preferences.OPTIONS.map_layout[i]
-		_layout_opt.get_popup().set_item_tooltip(i,str(preload("res://scripts/world/skirmish_maps.gd").MAPS.get(map_id,{}).get("desc","")))
+	_layout_opt = _map_layout_opt(rule_row, "地图（含原版地图）")
 	_preferences_status = kit.make_label("设置保存失败，请检查磁盘空间或目录权限", 12, kit.COL_GOLD)
 	_preferences_status.hide()
 	rule_row.add_child(_preferences_status)
@@ -198,6 +195,17 @@ func _opt(parent: Control, title: String, items: Array, def_idx: int) -> OptionB
 	ob.selected = def_idx
 	col.add_child(ob)
 	return ob
+
+func _map_layout_opt(parent: Control, title: String) -> OptionButton:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	parent.add_child(col)
+	col.add_child(kit.make_label(title, 12, kit.COL_DIM))
+	var picker := preload("res://scripts/ui/map_layout_picker.gd").new()
+	var maps := preload("res://scripts/world/skirmish_maps.gd")
+	picker.setup_maps(maps.IDS, maps.NAMES, 0)
+	col.add_child(picker)
+	return picker
 
 func _load_teams() -> void:
 	var stored = _map_memory.get_value(_map_section(),"houses",[])
@@ -453,6 +461,8 @@ func _save_preferences() -> void:
 
 func _refresh_map_preview() -> void:
 	_load_teams()
+	if _layout_opt.has_method("refresh_selection_display"):
+		_layout_opt.refresh_selection_display()
 	var id:String=Preferences.OPTIONS.map_layout[_layout_opt.selected]
 	var native=preload("res://scripts/world/native_maps.gd")
 	_map_preview.show_map(id,float(Preferences.OPTIONS.map_size[_map_opt.selected]))

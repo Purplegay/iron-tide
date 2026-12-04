@@ -42,10 +42,22 @@ static func info(u,ab) -> Dictionary:
 	var icon: String = "res://assets/ra3/t1_soviet/"+u.unit_id+("/q_off.png" if alternate else "/q.png")
 	return {"id":ab.id,"icon":icon,"name":ab.display_name+(" · 切换中" if u.special.has("t1_pack") else (" · 开" if active else "")),"desc":ab.desc,"ready":ready(u,ab),"cd_left":ab.cd_left/BattleClock.NORMAL_SCALE,"cooldown":ab.cooldown/BattleClock.NORMAL_SCALE,"cd_frac":ab.cd_frac(),"active":active,"native_seconds":true}
 
+static func valid_point(w,u,ab,p:Vector2) -> bool:
+	if not p.is_finite() or not Rect2(Vector2.ZERO,Vector2.ONE*w.map_size).has_point(p) or not ready(u,ab): return false
+	var distance: float = u.global_position.distance_to(p)
+	if distance > ab.radius: return false
+	match u.unit_id:
+		"R3S_FROG": return distance >= 22.5 and u.logistics.landing_clear(w,p,8.0)
+		"R3S_SICKLE": return distance >= 30.0 and u.logistics.landing_clear(w,p,u.radius,u)
+		"R3S_NAT": return Tech.pilot_target(w,u,p) != null
+		"R3S_AKULA": return distance >= 10.0 and w.in_water_world(p)
+		"R3S_ENG": return w.funds_for(u.side)>=500 and w.build_spot_ok(w.snap_build_pos(p),GameData.get_building("R3S_BUNKER"),true,u.side,null,false,null,true,0).ok
+	return false
+
 static func cast(u,ab,point:Vector2) -> bool:
 	var w=u._battle_world()
 	if not is_instance_valid(w) or not ready(u,ab): return false
-	if ab.radius>0 and (not point.is_finite() or u.global_position.distance_to(point)>ab.radius): return false
+	if ab.radius>0 and not valid_point(w,u,ab,point): return false
 	if u.unit_id in Tech.DEFINITIONS:
 		if not Tech.cast(w,u,point):return false
 		ab.trigger_cooldown()
@@ -68,13 +80,11 @@ static func cast(u,ab,point:Vector2) -> bool:
 			set_mode(u,not u.special.get("t1_mode",false))
 		"R3S_MCV","R3S_SPUT": return u.deploy()
 		"R3S_SICKLE":
-			if u.global_position.distance_to(point)<30.0 or not u.logistics.landing_clear(w,point,u.radius,u): return false
 			u.order_stop()
 			Feedback.cue("sickle_leap",u.global_position)
 			if u.side=="ally": Feedback.cue("sickle_voice",u.global_position,true)
 			u.special.t1_jump={"from":u.global_position,"to":point,"time":0.0,"flight":u.global_position.distance_to(point)/450.0}
 		"R3S_FROG":
-			if u.global_position.distance_to(point)<22.5 or not u.logistics.landing_clear(w,point,8.0): return false
 			u.special.t1_eject={"to":point,"timer":0.0}
 		"R3S_RAY":
 			Feedback.cue("ray_surge",u.global_position)
@@ -82,8 +92,6 @@ static func cast(u,ab,point:Vector2) -> bool:
 			u.special.t1_wave={"origin":u.global_position,"elapsed":0.0,"hit":[]}
 		"R3S_ENG":
 			var target: Vector2=w.snap_build_pos(point)
-			var data:=GameData.get_building("R3S_BUNKER")
-			if not w.build_spot_ok(target,data,true,u.side,null,false,null,true,0).ok or w.funds_for(u.side)<500: return false
 			var site=w._place_building("R3S_BUNKER",u.side,target,false,true,true,0)
 			if not is_instance_valid(site): return false
 			u.order_stop()
@@ -105,7 +113,7 @@ static func set_mode(u,on:bool) -> void:
 			u.weapon.erase(key)
 		u.weapon.merge({"t1_alt":u.unit_id,"burst":1,"min_range":0.0,"ra2_aa":false},true)
 		match u.unit_id:
-			"R3S_CONS": u.weapon.merge({"report":"r3sfx_cons_throw","range":300.0,"min_range":90.0,"damage":15.0,"aoe":22.5,"cooldown":1.6,"attack_type":"explosive","projectile_speed":225.0/BattleClock.NORMAL_SCALE},true)
+			"R3S_CONS": u.weapon.merge({"report":"r3sfx_cons_throw","range":300.0,"min_range":90.0,"damage":15.0,"aoe":22.5,"cooldown":1.5,"attack_type":"explosive","projectile_speed":225.0/BattleClock.NORMAL_SCALE},true)
 			"R3S_FLAK": u.weapon.merge({"report":"r3sfx_flak_throw","range":30.0,"damage":200.0,"aoe":15.0,"cooldown":2.0,"attack_type":"cannon","projectile_speed":300.0/BattleClock.NORMAL_SCALE},true)
 			"R3S_DRONE": u.weapon.merge({"range":450.0,"damage":0.0,"cooldown":0.2},true)
 	u.min_range=float(u.weapon.get("min_range",0))
@@ -113,10 +121,10 @@ static func set_mode(u,on:bool) -> void:
 	u._refresh_target()
 
 static func speed_scale(u) -> float:
-	if u.special.has("nitrous"):return 2.0
+	var factor := 2.0 if u.special.has("nitrous") else 1.0
 	if u.unit_id=="R3S_KIROV" and u.special.get("t1_mode",false):return 2.0
-	var factor:=0.5 if u.unit_id=="R3S_MINER" and u.special.get("t1_mode",false) else 1.0
-	if u.unit_id in ["R3S_RAY","R3S_DRONE"]:
+	if u.unit_id=="R3S_MINER" and u.special.get("t1_mode",false):factor*=0.5
+	if u.unit_id in ["R3S_RAY","R3S_DRONE","R3S_GRIND"]:
 		var water: bool=u._battle_world().in_water_world(u.global_position)
 		var speeds: Array=u.data.ra3_speeds
 		factor*=float(speeds[1 if water else 0])/maxf(1,float(u.data.speed))
@@ -190,6 +198,7 @@ static func eject(u,point:Vector2) -> bool:
 		if not u.logistics.landing_clear(u._battle_world(),p,passenger.radius,passenger): continue
 		u.logistics.passengers.pop_front()
 		Feedback.cue("frog_launch",u.global_position)
+		Ra3SovietWeaponFx.play_fx(u._battle_world(),u.global_position,"FX_SovietManCannon",u.global_position.direction_to(p).angle(),u,"FX_Weapon_Eject")
 		passenger.global_position=u.global_position
 		passenger.set_stowed(null)
 		passenger.order_stop()
@@ -251,7 +260,10 @@ static func pose(u,base:String,moving:bool) -> String:
 			if s.get("t1_mode",false):return "TWLKA" if moving else "TAIDA"
 			if firing:return "ATKB1"
 		"R3S_NAT":
-			if wet:return "WATKA" if firing else ("SWMB" if moving else "WAIDA")
+			if wet:
+				if u._stun_timer>0.0:return "WCWRA"
+				if s.has("bomb_target"):return "WPNTA"
+				return "WATKA" if firing else ("SWMB" if moving else "WAIDA")
 			if s.has("bomb_target"):return "PNTA"
 		"R3S_GRIND":
 			if wet:return "WIDL"
@@ -259,7 +271,9 @@ static func pose(u,base:String,moving:bool) -> String:
 			return "MOV" if moving else "IDLA"
 		"R3S_MIG":
 			return "MOVA" if moving else "HVRA"
-	if u.unit_id=="R3S_BEAR" and s.has("t1_roar"): return "WRORA" if wet else "RORA"
+	if u.unit_id=="R3S_BEAR":
+		if s.has("t1_roar"): return "WRORA" if wet else "RORA"
+		if u._stun_timer>0.0: return "WCWRA" if wet else "CWRA"
 	if not wet:
 		if u.unit_id=="R3S_RAY" and moving: return "WLKA"
 		return base
@@ -267,12 +281,19 @@ static func pose(u,base:String,moving:bool) -> String:
 		"R3S_BEAR":
 			return "WATKA" if firing else ("SWMB" if moving else "WAIDA")
 		"R3S_DRONE":
-			if base.begins_with("ATK"): return "WATKA"
-			return "SWMA" if moving else "WAIDA"
+			if not s.get("t1_mode",false) and (base.begins_with("ATK") or firing): return "WATKA"
+			return "SWMB" if moving else "WAIDA"
 		"R3S_ENG":
+			if s.has("psi_flight") or s.has("psi_air_pull") or s.has("psi_burst_push"): return "BOAT_WFLYA"
+			if u._stun_timer>0.0: return "BOAT_CWRA"
 			if firing: return "BOAT_ATKB"
-			return "BOAT_MOVA" if moving else ("BOAT_AIDA" if u.selected else "BOAT_BIDA")
+			if moving: return "BOAT_MOVA"
+			if base=="BATA": return "BOAT_BATA"
+			if base=="ABTA": return "BOAT_ABTA"
+			return "BOAT_AIDA" if u.selected else "BOAT_BIDA"
 		"R3S_MINER": return "WMOV" if moving else "WIDL"
-		"R3S_RAY": return "WIDLA" if not base.begins_with("ATK") else base
+		"R3S_SPUT": return "PONTOON_IDLA" if moving else "PONTOON_TRANS"
+		"R3S_MCV": return "WIDL"
+		"R3S_RAY": return "WIDLA"
 	return base
 

@@ -124,6 +124,7 @@ static func deploy(field,run:Dictionary) -> void:
 	var row:Array=ROSTER[pledge.index]
 	field.data.gdi_deployed=0
 	if pledge.has("warp"):
+		field.data.gdi_team={"branch":pledge.warp.branch,"energy":preload("res://scripts/expedition/gdi_squad.gd").SQUAD_START_ENERGY,"cds":{},"spent":0,"built":0}
 		field.data.gdi_warp=pledge.warp.duplicate(true)
 		field.data.gdi_warp_left=12.0
 	spawn_team(field,row[3],row[4],false)
@@ -144,7 +145,8 @@ static func spawn_team(field,id:String,amount:int,warp:bool) -> void:
 		unit.special.gdi_patrol=true
 		unit.special.expedition_mission_unit=true
 		unit.refresh_house_color()
-		unit.order_move(world.enemy_base_center,true)
+		if field.data.get("gdi_team",{}).get("branch","进攻")=="进攻":unit.order_move(world.enemy_base_center,true)
+		else:unit.order_guard()
 		field.data.gdi_deployed+=1
 		if warp:preload("res://scripts/world/chrono_miner_fx.gd").spawn(world,unit.global_position,"WARPIN")
 		placed+=1
@@ -158,6 +160,9 @@ static func advance(field,seconds:float) -> void:
 			field.data.erase("gdi_warp")
 			field.data.erase("gdi_warp_left")
 			for id in team.ids:spawn_team(field,id,1,true)
+	if field.data.has("gdi_team"):
+		preload("res://scripts/expedition/gdi_squad.gd").advance(field,seconds)
+		return
 	if field.data.get("gdi_deployed",0)<=0:return
 	field.data.gdi_clock=float(field.data.get("gdi_clock",0.0))-seconds
 	if field.data.gdi_clock>0:return

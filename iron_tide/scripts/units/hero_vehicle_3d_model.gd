@@ -141,6 +141,13 @@ static func _load_bin_mesh(bin_path: String) -> ArrayMesh:
 		return ArrayMesh.new()
 	var raw_bytes: PackedByteArray = f.get_buffer(vert_count * FLOATS_PER_VERT * 4)
 	f.close()
+	return mesh_from_vertices(raw_bytes)
+
+
+static func mesh_from_vertices(raw_bytes: PackedByteArray) -> ArrayMesh:
+	if raw_bytes.is_empty() or raw_bytes.size() % (FLOATS_PER_VERT * 12) != 0:
+		return ArrayMesh.new()
+	var vert_count := raw_bytes.size() / (FLOATS_PER_VERT * 4)
 	var data: PackedFloat32Array = raw_bytes.to_float32_array()
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
@@ -245,7 +252,7 @@ func _build() -> void:
 	viewport.own_world_3d = true
 	viewport.msaa_3d = Viewport.MSAA_4X
 	viewport.positional_shadow_atlas_size = 0
-	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	Ra3World3DStage.request_actor_capture(actor, viewport)
 	add_child(viewport)
 
 	world = Node3D.new()
@@ -878,11 +885,7 @@ func _update_fx_and_state() -> void:
 
 		"fv":
 			var state: Dictionary = actor.special.get("convoy", {}) if (actor != null and "special" in actor) else {}
-			var is_preview := actor != null and (actor.has_method("cosmetic_preview_travel") or bool(actor.get_meta("stack_preview", false)))
-			var deployed := bool(state.get("mirror_open", false)) or is_preview
-			if Ra3World3DStage.stage_active_for_actor(actor):
-				# The six-second projection starts at 18 seconds of cooldown.
-				deployed = float(state.get("projection_cd", 0.0)) > 12.0
+			var deployed := _mirror_open_ra3_map(state) if Ra3World3DStage.stage_active_for_actor(actor) else _mirror_open_ra2_map(state)
 			if part_nodes.has("cruise"): (part_nodes["cruise"] as Node3D).visible = not deployed
 			if part_nodes.has("open"): (part_nodes["open"] as Node3D).visible = deployed
 			var head_kind := str(state.get("head", "rack"))
@@ -913,6 +916,22 @@ func _update_fx_and_state() -> void:
 		mat.set_shader_parameter("power_level", pwr_level)
 	_set_fx_lights(fx_pos, fx_col)
 
+
+func _mirror_open_ra2_map(state: Dictionary) -> bool:
+	return bool(state.get("mirror_open", false)) or (actor != null and (actor.has_method("cosmetic_preview_travel") or bool(actor.get_meta("stack_preview", false))))
+
+func _mirror_open_ra3_map(state: Dictionary) -> bool:
+	return float(state.get("projection_cd", 0.0)) > 12.0
+
+func sync_physics_pose() -> bool:
+	sync_pose(false)
+	if not _render_needed or viewport == null: return false
+	if Ra3World3DStage.stage_active_for_actor(actor):
+		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		return false
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_render_needed = false
+	return true
 
 func sync_pose(force := false) -> void:
 	if actor == null or hull == null:
@@ -953,23 +972,33 @@ func _update_resolution(on_screen: bool) -> void:
 func tick_model(dt: float) -> void:
 	if actor == null or viewport == null:
 		return
-	var on_3d_stage := Ra3World3DStage.stage_active_for_actor(actor)
 	if not Ra3World3DStage.actor_visible_for_3d_subviewport(actor):
+		if not Ra3World3DStage.stage_active_for_actor(actor): _update_resolution(false)
+		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_suspended = true
+		return
+	if Ra3World3DStage.stage_active_for_actor(actor):
+		_tick_hero_ra3_map(dt)
+	else:
+		_tick_hero_ra2_map(dt)
+
+func _tick_hero_ra2_map(dt: float) -> void:
+	var sp := actor.get_global_transform_with_canvas().origin
+	if not actor.get_viewport_rect().grow(220).has_point(sp):
 		_update_resolution(false)
 		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		_suspended = true
 		return
-	if not on_3d_stage:
-		var sp := actor.get_global_transform_with_canvas().origin
-		if not actor.get_viewport_rect().grow(220).has_point(sp):
-			_update_resolution(false)
-			viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-			_suspended = true
-			return
-		_update_resolution(true)
-	elif viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
-		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_update_resolution(true)
+	if _advance_hero_pose(dt):
+		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		actor.queue_redraw()
 
+func _tick_hero_ra3_map(dt: float) -> void:
+	_advance_hero_pose(dt)
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+func _advance_hero_pose(dt: float) -> bool:
 	# Detect firing muzzle flash for crisp real-3D turret recoil kick!
 	var mf := float(actor.get("_muzzle_flash")) if "_muzzle_flash" in actor else 0.0
 	if mf > _last_muzzle_flash + 0.01:
@@ -988,14 +1017,8 @@ func tick_model(dt: float) -> void:
 		_anim_accum = 0.0
 		_update_fx_and_state()
 		_render_needed = false
-		if on_3d_stage:
-			# The stage mirrors the animated rig and meshes directly.
-			if viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
-				viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		else:
-			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-			actor.queue_redraw()
-
+		return true
+	return false
 
 func draw_on(u: Node2D, opacity: float, lift: float) -> void:
 	if actor != null and hull != null:

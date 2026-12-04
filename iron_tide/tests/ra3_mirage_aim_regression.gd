@@ -37,7 +37,7 @@ func exercise_mode(mode:String) -> void:
 			var elapsed:=0.0;var premature:=false;var largest_step:=0.0
 			for tick in hz*2:
 				var before:float=tank.hull_angle
-				tank._physics_process(1.0/hz);elapsed+=1.0/hz
+				tank._physics_process(BattleClock.NORMAL_SCALE/hz);elapsed+=1.0/hz
 				largest_step=maxf(largest_step,absf(angle_difference(before,tank.hull_angle)))
 				if battle.projectiles_root.get_child_count()>0:
 					premature=absf(angle_difference(tank.hull_angle,PI))>deg_to_rad(10.0)+0.000001

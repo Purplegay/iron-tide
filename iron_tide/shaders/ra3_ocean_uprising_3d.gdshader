@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, unshaded;
+#include "res://shaders/ra3_water_transparency.gdshaderinc"
 #include "res://shaders/ra3_implosion_wave.gdshaderinc"
 
 // 1:1 port of EA Red Alert 3: Uprising Ocean.fx (VS_HIGH + PS_ULTRAHIGH) + W3DMesh:FXOCEANRA3 constants:
@@ -14,6 +15,7 @@ render_mode blend_mix, depth_draw_never, cull_back, unshaded;
 //   - Authentic FXOceanRA3 OceanFoam dual counter-scrolling crest foam (FoamHeight=-2.8, FoamBlend=2.0,
 //     Foam1Scalar=2.82, Foam2Scalar=1.0, FoamSpeed=1.0) + soft shoreline contact feathering
 
+#include "res://shaders/ra3_cloud_uv.gdshaderinc"
 uniform sampler2D refraction_scene : filter_linear, repeat_disable;
 uniform sampler2D reflection_scene : filter_linear, repeat_disable;
 uniform sampler2D disp_tex : filter_nearest, repeat_disable;
@@ -231,7 +233,7 @@ void fragment() {
 	vec3 shore_foam = vec3(0.86, 0.94, 0.98) * sun_color * (coast_edge * foam_lace * 0.30);
 
 	// Subtle drifting cloud modulation matching terrain weather
-	vec2 cloud_uv = v_world_pos.xz / 140.0 + vec2(TIME * 0.007, TIME * 0.0045);
+	vec2 cloud_uv = retail_cloud_uv(v_world_pos, TIME);
 	float cloud = texture(cloud_tex, cloud_uv).r;
 	float cloud_mod = mix(0.92, 1.04, cloud);
 
@@ -240,6 +242,6 @@ void fragment() {
 
 	// Smooth alpha feather only on dry shoreline pixels; open ocean is 100% opaque (matching AlphaBlendEnable=false)
 	float alpha = 1.0 - smoothstep(0.20, 0.68, land_m);
-	ALBEDO = final_col;
+	ALBEDO = mix(base_col, final_col, map_water_opacity(depth));
 	ALPHA = clamp(alpha, 0.0, 1.0);
 }

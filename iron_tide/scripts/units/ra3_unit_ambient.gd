@@ -101,7 +101,7 @@ func reset_trails() -> void:
 		paths[i].clear()
 		get_child(i).mesh.clear_surfaces()
 
-func _trail(i: int, returning: bool) -> void:
+func _trail(i: int) -> void:
 	var points: Array = paths[i]
 	var pos := to_global(WINGS[i])
 	var strip: ImmediateMesh = get_child(i).mesh
@@ -120,7 +120,7 @@ func _trail(i: int, returning: bool) -> void:
 		strip.surface_set_color(Color(1,1,1,0.7*(1.0-age)))
 		for side in 2:
 			strip.surface_set_uv(Vector2(1.0-age,side))
-			strip.surface_add_vertex(local + Vector3.BACK * (float(side)-0.5) * (5.0 if returning else 1.0))
+			strip.surface_add_vertex(local + Vector3.BACK * (float(side)-0.5))
 	strip.surface_end()
 
 func update_pose(u, rig: Skeleton3D, dt: float, frozen: bool) -> void:
@@ -134,7 +134,8 @@ func update_pose(u, rig: Skeleton3D, dt: float, frozen: bool) -> void:
 			reset_trails()
 		elif dt > 0:
 			clock += dt
-			for i in 2: _trail(i, u.logistics.air_state == "returning")
+			# ReturnToProducer sets USER_1. USER_6 belongs to the cut evasive maneuver.
+			for i in 2: _trail(i)
 		return
 	if id == "R3S_BIKE": visible = visible and not u.special.get("t1_mode",false)
 	if id == "R3S_DESOL": visible = visible and u._stun_timer <= 0

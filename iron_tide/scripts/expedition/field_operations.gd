@@ -111,14 +111,21 @@ func setup(battle,restored:bool) -> void:
 		Patrol.deploy(self,Expedition.state)
 	repair_npc_sides(world)
 	for objective:Dictionary in data.objectives:
-		if restored and objective.kind=="fuel" and objective.get("phase","")=="station" and objective.has("outpost") and missions.powered_outpost(objective):
-			missions.arm_outpost(missions.outpost(objective))
+		if objective.kind == "fuel" and objective.has("outpost"):
+			var site = missions.outpost(objective)
+			if restored and objective.get("phase","") == "station" and missions.powered_outpost(objective):
+				missions.arm_outpost(site)
+			elif site != null and site.side == "neutral" and not objective.done:
+				# The ordinary map outpost has a default loadout. This one awaits fuel.
+				site.weapon = {}
+				site.attack_range = 0.0
 		if objective.kind=="contact":
 			var person:Dictionary=objective.person
 			if Stories.remember(MetaProgress.contact_transcripts,person.id,Stories.mission_text(person)):
 				MetaProgress.save()
 		if objective.kind=="box" and not objective.done and not objective.failed:
 			var crate:=preload("res://scripts/expedition/field_crate.gd").new()
+			missions.ensure_box_site(objective)
 			crate.setup(missions,objective)
 			add_child(crate)
 	queue_redraw()
@@ -497,6 +504,12 @@ func markers() -> Array:
 			marks[0].detail=str(objective.get("control_hint","派地面部队入圈"))+" · "+countdown_text(objective)
 		else:
 			for mark in marks:
+				if objective.kind == "box" and mark.key == objective.id:
+					mark.box_phase = objective.phase
+					mark.radius = Missions.BOX_HALF_WIDTH
+					continue
+				if objective.kind == "fuel" and objective.get("phase","") == "station":
+					mark.repair_online = not objective.has("outpost") or missions.powered_outpost(objective)
 				mark.radius=Missions.REPAIR_RADIUS if objective.kind=="fuel" and objective.get("phase","")=="station" else Missions.REACH
 		if objective.kind=="contact" and not objective.done and not objective.get("failed",false):
 			marks[0].contact_id=objective.person.id
@@ -575,7 +588,7 @@ func _draw() -> void:
 					var site=missions.outpost(objective) if repair and objective.has("outpost") else null
 					if repair and objective.has("outpost") and (site==null or site.side!="ally"):continue
 					if is_box:
-						draw_arc(m.position,58.0,0,TAU,48,Color(UiKit.COL_SIDE_MISSION,0.32),1.8)
+						draw_arc(m.position,Missions.BOX_HALF_WIDTH,0,TAU,48,Color(UiKit.COL_SIDE_MISSION,0.32),1.8)
 						continue
 					draw_arc(m.position,Missions.REPAIR_RADIUS if repair else Missions.REACH,0,TAU,64,Color("91d9a9") if repair else Color(UiKit.COL_SIDE_MISSION,0.85),3)
 					var transform_to_screen:=get_global_transform_with_canvas()

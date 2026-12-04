@@ -14,7 +14,7 @@ func tick(actor, delta: float) -> void:
 	remaining = maxf(0.0, remaining - delta)
 	phase += delta
 	# Also redraw the final expired frame, including unselected, stationary miners.
-	actor.queue_redraw()
+	actor._request_pose_redraw()
 
 func extracted(actor, node, quantity: float) -> void:
 	if quantity <= 0.0 or not is_instance_valid(node):
@@ -24,7 +24,7 @@ func extracted(actor, node, quantity: float) -> void:
 	source = weakref(node)
 	kind = str(node.resource_kind)
 	remaining = 0.15
-	actor.queue_redraw()
+	actor._request_pose_redraw()
 
 func active(actor) -> bool:
 	return remaining > 0.0 and source != null and is_instance_valid(source.get_ref()) \

@@ -27,7 +27,7 @@ def owner(uid, fx, cond):
     if uid == 'R3S_BEAR' and ('DEATH_1' in cond or ('AFFECTED_BY_EMP' in cond and 'OVER_WATER' in cond)): return 'existing'
     if uid == 'R3S_ENG' and fx == 'AUScoutInfantrySplash' and 'MOVING' in cond: return 'existing'
     if uid == 'R3S_BIKE' and fx == 'Soviet_Mol_PropFX': return 'existing'
-    if fx == 'Soviet_MigContrail_Eavade': return 'return_trail'
+    if fx == 'Soviet_MigContrail_Eavade': return 'evasive_trail_inactive'
     return 'stage'
 
 

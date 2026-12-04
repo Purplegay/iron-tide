@@ -194,6 +194,8 @@ func altitude(target: float, delta: float) -> void:
 	unit.queue_redraw()
 
 func max_speed() -> float:
+	if unit.unit_id == "R3S_MIG" and unit.logistics.air_state == "returning" and unit.special.get("mig_return_left", 0.0) > 0.0:
+		return unit.move_speed * 1.25
 	if not jumpjet: return unit.move_speed * preload("res://scripts/units/electric_cards.gd").return_speed(unit)
 	# Keep veterancy / extension buffs on top of the flight cruise baseline.
 	var base := maxf(1.0, unit.base_speed)

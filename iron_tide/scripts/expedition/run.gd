@@ -480,7 +480,7 @@ func prepare_battle() -> bool:
 		if key in ["opening_orders", "opening_plan_name"]: continue
 		if key not in ["enemy_logistics","enemy_unit_upgrades","ai_nuke_levels","brutal_three","final_damage_cap","final_damage_threshold","house_training","mixed_damage_caps","native_ore_map"]:
 			context[key]=state.frozen[key].duplicate(true) if state.frozen[key] is Dictionary or state.frozen[key] is Array else state.frozen[key]
-	context.expedition={"id":state.id,"country":state.country,"token":state.token,"stage":state.stage,"hero":state.hero,"hero_wounded":state.hero_wounded,"buffs":state.buffs.duplicate(),
+	context.expedition={"cycle":int(state.get("cycle",1)),"id":state.id,"country":state.country,"token":state.token,"stage":state.stage,"hero":state.hero,"hero_wounded":state.hero_wounded,"buffs":state.buffs.duplicate(),
 		"heroes":Heroes.owned(state),"wounded_heroes":Heroes.wounded(state),
 		"licenses":state.licenses.duplicate(),"catalog":state.catalog.duplicate(),"condition":route.condition.id,"title":route.title}
 	# A healthy recruited commando brings a training permit for this stage.

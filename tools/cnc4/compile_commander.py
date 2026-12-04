@@ -3,11 +3,10 @@ from argparse import ArgumentParser
 from pathlib import Path
 import json
 import re
-from xml.etree import ElementTree as ET
-from audit_port import XML, GAME, targets, tag, load
+from audit_port import XML, GAME, targets, tag, load, parse_xml
 
 def elements(path):
-    return ET.parse(XML / path).getroot()
+    return parse_xml(XML / path).getroot()
 
 def child_text(e, name):
     return [(x.text or "").strip() for x in e.iter() if tag(x) == name]
@@ -93,7 +92,7 @@ def compile_particles():
     for key in ("GDIWheelDustLight","GDIMissileMedium_Trail"):
         for path in (folder/(key+".xml"),folder/"ZZZArenaFXParticleSystem.xml"):
             if not path.exists(): continue
-            src = next((e for e in ET.parse(path).getroot() if tag(e)=="FXParticleSystemTemplate" and e.get("id")==key),None)
+            src = next((e for e in parse_xml(path).getroot() if tag(e)=="FXParticleSystemTemplate" and e.get("id")==key),None)
             if src is not None: break
         def bounds(name):
             element = next((e for e in src.iter() if tag(e)==name),None)
@@ -131,11 +130,11 @@ def compile_rules():
     for wpath in [XML/"GlobalData/Weapon.xml", XML/"GlobalData/Weapon_PlayerPowers.xml",
                   *(XML/"GDI/Props").glob("*.xml"), *(XML/"GDI/Crawlers").glob("*.xml")]:
         if not wpath.exists(): continue
-        for e in ET.parse(wpath).getroot():
+        for e in parse_xml(wpath).getroot():
             if tag(e) == "WeaponTemplate" and e.get("id"):
                 base_templates[e.get("id")] = e
     for row,p,_ in targets():
-        actor = next(e for e in ET.parse(p).getroot() if tag(e) == "GameObject")
+        actor = next(e for e in parse_xml(p).getroot() if tag(e) == "GameObject")
         uid = row["id"]
         roster[actor.get("id")] = uid
         stats = {"ea_id":actor.get("id")}
@@ -149,7 +148,7 @@ def compile_rules():
                 v = next((e.get(attr) for e in actor.iter() if tag(e)==owner and e.get(attr)),None)
             if v is not None:
                 stats[field] = number(v)
-        doc = ET.parse(p).getroot()
+        doc = parse_xml(p).getroot()
         local = {e.get("name"):e.get("value") for e in doc.iter() if tag(e)=="Define"}
         def weapon_number(value):
             return number(local.get(value[2:],value) if value.startswith("=$") else value)
@@ -184,10 +183,10 @@ def compile_rules():
     command_sets = {}
     for file in [XML/"GlobalData"/"LogicCommandSet.xml", *(XML/"GDI").rglob("*.xml")]:
         if not file.exists(): continue
-        for table in ET.parse(file).getroot():
+        for table in parse_xml(file).getroot():
             if tag(table)=="LogicCommandSet": command_sets[table.get("id")] = child_text(table,"Cmd")
     for row,p,_ in targets():
-        obj = next(e for e in ET.parse(p).getroot() if tag(e)=="GameObject")
+        obj = next(e for e in parse_xml(p).getroot() if tag(e)=="GameObject")
         sets = [obj.get("CommandSet")] if obj.get("CommandSet") else child_text(obj,"CommandSet")
         units[row["id"]]["commands"] = command_sets.get(sets[0], []) if sets else []
         offsets = [{"x":float(e[0].get("x",0)), "y":float(e[0].get("y",0)), "delay":number(e.get("Delay","0"))}
@@ -243,7 +242,7 @@ def compile_rules():
         seen = set()
         while p is not None and p not in seen:
             seen.add(p)
-            doc = ET.parse(p).getroot()
+            doc = parse_xml(p).getroot()
             obj = next((e for e in doc if tag(e)=="GameObject"),None)
             if obj is None: break
             yield doc,obj

@@ -46,6 +46,7 @@ func _ready() -> void:
 		["R3S_FLAK", "res://assets/ra3/t1_soviet/R3S_FLAK/", {"t1_mode": true, "crush": true}, ["MCDTA", "MCDTB"], "防空步兵磁雷碾压死亡"],
 
 		["R3S_ENG", "res://assets/ra3/t1_soviet/R3S_ENG/", {}, ["DTBA"], "战斗工程师普通死亡"],
+		["R3S_ENG", "res://assets/ra3/t1_soviet/R3S_ENG/", {"in_water": true}, ["BOAT_DIEA"], "战斗工程师水中死亡"],
 		["R3S_ENG", "res://assets/ra3/t1_soviet/R3S_ENG/", {"suppressed": true}, ["SDIA"], "战斗工程师压制死亡"],
 		["R3S_ENG", "res://assets/ra3/t1_soviet/R3S_ENG/", {"was_moving": true}, ["RNDA"], "战斗工程师奔跑死亡"],
 		["R3S_ENG", "res://assets/ra3/t1_soviet/R3S_ENG/", {"death_kind": 4}, ["DTFA"], "战斗工程师火焰死亡"],

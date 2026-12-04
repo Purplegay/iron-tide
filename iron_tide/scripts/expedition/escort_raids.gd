@@ -29,7 +29,7 @@ static func tick(tasks, delta:float) -> void:
 	var pending:Dictionary=s.get("escort_pending",{})
 	if not pending.is_empty():
 		if float(s.elapsed)<float(pending.due):return
-		var roster:=Campaign.wave_units(s.stage,Rules.context().get("elite",false),"",true,int(s.get("escort_raids",0))+1,false)
+		var roster:=Campaign.wave_units(s.stage,Rules.context().get("elite",false),"",true,int(s.get("escort_raids",0))+1,false,int(Rules.context().get("cycle",1)))
 		for index in roster.size():
 			var desired:Vector2=pending.position+Vector2.RIGHT.rotated(TAU*index/roster.size())*65.0
 			var at:Vector2=tasks.ground(desired)

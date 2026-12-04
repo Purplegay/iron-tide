@@ -192,6 +192,74 @@ func _ready() -> void:
 		verify(is_instance_valid(b) and not b._dead, "防御建筑实机生成成功 " + bid)
 
 	verify(Cnc4PlayerPowers.has_ion_cannon(w, "ally"), "建成 C4GDI_ION_CANNON 后检测拥有轨道离子炮")
+	verify(is_equal_approx(Cnc4PlayerPowers.cooldown_left(w, "ally", Cnc4PlayerPowers.ION_SPEC.id), 200.0), "离子炮初建初始充能为完整 200 秒（不减半）")
+	verify(w.limit_reason("C4GDI_ION_CANNON", "ally") == "该建筑最多一座", "离子炮限造 1 座拦截第 2 座建造")
+
+	# 3b. 验证 GDI 防御建筑科技等级、指挥官等级授权与数量上限门禁
+	var saved_cmd := MetaProgress.cnc4_commander.duplicate(true)
+	MetaProgress.cnc4_commander = {"GDI": {"xp": 0, "grants": {}}}
+	verify("Lv.20" in w.cnc4_structure_block_reason("C4GDI_ION_CANNON", "ally"), "指挥官 Lv.1 时门禁拦截离子炮并提示 Lv.20")
+	var lv1_sky_state: Dictionary = hud._compute_build_state("C4GDI_SKYSTRIKE")
+	verify(not bool(lv1_sky_state.get("ok", true)) and "Lv.17" in str(lv1_sky_state.get("reason", "")), "指挥官 Lv.1 时侧栏拦截天击火炮并提示 Lv.17")
+	MetaProgress.cnc4_commander = saved_cmd
+	Cnc4Progression.set_tech_tier(w, "ally", 1, false)
+	var t1_ion_state: Dictionary = hud._compute_build_state("C4GDI_ION_CANNON")
+	var t1_tun_state: Dictionary = hud._compute_build_state("C4GDI_TUNNEL")
+	verify(not bool(t1_ion_state.get("ok", true)) and "T3" in w.cnc4_structure_block_reason("C4GDI_ION_CANNON", "ally"), "T1 科技拦截离子炮控制中心（需 T3）")
+	verify(not bool(t1_tun_state.get("ok", true)) and "T2" in str(t1_tun_state.get("reason", "")), "T1 科技侧栏拦截地下通道网络（需 T2）")
+	var q_before_t1: int = w.struct_queue.size()
+	w.request_structure("C4GDI_ION_CANNON", "ally")
+	verify(w.struct_queue.size() == q_before_t1, "T1 科技下 request_structure 拒绝排产离子炮")
+	Cnc4Progression.set_tech_tier(w, "ally", 2, false)
+	verify(w.cnc4_structure_block_reason("C4GDI_TUNNEL", "ally").is_empty(), "T2 科技解锁地下通道网络")
+	verify("T3" in w.cnc4_structure_block_reason("C4GDI_ION_CANNON", "ally"), "T2 科技仍拦截 T3 离子炮")
+	var tun_extra = w._place_building("C4GDI_TUNNEL", "ally", Vector2(2150.0, 1240.0), true, false)
+	verify(not w.limit_reason("C4GDI_TUNNEL", "ally").is_empty(), "地下通道网络满 2 座后拦截第 3 座")
+	if is_instance_valid(tun_extra):
+		tun_extra._dead = true
+		w.buildings.erase(tun_extra)
+		tun_extra.queue_free()
+	Cnc4Progression.set_tech_tier(w, "ally", 3, false)
+
+	# 3c. 验证防御系禁止施放支援技能、不积攒支援点数且 HUD 隐藏 15 项支援按钮
+	Cnc4PlayerPowers.side_state(w, "ally")["energy"] = 0.0
+	Cnc4PlayerPowers.tick(w, 60.0)
+	verify(is_equal_approx(Cnc4PlayerPowers.energy(w, "ally"), 0.0), "防御系不积攒 GDI 支援点数")
+	verify("仅支援系" in Cnc4PlayerPowers.cast_reason(w, "ally", "SpecialPower_GDI_ScoutDrone"), "防御系禁止施放 GDI 支援技能")
+	await get_tree().process_frame
+	verify(pbar != null and not (pbar._buttons["SpecialPower_GDI_ScoutDrone"] as Button).visible, "防御系时 Cnc4PowersBar 隐藏 15 项支援按钮")
+
+	# 3d. 切换至支援系：验证 EA 原版 0 起步、60 秒/档（10 点）、上限 50 点与 T1/T2 科技限制
+	var def_crawler = Cnc4Progression.find_crawler(w, "ally")
+	if is_instance_valid(def_crawler):
+		def_crawler._dead = true
+		w.buildings.erase(def_crawler)
+		def_crawler.queue_free()
+	var sup_crawler = w._place_building("C4GDI_CRAWLER_SUP", "ally", Vector2(1050.0, 1050.0), true, false)
+	w.cnc4_crawler_class = "support"
+	# 夹具在同一帧直接替换等量建筑，等待面板和按物理帧缓存的阵营索引刷新。
+	await get_tree().physics_frame
+	await get_tree().process_frame
+	Cnc4PlayerPowers.side_state(w, "ally")["energy"] = 0.0
+	Cnc4PlayerPowers.tick(w, 60.0)
+	verify(is_equal_approx(Cnc4PlayerPowers.energy(w, "ally"), 10.0), "支援系基础 60 秒获得 1 档（10 点）支援点数")
+	Cnc4PlayerPowers.tick(w, 300.0)
+	verify(is_equal_approx(Cnc4PlayerPowers.energy(w, "ally"), 50.0), "支援点数上限封顶 50 点（5 档）")
+	Cnc4Progression.set_tech_tier(w, "ally", 1, false)
+	verify(Cnc4PlayerPowers.cast_reason(w, "ally", "SpecialPower_GDI_EMPMineDrop").is_empty(), "支援系 T1 可施放 Rank 1~3 支援技能")
+	verify("T2" in Cnc4PlayerPowers.cast_reason(w, "ally", "SpecialPower_GDI_MirrorCoat"), "支援系 T1 拦截 Rank 4 支援技能（需 T2）")
+	verify("T2" in Cnc4PlayerPowers.cast_reason(w, "ally", "SpecialPower_GDI_SeismicDisturbance"), "支援系 T1 拦截 Rank 5 支援技能（需 T2）")
+	Cnc4Progression.set_tech_tier(w, "ally", 2, false)
+	verify(Cnc4PlayerPowers.cast_reason(w, "ally", "SpecialPower_GDI_SeismicDisturbance").is_empty(), "支援系 T2 解锁全部 15 项支援技能")
+	Cnc4Progression.set_tech_tier(w, "ally", 3, false)
+	await get_tree().process_frame
+	verify(pbar != null and (pbar._buttons["SpecialPower_GDI_ScoutDrone"] as Button).visible, "支援系时 Cnc4PowersBar 正常显示支援技能按钮")
+	# 验证爬行者阵亡时清零支援点数（EA CLEAR_THREAT_ON_CRAWLER_DEATH），随后重建支援爬行者供后续 15 项技能实测
+	Cnc4PlayerPowers.side_state(w, "ally")["energy"] = 30.0
+	sup_crawler._die()
+	verify(is_equal_approx(Cnc4PlayerPowers.energy(w, "ally"), 0.0), "支援爬行者阵亡时清零支援点数")
+	sup_crawler = w._place_building("C4GDI_CRAWLER_SUP", "ally", Vector2(1050.0, 1050.0), true, false)
+	verify(is_instance_valid(sup_crawler), "支援爬行者已就绪供后续 15 项支援技能实测")
 
 	# 4. 全部 15 项指挥官支援技能 + 离子炮真实施放与效果核验（先清理第 3 节批量验模占位单位以腾出 CP）
 	for k_su in spawned_units.keys():
@@ -214,7 +282,7 @@ func _ready() -> void:
 
 	for row in Cnc4PlayerPowers.POWERS:
 		var pid := str(row.id)
-		Cnc4PlayerPowers.side_state(w, "ally")["energy"] = 100.0
+		Cnc4PlayerPowers.side_state(w, "ally")["energy"] = Cnc4PlayerPowers.MAX_ENERGY
 		Cnc4PlayerPowers.side_state(w, "ally").get_or_add("cds", {}).erase(pid)
 		var pt: Vector2 = ally_target.global_position if pid in ["SpecialPower_GDI_RepairZone", "SpecialPower_GDI_Restoration", "SpecialPower_GDI_EnhanceConstruction", "SpecialPower_GDI_RapidFire", "SpecialPower_GDI_EngineerElite", "SpecialPower_GDI_PersonalShields", "SpecialPower_GDI_SupplyDrop", "SpecialPower_GDI_MirrorCoat", "SpecialPower_GDI_MassPromotion"] else enemy_target.global_position
 		w.begin_cnc4_power_target(pid)
@@ -300,7 +368,21 @@ func _ready() -> void:
 	var foe_tank = w.spawn_unit("C4GDI_HUNTER", "enemy", Vector2(2360.0, 720.0))
 	foe_tank.attack_target = decoy
 	foe_tank.attack_ordered = true
-	Cnc4GdiAbilities.apply_taunt(mam, foe_tank, 5.0)
+	var old_fx: bool = Cnc4GdiFx._allow_headless_layer
+	Cnc4GdiFx._allow_headless_layer = true
+	var taunt_layer := Cnc4GdiFx._layer()
+	verify(mam.data.cnc4_taunt_laser.range == 250, "猛犸周期嘲讽射程")
+	Cnc4GdiAbilities.apply_taunt(mam, foe_tank)
+	var taunt_found := false
+	for beam in taunt_layer.get_children():
+		if beam is Cnc4GdiFx.Cnc4LaserNode and beam.follow_target_id == foe_tank.get_instance_id():
+			taunt_found = beam.anchor_bone == "FXTAUNTWEAPON01" and is_equal_approx(beam._dur, 2.0)
+			verify(beam._mat.get_shader_parameter("v_tile2") == -1.0 and beam._mat.get_shader_parameter("emissive") == 4.0, "嘲讽激光反向纹理与自发光")
+			foe_tank.position.x += 10.0
+			beam._process(0.02)
+			verify(beam._sight_to == foe_tank.global_position, "嘲讽激光跟随移动目标")
+	verify(taunt_found and is_equal_approx(foe_tank.special.cnc4_taunt_left, 2.5), "猛犸专属挂点和独立的激光、嘲讽时长")
+	Cnc4GdiFx._allow_headless_layer = old_fx
 	foe_tank._refresh_target()
 	verify(foe_tank.attack_target == mam, "猛犸嘲讽激光强制敌军改锁猛犸本体")
 
@@ -347,7 +429,7 @@ func _ready() -> void:
 
 	var pal = spawned_units["C4GDI_PALADIN"]
 	var pal_spd0: float = pal.base_speed
-	verify(Cnc4GdiAbilities.use(pal, "allied_cnc4_paladin_pd") and pal.base_speed > pal_spd0 * 1.10, "圣骑士切换关闭反导拦截后移速与激光输出提升")
+	verify(Cnc4GdiAbilities.use(pal, "allied_cnc4_paladin_pd") and Cnc4GdiAbilities.weapons_locked(pal) and is_equal_approx(pal.base_speed,pal_spd0), "圣骑士切换反导时停用主激光且不附加移速")
 
 	var fhk = spawned_units["C4GDI_FIREHAWK"]
 	verify(Cnc4GdiAbilities.use(fhk, "allied_cnc4_firehawk_rtb") and bool(Cnc4GdiAbilities._state(fhk).get("clip_reloading", false)), "火鹰手动返航补弹进入返航装填状态")
@@ -507,10 +589,74 @@ func _ready() -> void:
 		Cnc4GdiFx.spawn_arc_ordnance(Vector2(1200.0, 2200.0), Vector2(1290.0, 2180.0), 0.55, "sticky_mine")
 		Cnc4GdiFx.spawn_airstrike_flyby(Vector2(1350.0, 2200.0), 2)
 		var arc_cnt := 0
+		var hawk_3d_cnt := 0
+		var hawk_decal_cnt := 0
 		for ch in fx_layer.get_children():
 			if ch is Cnc4GdiFx.Cnc4ArcOrdnanceNode:
 				arc_cnt += 1
-		verify(arc_cnt >= 5, "炸药包/深水炸弹/粘性雷/火鹰空袭均生成 Cnc4ArcOrdnanceNode (arc_cnt=%d)" % arc_cnt)
+			elif ch is Cnc4PowerFx3D.FirehawkStrike3DNode:
+				hawk_3d_cnt += 1
+			elif ch is Cnc4PowerFx3D.GroundDecalNode and ch.decal_name == "TargetingDecalFireHawkAirstrike":
+				hawk_decal_cnt += 1
+		verify(arc_cnt == 3, "炸药包/深水炸弹/粘性雷生成 Cnc4ArcOrdnanceNode (arc_cnt=%d)" % arc_cnt)
+		verify(hawk_3d_cnt == 2 and hawk_decal_cnt >= 1, "火鹰编队空袭生成原版 3D FirehawkStrike3DNode 与贴地 TargetingDecalFireHawkAirstrike (hawks=%d decal=%d)" % [hawk_3d_cnt, hawk_decal_cnt])
+
+		# 11. 逆向提取的原版 GDI 15 项援助 + 轨道离子炮全量贴图、贴花、3D 模型与实发链路断言
+		var native_power_fx := [
+			"FXGDI_SP_StatusReboot", "FXGDI_AcceleratedConstruction", "FXShieldStructure",
+			"FXGDI_SP_Overkill", "FXGDI_SP_BattleHardening", "FXGDI_SP_DisplacementField",
+			"FXMGDefense", "FXHealingFlare", "FXRing04", "FXLightning01Centered_5x5",
+			"FXLightning01_5x5", "FXIonCannon", "FXIonCannonBlast_6x6", "FXIonCannonFire",
+			"FXIonLightning_5x5", "FXIonPulse", "FX_Blades_White", "FXRocks", "FXSmokeBallA",
+			"FXSmoke01", "FXBloomAdd", "FXLenzFlare02", "FX_Debris01", "FXFireball4x4_02",
+			"FXAlienBlood", "FXEmbers", "FXtracers02", "FXDebris02",
+		]
+		for fxn in native_power_fx:
+			verify(Cnc4GdiFx._tex(fxn) != null, "原版援助 FX 贴图可加载: %s" % fxn)
+		for pid in Cnc4PowerFx3D.POWER_DECALS.keys():
+			verify(Cnc4PowerFx3D.power_decal_texture(pid) != null, "原版援助贴地瞄准贴花可加载: %s" % pid)
+		verify(Cnc4PowerFx3D.decal_texture("FXTiberium_Blast_Cracks") != null, "原版地震波裂地贴花 FXTiberium_Blast_Cracks 可加载")
+		for mpath in [
+			"res://assets/cnc4/gdi/C4GDI_DROPPOD_SML/skin.json",
+			"res://assets/cnc4/gdi/C4GDI_DROPPOD_SML/animations.json",
+			"res://assets/cnc4/gdi/C4GDI_ION_STRIKE/skin.json",
+			"res://assets/cnc4/gdi/C4GDI_ION_STRIKE/animations.json",
+			"res://assets/cnc4/gdi/fx3d/scout_drone.json",
+			"res://assets/cnc4/gdi/fx3d/gdi_mine.json",
+			"res://assets/cnc4/gdi/fx3d/levelup_rays.json",
+			"res://assets/cnc4/gdi/fx3d/healing_sphere.json",
+		]:
+			verify(AssetIO.has_json(mpath), "原版援助 3D 模型资产存在: %s" % mpath.get_file())
+
+		for ch in fx_layer.get_children():
+			ch.free()
+		Cnc4GdiFx.spawn_scout_drone_fx(Vector2(1300.0, 2200.0), 300.0, 25.0)
+		Cnc4GdiFx.spawn_small_droppod(Vector2(1320.0, 2200.0), "emp_mines", "TargetingDecalEMPMineDrop", 110.0)
+		Cnc4GdiFx.spawn_droppod_sml_impact(Vector2(1320.0, 2200.0), "emp_mines")
+		Cnc4GdiFx.spawn_seismic_disturbance_fx(Vector2(1340.0, 2200.0), 480.0, true, [raider_foe])
+		Cnc4GdiFx.spawn_ion_cannon_lock_fx(Vector2(1360.0, 2200.0), 240.0, 2.4)
+		Cnc4GdiFx.spawn_sonic_artillery_strike(Vector2(1380.0, 2200.0), 115.0)
+		Cnc4GdiFx.spawn_status_reboot_fx(Vector2(1400.0, 2200.0), 140.0, [raider_u])
+		Cnc4GdiFx.spawn_overkill_fx(Vector2(1420.0, 2200.0), 170.0, [raider_u])
+		Cnc4GdiFx.spawn_mass_promotion_fx(Vector2(1440.0, 2200.0), 300.0, [raider_u])
+		Cnc4GdiFx.spawn_resonance_fx(Vector2(1460.0, 2200.0), 200.0, [raider_u], true)
+		var cnt_scout := 0
+		var cnt_dp := 0
+		var cnt_mine_sc := 0
+		var cnt_ion_3d := 0
+		var cnt_cracks := 0
+		for ch in fx_layer.get_children():
+			if ch is Cnc4PowerFx3D.ScoutDrone3DNode:
+				cnt_scout += 1
+			elif ch is Cnc4PowerFx3D.SmallDropPodNode:
+				cnt_dp += 1
+			elif ch is Cnc4PowerFx3D.MineScatter3DNode:
+				cnt_mine_sc += 1
+			elif ch is Cnc4PowerFx3D.IonCannonStrike3DNode:
+				cnt_ion_3d += 1
+			elif ch is Cnc4PowerFx3D.GroundDecalNode and ch.decal_name == "FXTiberium_Blast_Cracks":
+				cnt_cracks += 1
+		verify(cnt_scout == 1 and cnt_dp == 1 and cnt_mine_sc == 1 and cnt_ion_3d == 1 and cnt_cracks == 1, "原版援助 3D/贴花节点全部实发挂载 (scout=%d dp=%d mine=%d ion=%d cracks=%d)" % [cnt_scout, cnt_dp, cnt_mine_sc, cnt_ion_3d, cnt_cracks])
 
 		var anchored_beam := Cnc4GdiFx.spawn_laser(raider_u.global_position, raider_foe.global_position, Color.CYAN, 8.0, 0.3, "FXSightLaser", "FXEnergyBeam", raider_u, "", 0, raider_foe, 0.0, 12.0)
 		verify(anchored_beam != null and anchored_beam.anchor_actor_id == raider_u.get_instance_id() and is_equal_approx(anchored_beam.target_lift, 12.0), "spawn_laser 支持 3D 锚定与 target_lift 覆写")
@@ -519,6 +665,163 @@ func _ready() -> void:
 			var wp: String = Cnc4Wreck3D.profile_for(w_id)
 			verify(not wp.is_empty(), "Cnc4Wreck3D 残骸分档覆盖 %s=%s" % [w_id, wp])
 	Cnc4GdiFx._allow_headless_layer = prev_hl_fx
+
+	# 11. C&C4 飞机与机枪持续连射循环音 (FiringLoopSound) 及音量/并发上限回归
+	for loop_uid in ["C4GDI_HURRICANE", "C4GDI_HAMMERHEAD", "C4GDI_WOLF", "C4GDI_ENFORCER", "C4GDI_ARMADILLO"]:
+		var ld := GameData.get_unit(loop_uid)
+		var lrep := str(ld.weapon.get("report", ""))
+		var lspec: Dictionary = GameData.ra2_sound_spec(lrep)
+		verify(bool(ld.weapon.get("cnc4_fire_loop", false)), "FiringLoopSound 单位已启用单轨循环音 " + loop_uid)
+		verify(GameData.ra2_sound_volume(lrep) <= 0.50 and int(lspec.get("limit", 0)) == 3, "FiringLoopSound 音量与 Limit=3 已按 EA 原版校准 %s (vol=%.2f, lim=%d)" % [lrep, GameData.ra2_sound_volume(lrep), int(lspec.get("limit", 0))])
+	var bnk_d := GameData.get_building("C4GDI_BUNKER")
+	verify(bool(bnk_d.weapon.get("cnc4_fire_loop", false)) and GameData.ra2_sound_volume(str(bnk_d.weapon.get("report", ""))) <= 0.50, "C4GDI_BUNKER 机枪地堡已启用单轨循环音并校准音量")
+
+	Ra2Sfx.stop_all()
+	await get_tree().process_frame
+	var loop_foe = w.spawn_unit("C4GDI_MAMMOTH", "enemy", Vector2(2100.0, 1500.0))
+	var hurr_squad: Array = []
+	for hi in 5:
+		var hu = w.spawn_unit("C4GDI_HURRICANE", "ally", Vector2(1980.0 + float(hi) * 24.0, 1500.0))
+		hu.attack_target = loop_foe
+		hurr_squad.append(hu)
+	var plays_before_burst: int = Ra2Sfx.a_plays
+	for _s in 6:
+		hurr_squad[0]._fire_shot(loop_foe, true)
+	var first_loop_node := hurr_squad[0].get_node_or_null("Cnc4FireLoopReport") as Cnc4FireLoopAudio
+	var pool_hurr_hits := 0
+	for sid in Ra2Sfx._pool_sound_id:
+		if sid == "CNC4_C4GDI_HURRICANE_fire":
+			pool_hurr_hits += 1
+	verify(first_loop_node != null and first_loop_node.playing and not first_loop_node.releasing, "飓风 6 连发仅维持 1 轨机身循环播放器")
+	verify(Ra2Sfx.a_plays == plays_before_burst + 1 and pool_hurr_hits == 0, "飓风 6 连发仅启动 1 次循环音且不向全局池叠播 (plays=%d->%d, pool=%d)" % [plays_before_burst, Ra2Sfx.a_plays, pool_hurr_hits])
+	for hi in range(1, 5):
+		hurr_squad[hi]._fire_shot(loop_foe, true)
+	var active_hurr_loops := Cnc4FireLoopAudio._active_count(get_tree(), "CNC4_C4GDI_HURRICANE_fire")
+	verify(active_hurr_loops == 3, "5 架飓风齐射受 EA Limit=3 并发上限限制 (active=%d)" % active_hurr_loops)
+	hurr_squad[0].attack_target = null
+	first_loop_node._process(0.5)
+	verify(first_loop_node.releasing, "飓风失去攻击目标后持续循环音立即淡出停止")
+	var orca_p0: int = Ra2Sfx.a_plays
+	for _os in 5:
+		Ra2Sfx.play("CNC4_C4GDI_ORCA_fire", Vector2(2000.0, 1500.0))
+	verify(Ra2Sfx.a_plays == orca_p0 + 1, "奥卡同帧 5 联发受 min_gap_ms 节流不叠爆 (plays=%d->%d)" % [orca_p0, Ra2Sfx.a_plays])
+	for hu in hurr_squad:
+		hu.attack_target = null
+	Ra2Sfx.stop_all()
+	verify(Cnc4FireLoopAudio._active_count(get_tree(), "CNC4_C4GDI_HURRICANE_fire") == 0, "Ra2Sfx.stop_all 彻底清理所有 Cnc4FireLoopAudio 节点")
+	await get_tree().process_frame
+
+	# 11. 炮塔骨骼白名单 + 牧羊人/聚焦光束塔等实机炮塔旋转与炮口跟随断言
+	var native_model_script = preload("res://scripts/render/native_unit_model.gd")
+	var unit_turret_wl: Array = native_model_script.NATIVE_TURRET_BONES
+	var bld_turret_wl: Array = Cnc4BuildingModel.TURRET_BONE_NAMES
+	var expected_unit_turrets := {
+		"C4GDI_SHEPPARD": ["TURRET_01"],
+		"C4GDI_ARMADILLO": ["GM_TURRET"],
+		"C4GDI_LANCER": ["T_TURRET"],
+		"C4GDI_HAMMERHEAD": ["GAQ_TURRET"],
+		"C4GDI_HURRICANE": ["TURRET", "TURRET_L", "TURRET_R"],
+		"C4GDI_PALADIN": ["GAP_BIRDYBACK"],
+	}
+	for tid: String in expected_unit_turrets:
+		var td := GameData.get_unit(tid)
+		var tskin: Dictionary = AssetIO.load_json(str(td.get("cnc4_model", "")) + "skin.json", {})
+		var matched: Array[String] = []
+		for b in tskin.get("bones", []):
+			var bn := str(b.name).to_upper()
+			if bn in unit_turret_wl:
+				matched.append(bn)
+		var want: Array = expected_unit_turrets[tid]
+		var all_hit := true
+		for wb in want:
+			if not (wb in matched):
+				all_hit = false
+		verify(all_hit, "单位炮塔骨骼命中 EA 定义 %s -> %s (got=%s)" % [tid, str(want), str(matched)])
+
+	# 牧羊人实机静止瞄准：车体朝东，敌人在正北，turret_angle 独立转向正北且 Turret_01 骨骼驱动 BARREL 旋转 90°
+	var shep: Unit = w.spawn_unit("C4GDI_SHEPPARD", "ally", Vector2(1800.0, 1800.0))
+	var shep_foe: Unit = w.spawn_unit("C4GDI_HUNTER", "enemy", shep.global_position + Vector2(0.0, -200.0))
+	shep.hull_angle = 0.0
+	shep.turret_angle = 0.0
+	shep.velocity = Vector2.ZERO
+	shep.attack_target = shep_foe
+	shep.attack_ordered = true
+	shep._face(shep_foe.global_position)
+	var shep_yaw_diff := absf(angle_difference(shep.hull_angle, shep.turret_angle))
+	verify(absf(shep.hull_angle) < 0.05 and shep_yaw_diff > 1.2, "牧羊人静止瞄准正北目标时车体保持朝东、炮塔独立转向 (hull=%.2f turret=%.2f)" % [shep.hull_angle, shep.turret_angle])
+	var shep_skin: Dictionary = AssetIO.load_json(str(shep.data.get("cnc4_model", "")) + "skin.json", {})
+	var test_rig := Skeleton3D.new()
+	add_child(test_rig)
+	var shep_rests: Array[Transform3D] = []
+	var shep_idx := {}
+	for bi in shep_skin.bones.size():
+		var b: Dictionary = shep_skin.bones[bi]
+		var bn := str(b.name).to_upper()
+		shep_idx[bn] = bi
+		var rest := Transform3D(Basis(Ra3BoneAnimation.quaternion(b.rotation)), Ra3BoneAnimation.vector(b.position))
+		shep_rests.append(rest)
+		test_rig.add_bone(str(b.name))
+		test_rig.set_bone_parent(bi, int(b.parent))
+		test_rig.set_bone_rest(bi, rest)
+	test_rig.reset_bone_poses()
+	test_rig.force_update_all_bone_transforms()
+	var barrel_rest_pos := test_rig.get_bone_global_pose(int(shep_idx["BARREL"])).origin
+	var tur_bi := int(shep_idx["TURRET_01"])
+	var tur_p := test_rig.get_bone_parent(tur_bi)
+	var p_rot := test_rig.get_bone_global_pose(tur_p).basis.get_rotation_quaternion() if tur_p >= 0 else Quaternion.IDENTITY
+	var local_up := (p_rot.inverse() * Vector3.UP).normalized()
+	var yaw_val := shep.hull_angle - shep.turret_angle
+	test_rig.set_bone_pose_rotation(tur_bi, (Quaternion(local_up, yaw_val) * test_rig.get_bone_pose_rotation(tur_bi)).normalized())
+	test_rig.force_update_all_bone_transforms()
+	var barrel_rot_pos := test_rig.get_bone_global_pose(int(shep_idx["BARREL"])).origin
+	verify(barrel_rest_pos.x > 25.0 and absf(barrel_rest_pos.z) < 2.0 and absf(barrel_rot_pos.x - test_rig.get_bone_global_pose(tur_bi).origin.x) < 3.0 and barrel_rot_pos.z < -25.0, "牧羊人 Turret_01 随 hull_angle-turret_angle 旋转后 BARREL 炮口准确转至正北 (rest=%s rot=%s yaw=%.2f up=%s)" % [str(barrel_rest_pos), str(barrel_rot_pos), yaw_val, str(local_up)])
+	test_rig.queue_free()
+
+	# 牧羊人炮口查表与火鹰防误转验证
+	var shep_model = load("res://scripts/units/cnc4_unit_model.gd").new()
+	shep_model.actor = shep
+	shep_model.bone_indices = shep_idx
+	verify(shep_model._cnc4_muzzle_bone_name(0) == "BARREL", "牧羊人 3D 炮口火光骨骼准确解析为 BARREL")
+	shep_model.free()
+	var fh: Unit = w.spawn_unit("C4GDI_FIREHAWK", "ally", Vector2(1850.0, 1800.0))
+	var fh_model = load("res://scripts/units/cnc4_unit_model.gd").new()
+	fh_model.actor = fh
+	fh_model.turret_bones.append(3)
+	fh_model._adjust_turrets()
+	verify(fh_model.turret_bones.is_empty(), "火鹰战机按 EA Hardpoint 清空 turret_bones 不误转 GM_Turret")
+	fh_model.free()
+	Cnc4GdiFx._allow_headless_layer = true
+	var drop_layer := Cnc4GdiFx._layer()
+	var drop_start := drop_layer.get_child_count()
+	var drop_target = w.spawn_unit("C4GDI_HUNTER", "enemy", Vector2(1990.0, 1800.0))
+	fh._fire_shot(drop_target, true)
+	var bombs := 0
+	for shot in w.projectiles_root.get_children():
+		if shot is Projectile and shot.shooter() == fh and shot.cnc4_fx == "condor_bomb":
+			bombs += 1
+			shot._physics_process(0.085)
+	var flashes := 0
+	var smoke := 0
+	for idx in range(drop_start, drop_layer.get_child_count()):
+		var cue := drop_layer.get_child(idx) as Cnc4GdiFx.Cnc4FlipSprite
+		if cue == null: continue
+		if cue.hunter_id == fh.get_instance_id(): flashes += 1
+		if cue.hunter_id == 0 and cue._tex == Cnc4GdiFx._tex("FXArtilleryBlast_4x4"): smoke += 1
+	verify(bombs == 1 and flashes == 2 and smoke > 0, "Firehawk isometric drop bombs=%d flashes=%d smoke=%d" % [bombs, flashes, smoke])
+	Cnc4GdiFx._allow_headless_layer = prev_hl_fx
+
+	# 聚焦光束塔建筑炮塔骨骼 GG_HULL 与无下划线双炮口 FXWEAPON01/02 验证
+	var focus_d := GameData.get_building("C4GDI_FOCUS")
+	var focus_skin: Dictionary = AssetIO.load_json(str(focus_d.get("cnc4_model", "")) + "skin.json", {})
+	var focus_tur_hit := false
+	var focus_muzzles := 0
+	for b in focus_skin.get("bones", []):
+		var bn := str(b.name).to_upper()
+		if bn in bld_turret_wl:
+			focus_tur_hit = true
+		if bn.begins_with("FXWEAPON"):
+			focus_muzzles += 1
+	verify(focus_tur_hit and focus_muzzles == 2, "聚焦光束塔命中 GG_HULL 炮塔骨骼且识别 2 根 FXWEAPON 炮口 (tur=%s muzzles=%d)" % [str(focus_tur_hit), focus_muzzles])
 
 	screen.queue_free()
 	await get_tree().process_frame

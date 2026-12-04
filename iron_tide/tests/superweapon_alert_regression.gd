@@ -11,6 +11,7 @@ func _ready() -> void:
 		return
 	await get_tree().process_frame
 	Events.radar_ping.connect(func(at, kind): if kind == "alert": pings.append(at))
+	await _vacuum_alerts()
 	for mode in [MatchRules.RA2, MatchRules.EXTENDED]:
 		arena(mode)
 		battle._countries.enemy = "Americans"
@@ -135,3 +136,69 @@ func _ready() -> void:
 		await finish()
 	FileAccess.open(output_dir.path_join("result.json"), FileAccess.WRITE).store_string(JSON.stringify({"checks": checks, "failed": failed}))
 	get_tree().quit(0 if failed == 0 else 1)
+
+func _vacuum_alerts() -> void:
+	arena(MatchRules.EXTENDED)
+	battle.skirmish = true
+	battle._countries.ally = "RA3Soviet"
+	battle._countries.enemy = "RA3Soviet"
+	battle.fog = preload("res://scripts/world/fog_of_war.gd").new()
+	battle.add_child(battle.fog)
+	battle.fog.setup(battle)
+	var panel = battle.hud._enemy_alerts
+	var point := Vector2(500, 500)
+	var target := Vector2(1400, 1400)
+	for faction in ["allied", "japan", "soviet"]:
+		var advisor: String = {"allied":"Aeva", "japan":"Ieva", "soviet":"Seva"}[faction]
+		for launched in [false, true]:
+			Ra2Sfx.stop_eva()
+			Ra2Sfx._play_vacuum_warning(faction, launched)
+			_check_vacuum_clip(advisor, launched)
+	Ra2Sfx.stop_eva()
+	pings.clear()
+	battle.enemy_struct_ready["R3S_VAC"] = 1
+	var site = battle.deliver_ready_structure("R3S_VAC", "enemy", point)
+	check(is_instance_valid(site), "vacuum AI placement")
+	if is_instance_valid(site):
+		_check_vacuum_clip("Seva", false)
+		battle.enemy_power.low = false
+		for tick in ceili(site._cnc4_unpack_total * 60.0) + 120:
+			if not site.is_building_unfinished(): break
+			site._process(BattleClock.NORMAL_SCALE / 60.0)
+			if site._cnc4_model != null: site._cnc4_model._process(BattleClock.NORMAL_SCALE / 60.0)
+		check(site.is_operational(), "vacuum unpacked and powered", [site._cnc4_unpack_left, site._actor_power_low(), site.under_construction])
+		panel.refresh()
+		check(panel.timers.text.contains(site.sw_label()) and panel.timers.text.contains(":"), "vacuum timer")
+		check(pings == [point] and site.visible and battle.actor_visible_to("ally", site), "vacuum revealed in both render paths")
+		var stage := Ra3World3DStage.new()
+		stage.battle = battle
+		stage.ready_ok = true
+		battle.stage_3d = stage
+		battle.visible = false
+		check(not site.is_visible_in_tree() and Ra3World3DStage.actor_visible_for_3d_subviewport(site), "vacuum visible after 3D stage takes over")
+		battle.visible = true
+		battle.stage_3d = null
+		stage.free()
+		Ra2Sfx.stop_eva()
+		pings.clear()
+		battle.strategic_site_completed(site, false)
+		check(not Ra2Sfx._eva_player.playing and pings.is_empty(), "silent site restore")
+		battle.fog._reveal("enemy", target, 200, 10)
+		pings.clear()
+		check(not site.fire_superweapon(target) and pings.is_empty(), "unready vacuum silent")
+		site._sw_charge = site.sw_recharge()
+		check(site.fire_superweapon(target), "vacuum launch")
+		_check_vacuum_clip("Seva", true)
+		check(pings == [target, point] and panel.deadlines.has(site.sw_label()) and battle.fog.is_visible_at("ally", target), "vacuum launch notice and both pings")
+		battle.buildings.erase(site)
+		site.free()
+		panel.refresh()
+		battle.fog._process(12)
+		check(not panel.timers.visible and not battle.fog.is_visible_at("ally", point), "vacuum removal ends countdown and live sight")
+	Ra2Sfx.stop_eva()
+	await finish()
+
+func _check_vacuum_clip(advisor: String, launched: bool) -> void:
+	var clip := advisor + "_WarnVacuumImploder" + ("Launch" if launched else "Det")
+	var player = Ra2Sfx._eva_player
+	check(player.playing and player.stream.resource_path == "res://assets/ra3/ui/protocol/" + clip + ".wav", clip)

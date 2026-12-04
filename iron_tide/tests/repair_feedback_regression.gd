@@ -24,7 +24,7 @@ func _check_repairs(world, st, point: Vector2) -> void:
 	var b = world._place_building("C4GDI_GUARDIAN", "ally", point + Vector2(90, 0), true, false)
 	u.hp = u.max_hp - 26
 	b.hp = b.max_hp - 32
-	Cnc4PlayerPowers.side_state(world, "ally")["energy"] = 100.0
+	Cnc4PlayerPowers.side_state(world, "ally")["energy"] = Cnc4PlayerPowers.MAX_ENERGY
 	_check(Cnc4PlayerPowers.cast(world, "ally", "SpecialPower_GDI_RepairZone", point), "cast GDI repair zone")
 	_check(not u.is_visible_in_tree() and Heal.alpha(u) == 0.0 and Heal.alpha(b) == 0.0, "3D hidden battle before repair")
 	Cnc4PlayerPowers.tick(world, 0.5)
@@ -60,7 +60,7 @@ func _check_repairs(world, st, point: Vector2) -> void:
 func _run() -> void:
 	BattleRequest.configure_skirmish("iron_tide", {
 		"country":"GDI (C&C4)", "enemy_country":"GDI (C&C4)", "map_layout":"coast",
-		"map_size":3200, "opening":"prebuilt", "cnc4_crawler_class":"defense",
+		"map_size":3200, "opening":"prebuilt", "cnc4_crawler_class":"support",
 		"cnc4_unlock_all_powers":true, "starting_funds":50000, "fog_of_war":true,
 	})
 	var screen = load("res://scenes/battle.tscn").instantiate()

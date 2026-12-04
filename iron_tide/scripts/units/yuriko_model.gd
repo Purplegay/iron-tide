@@ -138,7 +138,14 @@ func pose(state: String, dt: float, transitions := true, force_loop := false) ->
 			elapsed = remainder
 
 func actor_state(u) -> String:
-	if u._dead: return "DYING SPLATTED" if u._crush_death else "DYING"
+	if u._dead:
+		var w = u._battle_world()
+		var wet: bool = is_instance_valid(w) and bool(w.in_water_world(u.global_position))
+		if wet:
+			if u._crush_death and states.has("DYING SPLATTED OVER_WATER"): return "DYING SPLATTED OVER_WATER"
+			if u.velocity.length_squared() > 8.0 and states.has("DYING OVER_WATER DYING_WASMOVING"): return "DYING OVER_WATER DYING_WASMOVING"
+			if states.has("DYING OVER_WATER"): return "DYING OVER_WATER"
+		return "DYING SPLATTED" if u._crush_death else "DYING"
 	if outfit>0 and u.special.has("para_height"):return "PARACHUTING"
 	if u.special.has("psi_flight") or u.special.has("psi_air_pull") or u.special.has("para_height"): return "STUNNED_FLAILING"
 	if u._stun_timer>0 or u.special.has("psi_holder"): return "STUNNED"

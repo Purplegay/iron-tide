@@ -209,7 +209,7 @@ func commit() -> void:
 			return
 		s.unlocked.append(i)
 		s.points-=int(Rules.nodes()[i].cost)
-	for i in pending: Rules.unlock(battle,"ally",i)
+	Rules.unlock_batch(battle,"ally",pending)
 	close()
 	refresh()
 

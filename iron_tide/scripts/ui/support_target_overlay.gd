@@ -1,10 +1,13 @@
 class_name SupportTargetOverlay
 extends RefCounted
+
+const GroundProjection = preload("res://scripts/world/ground_projection.gd")
 ## 统一渲染所有战略支援（C&C4 指挥官支援/离子炮、RA3 机密协议、RA2/RA3 超级武器）的
 ## 释放瞄准预览 UI 与活跃场域/预警 UI，同时支持 2D 等距战场（hp_overlay）与 3D 舞台（Ra3World3DStage）。
 
 const SovietSpecials = preload("res://scripts/units/soviet_specials.gd")
 const Ra3Protocols = preload("res://scripts/rules/ra3_soviet_protocols.gd")
+const ProtocolMapBridge = preload("res://scripts/rules/ra3_protocol_map_bridge.gd")
 const ChronoPreview = preload("res://scripts/ui/chrono_target_preview.gd")
 const StormPreview = preload("res://scripts/ui/storm_target_preview.gd")
 const AmericanParadrop = preload("res://scripts/world/american_paradrop.gd")
@@ -40,7 +43,7 @@ static func _in_map(battle, point: Vector2) -> bool:
 	return point.x >= 0.0 and point.y >= 0.0 and point.x <= ms and point.y <= ms
 
 ## 只读查询当前瞄准中的支援快照（供 UI 提示、光标与无头回归测试复用）
-static func preview_snapshot(battle, point: Vector2) -> Dictionary:
+static func preview_snapshot(battle, point: Vector2, screen_pos := Vector2.INF) -> Dictionary:
 	if battle == null or not point.is_finite():
 		return {}
 	if "cnc4_pending_power" in battle and not str(battle.cnc4_pending_power).is_empty():
@@ -79,9 +82,11 @@ static func preview_snapshot(battle, point: Vector2) -> Dictionary:
 		var m: Dictionary = Ra3Protocols.meta(id)
 		var col := Color(str(m.get("color", "#73e8ff")))
 		var target_kind := str(entry.get("target", "LOCATION"))
-		var valid := _in_map(battle, point)
-		var obj_target = Ra3Protocols.pick_irradiate_target(battle, point) if target_kind == "OBJECT" else null
+		var is_3d := ProtocolMapBridge.is_ra3_3d_map(battle)
+		var valid := ProtocolMapBridge.ra3_point_in_bounds(battle, point) if is_3d else ProtocolMapBridge.ra2_point_in_bounds(battle, point)
+		var obj_target = null
 		if target_kind == "OBJECT":
+			obj_target = ProtocolMapBridge.ra3_pick_irradiate_target(battle, point, 44.0, "ally", screen_pos) if is_3d else ProtocolMapBridge.ra2_pick_irradiate_target(battle, point, 44.0, "ally")
 			valid = valid and obj_target != null
 		var rad := maxf(30.0, float(m.get("pull_radius", entry.get("radius", 120.0))))
 		if target_kind == "OBJECT":
@@ -169,7 +174,7 @@ static func unit_preview(u, id: String, mouse: Vector2, aiming: bool) -> Diction
 		"allied_cnc4_c4_blast": radius = 130.0
 		"allied_cnc4_taunt_shield": radius = 280.0
 		"allied_cnc4_depth_charge": radius = 180.0
-		"allied_cnc4_purge_debuff": radius = 220.0
+		"allied_cnc4_purge_debuff": radius = float(Cnc4GdiAbilities.spec(id, u).area)
 		"allied_cnc4_mass_repair": radius = 280.0 if Cnc4GdiAbilities.Native.legacy() else 300.0
 		"allied_cnc4_armor_up":
 			if not Cnc4GdiAbilities.Native.legacy(): radius = 250.0
@@ -207,9 +212,59 @@ static func _draw_mining(canvas, battle, stage) -> void:
 		var mining: Dictionary = station.special.get("cnc4_mining", {})
 		if mining.has("priority"): _unit_disc(canvas, stage, mining.priority, 19.0, Color.GOLD, 0.25)
 
+const RetailAim = preload("res://scripts/ui/ra3_targeting.gd")
+
+static func _ra3_point(stage, p: Vector2) -> Vector2:
+	return _project_surface(stage,p) if stage != null else Iso.dir(p)
+
+static func _ra3_preview(canvas,battle,stage,ab,mouse: Vector2,over_world: bool) -> void:
+	var u = battle.selected_skill_unit()
+	if not is_instance_valid(u): return
+	var origin: Vector2 = u.global_position
+	var reach: float = ab.radius
+	if ab.id == "allied_soviet_r3reaper": reach = 300.0
+	if ab.id == Ra3Expansion.BEAM: reach = Ra3Expansion.RIOT.range_limit()
+	_unit_disc(canvas,stage,origin,reach,Color(0.55,0.88,1,0.62),0.035)
+	if battle.cast_slot < 0 or not over_world or not mouse.is_finite(): return
+	var ok := RetailAim.valid(battle,ab,mouse)
+	var ink := Color.WHITE if ok else Color(1,0.24,0.2)
+	match ab.id:
+		"t1_R3S_FROG":
+			var corners := PackedVector2Array()
+			for offset in [Vector2(-90,-90),Vector2(90,-90),Vector2(90,90),Vector2(-90,90)]:
+				corners.append(_ra3_point(stage,mouse+offset))
+			ink.a = 0.8+0.1*sin(Time.get_ticks_msec()*TAU/1000.0)
+			canvas.draw_polygon(corners,PackedColorArray([ink]),PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN]),RetailAim.decal())
+		"t1_R3S_ENG","allied_soviet_r3reaper":
+			var builder: bool = ab.id == "t1_R3S_ENG"
+			var center: Vector2 = battle.snap_build_pos(mouse) if builder else RetailAim.Leap.landing_position(u,mouse,origin)
+			if not center.is_finite(): center = mouse
+			var shape := Building.placement_poly(GameData.get_building("R3S_BUNKER" if builder else "R3REAPERTURRET"))
+			var points := PackedVector2Array()
+			for v in shape: points.append(_ra3_point(stage,center+v))
+			if points.size() >= 3:
+				points.append(points[0])
+				canvas.draw_polyline(points,ink,2.0,true)
+		"t1_R3S_AKULA":
+			var dir := origin.direction_to(mouse)
+			if dir.is_zero_approx(): return
+			for lane in [-12.0,12.0]:
+				var start: Vector2 = origin + dir.orthogonal()*lane
+				canvas.draw_line(_ra3_point(stage,start),_ra3_point(stage,start+dir*675.0),ink,1.5,true)
+		"t1_R3S_NAT":
+			var v = RetailAim.T1.Tech.pilot_target(battle,u,mouse)
+			if is_instance_valid(v): _unit_disc(canvas,stage,v.global_position,v.radius+4.0,ink,0.1)
+		"t1_R3S_SICKLE":
+			_unit_disc(canvas,stage,mouse,u.radius,ink,0.1)
+		"allied_ra3_riot":
+			canvas.draw_line(_ra3_point(stage,origin),_ra3_point(stage,mouse),ink,1.5,true)
+
 static func _draw_unit_preview(canvas, battle, stage, mouse: Vector2, over_world: bool) -> void:
 	if not battle.cnc4_pending_power.is_empty() or not battle.command_mode.is_empty() or not battle.armed_build.is_empty(): return
 	var ab: Ability = battle._range_preview_ability()
+	if ab != null and ab.id in RetailAim.TARGETS:
+		_ra3_preview(canvas,battle,stage,ab,mouse,over_world)
+		return
 	if ab == null or not Cnc4GdiAbilities.handles_id(ab.id): return
 	var aiming: bool = battle.cast_slot >= 0 and over_world and mouse.is_finite()
 	var snap := unit_preview(battle.selected_skill_unit(), ab.id, mouse, aiming)
@@ -390,13 +445,17 @@ static func draw_2d_overlay(canvas: CanvasItem, battle) -> void:
 			canvas.draw_line(c - Vector2(10, 0), c + Vector2(10, 0), col, 2.0, true)
 			canvas.draw_line(c - Vector2(0, 10), c + Vector2(0, 10), col, 2.0, true)
 			badges.append({"pos": canvas_xf * pos + Vector2(0.0, -16.0), "text": "%s %.1fs" % [_strike_label(kind), left], "color": col})
+		var mine_tex_2d := Cnc4PowerFx3D.shared_prop_texture(Cnc4GdiFx._layer(), "gdi_mine")
 		for m in st.get("mines", []):
 			var pos: Vector2 = _v2(m.get("pos", Vector2.ZERO))
 			var c := Iso.dir(pos)
 			var blink := 0.55 + 0.45 * sin(now_s * 6.5)
-			canvas.draw_colored_polygon(Iso.ell(c, 10.0, 10.0, 16), Color(0.28, 0.82, 1.0, 0.28))
-			Iso.outline(canvas, Iso.ell(c, 10.0, 10.0, 16), Color(0.45, 0.92, 1.0, 0.85 * blink), 1.6)
-			canvas.draw_circle(c, 3.2, Color(0.65, 0.95, 1.0, 0.95))
+			Iso.outline(canvas, Iso.ell(c, 11.0, 11.0, 16), Color(0.45, 0.92, 1.0, 0.72 * blink), 1.4)
+			if mine_tex_2d != null:
+				canvas.draw_texture_rect(mine_tex_2d, Rect2(c - Vector2(12.0, 13.0), Vector2(24.0, 24.0)), false)
+			else:
+				canvas.draw_colored_polygon(Iso.ell(c, 10.0, 10.0, 16), Color(0.28, 0.82, 1.0, 0.28))
+				canvas.draw_circle(c, 3.2, Color(0.65, 0.95, 1.0, 0.95))
 		for h in st.get("husks", []):
 			var pos: Vector2 = _v2(h.get("pos", Vector2.ZERO))
 			var r := float(h.get("radius", 24.0))
@@ -475,6 +534,17 @@ static func _draw_2d_cnc4_extras(canvas: CanvasItem, snap: Dictionary, col: Colo
 	var pid := str(snap.get("id", ""))
 	var center: Vector2 = snap.point
 	var rad := float(snap.radius)
+	# EA 原版 512x512 贴地瞄准贴花 (TargetingDecal*)
+	var decal_tex := Cnc4PowerFx3D.power_decal_texture(pid)
+	if decal_tex != null:
+		var dr := rad * 0.92
+		var corners := [Vector2(-dr, -dr), Vector2(dr, -dr), Vector2(dr, dr), Vector2(-dr, dr)]
+		var dpts := PackedVector2Array()
+		for c_off: Vector2 in corners:
+			dpts.append(Iso.dir(center + c_off))
+		var duvs := PackedVector2Array([Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0)])
+		var dcol := Color(1.0, 1.0, 1.0, 0.72) if bool(snap.get("valid", true)) else Color(1.0, 0.35, 0.30, 0.65)
+		canvas.draw_polygon(dpts, PackedColorArray([dcol, dcol, dcol, dcol]), duvs, decal_tex)
 	if pid == "SpecialPower_GDI_ScoutDrone":
 		var ang := fmod(now_s * 2.4, TAU)
 		canvas.draw_line(Iso.dir(center), Iso.dir(center + Vector2.from_angle(ang) * rad), Color(col.r, col.g, col.b, 0.8), 2.0, true)
@@ -541,13 +611,18 @@ static func draw_3d_overlay(stage, canvas: Control, battle, feedback) -> void:
 			if sp.x > -9000.0:
 				_draw_crosshair(canvas, sp, 11.0, col)
 				_draw_screen_pill(canvas, sp + Vector2(0.0, -18.0), "%s %.1fs" % [_strike_label(kind), left], col)
+		var mine_tex_3d := Cnc4PowerFx3D.shared_prop_texture(Cnc4GdiFx._layer(), "gdi_mine")
 		for m in st.get("mines", []):
 			var pos: Vector2 = _v2(m.get("pos", Vector2.ZERO))
 			var blink := 0.55 + 0.45 * sin(now_s * 6.5)
-			feedback.draw_ring(stage, canvas, pos, 11.0, Color(0.45, 0.92, 1.0, 0.85 * blink))
-			var sp := _project_surface(stage, pos, 0.2)
+			feedback.draw_ring(stage, canvas, pos, 11.0, Color(0.45, 0.92, 1.0, 0.72 * blink))
+			var sp := _project_surface(stage, pos, 0.25)
 			if sp.x > -9000.0:
-				canvas.draw_circle(sp, 3.2, Color(0.65, 0.95, 1.0, 0.95))
+				if mine_tex_3d != null:
+					var msz := maxf(14.0, 24.0 * feedback.pixel_scale(stage, pos))
+					canvas.draw_texture_rect(mine_tex_3d, Rect2(sp - Vector2(msz, msz) * 0.5, Vector2(msz, msz)), false)
+				else:
+					canvas.draw_circle(sp, 3.2, Color(0.65, 0.95, 1.0, 0.95))
 		for h in st.get("husks", []):
 			var pos: Vector2 = _v2(h.get("pos", Vector2.ZERO))
 			var r := float(h.get("radius", 24.0))
@@ -583,7 +658,7 @@ static func draw_3d_overlay(stage, canvas: Control, battle, feedback) -> void:
 		last_3d_skip_reason = "over_hud:" + str(mouse_sp)
 		return
 	var point: Vector2 = stage.screen_to_world_2d(mouse_sp)
-	var snap := preview_snapshot(battle, point)
+	var snap := preview_snapshot(battle, point, mouse_sp)
 	if snap.is_empty():
 		last_3d_skip_reason = "empty_snap:" + str(point)
 		return
@@ -607,6 +682,11 @@ static func _draw_3d_cnc4_aim(stage, canvas: Control, feedback, snap: Dictionary
 	_draw_3d_ground_disc(stage, canvas, point, rad, Color(col.r, col.g, col.b, 0.14 if valid else 0.09), col, 2.6)
 	feedback.draw_ring(stage, canvas, point, rad * (0.62 + 0.06 * pulse), Color(col.r, col.g, col.b, 0.44 + 0.22 * pulse))
 	var pid := str(snap.get("id", ""))
+	# EA 原版 512x512 贴地瞄准贴花 (TargetingDecal*) 4x4 地形网格贴地投影
+	var decal_tex := Cnc4PowerFx3D.power_decal_texture(pid)
+	if decal_tex != null:
+		var dcol := Color(1.0, 1.0, 1.0, 0.72) if valid else Color(1.0, 0.35, 0.30, 0.65)
+		Cnc4PowerFx3D.draw_3d_ground_decal(stage, canvas, feedback, point, rad * 0.92, decal_tex, dcol, 0.0, false)
 	if pid == "SpecialPower_GDI_ScoutDrone":
 		var ang := fmod(now_s * 2.4, TAU)
 		_draw_3d_ground_line(stage, canvas, point, point + Vector2.from_angle(ang) * rad, Color(col.r, col.g, col.b, 0.85), 2.2)
@@ -642,12 +722,18 @@ static func _draw_3d_ra3_protocol_aim(stage, canvas: Control, feedback, snap: Di
 	var col: Color = snap.color if valid else Color(1.0, 0.32, 0.28, 0.92)
 	var point: Vector2 = snap.point
 	var rad := float(snap.radius)
-	var pulse := 0.55 + 0.45 * sin(now_s * 6.0)
-	_draw_3d_ground_disc(stage, canvas, point, rad, Color(col.r, col.g, col.b, 0.15 if valid else 0.09), col, 2.5)
-	feedback.draw_ring(stage, canvas, point, rad * (0.65 + 0.05 * pulse), Color(col.r, col.g, col.b, 0.45))
+	var slot := str(snap.get("slot", ""))
+	var decal := Ra3ProtocolNativeFx.slot_decal(slot)
+	var alpha_pulse := 0.8 + 0.1 * sin(now_s * TAU)
+	if decal != null:
+		var dtint := Color(1.0, 1.0, 1.0, alpha_pulse) if valid else Color(1.0, 0.32, 0.28, alpha_pulse * 0.85)
+		Ra3ProtocolNativeFx.draw_3d_ground_decal(stage, canvas, feedback, point, maxf(rad, 36.0), decal, dtint, 0.0)
+	else:
+		var pulse := 0.55 + 0.45 * sin(now_s * 6.0)
+		_draw_3d_ground_disc(stage, canvas, point, rad, Color(col.r, col.g, col.b, 0.15 if valid else 0.09), col, 2.5)
+		feedback.draw_ring(stage, canvas, point, rad * (0.65 + 0.05 * pulse), Color(col.r, col.g, col.b, 0.45))
 	var sp := _project_surface(stage, point, 0.25)
 	if sp.x > -9000.0:
-		_draw_crosshair(canvas, sp, 12.0, col)
 		var lines := PackedStringArray([
 			"机密协议 · %s" % str(snap.get("name", "")),
 			"左键确认部署 · 右键/Esc 取消" if valid else "请选择有效友军载具或地图区域",
@@ -775,7 +861,13 @@ static func _draw_3d_ground_disc(stage, canvas: Control, center: Vector2, radius
 		seg.append(sp)
 	if all_front and poly.size() >= 3:
 		if fill_col.a > 0.005:
-			canvas.draw_colored_polygon(poly, fill_col)
+			var center_y := maxf(float(stage.get_height_at(center_xz.x, center_xz.y)), water_y) + 0.16
+			var origin := Vector3(center_xz.x, center_y, center_xz.y)
+			if not cam.is_position_behind(origin):
+				poly.append(vp_pos + cam.unproject_position(origin) * vp_scale)
+				var indices := GroundProjection.disc_indices(poly)
+				if not indices.is_empty():
+					RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), indices, poly, PackedColorArray([fill_col]))
 		if seg.size() >= 2:
 			canvas.draw_polyline(seg, outline_col, stroke_width + 2.0, true)
 			canvas.draw_polyline(seg, stroke_col, stroke_width, true)

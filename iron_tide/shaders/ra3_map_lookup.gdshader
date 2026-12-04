@@ -6,10 +6,16 @@ render_mode unshaded;
 uniform sampler2D lookup_strip : filter_linear, repeat_disable;
 uniform float edge = 32.0;
 uniform float blend_factor = 0.0;
+uniform sampler2D bloom_tex : filter_linear, repeat_disable;
+uniform float bloom_intensity = 0.0;
 uniform float exposure_ev = 0.0;
 
 void fragment() {
 	vec4 scene = COLOR;
+	if (bloom_intensity > 0.0) {
+		vec3 linear_rgb = pow(max(scene.rgb, vec3(0.0)),vec3(2.2));
+		scene.rgb = pow(linear_rgb + texture(bloom_tex,UV).rgb * bloom_intensity,vec3(1.0/2.2));
+	}
 	scene.rgb *= exp2(-exposure_ev / 2.2);
 	if (blend_factor > 0.0) {
 		vec3 p = clamp(scene.rgb * edge - 0.5, vec3(0.0), vec3(edge - 1.0));

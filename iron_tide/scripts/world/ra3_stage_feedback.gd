@@ -4,8 +4,6 @@ const NativeFx = preload("res://scripts/render/native_fx.gd")
 
 const Preview = preload("res://scripts/world/movement_order_preview.gd")
 const RifleBatch = preload("res://scripts/core/rifle_fx_batch.gd")
-const ProjVisual = preload("res://scripts/units/projectile_visual.gd")
-const ProjTail = preload("res://scripts/units/projectile_tail.gd")
 const Ra3StageFx = preload("res://scripts/world/ra3_stage_ra3_fx.gd")
 const Ra3Stage2dFx = preload("res://scripts/world/ra3_stage_2d_fx.gd")
 const GREEN := Color(0.38, 1.0, 0.52, 0.96)
@@ -73,12 +71,19 @@ func draw(stage, canvas: Control, world) -> void:
 	ra3_fx_visuals = 0
 	ra2_fx_visuals = 0
 	# Only command endpoints belong in the preview, never navigation cells.
-	var orders := Preview.routes(world, not world.paused)
+	# On the 3D stage, resolve actor endpoints directly in 3D space instead of
+	# projecting 2D isometric art_center() offsets onto the terrain plane.
+	var orders := Preview.routes(world, not world.paused, false)
+	var actor_points_3d := {}
 	for order in orders:
 		var points: PackedVector2Array = order.points
-		var start: Vector3 = stage.world_2d_to_3d(points[0], true, 0.12)
+		var actors: Array = order.get("actors", [])
+		var first_actor: Node = actors[0] if not actors.is_empty() else null
+		var ground_origin := not bool(order.attack)
+		var start: Vector3 = _order_point_3d(stage, first_actor, points[0], ground_origin, actor_points_3d)
 		for i in range(1, points.size()):
-			var end: Vector3 = stage.world_2d_to_3d(points[i], true, 0.12)
+			var pt_actor: Node = actors[i] if i < actors.size() else null
+			var end: Vector3 = _order_point_3d(stage, pt_actor, points[i], false, actor_points_3d)
 			var segment := project_segment(stage, start, end)
 			start = end
 			if segment.is_empty(): continue
@@ -102,6 +107,18 @@ func draw(stage, canvas: Control, world) -> void:
 	var ra3_cnt := Ra3StageFx.draw(self, stage, canvas, world)
 	ra3_fx_visuals += ra3_cnt
 	visuals += ra3_cnt
+
+static func _order_point_3d(stage, actor: Node, fallback_2d: Vector2, ground_origin: bool, cache: Dictionary) -> Vector3:
+	if actor == null or not is_instance_valid(actor):
+		return stage.world_2d_to_3d(fallback_2d, true, 0.12)
+	if ground_origin:
+		return stage.actor_order_point_3d(actor, fallback_2d, true)
+	var aid := actor.get_instance_id()
+	if cache.has(aid):
+		return cache[aid]
+	var pt: Vector3 = stage.actor_order_point_3d(actor, fallback_2d, false)
+	cache[aid] = pt
+	return pt
 
 # Clip each original leg independently. A clipped end is never a waypoint.
 static func project_segment(stage, a: Vector3, b: Vector3) -> Dictionary:
@@ -199,6 +216,78 @@ func draw_ring(stage, canvas: Control, center: Vector2, radius: float, color := 
 	if drew:
 		rings += 1
 
+func draw_dashed_ring(stage, canvas: Control, center: Vector2, radius: float, color := GREEN, width := 2.0) -> void:
+	var cam: Camera3D = stage._camera_3d
+	if cam == null or stage._vp_container == null or stage._viewport == null or radius <= 0.5:
+		return
+	var center_xz: Vector2 = stage.world_2d_to_3d_xz(center)
+	var r3 := radius / maxf(0.01, float(stage.world_px_per_3d))
+	var water_y: float = float(stage.water_y_3d)
+	var vp_rect: Rect2 = stage._vp_container.get_global_rect()
+	var vp_size: Vector2i = stage._viewport.size
+	var has_scale := vp_size.x > 0 and vp_size.y > 0
+	var vp_scale := vp_rect.size / Vector2(vp_size) if has_scale else Vector2.ONE
+	var vp_pos := vp_rect.position if has_scale else Vector2.ZERO
+	var unit_pts := _get_ring_unit_circle()
+	var outline_col := Color(0.015, 0.035, 0.045, color.a * 0.55)
+	var drew := false
+	for i in range(0, 64, 2):
+		var u0 := unit_pts[i]
+		var u1 := unit_pts[i + 1]
+		var p0 := Vector3(center_xz.x + u0.x * r3, maxf(float(stage.get_height_at(center_xz.x + u0.x * r3, center_xz.y + u0.y * r3)), water_y) + 0.12, center_xz.y + u0.y * r3)
+		var p1 := Vector3(center_xz.x + u1.x * r3, maxf(float(stage.get_height_at(center_xz.x + u1.x * r3, center_xz.y + u1.y * r3)), water_y) + 0.12, center_xz.y + u1.y * r3)
+		if cam.is_position_behind(p0) or cam.is_position_behind(p1):
+			continue
+		var s0 := cam.unproject_position(p0)
+		var s1 := cam.unproject_position(p1)
+		if has_scale:
+			s0 = vp_pos + s0 * vp_scale
+			s1 = vp_pos + s1 * vp_scale
+		var seg := PackedVector2Array([s0, s1])
+		canvas.draw_polyline(seg, outline_col, width + 1.8, true)
+		canvas.draw_polyline(seg, color, width, true)
+		drew = true
+	if drew:
+		rings += 1
+
+func draw_disc(stage, canvas: Control, center: Vector2, radius: float, fill_color: Color, outline_color: Color = Color.TRANSPARENT, width: float = 2.2) -> void:
+	var cam: Camera3D = stage._camera_3d
+	if cam == null or stage._vp_container == null or stage._viewport == null or radius <= 0.5:
+		return
+	var center_xz: Vector2 = stage.world_2d_to_3d_xz(center)
+	var r3 := radius / maxf(0.01, float(stage.world_px_per_3d))
+	var water_y: float = float(stage.water_y_3d)
+	var vp_rect: Rect2 = stage._vp_container.get_global_rect()
+	var vp_size: Vector2i = stage._viewport.size
+	var has_scale := vp_size.x > 0 and vp_size.y > 0
+	var vp_scale := vp_rect.size / Vector2(vp_size) if has_scale else Vector2.ONE
+	var vp_pos := vp_rect.position if has_scale else Vector2.ZERO
+	var unit_pts := _get_ring_unit_circle()
+	var poly := PackedVector2Array()
+	var all_front := true
+	for i in 64:
+		var u := unit_pts[i]
+		var px := center_xz.x + u.x * r3
+		var pz := center_xz.y + u.y * r3
+		var gy := maxf(float(stage.get_height_at(px, pz)), water_y) + 0.14
+		var p3 := Vector3(px, gy, pz)
+		if cam.is_position_behind(p3):
+			all_front = false
+			break
+		var vp_p := cam.unproject_position(p3)
+		poly.append(vp_pos + vp_p * vp_scale if has_scale else vp_p)
+	if all_front and poly.size() >= 3:
+		if fill_color.a > 0.004:
+			canvas.draw_colored_polygon(poly, fill_color)
+		if outline_color.a > 0.004:
+			var closed := poly.duplicate()
+			closed.append(poly[0])
+			canvas.draw_polyline(closed, Color(0.02, 0.06, 0.04, outline_color.a * 0.65), width + 1.8, true)
+			canvas.draw_polyline(closed, outline_color, width, true)
+		rings += 1
+	elif outline_color.a > 0.004:
+		draw_ring(stage, canvas, center, radius, outline_color)
+
 static func pixel_scale(stage, point: Vector2) -> float:
 	var p: Vector3 = stage.world_2d_to_3d(point, true)
 	return stage.world_3d_to_screen(p).distance_to(stage.world_3d_to_screen(p + stage._camera_3d.global_basis.x)) / stage.world_px_per_3d
@@ -277,7 +366,13 @@ func _draw_cnc4_laser(stage, canvas: Control, fx: NativeFx.Cnc4LaserNode) -> voi
 # 透视战场的塔身是面向相机的贴图。把球心映射到实际绘制矩形，避免将高度当作地面距离。
 static func coil_screen_point(stage, id: int) -> Vector2:
 	var rec: Dictionary = stage._building_proxies.get(id, {})
-	if rec.is_empty() or not rec.has("body_art"): return Vector2.INF
+	if rec.is_empty():
+		return Vector2.INF
+	if rec.has("ra2_3d"):
+		var orb_w := Ra2Building3DStage.muzzle_world_pos(rec.ra2_3d)
+		if orb_w.is_finite():
+			return stage.world_3d_to_screen(orb_w)
+	if not rec.has("body_art"): return Vector2.INF
 	var bounds: Rect2 = stage._proxy_billboard_rect(rec)
 	var size := RA2Art.frame_size(rec.body_art)
 	if not bounds.has_area() or size.x <= 0 or size.y <= 0: return Vector2.INF
@@ -300,6 +395,9 @@ static func charger_screen_point(stage, id: int) -> Vector2:
 static func projected_strands(stage, fx: Effects.ElectricBolt) -> Array[PackedVector2Array]:
 	var start_shift := Vector2.ZERO
 	var end_shift := Vector2.ZERO
+	if fx.has_meta(&"stage_a"):
+		start_shift = stage.world_3d_to_screen(fx.get_meta(&"stage_a")) - surface(stage, fx.from, 1.6)
+		end_shift = stage.world_3d_to_screen(fx.get_meta(&"stage_b")) - surface(stage, fx.to, 1.6)
 	if fx.coil_id != 0:
 		var sphere := coil_screen_point(stage, fx.coil_id)
 		if fx.charger_id != 0:
@@ -314,7 +412,7 @@ static func projected_strands(stage, fx: Effects.ElectricBolt) -> Array[PackedVe
 		var pts := PackedVector2Array()
 		for j in strand.size():
 			var point := surface(stage, fx.global_position + strand[j], 1.6)
-			if fx.coil_id != 0:
+			if fx.coil_id != 0 or fx.has_meta(&"stage_a"):
 				point += start_shift.lerp(end_shift, float(j) / (strand.size() - 1))
 			pts.append(point)
 		result.append(pts)
@@ -338,217 +436,113 @@ func _draw_electric_bolt(stage, canvas: Control, fx: Effects.ElectricBolt) -> vo
 		canvas.draw_polyline(pts, tint, maxf(1.2, fx.thickness), true)
 	visuals += 1
 
-func _draw_effects_beam(stage, canvas: Control, fx: Effects.Beam) -> void:
-	if not stage.battle.position_visible_to("ally", fx.sight_from) and not stage.battle.position_visible_to("ally", fx.sight_to):
-		return
-	var k := clampf(1.0 - fx.t / maxf(0.01, fx.duration), 0.0, 1.0)
-	if k <= 0.01:
-		return
-	if fx.kind == "tesla" and fx._jag.size() >= 2:
-		var pts := PackedVector2Array()
-		for p in fx._jag:
-			pts.append(surface(stage, p, 1.6))
-		canvas.draw_polyline(pts, Color(fx.color.r, fx.color.g, fx.color.b, 0.32 * k), fx.thickness * 3.2, true)
-		canvas.draw_polyline(pts, Color(1.0, 1.0, 1.0, 0.60 * k), fx.thickness * 1.5, true)
-		canvas.draw_polyline(pts, Color(fx.color.r, fx.color.g, fx.color.b, k), fx.thickness, true)
-		visuals += 1
-		return
-	if fx.kind == "rail":
-		var p0 := surface(stage, fx.from, 1.6)
-		var p1 := surface(stage, fx.to, 1.3)
-		var span := p1 - p0
-		var dist := span.length()
-		if dist > 1.0:
-			var dir := span / dist
-			var nrm := dir.orthogonal()
-			canvas.draw_line(p0, p1, Color(fx.color, k * 0.8), fx.thickness * 0.6, true)
-			var step := 9.0
-			var d := 0.0
-			while d < dist:
-				var c := p0 + dir * d
-				var spread := nrm * (2.0 + (1.0 - k) * 4.0)
-				canvas.draw_line(c - spread, c + spread, Color(fx.color, k * 0.5), 1.2, true)
-				d += step
-			visuals += 1
-		return
-	if fx.kind == "rad":
-		var p0 := surface(stage, fx.from, 1.6)
-		var p1 := surface(stage, fx.to, 1.3)
-		var span := p1 - p0
-		var n := maxi(2, int(span.length() / 16.0))
-		canvas.draw_line(p0, p1, Color(fx.color.r, fx.color.g, fx.color.b, 0.30 * k), fx.thickness * 2.2)
-		for i in n + 1:
-			var f := float(i) / float(n)
-			canvas.draw_circle(p0 + span * f, fx.thickness * 0.75, Color(fx.color.r, fx.color.g, fx.color.b, k))
-		visuals += 1
-		return
-	beam(stage, canvas, fx.from, fx.to, Color(fx.color.r, fx.color.g, fx.color.b, fx.color.a * k), fx.thickness)
+func draw_projectiles(stage, _canvas: Control, _world) -> void:
+	var legacy = stage.projectile_layer.legacy
+	projectile_visuals += legacy.shots
+	ra2_fx_visuals += legacy.flashes
+	visuals += legacy.shots + legacy.flashes
 
-func _draw_projected_trail(stage, canvas: Control, points: Array[Vector2], trail_kind: String, color: Color, decrement: float, tail_color: Color, fade_ticks := 0.0) -> void:
-	if points.size() < 2 or trail_kind.is_empty():
-		return
-	var fog_check: bool = stage.battle.fog != null
-	if trail_kind == "line":
-		var remaining := 1.0 / maxf(0.001, decrement) - fade_ticks
-		if remaining <= 0.0:
-			return
-		var first := maxi(0, points.size() - 1 - ceili(remaining))
-		var run := PackedVector2Array()
-		var halo := PackedColorArray()
-		var core := PackedColorArray()
-		for i in range(first, points.size()):
-			if fog_check and not stage.battle.position_visible_to("ally", points[i]):
-				if run.size() >= 2:
-					canvas.draw_polyline_colors(run, halo, 3.0, true)
-					canvas.draw_polyline_colors(run, core, 1.3, true)
-				run.clear(); halo.clear(); core.clear()
-				continue
-			var sp := surface(stage, points[i], 1.5)
-			if not run.is_empty() and run[-1].is_equal_approx(sp):
-				continue
-			run.append(sp)
-			var age := float(points.size() - 1 - i) + fade_ticks
-			var alpha := clampf(1.0 - age * decrement, 0.0, 1.0)
-			halo.append(Color(color, alpha * 0.22))
-			core.append(Color(color, alpha * 0.90))
-		if run.size() >= 2:
-			canvas.draw_polyline_colors(run, halo, 3.0, true)
-			canvas.draw_polyline_colors(run, core, 1.3, true)
-		return
-	for i in range(1, points.size()):
-		var age := float(points.size() - i - 1) + fade_ticks
-		var alpha := clampf(1.0 - age * decrement, 0.0, 1.0)
-		if alpha <= 0.0:
-			continue
-		if fog_check and not stage.battle.position_visible_to("ally", points[i]):
-			continue
-		var a := surface(stage, points[i - 1], 1.4)
-		var b := surface(stage, points[i], 1.4)
-		match trail_kind:
-			"wake":
-				canvas.draw_line(a, b, Color(0.65, 0.85, 1.0, alpha * 0.42), 2.0, true)
-			"smoke":
-				if i % 2 == 0:
-					canvas.draw_circle(b, 2.0 + age * 0.14, Color(0.68, 0.68, 0.70, alpha * 0.45))
-			"fallback":
-				if age < 6.0:
-					canvas.draw_circle(b, 2.0, Color(tail_color, (1.0 - age / 6.0) * 0.45))
+func _draw_drop_ra3_map(stage, canvas: Control, fx, point: Vector2, scale: float) -> void:
+	var da: float = 1.0 if fx._age <= fx.TOTAL_SECONDS - 0.60 else clampf((fx.TOTAL_SECONDS - fx._age) / 0.60, 0.0, 1.0)
+	var origin_y: float = fx.FRAME_SIZE.y * 0.5 + fx.CAM_Y_FOCUS * sqrt(0.75) * 1.5
+	var drect := Rect2(surface(stage, point, 0.0) + Vector2(-fx.FRAME_SIZE.x * 0.5, -origin_y + 22.0) * scale, fx.FRAME_SIZE * scale)
+	canvas.draw_texture_rect(fx.viewport.get_texture(), drect, false, Color(1.0, 1.0, 1.0, da))
 
-func draw_projectiles(stage, canvas: Control, world) -> void:
-	var proot = world.projectiles_root if is_instance_valid(world) else null
-	if proot == null:
+func _draw_wreck_ra3_map(stage, canvas: Control, fx, point: Vector2, scale: float) -> void:
+	var debris_rect := Rect2(surface(stage,point,0.2)+fx.rect.position*scale,fx.rect.size*scale)
+	canvas.draw_texture_rect(fx.viewport.get_texture(),debris_rect,false,Color(1,1,1,fx.opacity()))
+
+func _draw_debris_ra3_map(stage, canvas: Control, fx, point: Vector2, scale: float) -> void:
+	if fx._root != null:
+		fx._root.rotation.y = Iso.eff_angle() + stage.cam_yaw - fx._heading
+	var wf := 1.0 if fx._age < fx._life * 0.75 else clampf(1.0 - (fx._age - fx._life * 0.75) / maxf(0.1, fx._life * 0.25), 0.0, 1.0)
+	var wrect := Rect2(surface(stage, point, 0.2) + fx._rect.position * scale, fx._rect.size * scale)
+	canvas.draw_texture_rect(fx._viewport.get_texture(), wrect, false, Color(0.68, 0.65, 0.62, wf))
+
+func _draw_death_ra3_map(stage, canvas: Control, fx, point: Vector2, scale: float) -> void:
+	if (fx is NativeFx.Cnc4UnitDeathNode or fx is NativeFx.Cnc4BuildingDeathNode) and fx._stage_3d_rendered:
 		return
-	for node in proot.get_children():
-		if not is_instance_valid(node) or node.is_queued_for_deletion() or not node.visible:
-			continue
-		if node is ProjTail:
-			var pt := node as ProjTail
-			_draw_projected_trail(stage, canvas, pt.points, "line", pt.color, pt.decrement, pt.color, pt.age * 15.0)
-			visuals += 1
-			projectile_visuals += 1
-			continue
-		if not (node is Projectile):
-			continue
-		var pr := node as Projectile
-		if not stage.battle.position_visible_to("ally", pr.global_position):
-			continue
-		if pr.is_sonic:
-			var endpoint: Vector2 = pr.target.global_position if is_instance_valid(pr.target) else pr.target_point
-			var a := surface(stage, pr._sonic_origin, 1.2)
-			var b := surface(stage, pr.global_position, 1.2)
-			var span := b - a
-			if span.length_squared() > 4.0:
-				var perp := span.normalized().orthogonal() * (10.0 * pixel_scale(stage, pr.global_position))
-				var s_pts := PackedVector2Array([a - perp * 0.4, b - perp, b + perp, a + perp * 0.4])
-				canvas.draw_polygon(s_pts, PackedColorArray([Color(0.55, 0.90, 1.0, 0.15), Color(0.80, 0.96, 1.0, 0.55), Color(0.80, 0.96, 1.0, 0.55), Color(0.55, 0.90, 1.0, 0.15)]))
-				visuals += 1
-				projectile_visuals += 1
-			continue
-		if pr.ra2_inviso or not str(pr.cnc4_fx).is_empty() or pr.splinters.has("ra3_sov_fx") or pr.splinters.has("ra3_hit_delay") or pr.splinters.has("soviet_round") or pr.splinters.has("ra3_expansion"):
-			continue
-		# Draw real RA2/YR trail + SHP sprite (e.g. IFV DRAGON missile, 120MM tank shell, V3, SUBT, ZBOMB)
-		var trail_kind := ProjVisual.kind(pr)
-		if not trail_kind.is_empty() and not pr._trail.is_empty():
-			var art := ProjVisual.spec(pr.ra2_image)
-			var tcol: Color = GameData._ra2_rgb(art.get("LineTrailColor", "216,216,255"))
-			var tdec := maxf(1.0, float(art.get("LineTrailColorDecrement", 12))) / 255.0
-			var tpts: Array[Vector2] = pr._trail.duplicate()
-			tpts.append(pr.global_position)
-			_draw_projected_trail(stage, canvas, tpts, trail_kind, tcol, tdec, pr.tail_color)
-		var lift_3d := 1.4 + maxf(0.0, pr.presentation_lift(1.0) / maxf(0.01, float(stage.world_px_per_3d)))
-		var p3: Vector3 = stage.world_2d_to_3d(pr.global_position, true, lift_3d)
-		var sp: Vector2 = stage.world_3d_to_screen(p3)
-		var sc := pixel_scale(stage, pr.global_position)
-		if pr.splinters.get("bomb_drop", false) or pr.ra2_image == "SUBT":
-			var model := RA2Art.art("SUBT" if pr.ra2_image == "SUBT" else "ZBOMB")
-			var tex: Texture2D = model.get("detail_tex") if model.get("detail_tex") != null else model.get("tex")
-			if tex != null:
-				var fsz := RA2Art.frame_size(model) * sc
-				var count := maxi(1, int(model.get("facings", 1)))
-				var dir_s := _project_dir_2d(stage, p3, pr._heading)
-				var frame := posmod(RA2Art.screen_facing(dir_s.x, dir_s.y, count) + int(model.get("facing_offset", 0)), count)
-				var src := RA2Art.src_rect(model, frame)
-				var dsc := float(model.get("detail_scale", 2.0 if model.get("detail_tex") != null else 1.0))
-				if dsc != 1.0:
-					src = Rect2(src.position * dsc, src.size * dsc)
-				canvas.draw_texture_rect_region(tex, Rect2(sp - fsz * 0.5, fsz), src)
-				visuals += 1
-				projectile_visuals += 1
-			continue
-		if not str(pr.ra2_image).is_empty():
-			var m: Dictionary = RA2Art.fx(pr.ra2_image)
-			var tex: Texture2D = m.get("tex")
-			if tex != null:
-				var count := maxi(1, int(m.get("count", 1)))
-				var frame := 0
-				if count >= 32 and GameData._ra2_flag(ProjVisual.spec(pr.ra2_image).get("Rotates")):
-					var dir_s := _project_dir_2d(stage, p3, pr._heading)
-					frame = posmod(int(round((-dir_s.angle() - PI * 0.5) * 32.0 / TAU)), 32)
-				var dim: Vector2 = m.get("cell", Vector2(16, 16)) * sc * 1.15
-				var src: Rect2 = RA2Art.fx_rect(m, frame)
-				canvas.draw_texture_rect_region(tex, Rect2(sp - dim * 0.5, dim), src)
-				visuals += 1
-				projectile_visuals += 1
+	if fx is NativeFx.Cnc4UnitDeathNode and fx._model.has_method("sync_death_yaw"):
+		fx._model.sync_death_yaw(fx._heading, stage.cam_yaw)
+	var dr: Rect2 = fx._model.draw_rect
+	var dpos := surface(stage, point, 0.2) + dr.position * scale
+	var dtint: Color = fx.render_tint() if fx.has_method("render_tint") else Color(0.65, 0.62, 0.58, 0.92)
+	canvas.draw_texture_rect(fx._model.viewport.get_texture(), Rect2(dpos, dr.size * scale), false, dtint)
 
 func draw_fx(stage, canvas: Control, root: Node) -> void:
 	if not is_instance_valid(root): return
+	var is_cnc4_layer := root is NativeFx.Cnc4FxLayer
+	var cam_x: Vector3 = stage._camera_3d.global_basis.x if stage._camera_3d != null else Vector3.RIGHT
+	var inv_px: float = 1.0 / maxf(0.001, float(stage.world_px_per_3d))
+	var has_aabb: bool = stage._frame_has_aabb_2d
+	var aabb: Rect2 = stage._frame_view_aabb_2d
+	var battle = stage.battle
 	for fx in root.get_children():
 		if not fx is Node2D or not fx.visible or fx.is_queued_for_deletion(): continue
-		if fx is NativeFx.Cnc4FxLayer:
-			draw_fx(stage, canvas, fx)
-			continue
-		if fx is RifleBatch:
-			var ritem := _glow_layer(canvas, fx.material) if fx.material != null else RID()
-			for e in fx.entries:
-				if not e.visible or not stage.battle.position_visible_to("ally", e.point): continue
-				var size: Vector2 = e.anim.cell * e.scale * pixel_scale(stage, e.point)
-				var dst := Rect2(surface(stage, e.point, 1.0) - size * 0.5, size)
-				var src := RA2Art.fx_rect(e.anim, e.frame)
-				if ritem.is_valid():
-					RenderingServer.canvas_item_add_texture_rect_region(ritem, dst, e.anim.tex.get_rid(), src, Color.WHITE)
-				else:
-					canvas.draw_texture_rect_region(e.anim.tex, dst, src)
+		if is_cnc4_layer:
+			if fx is NativeFx.Cnc4FlipSprite:
+				var point: Vector2 = fx.global_position
+				if has_aabb and not aabb.has_point(point): continue
+				if not battle.position_visible_to("ally", point): continue
+				var p3: Vector3 = stage.world_2d_to_3d(point, true, 1.0)
+				var screen: Vector2 = stage.world_3d_to_screen(p3)
+				if screen.x < -260.0: continue
+				var scale: float = screen.distance_to(stage.world_3d_to_screen(p3 + cam_x)) * inv_px
+				var item := _glow_layer(canvas, fx.material) if fx.material != null else canvas.get_canvas_item()
+				var angle_delta := 0.0
+				if fx.hunter_id != 0:
+					var bore: Transform3D = stage.actor_muzzle_pose_3d(fx.hunter_id, fx.anchor_bone, fx.anchor_barrel)
+					if bore != Transform3D.IDENTITY:
+						var tip: Vector2 = stage.world_3d_to_screen(bore.origin)
+						var forward: Vector2 = _project_dir_2d(stage, bore.origin, fx.world_dir) if not fx.world_dir.is_zero_approx() else (stage.world_3d_to_screen(bore.origin + bore.basis.x.normalized()) - tip)
+						if forward.length_squared() > 0.0001:
+							screen = tip + forward.normalized() * fx.bore_distance * scale
+							angle_delta = forward.angle() - fx.bore_angle
+						else:
+							screen = tip
+				elif not fx.world_dir.is_zero_approx():
+					var f2 := _project_dir_2d(stage, p3, fx.world_dir)
+					if f2.length_squared() > 0.0001:
+						angle_delta = f2.angle() - fx.bore_angle
+				fx.draw_projected(item, screen, scale, angle_delta)
 				visuals += 1
-			continue
-		if fx is Effects.ElectricBolt:
-			_draw_electric_bolt(stage, canvas, fx)
-			continue
-		if fx is Effects.Beam:
-			_draw_effects_beam(stage, canvas, fx)
-			continue
-		if fx is NativeFx.Cnc4LaserNode:
-			_draw_cnc4_laser(stage, canvas, fx)
-			continue
-		if fx is Ra3Stage2dFx.YrVehicleDebris or fx is Ra3Stage2dFx.YrMagneticWave or fx is Ra3Stage2dFx.DiskDrain.DiskRayFx or fx is Ra3Stage2dFx.CommandoShotFx:
-			var multi_n := Ra3Stage2dFx.draw_effect_node(self, stage, canvas, stage.battle, fx)
-			if multi_n > 0:
-				ra2_fx_visuals += multi_n
-				visuals += multi_n
-			continue
+				continue
+			if fx is NativeFx.Cnc4LaserNode:
+				_draw_cnc4_laser(stage, canvas, fx)
+				continue
+		else:
+			if fx is NativeFx.Cnc4FxLayer:
+				draw_fx(stage, canvas, fx)
+				continue
+			if fx is RifleBatch or fx is Ra2Fx: continue
+			if fx is Effects.ElectricBolt:
+				_draw_electric_bolt(stage, canvas, fx)
+				continue
+			if fx is Effects.Beam or fx is Effects.Sparks or fx is Effects.Impact or fx is Effects.Flash:
+				continue
+			if fx is NativeFx.Cnc4LaserNode:
+				_draw_cnc4_laser(stage, canvas, fx)
+				continue
+			if fx is Ra3StageFx.ProtocolFx:
+				# RA3 3D 地图协议特效由 Ra3StageFx.draw_protocols() 独立直驱，不再经由 2D effects_root 节点中转。
+				continue
+			if fx is Ra3WeaponFx or fx is Ra3StageFx.TankBeam or fx is Ra3SovietWeaponFx.Ra3SovietStreamFx or (fx is Ra3StageFx.YurikoPowerFx and fx.marker):
+				var multi_ra3 := Ra3StageFx.draw_effect_node(self, stage, canvas, battle, fx)
+				if multi_ra3 > 0:
+					ra3_fx_visuals += multi_ra3
+					visuals += multi_ra3
+				continue
+			if fx is Ra3Stage2dFx.YrVehicleDebris or fx is Ra3Stage2dFx.YrMagneticWave or fx is Ra3Stage2dFx.DiskDrain.DiskRayFx or fx is Ra3Stage2dFx.CommandoShotFx:
+				var multi_n := Ra3Stage2dFx.draw_effect_node(self, stage, canvas, battle, fx)
+				if multi_n > 0:
+					ra2_fx_visuals += multi_n
+					visuals += multi_n
+				continue
 		var point: Vector2 = fx.global_position
-		if not stage.battle.position_visible_to("ally", point): continue
-		var scale := pixel_scale(stage, point)
-		var screen := surface(stage, point, 1.0)
+		if not stage.point_in_view(point, false, 0.0, 260.0) or not battle.position_visible_to("ally", point): continue
+		var p3_g: Vector3 = stage.world_2d_to_3d(point, true, 1.0)
+		var screen: Vector2 = stage.world_3d_to_screen(p3_g)
+		var scale: float = screen.distance_to(stage.world_3d_to_screen(p3_g + cam_x)) * inv_px
 		if fx is NativeFx.Cnc4FlipSprite:
 			var item := _glow_layer(canvas, fx.material) if fx.material != null else canvas.get_canvas_item()
 			var angle_delta := 0.0
@@ -563,8 +557,7 @@ func draw_fx(stage, canvas: Control, root: Node) -> void:
 					else:
 						screen = tip
 			elif not fx.world_dir.is_zero_approx():
-				var p3: Vector3 = stage.world_2d_to_3d(point, true, 1.0)
-				var f2 := _project_dir_2d(stage, p3, fx.world_dir)
+				var f2 := _project_dir_2d(stage, p3_g, fx.world_dir)
 				if f2.length_squared() > 0.0001:
 					angle_delta = f2.angle() - fx.bore_angle
 			fx.draw_projected(item, screen, scale, angle_delta)
@@ -598,58 +591,36 @@ func draw_fx(stage, canvas: Control, root: Node) -> void:
 			canvas.draw_arc(screen, ri, 0.0, TAU, 28, Color(1.0, 0.16, 0.12, 0.88 * fi), 2.8 * fi + 1.0, true)
 			canvas.draw_arc(screen, ri * 0.65, 0.0, TAU, 24, Color(1.0, 0.58, 0.44, 0.75 * fi), 1.8 * fi + 0.6, true)
 		elif fx is Cnc4DropPod3D and fx.viewport != null:
-			var da := 1.0 if fx._age <= fx.TOTAL_SECONDS - 0.60 else clampf((fx.TOTAL_SECONDS - fx._age) / 0.60, 0.0, 1.0)
-			var origin_y: float = fx.FRAME_SIZE.y * 0.5 + fx.CAM_Y_FOCUS * sqrt(0.75) * 1.5
-			var drect := Rect2(surface(stage, point, 0.0) + Vector2(-fx.FRAME_SIZE.x * 0.5, -origin_y + 22.0) * scale, fx.FRAME_SIZE * scale)
-			canvas.draw_texture_rect(fx.viewport.get_texture(), drect, false, Color(1.0, 1.0, 1.0, da))
+			_draw_drop_ra3_map(stage, canvas, fx, point, scale)
+		elif fx is Cnc4PowerFx3D.GroundDecalNode:
+			fx.draw_projected_3d(stage, canvas, self)
+		elif fx is Cnc4PowerFx3D.SmallDropPodNode and fx.viewport != null:
+			var sp_dp := surface(stage, point, 0.0)
+			var dsz: Vector2 = fx.FRAME_SIZE * scale
+			canvas.draw_texture_rect(fx.viewport.get_texture(), Rect2(sp_dp + Vector2(-dsz.x * 0.5, -dsz.y * 0.80), dsz), false, Color(1.0, 1.0, 1.0, fx.fade_alpha()))
+		elif fx is Cnc4PowerFx3D.IonCannonStrike3DNode and fx.viewport != null:
+			var sp_ion := surface(stage, point, 0.0)
+			var isz: Vector2 = fx.frame_size() * scale
+			var ion_item := _glow_layer(canvas, Cnc4PowerFx3D.viewport_add_material())
+			RenderingServer.canvas_item_add_texture_rect(ion_item, Rect2(sp_ion + Vector2(-isz.x * 0.5, -isz.y * fx.GROUND_ANCHOR_Y), isz), fx.viewport.get_texture().get_rid(), false, Color(1.0, 1.0, 1.0, fx.fade_alpha()))
+		elif fx is Cnc4PowerFx3D.ScoutDrone3DNode and fx.viewport != null:
+			var lift_sc: float = fx.current_lift() / maxf(0.01, float(stage.world_px_per_3d))
+			var sp_sc := surface(stage, point, lift_sc)
+			var ssz: Vector2 = fx.FRAME_SIZE * scale
+			canvas.draw_texture_rect(fx.viewport.get_texture(), Rect2(sp_sc - ssz * 0.5, ssz), false)
+		elif fx is Cnc4PowerFx3D.FirehawkStrike3DNode and fx.viewport != null:
+			var lift_fh: float = fx.current_lift() / maxf(0.01, float(stage.world_px_per_3d))
+			var sp_fh := surface(stage, point, lift_fh)
+			var fsz: Vector2 = fx.FRAME_SIZE * scale
+			canvas.draw_texture_rect(fx.viewport.get_texture(), Rect2(sp_fh - fsz * 0.5, fsz), false)
+		elif fx is Cnc4PowerFx3D.MineScatter3DNode:
+			fx.draw_projected(stage, canvas, scale)
 		elif fx is Ra3Wreck and fx.viewport != null:
-			var debris_rect := Rect2(surface(stage,point,0.2)+fx.rect.position*scale,fx.rect.size*scale)
-			canvas.draw_texture_rect(fx.viewport.get_texture(),debris_rect,false,Color(1,1,1,fx.opacity()))
+			_draw_wreck_ra3_map(stage, canvas, fx, point, scale)
 		elif fx is NativeDebris and fx._viewport != null:
-			var wf := 1.0 if fx._age < fx._life * 0.75 else clampf(1.0 - (fx._age - fx._life * 0.75) / maxf(0.1, fx._life * 0.25), 0.0, 1.0)
-			var wrect := Rect2(surface(stage, point, 0.2) + fx._rect.position * scale, fx._rect.size * scale)
-			canvas.draw_texture_rect(fx._viewport.get_texture(), wrect, false, Color(0.68, 0.65, 0.62, wf))
+			_draw_debris_ra3_map(stage, canvas, fx, point, scale)
 		elif (fx is NativeFx.Cnc4UnitDeathNode or fx is NativeFx.Cnc4BuildingDeathNode) and fx._model != null and fx._model.viewport != null:
-			if fx is NativeFx.Cnc4UnitDeathNode and fx._stage_3d_rendered:
-				continue
-			if fx is NativeFx.Cnc4UnitDeathNode and fx._model.has_method("sync_death_yaw"):
-				fx._model.sync_death_yaw(fx._heading, stage.cam_yaw)
-			var dr: Rect2 = fx._model.draw_rect
-			var dpos := surface(stage, point, 0.2) + dr.position * scale
-			var dtint: Color = fx.render_tint() if fx.has_method("render_tint") else Color(0.65, 0.62, 0.58, 0.92)
-			canvas.draw_texture_rect(fx._model.viewport.get_texture(), Rect2(dpos, dr.size * scale), false, dtint)
-		elif fx is Ra2Fx and fx.anim.get("tex") != null:
-			var dim: Vector2 = fx.anim.cell * fx.node_scale * scale
-			var dst := Rect2(screen + fx.draw_offset * scale - dim * 0.5, dim)
-			var src := RA2Art.fx_rect(fx.anim, fx.frame)
-			if src.size == Vector2.ZERO and fx.anim.cell != Vector2.ZERO:
-				src = Rect2(Vector2.ZERO, fx.anim.cell)
-			if fx.material != null:
-				var ritem := _glow_layer(canvas, fx.material)
-				RenderingServer.canvas_item_add_texture_rect_region(ritem, dst, fx.anim.tex.get_rid(), src, fx.tint)
-			else:
-				canvas.draw_texture_rect_region(fx.anim.tex, dst, src, fx.tint)
-			ra2_fx_visuals += 1
-		elif fx is Effects.Sparks:
-			var k_s := clampf(1.0 - float(fx.t) / maxf(0.01, fx.duration), 0.0, 1.0)
-			var spread := (1.0 + (1.0 - k_s) * 1.6) * scale
-			for i in fx._dirs.size():
-				var a: Vector2 = fx._dirs[i] * fx._lens[i] * spread
-				canvas.draw_line(screen + a * 0.25, screen + a, Color(fx.color.r, fx.color.g, fx.color.b, k_s), 1.6 * k_s + 0.6, true)
-			ra2_fx_visuals += 1
-		elif fx is Effects.Impact:
-			var k_i := clampf(float(fx.t) / maxf(0.01, fx.duration), 0.0, 1.0)
-			var r_i := maxf(1.0, fx.max_radius * (0.35 + k_i * 0.65) * scale)
-			canvas.draw_arc(screen, r_i, 0.0, TAU, 18, Color(fx.color.r, fx.color.g, fx.color.b, 1.0 - k_i), 2.0, true)
-			canvas.draw_circle(screen, maxf(1.0, fx.max_radius * 0.5 * (1.0 - k_i) * scale), Color(fx.color.r, fx.color.g, fx.color.b, 0.35 * (1.0 - k_i)))
-			ra2_fx_visuals += 1
-		elif fx is Effects.Flash:
-			var k_f := clampf(float(fx.t) / maxf(0.01, fx.duration), 0.0, 1.0)
-			var pos_f: Vector2 = screen + fx.visual_offset * scale
-			var r_f := maxf(1.0, fx.max_radius * (0.5 + k_f * 0.5) * scale)
-			canvas.draw_circle(pos_f, r_f, Color(fx.color.r, fx.color.g, fx.color.b, 0.42 * (1.0 - k_f)))
-			canvas.draw_circle(pos_f, r_f * 0.45, Color(1.0, 1.0, 1.0, 0.50 * (1.0 - k_f)))
-			ra2_fx_visuals += 1
+			_draw_death_ra3_map(stage, canvas, fx, point, scale)
 		else:
 			var ra2_n := Ra3Stage2dFx.draw_effect_node(self, stage, canvas, stage.battle, fx)
 			if ra2_n > 0:

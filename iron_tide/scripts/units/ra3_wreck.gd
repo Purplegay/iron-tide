@@ -103,6 +103,28 @@ static func spawn_from(battle, unit_id: String, point: Vector2, heading: float, 
 	wreck._build(heading, velocity)
 	return wreck
 
+static func spawn_custom_collapse(battle, folder: String, key: String, point: Vector2, heading: float, velocity: Vector2) -> Ra3Wreck:
+	if DisplayServer.get_name() == "headless" or not is_instance_valid(battle): return null
+	var wreck_file := folder + "wreck.json"
+	if not FileAccess.file_exists(wreck_file): return null
+	var live: Array[Node] = battle.get_tree().get_nodes_in_group("ra3_wrecks").filter(func(n): return not n.is_queued_for_deletion() and battle.is_ancestor_of(n))
+	if live.size() >= MAX_WRECKS: live[0].queue_free()
+	var wreck := Ra3Wreck.new()
+	wreck.expansion_folder = folder
+	if not building_sources.has(key):
+		building_sources[key] = JSON.parse_string(FileAccess.get_file_as_string(wreck_file))
+	wreck.model_source = building_sources[key]
+	if wreck.model_source == null or wreck.model_source.get("pieces", []).is_empty(): return null
+	if not expansion_meshes.has(key): expansion_meshes[key] = []
+	wreck.model_meshes = expansion_meshes[key]
+	wreck.world = battle
+	wreck.position = point
+	wreck.water_surface = battle.in_water_world(point)
+	battle.add_child(wreck)
+	wreck.add_to_group("ra3_wrecks")
+	wreck._build(heading, velocity)
+	return wreck
+
 static func clear(battle: Node) -> void:
 	for node in battle.get_tree().get_nodes_in_group("ra3_wrecks"):
 		if battle.is_ancestor_of(node): node.free()
@@ -371,7 +393,7 @@ func _process(delta: float) -> void:
 			visible=world.position_visible_to("ally",position)
 			z_index=DepthLayers.entity_z(position,world.map_size)+1
 			viewport.render_target_update_mode=SubViewport.UPDATE_ONCE if visible else SubViewport.UPDATE_DISABLED
-			queue_redraw();return
+			_request_wreck_redraw();return
 		falling_ref=null;falling_offset=Vector2.ZERO;age=0.0;root.rotation=Vector3.ZERO
 	var step:float=BattleClock.native_visual_delta(delta) if expansion_folder == COLLAPSE else delta
 	age+=step
@@ -411,7 +433,10 @@ func _process(delta: float) -> void:
 	# Grow in coarse steps and never shrink during this wreck's short lifetime.
 	if capture_size>viewport.size.y:viewport.size=Vector2i(capture_size,capture_size)
 	z_index = DepthLayers.entity_z(global_position, world.map_size)
-	queue_redraw()
+	_request_wreck_redraw()
+
+func _request_wreck_redraw() -> void:
+	if not Ra3World3DStage.is_active_for(world): queue_redraw()
 
 func _draw() -> void:
 	if viewport == null: return

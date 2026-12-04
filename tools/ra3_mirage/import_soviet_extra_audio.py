@@ -12,7 +12,8 @@ names={
     'desol_on':'DesolatorTrooper_BlatGunToggle','desol_off':'DesolatorTrooper_SprayGunToggle',
     'bike_on':'MortarCycle_MortarGunToggleOnMS','bike_off':'MortarCycle_MortarGunToggleOffMS',
     'akula_launch':'AkulaSub_WeaponFire_UltraTorpedoMS','akula_hit':'AkulaSub_WeaponImpact_UltraTorpedo',
-    'grind_boost':'Grinder_NitroBoostPlayerMS','grind_other':'Grinder_NitroBoostOthersMS'}
+    'grind_boost':'Grinder_NitroBoostPlayerMS','grind_other':'Grinder_NitroBoostOthersMS',
+    'reactor_die':'SuperReactor_Die','reactor_blast':'SuperReactor_DieFireballExplosion'}
 events={k:'SOV_'+v for k,v in names.items()}
 if '--extract' in sys.argv: extract(work,events.values())
 compile_pack(work,events,'extra_audio')

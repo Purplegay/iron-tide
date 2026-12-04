@@ -54,6 +54,12 @@ func exercise_mode(mode: String) -> void:
 	battle.attack_target_outlines.refresh(battle)
 	check(not battle.attack_target_outlines.marked.has(building),mode+": dead target removed from tracker")
 	a.order_target(other,false,false); battle.attack_target_outlines.refresh(battle)
+	var defense = battle._place_building("NASAM","ally",Vector2(1400,1500),true)
+	defense._buildup_play = -1
+	for low in [true,false]:
+		battle.power_low = low
+		defense._refresh_power_warning()
+		check(defense._power_warning_visible == low and defense.power_tint() == (Building.OFFLINE_TINT if low else Color.WHITE), mode+": RA2 outage and recovery "+str(low))
 	battle.ended=true; battle.attack_target_outlines.refresh(battle)
 	check(battle.attack_target_outlines.marked.is_empty() and not other.has_meta(Outline.ATTACK_META),mode+": battle end clears target indicators")
 	screen.free(); Ra2Sfx.stop_all(); Music.stop()

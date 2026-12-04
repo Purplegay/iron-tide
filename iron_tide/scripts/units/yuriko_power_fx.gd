@@ -17,7 +17,7 @@ static func show_fx(world_:Battle,point:Vector2,event:String,actor=null,offset:=
 		if not is_instance_valid(world_) or not world_.position_visible_to("ally",point):return null
 		for ref:String in bank.nuggets.get(event,[]):
 			if ref.begins_with("AudioEvent:") or ref.begins_with("Multisound:"):Ra2Sfx.play(ref.get_slice(":",1),point)
-		if event!="Lure" and not Ra3World3DStage.is_active_for(world_) and not world_.get_viewport_rect().grow(200).has_point(world_.get_global_transform_with_canvas()*point):return null
+		if event!="Lure" and not Ra3World3DStage.is_active_for(world_) and not Ra3World3DStage.visible_in_ra2_camera(world_, point, 200.0):return null
 	if DisplayServer.get_name()=="headless":return null
 	var parent:Node=preview_root if preview_root!=null else world_.effects_root
 	var fx=load("res://scripts/units/yuriko_power_fx.gd").new()

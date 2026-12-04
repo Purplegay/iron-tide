@@ -78,9 +78,13 @@ func burst(id:String,start:float,heading:float=0.0) -> void:
 	var gpu:Dictionary=Particle.child(data,"Draw/Gpu").get("attrs",{})
 	var volume:=Particle.child(data,"Volume/Line")
 	var cylinder:=Particle.child(data,"Volume/Cylinder/Offset")
+	var sphere:=Particle.child(data,"Volume/Sphere").get("attrs",{}) as Dictionary
+	var outward:=Particle.child(data,"Velocity/Outward/Speed")
+	var vertical:=Particle.child(data,"Velocity/Outward/OtherSpeed")
+	var spherical:=Particle.child(data,"Velocity/Spherical/Speed")
 	for i in range(first,rows.size()):
 		var row:Dictionary=rows[i]
-		if gpu.get("Shader","")=="GpuParticleDistort.fx":
+		if str(gpu.get("Shader","")).to_lower()=="gpuparticledistort.fx":
 			var shader:=preload("res://shaders/ra3_tank_particle_distort.gdshader")
 			if data.attrs.get("Shader","")!="ALPHA":
 				if additive_distort==null:
@@ -97,7 +101,27 @@ func burst(id:String,start:float,heading:float=0.0) -> void:
 		if not volume.is_empty():
 			anchor=_vector(Particle.child(volume,"StartPoint")).lerp(_vector(Particle.child(volume,"EndPoint")),randf())
 		elif not cylinder.is_empty():anchor=_vector(cylinder)
+		elif float(sphere.get("Radius",0)) > 0:
+			var up := randf_range(-1.0,1.0)
+			var azimuth := randf()*TAU
+			var horizontal := sqrt(maxf(0.0,1.0-up*up))
+			var radius := float(sphere.Radius)
+			if str(sphere.get("IsHollow","")) != "true": radius *= pow(randf(),0.333)
+			anchor = Vector3(horizontal*cos(azimuth), up, horizontal*sin(azimuth))*radius
 		row.origin+=anchor.rotated(Vector3.UP,-heading)
+		# Independently sample the retail velocity blocks absent from the pre-sharing fixture.
+		if row.velocity.is_zero_approx() and not spherical.is_empty():
+			var speed := Particle.range_value(spherical,0.0)
+			var up := randf_range(-0.2,1.0)
+			var angle := randf()*TAU
+			var horizontal := sqrt(maxf(0.0,1.0-up*up))
+			row.velocity = Vector3(horizontal*cos(angle),up,horizontal*sin(angle))*speed
+		elif row.velocity.is_zero_approx() and not outward.is_empty():
+			var speed := Particle.range_value(outward,0.0)
+			var up := Particle.range_value(vertical,0.0) if not vertical.is_empty() else 0.0
+			var dir := Vector2(row.origin.x,row.origin.z)
+			dir = dir.normalized() if dir.length_squared()>=0.001 else Vector2.from_angle(randf()*TAU)
+			row.velocity = Vector3(dir.x*speed,up,dir.y*speed)
 		row.gravity=float(Particle.child(data,"Physics/Default").get("attrs",{}).get("Gravity",0))
 	var trail:Dictionary=Particle.child(data,"Draw/Trail")
 	if trail.is_empty():return

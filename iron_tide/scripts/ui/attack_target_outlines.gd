@@ -7,7 +7,7 @@ var elapsed := 0.0
 var view_scale := Vector2.ZERO
 
 func tick(world, delta: float) -> void:
-	elapsed += delta
+	elapsed += BattleClock.control_delta(delta)
 	if elapsed < 0.10 and not world.ended: return
 	elapsed = 0.0
 	refresh(world)

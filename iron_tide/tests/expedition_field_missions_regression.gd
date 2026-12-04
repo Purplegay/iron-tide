@@ -129,6 +129,8 @@ func radio_case() -> void:
 
 func box_case() -> void:
 	var rt=screen.expedition_runtime
+	var box_marks: Array = ops.markers().filter(func(m): return m.key == mission.id)
+	check(box_marks.size()==1 and box_marks[0].get("box_phase","")=="open" and box_marks[0].radius==Missions.BOX_HALF_WIDTH,"ground marker matches crate contact radius")
 	rt.track_buttons[mission.id].pressed.emit()
 	check(ops.data.tracked==mission.id and pinned_at(mission.cargo),"pin from HUD points to cargo")
 	var crate=ops.get_children().filter(func(n):return n.get_script()==preload("res://scripts/expedition/field_crate.gd"))[0]
@@ -150,6 +152,12 @@ func box_case() -> void:
 	check(other in battle.selected_units and first not in battle.selected_units,"T skips even its carrier prototype")
 	await action("送回交付点",false)
 	check(first.has_move_order and first.move_target.distance_to(mission.depot)<40 and not mission.done,"HUD sends carrier to the delivery point")
+	var goal: Vector2 = first.move_target
+	ops.missions.check_return(mission,first,4.1)
+	check(first.move_target != goal and ops.missions.near(first.move_target,mission.depot),"stalled carrier retries inside delivery area")
+	first.order_stop()
+	ops.missions.check_return(mission,first,5.0)
+	check(not first.has_move_order and not ops.missions.return_goal.is_finite(),"manual stop cancels automatic retry")
 	ops.tick(1);await action("放下黑匣子");ops.tick(1)
 	battle.select_all_combat()
 	check(first in battle.selected_units,"F2 includes the former carrier")

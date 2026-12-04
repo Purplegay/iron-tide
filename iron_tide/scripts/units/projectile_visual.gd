@@ -161,6 +161,8 @@ static func sprite_frame(shot, count: int) -> int:
 static func detach(shot) -> void:
 	if kind(shot) != "line" or shot._trail.size() < 2 or not shot.is_inside_tree(): return
 	var tail = load("res://scripts/units/projectile_tail.gd").new()
+	if shot.has_meta(&"stage_path"):
+		tail.set_meta(&"stage_path", shot.get_meta(&"stage_path"))
 	tail.points.assign(shot._trail)
 	tail.points.append(visual_position(shot, "line"))
 	var art := spec(shot.ra2_image)

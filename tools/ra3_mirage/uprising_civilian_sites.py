@@ -9,6 +9,9 @@ def sites(templates):
     definitions = ET.parse(ROOT / "GlobalData/GlobalDefines.xml")
     values = {e.get("name"): e.get("value") for e in definitions.iter() if e.get("name", "").startswith("CIV_")}
     paths = {p.stem.lower(): p for p in (ROOT / "Civilian").glob("*/Buildings/*.xml")}
+    # Floating Island stores two occupiable buildings alongside scenery.
+    for name in ("FI_Building01","FI_Building02"):
+        paths[name.lower()] = ROOT / "Civilian/Floating_Island_FI/Props" / (name+".xml")
     result = {}
     for name in sorted(set(templates)):
         path = paths.get(name.lower())

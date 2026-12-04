@@ -319,6 +319,7 @@ def main():
     env['IRON_ISOLATED_DESKTOP'] = '1' if args.isolated_desktop else '0'
     env['IRON_HIDE_EFFECTS'] = '1' if args.hide_effects else '0'
     env['IRON_DISABLE_AUTO_W'] = '0' if args.include_auto_w else '1'
+    env['IRON_DISABLE_AUTOSAVE'] = '1'
     # The shipping build leaves the diagnostic call log off; probes opt in so that
     # result.json keeps its bridge-traffic report and performance_calls export.
     # An explicit IRON_TIDE_CALL_LOG in the caller's environment still wins, so a
@@ -360,6 +361,8 @@ def main():
         report = json.loads((output / 'result.json').read_text('utf8'))
         if report.get('runtime', {}).get('auto_w_disabled') != (not args.include_auto_w):
             raise RuntimeError('Recorded Auto W benchmark mode differs from the requested mode')
+        if report.get('runtime', {}).get('autosave_suppressed') is not True:
+            raise RuntimeError('Autosave benchmark suppression was not active')
         if args.meta:
             expected_meta = json.loads(args.meta.read_text('utf8'))
             for source_key, report_key in [('unit_cosmetics', 'cosmetics'), ('attachment_positions', 'attachment_positions')]:

@@ -15,6 +15,7 @@ var uses_stage_particles := false
 var stage_burn := false
 var stage_sparks := false
 var debris := "debris_medium_col"
+var extra_debris := ""
 
 static func for_actor(id: String, from_ra3: bool):
 	var path := "res://scripts/render/ra3_death.gd" if from_ra3 else "res://scripts/render/cnc4_death.gd"

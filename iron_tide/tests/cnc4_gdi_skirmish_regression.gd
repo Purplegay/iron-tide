@@ -895,7 +895,8 @@ func _ready() -> void:
 		ground.drops.pop_front()
 		wb.clear_selection()
 		carrier.global_position = ground.homes.ally
-		supply_rules.tick(wb,supply_root,0.25)
+		supply_rules.tick(wb,supply_root,0.05)
+		verify(not carrier.special.has("cnc4_crystal") and cmd_state.points == prior_points+1,"返回出生区当步即时结算升级点（不等待 0.2s 时钟）")
 		supply_rules.tick(wb,supply_root,0.25)
 		verify(not carrier.special.has("cnc4_crystal") and cmd_state.points == prior_points+1,"返回出生区只结算一次升级点")
 	cmd_state.points = 15
@@ -1052,7 +1053,7 @@ func _ready() -> void:
 			deck_cpanel_t3._process(0.0)
 			var dt3_btn: Button = deck_cpanel_t3.get_node("Cnc4TechUpgradeBtn")
 			verify("已满级" in dt3_btn.text and dt3_btn.disabled, "升至 T3 后建筑页签升级按钮显示已满级并禁用")
-		verify(float(switched_def.data.get("cnc4_shield_max", 0.0)) == 1400.0 and bool(switched_def.weapon.get("ra2_aa", false)), "T3 防御爬行者护盾升至 1400 并解锁防空自卫火力")
+		verify(float(switched_def.data.get("cnc4_shield_max", 0.0)) == 1400.0 and not switched_def.weapon.ra2_aa and not switched_def.weapon.get("crawler_aux",false), "T3 防御爬行者护盾升至 1400，双炮仍只对地")
 		verify(is_equal_approx(Cnc4Progression.ability_cd_mult(titan_t),1.0) and is_equal_approx(Cnc4Progression.unit_damage_mult(titan_t),1.15), "T3 保留装备效果且不额外修改技能冷却")
 
 		# 爬行者损毁后有存活部队触发 15s 轨道重构倒计时并自动重降，不误判败北
@@ -1240,7 +1241,7 @@ func _ready() -> void:
 		verify(not def_craw_g.weapon.is_empty() and Cnc4GdiAbilities.clip_max(def_craw_g) == 2,
 			"升至 T2 后防御爬行者基地解锁前炮塔双联重炮（2 发弹匣）")
 		Cnc4Progression.set_tech_tier(wb, "ally", 3, false)
-		verify(bool(off_craw.weapon.get("ra2_aa", false)) and bool(mcv_off_g.weapon.get("ra2_aa", false)) and is_equal_approx(off_craw.max_hp, (3000.0 + 800.0) * meta_mult),
+		verify(not off_craw.weapon.ra2_aa and not mcv_off_g.weapon.ra2_aa and off_craw.weapon.crawler_aux and mcv_off_g.weapon.crawler_aux and mcv_off_g._has_anti_air_weapon and not def_craw_g.weapon.ra2_aa and is_equal_approx(off_craw.max_hp, (3000.0 + 800.0) * meta_mult),
 			"升至 T3 后进攻爬行者基地/MCV 解锁防空副炮且正确叠加 T3 血量增量与 MetaProgress 倍率 (max_hp=%.1f)" % off_craw.max_hp)
 		verify(Cnc4GdiAbilities.clip_max(def_craw_g) == 4, "升至 T3 后防御爬行者基地升出后双联塔楼并扩容至 EA 原版 4 发弹匣")
 		# 校验补提动画与骨骼名表

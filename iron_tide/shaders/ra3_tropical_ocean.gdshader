@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, unshaded;
+#include "res://shaders/ra3_water_transparency.gdshaderinc"
 
 // Faithful EA Red Alert 3 / Uprising FXOceanRA3 (Ocean.fx) optical water model:
 // Direct energy-accurate water shading (no double Lambert darkening) combining:
@@ -8,6 +9,7 @@ render_mode blend_mix, depth_draw_never, cull_back, unshaded;
 //   3. Glossy RA3 jelly-water wave face shading + sunlit sky/cloud Fresnel reflection
 //   4. Crisp pin-point sun specular glints + broad glossy highlight
 //   5. Clean lacy rolling surf from authentic EA Texture:OceanFoam (512x512)
+#include "res://shaders/ra3_cloud_uv.gdshaderinc"
 uniform sampler2D depth_map : filter_linear, repeat_disable;
 uniform sampler2D lut_depth_tint : source_color, filter_linear, repeat_disable;
 uniform sampler2D octave_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -119,7 +121,7 @@ void fragment() {
 	water_col = mix(water_col, vec3(0.95, 0.99, 1.0), total_foam);
 
 	// Subtle drifting cloud shadow modulation on ocean
-	vec2 cloud_uv = wp / 140.0 + vec2(t * 0.007, t * 0.0045);
+	vec2 cloud_uv = retail_cloud_uv(v_world_pos, t);
 	float cloud = texture(cloud_tex, cloud_uv).r;
 	water_col *= mix(0.91, 1.04, cloud);
 
@@ -130,5 +132,5 @@ void fragment() {
 	alpha *= smoothstep(0.72, 0.16, land_m);
 
 	ALBEDO = water_col;
-	ALPHA = clamp(alpha, 0.0, 0.94);
+	ALPHA = clamp(alpha, 0.0, 0.94) * map_water_opacity(depth);
 }

@@ -17,8 +17,11 @@ var _parts: Array[Dictionary] = []
 var _age := 0.0
 var _life := 4.2
 var _rect := Rect2(-128, -128, 256, 256)
+var _heading := 0.0
+var _eff_scale := 1.0
 var _rng := RandomNumberGenerator.new()
 var _step_acc := 0.0
+var _trail_acc := 0.0
 
 static func spawn_profile(host: Node, profile: String, world_pos: Vector2, heading: float, scale_mul := 1.0, col := Color(0.32, 0.34, 0.36)) -> Node2D:
 	if host == null or DisplayServer.get_name() == "headless":
@@ -83,7 +86,9 @@ func _build(pack_id: String, heading: float, scale_mul: float, col: Color) -> vo
 		queue_free()
 		return
 	_life = _rng.randf_range(3.6, 4.8)
-	var eff_scale := scale_mul * WRECK_SCALE
+	_heading = heading
+	_eff_scale = scale_mul * WRECK_SCALE
+	var eff_scale := _eff_scale
 	var span := clampf(240.0 * eff_scale, 160.0, 320.0)
 	_rect = Rect2(-span * 0.5, -span * 0.5 - 12.0, span, span)
 
@@ -182,6 +187,28 @@ func _process(delta: float) -> void:
 			node.rotation += spin * dt
 		p.vel = vel
 		p.spin = spin
+	if _age < 1.55 and not sinking and not _parts.is_empty():
+		_trail_acc += dt
+		if _trail_acc >= 0.12:
+			_trail_acc = 0.0
+			var layer := preload("res://scripts/render/native_fx.gd")._layer()
+			if layer != null:
+				var emitted := 0
+				for p: Dictionary in _parts:
+					var node: Node3D = p.node
+					if node.position.y > float(p.min_y) + 3.0:
+						var scaled := node.position * _eff_scale
+						var off_2d := Vector2(scaled.x, scaled.z).rotated(_heading) * 1.5
+						var wp := position + off_2d
+						var slift := -maxf(0.0, scaled.y * 1.5)
+						layer.spawn_sprite("FXSmoke4x", wp, 12.0, 28.0, 0.52, Color(0.24, 0.23, 0.24, 0.48), false, 1.0, 2, 2, randf() * TAU, Vector2(0, -14.0), slift)
+						if _age < 0.75 and emitted == 0:
+							layer.spawn_sprite("FXFlamesOrange_6x6", wp, 10.0, 20.0, 0.30, Color(1.0, 0.80, 0.44, 0.85), true, 1.35, 6, 6, 0.0, Vector2.ZERO, slift)
+						emitted += 1
+						if emitted >= 2:
+							break
+	if _root != null:
+		_root.rotation.y = Iso.eff_angle() - _heading
 	if _viewport != null:
 		FX_RES.update(self, _viewport, _rect.size.x, 384)
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE

@@ -199,7 +199,7 @@ func exercise_mode(mode: String) -> void:
 	tank.attack_target=null; tank.attack_ordered=false
 	var hp: float = enemy.hp; tank._fire_shot(enemy)
 	resolve_ra3_hits()
-	check(is_equal_approx(hp-enemy.hp,125.0),"RA3 FX emits normal hit damage exactly once")
+	check(is_equal_approx(hp-enemy.hp,260.0),"RA3 FX emits normal hit damage exactly once")
 	var effects: Array = Effects._host().get_children().filter(func(node):return node is Ra3WeaponFx)
 	check(effects.size()>=2,"primary and scatter both use native RA3 prism FX")
 	for fx in effects:
@@ -209,7 +209,7 @@ func exercise_mode(mode: String) -> void:
 	for fx in effects:fx.free()
 	tank._grant_veteran(3,false); tank.bonuses={}; hp=enemy.hp; tank._fire_shot(enemy)
 	resolve_ra3_hits()
-	check(is_equal_approx(hp-enemy.hp,156.25),"elite FX keeps upgraded damage exactly once")
+	check(is_equal_approx(hp-enemy.hp,325.0),"elite FX keeps upgraded damage exactly once")
 	effects=Effects._host().get_children().filter(func(node):return node is Ra3WeaponFx)
 	for fx in effects:
 		fx.set_process(false); fx._process(0.08)

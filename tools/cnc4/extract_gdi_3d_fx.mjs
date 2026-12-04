@@ -7,6 +7,8 @@ const GAME_DATA = 'C:/Program Files (x86)/Steam/steamapps/common/Command and Con
 const OUT_DIR = path.join(ROOT, 'iron_tide/assets/cnc4/gdi/fx3d');
 
 const supplyOnly = process.argv.includes('--supplies-only');
+const restoreOnly = process.argv.includes('--restore-only');
+const RESTORE_FX = ['FXNOD_UA_CleansePurge', 'FXSpark'];
 const attackOnly = process.argv.includes('--attack-only');
 const CONTAINERS = [
   { id: 'artillery_shell', container: 'FXGDIARTILLERYPROJECTILE', kind: 'projectile' },
@@ -189,7 +191,7 @@ function saveTexture(texRow) {
   return fn;
 }
 
-for (const item of CONTAINERS) {
+for (const item of restoreOnly ? [] : CONTAINERS) {
   if (attackOnly && !['artillery_shell', 'condor_bomb'].includes(item.id)) continue;
   if (supplyOnly && item.kind !== 'supply') continue;
   let subEntries = [];
@@ -389,7 +391,7 @@ for (const item of CONTAINERS) {
 }
 
 fs.mkdirSync(OUT_2D_FX_DIR, { recursive: true });
-for (const texName of supplyOnly ? [] : (attackOnly ? ATTACK_FX : [...EXTRA_2D_FX, ...ATTACK_FX])) {
+for (const texName of restoreOnly ? RESTORE_FX : supplyOnly ? [] : (attackOnly ? ATTACK_FX : [...EXTRA_2D_FX, ...ATTACK_FX, ...RESTORE_FX])) {
   const row = byName.get(('Texture:' + texName).toLowerCase());
   if (!row) { console.log('[MISS 2D FX]', texName); continue; }
   let b = rawBin(row);

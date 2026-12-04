@@ -3,10 +3,22 @@ extends "res://scripts/render/native_death.gd"
 func _init(id: String) -> void:
 	infantry = id in ["C4GDI_TROOPER", "C4GDI_COMMANDO"]
 	if id in ["C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF", "C4GDI_CRAWLER_SUP"]:
-		collapse_time = 1.40
+		collapse_time = 1.35
 		collapse_start = 1.45
 		collapse_end = 2.35
 		collapse_debris = 1.40
+		extra_debris = "debris_large_col" if id in ["C4GDI_CRAWLER", "C4GDI_CRAWLER_DEF"] else ""
+	elif id in ["C4GDI_ION_CANNON", "C4GDI_CRYSTAL_SHIELD", "C4GDI_TUNNEL"]:
+		collapse_time = 1.15
+		collapse_start = 1.25
+		collapse_end = 1.95
+		collapse_debris = 1.25
+		extra_debris = "debris_medium_col"
+	elif id in ["C4GDI_SKYSTRIKE", "C4GDI_FOCUS", "C4GDI_MINING_STATION"]:
+		collapse_time = 1.05
+		collapse_start = 1.15
+		collapse_end = 1.75
+		collapse_debris = 1.15
 	debris = Cnc4Wreck3D.profile_for(id)
 	if id in ["C4GDI_MCV", "C4GDI_MCV_DEF", "C4GDI_MCV_SUP"]:
 		initial = 1.25

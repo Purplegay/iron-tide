@@ -93,9 +93,14 @@ void fragment() {
 	float streak = 0.78 + 0.22 * sin(UV.x * 37.7 + flow_time * 32.0 - v * 14.0);
 	float rim = pow(clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 0.75);
 	float mask = axial * streak * rim * intensity;
+	if (mask < 0.04) {
+		discard;
+	}
 	vec3 core = mix(vec3(1.0, 0.96, 0.82), vec3(1.0, 0.56, 0.14), smoothstep(0.08, 0.65, v));
-	ALBEDO = core * (2.6 * mask);
-	ALPHA = clamp(mask * 1.15, 0.0, 1.0);
+	vec3 energy = core * (2.4 * mask);
+	float a = clamp(max(energy.r, max(energy.g, energy.b)) * 0.65, 0.0, 0.95);
+	ALBEDO = energy / max(a, 0.0001);
+	ALPHA = a;
 }
 """
 	_exhaust_shader = sh

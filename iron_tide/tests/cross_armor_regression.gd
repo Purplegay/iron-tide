@@ -14,19 +14,19 @@ func exercise_mode(mode: String) -> void:
 		var id: String = victim.unit_id
 		check(victim.ra2_armor == "heavy" and is_equal_approx(CombatMath.raw_damage(grizzly.weapon,victim.armor,victim.ra2_armor),65.0),"RA2 AP → "+id)
 		var prism := Ra3MirageDamage.raw_damage(mirage.weapon,victim)
-		var expected: float = {"MTNK":125.0,"R3MIRAGE":200.0,"C4GDI_HUNTER":375.0}[id]
+		var expected: float = 200.0
 		check(is_equal_approx(prism,expected),"RA3 PRISM → "+id,prism)
 		check(Cnc4GdiAbilities.combat_chain_mult(hunter.weapon,victim)==2.0,"C&C4 加农 → "+id)
 		check(Cnc4GdiAbilities.counter_hint(hunter.weapon,victim).contains("200%"),"提示与结算一致 "+id)
-	for row in [["APOC","heavy"],["R3APOC","heavy"],["ZEP","heavy"],["AMCV","crawler"],["R3S_MCV","crawler"],["E1","light"],["R3S_CONS","light"],["DEST","medium_ground"],["ORCA","medium_air"],["C4GDI_TALON","light"]]:
+	for row in [["R3S_HAMMER","medium_ground"],["ROBO","medium_ground"],["CDEST","medium_ground"],["R3S_BIKE","light"],["APOC","heavy"],["R3APOC","heavy"],["ZEP","heavy"],["AMCV","crawler"],["R3S_MCV","crawler"],["E1","light"],["R3S_CONS","light"],["DEST","medium_ground"],["ORCA","medium_air"],["C4GDI_TALON","light"]]:
 		var victim = make_target(row[0])
 		check(Cnc4GdiAbilities.armor_class(victim)==row[1],"护甲 "+row[0],Cnc4GdiAbilities.armor_class(victim))
 		remove_actor(victim)
 	var bulldog=make_target("C4GDI_BULLDOG")
-	check(is_equal_approx(Ra3MirageDamage.raw_damage(mirage.weapon,bulldog),200.0*1.7*float(bulldog.data.hp)/360.0),"RA3 对轻型车采用 IFV 模板")
+	check(is_equal_approx(Ra3MirageDamage.raw_damage(mirage.weapon,bulldog),200.0*1.7),"RA3 对轻型车采用 IFV 模板")
 	var scatter = preload("res://scripts/units/ra3_scatter.gd")
-	check(is_equal_approx(scatter.cannon_damage(100.0,bulldog),170.0*float(bulldog.data.hp)/360.0),"RA3 散射使用 IFV 炮击系数")
-	check(is_equal_approx(Ra3Expansion.raw_damage(100.0,"NEUTRON",bulldog),100.0*float(bulldog.data.hp)/360.0),"RA3 扩展伤害只归一化一次")
+	check(is_equal_approx(scatter.cannon_damage(100.0,bulldog),170.0),"RA3 散射使用 IFV 炮击系数")
+	check(is_equal_approx(Ra3Expansion.raw_damage(100.0,"NEUTRON",bulldog),100.0),"RA3 扩展伤害保留护甲系数")
 	var kinds := ["GUN","CANNON","MISSILE","LASER","BLAST"]
 	var matrix := {"E1":[2,1,1,0.5,1],"MTNK":[1,2,1,0.75,1],"ORCA":[1,1,2,0.75,1],"APOC":[0.5,1,0.75,2,1],"AMCV":[0.75,0.75,0.75,1,0.75],"GTGCAN":[0.5,0.5,0.5,0.5,2]}
 	for id in matrix:

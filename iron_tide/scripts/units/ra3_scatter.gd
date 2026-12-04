@@ -48,4 +48,6 @@ static func cannon_damage(amount: float, target) -> float:
 	var category := "building" if target is Building else ("naval" if target.is_naval else ("infantry" if AlliedAbilities.infantry(target) else "vehicle"))
 	var key: String = Ra3MirageDamage.profile_key(profiles,id,category)
 	var profile: Dictionary = profiles.profiles[key]
-	return amount * float(rules.cannon_armor[key]) * float(target.data.hp) / float(profile.hp)
+	var armored := amount * float(rules.cannon_armor[key])
+	if CombatMath.Economy.game_of(target) in [0,2]: return armored
+	return armored * float(target.data.hp) / float(profile.hp)

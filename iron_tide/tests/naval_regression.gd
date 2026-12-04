@@ -75,6 +75,8 @@ func check_targets(mode: String, side: String, id: String) -> void:
 	await get_tree().process_frame
 
 func draw_frame(u) -> void:
+	# 手动设定朝向的冻结单位没有上一物理帧，两个插值端点必须一致。
+	u.motion_pose.capture(u)
 	u.queue_redraw()
 	await get_tree().process_frame
 	if DisplayServer.get_name() != "headless":
@@ -198,7 +200,9 @@ func check_dolphin_frames(mode: String) -> void:
 				u._physics_process(1.0 / 13.0)
 		if is_instance_valid(u):
 			u._physics_process(1.0 / 13.0 + 0.001)
+			check(not is_instance_valid(u) or u.is_queued_for_deletion(), mode + ": deletion scheduled on final frame")
 			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
 			check(not is_instance_valid(u), mode + ": corpse reclaimed after final death frame")
 
 func pickable(u) -> bool:

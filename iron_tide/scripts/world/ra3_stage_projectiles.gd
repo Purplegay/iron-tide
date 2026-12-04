@@ -2,8 +2,10 @@ extends RefCounted
 ## Native 3D projectile renderer for Ra3World3DStage.
 ## Replaces the placeholder yellow SphereMesh with real 3D EA C&C4 meshes
 ## (FXGDICANNON / GDIROCKETMEDIUM / FXSONICPROJECTILE / FXTracerGDI) and
-## delegates RA2/YR SHP projectiles + trails to ra3_stage_feedback.gd.
+## shares the stage with depth-tested legacy attacks.
 
+const Legacy = preload("res://scripts/world/legacy_attack_3d.gd")
+var legacy := Legacy.new()
 const Support = preload("res://scripts/world/ra3_support_models.gd")
 const SCALE_RATIO := 1.5
 const CANNON_FX := ["trooper_cannon", "commando_cannon", "rail_rifle", "heavy_cannon", "guardian_cannon", "artillery_cannon"]
@@ -17,6 +19,7 @@ var _fallback_mesh: SphereMesh = null
 var _mat_cache: Dictionary = {}    # key -> Material
 
 func clear() -> void:
+	legacy.clear()
 	for rec in _nodes.values():
 		var root: Node3D = rec.get("root")
 		if is_instance_valid(root):
@@ -40,13 +43,10 @@ static func is_feedback_handled(pr: Node) -> bool:
 		if pr.get_node_or_null("NativeFlightFx") != null or pr.get_node_or_null("NativeFx") != null:
 			return true
 		return false
-	if pr.splinters.get("bomb_drop", false) or pr.ra2_image == "SUBT":
-		return not RA2Art.art("SUBT" if pr.ra2_image == "SUBT" else "ZBOMB").is_empty()
-	if not str(pr.ra2_image).is_empty():
-		return not RA2Art.fx(pr.ra2_image).is_empty()
 	return false
 
 func sync(stage) -> void:
+	legacy.sync(stage)
 	var battle = stage.battle
 	var proot = battle.projectiles_root if is_instance_valid(battle) else null
 	var alive: Dictionary = {}
@@ -54,6 +54,7 @@ func sync(stage) -> void:
 		for pr in proot.get_children():
 			if not is_instance_valid(pr) or not (pr is Node2D) or pr.is_queued_for_deletion() or not pr.visible:
 				continue
+			if Legacy.owns(pr): continue
 			if not battle.position_visible_to("ally", pr.global_position):
 				continue
 			if is_feedback_handled(pr):
@@ -70,6 +71,7 @@ func sync(stage) -> void:
 				rec = _nodes[pid]
 			_update_visual(stage, pr, rec)
 	Support.sync(stage, _nodes, alive)
+	Ra3ProtocolNativeFx.sync_stage_3d(stage, _nodes, alive)
 	_sync_ra3_torpedoes(stage, alive)
 	for pid in _nodes.keys():
 		if not alive.has(pid):
@@ -378,6 +380,21 @@ func _resolve_launch_3d(stage, pr: Projectile) -> Vector3:
 		var pose: Transform3D = stage.actor_muzzle_pose_3d(shooter.get_instance_id(), bone, barrel)
 		if pose != Transform3D.IDENTITY:
 			launch = pose.origin
+		elif shooter is Unit and stage._unit_proxies.get(shooter.get_instance_id(), {}).has("ordinary"):
+			var data: Dictionary = stage._unit_proxies[shooter.get_instance_id()].ordinary
+			launch = data.pivot.global_position
+			for name in ["rack", "gun", "turret"]:
+				var part: MeshInstance3D = data.parts.get(name)
+				if not is_instance_valid(part) or not part.visible: continue
+				var box := part.get_aabb()
+				var dir := pr._heading.rotated(-Iso.ANGLE)
+				var axis := Vector3(dir.x, 0.0, dir.y)
+				var front := -INF
+				var center := part.global_transform * box.get_center()
+				for i in 8:
+					front = maxf(front, axis.dot(part.global_transform * box.get_endpoint(i) - center))
+				launch = center + axis * maxf(0.0, front)
+				break
 		elif shooter is Unit and shooter.is_air:
 			var air_lift := maxf(2.0, float(shooter._visual_lift()) / maxf(0.01, float(stage.world_px_per_3d)))
 			var orig_2d: Vector2 = pr.splinters.get("cnc4_origin", pr.splinters.ra3_sov_fx.get("muzzle_origin", pr.global_position) if pr.splinters.has("ra3_sov_fx") else pr.global_position)
@@ -386,7 +403,7 @@ func _resolve_launch_3d(stage, pr: Projectile) -> Vector3:
 	return launch
 
 func _target_lift_3d(stage, pr: Projectile) -> float:
-	if is_instance_valid(pr.target) and pr.target is Unit and pr.target.is_air:
+	if is_instance_valid(pr.target) and pr.target is Unit and (pr.target.is_air or pr.target.is_air_target()):
 		return maxf(2.0, float(pr.target._visual_lift()) / maxf(0.01, float(stage.world_px_per_3d)))
 	var v_lift := float(pr.splinters.get("visual_target_lift", 0.0))
 	if v_lift > 1.0:

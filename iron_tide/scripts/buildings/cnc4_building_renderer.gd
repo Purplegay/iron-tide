@@ -79,7 +79,7 @@ func trigger_orbital_drop(crawler_class := "offense") -> float:
 	_sample(0.0)
 	sync_pose()
 	if viewport != null:
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		Ra3World3DStage.request_actor_capture(actor, viewport)
 	return _drop_duration + _buildup_duration
 
 func trigger_repack() -> float:
@@ -99,7 +99,7 @@ func trigger_repack() -> float:
 	_sample(0.0)
 	sync_pose()
 	if viewport != null:
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		Ra3World3DStage.request_actor_capture(actor, viewport)
 	return _repack_duration
 
 func _muzzle_pool() -> Array[int]:
@@ -112,14 +112,38 @@ func _muzzle_pool() -> Array[int]:
 		pool = muzzle_bones.slice(0, 2)
 	return pool
 
+func _cnc4_bone_world_entry(pt: Vector3, in_3d_stage: bool) -> Dictionary:
+	if in_3d_stage:
+		# 3D 舞台按建筑真实朝向将模型局部坐标直接换算为 2D 世界偏移与 3D 高度，避免经由等距正交投影受镜头旋转偏移。
+		var scaled := pt * model_scale
+		var world_xz := Vector2(scaled.x, scaled.z).rotated(_world_angle) * 1.5
+		return {"pos": actor.global_position + world_xz, "lift": maxf(0.0, scaled.y * 1.5)}
+	return {"pos": actor.global_position + RA2Art.art_dir(draw_rect.position + project(hull.transform * pt)), "lift": 0.0}
+
 func _cnc4_damage_world_pos() -> Vector2:
-	if rig == null:
-		return actor.global_position
-	for bk in ["FXDAMAGE01", "FXDAMAGE02", "GSJ_DISC01", "PITCH"]:
-		if bone_indices.has(bk):
-			var pt := rig.get_bone_global_pose(int(bone_indices[bk])).origin
-			return actor.global_position + RA2Art.art_dir(draw_rect.position + project(hull.transform * pt))
-	return actor.global_position
+	var pts := _cnc4_damage_points(false)
+	return pts[0].pos if not pts.is_empty() else actor.global_position
+
+func _cnc4_damage_points(in_3d_stage := false) -> Array[Dictionary]:
+	var pts: Array[Dictionary] = []
+	if rig != null:
+		# 对照 EA XML：优先收集多处受损挂点（FXDamage01/02、离子炮 GSJ_Disc01/03、炮塔 Pitch/Turret）
+		for bk in ["FXDAMAGE01", "FXDAMAGE02", "GSJ_DISC01", "GSJ_DISC03", "PITCH", "T3_CANNONBULK", "T2_TURRET", "TURRET01", "TURRET02", "TURRET"]:
+			if bone_indices.has(bk):
+				var pt := rig.get_bone_global_pose(int(bone_indices[bk])).origin
+				pts.append(_cnc4_bone_world_entry(pt, in_3d_stage))
+				if pts.size() >= 2:
+					break
+	if pts.is_empty():
+		var r := float(actor.radius)
+		var base_lift := maxf(10.0, r * 0.45) if in_3d_stage else 0.0
+		pts.append({"pos": actor.global_position + Vector2(-r * 0.24, -r * 0.14).rotated(_world_angle), "lift": base_lift})
+		pts.append({"pos": actor.global_position + Vector2(r * 0.26, r * 0.16).rotated(_world_angle), "lift": base_lift * 0.72})
+	elif pts.size() == 1 and (_is_crawler() or float(actor.radius) >= 34.0):
+		var r2 := float(actor.radius)
+		var sec_lift := maxf(8.0, float(pts[0].lift) * 0.75) if in_3d_stage else 0.0
+		pts.append({"pos": actor.global_position + Vector2(r2 * 0.30, -r2 * 0.18).rotated(_world_angle), "lift": sec_lift})
+	return pts
 
 func _cnc4_exhaust_world_points() -> Array:
 	var pts: Array = []

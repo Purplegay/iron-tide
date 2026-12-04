@@ -29,3 +29,11 @@
   - `production_sidebar_regression`：**265/265 通过，0 失败，0 脚本/引擎错误**。
 - **待验证范围**：
   - 有头实机高分辨率与 3D 透视战场（`Ra3World3DStage`）下的光标角标相对位置、Cameo 色点辨识度与连续实战微操观感待有头试玩确认。
+
+## v1.00.03.00 视觉放大迭代（2026-12-04）
+- **反馈来源**：用户反馈鼠标指到敌军时显示的红绿克制角标不够大。
+- **实际改动**：
+  - `scripts/ui/battle_cursor.gd`：`_CursorCounterBadge` 画布由 `16×16` 放大至 `34×34`（`BADGE_SIZE`），内部绿上三角 `▲` / 红下三角 `▼` 扩大至宽 `21px × 高 19px`、灰叉 `✕` 同步加粗放大，并叠加深色半透明护底圆盘与对应克制色高亮外环，增强复杂战场背景下的辨识度；`BADGE_OFFSET` 调整为 `Vector2(18, -32)`，避开 `55×43` 攻击准星中心且与下方铭牌（`NAME_OFFSET = Vector2(20, 26)`）完全分离。
+  - 悬停铭牌 `_counter_labels` 字号由 `12px` 放大至 `15px` 并增加 `2px` 深色描边（`_name_label` `13→14px`、`_armor_label` `12→13px`）。
+  - `tests/counter_feedback_regression.gd`：新增角标尺寸 `>=32px`、角标与铭牌矩形零重叠、铭牌克制字号 `>=15px` 3 项防回归校验。
+- **验证结果**：Godot 4.7.2 无头隔离存档 `counter_feedback_regression` **98/98**、`cross_armor_regression` **79/79** 均 `failed=0`、0 脚本/引擎错误；有头实机高分屏与 3D 战场下的最终视觉尺寸待试玩确认。

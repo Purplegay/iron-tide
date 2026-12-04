@@ -2,11 +2,11 @@ extends RefCounted
 ## Presentation state stays off the save schema. A newly restored actor starts
 ## at its current terrain and animation phase, never at the start of a crossing.
 const WATER = {"R3S_MCV":"mcv_water","R3S_MINER":"ship_water","R3S_SPUT":"ship_water",
-	"R3S_RAY":"ray_water","R3S_FROG":"frog_water","R3S_ENG":"eng_water","R3S_BEAR":"bear_water"}
-const LAND = {"R3S_FROG":"tracks","R3S_SPUT":"tracks","R3S_MCV":"mcv_land","R3S_DRONE":"drone_land"}
-const SPLASH = {"R3S_BEAR":"bear_splash","R3S_ENG":"bear_splash","R3S_DRONE":"drone_splash","R3S_MCV":"mcv_splash",
-	"R3S_MINER":"splash","R3S_SPUT":"splash","R3S_FROG":"splash","R3S_RAY":"splash"}
-const TREADS = ["R3S_MCV","R3S_MINER","R3S_SPUT","R3S_RAY","R3S_FROG"]
+	"R3S_RAY":"ray_water","R3S_FROG":"frog_water","R3S_ENG":"eng_water","R3S_BEAR":"bear_water","R3S_GRIND":"ship_water"}
+const LAND = {"R3S_FROG":"tracks","R3S_SPUT":"tracks","R3S_MCV":"mcv_land","R3S_DRONE":"drone_land","R3S_GRIND":"tracks"}
+const SPLASH = {"R3S_BEAR":"bear_splash","R3S_ENG":"bear_splash","R3S_DRONE":"drone_splash","R3S_NAT":"drone_splash","R3S_MCV":"mcv_splash",
+	"R3S_MINER":"splash","R3S_SPUT":"splash","R3S_FROG":"splash","R3S_RAY":"splash","R3S_GRIND":"splash"}
+const TREADS = ["R3S_MCV","R3S_MINER","R3S_SPUT","R3S_RAY","R3S_FROG","R3S_GRIND"]
 var terrain := -1
 var loop_key := ""
 var players: Array[AudioStreamPlayer2D] = []
@@ -63,21 +63,29 @@ func sync_loop(actor, key:String, dt:float) -> void:
 			fade_in.tween_property(player,"volume_linear",level,0.08)
 			players.append(player)
 
+var _last_move_pos := Vector2.INF
+
 func movement(u,world,dt:float) -> void:
-	if u._dead or u.hp<=0 or u.embarked_in!=null or u.special.has("para_height"):
+	if u._dead or u.hp<=0 or u.embarked_in!=null or (not u.special.is_empty() and u.special.has("para_height")):
 		terrain=-1
+		_last_move_pos=Vector2.INF
 		stop()
 		return
 	if not is_instance_valid(world) or world.paused or world.ended or u.get_tree().paused:
 		stop()
 		return
-	var wet:bool=world.in_water_world(u.global_position)
+	var moving_vel:bool=u.velocity.length_squared()>1.0
+	var pos:Vector2=u.global_position
+	if not moving_vel and terrain>=0 and loop_key.is_empty() and pos==_last_move_pos:
+		return
+	_last_move_pos=pos
+	var wet:bool=world.in_water_world(pos)
 	var key:String=u.unit_id
 	if terrain>=0 and terrain!=int(wet):
 		if wet: cue(u,world,SPLASH.get(key,""))
 		elif key in TREADS: cue(u,world,"scrape")
 	terrain=int(wet)
-	var moving:bool=u.velocity.length_squared()>1.0 and audible(u,world)
+	var moving:bool=moving_vel and audible(u,world)
 	sync_loop(u,(WATER if wet else LAND).get(key,"") if moving else "",dt)
 
 func unpack(b) -> void:

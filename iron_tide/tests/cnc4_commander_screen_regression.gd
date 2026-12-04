@@ -158,6 +158,9 @@ func run() -> void:
 	var all_tab: Button = screen.find_child("ClassTab_ALL", true, false)
 	all_tab.pressed.emit()
 	await _settle(2)
+	var card_order: Array[String] = []
+	for card in grid.get_children():
+		card_order.append(card.name.trim_prefix("Card_"))
 	var active_chk: CheckBox = screen.find_child("OnlyActiveCheck", true, false)
 	active_chk.button_pressed = true
 	await _settle(2)
@@ -168,17 +171,73 @@ func run() -> void:
 	await _settle(2)
 	check(grid.get_child_count() == int(Catalog.stats("GDI").playable_total), "开启「仅看已实装」精确过滤到当前已实装项目 (%d)" % grid.get_child_count())
 
+	# 4b. 校验同等级进攻系 T1 单位卡片顺序与 EA 官方槽位 / 战场生产栏一致
+	heavy_tab.pressed.emit()
+	await _settle(2)
+	var unit_cat_btn: Button = screen.find_child("CatTab_unit", true, false)
+	if unit_cat_btn != null:
+		unit_cat_btn.pressed.emit()
+		await _settle(2)
+	var heavy_lv1_cards: Array[String] = []
+	for card in grid.get_children():
+		var eid := card.name.trim_prefix("Card_")
+		var row: Dictionary = ents.get(eid, {})
+		if int(row.get("level", 0)) == 1:
+			heavy_lv1_cards.append(str(row.get("unit", "")))
+	check(heavy_lv1_cards == ["C4GDI_ENGINEER", "C4GDI_TALON", "C4GDI_HUNTER", "C4GDI_WOLF", "C4GDI_TITAN"], "进攻系 Lv.1 单位卡片遵循官方槽位顺序: " + str(heavy_lv1_cards))
+
 	screen.queue_free()
 	await _settle(2)
 
-	# 5. 局内研发下拉菜单图标化与自动激活文案核验
+	# 5. 局内研发下拉菜单图标化、T1->T2->T3 分组排序与自动激活文案核验
 	var cmd_menu := preload("res://scripts/ui/cnc4_commander_menu.gd").new()
 	add_child(cmd_menu)
 	await _settle(2)
 	cmd_menu._populate()
 	var pop := cmd_menu.get_popup()
+	var menu_order: Array[String] = []
+	var levels_sorted := true
+	var last_level := 0
+	for i in range(1, pop.item_count):
+		var menu_id := str(pop.get_item_metadata(i))
+		menu_order.append(menu_id)
+		var menu_level := int(ents.get(menu_id, {}).get("level", -1))
+		if menu_level < last_level:
+			levels_sorted = false
+		last_level = menu_level
+	check(levels_sorted and menu_order.size() == 106 and menu_order == card_order, "授权总览与全部 106 张卡片顺序一致，等级升序")
 	check(cmd_menu.icon != null and pop.item_count > 10 and pop.get_item_icon(1) != null, "指挥官菜单项已挂载官方原版图标")
 	check(pop.get_item_text(1).contains("已自动激活") and not pop.get_item_text(1).contains("免费领取"), "指挥官菜单项显示自动激活而非手动领取: " + pop.get_item_text(1))
+
+	# 模拟局内进攻/防御/支援三系研发菜单，校验 T1 -> T2 -> T3 严格单调递增且分组标题正确
+	BattleRequest.configure_skirmish(MatchRules.EXTENDED, {"map_layout": "coast", "map_size": 3200, "starting_funds": 10000, "country": "GDI (C&C4)", "enemy_country": "苏俄", "opening": "prebuilt", "cnc4_crawler_class": "offense"})
+	var bscreen = (load("res://scenes/battle.tscn") as PackedScene).instantiate()
+	add_child(bscreen)
+	bscreen.process_mode = Node.PROCESS_MODE_DISABLED
+	cmd_menu.battle = bscreen.battle
+	for cls in ["offense", "defense", "support"]:
+		bscreen.battle.cnc4_crawler_class = cls
+		cmd_menu._populate()
+		var tiers: Array[int] = []
+		var seps: Array[String] = []
+		var monotonic := true
+		var prev_tier := 0
+		var prev_lv := 0
+		for i in range(1, pop.item_count):
+			if pop.is_item_separator(i):
+				seps.append(pop.get_item_text(i))
+				continue
+			var item_eid := str(pop.get_item_metadata(i))
+			var row: Dictionary = ents.get(item_eid, {})
+			var t := Catalog.upgrade_tier(str(row.get("asset", "")))
+			var lv := int(row.get("level", 0))
+			tiers.append(t)
+			if t < prev_tier or (t == prev_tier and lv < prev_lv):
+				monotonic = false
+			prev_tier = t
+			prev_lv = lv
+		check(monotonic and tiers.size() >= 10 and seps == ["T1 基础研发", "T2 科技研发", "T3 终极研发"], "局内 %s 系研发菜单按 T1->T2->T3 分组且同层按等级升序（共 %d 项，分组 %s）" % [cls, tiers.size(), str(seps)])
+	bscreen.free()
 	cmd_menu.queue_free()
 
 	print("=== C&C4 GDI 指挥官养成回归结束：通过 %d / %d，失败 %d ===" % [checks - failed, checks, failed])

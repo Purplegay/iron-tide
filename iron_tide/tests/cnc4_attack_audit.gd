@@ -49,13 +49,27 @@ func _run() -> void:
 	canvas.add_child(label)
 	for key in Profiles.PARTICLES:
 		check(Cnc4GdiFx._tex(Profiles.PARTICLES[key].texture) != null, key)
+	var fx_layer := Cnc4GdiFx._layer()
+	var before := fx_layer.get_child_count()
+	check(Cnc4GdiFx._particles(fx_layer, Profiles.EFFECTS.FX_SystemRestore, center, 1.0), "System restore FX")
+	check(fx_layer.get_child_count() == before + 3, "System restore XML particle groups")
+	check(Cnc4GdiFx._particles(fx_layer, Profiles.EFFECTS.FX_GDISpecialPowerCast, center, 1.0), "System restore cast rings")
+	var distortions := 0
+	for name in Profiles.PARTICLES:
+		if Profiles.PARTICLES[name].shader != "gpuparticledistortion.fx": continue
+		distortions += 1
+		check(Cnc4GdiFx._particles(fx_layer, [name], center, 1.0), name + " emitted")
+		check(fx_layer.get_child(-1).material == Cnc4GdiFx.distortion_material and Cnc4GdiFx.distortion_material != null, name + " screen distortion")
+	check(distortions == 8, "Distortion templates")
+	await RenderingServer.frame_post_draw
+	for i in range(fx_layer.get_child_count()-1, before-1, -1): fx_layer.get_child(i).free()
 	var count := 0
 	for key in Profiles.WEAPONS:
 		count += 1
 		await _shot(key, count)
 	if capture: overview.save_png(folder.path_join("overview.png"))
 	if capture: hits.save_png(folder.path_join("impacts.png"))
-	check(count == 45, "roster")
+	check(count == 53, "roster")
 	await _repair_beams()
 	print("ATTACK_AUDIT weapons=", count, " samples=", count * 6, " capture=", capture, " failures=", failures)
 	screen.queue_free()
@@ -86,9 +100,12 @@ func _shot(key: String, index: int) -> void:
 	if key.ends_with("/GDICommandoCannonWeapon"):
 		w = w.cnc4_paired_weapon
 		suffix = " · 副炮"
-	elif key.ends_with("/GDIVehicleLRocketWeapon"):
+	elif data.has("cnc4_machine_gun") and key.get_slice("/",1) == data.cnc4_machine_gun.name:
+		w = data.cnc4_machine_gun
+		suffix = " · 机枪"
+	elif data.has("cnc4_secondary_weapon") and key.get_slice("/",1) == data.cnc4_secondary_weapon.name:
 		w = data.cnc4_secondary_weapon
-		suffix = " · 副导弹"
+		suffix = " · 副武器"
 	elif id == "C4GDI_COMMANDO":
 		w = w.duplicate()
 		w.erase("cnc4_paired_weapon")
@@ -105,18 +122,28 @@ func _shot(key: String, index: int) -> void:
 	var layer := Cnc4GdiFx._layer()
 	check(not profile.Vehicle.is_empty() and not profile.FactionStructure.is_empty() and not profile.Infantry.is_empty(), key + " impacts")
 	if not profile.beams.is_empty():
-		check(Cnc4GdiFx._tex(profile.beams[0][0]) != null, key + " beam texture")
+		for beam in profile.beams:
+			for texture in beam.slice(0, 2):
+				if not str(texture).is_empty():
+					check(Cnc4GdiFx._tex(texture) != null, key + " beam texture " + str(texture))
+	if id in ["C4GDI_JUGGERNAUT","C4GDI_MCV_SUP"]:
+		var ports: Array = Cnc4GdiFx.BONES[id]
+		for i in ports.size():
+			check(actor._ra3_model.bone_indices.has(ports[i]) and actor._ra3_model._cnc4_muzzle_bone_name(i) == ports[i], key + " port " + ports[i])
+	if id == "C4GDI_MASTODON":
+		for bone in ["AA_L_01","AA_R_01","AA_L_02","AA_R_02"]:
+			check(actor._ra3_model.bone_indices.has(bone), key + " missile pod " + bone)
 	for child in layer.get_parent().get_children():
 		if child != layer and child is Node2D:
 			child.visible = false
 	for child in layer.get_children():
 		child.free()
-	if building:
+	if building and suffix.is_empty():
 		check(actor._fire(), key + " building")
 	elif suffix.is_empty():
 		actor._fire_shot(enemy, true)
 	else:
-		var pos: Vector2 = actor._weapon_muzzle(0)
+		var pos: Vector2 = actor._weapon_muzzle() if building else actor._weapon_muzzle(0)
 		if w.has("muzzle_bone"):
 			pos = actor._ra3_model.bone_world(w.muzzle_bone)
 		Cnc4GdiFx.fire_paired_weapon(actor, enemy, pos, w)
@@ -151,7 +178,13 @@ func _shot(key: String, index: int) -> void:
 			span = maxf(span, fx._size0)
 		if fx is Cnc4GdiFx.Cnc4LaserNode:
 			span = maxf(span, fx._width)
-	check(span > 0.0 or profile.model == "GDI_CondorBomb", key + " active muzzle or laser")
+	check(span > 0.0, key + " active muzzle or laser")
+	if profile.model == "GDI_CondorBomb":
+		var smoke := 0
+		for fx in layer.get_children():
+			if fx is Cnc4GdiFx.Cnc4FlipSprite and fx.hunter_id == 0 and fx._tex == Cnc4GdiFx._tex("FXArtilleryBlast_4x4"):
+				smoke += 1
+		check(smoke > 0, key + " falling bomb smoke")
 	check(span <= 36.0, key + " muzzle exceeds calibrated bound")
 	for j in heights.size():
 		stage.set_camera_pose(focus, 45.0, heights[j], 52.0)

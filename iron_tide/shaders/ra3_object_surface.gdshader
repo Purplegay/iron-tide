@@ -26,7 +26,7 @@ uniform float ground_clip_y = -9999.0;
 uniform float env_mult = 1.0;
 varying float local_height;
 uniform bool is_tread;
-uniform float tread_offset;
+uniform vec2 track_phase = vec2(0.0);
 uniform mat3 world_to_map;
 uniform vec3 ambient_light;
 uniform vec3 light_directions[3];
@@ -45,13 +45,16 @@ varying vec3 sun_view;
 uniform float occluded_light = 0.5;
 void vertex() {
 	local_height = VERTEX.y;
+	if (is_tread) { UV.x += VERTEX.z < 0.0 ? track_phase.x : track_phase.y; }
 	if (fracture_side != 0.0) {
 		MODELVIEW_MATRIX[3].xy += fracture_offset(MODELVIEW_MATRIX[3].z, PROJECTION_MATRIX[1][1], VIEWPORT_SIZE.y);
 	}
 }
 
+uniform bool power_offline = false;
+
 void fragment() {
-	vec2 uv = UV + vec2(is_tread ? tread_offset : 0.0, 0.0);
+	vec2 uv = UV;
 	// Retail Buildings shaders cull back faces. Interior metal otherwise covers
 	// intact roofs and facades. Other users of this material remain two-sided.
 	if (cull_building_interior && !FRONT_FACING) { discard; }
@@ -107,8 +110,8 @@ void fragment() {
 	// Uprising Objects.fxh applies cloud transmittance only to the main diffuse light.
 	float cloud = 1.0;
 	if (in_stage) {
-		vec2 world_xz = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz;
-		cloud = stage_cloud_light(world_xz, TIME);
+		vec3 cloud_pos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		cloud = stage_cloud_light(cloud_pos, TIME);
 	}
 	vec3 key = base * key_color * max(dot(map_n, sun), 0.0) * cloud + reflection;
 	// Preserve skylight on self-shadowed roofs. Roll highlights off in linear space.
@@ -133,6 +136,10 @@ void fragment() {
 		full = pow(max(full, vec3(0.0)), vec3(1.0 / 2.2));
 	}
 	sun_view = transpose(view_to_map) * sun;
+	if (power_offline) {
+		full *= 0.48;
+		indirect *= 0.48;
+	}
 	shadowable_light = full - indirect;
 	EMISSION = indirect;
 	ALBEDO = vec3(1.0);

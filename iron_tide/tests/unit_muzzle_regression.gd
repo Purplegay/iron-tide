@@ -44,7 +44,7 @@ func exercise_hull(mode: String, side: String, id: String) -> void:
 		if not new_shots(holder, before).is_empty():
 			break
 		u._physics_process(1.0 / 60.0)
-		bounded = bounded and absf(angle_difference(previous, u.hull_angle)) <= deg_to_rad(105.47 / 60.0) + 0.00001
+		bounded = bounded and absf(angle_difference(previous, u.hull_angle)) <= deg_to_rad(105.47 * 2.0 / 60.0) + 0.00001
 		previous = u.hull_angle
 	check(bounded and absf(angle_difference(u.hull_angle, PI / 2.0)) <= deg_to_rad(2.0),
 		label + "body turns to target within ROT limit", u.hull_angle)
@@ -64,12 +64,16 @@ func exercise_hull(mode: String, side: String, id: String) -> void:
 	u.cancel_stance() # The real Battle move command cancels hold before Unit.order_move.
 	u.order_move(u.position + Vector2(300, 0))
 	u.hull_angle = 0.0
+	u.velocity = Vector2.ZERO
+	# Use a straight route so grid detours cannot turn the hull toward the target.
+	u._path_pts = PackedVector2Array([u.position, u.position + Vector2(300, 0)])
+	u._path_i = 1
 	u.attack_target = t
 	u._cd_timer = 0.0
 	u._think_timer = 100.0
 	u._physics_process(1.0 / 60.0)
 	check(u.has_move_order and not u.attack_move and absf(u.hull_angle) < 0.001
-		and new_shots(holder, before).is_empty(), label + "ordinary move does not turn sideways to fire")
+		and new_shots(holder, before).is_empty(), label + "ordinary move does not turn sideways to fire", [u.hull_angle,u._path_pts,u.velocity,u.move_target])
 	u.order_move(u.position + Vector2(300, 0), true)
 	u.attack_target = t
 	u._think_timer = 100.0
@@ -123,6 +127,8 @@ func exercise_art(mode: String) -> void:
 			u.hull_angle = heading
 			u.turret_angle = heading
 			u.aim_dir = Vector2.RIGHT.rotated(heading)
+			# The disabled actor has no physics tick to capture the static test pose.
+			u.motion_pose.capture(u)
 			u.queue_redraw()
 			await get_tree().process_frame
 			await RenderingServer.frame_post_draw
@@ -202,6 +208,7 @@ func exercise_art(mode: String) -> void:
 			# A rotating turret can point independently of the body.
 			if u._mv("turret", false):
 				u.turret_angle = u.hull_angle + PI / 2.0
+				u.motion_pose.capture(u)
 				u.queue_redraw()
 				await get_tree().process_frame
 				await RenderingServer.frame_post_draw

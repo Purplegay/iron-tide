@@ -94,7 +94,7 @@ func _build(options: Dictionary) -> bool:
 	water_enabled = bool(meta.get("water_enabled", false))
 	water_y_m = float(meta.get("water_y_m", -3.0))
 
-	var hm_parsed = JSON.parse_string(FileAccess.get_file_as_string(base_dir + "heightmap.json"))
+	var hm_parsed = AssetIO.load_json(base_dir + "heightmap.json", null)
 	if not (hm_parsed is Dictionary):
 		return false
 	vw = int(hm_parsed.get("vw", 0))

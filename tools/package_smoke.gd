@@ -101,6 +101,8 @@ func verify_battle_assets() -> void:
 		var normal_path: String = BackdropScript._resolve_asset(MAP_DIR, "ea_fx/octave3_nrm.png")
 		var mip_t: Texture2D = bd._load_tex(normal_path, true)
 		var splat_t: Texture2D = bd._load_lossless_tex(MAP_DIR + "terrain_splat.png")
+		var extra_splat_path := MAP_DIR + "terrain_splat_extra.png"
+		var extra_splat_t: Texture2D = bd._load_lossless_tex(extra_splat_path) if ResourceLoader.exists(extra_splat_path) else null
 		var cols := int(meta.get("atlas_cols", meta.get("atlas_grid", 0))) if meta is Dictionary else 0
 		var rows := int(meta.get("atlas_rows", meta.get("atlas_grid", 0))) if meta is Dictionary else 0
 		var arr_t: Texture2DArray = null
@@ -108,8 +110,14 @@ func verify_battle_assets() -> void:
 			arr_t = bd._load_atlas_as_array(MAP_DIR + "terrain_albedo_atlas.png", cols, rows)
 		check(_tex_has_mipmaps(mip_t), "packaged ra3_infinity_isle forced mipmap texture retains mipmaps")
 		check(splat_t != null, "packaged ra3_infinity_isle splat texture loads via ResourceLoader")
+		check(extra_splat_t != null, "packaged ra3_infinity_isle extra splat texture loads via ResourceLoader")
 		check(arr_t != null and arr_t.get_layers() == cols * rows, "packaged ra3_infinity_isle terrain albedo array builds cleanly")
 		bd.free()
+	var Stage3DScript = load("res://scripts/world/ra3_world_3d_stage.gd")
+	if Stage3DScript != null:
+		var stage_normal_path: String = Stage3DScript._resolve_asset(MAP_DIR, "ea_fx/octave3_nrm.png")
+		var stage_mip_t: Texture2D = Stage3DScript._load_tex(stage_normal_path, true)
+		check(_tex_has_mipmaps(stage_mip_t), "packaged ra3_world_3d_stage forced mipmap texture retains mipmaps")
 	if MapStructScript != null:
 		var ore_t: Texture2D = MapStructScript._load_mip_tex(ore_dir + "NBOreNode.png") if not ore_dir.is_empty() else null
 		check(_tex_has_mipmaps(ore_t), "packaged ra3_infinity_isle 3d structure texture retains mipmaps")

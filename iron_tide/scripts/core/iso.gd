@@ -18,7 +18,30 @@ static var K: float = 0.5
 ## 45° 等距旋转角
 static var ANGLE: float = 0.7853981633974483
 ## 镜像：翻转 45°（南北视觉互换，只影响观感不影响逻辑）
-static var MIRROR: bool = false
+static var MIRROR: bool = false:
+	set(v):
+		if MIRROR == v: return
+		MIRROR = v
+		_notify_angle_nodes()
+static var _angle_nodes: Array = []
+
+static func register_angle_node(n: Node3D) -> void:
+	_angle_nodes.append(n)
+	if _angle_nodes.size() > 512:
+		var kept: Array = []
+		for item in _angle_nodes:
+			if is_instance_valid(item):
+				kept.append(item)
+		_angle_nodes = kept
+
+static func _notify_angle_nodes() -> void:
+	var a := eff_angle()
+	var kept: Array = []
+	for item in _angle_nodes:
+		if is_instance_valid(item):
+			(item as Node3D).rotation.y = a
+			kept.append(item)
+	_angle_nodes = kept
 ## 预设：名字里的比值 = 1/K（屏幕宽 : 高的菱形比例）
 static var PRESETS: Array = [
 	{ "name": "红警2 标准 2:1", "k": 0.5 },
@@ -35,7 +58,11 @@ static func inv_k() -> float:
 	return 1.0 / maxf(0.05, K)
 
 ## 是否启用等距偏航（45° 菱形网格）。关掉则变成轴向对齐的俯视 + 纵向压扁。
-static var USE_YAW: bool = true
+static var USE_YAW: bool = true:
+	set(v):
+		if USE_YAW == v: return
+		USE_YAW = v
+		_notify_angle_nodes()
 
 ## 生效的旋转角（含镜像 / 偏航开关）
 static func eff_angle() -> float:

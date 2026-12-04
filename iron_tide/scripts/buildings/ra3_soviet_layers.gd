@@ -42,12 +42,26 @@ static func update_doors(model,step:float,building:bool) -> void:
 static func on_water(b) -> bool:
 	return b._on_water or b.data.get("water_bound",false) or b.battle.in_water_world(b.global_position)
 
+static func wall_pose(model, mask: int) -> void:
+	var hub := WallArt.soviet_hub(mask)
+	# 原始墙柱宽约 35.16，模型与地图合计缩放 0.96，横向补足一个 40 像素格。
+	var width: float = WallArt.CELL / (35.16 * model.model_scale * 1.5) if hub else 1.0
+	model.hull.scale = Vector3(width, 1.0, width) * model.model_scale
+	for i in model.source.meshes.size():
+		var layer: String = model.source.meshes[i].get("layer", "")
+		model._mesh_entries[i].node.visible = layer == "SBWALLHUB" if hub else layer.is_empty()
+
 static func sample(model, step: float) -> void:
+	if model.actor.building_id == "R3S_WALL":
+		if model.t1_state != model.actor.soviet_wall_mask:
+			wall_pose(model, model.actor.soviet_wall_mask)
+			model.t1_state = model.actor.soviet_wall_mask
+		return
 	var b = model.actor
 	var wet: bool = on_water(b)
 	var progress := 1.0
 	if b.under_construction: progress = clampf(b.build_elapsed/maxf(0.01,b.build_total),0,1)
-	elif b.building_id in ["R3S_YARD","R3S_POST"] and b._cnc4_unpack_left>0:
+	elif b._cnc4_unpack_left>0:
 		progress=1.0-clampf(b._cnc4_unpack_left/maxf(0.01,b._cnc4_unpack_total),0,1)
 	elif model._buildup_left>0: progress = 1.0-model._buildup_left/maxf(0.01,model._buildup_duration)
 	elif model._repack_left>0: progress = model._repack_left/maxf(0.01,model._repack_duration)

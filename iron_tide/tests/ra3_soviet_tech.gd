@@ -60,7 +60,7 @@ func _ready():
 				check(debris.profile.bodies.has(part.name) and ResourceLoader.exists(Ra3Wreck.COLLAPSE+part.material.DiffuseTexture) and part.uv2.size()==part.uv.size(),spec.id+" 骨骼、贴图、破损坐标")
 	check(col_count>250,"原版建筑残骸")
 	var skill_audio: Dictionary = GameData.raw_docs["ra3_t1_extra_audio.json"].sounds
-	check(skill_audio.specs.size()==14,"额外技能音效")
+	check(skill_audio.specs.size()==16,"额外技能音效")
 	for sound in skill_audio.entries.values():
 		var clip=Ra2Sfx._stream(sound.file)
 		check(clip!=null and clip.get_length()>0,sound.file)
@@ -118,7 +118,18 @@ func _ready():
 			check(str(UnitSkillLayout.info(actor,0).get("icon","")).ends_with("/q.png"),item.id+" 恢复技能图")
 		match item.id:
 			"R3S_GRIND":check(actor.use_ability(q) and actor.special.nitrous>0,"加速")
-			"R3S_MIG":check(actor.logistics.ammo_max==16 and actor.use_ability(q),"米格返航")
+			"R3S_MIG":
+				var cruise: float = actor.flight.max_speed()
+				check(actor.logistics.ammo_max==16 and actor.use_ability(q),"米格返航")
+				check(is_equal_approx(actor.flight.max_speed(), cruise * 1.25),"米格主动返航提速")
+				actor.T1.Tech.tick(actor,29.9)
+				check(actor.special.has("mig_return_left"),"返航加速持续到 30 秒前")
+				actor.T1.Tech.tick(actor,0.11)
+				check(is_equal_approx(actor.flight.max_speed(), cruise),"返航加速到期")
+				actor.special.mig_return_left = 5.0
+				actor.logistics.air_state = "rearming"
+				actor.T1.Tech.tick(actor,0.01)
+				check(not actor.special.has("mig_return_left"),"米格补给时清除返航加速")
 			"R3S_TWIN":check(actor.logistics.capacity==5 and not actor.use_ability(q),"双刃空载")
 			"R3S_NAT":
 				var t=w.spawn_unit("HTNK","enemy",actor.global_position+Vector2(130,0))
@@ -137,6 +148,17 @@ func _ready():
 		if key=="R3S_IRON":
 			check(t.special.get("iron_left",0)==20*BattleClock.NORMAL_SCALE,"铁幕保护")
 		else:
+			var seed_fx = preload("res://scripts/units/ra3_vacuum_seed.gd")
+			var event: Dictionary = w.allied_state.ra3_protocol_events.back().duplicate()
+			check(event.vacuum and seed_fx.height(event) < 0.0, "发射井动画期间不重复绘制落弹")
+			event.age = 2.5
+			check(is_equal_approx(seed_fx.height(event), 598.1393), "原版落弹起始高度")
+			event.age = 2.75
+			check(is_equal_approx(seed_fx.height(event), 299.06965), "落弹中点")
+			event.age = 3.0
+			check(seed_fx.height(event) < 0.0, "吸附开始即清除弹体和尾迹")
+			var seed_mesh: ArrayMesh = seed_fx.mesh()
+			check(seed_mesh != null and seed_mesh.get_surface_count() == 1 and seed_mesh.surface_get_array_index_len(0) > 0 and seed_mesh == seed_fx.mesh(), "独立弹体使用缓存原版网格")
 			var air=w.spawn_unit("ZEP","enemy",t.global_position+Vector2(270,0))
 			var before: Vector2=air.global_position
 			for i in 32:preload("res://scripts/rules/ra3_soviet_protocols.gd").tick(w,0.1*BattleClock.NORMAL_SCALE)
@@ -153,6 +175,12 @@ func _ready():
 	stage.add_child(stage._root_3d)
 	screen.add_child(stage)
 	var layer = stage.projectile_layer
+	var nat_rank: int = nat.veteran_level
+	for rank in [0,3]:
+		nat.veteran_level = rank
+		var event: String = nat.T1.Tech.support_impact(nat)
+		check(event == ("FX_DreadnoughtV4Explosion_Vet" if rank == 3 else "FX_DreadnoughtV4Explosion") and Ra3SovietWeaponFx.bank().effects.has(event), "娜塔莎支援机按等级调用原版事件")
+	nat.veteran_level = nat_rank
 	var marked=w.spawn_unit("MTNK","enemy",nat.global_position+Vector2(190,0))
 	nat.attack_target=marked
 	nat._fire_shot(marked)
@@ -193,6 +221,28 @@ func _ready():
 	check(not layer._nodes.has(plane_key),"3D 支援机离场")
 	check(not nat.is_in_group(&"ra3_support_run"),"离场回收")
 	var mig=w.units.filter(func(u):return u.unit_id=="R3S_MIG")[0]
+	var fx_bank := Ra3SovietWeaponFx.bank()
+	for model in fx_bank.projectile_models:
+		var view := Ra3SovietWeaponFx.projectile_view(model,0.0)
+		check(not view.is_empty() and view.texture != null and view.mesh.get_surface_count()==1,model+" 等距原网格投影")
+		var projectile_root := Node3D.new()
+		check(Ra3SovietWeaponFx.mount_3d_projectile(projectile_root,model,1.0),model+" 三维模型加载")
+		projectile_root.free()
+	for uid in ["R3S_MIG","R3S_TWIN","R3S_KIROV","R3S_V4","R3S_AKULA","R3S_DREAD","R3S_DESOL"]:
+		var shooter = w.units.filter(func(u):return u.unit_id==uid)[0]
+		var old_rank: int = shooter.veteran_level
+		var old_mode: bool = shooter.special.get("t1_mode",false)
+		shooter.special.t1_mode = uid == "R3S_DESOL"
+		for rank in [0,2,3]:
+			shooter.veteran_level = rank
+			var spec := Ra3SovietWeaponFx.profile_for(shooter,{},0)
+			check(fx_bank.effects.has(spec.impact_fx),uid+" 命中特效 "+str(rank))
+			for trail in spec.trail_ps: check(fx_bank.particles.has(trail),uid+" 尾迹 "+trail)
+			if uid=="R3S_MIG":
+				check(spec.proj_model==("FX_RPGHeroic" if rank==3 else "FX_RPG"),"米格弹体军衔门槛")
+				check(spec.impact_fx==("FX_SOV_Mig_MissileImpact_Vet" if rank==3 else "FX_SOV_Mig_MissileImpact"),"米格命中特效军衔门槛")
+		shooter.veteran_level = old_rank
+		shooter.special.t1_mode = old_mode
 	var old_slot=mig.logistics.dock_slot
 	mig.logistics.air_state="flying"
 	w.selected_building=lines.R3S_AIR
@@ -354,6 +404,7 @@ func _ready():
 	var points={}
 	for p in children:
 		check(layer._nodes.get(p.get_instance_id(),{}).get("kind")=="mini","V4 子体模型")
+		check(p.splinters.ra3_sov_fx.impact_fx=="FX_V4BitsExplosion" and p.splinters.ra3_sov_fx.trail_ps==["SovietV4Trail"],"V4 子体独立爆炸与尾迹")
 		points[p.target_point]=true
 		p._physics_process(p._arc_dur+0.01)
 	check(points.size()==10 and mark.hp<10000,"V4 独立落点")

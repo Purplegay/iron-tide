@@ -56,7 +56,8 @@ func exercise_mode(mode: String) -> void:
 	battle.buildings.erase(soviet_plant)
 	soviet_plant.free()
 	battle._refresh_pathing()
-	for id in ["INIT", "CTECH"]:
+	check(GameData.unit_index.has("INIT") and GameData.units.any(func(u): return u.id == "INIT"), "Yuri initiate uses the production roster")
+	for id in ["CTECH"]:
 		check(not GameData.get_unit(id).is_empty() and not GameData.units.any(func(u): return u.id == id), "escape-only ID resolves without production entry " + id)
 		check(not GameData.unit_index.has(id), "escape fallback leaves old roster hash intact " + id)
 	var plant = add("GAPOWR")
@@ -135,7 +136,7 @@ func exercise_mode(mode: String) -> void:
 	check(effect.age == 0, "death effects respect battle pause")
 	battle.paused = false
 	effect._process(5.1)
-	check(effect.is_queued_for_deletion(), "debris has finite landing/cleanup lifetime")
+	check(effect.retiring and not effect.visible and not effect.is_processing(), "debris has finite landing/cleanup lifetime")
 	var flame = DeathFx.play(battle, Vector2(1700, 1700), "FLAMEGUY")
 	check(flame.art.count == 108 and flame.playback.size() == 66, "flame death excludes shadow half and uses one running direction")
 	check(flame.playback[6] == 48 and flame.playback[-1] == 107, "flame collapse follows directional running strip")

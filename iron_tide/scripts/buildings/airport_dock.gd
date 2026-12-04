@@ -21,6 +21,7 @@ static func destroy_assigned_aircraft(building, temporal_erasure: bool) -> void:
 		plane._die(null, temporal_erasure)
 
 static func free_slot(building) -> int:
+	if not is_instance_valid(building) or building.hp <= 0.0 or building.is_building_unfinished(): return -1
 	var docks := int(GameData.ra2_source_buildings.get(building.building_id, {}).get("extra", {}).get("NumberOfDocks", 0))
 	if docks <= 0: return -1
 	var used := 0

@@ -71,8 +71,8 @@ static func production_reason(world, uid: String, side: String) -> String:
 	for eid in _by_unit[uid]:
 		var row: Dictionary = _data.entitlements[eid]
 		if row["class"] != kind: continue
-		return "" if owned(eid) or trial(world).get("unit","") == uid else "需要 GDI 指挥官达到 Lv.%d 自动激活此单位" % int(row.level)
-	return "当前爬行者职业无法生产此单位"
+		return "" if owned(eid) or trial(world).get("unit","") == uid else "需要 GDI 指挥官达到 Lv.%d 自动激活此%s" % [int(row.level), "建筑" if GameData.is_building(uid) else "单位"]
+	return "当前爬行者职业无法建造此建筑" if GameData.is_building(uid) else "当前爬行者职业无法生产此单位"
 
 static func match_state(world) -> Dictionary:
 	return Cnc4Progression._root(world).get_or_add("commander", {})

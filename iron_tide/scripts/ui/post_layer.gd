@@ -45,11 +45,16 @@ func use_map_grade(material: ShaderMaterial) -> void:
 func _ready() -> void:
 	layer = 1
 	var battle := get_parent() as Battle
-	if battle != null and is_instance_valid(battle.stage_3d):
-		var map_grade: ShaderMaterial = battle.stage_3d.map_color_grade()
-		if map_grade != null:
-			use_map_grade(map_grade)
-			return
+	if battle != null and is_instance_valid(battle.stage_3d) and _bind_ra3_map(battle.stage_3d): return
+	_build_ra2_map()
+
+func _bind_ra3_map(stage) -> bool:
+	var map_grade: ShaderMaterial = stage.map_color_grade()
+	if map_grade == null: return false
+	use_map_grade(map_grade)
+	return true
+
+func _build_ra2_map() -> void:
 	var cr := ColorRect.new()
 	cr.name = "GradeRect"
 	cr.mouse_filter = Control.MOUSE_FILTER_IGNORE

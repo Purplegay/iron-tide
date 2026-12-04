@@ -1,0 +1,678 @@
+{
+  "source": "RA3 Uprising 1.1 retail Soviet protocol FX audio",
+  "sounds": {
+    "specs": {
+      "r3sfx_pf_orbit_flare": {
+        "sounds": [
+          "r3pf_sborbital_flarea",
+          "r3pf_sborbital_flareb"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "r3sfx_pf_orbit_meteor_fly": {
+        "sounds": [
+          "r3pf_sporbital_firebya",
+          "r3pf_sporbital_firebyb",
+          "r3pf_sporbital_firebyc",
+          "r3pf_sporbital_firebyd",
+          "r3pf_sporbital_firebye",
+          "r3pf_sporbital_firebyf",
+          "r3pf_sporbital_firebyg"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "r3sfx_pf_orbit_meteor_hit": {
+        "sounds": [
+          "r3pf_wiimpac_rock2a",
+          "r3pf_wiimpac_rock2b",
+          "r3pf_wiimpac_rock2c",
+          "r3pf_wiimpac_rock2d",
+          "r3pf_wiimpac_rock2e"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "r3sfx_pf_orbit_debris_fly": {
+        "sounds": [
+          "r3pf_sporbital_metalbya",
+          "r3pf_sporbital_metalbyb",
+          "r3pf_sporbital_metalbyc",
+          "r3pf_sporbital_metalbyd",
+          "r3pf_sporbital_metalbye",
+          "r3pf_sporbital_metalbyf",
+          "r3pf_sporbital_metalbyg",
+          "r3pf_sporbital_metalbyh",
+          "r3pf_auaircr_missloopa",
+          "r3pf_auaircr_missloopb",
+          "r3pf_auaircr_missloopc",
+          "r3pf_auaircr_missloopd"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "r3sfx_pf_orbit_sat_fly": {
+        "sounds": [
+          "r3pf_sporbital_sattelitebya",
+          "r3pf_sporbital_sattelitebyb",
+          "r3pf_auaircr_missloopa",
+          "r3pf_auaircr_missloopb",
+          "r3pf_auaircr_missloopc",
+          "r3pf_auaircr_missloopd"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "r3sfx_pf_orbit_sat_hit1": {
+        "sounds": [
+          "r3pf_wiexplo_metalarg1f"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "r3sfx_pf_orbit_sat_hit2": {
+        "sounds": [
+          "r3pf_wiexplo_uniqlarg1c"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "r3sfx_pf_orbit_water": {
+        "sounds": [
+          "r3pf_wifoots_water1a",
+          "r3pf_wifoots_water1b",
+          "r3pf_wifoots_water1c",
+          "r3pf_wifoots_water1d",
+          "r3pf_wifoots_water1e",
+          "r3pf_wifoots_water1f",
+          "r3pf_wifoots_water1g",
+          "r3pf_wifoots_water1h",
+          "r3pf_wifoots_water1i"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "r3sfx_pf_bomber_fly": {
+        "sounds": [
+          "r3pf_sunatbo_movbyloopa",
+          "r3pf_sunatbo_movbyloopb"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "r3sfx_pf_desol_explo": {
+        "sounds": [
+          "r3pf_ssp_desolatorairstrikea",
+          "r3pf_ssp_desolatorairstrikeb",
+          "r3pf_ssp_desolatorairstrikec"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "r3sfx_pf_toxic_hit": {
+        "sounds": [
+          "r3pf_sutoxic_impacta",
+          "r3pf_sutoxic_impactb",
+          "r3pf_aptimeb_explodebrd",
+          "r3pf_aptimeb_explodebrg"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "r3sfx_pf_magsat_loop": {
+        "sounds": [
+          "r3pf_spmagne_loop2a",
+          "r3pf_spmagne_loop2b",
+          "r3pf_spmagne_loop2c",
+          "r3pf_spmagne_loop2d",
+          "r3pf_spmagne_loop2e",
+          "r3pf_spmagne_loop2f"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "r3sfx_pf_magsat_end": {
+        "sounds": [
+          "r3pf_spmagne_enda"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "r3sfx_pf_sing_fire": {
+        "sounds": [
+          "r3pf_sspmagsingularity_fire1a",
+          "r3pf_sspmagsingularity_fire1b",
+          "r3pf_sspmagsingularity_fire1c"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "r3sfx_pf_drone_egg": {
+        "sounds": [
+          "r3pf_suterror_reborna",
+          "r3pf_suterror_rebornb"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      },
+      "r3sfx_pf_exp_large": {
+        "sounds": [
+          "r3pf_wuvehic_explmgf",
+          "r3pf_wuvehic_explmgh",
+          "r3pf_wuvehic_explmgi",
+          "r3pf_wuvehic_explmgj",
+          "r3pf_wuvehic_explmgk",
+          "r3pf_wuvehic_explmgl",
+          "r3pf_wuvehic_explmgm",
+          "r3pf_wuvehic_explmgn",
+          "r3pf_wuvehic_explmgp",
+          "r3pf_wuvehic_explmga",
+          "r3pf_wuvehic_explmgd",
+          "r3pf_wuvehic_explmge",
+          "r3pf_wuvehic_explmgo",
+          "r3pf_wuvehic_explmgr",
+          "r3pf_wuvehic_expluniqk",
+          "r3pf_wuvehic_explfgb",
+          "r3pf_wuvehic_explfgd",
+          "r3pf_wuvehic_explbgp",
+          "r3pf_wuvehic_explbgr"
+        ],
+        "volume": 88,
+        "priority": 10,
+        "loop": false
+      }
+    },
+    "entries": {
+      "r3pf_sborbital_flarea": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SBOrbital_flareA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 6138
+      },
+      "r3pf_sborbital_flareb": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SBOrbital_flareB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 6163
+      },
+      "r3pf_sporbital_firebya": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_fireByA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2856
+      },
+      "r3pf_sporbital_firebyb": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_fireByB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2478
+      },
+      "r3pf_sporbital_firebyc": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_fireByC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2624
+      },
+      "r3pf_sporbital_firebyd": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_fireByD.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3026
+      },
+      "r3pf_sporbital_firebye": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_fireByE.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2781
+      },
+      "r3pf_sporbital_firebyf": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_fireByF.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2517
+      },
+      "r3pf_sporbital_firebyg": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_fireByG.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2391
+      },
+      "r3pf_wiimpac_rock2a": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIImpac_rock2a.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 882
+      },
+      "r3pf_wiimpac_rock2b": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIImpac_rock2b.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 1019
+      },
+      "r3pf_wiimpac_rock2c": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIImpac_rock2c.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 817
+      },
+      "r3pf_wiimpac_rock2d": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIImpac_rock2d.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 839
+      },
+      "r3pf_wiimpac_rock2e": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIImpac_rock2e.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 1206
+      },
+      "r3pf_sporbital_metalbya": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_metalByA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3149
+      },
+      "r3pf_sporbital_metalbyb": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_metalByB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3218
+      },
+      "r3pf_sporbital_metalbyc": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_metalByC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2905
+      },
+      "r3pf_sporbital_metalbyd": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_metalByD.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2700
+      },
+      "r3pf_sporbital_metalbye": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_metalByE.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3965
+      },
+      "r3pf_sporbital_metalbyf": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_metalByF.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3760
+      },
+      "r3pf_sporbital_metalbyg": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_metalByG.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2629
+      },
+      "r3pf_sporbital_metalbyh": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_metalByH.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2289
+      },
+      "r3pf_auaircr_missloopa": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_AUAircr_missLoopa.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 7820
+      },
+      "r3pf_auaircr_missloopb": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_AUAircr_missLoopb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 8157
+      },
+      "r3pf_auaircr_missloopc": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_AUAircr_missLoopc.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 6858
+      },
+      "r3pf_auaircr_missloopd": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_AUAircr_missLoopd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5912
+      },
+      "r3pf_sporbital_sattelitebya": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_satteliteByA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3581
+      },
+      "r3pf_sporbital_sattelitebyb": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPOrbital_satteliteByB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3331
+      },
+      "r3pf_wiexplo_metalarg1f": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIExplo_metaLarg1f.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5239
+      },
+      "r3pf_wiexplo_uniqlarg1c": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIExplo_uniqLarg1c.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4922
+      },
+      "r3pf_wifoots_water1a": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIFootS_water1a.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 1997
+      },
+      "r3pf_wifoots_water1b": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIFootS_water1b.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 1997
+      },
+      "r3pf_wifoots_water1c": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIFootS_water1c.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 1997
+      },
+      "r3pf_wifoots_water1d": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIFootS_water1d.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 1997
+      },
+      "r3pf_wifoots_water1e": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIFootS_water1e.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 2003
+      },
+      "r3pf_wifoots_water1f": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIFootS_water1f.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 2003
+      },
+      "r3pf_wifoots_water1g": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIFootS_water1g.wav",
+        "sampleRate": 28000,
+        "channels": 1,
+        "durMs": 1979
+      },
+      "r3pf_wifoots_water1h": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIFootS_water1h.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 2055
+      },
+      "r3pf_wifoots_water1i": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WIFootS_water1i.wav",
+        "sampleRate": 44100,
+        "channels": 1,
+        "durMs": 2003
+      },
+      "r3pf_sunatbo_movbyloopa": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SUNatBo_movByLoopa.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3436
+      },
+      "r3pf_sunatbo_movbyloopb": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SUNatBo_movByLoopb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3486
+      },
+      "r3pf_ssp_desolatorairstrikea": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SSP_desolatorAirStrikeA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 6020
+      },
+      "r3pf_ssp_desolatorairstrikeb": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SSP_desolatorAirStrikeB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5936
+      },
+      "r3pf_ssp_desolatorairstrikec": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SSP_desolatorAirStrikeC.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 5509
+      },
+      "r3pf_sutoxic_impacta": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SUToxic_impactA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3971
+      },
+      "r3pf_sutoxic_impactb": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SUToxic_impactB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 4436
+      },
+      "r3pf_aptimeb_explodebrd": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_APTimeB_exploDebrd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2436
+      },
+      "r3pf_aptimeb_explodebrg": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_APTimeB_exploDebrg.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2986
+      },
+      "r3pf_spmagne_loop2a": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPMagne_loop2a.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 975
+      },
+      "r3pf_spmagne_loop2b": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPMagne_loop2b.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1013
+      },
+      "r3pf_spmagne_loop2c": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPMagne_loop2c.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1081
+      },
+      "r3pf_spmagne_loop2d": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPMagne_loop2d.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 951
+      },
+      "r3pf_spmagne_loop2e": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPMagne_loop2e.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 960
+      },
+      "r3pf_spmagne_loop2f": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPMagne_loop2f.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1019
+      },
+      "r3pf_spmagne_enda": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SPMagne_enda.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1859
+      },
+      "r3pf_sspmagsingularity_fire1a": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SSPMagSingularity_fire1A.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 4012
+      },
+      "r3pf_sspmagsingularity_fire1b": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SSPMagSingularity_fire1B.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 3586
+      },
+      "r3pf_sspmagsingularity_fire1c": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SSPMagSingularity_fire1C.wav",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durMs": 3890
+      },
+      "r3pf_suterror_reborna": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SUTerror_rebornA.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 799
+      },
+      "r3pf_suterror_rebornb": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_SUTerror_rebornB.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 714
+      },
+      "r3pf_wuvehic_explmgf": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explMGf.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2700
+      },
+      "r3pf_wuvehic_explmgh": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explMGh.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1600
+      },
+      "r3pf_wuvehic_explmgi": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explMGi.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2100
+      },
+      "r3pf_wuvehic_explmgj": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explMGj.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2500
+      },
+      "r3pf_wuvehic_explmgk": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explMGk.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2800
+      },
+      "r3pf_wuvehic_explmgl": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explMGl.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2800
+      },
+      "r3pf_wuvehic_explmgm": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explMGm.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2700
+      },
+      "r3pf_wuvehic_explmgn": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explMGn.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2400
+      },
+      "r3pf_wuvehic_explmgp": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explMGp.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1900
+      },
+      "r3pf_wuvehic_explmga": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explMGa.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2600
+      },
+      "r3pf_wuvehic_explmgd": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explMGd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2300
+      },
+      "r3pf_wuvehic_explmge": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explMGe.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2400
+      },
+      "r3pf_wuvehic_explmgo": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explMGo.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 1900
+      },
+      "r3pf_wuvehic_explmgr": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explMGr.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2000
+      },
+      "r3pf_wuvehic_expluniqk": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explUniqk.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2800
+      },
+      "r3pf_wuvehic_explfgb": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explFGb.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2600
+      },
+      "r3pf_wuvehic_explfgd": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explFGd.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 2100
+      },
+      "r3pf_wuvehic_explbgp": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explBGp.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3000
+      },
+      "r3pf_wuvehic_explbgr": {
+        "file": "res://assets/ra3/soviet/protocol_fx/audio/AudioFile_WUVehic_explBGr.wav",
+        "sampleRate": 48000,
+        "channels": 1,
+        "durMs": 3100
+      }
+    }
+  }
+}

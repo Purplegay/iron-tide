@@ -105,7 +105,7 @@ func exercise(sample:Dictionary,index:int,win:bool) -> void:
 	check(row[3] not in Expedition.state.licenses and row[3] not in Expedition.state.catalog and row[3] not in Expedition.state.active_roster,"没有许可和编制")
 	check(BattleRequest.skirmish_config.get("houses",[]).size()<=2,"不占席位")
 	for member in team:
-		check(member.unit_id==row[3] and member._col.is_equal_approx(Color("#4ade80")) and member.attack_move and member.has_move_order,"绿色自动推进 "+str(index))
+		check(member.unit_id==row[3] and member._col.is_equal_approx(Color("#4ade80")) and ((member.attack_move and member.has_move_order) if pledge.warp.branch=="进攻" else not member.attack_move),"绿色小队按派系行动 "+str(index))
 		battle.select_unit(member,false)
 		check(member not in battle.selected_units and not Expedition.eligible_survivor(battle,member),"不可操控或继承")
 	if not team.is_empty():
@@ -157,4 +157,5 @@ func verify_waves(field) -> void:
 			check(u not in battle.selected_units and not Expedition.eligible_survivor(battle,u) and id not in Expedition.state.licenses and id not in Expedition.state.catalog and id not in Expedition.state.active_roster,"不授予控制和生产 "+id)
 			if id=="C4GDI_DOZER":
 				check(not preload("res://scripts/units/cnc4_gdi_abilities.gd").use(u,"allied_cnc4_dozer_build"),"援军禁止筑堡")
-	check(battle.buildings.size()==buildings,"三系援助不产生建筑")
+	for b in battle.buildings.slice(buildings):
+		check(b.special.has("gdi_patrol") and not b.building_id.begins_with("C4GDI_CRAWLER") and b.power==0 and field.data.gdi_team.branch=="防御","仅防御系独立供电且无基地")

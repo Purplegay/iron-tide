@@ -118,8 +118,7 @@ static func tick(u, dt: float) -> bool:
 				u.velocity = Vector2.ZERO
 				u.hull_angle = Dock.front(rig).angle() + PI * (1.0 - progress)
 				u.turret_angle = u.hull_angle
-				if is_instance_valid(world.stage_3d):
-					world.stage_3d.set_ore_docking(rig, &"DOCKING_ACTIVE", progress, PI * progress)
+				Dock.sync_drill_pose(world, rig, &"DOCKING_ACTIVE", progress, PI * progress)
 				if progress >= 1.0:
 					u._collect_cargo(Reserve.take(world, s.index, u.cargo_cap - u.cargo))
 					s.time = -1.0

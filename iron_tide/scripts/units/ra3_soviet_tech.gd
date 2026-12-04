@@ -8,7 +8,7 @@ const DEFINITIONS={
 	"R3S_AKULA":["超级鱼雷",60.0,675.0,"向指定水面方向发射两枚直行鱼雷。"],
 	"R3S_DREAD":["快速发射",1.0,0.0,"加快发射速度，每秒消耗 50 生命。"],
 	"R3S_TWIN":["卸载乘员",0.0,0.0,"在当前位置卸下搭载的步兵或载具。"],
-	"R3S_MIG":["返回机场",0.0,0.0,"返航补充弹药并维修。"],
+	"R3S_MIG":["返回机场",0.0,0.0,"主动返航时飞行速度提高 25%，最长 30 秒，到达机场后补充弹药并维修。"],
 	"R3S_KIROV":["不惜代价",1.0,0.0,"以每秒 200 生命为代价加速飞行。"],
 	"R3S_DESOL":["溅射模式",1.0,0.0,"切换近距离喷洒与远距离抛射。"],
 	"R3S_GRIND":["氮气加速",30.0,0.0,"短时间内加速接敌。"],
@@ -26,28 +26,38 @@ static func apply_mode(u,on:bool) -> void:
 	u.weapon=u.data.weapon.duplicate(true)
 	if on:
 		match u.unit_id:
-			"R3S_HAMMER":u.weapon.merge({"report":"","damage":20.0,"range":450.0,"cooldown":2.0,"attack_type":"tesla"},true)
+			"R3S_HAMMER":u.weapon.merge({"report":"","damage":20.0,"range":450.0,"cooldown":1.0,"attack_type":"tesla"},true)
 			"R3S_V4":u.weapon.merge({"report":"r3sfx_tech_v41","burst":1,"mirv_count":10,"damage":100.0,"aoe":37.5,"projectile_speed":225.0,"cooldown":6.0},true)
 			"R3S_DREAD":u.weapon.cooldown*=0.5
-			"R3S_DESOL":u.weapon.merge({"report":"r3sfx_tech_desol1","damage":22.0,"range":375.0,"aoe":45.0,"cooldown":2.0},true)
-			"R3S_BIKE":u.weapon.merge({"report":"r3sfx_tech_bike1","damage":100.0,"range":495.0,"aoe":75.0,"cooldown":8.0},true)
+			"R3S_DESOL":u.weapon.merge({"report":"r3sfx_tech_desol1","damage":22.0,"range":375.0,"aoe":45.0,"cooldown":1.0},true)
+			"R3S_BIKE":u.weapon.merge({"report":"r3sfx_tech_bike1","damage":100.0,"range":495.0,"aoe":75.0,"cooldown":4.0},true)
 	u.min_range=float(u.weapon.get("min_range",0))
 	u._refresh_weapon_derived()
 	u._refresh_target()
+
+static func pilot_target(w,u,p:Vector2):
+	for v in w.units:
+		if not w.actor_alive(v) or BattleRequest.friendly(u.side,v.side) or v.embarked_in!=null:continue
+		if v.is_air_target() or v.is_naval or AlliedAbilities.infantry(v) or v.special.has("iron_left"):continue
+		if not w.actor_visible_to(u.side,v) or v.global_position.distance_to(p)>v.radius+12:continue
+		return v
+	return null
 
 static func cast(w,u,p:Vector2) -> bool:
 	var s:Dictionary=u.special
 	match u.unit_id:
 		"R3S_TWIN":return u.logistics.request_unload()
-		"R3S_MIG":return u.logistics.choose_home() and u.logistics.request_return()
+		"R3S_MIG":
+			if not u.logistics.choose_home() or not u.logistics.request_return():
+				return false
+			s.mig_return_left = 30.0
+			return true
 		"R3S_GRIND":
 			s.nitrous=5.0
 			Ra2Sfx.play("r3sfx_grind_boost" if u.side=="ally" else "r3sfx_grind_other",u.global_position)
 		"R3S_NAT":
-			for v in w.units:
-				if not w.actor_alive(v) or BattleRequest.friendly(u.side,v.side) or v.embarked_in!=null:continue
-				if v.is_air_target() or v.is_naval or AlliedAbilities.infantry(v) or v.special.has("iron_left"):continue
-				if not w.actor_visible_to(u.side,v) or v.global_position.distance_to(p)>v.radius+12:continue
+			var v = pilot_target(w,u,p)
+			if v != null:
 				v.order_stop()
 				v.special.empty_cab=true
 				Ra2Sfx.play("r3sfx_nat_pilot",u.global_position)
@@ -103,6 +113,10 @@ static func designate(u,t) -> void:
 	if not can_designate(u,t) or u.special.get("bomb_target")==t:return
 	u.special.bomb_target=t
 	u.special.bomb_delay=5.0 # OCL_SovietBombingRun: InitialDelay 3.5s + ApproachTime 1.5s.
+	preload("res://scripts/rules/ra3_soviet_protocols.gd").track_status_actor(u)
+
+static func support_impact(u) -> String:
+	return "FX_DreadnoughtV4Explosion_Vet" if Ra3SovietWeaponFx._actor_elite(u) else "FX_DreadnoughtV4Explosion"
 
 static func advance_designation(u,dt:float) -> void:
 	var t=u.special.bomb_target
@@ -116,7 +130,7 @@ static func advance_designation(u,dt:float) -> void:
 				for i in 2: preload("res://scripts/world/ra3_support_view.gd").attach(u,u._battle_world(),i)
 		if u.special.bomb_delay>0:return
 		var w_bomb = u._battle_world()
-		if not Ra3SovietWeaponFx.play_fx(w_bomb,t.global_position,"FX_DreadnoughtV4Explosion"):
+		if not Ra3SovietWeaponFx.play_fx(w_bomb,t.global_position,support_impact(u)):
 			u._spawn_impact_anim(t.global_position,99999.0)
 		t.receive_hit(99999.0,"shell",{},u)
 	elif u.is_in_group(&"ra3_support_run"):
@@ -195,7 +209,8 @@ static func tick_twin(u,dt:float) -> void:
 	var bonus:Dictionary=u.bonuses.duplicate()
 	bonus.economy_origin=CombatMath.Economy.game_of(u)
 	var muzzle:Vector2 = u._weapon_muzzle()
-	var gun_fx := Ra3SovietWeaponFx.on_fire(u, t, gun, muzzle)
+	var gun_fx := Ra3SovietWeaponFx.on_fire(u, t, gun, muzzle, posmod(6 - left, 2))
+	muzzle = gun_fx.get("muzzle_origin", muzzle)
 	var hit:=Projectile.new()
 	hit.setup(muzzle,t,gun,CombatMath.full_damage(gun,t.armor,bonus,null,t.ra2_armor,0.0,t),bonus,u.side,u)
 	hit.splinters.twin_gun=true
@@ -210,12 +225,13 @@ static func split_mirv(parent) -> void:
 	if pworld is Battle:
 		Ra3SovietWeaponFx.play_fx(pworld, parent.global_position, "FX_SOV_V4MissileLauncher_MIRVmissileSplit")
 	var w:Dictionary={"damage":100.0,"attack_type":"shell","aoe":37.5,"projectile_speed":175.0}
+	var mini_spec: Dictionary = Ra3SovietWeaponFx.bank().projectiles.SovietAntiStructureVehicleMIRVMiniRocketProjectile
 	var axis:float=(center-parent._arc_from).angle()
 	for i in count:
 		var child:=Projectile.new()
 		child.setup(parent.global_position,null,w,parent.damage,parent.attacker_bonus,parent.owner_side,parent.shooter())
 		child.splinters.mirv_child=true
-		child.splinters["ra3_sov_fx"]={"impact_fx":"FX_SOV_V4Explosion","trail_ps":["SovietShipV4TrailFire","SovietShipV4TrailSmoke"],"trail_interval":0.06,"actor_id":"R3S_V4"}
+		child.splinters["ra3_sov_fx"]={"impact_fx":mini_spec.ground_impact,"trail_ps":mini_spec.particles,"trail_interval":0.06,"actor_id":"R3S_V4"}
 		child.target_point=center+Vector2.from_angle(axis+2.39996323*i)*150.0*sqrt(float(i)/count)
 		child.ra2_arcing=true
 		child._arc_from=parent.global_position
@@ -240,6 +256,10 @@ static func tick(u,dt:float) -> void:
 				u.remove_meta(&"ra3_flight")
 	if u.special.has("bomb_target"):advance_designation(u,dt)
 	var s:Dictionary=u.special
+	if s.has("mig_return_left"):
+		s.mig_return_left -= dt
+		if s.mig_return_left <= 0.0 or u.logistics.air_state != "returning":
+			s.erase("mig_return_left")
 	if s.has("nitrous"):
 		s.nitrous-=dt
 		if s.nitrous<=0:s.erase("nitrous")

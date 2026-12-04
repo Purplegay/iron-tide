@@ -226,6 +226,7 @@ static func tick_world(world,delta:float) -> void:
 			var point:Vector2=factory._spawn_point(id)
 			if point==Vector2.INF:continue
 			var hero=world.spawn_unit(id,"ally",point,factory)
+			if hero == null: continue
 			MetaProgress.Academy.promote(MetaProgress,world,id,hero)
 			scout(hero,world)
 	var deployed:Dictionary=state.get("named_heroes",{})

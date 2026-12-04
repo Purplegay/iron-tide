@@ -13,8 +13,14 @@ var on_water := false
 var world
 
 static func play(building) -> Node2D:
-	if building.data.has("ra3_angle") and building._cnc4_model != null and building.is_inside_tree():
-		return preload("res://scripts/buildings/ra3_sale_fx.gd").play(building)
+	if building._cnc4_model != null and building.is_inside_tree():
+		if building.data.has("ra3_angle"):
+			return preload("res://scripts/buildings/ra3_sale_fx.gd").play(building)
+		return preload("res://scripts/buildings/cnc4_sale_fx.gd").play(building)
+	# On RA3 3D maps, 3D RA2 structures play their native 3D reverse dismantle animation (avoid 2D billboard double-draw!)
+	if building.is_inside_tree() and Ra3World3DStage.is_active_for(building.battle) and Ra2Building3DStage.available(building.building_id):
+		if Ra2Building3DStage.spawn_sell_anim(building.battle.stage_3d, building):
+			return null
 	var source: Dictionary = building._buildup_art
 	var count := int(source.get("count", 0))
 	if count <= 0 or source.get("tex") == null or not building.is_inside_tree():

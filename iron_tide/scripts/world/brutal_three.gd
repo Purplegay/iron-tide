@@ -1,6 +1,9 @@
 extends RefCounted
 ## Difficulty-six bonuses and field orders. Durable match state uses the normal snapshot dictionaries.
-const TANKS := ["MTNK","HTNK","SREF","TNKD","MGTK","ROBO","TTNK","APOC","R3MIRAGE","R3FUTURE","R3APOC","R3TESLA"]
+const TANKS := [
+	"MTNK","HTNK","SREF","TNKD","MGTK","ROBO","TTNK","APOC","R3MIRAGE","R3FUTURE","R3APOC","R3TESLA","R3REAPER",
+	"R3S_HAMMER","R3S_GRIND","C4GDI_HUNTER","C4GDI_TITAN","C4GDI_MAMMOTH","C4GDI_MASTODON","C4GDI_SPARTAN","C4GDI_RHINO","C4GDI_JUGGERNAUT"
+]
 const Assembly = preload("res://scripts/world/skirmish_assembly.gd")
 const Tactics = preload("res://scripts/world/skirmish_tactics.gd")
 const Micro = preload("res://scripts/world/skirmish_micro.gd")
@@ -41,24 +44,61 @@ static func alert(victim, source) -> void:
 	state.brutal_alarm = {"point":point, "base":victim is Building, "air":spotted and attacker is Unit and attacker.is_air_target(), "life":12.0}
 
 static func wall_id(ai) -> String:
+	if ai.enemy_base == "ra3_soviet": return "R3S_WALL"
 	return "NAWALL" if ai.enemy_base == "soviet" else ("GAFWLL" if ai.enemy_base == "yuri" else "GAWALL")
 
 static func wall_site(ai, point: Vector2) -> bool:
 	return house_wall_site(ai.battle,ai.house_id,wall_id(ai),point)
+
+static func in_soviet_exit(building: Building, point: Vector2) -> bool:
+	if building.building_id not in ["R3S_BARR", "R3S_FACT", "R3S_REF"]: return false
+	var outward := building.dock_outward() if building.is_refinery() else building.cnc4_exit_dir()
+	var offset := point - building.position
+	var distance := offset.dot(outward)
+	return distance > 0 and distance < building.footprint_clearance(outward) + 200.0 and absf(offset.cross(outward)) < 60.0
 
 static func house_wall_site(world, owner:String, id:String, point:Vector2) -> bool:
 	if not preload("res://scripts/world/ai_base_access.gd").placement_ok(world,owner,GameData.get_building(id),point): return false
 	if not world.build_spot_ok(point, GameData.get_building(id), true, owner).ok: return false
 	for building in world.buildings:
 		if not world.actor_alive(building) or building.side != owner or building.is_hq: continue
+		if id == "R3S_WALL" and in_soviet_exit(building, point): return false
 		if building.buildable.is_empty() and not building.is_refinery(): continue
 		var pad: Rect2 = building.footprint_rect()
 		pad.position += building.position
 		if pad.grow(65.0).has_point(point): return false
+
 	return true
 
 static func opening(ai) -> void:
 	if ai.enemy_base not in ["swarm","gdi"]:house_opening(ai.battle,ai.house_id,wall_id(ai),ai.ai_state)
+
+# 优先原边界。遇阻时尝试收紧一格，不额外赠送墙段或扩大封锁范围。
+static func soviet_perimeter(world, owner: String, origin: Vector2, rx: int, ry: int) -> Array[Vector2]:
+	var best: Array[Vector2] = []
+	var fewest := 2147483647
+	var valid := {}
+	for radius in [Vector2i(rx, ry), Vector2i(rx - 1, ry), Vector2i(rx, ry - 1), Vector2i(rx - 1, ry - 1)]:
+		if radius.x < 1 or radius.y < 1: continue
+		var sites := {}
+		for x in range(-radius.x, radius.x + 1):
+			for y in range(-radius.y, radius.y + 1):
+				if absi(x) != radius.x and absi(y) != radius.y: continue
+				var p := origin + Vector2(x, y) * WallArt.CELL
+				if not valid.has(p): valid[p] = house_wall_site(world, owner, "R3S_WALL", p)
+				if valid[p]: sites[p] = true
+		var connected: Array[Vector2] = []
+		for p: Vector2 in sites:
+			for direction in WallArt.DIRECTIONS:
+				if sites.has(p + direction * WallArt.CELL):
+					connected.append(p)
+					break
+		var missing: int = 4 * (radius.x + radius.y) - connected.size()
+		if not connected.is_empty() and missing < fewest:
+			best = connected
+			fewest = missing
+			if missing == 0: break
+	return best
 
 static func house_opening(world, owner:String, id:String, state:Dictionary) -> void:
 	if state.has("brutal_perimeter"): return
@@ -69,6 +109,12 @@ static func house_opening(world, owner:String, id:String, state:Dictionary) -> v
 		var rx := ceili(half.x / WallArt.CELL) + 1
 		var ry := ceili(half.y / WallArt.CELL) + 1
 		var count := 0
+		if id == "R3S_WALL":
+			for point in soviet_perimeter(world, owner, origin, rx, ry):
+				if house_wall_site(world, owner, id, point) and world._place_building(id, owner, point, true) != null:
+					count += 1
+			if count > 0: state.brutal_perimeter = count
+			return
 		# Enclose the yard itself. Production exits, occupied terrain and ore
 		# stay open under the same placement checks as a normal wall.
 		for x in range(-rx, rx + 1):

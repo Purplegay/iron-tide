@@ -94,16 +94,25 @@ var _last_k: float = -1.0
 var _dirty_frames: int = 2
 var _ore_gold_node: Node3D = null
 
+static var _map_meta_cache: Dictionary = {}
+
+static func _has_map_meta(p_map_id: String) -> bool:
+	if p_map_id.is_empty():
+		return false
+	if _map_meta_cache.has(p_map_id):
+		return bool(_map_meta_cache[p_map_id])
+	var exists := FileAccess.file_exists(MAPS_3D_ROOT + p_map_id + "/map_meta.json")
+	_map_meta_cache[p_map_id] = exists
+	return exists
+
 static func struct_id_for_building(b: Node, p_map_id: String) -> String:
-	if p_map_id.is_empty() or not FileAccess.file_exists(MAPS_3D_ROOT + p_map_id + "/map_meta.json"):
-		return ""
-	var bid := str(b.get("building_id"))
+	var bid: String = b.building_id if b is Building else str(b.get("building_id"))
 	if bid == "RA3_TIKIHUT":
-		return "yu_tikihut01"
+		return "yu_tikihut01" if _has_map_meta(p_map_id) else ""
 	if bid == "RA3_OBSPOST":
-		return "nu_obspost"
+		return "nu_obspost" if _has_map_meta(p_map_id) else ""
 	if bid == "CAOILD":
-		return "nb_oilderrick"
+		return "nb_oilderrick" if _has_map_meta(p_map_id) else ""
 	return ""
 
 static func attach_building(b: Node2D, p_map_id: String) -> Ra3MapStructure3D:
@@ -117,7 +126,7 @@ static func attach_building(b: Node2D, p_map_id: String) -> Ra3MapStructure3D:
 static func attach_ore_node(drill_node: Node2D, p_map_id: String) -> Ra3MapStructure3D:
 	if DisplayServer.get_name() == "headless" or drill_node == null:
 		return null
-	if p_map_id.is_empty() or not FileAccess.file_exists(MAPS_3D_ROOT + p_map_id + "/map_meta.json"):
+	if not _has_map_meta(p_map_id):
 		return null
 	if _resolve_struct_folder(p_map_id, "nb_orenode").is_empty():
 		return null

@@ -444,6 +444,7 @@ func _compute_level_states(cur_lv: int) -> Dictionary:
 
 func _rebuild_cards() -> void:
 	for child in _cards_grid.get_children():
+		_cards_grid.remove_child(child)
 		child.queue_free()
 
 	var xp := int(MetaProgress.cnc4_commander.get("GDI", {}).get("xp", 0))
@@ -472,25 +473,9 @@ func _rebuild_cards() -> void:
 			"level": int(row.level),
 		})
 
-	# 排序：已激活优先 -> 等级升序 -> 已实装优先 -> 类别（单位/建筑/升级/技能）-> 职业顺序
-	var cat_rank := {"unit": 0, "structure": 1, "upgrade": 2, "power": 3}
-	var cls_rank := {"HEAVY": 0, "DEFENSE": 1, "SUPPORT": 2}
+	# 排序：已激活优先 -> 等级升序 -> 已实装优先 -> 类别（单位/建筑/升级/技能）-> 职业顺序 -> 官方槽位顺序
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if a.active != b.active:
-			return a.active
-		if a.level != b.level:
-			return a.level < b.level
-		if a.playable != b.playable:
-			return a.playable
-		var ca := int(cat_rank.get(a.cat, 9))
-		var cb := int(cat_rank.get(b.cat, 9))
-		if ca != cb:
-			return ca < cb
-		var ra := int(cls_rank.get(str(a.row["class"]), 9))
-		var rb := int(cls_rank.get(str(b.row["class"]), 9))
-		if ra != rb:
-			return ra < rb
-		return str(a.eid) < str(b.eid))
+		return Catalog.compare_entitlements(a, b))
 
 	if entries.is_empty():
 		var empty_card := PanelContainer.new()

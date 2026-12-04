@@ -6,6 +6,7 @@ const STRUCTURE_QUEUE := "structure_queue"
 const BUNKER_LEVELS := ["bunker_optics_1","bunker_optics_2","bunker_optics_3"]
 const UNIT_QUEUE_LEVELS := ["unit_queue_1", "unit_queue_2", "unit_queue_3", "unit_queue_4", "unit_queue_5"]
 const MINER_QUEUE := "refinery_miner_2"
+const GDI_ENGINEER_AUTO_TIBERIUM := "gdi_engineer_auto_tiberium"
 const MINER_CAPACITY := 9
 const UPGRADE_GROUPS := {
 	"production_recipes": ["production_recipes", "production_recipes_2"],
@@ -39,6 +40,7 @@ const NODES := {
 	"superweapon_damage_20": {"name":"超级武器伤害 20","requires":["superweapon_damage_19"],"damage_percent":500},
 	"joint_ra2_production": {"name":"空地并行生产","requires":[],"desc":"己方战车工厂的空军与载具独立排队、同时生产，可分别暂停和取消。保留各阵营、国家、科技前置与造价限制，不开放其他阵营单位。仅扩展模式生效。"},
 	"auto_w": {"name":"自动战术施放 · Auto W","requires":[],"desc":"解锁局内 Auto W 开关：技能栏可单独调整，右侧指令甲板可全开／全关，包含后续生产单位并记住选择。仅新扩展对局生效。浮标只针对已发现潜艇，跃扑跟随明确攻击命令，换气用于受伤撤退；金鳞战垒姿态保持手动。"},
+	GDI_ENGINEER_AUTO_TIBERIUM: {"name":"GDI 工程师自动采泰矿","requires":[],"desc":"己方基地范围内的空闲 GDI 工程师每隔 1 秒检查空余并寻路采集绿/蓝泰伯利亚水晶，拾取后自动运回出生返还区；不干扰手动指令、基地外前线工程师与正在进行的维修。仅扩展模式新对局生效。"},
 	"unit_queue_1": {"name":"单位预约 I","requires":[],"capacity":27},
 	"unit_queue_2": {"name":"单位预约 II","requires":["unit_queue_1"],"capacity":36},
 	"unit_queue_3": {"name":"单位预约 III","requires":["unit_queue_2"],"capacity":49},

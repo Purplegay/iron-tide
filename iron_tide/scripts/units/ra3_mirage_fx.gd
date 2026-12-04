@@ -132,7 +132,7 @@ func _process(delta: float) -> void:
 	disguise_material.set_shader_parameter("strength",disguise_opacity())
 	disguise_material.set_shader_parameter("phase",age)
 	viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
-	queue_redraw()
+	if not Ra3World3DStage.is_active_for(world): queue_redraw()
 
 func _draw() -> void:
 	if viewport == null: return

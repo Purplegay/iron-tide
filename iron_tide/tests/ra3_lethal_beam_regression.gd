@@ -59,15 +59,19 @@ func exercise_mode(mode: String) -> void:
 		check(not AlliedAbilities.alive(target),kind+": real shot kills target")
 		check(effects.size()==1,kind+": exactly one primary FX spawned")
 		var fx = effects[0]
-		fx.set_process(false); fx._process(0.016)
+		fx.set_process(false); fx._process(0.016 * BattleClock.NORMAL_SCALE)
 		check(fx.beam_opacity()==1.0,kind+": lethal shot visible on first frame")
 		await get_tree().process_frame
-		fx._process(0.064)
+		fx._process(0.064 * BattleClock.NORMAL_SCALE)
 		check(fx.to.is_equal_approx(end) and fx.beam_opacity()==1.0,kind+": freed victim keeps impact endpoint and beam")
 		await capture_beam("lethal-"+kind,fx)
-		fx._process(1.42)
+		fx._process(1.42 * BattleClock.NORMAL_SCALE)
 		check(fx.beam_opacity()==0.0,kind+": primary still ends at 1.5 seconds")
-		fx._process(1.0); await get_tree().process_frame
+		fx._process(1.0 * BattleClock.NORMAL_SCALE)
+		check(fx.is_queued_for_deletion(),kind+": expired FX queued for cleanup")
+		# capture_beam resumes after frame_post_draw, past the deletion flush.
+		await get_tree().process_frame
+		await get_tree().process_frame
 		check(weapon_effects().is_empty(),kind+": FX lifetime cleanup")
 		if is_instance_valid(target): target.free()
 	# The building case can eject real escapees. They belong to that case;
@@ -90,13 +94,13 @@ func exercise_mode(mode: String) -> void:
 	await get_tree().process_frame
 	tank.position+=Vector2(20,0)
 	for fx in effects:
-		fx._process(0.08)
+		fx._process(0.08 * BattleClock.NORMAL_SCALE)
 		check(fx.beam_opacity()==1.0,"dead scatter endpoint does not suppress emitted segment")
 		if fx.scatter:
 			check(fx.from.is_equal_approx(impact) and fx.to.is_equal_approx(scatter_end),"scatter retains both destroyed endpoints")
 			check(fx.origin_ground.is_equal_approx(impact_ground),"scatter fog origin uses impact ground position")
 			await capture_beam("lethal-scatter",fx)
-			fx._process(0.42)
+			fx._process(0.42 * BattleClock.NORMAL_SCALE)
 			check(fx.beam_opacity()==0.0,"lethal scatter still ends at 0.5 seconds")
 		else:
 			check(fx.from.distance_to(tank._weapon_muzzle())<0.01 and fx.to.is_equal_approx(impact),"live shooter follows muzzle with frozen dead target endpoint")
@@ -107,7 +111,7 @@ func exercise_mode(mode: String) -> void:
 	fx.set_process(false)
 	var muzzle: Vector2=fx.from
 	remove_actor(tank); survivor.position+=Vector2(0,20)
-	fx._process(0.1)
+	fx._process(0.1 * BattleClock.NORMAL_SCALE)
 	check(fx.beam_opacity()==1.0 and fx.from.is_equal_approx(muzzle),"freed source preserves emitted beam origin")
 	check(fx.to.distance_to(survivor.art_center())<0.01,"remaining live endpoint still tracks independently")
 	clear_weapon_effects()

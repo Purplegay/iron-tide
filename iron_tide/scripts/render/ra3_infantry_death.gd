@@ -83,7 +83,9 @@ static func priorities(uid: String, ctx: Dictionary) -> Array:
 					groups.append(["RNDA", "RNDB"])
 				groups.append(["DTBA", "DTBB"])
 		"R3S_ENG":
-			if crush:
+			if in_water:
+				groups.append(["BOAT_DIEA"])
+			elif crush:
 				groups.append(["CDTA", "CDTB"])
 			elif suppressed:
 				groups.append(["SDIA"])

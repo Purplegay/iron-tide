@@ -35,6 +35,5 @@ func build() -> void:
 		light.shadow_enabled = false
 		add_child(light); lights.append(light)
 	rotation.y = Iso.eff_angle()
-
-func _process(_delta: float) -> void:
-	rotation.y = Iso.eff_angle()
+	Iso.register_angle_node(self)
+	set_process(false)

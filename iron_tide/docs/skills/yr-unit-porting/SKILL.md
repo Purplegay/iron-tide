@@ -5,6 +5,8 @@ description: 在 Iron Tide 中移植、续作或验收《红色警戒2：尤里�
 
 # 尤复单位移植
 
+涉及移植或一致性复核时，结合[跨游戏迁移审计](../game-porting-audit/SKILL.md)。从零售对象 ID、所属阵营和生产入口出发，递归核对规则、图像、动画、调色板与实际出场表现。
+
 ## 1. 开工和资料
 
 - 从含 `project.godot` 的工程根读取适用的 `AGENTS.md`。先查单位 ID 的最新交接，只核本轮涉及的机制。挂到战役时同时用 `yr-campaign-porting`，检查该图的预置、事件生成、可生产许可与地图覆盖，不把遭遇战目录当战役许可。涉及真实帧率或运行成本时同时用 `irontide-performance`。

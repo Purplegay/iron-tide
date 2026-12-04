@@ -4,7 +4,9 @@ var _shore_domain := -1
 var _shore_clip := ""
 var _shore_frame := 0.0
 var _shore_reverse := false
+var _actor_uid := ""
 var _reaper_frame := 0.0
+var _frog_pitch := deg_to_rad(15.0)
 var _mode_light: OmniLight3D
 var _ra3_mode_fx: Array[Dictionary] = []
 static var _ra3_mode_quad_mesh: QuadMesh = null
@@ -206,7 +208,9 @@ func _update_ra3_mode_3d_fx() -> void:
 const SHORE_CLIPS := {
 	"R3S_BEAR": ["SWMC", "SWMA"],
 	"R3S_NAT": ["SWMC", "SWMA"],
+	"R3S_DRONE": ["SWMA", "SWMA"],
 	"R3S_MINER": ["WTRA", "WTRA"],
+	"R3S_SPUT": ["PONTOON_TRANS", "PONTOON_TRANS"],
 	"R3S_GRIND": ["WTRANS","WTRANS"],
 	"R3S_FROG": ["TRANS", "TRANS"],
 	"R3S_MCV": ["WTR2", "WTR"],
@@ -227,7 +231,7 @@ func _shore_pose(base: String, step: float) -> String:
 					_shore_frame = end if _shore_reverse else 0.0
 				_shore_clip = key
 		_shore_domain = domain
-	if actor.unit_id in ["R3S_BEAR", "R3S_NAT"] and (base.begins_with("ATK") or base in ["WATKA", "WRORA", "RORA", "PNTA"]):
+	if actor.unit_id in ["R3S_BEAR", "R3S_NAT", "R3S_DRONE"] and (base.begins_with("ATK") or base in ["WATKA", "WRORA", "RORA", "PNTA", "WPNTA", "WCWRA", "CWRA"]):
 		_shore_clip = ""
 	if not _shore_clip.is_empty():
 		var clip: Dictionary = clips[_shore_clip]
@@ -239,6 +243,7 @@ func _shore_pose(base: String, step: float) -> String:
 	if domain == 1:
 		if actor.unit_id == "R3S_FROG": return "TRANS"
 		if actor.unit_id == "R3S_MCV": return "WIDL"
+		if actor.unit_id == "R3S_SPUT": return "PONTOON_IDLA" if _cnc4_moved else "PONTOON_TRANS"
 	return base
 
 # Visual progress only. A newly built or restored model starts at its saved endpoint.
@@ -330,7 +335,16 @@ func _native_frame(name: String, frame: float, fps: float, total_frames: float) 
 		frame = _shore_frame
 	elif actor.unit_id == "R3S_FROG" and name == "TRANS":
 		frame = 0.0
+	elif actor.unit_id == "R3S_SPUT" and name == "PONTOON_TRANS":
+		frame = total_frames - 1.0
 	return frame
+
+func sample_cnc4_death(cname: String, elapsed: float, roll := 0.0, pitch := 0.0, sink := 0.0, render_viewport := true) -> void:
+	super.sample_cnc4_death(cname, elapsed, roll, pitch, sink, render_viewport)
+	if _actor_uid == "R3S_ENG":
+		var afloat := cname.begins_with("BOAT_")
+		for part in parts:
+			parts[part].visible = str(part).begins_with("BOAT_") == afloat
 
 func _pick_native_clip(step: float) -> String:
 	if not _is_cnc4: return _legacy_clip(step)
@@ -439,11 +453,11 @@ func frame_phase_exhaust(equipped:bool) -> void:
 	camera.size=size_px/1.5
 	if body_mask!=null and body_mask.get_child_count()>0 and body_mask.get_child(0) is Camera3D:
 		(body_mask.get_child(0) as Camera3D).size=camera.size
-		body_mask.render_target_update_mode=SubViewport.UPDATE_ONCE
+		Ra3World3DStage.request_actor_capture(actor, body_mask)
 	if ground_shadow!=null:
 		ground_shadow.shadow_camera.size=camera.size*ground_shadow.CAPTURE_SCALE
 	sync_pose()
-	viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+	Ra3World3DStage.request_actor_capture(actor, viewport)
 
 func _legacy_clip(step: float) -> String:
 	var name := "MOVA" if actor.velocity.length()>1.0 else ("AIDA" if actor.selected else "BIDA")
@@ -592,6 +606,10 @@ func _gunship_pose(step: float) -> void:
 
 func muzzle() -> Vector2:
 	sync_pose()
+	if Ra3SovietWeaponFx.handles_unit(actor):
+		var sb := stage_muzzle_bone(-1)
+		if not sb.is_empty() and bone_indices.has(sb):
+			return bone_world(sb)
 	var barrel:=int(actor.special.get("ra3_barrel",0))%2
 	var name: String
 	if actor.unit_id=="R3FUTURE":name=("FX_WEAPON_0" if actor.special.has("ra3_riot_point") else "FX_LASER0")+str(barrel+1)
@@ -605,14 +623,31 @@ func muzzle() -> Vector2:
 	return bone_world(name)
 
 func _sample_chassis(step: float) -> void:
+	if actor.unit_id == "R3S_FROG":
+		var pitch_b: int = int(bone_indices.get("BONE_TURRET_PITCH", -1))
+		if pitch_b >= 0:
+			var want_pitch := deg_to_rad(15.0)
+			if AlliedAbilities.alive(actor.attack_target):
+				var horiz := maxf(24.0, actor.global_position.distance_to(actor.attack_target.global_position))
+				var tgt_lift := float(actor.attack_target._visual_lift()) if (actor.attack_target is Unit and actor.attack_target.has_method("_visual_lift")) else 60.0
+				want_pitch = clampf(atan2(maxf(20.0, tgt_lift), horiz), deg_to_rad(15.0), deg_to_rad(72.0))
+			if step > 0.0:
+				_frog_pitch = move_toward(_frog_pitch, want_pitch, deg_to_rad(360.0) * step)
+			else:
+				_frog_pitch = want_pitch
+			rig.set_bone_pose_rotation(pitch_b, (Quaternion(Vector3.BACK, _frog_pitch) * rig.get_bone_pose_rotation(pitch_b)).normalized())
 	if actor.unit_id in ["R3APOC","R3TESLA"] or (actor.unit_id=="R3REAPER" and actor.special.get("walker_deployed",false)):
 		if tank_pose==null:tank_pose=preload("res://scripts/units/ra3_tank_presentation.gd").new()
 		tank_pose.present(self,step)
+	if running_gear != null: running_gear.advance(self)
 
 static func supports_legacy(id: String) -> bool:
 	return id in ["R3FUTURE", "R3HARBINGER"]
 
 func _configure_model() -> void:
+	_actor_uid = actor.unit_id
+	if RunningGear.TRACKS.has(actor.unit_id) or RunningGear.WHEELS.has(actor.unit_id):
+		running_gear = RunningGear.new()
 	folder = "res://assets/ra3/expansion/" + ("future/" if actor.unit_id == "R3FUTURE" else "harbinger/")
 	if actor.data.has("soviet_ra3"): folder = "res://assets/ra3/soviet/" + actor.unit_id + "/"
 	elif actor.data.has("cnc4_model"): folder = str(actor.data.cnc4_model)
@@ -629,6 +664,12 @@ func _stage_owns_damage() -> bool:
 
 func stage_muzzle_bone(barrel_idx: int) -> String:
 	var b_idx := posmod(maxi(0, barrel_idx if barrel_idx >= 0 else int(actor.special.get("ra3_barrel", 0))), 2)
+	if actor.unit_id == "R3S_ENG":
+		return "BOAT_B_WEAPONA_FX" if clip_name.begins_with("BOAT_") else "B_WEAPONA_FX"
+	if Ra3SovietWeaponFx.handles_unit(actor):
+		var rb := Ra3SovietWeaponFx.muzzle_bone_for(actor, actor.weapon, barrel_idx).to_upper()
+		if not rb.is_empty():
+			return rb
 	match actor.unit_id:
 		"R3APOC":
 			return "FX_HARPOON" if actor.special.get("soviet_mode", false) else "FX_MUZZLEFLASH%02d" % (b_idx + 1)

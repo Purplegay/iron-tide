@@ -2328,7 +2328,7 @@ func _add_command_grid() -> void:
 	more.focus_mode = Control.FOCUS_NONE
 	heading.add_child(more)
 	var grid := GridContainer.new()
-	grid.columns = 8
+	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 3)
 	grid.add_theme_constant_override("v_separation", 3)
 	_command_box.add_child(grid)
@@ -2361,7 +2361,7 @@ func _add_command_grid() -> void:
 func _add_cmd(grid: GridContainer, text: String, id: String, tip: String) -> void:
 	# Readable command tiles: distinct glyph, permanent short name and hotkey.
 	var btn: Button = kit.ra_icon_tile(32)
-	btn.custom_minimum_size.y = 37
+	btn.custom_minimum_size = Vector2(48, 37)
 	btn.set_meta("ra3_skip", true)
 	btn.tooltip_text = "%s\n%s" % [text, tip]
 	btn.set_meta("base_tooltip",btn.tooltip_text)
@@ -2377,27 +2377,27 @@ func _add_cmd(grid: GridContainer, text: String, id: String, tip: String) -> voi
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.position = Vector2(5, 1)
+		icon.position = Vector2(13, 1)
 		icon.size = Vector2(21, 20)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(icon)
 	else:
 		var gl: Control = CmdGlyph.new(id, 18)
-		gl.position = Vector2(6, 2)
+		gl.position = Vector2(14, 2)
 		btn.add_child(gl)
 	var captions := {"exclude":"排除", "reverse_attack":"倒退", "selectall":"全选", "center":"聚焦", "centerbase":"基地", "attack_move":"攻移"}
 	var caption := kit.make_label(captions.get(id, text.get_slice(" (", 0)), 10)
 	caption.name = "CommandCaption"
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.position = Vector2(0, 20)
-	caption.size = Vector2(32, 16)
+	caption.size = Vector2(48, 16)
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(caption)
 	var hk := _cmd_hotkey(id)
 	if not hk.is_empty():
 		var hl: Label = kit.ra_label(hk, 8, kit.RA_CYAN_DIM)
 		hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hl.position = Vector2(22, 0)
+		hl.position = Vector2(38, 0)
 		btn.add_child(hl)
 		btn.set_meta("hotkey_label",hl)
 	cmd_buttons[id] = btn
@@ -3416,6 +3416,9 @@ func _compute_build_state(bid: String) -> Dictionary:
 	var country_reason: String = battle.country_block_reason(bid)
 	if not country_reason.is_empty():
 		return { "ok": false, "reason": country_reason }
+	var cnc4_reason: String = battle.cnc4_structure_block_reason(bid, "ally")
+	if not cnc4_reason.is_empty():
+		return { "ok": false, "reason": cnc4_reason }
 	if GameData.is_ra2(bid):
 		var owned := _owned_building_ids()
 		if bid in SovietBuild.PRODUCTS and "R3S_CRANE" in owned and not "R3S_YARD" in owned:owned=owned+["R3S_YARD"]
@@ -3523,10 +3526,10 @@ func _producer_for(uid: String):
 		if is_instance_valid(active) and active.buildable.has(uid):
 			return active
 	var b = battle.selected_building
-	if is_instance_valid(b) and b.side == "ally" and _factory_matches_deck(b, prod_tab) and not b.is_refinery() and not b.is_dead() and not b.under_construction and (b.buildable as Array).has(uid):
+	if is_instance_valid(b) and b.side == "ally" and _factory_matches_deck(b, prod_tab) and not b.is_refinery() and not b.is_dead() and not b.under_construction and not b._is_ra3_unpacking() and (b.buildable as Array).has(uid):
 		return b
 	for node in get_tree().get_nodes_in_group("ally_buildings"):
-		if is_instance_valid(node) and _factory_matches_deck(node, prod_tab) and not node.is_refinery() and not node.is_dead() and not node.under_construction and (node.buildable as Array).has(uid):
+		if is_instance_valid(node) and _factory_matches_deck(node, prod_tab) and not node.is_refinery() and not node.is_dead() and not node.under_construction and not node._is_ra3_unpacking() and (node.buildable as Array).has(uid):
 			return node
 	# 仍在施工的唯一生产建筑也应给出具体原因，而不是声称没有该建筑。
 	for node in get_tree().get_nodes_in_group("ally_buildings"):

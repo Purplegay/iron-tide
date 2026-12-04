@@ -1,5 +1,6 @@
 shader_type canvas_item;
-render_mode unshaded, blend_disabled;
+// 输出 alpha 固定为 1。保持混合开启，避免离屏局部复制后迷雾和字体失去透明度。
+render_mode unshaded, blend_mix;
 
 uniform sampler2D scene : hint_screen_texture, repeat_disable, filter_nearest;
 uniform float intensity = 100.0;

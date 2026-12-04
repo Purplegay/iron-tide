@@ -35,7 +35,7 @@ static func entries(unit) -> Array:
 				if not second.has(spec[0]):continue
 				if spec[0] in ["bulkhead_shield","pressure_shield","water_relay_shield"] and second.get("side",unit.side)!=unit.side:continue
 				add(rows,spec[1],second[spec[0]])
-		if unit.unit_id == "DRED":
+		if unit.unit_id == "DMISL":
 			add(rows,"护航弹仓",preload("res://scripts/units/expansion_2_dread.gd").shield(unit))
 	if s.has("expedition_shield") and preload("res://scripts/expedition/rules.gd").eligible(unit):add(rows,"远征护盾",s.expedition_shield)
 	if BattleRequest.extensions_enabled():
@@ -103,7 +103,7 @@ static func summary(unit, panel := true) -> Dictionary:
 			return EMPTY
 		if not s.has("convoy_rescue_shield") and not s.has("furnace_prone") and not s.has(Unit.TankHero.Shield.KEY) \
 				and not s.has("progression_v2") and not s.has("expedition_shield") and not s.has("boris_radio_shield") \
-				and not s.has("commando_hero_v2") and not s.has("peregrine") and not s.has("leizhu") \
+				and not s.has("commando_hero_v2") and not s.has("peregrine") and not s.has("leizhu") and not s.has("tungsten") and not s.has("sparkcore") \
 				and not s.has("iron_left") and not s.has("rescue_shield") and not s.has("psi_shield"):
 			var v1 = s.get("progression_v1")
 			if v1 == null or (not v1.has("mirror_shield") and not v1.has("scrap")):

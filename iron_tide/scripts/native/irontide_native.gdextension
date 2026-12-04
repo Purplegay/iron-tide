@@ -1,0 +1,10 @@
+[configuration]
+
+entry_symbol = "irontide_native_init"
+compatibility_minimum = "4.2"
+reloadable = false
+
+[libraries]
+
+windows.debug.x86_64 = "res://scripts/native/bin/libirontide_native.windows.x86_64.dll"
+windows.release.x86_64 = "res://scripts/native/bin/libirontide_native.windows.x86_64.dll"

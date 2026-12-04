@@ -142,7 +142,12 @@ func _process(dt:float) -> void:
 			if bw.is_finite() and not bw.is_zero_approx(): position = bw
 			else: position = unit._weapon_muzzle()
 		elif unit is Building:
-			position = unit._weapon_muzzle()
+			if unit._cnc4_model != null and not muzzle_name.is_empty() and unit._cnc4_model.has_method("bone_world"):
+				var bbw: Vector2 = unit._cnc4_model.bone_world(muzzle_name)
+				if bbw.is_finite(): position = bbw
+				else: position = unit._weapon_muzzle()
+			else:
+				position = unit._weapon_muzzle()
 	if follow_target and AlliedAbilities.alive(victim):end_point=endpoint(victim)
 	visible=battle.position_visible_to("ally",position) or battle.position_visible_to("ally",end_point)
 	if harpoon and not is_custom_laser and AlliedAbilities.alive(unit) and AlliedAbilities.alive(victim):

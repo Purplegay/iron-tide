@@ -16,6 +16,7 @@ import threading
 import time
 import zipfile
 
+import package_compact
 import package_snapshot
 from package_progress import (
     GodotExportProgressParser,
@@ -33,6 +34,10 @@ PCK_IGNORED_PREFIXES = (
     'tests/',
     'assets/ra3/ui/red_alert/native_audio/raw/',
     'assets/ra3/ui/red_alert/native_audio/converted/snr/',
+    'scripts/native/src/',
+    'scripts/native/include/',
+    'scripts/native/bin/',
+    'scripts/native/build.ps1',
 )
 
 
@@ -461,7 +466,7 @@ name="Windows Friends"
 platform="Windows Desktop"
 runnable=true
 export_filter="all_resources"
-include_filter="*.json,*.csv,*.txt,*.v3d,*.bin"
+include_filter="*.json,*.csv,*.txt,*.v3d,*.bin,*.gdextension"
 exclude_filter="tests/*,*.md"
 script_export_mode=2
 [preset.0.options]
@@ -549,11 +554,24 @@ application/icon="res://icon.ico"
         sub_ratio=0.0,
         detail='核验 IronTide.pck',
     )
+    baseline = root / 'original.pck' if os.getenv('IRON_TIDE_KEEP_BASELINE') == '1' else None
+    duplicates, saved = package_compact.compact(package / 'IronTide.pck', baseline)
+    progress.log(f'PCK 无损去重 {duplicates:,} 项，节省 {saved:,} 字节，全部资源逐字节回读通过')
     pck_size = (package / 'IronTide.pck').stat().st_size
     assert pck_size > 100_000_000, f'IronTide.pck too small: {pck_size}'
     progress.update(stage_ratio=0.96, sub_ratio=0.25, detail='核验 IronTide.pck 资源完整性')
     pck_entries_count, pck_checked_count = verify_pck_completeness(package / 'IronTide.pck', unique_paths)
     progress.log(f'PCK verified: {pck_checked_count:,} snapshot runtime files matched across {pck_entries_count:,} PCK entries')
+    native_dll_src = project / 'scripts/native/bin/libirontide_native.windows.x86_64.dll'
+    if native_dll_src.is_file():
+        for dst_rel in (
+            Path('libirontide_native.windows.x86_64.dll'),
+            Path('scripts/native/bin/libirontide_native.windows.x86_64.dll'),
+        ):
+            dst_dll = package / dst_rel
+            if not dst_dll.is_file():
+                dst_dll.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(native_dll_src, dst_dll)
     exe_size = (package / 'IronTide.exe').stat().st_size
     progress.update(stage_ratio=0.97, sub_ratio=0.4, detail='复制许可证与说明文件')
     for name in ['Godot-LICENSE.txt', 'Godot-THIRD-PARTY.txt']:

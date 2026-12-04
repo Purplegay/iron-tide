@@ -53,9 +53,11 @@ func _run() -> void:
 	charge.special.c4_left = 1.0
 	for obj in [unit, lab, charge]:
 		temporal.sync(obj)
-	var hull: ShaderMaterial = st._unit_proxies[tank.get_instance_id()].mat
-	var passive := hull.shader
-	var texture_before = hull.get_shader_parameter("sprite_tex")
+	var parts: Dictionary = st._unit_proxies[tank.get_instance_id()].ordinary.parts
+	var hull: MeshInstance3D = parts.body
+	var turret: MeshInstance3D = parts.turret
+	var passive := hull.material_override as ShaderMaterial
+	var texture_before = passive.get_shader_parameter("armor_tex")
 	var lift = preload("res://scripts/units/yuriko.gd")
 	lift.apply_lift_material(tank)
 	st._sync_entities(0.0)
@@ -67,10 +69,11 @@ func _run() -> void:
 	_check(model.has("native") and model.has("status_value") and is_equal_approx(model.status_value.x, 1.35), "frozen model")
 	_check(not peer.has("status_value"), "peer isolated")
 	_check(model.get("status_ghosts", []).size() >= 2, "split pair")
-	_check(hull == sprite.quad.material_override and hull.shader != passive, "active billboard keeps live material")
-	_check(texture_before != null and hull.get_shader_parameter("sprite_tex") == texture_before, "active texture retained")
-	_check(sprite.quad.material_override.get_shader_parameter("stage_status") == Vector4(0,0,0,2), "lift hull")
-	_check(sprite.tur_quad.material_override.get_shader_parameter("stage_status") == Vector4(0,0,0,2), "lift turret")
+	var active := hull.material_override as ShaderMaterial
+	_check(active != passive and active.shader != passive.shader, "lift isolates visible vehicle material")
+	_check(texture_before != null and active.get_shader_parameter("armor_tex") == texture_before, "active texture retained")
+	_check(active.get_shader_parameter("stage_status") == Vector4(0,0,0,2), "lift hull")
+	_check(turret.material_override.get_shader_parameter("stage_status") == Vector4(0,0,0,2), "lift turret")
 	_check(red.quad.material_override.get_shader_parameter("stage_status") == Vector4(0,0,0,1), "HighRed")
 	_check(c4.quad.material_override.get_shader_parameter("stage_status") == Vector4(0,0,1,0), "charge")
 	if model.get("status_ghosts", []).size() >= 2:
@@ -94,11 +97,11 @@ func _run() -> void:
 	for obj in [unit, lab, charge]:
 		temporal.sync(obj)
 	st._sync_entities(0.0)
-	_check(hull.shader == passive and hull.get_shader_parameter("sprite_tex") == texture_before, "passive billboard restored")
+	_check(hull.material_override == passive and passive.get_shader_parameter("armor_tex") == texture_before, "passive hull restored")
 	_check(not model.has("status_ghosts") and not model.has("status_value"), "thawed")
 	_check(red.quad.material_override.get_shader_parameter("stage_status") == Vector4.ZERO, "mark cleared")
 	_check(is_equal_approx(c4.status_value.z, 0.1), "countdown pulse")
-	_check(sprite.tur_quad.material_override.get_shader_parameter("stage_status") == Vector4.ZERO, "lift cleared")
+	_check(turret.material_override == passive and not sprite.has("status_value"), "lift cleared")
 	var crawler = world._place_building("C4GDI_CRAWLER", "ally", center + Vector2(260, 140), true)
 	crawler.special.airstrike_mark = {}
 	temporal.sync(crawler)

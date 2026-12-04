@@ -178,15 +178,21 @@ func reload() -> void:
 	_load_yr_pack("ra3_t1_repair_audio.json")
 	_load_yr_pack("ra3_t1_extra_audio.json")
 	_load_yr_pack("ra3_t1_protocol_audio.json")
+	_load_yr_pack("ra3_protocol_fx_audio.json")
 	_load_yr_pack("ra3_t1_protocol_ui_audio.json")
 	_load_json("ra3_soviet_protocols.json")
 	_load_yr_pack("cnc4_mining.json")
+	_load_yr_pack("native_voices.json")
 	var cnc4_units: Dictionary = _load_json("cnc4_commander.json").units
 	for uid in cnc4_units:
 		var entry: Dictionary = unit_index.get(uid,building_index.get(uid,{}))
 		var weapons: Dictionary = cnc4_units[uid].weapons
 		if weapons.has("primary") and entry.has("weapon"):
 			apply_xml_weapon(entry.weapon,weapons.primary)
+			# 目标选择使用副炮射程，弹药与开火由独立炮位维护。
+			if entry.has("cnc4_secondary_weapon") and not entry.has("cnc4_machine_gun") and not entry.weapon.get("ra2_aa",false):
+				entry.anti_air_weapon = entry.cnc4_secondary_weapon
+				entry.elite_anti_air_weapon = entry.anti_air_weapon
 			if weapons.has("paired"): apply_xml_weapon(entry.weapon.cnc4_paired_weapon,weapons.paired)
 		for key in ["hp","build_time","sight","speed"]:
 			if cnc4_units[uid].has(key):
@@ -211,6 +217,7 @@ func reload() -> void:
 	yuriko.unit.voice=raw_docs["ra3_yuriko_sounds.json"].voice
 	unit_index["YURIKO"] = yuriko.unit
 	ra2_art["YURIKO"] = {"cameo":"res://assets/ra3/yuriko/Portrait_Japan_Yuriko_01.png"}
+	preload("res://scripts/rules/native_combat.gd").install(self)
 	ra2_warheads["virusgas"] = preload("res://data/yr_virus_cloud.json").data.warhead
 	rebuild_static_combat_rules()
 
@@ -276,13 +283,48 @@ func catalog_sort_id(id: String) -> String:
 		return "ADOG"
 	return id
 
+## Stable native roster order grouped by unlock/use; extension entries stay last.
+## RA3 Soviet & Allied extension order follows RA3 Uprising 1.1 retail LogicCommandSet slots.
+## C&C4 GDI order follows EA Tiberian Twilight BuildAllGDIStructures / BuildAllGDIUnitsUniversal / BuildAllGDIUnits (T1 -> T2 -> T3).
+const CATALOG_ORDER := {
+	"building": [
+		"GAPOWR", "GAPILE", "GAREFN", "GAWEAP", "GAAIRC", "GAYARD", "GADEPT", "GATECH", "GAROBO", "GAOREP",
+		"NAPOWR", "NAHAND", "NAREFN", "NAWEAP", "NARADR", "NAYARD", "NADEPT", "NATECH", "NANRCT", "NAINDP",
+		"R3S_POWER", "R3S_BARR", "R3S_REF", "R3S_FACT", "R3S_NAV", "R3S_AIR", "R3S_REACTOR", "R3S_LAB", "R3S_CRANE",
+		"C4GDI_MINING_STATION"
+	],
+	"defense": [
+		"NAWALL", "NALASR", "NABNKR", "NAFLAK", "TESLA", "NAIRON", "NAMISL",
+		"GAWALL", "GAPILL", "NASAM", "ATESLA", "GTGCAN", "GAGAP", "GASPYSAT", "GACSPH", "GAWEAT",
+		"R3S_WALL", "R3S_SENTRY", "R3S_AA", "R3S_COIL", "R3S_IRON", "R3S_VAC",
+		"C4GDI_BUNKER", "C4GDI_GUARDIAN", "C4GDI_MISSILE",
+		"C4GDI_TUNNEL", "C4GDI_FALCON", "C4GDI_FOCUS",
+		"C4GDI_SKYSTRIKE", "C4GDI_CRYSTAL_SHIELD", "C4GDI_ION_CANNON"
+	],
+	"unit": [
+		"E1", "INIT", "GGI", "ADOG", "ENGINEER", "YENGINEER", "JUMPJET", "GHOST", "SPY", "YURI", "CLEG", "TANY", "SNIPE", "CCOMAND", "PTROOP",
+		"CMIN", "MTNK", "LTNK", "FV", "YTNK", "ROBO", "SHAD", "TNKD", "SREF", "MGTK", "BFRT", "AMCV", "ORCA", "BEAG", "LCRF", "DEST", "DLPH", "AEGIS", "CARRIER",
+		"E2", "SOV_DOG", "SENGINEER", "FLAKT", "SHK", "IVAN", "TERROR", "DESO", "BORIS", "CIVAN",
+		"HARV", "HTNK", "HTK", "DRON", "V3", "APOC", "TTNK", "DTRUCK", "ZEP", "SCHP", "SMCV", "SAPC", "SUB", "HYD", "SQD", "DRED",
+		"R3S_BEAR", "R3S_CONS", "R3S_FLAK", "R3S_ENG", "R3S_BIKE", "R3S_TROOP", "R3S_DESOL", "R3S_NAT",
+		"R3S_MINER", "R3S_SPUT", "R3S_DRONE", "R3S_SICKLE", "R3S_RAY", "R3S_FROG", "R3REAPER", "R3S_HAMMER", "R3S_GRIND", "R3TESLA", "R3S_V4", "R3APOC", "R3S_AKULA", "R3S_DREAD", "R3S_MCV",
+		"R3S_TWIN", "R3S_MIG", "R3S_KIROV",
+		"R3MIRAGE", "R3FUTURE", "R3HARBINGER",
+		"C4GDI_ENGINEER",
+		"C4GDI_TALON", "C4GDI_HUNTER", "C4GDI_WOLF", "C4GDI_TITAN", "C4GDI_STRIKER", "C4GDI_BULLDOG",
+		"C4GDI_DEFENDER", "C4GDI_TROOPER", "C4GDI_ENFORCER", "C4GDI_DOZER", "C4GDI_LANCER", "C4GDI_SPARTAN",
+		"C4GDI_ORCA", "C4GDI_SHEPPARD", "C4GDI_HURRICANE", "C4GDI_SPANNER", "C4GDI_PALADIN",
+		"C4GDI_SHOCKWAVE", "C4GDI_SANDSTORM", "C4GDI_COMMANDO",
+		"C4GDI_RAIDER", "C4GDI_ARMADILLO",
+		"C4GDI_HAMMERHEAD", "C4GDI_FIREHAWK", "C4GDI_CONDUCTOR",
+		"C4GDI_MAMMOTH", "C4GDI_REFRACTOR", "C4GDI_MASTODON",
+		"C4GDI_CAPTAIN", "C4GDI_RHINO", "C4GDI_JUGGERNAUT",
+		"C4GDI_THUNDERHEAD", "C4GDI_ARCHANGEL", "C4GDI_KODIAK"
+	]
+}
+
 func catalog_sorted(ids: Array, category: String) -> Array:
-	# Stable native roster order grouped by unlock/use; extension entries stay last.
-	var order: Array = {
-		"building": ["GAPOWR", "GAPILE", "GAREFN", "GAWEAP", "GAAIRC", "GAYARD", "GADEPT", "GATECH", "GAROBO", "GAOREP", "NAPOWR", "NAHAND", "NAREFN", "NAWEAP", "NARADR", "NAYARD", "NADEPT", "NATECH", "NANRCT", "NAINDP"],
-		"defense": ["NAWALL", "NALASR", "NABNKR", "NAFLAK", "TESLA", "NAIRON", "NAMISL", "GAWALL", "GAPILL", "NASAM", "ATESLA", "GTGCAN", "GAGAP", "GASPYSAT", "GACSPH", "GAWEAT"],
-		"unit": ["E1", "INIT", "GGI", "ADOG", "ENGINEER", "YENGINEER", "JUMPJET", "GHOST", "SPY", "YURI", "CLEG", "TANY", "SNIPE", "CCOMAND", "PTROOP", "CMIN", "MTNK", "LTNK", "FV", "YTNK", "ROBO", "SHAD", "TNKD", "SREF", "MGTK", "BFRT", "AMCV", "ORCA", "BEAG", "LCRF", "DEST", "DLPH", "AEGIS", "CARRIER", "E2", "SOV_DOG", "SENGINEER", "FLAKT", "SHK", "IVAN", "TERROR", "DESO", "BORIS", "CIVAN", "HARV", "HTNK", "HTK", "DRON", "V3", "APOC", "TTNK", "DTRUCK", "ZEP", "SCHP", "SMCV", "SAPC", "SUB", "HYD", "SQD", "DRED"]
-	}.get(category, [])
+	var order: Array = CATALOG_ORDER.get(category, [])
 	var result := ids.duplicate()
 	result.sort_custom(func(a, b):
 		var ai := order.find(catalog_sort_id(str(a)))

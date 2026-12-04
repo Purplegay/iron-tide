@@ -46,17 +46,31 @@ static func _emitter(kind: String) -> CPUParticles3D:
 		p.lifetime = 0.5
 		p.scale_amount_min = 70.0
 		p.scale_amount_max = 70.0
-		p.color = Color(1.0,0.5,0.25,0.85)
+		# SovietPowerGlow, SAGE radians and 30 Hz angular speed.
+		p.angle_min = rad_to_deg(1.0)
+		p.angle_max = rad_to_deg(3.0)
+		p.angular_velocity_min = rad_to_deg(-3.0)
+		p.angular_velocity_max = rad_to_deg(3.0)
+		var pulse := Gradient.new()
+		pulse.offsets = PackedFloat32Array([0.0,0.1,1.0])
+		var base := Color(1.0,0.501961,0.25098)
+		pulse.colors = PackedColorArray([base,Color(0.94902,0.482353,0.258824),base])
+		p.color_ramp = pulse
+		p.color = Color(1,1,1,0.85)
 	else:
 		var steam := kind == "steam"
 		p.amount = 50 if steam else 100
-		p.lifetime = 5.0 if steam else 3.333
-		p.lifetime_randomness = 0.46 if steam else 0.4
+		p.lifetime = 5.0 if steam else 100.0 / 30.0
+		p.lifetime_randomness = 70.0 / 150.0 if steam else 0.4
+		p.angle_min = rad_to_deg(-0.5)
+		p.angle_max = rad_to_deg(0.5)
+		if not steam:
+			p.gravity.y = -0.01 * 30.0 * 30.0
 		p.initial_velocity_min = 30.0
 		p.initial_velocity_max = 30.0
 		p.scale_amount_min = 10.0 if steam else 7.0
 		p.scale_amount_max = 30.0 if steam else 12.0
-		p.anim_offset_max = 1.0
+		p.anim_offset_max = 1.0 if steam else 0.0
 		p.anim_speed_max = 0.001 if steam else 0.4
 		p.anim_speed_min = p.anim_speed_max
 		var ramp := Gradient.new()
@@ -64,7 +78,8 @@ static func _emitter(kind: String) -> CPUParticles3D:
 		if steam:
 			ramp.colors = PackedColorArray([Color(0.78,0.47,0,0),Color(0.145,0.145,0.145,0.34),Color(0.19,0.19,0.19,1),Color(0.18,0.18,0.18,0.5),Color(0.16,0.16,0.16,0)])
 		else:
-			ramp.colors = PackedColorArray([Color(1,1,1,0),Color(1,1,1,0.5),Color(1,1,1,0.39),Color(1,1,1,0.28),Color(1,1,1,0)])
+			ramp.offsets = PackedFloat32Array([0.0,0.09,1.0])
+			ramp.colors = PackedColorArray([Color(1,1,1,0),Color(1,1,1,0.5),Color(1,1,1,0)])
 		p.color_ramp = ramp
 	return p
 
@@ -73,7 +88,7 @@ static func sync(rec: Dictionary, b, model, producing := false) -> void:
 	if not SITES.has(id): return
 	var body: Node3D = rec.native
 	var group := body.get_node_or_null("AmbientFX") as Node3D
-	var active: bool = b.hp > 0 and not b.under_construction and model._buildup_left <= 0 and model._repack_left <= 0
+	var active: bool = not b._power_warning_visible and b.hp > 0 and not b.under_construction and b._cnc4_unpack_left <= 0 and model._buildup_left <= 0 and model._repack_left <= 0
 	if not active:
 		if group: group.hide()
 		if body.has_node("ProductionFX"): body.get_node("ProductionFX").hide()
@@ -95,6 +110,8 @@ static func sync(rec: Dictionary, b, model, producing := false) -> void:
 					p.hide()
 					continue
 				p.position = model.rig.get_bone_global_pose(bone).origin
+				if site[1] == "glow":
+					p.position.y += 5.0 # SovietPowerGlow cylinder offset, SAGE Z -> Godot Y.
 	group.show()
 	# The damage draw replaces these ambient layers. The small reactor keeps its main draw.
 	var damaged: bool = model._dmg_active and id != "R3S_POWER"

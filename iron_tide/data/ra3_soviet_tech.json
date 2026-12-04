@@ -1151,7 +1151,7 @@
       "role_name": "空军",
       "cost": 1000,
       "build_time": 10.0,
-      "hp": 240.0,
+      "hp": 200.0,
       "armor": "air",
       "ra2_armor": "light",
       "speed": 315.0,
@@ -1708,7 +1708,7 @@
         "structure",
         "power"
       ],
-      "desc": "红警3 · 苏联 超级反应堆",
+      "desc": "红警3 · 苏联 超级反应堆，提供高额电力，建成后被摧毁会引发核爆波及周围敌我单位与建筑",
       "ra2": true,
       "foundation": "4x4",
       "ra2_prereq": [

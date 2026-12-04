@@ -26,8 +26,8 @@ def export_models(SRC, OUT, UNITS, icons):
     raw={(a['asset'],a['part']):a['file'] for a in ex['files']}
     for uid,label,xml,stem,container,skel in UNITS:
         out=OUT/uid;out.mkdir(parents=True,exist_ok=True)
-        obj=ET.parse(xml).find('.//{*}GameObject')
-        words=set(re.findall(r'[a-zA-Z][a-zA-Z0-9_]+',xml.read_text(encoding='utf-8-sig')))
+        obj=ET.parse(xml).find('.//{*}GameObject') if xml else None
+        words=set(re.findall(r'[a-zA-Z][a-zA-Z0-9_]+',xml.read_text(encoding='utf-8-sig'))) if xml else set()
         names={poid(s):s for s in words}
         for w in list(words):
             for i in range(1,11):
@@ -78,6 +78,7 @@ def export_models(SRC, OUT, UNITS, icons):
                 channels.append(dict(bone=c['pivot'],type=c['channel_type_name'],frames=v if c['vector_length']>1 else [x[0] for x in v]))
             key=path.stem.removeprefix('W3DAnimation_').removeprefix(stem+'_');clips[key]=dict(fps=r['fps'],frames=r['frames'],channels=channels)
         dump(out/'skin.json',dict(bones=bones,meshes=meshes));dump(out/'animations.json',clips)
+        if icons is None: continue
         for prop,key in [('SelectPortrait','portrait'),('ButtonImage','button')]:
             icon=icons/('PackedTextureImage_'+str(obj.get(prop))+'.png')
             if icon.exists(): shutil.copyfile(icon,out/(key+'.png'))
@@ -137,7 +138,7 @@ def catalog():
         ranks['armor']={n.get('Damage'):float(n.get('Percent'))/100 for a in reversed(chain) for n in a.findall('{*}Armor')}
         pack['units'].append(dict(id=uid,name=label+'（RA3）',faction='soviet',role='vehicle',role_name=label,extension_only=True,expansion='ra3_uprising',ra3_native=True,soviet_ra3=ranks,
           cost=int(obj.find('.//{*}BuildCost').get('Amount')),build_time=float(obj.get('BuildTime')),production_seconds_native=True,hp=float(obj.find('.//{*}ActiveBody').get('MaxHealth')),
-          armor='heavy',ra2_armor='heavy',ra3_armor=armor,speed=speed,radius=30 if uid=='R3APOC' else 22,sight=float(obj.get('VisionRange','500'))*1.5,tags=['vehicle'],built_at='NAWEAP',ra2_prereq=['NAWEAP'],
+          armor='heavy',ra2_armor='heavy',ra3_armor=armor,speed=speed,radius=30 if uid=='R3APOC' else 22,sight=ranks['vision_native']*1.5,tags=['vehicle'],built_at='NAWEAP',ra2_prereq=['NAWEAP'],
           move=dict(speed=speed,rot=180/float(loc.get("TurnTimeSeconds").rstrip("s")),accel_time=float(loc.get("AccelerationSeconds").rstrip("s")),accelerates=True,turret=True,crusher=uid!='R3REAPER',movement_zone='Normal'),voice=voice,desc=desc,
           weapon=dict(damage=float(nug.get('Damage')),cooldown=seconds('ClipReloadTime'),range=float(w.get('AttackRange'))*1.5,min_range=0,projectile_speed=0,attack_type='cannon',ra2_aa=uid=='R3REAPER',ra2_ag=True,ra2_warhead='RA3_EXPANSION',burst=int(w.get('ClipSize')),burst_delay=seconds('FiringDuration'))))
         skill_icons={'R3TESLA':['SUA_TeslaTrooper_EMP','SUA_TeslaTank_MainGuns'],'R3APOC':['SUA_Apoctank_MagneticHarpoon','SUA_Apoctank_Cannons'],'R3REAPER':['SUA_Reaper_Jump']}

@@ -200,6 +200,7 @@ func restore(world, snapshot: Dictionary) -> void:
 		var object = objects[index]
 		if record.kind in ["unit", "building"]:
 			var data: Dictionary = decode(record.fields.data)
+			preload("res://scripts/rules/native_combat.gd").upgrade_data(data)
 			var side: String = record.fields.side
 			if record.kind == "unit": object.setup(data, side, record.position, layout)
 			else: object.setup(data, side, record.position, world, true)
@@ -214,8 +215,11 @@ func restore(world, snapshot: Dictionary) -> void:
 	world.units = world.units.filter(func(u): return is_instance_valid(u))
 	world.buildings = world.buildings.filter(func(b): return is_instance_valid(b))
 	if is_instance_valid(world.skirmish_ai):
-		world.skirmish_ai.tuning = GameData.skirmish_ai_tuning(world.skirmish_ai.difficulty)
-		world.skirmish_ai._build_unit_pool()
+		if world.skirmish_ai.has_method("on_snapshot_restored"):
+			world.skirmish_ai.on_snapshot_restored()
+		else:
+			world.skirmish_ai.tuning = GameData.skirmish_ai_tuning(world.skirmish_ai.difficulty)
+			world.skirmish_ai._build_unit_pool()
 	LightningStorm.restore(world)
 	if world.allied_state.has("cnc4_crawler_class"):
 		world.cnc4_crawler_class = str(world.allied_state["cnc4_crawler_class"])
@@ -236,7 +240,9 @@ func restore(world, snapshot: Dictionary) -> void:
 			object.collision_layer = record.collision[0]
 			object.collision_mask = record.collision[1]
 		if object is Unit or object is Building:
+			preload("res://scripts/rules/native_combat.gd").restore(object)
 			GameData.apply_hollywood_fx(object.data)
+			preload("res://scripts/units/ra3_soviet.gd").restore_ranges(object)
 			# Paint depends on house faction, campaign rooms and control state decoded after actor setup.
 			object.refresh_house_color()
 		if object is Unit:
@@ -292,6 +298,18 @@ func restore(world, snapshot: Dictionary) -> void:
 			if object.unit_id == "FV":
 				object.logistics.capacity = 1
 				object.logistics.size_limit = 1
+			if object.unit_id in ["C4GDI_THUNDERHEAD","C4GDI_PALADIN"]:
+				Cnc4GdiAbilities.apply_mode(object,true)
+			if object.unit_id in ["C4GDI_MAMMOTH","C4GDI_MASTODON","C4GDI_HAMMERHEAD","C4GDI_FIREHAWK","C4GDI_KODIAK"]:
+				var guns: Dictionary = GameData.get_unit(object.unit_id)
+				object.data = object.data.duplicate(true)
+				for key in ["cnc4_secondary_weapon","anti_air_weapon","elite_anti_air_weapon"]:
+					if guns.has(key): object.data[key] = guns[key]
+				object._has_anti_air_weapon = guns.has("anti_air_weapon")
+				if object._has_anti_air_weapon: object._simple_loadout = false
+				object.weapon = object.weapon.duplicate()
+				object.weapon.ra2_aa = guns.weapon.ra2_aa
+				object.data.weapon = object.weapon
 			object._refresh_weapon_derived()
 			if object.unit_id == "BORIS": preload("res://scripts/units/soviet_specials.gd").restore_boris_reload(object)
 			AlliedAbilities.refresh_ifv_art(object)
@@ -453,6 +471,7 @@ func restore(world, snapshot: Dictionary) -> void:
 		world.TimeShift.bounds(world,1 if phase==3 else 2 if phase==4 else 0,phase in [1,2])
 		world.TimeShift.Story.recover_base_miner(world)
 		world.TimeShift.sync_crossing_visual(world, world.allied_state.time_shift)
+	preload("res://scripts/render/native_fx.gd").restore_husks(world)
 	world._update_depth_order()
 	if world.fog != null:
 		world.fog._scouts.clear()

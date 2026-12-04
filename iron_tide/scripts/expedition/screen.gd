@@ -1032,7 +1032,7 @@ func build_routes() -> void:
 		if route.task=="boss":mission_box.add_child(label(boss_preview(run.stage),13,Style.WARN))
 		var tactic:=preload("res://scripts/expedition/elite_tactics.gd").preview(str(route.get("elite_tactic","")))
 		if not tactic.is_empty():mission_box.add_child(label(tactic,13,Style.WARN))
-		if int(run.get("intel_stage",0))==int(run.stage):mission_box.add_child(label(Campaign.wave_intel(run.stage,route),13,Style.CYAN))
+		if int(run.get("intel_stage",0))==int(run.stage):mission_box.add_child(label(Campaign.wave_intel(run.stage,route,int(run.get("cycle",1))),13,Style.CYAN))
 
 		# 完整保留：绿色可动全息敌援预览（Research.GreenModel）
 		preload("res://scripts/expedition/research.gd").intel_panel(self,box,run,route)

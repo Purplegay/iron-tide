@@ -191,8 +191,9 @@ static func _weapon_cache_key(weapon: Dictionary) -> String:
 	var cnc4 := str(weapon.get("cnc4_category", ""))
 	var at := str(weapon.get("attack_type", ""))
 	var aa := "1" if can_hit_air(weapon) else "0"
+	var ag := "0" if (weapon.get("ra2_ag", true) == false or GameData.projectile_blocks_ground(str(weapon.get("ra2_projectile", "")))) else "1"
 	var rng := int(roundf(float(weapon.get("range", 0.0))))
-	return "%s|%s|%s|%s|%d" % [cnc4, wh, at, aa, rng]
+	return "%s|%s|%s|%s|%s|%d" % [cnc4, wh, at, aa, ag, rng]
 
 ## 计算单把武器对 5 大战术桶的典型倍率（已过滤 special_1 / special_2 噪点）
 static func weapon_bucket_scores(weapon: Dictionary) -> Dictionary:
@@ -203,17 +204,18 @@ static func weapon_bucket_scores(weapon: Dictionary) -> Dictionary:
 		return _weapon_profile_cache[key]
 	var scores := {"infantry": 1.0, "light": 1.0, "heavy": 1.0, "building": 1.0, "air": 0.0}
 	var aa := can_hit_air(weapon)
+	var ag: bool = not (weapon.get("ra2_ag", true) == false or GameData.projectile_blocks_ground(str(weapon.get("ra2_projectile", ""))))
 	if weapon.has("cnc4_category"):
 		var cat := str(weapon.cnc4_category).to_upper()
 		if cat == "MISSILE":
 			cat = "ROCKET"
 		var rules_armor: Dictionary = Cnc4Progression.Commander.rules().armor
-		scores["infantry"] = float(rules_armor.get("light", {}).get(cat, 1.0))
-		scores["light"] = float(rules_armor.get("light", {}).get(cat, 1.0))
+		scores["infantry"] = float(rules_armor.get("light", {}).get(cat, 1.0)) if ag else 0.0
+		scores["light"] = float(rules_armor.get("light", {}).get(cat, 1.0)) if ag else 0.0
 		var mg := float(rules_armor.get("medium_ground", {}).get(cat, 1.0))
 		var hv := float(rules_armor.get("heavy", {}).get(cat, 1.0))
-		scores["heavy"] = maxf(mg, hv)
-		scores["building"] = float(rules_armor.get("reinforced", {}).get(cat, 1.0))
+		scores["heavy"] = maxf(mg, hv) if ag else 0.0
+		scores["building"] = float(rules_armor.get("reinforced", {}).get(cat, 1.0)) if ag else 0.0
 		scores["air"] = float(rules_armor.get("medium_air", {}).get(cat, 1.0)) if aa else 0.0
 	else:
 		var wh := str(weapon.get("ra2_warhead", ""))
@@ -227,17 +229,17 @@ static func weapon_bucket_scores(weapon: Dictionary) -> Dictionary:
 			var v_wood := maxf(0.0, GameData.ra2_verse(wh, "wood"))
 			var v_steel := maxf(0.0, GameData.ra2_verse(wh, "steel"))
 			var v_conc := maxf(0.0, GameData.ra2_verse(wh, "concrete"))
-			scores["infantry"] = v_none * 0.5 + v_flak * 0.25 + v_plate * 0.25
-			scores["light"] = v_light
-			scores["heavy"] = v_med * 0.45 + v_heavy * 0.55
-			scores["building"] = v_wood * 0.25 + v_steel * 0.45 + v_conc * 0.30
+			scores["infantry"] = (v_none * 0.5 + v_flak * 0.25 + v_plate * 0.25) if ag else 0.0
+			scores["light"] = v_light if ag else 0.0
+			scores["heavy"] = (v_med * 0.45 + v_heavy * 0.55) if ag else 0.0
+			scores["building"] = (v_wood * 0.25 + v_steel * 0.45 + v_conc * 0.30) if ag else 0.0
 			scores["air"] = maxf(v_light, v_med) if aa else 0.0
 		else:
 			var at := str(weapon.get("attack_type", "bullet"))
-			scores["infantry"] = multiplier(at, "unarmored")
-			scores["light"] = multiplier(at, "light")
-			scores["heavy"] = (multiplier(at, "medium") + multiplier(at, "heavy")) * 0.5
-			scores["building"] = multiplier(at, "structure")
+			scores["infantry"] = multiplier(at, "unarmored") if ag else 0.0
+			scores["light"] = multiplier(at, "light") if ag else 0.0
+			scores["heavy"] = ((multiplier(at, "medium") + multiplier(at, "heavy")) * 0.5) if ag else 0.0
+			scores["building"] = multiplier(at, "structure") if ag else 0.0
 			scores["air"] = multiplier(at, "air") if aa else 0.0
 	_weapon_profile_cache[key] = scores
 	return scores
@@ -248,6 +250,8 @@ static func counter_ratio(weapon: Dictionary, target) -> float:
 		return -1.0
 	var is_air := (target is Unit) and (target as Unit).is_air_target()
 	if is_air and not can_hit_air(weapon):
+		return -1.0
+	if not is_air and (weapon.get("ra2_ag", true) == false or GameData.projectile_blocks_ground(str(weapon.get("ra2_projectile", "")))):
 		return -1.0
 	if weapon.has("cnc4_category"):
 		return Cnc4GdiAbilities.combat_chain_mult(weapon, target)

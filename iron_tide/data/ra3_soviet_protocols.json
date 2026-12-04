@@ -169,14 +169,14 @@
   "initial": 1,
   "rate": 1.0,
   "threat": {
-    "orange": 12500.0,
-    "red": 37500.0,
+    "orange": 20000.0,
+    "red": 49000.0,
     "max": 50000.0,
     "kill_mult": 0.75,
     "death_mult": 3.0,
     "decay_yellow": 50.0,
     "decay_orange": 150.0,
-    "decay_red": 300.0,
+    "decay_red": 50.0,
     "xp_mult_yellow": 1.0,
     "xp_mult_orange": 1.5,
     "xp_mult_red": 2.0

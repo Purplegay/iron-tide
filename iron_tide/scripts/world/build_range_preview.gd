@@ -10,9 +10,17 @@ const GRAND_REMOTE_PAD_HALF_CELLS := 1.5
 var _signature: Array = []
 var cells: Dictionary = {}
 var edges := PackedVector2Array()
+var edges_rev: int = 0
 var expansion_cells: Dictionary = {}
 var expansion_edges := PackedVector2Array()
+var expansion_edges_rev: int = 0
 var _expansion_signature: Array = []
+var _fast_upd_pf: int = -1
+var _fast_upd_armed := ""
+var _fast_upd_sel_b: Variant = null
+var _fast_upd_sel_u_cnt: int = -1
+var _fast_upd_src_cnt: int = -1
+var _fast_upd_map_sz: float = -1.0
 
 static var _provides_cache: Dictionary = {}
 static var _ally_eligible_cache: Dictionary = {}
@@ -185,14 +193,24 @@ static func selected_base(world) -> bool:
 
 func update(world) -> void:
 	if (world.armed_build.is_empty() and not selected_base(world)) or world.ended:
-		_signature.clear()
-		cells.clear()
-		edges.clear()
+		_fast_upd_pf = -1
+		if not _signature.is_empty() or not cells.is_empty() or not edges.is_empty():
+			_signature.clear()
+			cells.clear()
+			edges.clear()
+			edges_rev += 1
 		clear_expansion()
+		return
+	var armed: String = world.armed_build
+	var cur_pf := Engine.get_physics_frames()
+	var ally_cnt: int = (world._buildings_for_side("ally").size() if world is Battle else world.buildings.size())
+	if armed.is_empty() and _fast_upd_pf == cur_pf and _fast_upd_armed == armed \
+			and is_same(_fast_upd_sel_b, world.selected_building) and _fast_upd_sel_u_cnt == world.selected_units.size() \
+			and _fast_upd_src_cnt == ally_cnt and _fast_upd_map_sz == float(world.map_size) and not _signature.is_empty():
 		return
 	# Base selection uses the first power plant foundation as its reference.
 	# Picking a building switches to that type's exact footprint and Adjacent.
-	var data: Dictionary = GameData.get_building(world.roster_id("GAPOWR") if world.armed_build.is_empty() else world.armed_build)
+	var data: Dictionary = GameData.get_building(world.roster_id("GAPOWR") if armed.is_empty() else armed)
 	var local := Rect2() if data.is_empty() else Placement.aabb(Building.placement_poly(data))
 	var zones := placement_zones(world, data)
 	var distance := source_distance(world, data, data)
@@ -201,12 +219,21 @@ func update(world) -> void:
 		_signature = signature
 		cells = zone_coverage(world, zones, local)
 		edges = boundary(cells, world.BUILD_GRID)
+		edges_rev += 1
 		_expansion_signature.clear()
+	_fast_upd_pf = cur_pf
+	_fast_upd_armed = armed
+	_fast_upd_sel_b = world.selected_building
+	_fast_upd_sel_u_cnt = world.selected_units.size()
+	_fast_upd_src_cnt = ally_cnt
+	_fast_upd_map_sz = float(world.map_size)
 	update_expansion(world, data, local, distance)
 
 func clear_expansion() -> void:
 	expansion_cells.clear()
-	expansion_edges.clear()
+	if not expansion_edges.is_empty():
+		expansion_edges.clear()
+		expansion_edges_rev += 1
 	_expansion_signature.clear()
 
 func update_expansion(world, data: Dictionary, local: Rect2, distance: float) -> void:
@@ -230,6 +257,7 @@ func update_expansion(world, data: Dictionary, local: Rect2, distance: float) ->
 	expansion_cells = coverage(world, future_source, local, distance)
 	for cell in cells: expansion_cells.erase(cell)
 	expansion_edges = boundary(expansion_cells, world.BUILD_GRID)
+	expansion_edges_rev += 1
 
 static func coverage(world, sources: Array[Rect2], local: Rect2, distance: float) -> Dictionary:
 	var result: Dictionary = {}

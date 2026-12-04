@@ -7,9 +7,11 @@ var burst_stride:=1
 var pending_delta:=0.0
 var particle_bank:Dictionary=Pose.definitions.particles
 
-static func show_event(battle:Battle,point:Vector2,event:String,heading:float=0.0):
+static func show_event(battle:Battle,point:Vector2,event:String,heading:float=0.0,actor=null,bone:String=""):
 	if DisplayServer.get_name()=="headless" or not battle.position_visible_to("ally",point):return null
-	if not Ra3World3DStage.is_active_for(battle) and not battle.get_viewport_rect().grow(160).has_point(battle.get_global_transform_with_canvas()*point):
+	var stage_active := Ra3World3DStage.is_active_for(battle)
+	var in_cam: bool = battle.stage_3d.point_in_view(point, false, 0.0, 260.0) if stage_active else Ra3World3DStage.visible_in_ra2_camera(battle, point, 160.0)
+	if not in_cam:
 		# Off-camera combat remains audible without constructing any billboards.
 		if Pose.definitions.effects.has(event):
 			for entry in Particle.child(Pose.definitions.effects[event],"NuggetList").children:
@@ -21,6 +23,15 @@ static func show_event(battle:Battle,point:Vector2,event:String,heading:float=0.
 	if active>=128:return null
 	var fx=load("res://scripts/units/ra3_reaper_particles.gd").new()
 	fx.world=battle;fx.position=point;fx.texture_folder=REAPER_ROOT
+	if stage_active and is_instance_valid(actor) and not (actor is Unit and actor.embarked_in != null):
+		var aid: int = actor.get_instance_id()
+		fx.anchor_actor_id = aid
+		fx.anchor_bone = bone
+		fx.anchor_pending_sync = true
+		var pose: Transform3D = battle.stage_3d.actor_muzzle_pose_3d(aid, bone, -1)
+		if pose != Transform3D.IDENTITY:
+			fx.anchor_pos_3d = pose.origin
+			fx.has_anchor_3d = true
 	if not event.contains("Land") and battle.projectiles_root.get_child_count()>=6:
 		fx.burst_stride=3
 	battle.effects_root.add_child(fx);fx.add_to_group("reaper_particles")
@@ -47,8 +58,12 @@ func burst(id:String,start:float,heading:float=0.0) -> void:
 		var row:Dictionary=rows.back()
 		var cylinder:Dictionary=Particle.child(data,"Volume/Cylinder").get("attrs",{})
 		if not cylinder.is_empty():
-			var disk:=Vector2.from_angle(randf()*TAU)*sqrt(randf())*float(cylinder.get("Radius",0))
-			row.origin+=Vector3(disk.x,0,disk.y)
+			var cyl_r:=maxf(0.0,float(cylinder.get("Radius",0))+float(cylinder.get("RadiusRate",0))*start)
+			var radial:=cyl_r if str(cylinder.get("IsHollow","")).to_lower()=="true" else sqrt(randf())*cyl_r
+			var disk:=Vector2.from_angle(randf()*TAU)*radial
+			var cyl_len:=float(cylinder.get("Length",0))
+			var cyl_y:=randf_range(-0.5,0.5)*cyl_len if cyl_len>0.0 else 0.0
+			row.origin+=Vector3(disk.x,cyl_y,disk.y)
 		if data.attrs.get("Shader","")=="ALPHA_TEST":
 			row.sprite.material.shader=preload("res://shaders/ra3_damage_particle.gdshader")
 		if id.begins_with("Soviet_SickleLand_"):row.gravity=float(Particle.child(data,"Physics/Default").get("attrs",{}).get("Gravity",0.0))

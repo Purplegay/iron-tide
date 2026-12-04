@@ -9,7 +9,7 @@ const TRAINING_SITES := {"GAPILE":"GAPILE", "NAHAND":"GAPILE", "GAWEAP":"GAWEAP"
 const STATUS_TIMERS := ["blackout", "reveal", "chrono_left"]
 const SPY_REFINERIES := ["GAREFN", "NAREFN", "YAREFN"]
 const SPY_POWER := ["GAPOWR", "NAPOWR", "NANRCT", "YAPOWR"]
-const NON_COMBAT_UNITS := {"SPY": true, "ENGINEER": true, "R3S_ENG": true, "SENGINEER": true, "YENGINEER": true}
+const NON_COMBAT_UNITS := {"SPY": true, "ENGINEER": true, "SENGINEER": true, "YENGINEER": true}
 const ANTI_INFANTRY_ONLY_UNITS := {"DOG": true, "SOV_DOG": true, "SNIPE": true}
 const HEAD_GAMES_UNITS := {"VIRUS": true, "TELE": true, "CAOS": true}
 const ChronoFx = preload("res://scripts/world/chrono_miner_fx.gd")
@@ -615,7 +615,8 @@ static func tick_action(unit, delta: float) -> bool:
 			target.heal(absf(float(w.damage)), unit)
 			unit.special.repair_left = float(w.cooldown)
 			Ra2Sfx.play_weapon(w, unit.global_position)
-			Effects.spawn_beam(unit._weapon_muzzle(), target.global_position, Color(0.7, 0.9, 1), "tesla", 1.4, 0.25)
+			var repair_arc := Effects.spawn_beam(unit._weapon_muzzle(), target.global_position, Color(0.7, 0.9, 1), "tesla", 1.4, 0.25)
+			if unit.unit_id == "FV": Effects.bind_stage(repair_arc, unit, target, unit._battle_world())
 		return true
 	if action == "allied_engineer":
 		if BattleRequest.friendly(target.side,unit.side) and target.special.has("ivan_bomb"):

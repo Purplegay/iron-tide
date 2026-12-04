@@ -20,4 +20,9 @@ void fragment(){
 	vec2 noise=texture(detail_map,rot*p+drift).rg+texture(detail_map,transpose(rot)*p+drift).rg;
 	vec2 offset=(noise*2.0-2.0)*displacement.w;
 	COLOR=tint*mix(texture(TEXTURE,cell(frame,UV)+offset),texture(TEXTURE,cell(frame+1.0,UV)+offset),fract(frame));
+#ifdef INVERSE_SOURCE_COLOR
+	// Uprising GpuParticleDistort.fx and CommonParticle.fxh: ZERO / INVSRCCOLOR.
+	vec3 source = pow(clamp(COLOR.rgb, vec3(0.0), vec3(1.0)), vec3(2.2));
+	COLOR = vec4(vec3(1.0) - source, 1.0);
+#endif
 }

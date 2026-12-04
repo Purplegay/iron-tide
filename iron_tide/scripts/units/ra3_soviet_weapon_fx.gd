@@ -2,7 +2,7 @@ class_name Ra3SovietWeaponFx
 extends RefCounted
 ## Unified retail RA3 Uprising Soviet weapon VFX dispatcher (T1 + Tech, units + defenses).
 ## Drives real Uprising FXLists, ParticleSystemTemplates, DamageFX, LaserDraws, StreamDraws,
-## Drawable 3D bursts, and 10 native W3D 3D projectile meshes across both 2D and 3D battle stages.
+## Drawable 3D bursts, and 12 native W3D 3D projectile meshes across both 2D and 3D battle stages.
 
 const ROOT_FX := "res://assets/ra3/soviet/weapon_fx/"
 const TankFX = preload("res://scripts/units/ra3_tank_fx.gd")
@@ -68,12 +68,117 @@ static func _next_barrel(actor, count: int) -> int:
 	actor.special.r3s_barrel = (idx + 1) % count
 	return idx
 
+static func _peek_barrel(actor, count: int, barrel_idx: int = -1) -> int:
+	if count <= 1:
+		return 0
+	return posmod(barrel_idx if barrel_idx >= 0 else int(actor.special.get("r3s_barrel", 0)), count)
+
+## Side-effect-free muzzle bone lookup shared by 2D/3D weapon muzzle queries and Ra3World3DStage.
+static func muzzle_bone_for(actor, weapon: Dictionary = {}, barrel_idx: int = -1) -> String:
+	var aid := _actor_id(actor)
+	var alt: bool = actor is Unit and bool(actor.special.get("t1_mode", false))
+	var wname := str(weapon.get("name", ""))
+	match aid:
+		"R3S_ENG":
+			var world = _actor_world(actor)
+			var afloat: bool = world is Battle and world.in_water_world(actor.global_position)
+			return "BOAT_B_WEAPONA_FX" if afloat else "B_WEAPONA_FX"
+		"R3S_CONS":
+			if alt or str(weapon.get("t1_alt", "")) == "R3S_CONS":
+				return "RIGHTHAND"
+			return "FXMUZZLE"
+		"R3S_FLAK", "R3S_NAT":
+			return "B_WEAPONA_FX"
+		"R3S_DRONE":
+			return "ARM03" if alt else "ARM01"
+		"R3S_SICKLE":
+			return "B_FX%02d" % (_peek_barrel(actor, 3, barrel_idx) + 1)
+		"R3S_FROG":
+			return "FX_Weapon_%02d" % (_peek_barrel(actor, 2, barrel_idx) + 1)
+		"R3S_RAY":
+			return "FX_WEAPON_%02d" % (_peek_barrel(actor, 2, barrel_idx) + 1)
+		"R3S_SENTRY":
+			return "FXMUZZLEFLASH_01"
+		"R3S_AA":
+			if actor is Building and actor._cnc4_model != null and actor._cnc4_model.has_method("last_muzzle_bone_name"):
+				var last_b: String = actor._cnc4_model.last_muzzle_bone_name()
+				if not last_b.is_empty():
+					return last_b
+			return "FX_Weapon_%02d" % (_peek_barrel(actor, 2, barrel_idx) + 1)
+		"R3S_TROOP":
+			return "FXBone_01" if _peek_barrel(actor, 2, barrel_idx) == 0 else "FXBONE_02"
+		"R3S_HAMMER":
+			return "FX_BEAM" if alt else "FX_Weapon_01"
+		"R3S_V4":
+			return "FX_WEAPON_01"
+		"R3S_AKULA":
+			return "TurretFX_%02d" % (_peek_barrel(actor, 2, barrel_idx) + 1)
+		"R3S_DREAD":
+			return "FX_Weapon_%02d" % (_peek_barrel(actor, 3, barrel_idx) + 1)
+		"R3S_TWIN":
+			if wname == "twin_gun" or str(weapon.get("attack_type", "")) == "bullet":
+				var b_tg := barrel_idx if barrel_idx >= 0 else posmod(6 - int(actor.special.get("gun_left", 6)), 2)
+				return "FX_WEAPON_%02d" % (b_tg + 1)
+			return "FX_WEAPON_ROCKETS_%02d" % (_peek_barrel(actor, 2, barrel_idx) + 1)
+		"R3S_MIG":
+			return "FX_WEAPON_%02d" % (_peek_barrel(actor, 2, barrel_idx) + 1)
+		"R3S_KIROV":
+			return "FX_WEAPON"
+		"R3S_DESOL":
+			return "FX_GunBlast" if alt else "FX_Squirt_01"
+		"R3S_GRIND":
+			return "FX_Weapon_01"
+		"R3S_BIKE":
+			return "FX_WEAPON_02" if alt else "FX_WEAPON_01"
+		"R3S_COIL":
+			return "BONE_CONTACT_POINT_04"
+	return ""
+
+# GameObject projectile variants replace their own draw and impact declarations.
+# Keep inherited parts of the base profile when the variant omits them.
 static func profile_for(actor, weapon: Dictionary, barrel_idx: int = -1) -> Dictionary:
+	var profile := _base_profile(actor, weapon, barrel_idx)
+	var model: String = profile.get("proj_model", "")
+	if model.is_empty():
+		return profile
+	var heroic := _actor_elite(actor)
+	var projectile := ""
+	match _actor_id(actor):
+		"R3S_MIG": projectile = "SovietFighterAircraftFlakMissileProjectile"
+		"R3S_TWIN": projectile = "SovietAntiGroundAircraftWeaponProjectile"
+		"R3S_DREAD": projectile = "SovietAntiStructureShipV4RocketProjectile"
+		"R3S_V4":
+			if model == "SUMirvRocket_Missle":
+				profile.trail_ps = bank().projectiles.SovietAntiStructureVehicleMIRVProjectile.particles
+				return profile
+			projectile = "SovietAntiStructureVehicleV4RocketProjectile"
+		"R3S_AKULA": projectile = "SovietAntiNavyShipTech2TorpedoProjectile"
+		"R3S_KIROV": projectile = "SovietBomberAircraftBombProjectile"
+		"R3S_DESOL": projectile = "SovietBlatGunProjectile"
+		"R3S_BIKE":
+			if model != "EXSovMortar": return profile
+			projectile = "SovietMortarcycleMortarWeaponProjectile"
+		_: return profile
+	if heroic:
+		projectile += "_Vet" if _actor_id(actor) in ["R3S_TWIN", "R3S_DESOL"] else "_Veteran"
+	var spec: Dictionary = bank().projectiles[projectile]
+	if not spec.models.is_empty(): profile.proj_model = spec.models[0]
+	if not spec.particles.is_empty(): profile.trail_ps = spec.particles
+	if not spec.impacts.is_empty(): profile.impact_fx = spec.impacts[0]
+	if spec.has("ground_impact"): profile.ground_impact = spec.ground_impact
+	return profile
+
+static func _base_profile(actor, weapon: Dictionary, barrel_idx: int) -> Dictionary:
 	var aid := _actor_id(actor)
 	var elite := _actor_elite(actor)
 	var alt: bool = actor is Unit and bool(actor.special.get("t1_mode", false))
 	var wname := str(weapon.get("name", ""))
 	match aid:
+		"R3S_ENG":
+			var world = _actor_world(actor)
+			var afloat: bool = world is Battle and world.in_water_world(actor.global_position)
+			return {"fire_fx": "FX_SovietPistolFire_Vet" if elite else "FX_SovietPistolFire",
+				"dmg_fx": "SOVIET_AK47", "muzzle_bone": "BOAT_B_WEAPONA_FX" if afloat else "B_WEAPONA_FX"}
 		"R3S_BEAR":
 			return {"fire_fx": "FX_BearSlashMaul", "dmg_fx": "ALLIED_DOG", "muzzle_bone": "", "tracer": ""}
 		"R3S_CONS":
@@ -84,12 +189,12 @@ static func profile_for(actor, weapon: Dictionary, barrel_idx: int = -1) -> Dict
 					"proj_model": "SUMOLOTOV",
 					"trail_ps": ["Soviet_Mol_BottleFX"],
 					"trail_interval": 0.055,
-					"muzzle_bone": "",
+					"muzzle_bone": "RIGHTHAND",
 					"proj_scale": 1.35,
 					"light_color": Color(1.0, 0.48, 0.12),
 					"light_energy": 1.7,
 				}
-			return {"fire_fx": "FX_MuzzleSoviet", "dmg_fx": "SOVIET_AK47", "muzzle_bone": "", "tracer": "bullet"}
+			return {"fire_fx": "FX_MuzzleSoviet", "dmg_fx": "SOVIET_AK47", "muzzle_bone": "FXMUZZLE", "tracer": "bullet"}
 		"R3S_FLAK":
 			if alt or str(weapon.get("t1_alt", "")) == "R3S_FLAK":
 				return {
@@ -98,7 +203,7 @@ static func profile_for(actor, weapon: Dictionary, barrel_idx: int = -1) -> Dict
 					"proj_model": "SUAntiVehicleInfantry_Mine",
 					"trail_ps": ["SovietV4Trail"],
 					"trail_interval": 0.07,
-					"muzzle_bone": "",
+					"muzzle_bone": "B_WEAPONA_FX",
 					"proj_scale": 1.45,
 					"light_color": Color(0.45, 0.85, 1.0),
 					"light_energy": 1.3,
@@ -106,25 +211,27 @@ static func profile_for(actor, weapon: Dictionary, barrel_idx: int = -1) -> Dict
 			return {
 				"fire_fx": "FX_SovietFlakTrooperFire_Vet" if elite else "FX_SovietFlakTrooperFire",
 				"dmg_fx": "SOVIET_FLAK",
-				"muzzle_bone": "",
+				"muzzle_bone": "B_WEAPONA_FX",
 				"tracer": "flak",
 			}
 		"R3S_MINER":
 			return {"fire_fx": "FX_MuzzleSoviet", "dmg_fx": "SOVIET_AK47", "muzzle_bone": "", "tracer": "bullet"}
 		"R3S_DRONE":
-			return {"fire_fx": "FX_SOV_TerrorDrone_WeaponFire", "dmg_fx": "SOVIET_CANNON", "muzzle_bone": "", "tracer": ""}
+			return {"fire_fx": "FX_SOV_TerrorDrone_WeaponFire", "dmg_fx": "SOVIET_CANNON", "muzzle_bone": "ARM03" if alt else "ARM01", "tracer": ""}
 		"R3S_SICKLE":
+			var barrel := barrel_idx if barrel_idx >= 0 else _next_barrel(actor, 3)
 			return {
 				"fire_fx": "FX_MuzzleSovietSickle",
 				"dmg_fx": "SOVIET_MACHINEGUN",
-				"muzzle_bone": "",
+				"muzzle_bone": "B_FX%02d" % (barrel + 1),
 				"tracer": "autocannon",
 			}
 		"R3S_FROG":
+			var b_frog := barrel_idx if barrel_idx >= 0 else _next_barrel(actor, 2)
 			return {
 				"fire_fx": "FX_SovBatteryFire_Vet" if elite else "FX_SovBatteryFire",
 				"dmg_fx": "SOVIET_FLAK",
-				"muzzle_bone": "",
+				"muzzle_bone": "FX_Weapon_%02d" % (b_frog + 1),
 				"tracer": "flak",
 			}
 		"R3S_RAY":
@@ -141,14 +248,20 @@ static func profile_for(actor, weapon: Dictionary, barrel_idx: int = -1) -> Dict
 			return {
 				"fire_fx": "FX_MuzzleSovietSentryGun",
 				"dmg_fx": "SOVIET_AK47",
-				"muzzle_bone": "",
+				"muzzle_bone": "FXMUZZLEFLASH_01",
 				"tracer": "autocannon",
 			}
 		"R3S_AA":
+			var aa_bone := ""
+			if actor is Building and actor._cnc4_model != null and actor._cnc4_model.has_method("last_muzzle_bone_name"):
+				aa_bone = actor._cnc4_model.last_muzzle_bone_name()
+			if aa_bone.is_empty():
+				var b_aa := barrel_idx if barrel_idx >= 0 else _next_barrel(actor, 2)
+				aa_bone = "FX_Weapon_%02d" % (b_aa + 1)
 			return {
 				"fire_fx": "FX_SovBatteryFire",
 				"dmg_fx": "SOVIET_FLAK",
-				"muzzle_bone": "",
+				"muzzle_bone": aa_bone,
 				"tracer": "flak",
 			}
 		"R3S_TROOP":
@@ -239,7 +352,7 @@ static func profile_for(actor, weapon: Dictionary, barrel_idx: int = -1) -> Dict
 			}
 		"R3S_TWIN":
 			if wname == "twin_gun" or str(weapon.get("attack_type", "")) == "bullet":
-				var b_tg := barrel_idx if barrel_idx >= 0 else _next_barrel(actor, 2)
+				var b_tg := barrel_idx if barrel_idx >= 0 else posmod(6 - int(actor.special.get("gun_left", 6)), 2)
 				return {
 					"fire_fx": "FX_MuzzleSovietAir_Vet" if elite else "FX_MuzzleSovietAir",
 					"dmg_fx": "SOVIET_MACHINEGUN",
@@ -299,8 +412,7 @@ static func profile_for(actor, weapon: Dictionary, barrel_idx: int = -1) -> Dict
 			return {
 				"fire_fx": "FX_SovietDesolatorPrimaryFireVet" if elite else "",
 				"stream_key": "R3S_DESOL",
-				"stream_duration": 0.65,
-				"impact_fx": "FX_SovietDesolatorBlatHit",
+				"stream_duration": 1.0,
 				"muzzle_bone": "FX_Squirt_01",
 				"invisible_proj": true,
 			}
@@ -336,7 +448,7 @@ static func profile_for(actor, weapon: Dictionary, barrel_idx: int = -1) -> Dict
 				"lightning_fx": "FX_TeslaBoatFire",
 				"lightning_scale": 1.65,
 				"dmg_fx": "SOVIET_TESLA",
-				"muzzle_bone": "FX_LIGHTNINGCHARGE",
+				"muzzle_bone": "BONE_CONTACT_POINT_04",
 				"invisible_proj": true,
 			}
 	return {}
@@ -349,20 +461,56 @@ static func on_fire(actor, target, weapon: Dictionary, muzzle: Vector2, barrel_i
 	var b := bank()
 	if not is_instance_valid(world) or b.is_empty():
 		return prof
-	var aim_pos: Vector2 = TankFX.hit_point(target) if is_instance_valid(target) else (muzzle + Vector2.RIGHT * 64.0)
-	var heading := muzzle.direction_to(aim_pos).angle() if muzzle.distance_squared_to(aim_pos) > 1.0 else (float(actor.turret_angle) if actor is Unit else 0.0)
-	var bone := str(prof.get("muzzle_bone", ""))
+	var embarked: bool = actor is Unit and actor.embarked_in != null
+	var bone := "" if embarked else str(prof.get("muzzle_bone", ""))
+	if not embarked and actor is Unit and actor._ra3_model != null:
+		var mdl = actor._ra3_model
+		var cur_clip: String = str(mdl.clip_name) if "clip_name" in mdl else ""
+		var in_atk := cur_clip.begins_with("ATK") or cur_clip.begins_with("MATK") or cur_clip.begins_with("SATK") or cur_clip.begins_with("WATK") or cur_clip == "BOAT_ATKB"
+		if not in_atk or float(mdl.clip_time) >= 0.28:
+			actor.special["cnc4_fire_seq"] = int(actor.special.get("cnc4_fire_seq", 0)) + 1
+		if not in_atk and not (cur_clip in ["AIDA", "MAIDA", "SAIDA", "TAIDA", "WAIDA", "BOAT_AIDA"]) and actor.velocity.length_squared() < 4.0 and "rig" in mdl and mdl.rig != null:
+			mdl._cnc4_moved = false
+			mdl._cnc4_stop_hold = 0.0
+			mdl._cnc4_blend_dur = 0.0
+			mdl._cnc4_blend_pos.clear()
+			mdl._cnc4_blend_rot.clear()
+			mdl._cnc4_pose_valid = false
+			mdl._sample(0.0)
+			mdl.sync_pose(false, mdl._active_st3d)
+		if not bone.is_empty() and mdl.has_method("bone_world"):
+			var bkey := bone.to_upper()
+			if "bone_indices" in mdl and mdl.bone_indices.has(bkey):
+				muzzle = mdl.bone_world(bone)
+	elif actor is Building and not bone.is_empty() and actor._cnc4_model != null and actor._cnc4_model.has_method("bone_world"):
+		var bw_b: Vector2 = actor._cnc4_model.bone_world(bone)
+		if bw_b.is_finite():
+			muzzle = bw_b
+	var stage_active := Ra3World3DStage.is_active_for(world)
+	var aim_pos: Vector2
+	if is_instance_valid(target):
+		aim_pos = target.global_position if stage_active else TankFX.hit_point(target)
+	else:
+		aim_pos = muzzle + Vector2.RIGHT * 64.0
+	var heading: float
+	if stage_active and is_instance_valid(target) and actor is Unit and muzzle.distance_squared_to(aim_pos) <= 16.0:
+		heading = float(actor.turret_angle)
+	elif muzzle.distance_squared_to(aim_pos) > 1.0:
+		heading = muzzle.direction_to(aim_pos).angle()
+	else:
+		heading = float(actor.turret_angle) if actor is Unit else 0.0
+	var fx_actor = null if embarked else actor
 	if DisplayServer.get_name() != "headless":
 		var ffx := str(prof.get("fire_fx", ""))
 		if not ffx.is_empty():
-			TankFX.event_from(world, muzzle, ffx, b, ROOT_FX, heading, actor, bone, false)
+			TankFX.event_from(world, muzzle, ffx, b, ROOT_FX, heading, fx_actor, bone, false)
 		var lfx := str(prof.get("lightning_fx", ""))
 		if not lfx.is_empty() and is_instance_valid(target):
 			var wsc := float(prof.get("lightning_scale", 1.0))
-			TankBeam.spawn_custom(world, actor, target, muzzle, bone, b, ROOT_FX, [], lfx, -1.0, wsc)
+			TankBeam.spawn_custom(world, fx_actor, target, muzzle, bone, b, ROOT_FX, [], lfx, -1.0, wsc)
 			if _actor_id(actor) == "R3S_COIL":
 				# Coil fires a heavier dual-strand Tesla arc
-				TankBeam.spawn_custom(world, actor, target, muzzle, bone, b, ROOT_FX, [], lfx, -1.0, wsc * 0.8)
+				TankBeam.spawn_custom(world, fx_actor, target, muzzle, bone, b, ROOT_FX, [], lfx, -1.0, wsc * 0.8)
 		var lkey := str(prof.get("laser_key", ""))
 		if not lkey.is_empty() and b.get("lasers", {}).has(lkey) and is_instance_valid(target):
 			var is_leech := bool(prof.get("leech_beam", false))
@@ -379,7 +527,7 @@ static func on_fire(actor, target, weapon: Dictionary, muzzle: Vector2, barrel_i
 					else:
 						prev.queue_free()
 			if not reused:
-				var beam_node = TankBeam.spawn_custom(world, actor, target, muzzle, bone, b, ROOT_FX, b.lasers[lkey], "", dur_sec, 1.0)
+				var beam_node = TankBeam.spawn_custom(world, fx_actor, target, muzzle, bone, b, ROOT_FX, b.lasers[lkey], "", dur_sec, 1.0)
 				if beam_node != null and is_leech:
 					beam_node.leech_mode = true
 					beam_node.material = preload("res://scripts/render/native_assets.gd").additive(Color.WHITE, 1.35)
@@ -387,9 +535,10 @@ static func on_fire(actor, target, weapon: Dictionary, muzzle: Vector2, barrel_i
 						actor.set_meta(&"ra3_leech_beam", beam_node)
 		var skey := str(prof.get("stream_key", ""))
 		if not skey.is_empty() and b.get("streams", {}).has(skey) and is_instance_valid(target):
-			Ra3SovietStreamFx.spawn(world, actor, target, muzzle, bone, b.streams[skey], float(prof.get("stream_duration", 0.65)))
+			Ra3SovietStreamFx.spawn(world, fx_actor, target, muzzle, bone, b.streams[skey], float(prof.get("stream_duration", 0.65)))
 	var meta := prof.duplicate(true)
 	meta["actor_id"] = _actor_id(actor)
+	meta["muzzle_bone"] = bone
 	meta["muzzle_origin"] = muzzle
 	meta["heading"] = heading
 	meta["elite"] = _actor_elite(actor)
@@ -481,19 +630,18 @@ static func on_fire_leeched(actor, target, spec: Dictionary, muzzle: Vector2) ->
 	meta["elite"] = elite
 	return meta
 
-static func play_fx(world, point: Vector2, fx_id: String, heading: float = 0.0, actor = null, bone: String = "") -> bool:
+static func play_fx(world, point: Vector2, fx_id: String, heading: float = 0.0, actor = null, bone: String = "", world_pos_3d: Vector3 = Vector3.INF) -> bool:
 	if DisplayServer.get_name() == "headless" or not is_instance_valid(world) or fx_id.is_empty():
 		return false
-	if fx_id == "FX_SovietPilotSnipeFire" and is_instance_valid(actor) and is_instance_valid(world.stage_3d):
-		var proxy: Dictionary = world.stage_3d._unit_proxies.get(actor.get_instance_id(), {})
-		if not proxy.is_empty() and proxy.root.visible: proxy.sdk_snipe = 0.35
+	if fx_id == "FX_SovietPilotSnipeFire" and is_instance_valid(actor) and Ra3World3DStage.is_active_for(world):
+		world.stage_3d.flash_pilot_snipe(actor)
 	var b := bank()
 	if not b.get("effects", {}).has(fx_id):
 		return false
-	TankFX.event_from(world, point, fx_id, b, ROOT_FX, heading, actor, bone, false)
+	TankFX.event_from(world, point, fx_id, b, ROOT_FX, heading, actor, bone, false, false, Vector3.INF, world_pos_3d)
 	return true
 
-static func play_damage_fx(world, target, point: Vector2, dmg_type: String, heading: float = 0.0) -> bool:
+static func play_damage_fx(world, target, point: Vector2, dmg_type: String, heading: float = 0.0, world_pos_3d: Vector3 = Vector3.INF) -> bool:
 	if DisplayServer.get_name() == "headless" or not is_instance_valid(world) or dmg_type.is_empty():
 		return false
 	var b := bank()
@@ -519,18 +667,27 @@ static func play_damage_fx(world, target, point: Vector2, dmg_type: String, head
 			fx_id = str(rules.SideFX)
 	if fx_id.is_empty() or fx_id == "FX_None":
 		return false
-	return play_fx(world, point, fx_id, heading)
+	return play_fx(world, point, fx_id, heading, null, "", world_pos_3d)
 
-static func on_impact(world, point: Vector2, target, meta: Dictionary, heading: float = 0.0) -> bool:
+static func on_impact(world, point: Vector2, target, meta: Dictionary, heading: float = 0.0, ground_point: Vector2 = Vector2.INF, impact_lift: float = 0.0) -> bool:
 	if DisplayServer.get_name() == "headless" or not is_instance_valid(world) or meta.is_empty():
 		return true
+	var fx_point := point
+	var pos_3d := Vector3.INF
+	if Ra3World3DStage.is_active_for(world):
+		var gpos: Vector2 = target.global_position if is_instance_valid(target) else (ground_point if ground_point.is_finite() else point)
+		var lift_px := float(target._visual_lift()) if (is_instance_valid(target) and target is Unit and (target.is_air or target.is_air_target())) else impact_lift
+		var lift_3d := maxf(2.0, lift_px / maxf(0.01, float(world.stage_3d.world_px_per_3d))) if lift_px > 1.0 else (2.2 if (is_instance_valid(target) and target is Building) else 1.2)
+		fx_point = gpos
+		pos_3d = world.stage_3d.world_2d_to_3d(gpos, true, lift_3d)
 	var played := false
 	var ifx := str(meta.get("impact_fx", ""))
+	if not is_instance_valid(target) and meta.has("ground_impact"): ifx = str(meta.ground_impact)
 	if not ifx.is_empty():
-		played = play_fx(world, point, ifx, heading) or played
+		played = play_fx(world, fx_point, ifx, heading, null, "", pos_3d) or played
 	var dfx := str(meta.get("dmg_fx", ""))
 	if not dfx.is_empty():
-		played = play_damage_fx(world, target, point, dfx, heading) or played
+		played = play_damage_fx(world, target, fx_point, dfx, heading, pos_3d) or played
 	return played or bool(meta.get("invisible_proj", false))
 
 static func spawn_laser(world, actor, target, laser_key: String, muzzle: Vector2, bone: String, duration_sec: float = 0.4, w_scale: float = 1.0):
@@ -607,10 +764,13 @@ static func _proj_material(model_id: String, piece_idx: int, part: Dictionary) -
 	var textures: Dictionary = part.get("textures", {})
 	var mat: Material
 	if "defaultw3d" in shader_l or "muzzleflash" in shader_l:
-		var sm := GunshipMat.create(native_mat, textures, ROOT_FX)
-		if model_id == "FXDesolatorBlatProjectile":
-			sm.set_shader_parameter("tint", Vector3(0.42, 1.35, 0.25))
-		mat = sm
+		mat = GunshipMat.create(native_mat, textures, ROOT_FX)
+	elif shader_l.begins_with("objects") and textures.has("DiffuseTexture"):
+		var surface := ShaderMaterial.new()
+		var mesh_part := {"native_material":native_mat, "material":textures, "name":model_id}
+		preload("res://scripts/render/ra3_surface.gd").setup_ra3_surface(surface, mesh_part, ROOT_FX, Color.WHITE)
+		surface.set_shader_parameter("recolor_enabled", false)
+		mat = surface
 	else:
 		var std := StandardMaterial3D.new()
 		std.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -710,7 +870,70 @@ static func mount_3d_tracer(root: Node3D, tracer_style: String, world_scale: flo
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
 
-# --- 2D Stage Projectile Drawing (replaces legacy RA2 yellow dots/SHP for R3S units) ---
+# Bounded to 32 views per installed model. Keep the 3D stage on the original rig.
+const VIEW_COUNT := 32
+static var _views: Dictionary = {}
+static var _view_ratio := -1.0
+
+static func _iso_diffuse(part: Dictionary, file: String) -> Texture2D:
+	var flags: Dictionary = part.material.get("constants", {})
+	if flags.get("AlphaTestEnable",true) or int(flags.get("BlendMode",-1)) != 0:
+		return tex(file)
+	# Opaque BasicW3D uses diffuse alpha as auxiliary data, not transparency.
+	var key := "opaque/" + file
+	if not _tex_cache.has(key):
+		var image := tex(file).get_image()
+		if image.is_compressed(): image.decompress()
+		image.convert(Image.FORMAT_RGB8)
+		_tex_cache[key] = ImageTexture.create_from_image(image)
+	return _tex_cache[key]
+
+static func projectile_view(model: String, heading: float) -> Dictionary:
+	if not bank().projectile_models.has(model): return {}
+	if _view_ratio != Iso.K:
+		_views.clear()
+		_view_ratio = Iso.K
+	var sector := posmod(roundi(heading * VIEW_COUNT / TAU), VIEW_COUNT)
+	var key := model + ":" + str(sector)
+	if _views.has(key): return _views[key]
+	var pieces := _load_proj_model(model)
+	if pieces.is_empty(): return {}
+	# First piece is the opaque body. The emissive trail uses ParticleSysBone.
+	var source: Array = pieces[0].mesh.surface_get_arrays(0)
+	var textures: Dictionary = pieces[0].part.textures
+	var file := str(textures.get("DiffuseTexture", textures.get("Texture_0", "")))
+	if file.is_empty(): return {}
+	var projected := PackedVector2Array()
+	var depths := PackedFloat32Array()
+	var axis := Vector2.from_angle(TAU * sector / VIEW_COUNT)
+	var elevation := sqrt(maxf(0.0,1.0 - Iso.K * Iso.K))
+	for v: Vector3 in source[Mesh.ARRAY_VERTEX]:
+		if VERTICAL_MODELS.has(model): v = Vector3(v.y,-v.x,v.z)
+		var ground := axis * v.x + Vector2(-axis.y,axis.x) * v.z
+		projected.append(Vector2(ground.x,ground.y * Iso.K - v.y * elevation))
+		depths.append(ground.y * elevation + v.y * Iso.K)
+	var indices: PackedInt32Array = source[Mesh.ARRAY_INDEX]
+	var faces := []
+	for i in range(0, indices.size(), 3):
+		var a := indices[i]
+		var b := indices[i+1]
+		var c := indices[i+2]
+		faces.append([depths[a]+depths[b]+depths[c],a,b,c])
+	faces.sort_custom(func(a,b): return a[0] < b[0])
+	var sorted := PackedInt32Array()
+	for face in faces:
+		sorted.append_array(PackedInt32Array([face[1],face[2],face[3]]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = projected
+	arrays[Mesh.ARRAY_TEX_UV] = source[Mesh.ARRAY_TEX_UV]
+	arrays[Mesh.ARRAY_INDEX] = sorted
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_views[key] = {"mesh":mesh,"texture":_iso_diffuse(pieces[0].part,file)}
+	return _views[key]
+
+# --- 2D Stage Projectile Drawing ---
 static func draw_projectile_2d(pr: Projectile, lift: float) -> bool:
 	var meta: Dictionary = pr.splinters.get("ra3_sov_fx", {})
 	if meta.is_empty():
@@ -726,21 +949,18 @@ static func draw_projectile_2d(pr: Projectile, lift: float) -> bool:
 	var pos := Vector2(0.0, lift)
 	var model := str(meta.get("proj_model", ""))
 	var tracer := str(meta.get("tracer", ""))
-	if model == "FXDesolatorBlatProjectile":
-		var t := tex("FXCloud03")
-		if t != null:
-			pr.draw_texture_rect(t, Rect2(pos - Vector2(14, 14), Vector2(28, 28)), false, Color(0.45, 1.0, 0.25, 0.92))
+	if not model.is_empty():
+		var view := projectile_view(model, pr._heading.angle() - Iso.eff_angle())
+		if not view.is_empty():
+			var scale_px := float(meta.get("proj_scale",1.0))
+			var tint := Color.WHITE
+			if model == "FXDesolatorBlatProjectile":
+				var constants: Dictionary = _load_proj_model(model)[0].part.material.constants
+				var rgb: Array = constants.ColorEmissive
+				tint = Color(rgb[0], rgb[1], rgb[2]) * float(constants.EmissiveHDRMultipler[0])
+				tint.a = 1.0
+			pr.draw_mesh(view.mesh, view.texture, Transform2D(0.0,Vector2.ONE * scale_px,0.0,pos), tint)
 			return true
-	elif model in ["SUAntiStructureVehicle_Missle", "SUMirvRocket_Missle", "FX_Bomb", "FX_RPG", "SUKirovBomb", "SP_Torpedo", "EXSovMortar", "SUMOLOTOV", "SUAntiVehicleInfantry_Mine"]:
-		var len_px := 18.0 if model in ["SUAntiStructureVehicle_Missle", "SUMirvRocket_Missle", "FX_Bomb"] else (14.0 if model in ["SP_Torpedo", "SUKirovBomb", "FX_RPG"] else 9.0)
-		var wid_px := 4.5 if model in ["SUAntiStructureVehicle_Missle", "SUMirvRocket_Missle", "SUKirovBomb"] else 3.2
-		var col := Color(0.88, 0.30, 0.22, 0.96) if model in ["SUAntiStructureVehicle_Missle", "SUMirvRocket_Missle", "FX_Bomb", "FX_RPG"] else (Color(0.55, 0.72, 0.85, 0.95) if model == "SP_Torpedo" else (Color(1.0, 0.56, 0.16, 0.96) if model == "SUMOLOTOV" else Color(0.62, 0.70, 0.76, 0.95)))
-		var pts := PackedVector2Array([pos - dir * (len_px * 0.6) - side * wid_px, pos + dir * (len_px * 0.6), pos - dir * (len_px * 0.6) + side * wid_px])
-		pr.draw_colored_polygon(pts, col)
-		var flame := tex("FXFire01")
-		if flame != null and model != "SP_Torpedo" and model != "SUKirovBomb":
-			pr.draw_texture_rect(flame, Rect2(pos - dir * (len_px * 0.6) - Vector2(6, 6), Vector2(12, 12)), false, Color(1.0, 0.68, 0.25, 0.85))
-		return true
 	elif not tracer.is_empty():
 		var tlen := 26.0 if tracer == "sniper" else (18.0 if tracer == "cannon" else 13.0)
 		var twid := 2.8 if tracer == "cannon" else (2.2 if tracer in ["flak", "autocannon"] else 1.6)
@@ -762,6 +982,11 @@ class Ra3SovietStreamFx extends Node2D:
 	var duration: float = 0.65
 	var stream_tex: Texture2D
 	var stream_mat: ShaderMaterial
+	var tube_sides := 4
+	var radius_px := 2.25
+	var arc_factor := 0.0625
+	var uv_size := 150.0
+	var flow_speed := 150.0
 	var drip_timer: float = 0.0
 	var spec: Dictionary = {}
 
@@ -780,16 +1005,16 @@ class Ra3SovietStreamFx extends Node2D:
 		var maps: Array = stream_spec.get("maps", [])
 		var tname := str(maps[0]) if not maps.is_empty() else "FXCorrupterStream.png"
 		node.stream_tex = Ra3SovietWeaponFx.tex(tname)
-		if node.stream_tex != null:
-			var sm := ShaderMaterial.new()
-			sm.shader = preload("res://shaders/ra3_harpoon.gdshader")
-			sm.set_shader_parameter("beam_map", node.stream_tex)
-			sm.set_shader_parameter("cloud_map", node.stream_tex)
-			sm.set_shader_parameter("emissive", Vector3(0.18, 1.35, 0.14))
-			sm.set_shader_parameter("tile", Vector2(2.8, 1.8))
-			sm.set_shader_parameter("scroll", Vector2(-3.6, -2.1))
-			node.stream_mat = sm
-			node.material = sm
+		var attrs: Dictionary = stream_spec.get("attrs", {})
+		# The RA3 map uses 1.5 world pixels per EA distance unit.
+		node.radius_px = float(attrs.get("TubeRadius", 1.5)) * 1.5
+		node.arc_factor = float(attrs.get("ArcHeightFactor", 0.0625))
+		node.uv_size = maxf(1.0, float(attrs.get("UVWorldSize", 100.0)) * 1.5)
+		node.flow_speed = float(attrs.get("Velocity", 100.0)) * 1.5
+		node.tube_sides = maxi(3, int(attrs.get("NumTubeSides", 4)))
+		node.stream_mat = ShaderMaterial.new()
+		node.stream_mat.shader = preload("res://shaders/ra3_stream.gdshader")
+		node.material = node.stream_mat
 		world.effects_root.add_child(node)
 		node.add_to_group("reaper_particles")
 		return node
@@ -803,53 +1028,69 @@ class Ra3SovietStreamFx extends Node2D:
 			queue_free()
 			return
 		var actor = source_ref.get_ref() if source_ref != null else null
-		if AlliedAbilities.alive(actor):
-			start_pos = actor._weapon_muzzle()
+		if not AlliedAbilities.alive(actor) or actor.special.get("t1_mode", false):
+			queue_free()
+			return
+		stream_mat.set_shader_parameter("seconds", age)
+		start_pos = current_origin()
 		var target = target_ref.get_ref() if target_ref != null else null
 		if AlliedAbilities.alive(target):
 			end_pos = TankFX.hit_point(target)
 		visible = battle.position_visible_to("ally", start_pos) or battle.position_visible_to("ally", end_pos)
-		if stream_mat != null:
-			stream_mat.set_shader_parameter("age", age)
 		drip_timer += step
 		if visible and drip_timer >= 0.14:
 			drip_timer = 0.0
-			var mid := start_pos.lerp(end_pos, randf_range(0.45, 0.95))
-			Ra3SovietWeaponFx.spawn_particle_burst(battle, mid, ["SovietToxicStreamDrip", "SovietToxicStreamCloud"])
+			var fraction := randf_range(0.45, 0.95)
+			var mid := start_pos.lerp(end_pos, fraction)
+			mid.y -= 4.0 * fraction * (1.0 - fraction) * start_pos.distance_to(end_pos) * arc_factor
+			Ra3SovietWeaponFx.spawn_particle_burst(battle, mid, spec.particles)
 		queue_redraw()
+
+	# Animation can advance after _process and before the canvas is drawn.
+	func current_origin() -> Vector2:
+		var actor = source_ref.get_ref() if source_ref != null else null
+		if not AlliedAbilities.alive(actor):
+			return start_pos
+		var model = actor._ra3_model
+		if is_instance_valid(model) and model.bone_indices.has(muzzle_bone.to_upper()):
+			return model.bone_world(muzzle_bone)
+		return actor._weapon_muzzle()
 
 	func _draw() -> void:
 		if stream_tex == null:
 			return
 		Iso.begin(self)
+		start_pos = current_origin()
 		var a := Iso.dir(to_local(start_pos))
 		var b := Iso.dir(to_local(end_pos))
-		var span := b - a
-		var slen := span.length()
-		if slen < 2.0:
+		draw_stream(get_canvas_item(), a, b, 1.0)
+
+	func draw_stream(item: RID, a: Vector2, b: Vector2, scale_px: float) -> void:
+		if a.distance_squared_to(b) < 4.0:
 			return
-		var fade := clampf(1.0 - maxf(0.0, age - duration * 0.7) / maxf(0.01, duration * 0.3), 0.0, 1.0)
-		var segs := 14
-		var arch := minf(42.0, slen * 0.14)
-		var pts := PackedVector2Array()
-		pts.resize(segs + 1)
-		for i in segs + 1:
-			var u := float(i) / float(segs)
-			pts[i] = a.lerp(b, u) + Vector2.UP * (sin(u * PI) * arch)
-		var col := Color(0.32, 0.96, 0.20, 0.85 * fade)
-		for i in segs:
-			var p0 := pts[i]
-			var p1 := pts[i + 1]
-			var d := p1 - p0
-			if d.length_squared() < 0.01:
-				continue
-			var u0 := float(i) / float(segs)
-			var u1 := float(i + 1) / float(segs)
-			var w0 := lerpf(2.2, 6.8, u0) * (0.45 + 0.55 * sin(u0 * PI))
-			var w1 := lerpf(2.2, 6.8, u1) * (0.45 + 0.55 * sin(u1 * PI))
-			var c0 := Color(col.r, col.g, col.b, col.a * clampf(sin(u0 * PI) * 2.2, 0.25, 1.0))
-			var c1 := Color(col.r, col.g, col.b, col.a * clampf(sin(u1 * PI) * 2.2, 0.25, 1.0))
-			var nrm := d.normalized().orthogonal()
-			var quad := PackedVector2Array([p0 - nrm * w0, p1 - nrm * w1, p1 + nrm * w1, p0 + nrm * w0])
-			var uvs := PackedVector2Array([Vector2(u0, 0.0), Vector2(u1, 0.0), Vector2(u1, 1.0), Vector2(u0, 1.0)])
-			draw_polygon(quad, PackedColorArray([c0, c1, c1, c0]), uvs, stream_tex)
+		var length := start_pos.distance_to(end_pos)
+		var height := length * arc_factor * scale_px
+		var fade := clampf((duration - age) / 0.15, 0.0, 1.0)
+		var color := Color(1.0, 1.0, 1.0, fade)
+		var points := PackedVector2Array()
+		var uv := PackedVector2Array()
+		var indices := PackedInt32Array()
+		const SEGMENTS := 16
+		for i in SEGMENTS + 1:
+			var u := float(i) / SEGMENTS
+			var center := a.lerp(b, u) + Vector2.UP * (4.0 * u * (1.0 - u) * height)
+			var tangent := b - a + Vector2.UP * (4.0 * (1.0 - 2.0 * u) * height)
+			var offset := tangent.normalized().orthogonal() * radius_px * scale_px
+			var v := (u * length - age * flow_speed) / uv_size
+			# Project the camera-facing half of the tube. Back faces are culled in Stream.fx.
+			var faces := maxi(1, tube_sides / 2)
+			var stride := faces + 1
+			for face in stride:
+				var t := float(face) / faces
+				points.append(center - offset * cos(PI * t))
+				uv.append(Vector2(t * 0.5, v))
+				if i > 0 and face > 0:
+					var k := i * stride + face
+					indices.append_array(PackedInt32Array([k-stride-1, k-stride, k-1, k-1, k-stride, k]))
+		RenderingServer.canvas_item_set_default_texture_repeat(item, RenderingServer.CANVAS_ITEM_TEXTURE_REPEAT_ENABLED)
+		RenderingServer.canvas_item_add_triangle_array(item, indices, points, PackedColorArray([color]), uv, PackedInt32Array(), PackedFloat32Array(), stream_tex.get_rid())

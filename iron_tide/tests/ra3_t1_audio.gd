@@ -97,6 +97,127 @@ func _ready() -> void:
 		start=Ra2Sfx.a_plays
 		post.start_cnc4_unpack()
 		check(Ra2Sfx.a_plays-start==(3 if wet else 1),"前哨站展开 "+str(wet))
+	await check_attack_audio(w)
 	print("T1_AUDIO checks=",checks," failed=",failed)
 	screen.free()
 	get_tree().quit(1 if failed else 0)
+
+func check_attack_audio(w) -> void:
+	for index in [GameData.unit_index, GameData.building_index]:
+		for uid in index:
+			if not uid.begins_with("R3") and uid != "YURIKO": continue
+			var reports := []
+			for key in index[uid]:
+				var item = index[uid][key]
+				if not item is Dictionary or not key.contains("weapon"): continue
+				var report := str(item.get("report", ""))
+				reports.append([key, item.get("name",""), report])
+				if report.is_empty(): continue
+				var files := GameData.ra2_sound_files(report)
+				check(not files.is_empty(), uid+" "+report)
+				for file in files:
+					check(Ra2Sfx._stream(file) != null, uid+" "+file)
+			print("RA3_REPORT ",uid," ",JSON.stringify(reports))
+	var pos := Vector2(1500,1500)
+	var frog = w.spawn_unit("R3S_FROG","ally",pos)
+	frog._grant_veteran(2, false)
+	var air = w.spawn_unit("R3S_MIG","enemy",pos+Vector2(120,0))
+	check(frog._weapon_for_target(air).get("report","") == "ra3_R3S_FROG_fire", "牛蛙精英使用原版对空声")
+	frog._vet_elite_weapon = frog._vet_elite_weapon.duplicate()
+	frog._vet_elite_weapon.report = "FlakTrackAttackAir"
+	frog._ra2_weapon_override.report = "FlakTrackAttackAir"
+	preload("res://scripts/rules/native_combat.gd").restore(frog)
+	check(frog._weapon_for_target(air).report == "ra3_R3S_FROG_fire" and frog._vet_elite_weapon.report == "ra3_R3S_FROG_fire", "牛蛙读档恢复原版对空声")
+	check_continuous_audio(w, pos)
+	var target = w.spawn_unit("HTNK", "enemy", pos + Vector2(100,0))
+	for key in ["ra3_R3S_SICKLE_fire", "ra3_R3S_SICKLE_fire_layer1", "ra3_R3S_CONS_fire", "ra3_R3S_CONS_fire_layer1", "ra3_R3S_SENTRY_fire", "ra3_R3S_SENTRY_fire_tail"]:
+		var spec := GameData.ra2_sound_spec(key)
+		for file in GameData.ra2_sound_files(key):
+			check(Ra2Sfx._stream(file) != null, "音频解码 "+file)
+		check(spec.limit == 3, key+" 并发上限")
+	check(GameData.ra2_sound_spec("ra3_R3S_CONS_fire_layer1").delay_ms == [300.0,350.0], "动员兵延时范围")
+	var sickle = w.spawn_unit("R3S_SICKLE","ally",pos)
+	Ra2Sfx.stop_all()
+	var start := Ra2Sfx.a_plays
+	sickle._fire_shot(target, true)
+	check(Ra2Sfx._pool_sound_id.has("ra3_R3S_SICKLE_fire_layer1") and Ra2Sfx.a_plays == start+2, "镰刀首发双层")
+	sickle._fire_shot(target, false)
+	check(Ra2Sfx.a_plays == start+2, "镰刀连射不叠播")
+	var cons: Dictionary = GameData.unit_index.R3S_CONS.weapon
+	start = Ra2Sfx.a_plays
+	Ra2Sfx.play_weapon(cons, pos)
+	check(Ra2Sfx.a_plays == start+1, "动员兵首层")
+	await get_tree().create_timer(0.4, true, false, true).timeout
+	check(Ra2Sfx.a_plays == start+2, "动员兵延迟层")
+	Ra2Sfx.play_weapon(cons, pos)
+	Ra2Sfx.stop_all()
+	start = Ra2Sfx.a_plays
+	await get_tree().create_timer(0.4, true, false, true).timeout
+	check(Ra2Sfx.a_plays == start, "退场取消延迟层")
+	var sentry = w._place_building("R3S_SENTRY","ally",pos+Vector2(0,100),true)
+	sentry.attack_target = target
+	for i in 5:
+		sentry.special.ra3_defense_rounds = i
+		sentry._fire()
+		var voice = sentry.get_node_or_null("SentryAudio")
+		if i < 4:
+			check(voice != null and voice.stream.stream_count == 5 and voice.stream.loop and not voice.stream.shuffle, "哨戒炮顺序循环")
+		else:
+			check(voice == null and Ra2Sfx._pool_sound_id.has("ra3_R3S_SENTRY_fire_tail"), "换弹收尾")
+	check(Ra2Sfx.a_plays == start+2, "哨戒炮全轮一轨一次收尾")
+	sentry.special.ra3_defense_rounds = 0
+	sentry._fire()
+	var loop = sentry.get_node_or_null("SentryAudio")
+	sentry.attack_target = null
+	if loop != null: loop._process(0.01)
+	check(loop != null and sentry.get_node_or_null("SentryAudio") == null and Ra2Sfx.a_plays == start+4, "丢失目标收尾")
+	sentry.attack_target = target
+	sentry._fire()
+	Ra2Sfx.stop_all()
+	check(sentry.get_node_or_null("SentryAudio") == null and Ra2Sfx.a_plays == start+5, "退出战斗静默清理")
+
+func check_continuous_audio(w, pos: Vector2) -> void:
+	const Tech = preload("res://scripts/units/ra3_soviet_tech.gd")
+	const Parasite = preload("res://scripts/units/soviet_advanced.gd")
+	for key in ["hammer","desol","grind","drone","dismantle"]:
+		var files := GameData.ra2_sound_files("ra3_attack_"+key)
+		check(not files.is_empty(), key+" 原版样本")
+		for file in files:
+			var stream := Ra2Sfx._stream(file)
+			check(stream != null and stream.get_length() > 0, file)
+	for uid in ["R3S_HAMMER","R3S_DESOL","R3S_GRIND"]:
+		var actor = w.spawn_unit(uid,"ally",pos)
+		var victim = w.spawn_unit("HTNK","enemy",pos+Vector2(20,0))
+		if uid == "R3S_HAMMER": Tech.apply_mode(actor,true)
+		actor.attack_target = victim
+		actor._fire_shot(victim,true)
+		var voice = actor.get_node_or_null("Ra3AttackAudio")
+		check(voice != null and voice.playing and voice.stream.loop, uid+" 实际开火起声")
+		if voice == null: continue
+		check(voice.stream.shuffle == (uid != "R3S_HAMMER"),uid+" 顺序或随机")
+		voice._process(0.01)
+		actor._fire_shot(victim,true)
+		check(voice == actor.get_node_or_null("Ra3AttackAudio") and not voice.fading,uid+" 连射续播")
+		if uid == "R3S_GRIND": actor.attack_target = null
+		else: Tech.apply_mode(actor,uid == "R3S_DESOL")
+		voice._process(0.01)
+		check(not voice.is_inside_tree() or voice.fading,uid+" 模式切换或失去目标停止")
+		Ra2Sfx.stop_all()
+	var drone = w.spawn_unit("R3S_DRONE","ally",pos)
+	var host = w.spawn_unit("HTNK","enemy",pos+Vector2(30,0))
+	drone._fire_shot(host,true)
+	var loop = host.get_node_or_null("Ra3ParasiteAudio")
+	check(loop != null,"寄生启动宿主循环")
+	Parasite.burrow_tick(host,0.01)
+	var hit = host.get_node_or_null("Ra3DismantleAudio")
+	check(hit != null and not hit.stream.loop,"拆解伤害独立声")
+	if loop != null and hit != null:
+		loop._process(1.0)
+		hit._process(1.0)
+		check(loop.playing and hit.playing,"延迟后播放")
+		Parasite.release_drone(host)
+		loop._process(0.01)
+		hit._process(0.01)
+		check(not loop.is_inside_tree() and not hit.is_inside_tree(),"脱离停止两层")
+	Ra2Sfx.stop_all()
+	check(get_tree().get_node_count_in_group("ra3_attack_audio")==0,"战斗退出清理持续声")

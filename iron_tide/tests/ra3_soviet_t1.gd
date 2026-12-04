@@ -303,7 +303,7 @@ func _ready() -> void:
 			var landing:=Vector2(1500,2000)
 			check(frog.use_ability(0,landing),"弹射指令")
 			frog.T1.tick(frog,0.1)
-			var chute=preload("res://scripts/world/american_paradrop.gd")
+			var chute=preload("res://scripts/world/ra3_parachute.gd")
 			check(rider.embarked_in==null and rider.position==frog.position and rider.special.has("t1_flight"),"从牛蛙起飞")
 			var flight_time:float=rider.special.t1_flight.duration
 			chute.descend(rider,flight_time*0.5)
@@ -386,18 +386,25 @@ func _ready() -> void:
 		var ai_mcvs=world.units.filter(func(u):return u.side=="enemy" and u.unit_id=="R3S_MCV")
 		if not ai_mcvs.is_empty(): check(world.deploy_construction_vehicle(ai_mcvs[0],true),"AI 展开")
 		check("R3S_YARD" in world.owned_building_ids("enemy"),"AI 基地")
-		check(world.skirmish_ai.ra3_t1_structure(world.owned_building_ids("enemy"))=="R3S_POWER","AI 电力前置")
-		world.skirmish_ai._try_build()
+		var ai = world.skirmish_ai
+		var profile: Dictionary = ai.profile(ai.difficulty).duplicate(true)
+		var next: String = ai.ra3_next_structure(world.owned_building_ids("enemy"),0.0,0.0,profile)
+		check(next=="R3S_POWER","AI 电力前置")
+		ai._request_ra3_structure(next)
 		check(world.structure_jobs("building","enemy").any(func(job):return job.id=="R3S_POWER"),"AI 发起建设")
 		var enemy_barracks = world._place_building("R3S_BARR","enemy",world.enemy_base_center+Vector2(200,0),true)
-		world.skirmish_ai._train_ra3_t1(0.0)
+		# 当前 AI 按克制关系选兵。用编制上限分别验证兵营的两条合法生产路径。
+		profile.unit_caps = {}
+		for uid in ai.RA3_LINE_CHOICES["R3S_BARR"]:
+			if uid != "R3S_CONS": profile.unit_caps[uid] = 0
+		ai._try_train_ra3([enemy_barracks],ai._own_units(),profile)
 		check(enemy_barracks.production.has("R3S_CONS"),"AI 兵营生产")
 		var enemy_factory = world._place_building("R3S_FACT","enemy",world.enemy_base_center+Vector2(450,0),true)
-		for i in enemy_barracks.buildable.size():
-			enemy_barracks.cancel_queue()
-			world.skirmish_ai._train_ra3_t1(0.0)
-			if enemy_barracks.production.has("R3S_BIKE"): break
-		check(enemy_barracks.production.has("R3S_BIKE"),"AI 建厂后从兵营轮训摩托")
+		enemy_barracks.cancel_queue()
+		profile.unit_caps["R3S_CONS"] = 0
+		profile.unit_caps.erase("R3S_BIKE")
+		ai._try_train_ra3([enemy_barracks],ai._own_units(),profile)
+		check(enemy_barracks.production.has("R3S_BIKE"),"AI 建厂后从兵营训练摩托")
 		check(not enemy_factory.can_queue("R3S_BIKE"),"AI 工厂不接受摩托订单")
 	var mcvs = world.units.filter(func(u):return u.side=="ally" and u.unit_id=="R3S_MCV")
 	check(mcvs.size()==1 and mcvs[0].can_deploy(),"原图基地车开局")

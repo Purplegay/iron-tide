@@ -1,6 +1,7 @@
 """Audit the installed CNC4 roster against EA declarations. Run from any directory."""
 import argparse
 import gzip
+import hashlib
 import json
 import re
 from collections import defaultdict, deque
@@ -50,14 +51,48 @@ def particle_candidates(candidates):
     independent = [(p,e) for p,e in candidates if p.name.lower() != "zzzarenafxparticlesystem.xml"]
     return independent or candidates
 
-def inventory():
+# Only these exact EA source revisions are known to be malformed. A corrected
+# release goes through the ordinary parser. Any new damage remains an error.
+XML_REPAIRS = {
+    "BaseObjects/BaseCivilian.xml": (
+        "a5f5b11d4b8745d2889e30621a62b2affd95850e31181477f1d318aa27f7351c",
+        "close GameObject start tag", b'MOVE_FOR_NOONE"', b'MOVE_FOR_NOONE">'),
+    "Templates/Structure.xml": (
+        "13e5232b5a5d552e0b58c7fbfbe650e9862c28a4992c5e90a66d22b7486816e2",
+        "close Shape", b'Height="100.0">', b'Height="100.0"/>'),
+    "Includes/GarrisonableStructureBehaviors.xml": (
+        "781a64e6f0e420fb43219202e15a3ca9f1d94043d1525dd61e1f1979aca80403",
+        "empty include (no behavior definitions in source)", b'-->',
+        b'<Behaviors xmlns="uri:ea.com:eala:asset"/>'),
+}
+
+
+def parse_xml(path, repairs=None):
+    try:
+        return ET.parse(path)
+    except ET.ParseError:
+        relative = path.resolve().relative_to(XML.resolve()).as_posix()
+        rule = XML_REPAIRS.get(relative)
+        if not rule:
+            raise
+        digest, action, old, new = rule
+        raw = path.read_bytes().replace(b"\r\n", b"\n")
+        if hashlib.sha256(raw).hexdigest() != digest or raw.count(old) != 1:
+            raise
+        tree = ET.ElementTree(ET.fromstring(raw.replace(old, new, 1)))
+        if repairs is not None:
+            repairs[relative] = action
+        return tree
+
+
+def inventory(repairs=None):
     defs = defaultdict(list)
     errors = []
     for p in sorted(XML.rglob("*.xml")):
         if any(part.lower() in SKIP for part in p.relative_to(XML).parts[:-1]) or p.name.lower() in ("voice_betaonly.xml","soundeffects_betaonly.xml"):
             continue
         try:
-            tree = ET.parse(p)
+            tree = parse_xml(p, repairs)
         except (ET.ParseError, ValueError) as err:
             errors.append([p.relative_to(XML).as_posix(), str(err)])
             continue
@@ -110,7 +145,7 @@ def graph(start, defs):
                 href = e.get("href", "")
                 inc = XML / href[5:] if href.upper().startswith("DATA:") else p.parent / href
                 if inc.exists():
-                    queue.append((inc, ET.parse(inc).getroot()))
+                    queue.append((inc, parse_xml(inc).getroot()))
                 else:
                     missing.add((p.relative_to(XML).as_posix(), "include", href))
     return seen, sorted(ambiguous), sorted(missing)
@@ -133,7 +168,7 @@ def module_inventory(path, actor, defs):
         href = node.get("href","")
         inc = XML / href[5:] if href.upper().startswith("DATA:") else path.parent / href
         if not inc.exists() or inc in stack: return
-        root = ET.parse(inc).getroot()
+        root = parse_xml(inc).getroot()
         for entry in list(root) if tag(root) in ("AssetDeclaration","Behaviors","Draws","ClientBehaviors") else [root]:
             yield from expand(inc,entry,stack+(inc,))
     modules = {}
@@ -161,7 +196,7 @@ def analyze(defs):
     result = {}
     for obj,p,prefix in targets():
         uid = obj["id"]
-        xml = ET.parse(p).getroot()
+        xml = parse_xml(p).getroot()
         actor = next(e for e in xml if tag(e) == "GameObject")
         closure, ambiguous, missing = graph((p,actor), defs)
         folder = GAME / obj["cnc4_model"].removeprefix("res://")
@@ -205,14 +240,16 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--report", type=Path, help="optional JSON report destination")
     args = cli.parse_args()
-    defs, errors = inventory()
+    repairs = {}
+    defs, errors = inventory(repairs)
     result = analyze(defs)
     for uid,row in result.items():
         clips = row["animations"]
         absent = [k for k,v in clips.items() if not v]
         print(f"{uid}: assets={len(row['declarations'])} animations={sum(clips.values())}/{len(clips)} missing={','.join(absent)} unresolved={len(row['unresolved'])} ambiguous={len(row['ambiguous'])}")
     if args.report:
-        args.report.write_text(json.dumps({"parse_errors":errors,"objects":result},indent=2,ensure_ascii=False),encoding="utf-8")
-    print("Objects:",len(result),"XML parse errors:",len(errors))
+        args.report.write_text(json.dumps({"parse_errors":errors,"xml_repairs":repairs,"objects":result},indent=2,ensure_ascii=False),encoding="utf-8")
+    print("Objects:",len(result),"XML parse errors:",len(errors), "XML repairs:",len(repairs))
+    if errors: raise SystemExit(1)
 if __name__ == "__main__":
     main()

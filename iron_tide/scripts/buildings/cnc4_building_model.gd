@@ -15,6 +15,7 @@ const CAM_DIST := 240.0
 const CAM_POSITION := Vector3(0.0, CAM_FOCUS_Y + CAM_DIST * 0.5, CAM_DIST * 0.8660254037844386)
 ## 4-way grid-aligned building facing (0=+X NE 4x3, 1=+Y SE 3x4 default, 2=-X SW 4x3, 3=-Y NW 3x4).
 const DEFAULT_FACING := 1
+const TURRET_BONE_NAMES := ["TURRET", "B_TURRET", "BONE_TURRET", "T2_TURRET", "T2_TURRET02", "T3_CANNONBULK", "TURRET01", "TURRET02", "GG_HULL"]
 static var T1Layers: Script:
 	get:
 		if T1Layers == null: T1Layers = load("res://scripts/buildings/ra3_soviet_layers.gd")
@@ -269,7 +270,7 @@ static func build_fog_snapshot(parent: Node, spec: Dictionary, house_col: Color,
 		var g := globals[int(b.parent)] * rest if int(b.parent) >= 0 else rest
 		globals.append(g)
 		nskin.add_bind(i, g.affine_inverse())
-		if bname in ["TURRET", "B_TURRET", "BONE_TURRET", "T2_TURRET", "T2_TURRET02", "T3_CANNONBULK", "TURRET01", "TURRET02"]:
+		if bname in TURRET_BONE_NAMES:
 			t_bones.append(i)
 	if t_bones.size() > 1:
 		var has_cannon_bulk := false
@@ -552,7 +553,7 @@ func _build(play_deploy := false) -> void:
 	viewport.transparent_bg = true
 	viewport.own_world_3d = true
 	viewport.msaa_3d = Viewport.MSAA_4X
-	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	Ra3World3DStage.request_actor_capture(actor, viewport)
 	add_child(viewport)
 
 	var world := Node3D.new()
@@ -579,11 +580,11 @@ func _build(play_deploy := false) -> void:
 		var global_rest := globals[int(b.parent)] * rest if int(b.parent) >= 0 else rest
 		globals.append(global_rest)
 		native_skin.add_bind(i, global_rest.affine_inverse())
-		if bname in ["TURRET", "B_TURRET", "BONE_TURRET", "T2_TURRET", "T2_TURRET02", "T3_CANNONBULK", "TURRET01", "TURRET02"]:
+		if bname in TURRET_BONE_NAMES:
 			turret_bones.append(i)
 		if _extra_muzzle(bname):
 			muzzle_bones.append(i)
-		elif bname.begins_with("FX_WEAPON") or bname.begins_with("T3_CANNON0") or bname.begins_with("FXCANNON") or bname.begins_with("FXTURRETTOP"):
+		elif bname.begins_with("FX_WEAPON") or bname.begins_with("FXWEAPON") or bname.begins_with("T3_CANNON0") or bname.begins_with("FXCANNON") or bname.begins_with("FXTURRETTOP"):
 			muzzle_bones.append(i)
 		elif bname.begins_with("FXAA"):
 			aa_muzzle_bones.append(i)
@@ -612,7 +613,7 @@ func _build(play_deploy := false) -> void:
 					nested = true
 					break
 				p = rig.get_bone_parent(p)
-			if not nested:
+			if not nested or (rig.get_bone_name(tb).to_upper() == "TURRET02" and actor.data.has("cnc4_machine_gun")):
 				filtered_turrets.append(tb)
 		turret_bones = filtered_turrets
 	rig.reset_bone_poses()
@@ -721,6 +722,11 @@ func _build(play_deploy := false) -> void:
 	var dmg_name := str(source.get("damage_texture", ""))
 	if not dmg_name.is_empty():
 		_dmg_tex = load_mip_texture(folder + dmg_name)
+	if _dmg_tex != null:
+		for mat in materials:
+			if mat.shader == CNC4_SHADER:
+				mat.set_shader_parameter("damaged_diffuse_map", _dmg_tex)
+				mat.set_shader_parameter("has_damaged_diffuse", true)
 	if actor != null and actor.has_method("cnc4_world_angle"):
 		_world_angle = actor.cnc4_world_angle()
 		_turret_angle = _world_angle
@@ -757,7 +763,7 @@ func set_tech_tier(tier: int, animate := false) -> void:
 			_switch_clip(up_clip, 0.14, true)
 			_sync_ground_clip()
 	if viewport != null:
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		Ra3World3DStage.request_actor_capture(actor, viewport)
 
 func set_world_angle(angle: float) -> void:
 	_world_angle = angle
@@ -765,7 +771,7 @@ func set_world_angle(angle: float) -> void:
 		_turret_angle = angle
 	sync_pose(true)
 	if viewport != null:
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		Ra3World3DStage.request_actor_capture(actor, viewport)
 
 func _is_crawler() -> bool:
 	return false
@@ -847,6 +853,9 @@ func _set_ground_clip_value(clip_y: float) -> void:
 		mat.set_shader_parameter("ground_clip_y", clip_y)
 	_after_ground_clip()
 
+func _ra3_unpacking() -> bool:
+	return actor != null and actor.data.has("ra3_angle") and actor._cnc4_unpack_left > 0.0
+
 func _sync_ground_clip() -> void:
 	var clip_y := -9999.0
 	if _is_crawler():
@@ -857,7 +866,7 @@ func _sync_ground_clip() -> void:
 		else:
 			clip_y = -13.0
 	else:
-		if _buildup_left > 0.0 or _repack_left > 0.0 or (actor != null and actor.under_construction):
+		if _buildup_left > 0.0 or _repack_left > 0.0 or (actor != null and actor.under_construction) or _ra3_unpacking():
 			clip_y = -0.5
 	_set_ground_clip_value(clip_y)
 
@@ -871,9 +880,10 @@ func trigger_buildup() -> void:
 		_repack_left = 0.0
 		_door_left = 0.0
 		_door_stage = 0
-		# When placed as an active construction site (under_construction == true),
-		# drive BLDA/UT1 strictly from actor.build_elapsed / build_total to prevent double-playing.
-		if actor != null and actor.under_construction:
+		# When placed as an active construction site (under_construction == true)
+		# or an RA3 structure unpacking via _cnc4_unpack_left, drive the build clip
+		# strictly from actor logic progress so visuals and availability match.
+		if actor != null and (actor.under_construction or _ra3_unpacking()):
 			_buildup_left = 0.0
 		else:
 			_buildup_duration = _ea_unpack_duration(dc)
@@ -884,7 +894,7 @@ func trigger_buildup() -> void:
 		_sample(0.0)
 		sync_pose()
 		if viewport != null:
-			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+			Ra3World3DStage.request_actor_capture(actor, viewport)
 
 func trigger_repack() -> float:
 	return 0.0
@@ -905,7 +915,7 @@ func trigger_fire() -> void:
 	_sample(0.0)
 	sync_pose()
 	if viewport != null:
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		Ra3World3DStage.request_actor_capture(actor, viewport)
 
 func trigger_door_open(pre_open := false) -> void:
 	# EA XML GDICrawler*Structure 3-stage hangar door cycle:
@@ -934,7 +944,7 @@ func trigger_door_open(pre_open := false) -> void:
 		_sample(0.0)
 		sync_pose()
 		if viewport != null:
-			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+			Ra3World3DStage.request_actor_capture(actor, viewport)
 	elif not hold_c.is_empty():
 		_door_speed = 1.0
 		_door_stage = 2
@@ -970,6 +980,32 @@ func _switch_clip(next: String, blend_dur := 0.35, force_restart := false) -> vo
 	_clip_name = next
 	_clip_time = 0.0
 
+func local_world(point: Vector3) -> Vector2:
+	if Ra3World3DStage.stage_active_for_actor(actor):
+		return _local_world_ra3_map(point)
+	return _local_world_ra2_map(point)
+
+func _local_world_ra3_map(point: Vector3) -> Vector2:
+	var p := point * hull.scale
+	return actor.global_position + Vector2(p.x, p.z).rotated(_world_angle) * 1.5
+
+func _local_world_ra2_map(point: Vector3) -> Vector2:
+	return actor.global_position + RA2Art.art_dir(draw_rect.position + project(hull.transform * point))
+
+func bone_world(bone_name: String) -> Vector2:
+	if rig == null or bone_name.is_empty():
+		return Vector2.INF
+	var b: int = int(bone_indices.get(bone_name.to_upper(), -1))
+	if b < 0:
+		return Vector2.INF
+	sync_pose()
+	return local_world(rig.get_bone_global_pose(b).origin)
+
+func last_muzzle_bone_name() -> String:
+	if rig != null and _last_muzzle_bone >= 0 and _last_muzzle_bone < rig.get_bone_count():
+		return rig.get_bone_name(_last_muzzle_bone)
+	return ""
+
 func muzzle_world() -> Vector2:
 	if rig == null or muzzle_bones.is_empty():
 		return actor.global_position + Vector2(0, -actor.radius * 0.35)
@@ -979,7 +1015,7 @@ func muzzle_world() -> Vector2:
 	_last_muzzle_bone = b
 	_muzzle_cursor = (_muzzle_cursor + 1) % maxi(1, pool.size())
 	var pt := rig.get_bone_global_pose(b).origin
-	return actor.global_position + RA2Art.art_dir(draw_rect.position + project(hull.transform * pt))
+	return local_world(pt)
 
 func muzzle_world_at(idx: int) -> Vector2:
 	if rig == null or muzzle_bones.is_empty():
@@ -987,10 +1023,13 @@ func muzzle_world_at(idx: int) -> Vector2:
 	sync_pose()
 	var b := muzzle_bones[posmod(idx, muzzle_bones.size())]
 	var pt := rig.get_bone_global_pose(b).origin
-	return actor.global_position + RA2Art.art_dir(draw_rect.position + project(hull.transform * pt))
+	return local_world(pt)
 
 func _cnc4_damage_world_pos() -> Vector2:
 	return actor.global_position
+
+func _cnc4_damage_points(_in_3d_stage := false) -> Array[Dictionary]:
+	return [{"pos": _cnc4_damage_world_pos(), "lift": 0.0}]
 
 func exhaust_world() -> Vector2:
 	if rig == null or exhaust_bones.is_empty():
@@ -998,7 +1037,7 @@ func exhaust_world() -> Vector2:
 	sync_pose()
 	var idx := (_muzzle_cursor - 1 + exhaust_bones.size()) % exhaust_bones.size()
 	var pt := rig.get_bone_global_pose(exhaust_bones[idx]).origin
-	return actor.global_position + RA2Art.art_dir(draw_rect.position + project(hull.transform * pt))
+	return local_world(pt)
 
 func projected_body_bounds() -> Rect2:
 	if hull == null or _body_box.size == Vector3.ZERO: return Rect2()
@@ -1011,7 +1050,7 @@ func project(point: Vector3) -> Vector2:
 	return frame_size * 0.5 + Vector2(point.x, point.z * 0.5 - (point.y - CAM_FOCUS_Y) * sqrt(0.75)) * 1.5
 
 func sync_pose(force := false) -> void:
-	if hull == null:
+	if hull == null or _detached or not is_instance_valid(actor):
 		return
 	if not is_equal_approx(_material_map_angle, Iso.eff_angle()):
 		_material_map_angle = Iso.eff_angle()
@@ -1022,7 +1061,7 @@ func sync_pose(force := false) -> void:
 			mat.set_shader_parameter("house_color", actor._col)
 		_last_color = actor._col
 		if viewport != null:
-			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+			Ra3World3DStage.request_actor_capture(actor, viewport)
 	var cam_yaw := Ra3World3DStage.camera_yaw_for_actor(actor)
 	var want_y := Iso.eff_angle() + cam_yaw - _world_angle
 	if force or not is_equal_approx(hull.rotation.y, want_y):
@@ -1032,7 +1071,7 @@ func sync_pose(force := false) -> void:
 		if hull.is_inside_tree():
 			hull.force_update_transform()
 		if viewport != null:
-			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+			Ra3World3DStage.request_actor_capture(actor, viewport)
 	draw_rect = Rect2((-project(Vector3.ZERO) + Vector2(0, actor.radius * 0.35)).round(), frame_size)
 
 func _ready() -> void:
@@ -1052,7 +1091,7 @@ func _update_resolution(on_screen: bool) -> void:
 	var target_size := Vector2i(pixels, pixels)
 	if viewport.size != target_size:
 		viewport.size = target_size
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if not Ra3World3DStage.stage_active_for_actor(actor): viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		actor.queue_redraw()
 
 func set_damaged(damaged: bool) -> void:
@@ -1069,37 +1108,125 @@ func set_damaged(damaged: bool) -> void:
 		elif not damaged and i < _orig_diffuse.size() and _orig_diffuse[i] != null:
 			m.set_shader_parameter("diffuse_map", _orig_diffuse[i])
 	if viewport != null:
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		Ra3World3DStage.request_actor_capture(actor, viewport)
 
-func sample_collapse(shake: Vector3, sink: float, tilt: float) -> void:
+func prepare_collapse(on_water := false) -> void:
+	_set_ground_clip_value(-1.0 if on_water else -0.5)
+	for light in [fire_light, build_light, dmg_light]:
+		if light != null and is_instance_valid(light):
+			light.visible = false
+			light.light_energy = 0.0
+	if shield_mesh_node != null and is_instance_valid(shield_mesh_node):
+		shield_mesh_node.visible = false
+	set_damaged(true)
+	for m in materials:
+		if m.shader == CNC4_SHADER:
+			m.set_shader_parameter("damage_amount", 1.0)
+
+func sample_collapse(shake: Vector3, sink: float, tilt: float, render_vp := true, collapse_k := -1.0) -> void:
 	if hull == null:
 		return
+	if _ground_clip_val < -100.0:
+		_set_ground_clip_value(-0.5)
 	hull.position = Vector3(shake.x, -sink + shake.y, shake.z)
 	hull.rotation.x = tilt
 	hull.rotation.z = tilt * 0.65
-	if fire_light != null:
-		fire_light.visible = false
+	for light in [fire_light, build_light, dmg_light]:
+		if light != null and is_instance_valid(light):
+			light.visible = false
+	if shield_mesh_node != null and is_instance_valid(shield_mesh_node):
+		shield_mesh_node.visible = false
+	if collapse_k >= 0.0:
+		var ck := clampf(collapse_k, 0.0, 1.0)
+		for m in materials:
+			if m.shader == CNC4_SHADER:
+				m.set_shader_parameter("collapse_darken", ck)
+				m.set_shader_parameter("damage_amount", 1.0)
 	if viewport != null:
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if render_vp:
+			var eff := Iso.eff_angle()
+			if not is_equal_approx(_material_map_angle, eff):
+				_material_map_angle = eff
+				for m in materials:
+					m.set_shader_parameter("world_to_map", Basis(Vector3.UP, -eff))
+			hull.rotation.y = eff - _world_angle
+			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		else:
+			viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 func _process(delta: float) -> void:
 	if _detached:
 		return
 	if not is_instance_valid(actor) or viewport == null:
 		return
+	var b_w = actor.battle if actor is Building else null
+	var st3d: Ra3World3DStage = (b_w.stage_3d if b_w is Battle else (b_w.stage_3d if "stage_3d" in b_w else null)) if is_instance_valid(b_w) else null
+	if st3d != null and is_instance_valid(st3d) and st3d.ready_ok:
+		_tick_building_ra3_map(delta, st3d)
+	else:
+		_tick_building_ra2_map(delta)
+
+func _tick_building_ra2_map(delta: float) -> void:
 	if _drop_left <= 0.0 and not Ra3World3DStage.actor_visible_for_3d_subviewport(actor):
 		_update_resolution(false)
 		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
-	_anim_accum += BattleClock.native_visual_delta(delta)
-	if _anim_accum < 1.0 / 30.0:
-		return
+	if not _building_frame_due(delta): return
 	_update_resolution(true)
+	_advance_building_pose(false)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	actor.queue_redraw()
+
+func _tick_building_ra3_map(delta: float, st3d: Ra3World3DStage = null) -> void:
+	if viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if _drop_left > 0.0:
+		if _building_frame_due(delta):
+			_advance_building_pose(preload("res://scripts/world/ra3_stage_particles.gd").owns_damage(actor.building_id, actor.hp, actor.max_hp))
+		return
+	var vis_3d: bool
+	if st3d != null:
+		if not actor.visible:
+			vis_3d = false
+		else:
+			var aid: int = actor._cached_instance_id
+			if st3d._frame_cache_id == Engine.get_process_frames() and st3d._frame_in_view.has(aid):
+				vis_3d = bool(st3d._frame_in_view[aid]) and (bool(st3d._frame_ally_vis[aid]) if st3d._frame_ally_vis.has(aid) else st3d.actor_ally_visible(actor))
+			else:
+				vis_3d = st3d.actor_in_view(actor) and st3d.actor_ally_visible(actor)
+	else:
+		vis_3d = Ra3World3DStage.actor_visible_for_3d_subviewport(actor)
+	if vis_3d and _building_frame_due(delta):
+		_advance_building_pose(preload("res://scripts/world/ra3_stage_particles.gd").owns_damage(actor.building_id, actor.hp, actor.max_hp))
+
+func _building_frame_due(delta: float) -> bool:
+	_anim_accum += BattleClock.native_visual_delta(delta)
+	return _anim_accum >= 1.0 / 30.0
+
+var _power_dimmed := false
+var _offline_lights: Array[MeshInstance3D] = []
+
+func _advance_building_pose(stage_damage: bool) -> void:
+	var offline: bool = actor is Building and actor._power_warning_visible and _buildup_left <= 0.0 and _repack_left <= 0.0 and _drop_left <= 0.0 and not _ra3_unpacking()
+	if offline != _power_dimmed:
+		_power_dimmed = offline
+		if offline:
+			for i in _mesh_entries.size():
+				var part: MeshInstance3D = _mesh_entries[i].node
+				if part.visible and _additive_layer(source.meshes[i]):
+					_offline_lights.append(part)
+					part.hide()
+		else:
+			for part in _offline_lights: part.show()
+			_offline_lights.clear()
+		for mat in materials:
+			if mat.shader == Ra3UnitModel.OBJECT_SHADER or mat.shader == CNC4_SHADER:
+				mat.set_shader_parameter("power_offline", offline)
 	if not get_tree().paused:
 		var step := _anim_accum
 		var producing := actor.is_cnc4_producing() if actor.has_method("is_cnc4_producing") else false
-		_clip_time += step
-		_flow_time += step * (2.2 if (producing or _buildup_left > 0.0 or _tech_up_left > 0.0 or actor.under_construction) else 1.0)
+		if not offline: _clip_time += step
+		if not offline: _flow_time += step * (2.2 if (producing or _buildup_left > 0.0 or _tech_up_left > 0.0 or actor.under_construction or _ra3_unpacking()) else 1.0)
 		if _drop_left > 0.0:
 			_drop_left = maxf(0.0, _drop_left - step)
 			if _drop_left <= 0.0:
@@ -1118,7 +1245,7 @@ func _process(delta: float) -> void:
 		elif _tech_up_left > 0.0:
 			_tech_up_left = maxf(0.0, _tech_up_left - step)
 			preload("res://scripts/render/native_fx.gd").tick_unpack_dust(actor, actor.global_position, actor.radius, step, _is_crawler())
-		elif actor.under_construction:
+		elif actor.under_construction or _ra3_unpacking():
 			preload("res://scripts/render/native_fx.gd").tick_unpack_dust(actor, actor.global_position, actor.radius, step, _is_crawler())
 		if _attack_left > 0.0:
 			_attack_left = maxf(0.0, _attack_left - step)
@@ -1138,7 +1265,7 @@ func _process(delta: float) -> void:
 					_door_speed = 1.0
 		_sync_ground_clip()
 		if build_light != null:
-			var show_build_glow := _drop_left > 0.0 or _buildup_left > 0.0 or _tech_up_left > 0.0 or actor.under_construction or producing
+			var show_build_glow := not offline and (_drop_left > 0.0 or _buildup_left > 0.0 or _tech_up_left > 0.0 or actor.under_construction or _ra3_unpacking() or producing)
 			build_light.visible = show_build_glow
 			if show_build_glow:
 				if _drop_left > 0.0:
@@ -1158,36 +1285,42 @@ func _process(delta: float) -> void:
 			_turret_angle = lerp_angle(_turret_angle, desired, minf(1.0, step * 10.0)) if _has_aimed else desired
 			_has_aimed = true
 		var hp_frac := clampf(actor.hp / maxf(1.0, actor.max_hp), 0.0, 1.0)
-		if not actor.under_construction and hp_frac <= 0.50:
-			set_damaged(true)
-			if not Ra3World3DStage.stage_active_for_actor(actor) or not preload("res://scripts/world/ra3_stage_particles.gd").owns_damage(actor.building_id,actor.hp,actor.max_hp):
-				var dmg_pos: Vector2 = _cnc4_damage_world_pos()
-				preload("res://scripts/render/native_fx.gd").tick_damage_fx(actor, dmg_pos, actor.radius, hp_frac, step, 0.0)
+		var in_3d_stage := Ra3World3DStage.stage_active_for_actor(actor)
+		if not actor.under_construction and hp_frac <= 0.60:
+			if hp_frac <= 0.50:
+				set_damaged(true)
+			elif hp_frac > 0.56 and _dmg_active:
+				set_damaged(false)
+			if not stage_damage:
+				var dmg_pts := _cnc4_damage_points(in_3d_stage)
+				preload("res://scripts/render/native_fx.gd").tick_damage_fx_points(actor, dmg_pts, actor.radius, hp_frac, step)
 			if dmg_light != null:
-				dmg_light.visible = true
-				dmg_light.light_energy = (2.2 + 1.8 * (1.0 - hp_frac * 2.0)) * (0.75 + 0.25 * sin(_flow_time * 18.0))
+				if hp_frac <= 0.50:
+					dmg_light.visible = true
+					dmg_light.light_energy = (2.2 + 1.8 * (1.0 - hp_frac * 2.0)) * (0.75 + 0.25 * sin(_flow_time * 18.0))
+				else:
+					dmg_light.visible = false
 		else:
 			if hp_frac > 0.56 and _dmg_active:
 				set_damaged(false)
 			if dmg_light != null:
 				dmg_light.visible = false
-		_sample(step)
+		if not offline: _sample(step)
+		elif fire_light != null: fire_light.hide()
 	_anim_accum = 0.0
 	sync_pose()
+	var dmg_amt := 0.0 if actor.under_construction else clampf(1.0 - actor.hp / maxf(actor.max_hp, 1.0), 0.0, 1.0)
 	for mat in materials:
 		if mat.shader == CNC4_SHADER:
 			mat.set_shader_parameter("flow_time", _flow_time)
-			if mat.get_shader_parameter("has_damage_map") == true:
-				mat.set_shader_parameter("damage_amount", 0.0 if actor.under_construction else clampf(1.0 - actor.hp / maxf(actor.max_hp, 1.0), 0.0, 1.0))
+			mat.set_shader_parameter("damage_amount", dmg_amt)
 		elif mat.shader != Ra3UnitModel.OBJECT_SHADER:
 			mat.set_shader_parameter("age", _flow_time)
 	_sync_shield()
-	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-	actor.queue_redraw()
 
 func _pick_clip() -> String:
 	var dc := _deploy_clip_name()
-	if (_drop_left > 0.0 or _repack_left > 0.0 or actor.under_construction or _buildup_left > 0.0) and not dc.is_empty():
+	if (_drop_left > 0.0 or _repack_left > 0.0 or actor.under_construction or _buildup_left > 0.0 or _ra3_unpacking()) and not dc.is_empty():
 		return dc
 	if _tech_up_left > 0.0 and not _tech_up_clip.is_empty() and clips.has(_tech_up_clip):
 		return _tech_up_clip
@@ -1243,6 +1376,9 @@ func _sample(step := 0.0) -> void:
 		elif actor.under_construction and _clip_name == dc:
 			var cprog := clampf(actor.build_elapsed / maxf(0.05, actor.build_total), 0.0, 1.0)
 			frame = max_f * cprog
+		elif _ra3_unpacking() and _clip_name == dc:
+			var uprog := clampf(1.0 - actor._cnc4_unpack_left / maxf(0.05, actor._cnc4_unpack_total), 0.0, 1.0)
+			frame = max_f * uprog
 		elif _door_left > 0.0 and _door_stage == 1 and _clip_name == open_c:
 			frame = minf(_clip_time * fps * _door_speed, max_f)
 		elif _clip_name in ["BLDA", "T2_BLDA", "T3_BLDA", "UT1", "UT2", "UT3", "UT1-UT2", "UT2-UT3", "ATKA", "UT1_DOPN", "UT2_DOPN", "UT3_DOPN"]:
@@ -1276,6 +1412,8 @@ func _sample(step := 0.0) -> void:
 		rig.force_update_all_bone_transforms()
 		var yaw := _world_angle - _turret_angle
 		for b in turret_bones:
+			var key := rig.get_bone_name(b).to_upper()
+			yaw = deg_to_rad(float(actor.special.mount_yaws[key])) if actor.special.get("mount_yaws",{}).has(key) else _world_angle - _turret_angle
 			var parent_idx := rig.get_bone_parent(b)
 			var parent_rot := rig.get_bone_global_pose(parent_idx).basis.get_rotation_quaternion() if parent_idx >= 0 else Quaternion.IDENTITY
 			var local_up := (parent_rot.inverse() * Vector3.UP).normalized()

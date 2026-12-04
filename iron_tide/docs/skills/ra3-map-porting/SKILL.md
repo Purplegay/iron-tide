@@ -5,6 +5,8 @@ description: 将《红色警戒3 起义时刻》零售遭遇战地图移植到 I
 
 # 起义遭遇战地图移植
 
+涉及移植或一致性复核时，结合[跨游戏迁移审计](../game-porting-audit/SKILL.md)。从地图清单和局部覆盖出发，追踪地形混合、共享材质、场景对象与通行数据，核对实际载入的关卡和机位。
+
 在 IronTide 仓库根目录执行命令。先读 `iron_tide/docs/memory/SESSION_2026-12-02_RA3_INFINITY_ISLE_PORT.md` 的最新记录和 `iron_tide/docs/memory/TERRAIN_PORT_GATE.md`。涉及桥梁再读 `BRIDGE_PORTING.md`。使用已安装的零售游戏、已有 Python 环境和 Godot，默认后台验证。输出到独立的 `.validation` 子目录，避免覆盖用户存档。
 
 ## 选图与来源

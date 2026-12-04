@@ -32,7 +32,8 @@ var _image: Image
 var _image_frame := -1
 var _render_requested := false
 var _suspended := true
-var _treads := 0.0
+const RunningGear = preload("res://scripts/units/ra3_running_gear.gd")
+var running_gear: RunningGear
 var _tread_material: ShaderMaterial
 var _body_material: ShaderMaterial
 var damage_visual
@@ -117,10 +118,12 @@ static func _material(treads: bool) -> ShaderMaterial:
 
 func _build() -> void:
 	_load_meshes()
+	running_gear = RunningGear.new()
 	viewport = SubViewport.new()
 	viewport.size = RESOLUTION
 	viewport.transparent_bg = true
-	viewport.own_world_3d = true
+	# The model and its shadow camera share this isolated world from creation.
+	viewport.world_3d = World3D.new()
 	viewport.msaa_3d = Viewport.MSAA_4X
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(viewport)
@@ -183,7 +186,7 @@ func sync_pose(force := false) -> void:
 		if prop_mesh != null: prop_mesh.rotation.y=pose.z
 		_last_pose = pose
 		_last_color = actor._col
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		Ra3World3DStage.request_actor_capture(actor, viewport)
 		_render_requested = true
 
 # Render in screen pixels while keeping projection, sockets and world hitboxes in world units.
@@ -213,7 +216,7 @@ func advance_disguise(delta: float) -> void:
 		disguise_id=chosen
 		var part: Dictionary=preload("res://scripts/units/ra3_mirage_extras.gd").data.props[chosen]
 		prop_mesh.mesh=preload("res://scripts/units/ra3_mirage_extras.gd").mesh(part)
-		prop_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+		Ra3World3DStage.request_actor_capture(actor, prop_viewport)
 	var previous := disguise_blend
 	disguise_blend = move_toward(disguise_blend,1.0 if Ra3Mirage.disguised(actor) else 0.0,maxf(0.0,delta)/float(Ra3WeaponFx.sdk.adapter.model_crossfade_seconds))
 	if not is_equal_approx(previous,disguise_blend): actor.queue_redraw()
@@ -227,30 +230,48 @@ func body_opacity() -> float:
 func _process(delta: float) -> void:
 	var nd := BattleClock.native_visual_delta(delta)
 	if is_instance_valid(actor): advance_disguise(nd)
+	if not is_instance_valid(actor) or actor.embarked_in != null or not Ra3World3DStage.actor_visible_for_3d_subviewport(actor):
+		_suspend_mirage()
+		return
+	if Ra3World3DStage.stage_active_for_actor(actor):
+		_tick_mirage_ra3_map(nd)
+	else:
+		_tick_mirage_ra2_map(nd)
+
+func _disable_map_capture() -> void:
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if body_mask != null: body_mask.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if prop_viewport != null: prop_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+func _suspend_mirage() -> void:
+	if not Ra3World3DStage.stage_active_for_actor(actor): update_model_resolution(SIZE.x, false)
+	if damage_visual != null: damage_visual.clear_particles()
+	_disable_map_capture()
+	_suspended = true
+
+func _tick_mirage_ra2_map(nd: float) -> void:
 	if prop_viewport != null:
 		prop_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 		_prop_accum+=nd
 		if is_instance_valid(actor) and actor.is_visible_in_tree() and disguise_blend>0.0 and _prop_accum>=0.1:
 			prop_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 			_prop_accum=0.0
-	var on_3d_stage := Ra3World3DStage.stage_active_for_actor(actor)
-	if not is_instance_valid(actor) or actor.embarked_in != null or not Ra3World3DStage.actor_visible_for_3d_subviewport(actor):
-		update_model_resolution(SIZE.x, false)
-		if damage_visual != null: damage_visual.clear_particles()
-		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		if body_mask != null: body_mask.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		_suspended = true
+	if not actor.get_viewport_rect().grow(160).has_point(actor.get_global_transform_with_canvas().origin):
+		_suspend_mirage()
 		return
-	if not on_3d_stage:
-		var screen_point := actor.get_global_transform_with_canvas().origin
-		if not actor.get_viewport_rect().grow(160).has_point(screen_point):
-			update_model_resolution(SIZE.x, false)
-			if damage_visual != null: damage_visual.clear_particles()
-			viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-			if body_mask != null: body_mask.render_target_update_mode = SubViewport.UPDATE_DISABLED
-			_suspended = true
-			return
 	update_model_resolution(SIZE.x, true)
+	_advance_mirage_pose(nd)
+	if _render_requested:
+		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		actor.queue_redraw()
+		_render_requested = false
+
+func _tick_mirage_ra3_map(nd: float) -> void:
+	_advance_mirage_pose(nd)
+	_disable_map_capture()
+	_render_requested = false
+
+func _advance_mirage_pose(nd: float) -> void:
 	sync_pose(_suspended)
 	_suspended = false
 	if not get_tree().paused and not AlliedAbilities.frozen(actor):
@@ -259,15 +280,11 @@ func _process(delta: float) -> void:
 			animation.advance(_animation_delta, actor.velocity.length() > 0.1,Ra3Mirage.field_active(actor),actor.selected)
 			native_extras.tick(_animation_delta)
 			_animation_delta = 0.0
-			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 			_render_requested = true
-	if actor.velocity.length() > 0.1 and not get_tree().paused:
-		_treads = fmod(_treads + delta * actor.velocity.length() * 0.004, 1.0)
-		_tread_material.set_shader_parameter("tread_offset", _treads)
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-	if _render_requested:
-		actor.queue_redraw()
-		_render_requested = false
+		var old_phase := running_gear.phase
+		running_gear.advance(self)
+		if running_gear.phase != old_phase:
+			_render_requested = true
 
 func release_body_mask() -> void:
 	if body_mask!=null:

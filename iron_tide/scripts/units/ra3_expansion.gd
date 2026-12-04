@@ -66,8 +66,8 @@ static func apply_veterancy(actor, announce: bool) -> void:
 			if modifier.Type=="VISION":actor.sight*=float(str(modifier.Value).trim_suffix("%"))/100.0
 	if actor.veteran_level>=3:
 		actor.weapon.range*=1.25;actor.weapon.cooldown/=1.2
-	if actor.unit_id=="R3APOC" and actor.special.get("soviet_mode",false):
-		actor.weapon.range*=2.0;actor.sight*=1.65
+	if actor.unit_id == "R3APOC":
+		preload("res://scripts/units/ra3_soviet.gd").apply_apoc_ranges(actor)
 	actor._ra2_weapon_override={}
 	actor._vet_need=rank_requirement(actor)
 	actor._vet_value=float(actor.data.soviet_ra3.experience_award[actor.veteran_level]) if actor.data.has("soviet_ra3") else float(rules.objects[actor.unit_id].experience_award[actor.veteran_level])
@@ -145,6 +145,7 @@ static func make_shot(actor, target, point: Vector2, mode: String) -> Projectile
 	var shot:=Projectile.new()
 	shot.owner_side=actor.side;shot._credit_source=weakref(actor);shot.target=target;shot.target_point=point
 	shot.attacker_bonus=actor.bonuses.duplicate(true);shot.ra2_warhead="RA3_EXPANSION"
+	shot.attacker_bonus.economy_unit = actor.unit_id
 	shot.position=actor._weapon_muzzle()
 	shot.splinters={"ra3_expansion":mode,"age":0.0,"pulse":0.0,"start":shot.position,"ground_start":actor.position}
 	if mode=="neutron":
@@ -191,7 +192,9 @@ static func raw_damage(amount: float, kind: String, target) -> float:
 	var profiles: Dictionary=rules.target_profiles
 	var category: String="building" if target is Building else ("naval" if target.is_naval else ("infantry" if AlliedAbilities.infantry(target) else "vehicle"))
 	var row: Dictionary=profiles.profiles[Ra3MirageDamage.profile_key(profiles,id,category)]
-	return amount*float(row.multipliers.get(kind,1.0))*float(target.data.get("hp",row.hp))/float(row.hp)
+	var armored := amount*float(row.multipliers.get(kind,1.0))
+	if CombatMath.Economy.game_of(target) in [0,2]: return armored
+	return armored*float(target.data.get("hp",row.hp))/float(row.hp)
 
 static func hit(shot, target, amount: float, kind: String, reference_amount:float=-1.0) -> void:
 	if not AlliedAbilities.alive(target) or target is ForceFirePoint:return

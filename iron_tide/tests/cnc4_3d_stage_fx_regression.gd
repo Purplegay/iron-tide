@@ -65,6 +65,9 @@ func _run() -> void:
 		await get_tree().physics_frame
 		st._sync_entities(0.016)
 
+	var taunt_pose: Transform3D = st.actor_muzzle_pose_3d(mammoth.get_instance_id(), "FXTAUNTWEAPON01", 0)
+	var gun_pose: Transform3D = st.actor_muzzle_pose_3d(mammoth.get_instance_id(), "FXWEAPON01", 0)
+	_check(taunt_pose != Transform3D.IDENTITY and not taunt_pose.origin.is_equal_approx(gun_pose.origin), "Mammoth taunt emitter is separate from main barrel")
 	# Trigger shots across every C&C4 weapon family + RA2 IFV DRAGON missile simultaneously
 	mammoth._fire_shot(targets[0], 0)
 	hunter._fire_shot(targets[1], 0)

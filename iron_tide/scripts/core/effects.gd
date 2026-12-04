@@ -3,11 +3,12 @@ class_name Effects
 const Looks = preload("res://scripts/core/weapon_look.gd")
 ## 轻量特效：命中闪光、光束、伤害飘字。全部程序化绘制，无贴图依赖。
 
-static func spawn_impact(pos: Vector2, color: Color, radius: float = 14.0) -> void:
+static func spawn_impact(pos: Vector2, color: Color, radius: float = 14.0, stage_height := 0.0) -> void:
 	var host := _host()
 	if host == null:
 		return
 	var e := Impact.new()
+	if stage_height > 0: e.set_meta(&"stage_height", stage_height)
 	e.position = pos
 	e.color = color
 	e.max_radius = max(8.0, radius)
@@ -36,6 +37,18 @@ static func spawn_beam(from: Vector2, to: Vector2, color: Color, kind: String = 
 	host.add_child(b)
 	return b
 
+static func bind_stage(beam: Beam, source, victim, world) -> void:
+	if beam == null or not Ra3World3DStage.is_active_for(world): return
+	var stage = world.stage_3d
+	var layer = stage.projectile_layer.legacy
+	beam.set_meta(&"stage_a", layer.anchor(stage, source, beam.from, true))
+	if is_instance_valid(source):
+		var id: int = source.get_instance_id()
+		var rec: Dictionary = stage._building_proxies.get(id,{}) if source is Building else stage._unit_proxies.get(id,{})
+		if rec.has("ordinary") or rec.has("tower"):
+			beam.set_meta(&"legacy_source_id",id)
+	beam.set_meta(&"stage_b", layer.anchor(stage, victim, beam.to, false))
+
 ## Presentation coordinate only; damage/range/splash continue using ground positions.
 static func hit_lift(target) -> float:
 	if target is Unit and (target.is_air or target.is_air_target()):
@@ -56,22 +69,24 @@ static func spawn_text(pos: Vector2, text: String, color: Color, art_offset := V
 	t.color = color
 	host.add_child(t)
 
-static func spawn_sparks(pos: Vector2, count: int, color: Color = Color(1.0, 0.85, 0.45)) -> void:
+static func spawn_sparks(pos: Vector2, count: int, color: Color = Color(1.0, 0.85, 0.45), stage_height := 0.0) -> void:
 	var host := _host()
 	if host == null:
 		return
 	var s := Sparks.new()
+	if stage_height > 0: s.set_meta(&"stage_height", stage_height)
 	s.position = pos
 	s.count = maxi(1, count)
 	s.color = color
 	host.add_child(s)
 
 
-static func spawn_flash(pos: Vector2, radius: float = 26.0, color: Color = Color(1.0, 0.86, 0.60), visual_offset := Vector2.ZERO) -> void:
+static func spawn_flash(pos: Vector2, radius: float = 26.0, color: Color = Color(1.0, 0.86, 0.60), visual_offset := Vector2.ZERO, stage_height := 0.0) -> void:
 	var host := _host()
 	if host == null:
 		return
 	var f := Flash.new()
+	if stage_height > 0: f.set_meta(&"stage_height", stage_height)
 	f.position = pos
 	f.visual_offset = visual_offset
 	f.max_radius = maxf(8.0, radius)

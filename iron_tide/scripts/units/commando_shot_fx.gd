@@ -16,13 +16,17 @@ static func primary_style(actor, weapon:Dictionary) -> String:
 	if actor.unit_id=="BORIS" and id in ["AKM","AKME"]:return SODA
 	return ""
 
-static func spawn(host:Node, look:String, origin:Vector2, end:Vector2, impact:=false) -> void:
+static func spawn(host:Node, look:String, origin:Vector2, end:Vector2, impact:=false, actor=null, victim=null) -> void:
 	if not is_instance_valid(host):return
 	var fx=new()
 	fx.style=look
 	fx.burst=impact
 	fx.position=origin
 	fx.offset=end-origin
+	if actor != null and Ra3World3DStage.stage_active_for_actor(actor):
+		var stage = actor._battle_world().stage_3d
+		fx.set_meta("stage_origin", stage.projectile_layer.legacy.anchor(stage, actor, origin, true))
+		fx.set_meta("stage_end", stage.projectile_layer.legacy.anchor(stage, victim, end, false))
 	fx.lifetime=(0.24 if impact else 0.14) if look==LASER else (0.34 if impact else 0.26)
 	fx.z_index=2
 	host.add_child(fx)

@@ -93,11 +93,11 @@ func exercise_stances(mode: String) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(hud.sel_panel.get_global_rect().end.y <= get_viewport().get_visible_rect().end.y, "command panel stays above bottom edge")
-	check(hud.ability_panel.get_global_rect().end.y <= hud.sel_panel.get_global_rect().position.y, "skills stay above expanded command panel")
+	check(hud.ability_panel.get_global_rect().position.x >= hud.sel_panel.get_global_rect().end.x and get_viewport().get_visible_rect().encloses(hud.ability_panel.get_global_rect()), "expanded skills fit beside command panel")
 	check(hud.buff_panel.get_global_rect().end.y <= hud.ability_panel.get_global_rect().position.y, "buffs stay above skills")
 	for id in buttons:
 		var button: Button = buttons[id]
-		check(button.get_global_rect().size.x >= 48, id + " larger click target")
+		check(button.get_global_rect().size.x >= 48 and button.size.y >= 37, id + " full command tile click target")
 		check(hud.sel_panel.get_global_rect().encloses(button.get_global_rect()), id + " button is fully inside visible command panel")
 		if id not in Stances.IDS: check(button.get_node("CommandCaption").text.length() > 0, id + " always shows name")
 	check(buttons.aggressive.get_global_rect().end.x <= hud._unit_command_box.get_global_rect().end.x + 1 and buttons.hold_fire.get_global_rect().end.x <= hud._unit_command_box.get_global_rect().end.x + 1, "stance row fits command panel")

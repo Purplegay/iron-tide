@@ -52,6 +52,28 @@ var _world_edge := PackedVector2Array()
 var _edge_uv := PackedVector2Array()
 const NativeMaps = preload("res://scripts/world/native_maps.gd")
 var _projection := Transform2D.IDENTITY
+static var _dot_tex: ImageTexture = null
+var _cam_last_rev := -1
+var _cam_last_size := Vector2.INF
+var _cam_last_3d_xform := Transform3D.IDENTITY
+var _cam_last_3d_fov := -1.0
+var _cam_last_disabled := false
+var _cam_outline_drawn := false
+
+static func _get_dot_tex() -> ImageTexture:
+	if _dot_tex != null:
+		return _dot_tex
+	const S := 16
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var center := (float(S) - 1.0) * 0.5
+	var rad := float(S) * 0.5 - 1.0
+	for y in S:
+		for x in S:
+			var d := Vector2(float(x) - center, float(y) - center).length()
+			var a := clampf(rad + 0.75 - d, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+	_dot_tex = ImageTexture.create_from_image(img)
+	return _dot_tex
 
 func setup(p_battle) -> void:
 	clip_contents = true
@@ -131,7 +153,29 @@ func _process(delta: float) -> void:
 		if _redraw_left <= 0.0:
 			_redraw_left = 0.20
 			queue_redraw()
-		if is_instance_valid(_camera_layer): _camera_layer.queue_redraw()
+		if is_instance_valid(_camera_layer) and _camera_outline_dirty():
+			_camera_layer.queue_redraw()
+
+func _camera_outline_dirty() -> bool:
+	if battle == null:
+		return false
+	var disabled := campaign_radar_offline() or LightningStorm.radar_jammed(battle, "ally")
+	var cam_rev: int = battle._cam_view_rev
+	var need := (not _cam_outline_drawn) or disabled != _cam_last_disabled or cam_rev != _cam_last_rev or size != _cam_last_size
+	var stage = battle.stage_3d
+	if is_instance_valid(stage) and stage.ready_ok and stage._camera_3d != null:
+		var xf: Transform3D = stage._camera_3d.global_transform
+		var fov: float = stage._camera_3d.fov
+		if xf != _cam_last_3d_xform or fov != _cam_last_3d_fov:
+			_cam_last_3d_xform = xf
+			_cam_last_3d_fov = fov
+			need = true
+	if need:
+		_cam_outline_drawn = true
+		_cam_last_disabled = disabled
+		_cam_last_rev = cam_rev
+		_cam_last_size = size
+	return need
 
 func _map_rect() -> Rect2:
 	var boundary := _map_boundary()
@@ -207,24 +251,21 @@ func _view_outline() -> PackedVector2Array:
 	var rect := _map_rect()
 	if rect.size.x <= 0.0:
 		return PackedVector2Array()
-	var viewport: Viewport = battle.get_viewport()
 	var view: Rect2 = battle.camera_play_rect()
-	var screen_to_world: Transform2D = viewport.get_canvas_transform().affine_inverse()
 	var projection := _world_to_minimap()
-	var polygon := PackedVector2Array()
-	if battle.stage_3d != null and battle.stage_3d.ready_ok:
-		var frustum_2d: PackedVector2Array = battle.stage_3d.camera_frustum_polygon_2d(view)
-		for wp: Vector2 in frustum_2d:
-			polygon.append(projection * wp)
-	else:
-		for corner in [view.position, Vector2(view.end.x, view.position.y), view.end, Vector2(view.position.x, view.end.y)]:
-			var world: Vector2 = screen_to_world * corner
-			polygon.append(projection * world)
+	var polygon := _outline_ra3_map(view, projection) if Ra3World3DStage.is_active_for(battle) else _outline_ra2_map(view, projection)
 	# At extreme zoom-out the viewport can extend beyond the world; keep its
 	# visible footprint inside the map instead of drawing through the letterbox.
 	var boundary := _map_boundary()
 	var clipped := Geometry2D.intersect_polygons(polygon, boundary)
 	return clipped[0] if not clipped.is_empty() else PackedVector2Array()
+
+func _outline_ra3_map(view: Rect2, projection: Transform2D) -> PackedVector2Array:
+	return projection * battle.stage_3d.camera_frustum_polygon_2d(view)
+
+func _outline_ra2_map(view: Rect2, projection: Transform2D) -> PackedVector2Array:
+	var screen_to_map := projection * battle.get_viewport().get_canvas_transform().affine_inverse()
+	return screen_to_map * PackedVector2Array([view.position, Vector2(view.end.x, view.position.y), view.end, Vector2(view.position.x, view.end.y)])
 
 func _can_use_radar() -> bool:
 	return is_instance_valid(battle) and battle.world_input_enabled() and not campaign_radar_offline() and not LightningStorm.radar_jammed(battle, "ally")
@@ -512,8 +553,11 @@ func _draw() -> void:
 		_ore_projection = projection
 		_ore_mask_revision = revision
 		_ore_revision = battle.radar_ore_revision
+	var dot_tex := _get_dot_tex()
 	for mk in _ore_marks:
-		draw_circle(mk["p"], 2.5 + 0.7 * minf(int(mk["n"]), 6), Color(0.4, 0.9, 1.0) if mk["seen"] else Color(0.85, 0.64, 0.3))
+		var r_ore: float = 2.5 + 0.7 * minf(int(mk["n"]), 6)
+		var mp: Vector2 = mk["p"]
+		draw_texture_rect(dot_tex, Rect2(mp.x - r_ore, mp.y - r_ore, r_ore * 2.0, r_ore * 2.0), false, Color(0.4, 0.9, 1.0) if mk["seen"] else Color(0.85, 0.64, 0.3))
 	# 灰雾里的建筑只画最后目击位置，不读取当前阵营或存活状态。
 	if battle.fog != null:
 		var remembered: Dictionary = battle.fog.building_memory.shown
@@ -594,9 +638,10 @@ func _draw() -> void:
 				elif not (no_mirage and not u._is_underwater_type and (us.is_empty() or (u_sync and (u._special_flags & vis_mask) == 0))):
 					if not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", u, null, false, null, ally_cells): continue
 			elif not battle.actor_visible_to_slot(BattleRequest.SLOT_ALLY, "ally", u): continue
-		var p3 := Vector2(up.x * px_x + up.y * py_x + po_x, up.x * px_y + up.y * py_y + po_y)
+		var p3_x := up.x * px_x + up.y * py_x + po_x
+		var p3_y := up.x * px_y + up.y * py_y + po_y
 		var col2 := u._col if (use_actor_col or (is_hollywood_mission and u_slot == BattleRequest.SLOT_ENEMY) or u.special.has("gdi_patrol") or HouseColor.expedition_reinforcement(u, u.side)) else (col_u_ally if is_friendly else col_u_enemy)
-		draw_circle(p3, 1.8, col2)
+		draw_texture_rect(dot_tex, Rect2(p3_x - 1.8, p3_y - 1.8, 3.6, 3.6), false, col2)
 	# 雷达事件闪烁（B3）：受袭红环 / 建成黄环，随时间扩散淡出
 	for pg in _pings:
 		if pg["kind"] not in PUBLIC_PINGS and not battle.position_visible_to("ally", pg["pos"]):
@@ -640,15 +685,23 @@ func _draw_camera_outline() -> void:
 		outline.append(outline[0])
 		_camera_layer.draw_polyline(outline, Color(0.9, 1.0, 1.0, 0.75), 1.5, true)
 
+var _ore_fog_rev: int = -1
+
 func _refresh_ore_marks(projection: Transform2D) -> void:
 	# Fog changes anywhere used to recluster every ore cell. First compare only
 	# the inputs that affect radar marks; harvesting a nonempty cell is unchanged.
 	var fog = battle.fog
 	var sources_changed := _refresh_ore_sources(fog)
+	var same_proj := projection.is_equal_approx(_ore_projection)
+	var count := _ore_sources.size()
+	if not sources_changed and same_proj and _ore_cell_states.size() == count:
+		if fog != null and _ore_fog_rev == fog.rebuild_count:
+			return
+		if fog == null and _ore_fog_rev == -2:
+			return
 	var explored: PackedByteArray = fog.explored_cells.get("ally",PackedByteArray()) if fog!=null else PackedByteArray()
 	var visible_cells: PackedByteArray = fog.visible_cells.get("ally",PackedByteArray()) if fog!=null else PackedByteArray()
-	var count := _ore_sources.size()
-	var same_proj := projection.is_equal_approx(_ore_projection)
+	_ore_fog_rev = fog.rebuild_count if fog != null else -2
 	var exp_size := explored.size()
 	var vis_size := visible_cells.size()
 	if not sources_changed and same_proj and _ore_cell_states.size() == count:

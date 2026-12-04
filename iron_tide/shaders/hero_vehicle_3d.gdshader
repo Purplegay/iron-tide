@@ -189,7 +189,7 @@ void fragment() {
 		mat3 view_to_map = mat3(INV_VIEW_MATRIX);
 		float cloud = 1.0;
 		if (in_stage) {
-			cloud = stage_cloud_light((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz, TIME);
+			cloud = stage_cloud_light((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, TIME);
 		} else {
 			view_to_map = world_to_map * view_to_map;
 		}

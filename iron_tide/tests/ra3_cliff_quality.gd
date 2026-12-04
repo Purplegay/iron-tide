@@ -23,7 +23,9 @@ func run() -> void:
 					for key in ["cliff_color", "cliff_normal", "cliff_spec"]:
 						var tex: Texture2D = mat.get_shader_parameter(key)
 						check(tex != null and tex.get_size() == Vector2(1024, 1024) and tex.get_image().has_mipmaps(), id + " " + key)
-					check(mat.get_shader_parameter("ice_cap") == (id != "ra3_infinity_isle"), id + " snow cap")
+					var source := "il_cliffwall02" if id != "ra3_infinity_isle" else "yu_cliffwall01"
+					check(mat.get_shader_parameter("cliff_color") == st.TreeSway.texture(source), id + " retail cliff surface")
+					check(mat.get_shader_parameter("macro_basis") == st._terrain_mat.get_shader_parameter("macro_basis"), id + " shared macro coordinates")
 			count += node.multimesh.instance_count
 			for i in node.multimesh.instance_count:
 				var pos = node.multimesh.get_instance_transform(i).origin

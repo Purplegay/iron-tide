@@ -183,6 +183,10 @@ func exercise_mode(mode: String) -> void:
 	check(battle.allied_state[Debris.KEY].is_empty(), "impact record consumed before damage")
 	visual._physics_process(2.0)
 	check(target.hp == 982, "spent fragment cannot damage twice")
+	var posture = preload("res://scripts/units/hollywood_infantry.gd")
+	check(target.is_prone(), "first impact suppresses infantry")
+	posture.clear_prone(target)
+	posture.clear_prone(friendly)
 	var extra: Dictionary = GameData.ra2_warheads.tankogas.extra
 	extra.AffectsAllies = "no"
 	GameData.rebuild_static_combat_rules()
@@ -192,7 +196,8 @@ func exercise_mode(mode: String) -> void:
 	GameData.rebuild_static_combat_rules()
 	target.hp = 982
 	var prone = actor("E1", "enemy", target.position)
-	prone.set_deployed(true, false)
+	posture.suppress(prone)
+	check(prone.is_prone(), "native suppression enters prone in both modes")
 	prone.bonuses = {} # Isolate the original warhead from extended-mode posture bonuses.
 	var prone_hp: float = prone.hp
 	Death.queue_blast(battle, target.position, "ally", 20.0, "TankOGas")

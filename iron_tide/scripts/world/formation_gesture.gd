@@ -27,52 +27,90 @@ func reset() -> void:
 	assigned.clear()
 
 func available(world, u) -> bool:
-	return world.actor_alive(u) and u.side == "ally" and not u._deployed and u.embarked_in == null and u.move_speed > 0 and u.powered_unit.reason(u).is_empty() and (not AlliedAbilities.frozen(u) or u.special.has("leizhu") and preload("res://scripts/units/leizhu_insulation.gd").mobile(u))
+	return world.actor_alive(u) and u.side == "ally" and not u._deployed and u.embarked_in == null and not u.is_cnc4_orbital_dropping() and u.move_speed > 0 and u.powered_unit.reason(u).is_empty() and (not AlliedAbilities.frozen(u) or u.special.has("leizhu") and preload("res://scripts/units/leizhu_insulation.gd").mobile(u))
 
-func handle(world, event: InputEvent) -> bool:
-	if held:
-		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-			world.cancel_pointer_gestures()
-			return true
-		if event is InputEventMouseMotion:
-			if (event.button_mask & held) != held:
-				world.cancel_pointer_gestures()
-				return true
-			if held == (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT):
-				update(world, event.position)
-			return true
-		if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
-			var mask := 1 << (int(event.button_index)-1)
-			if event.pressed:
-				held |= mask
-			else:
-				held &= ~mask
-				if held == 0:
-					var valid := members.filter(func(u): return available(world,u) and u in world.selected_units)
-					if not valid.is_empty() and not world._pointer_over_ui():
-						world._issue_move_slots(valid, assigned, anchor, false, false, heading)
-					reset()
-			world.move_order_overlay.queue_redraw()
-			return true
-		return false
-	if not event is InputEventMouseButton or not event.pressed or world._pointer_over_ui(): return false
-	if world.command_mode != "" or world.cast_slot >= 0 or world.armed_build != "": return false
-	var left_first: bool = event.button_index == MOUSE_BUTTON_RIGHT and world.dragging and event.position.distance_to(world.drag_start_screen) <= world._click_slop
-	var right_first: bool = event.button_index == MOUSE_BUTTON_LEFT and world._rmb_panning and world._pan_button == MOUSE_BUTTON_RIGHT and not world._rmb_moved
-	if not left_first and not right_first: return false
-	var selected: Array = world.selected_units.filter(func(u): return available(world,u))
-	if selected.is_empty(): return false
-	start_pixel = event.position
-	anchor = world.get_canvas_transform().affine_inverse() * start_pixel
+func _begin_chord(world, selected: Array, pixel: Vector2, world_anchor: Vector2, stage = null) -> void:
 	var center := Vector2.ZERO
 	for u in selected:
 		center += u.global_position
 	center /= selected.size()
-	initial_heading = selected[0].hull_angle if center.distance_to(anchor) < 1.0 else center.direction_to(anchor).angle()
+	var init_h: float = selected[0].hull_angle if center.distance_to(world_anchor) < 1.0 else center.direction_to(world_anchor).angle()
+	if stage != null:
+		stage._cancel_order_gesture()
 	world.cancel_pointer_gestures()
+	start_pixel = pixel
+	anchor = world_anchor
+	initial_heading = init_h
 	members = selected
 	held = MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT
 	update(world, start_pixel)
+
+func _handle_active(world, event: InputEvent, over_ui: bool, stage = null) -> bool:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		if stage != null:
+			stage._cancel_order_gesture()
+		world.cancel_pointer_gestures()
+		return true
+	if event is InputEventMouseMotion:
+		if (event.button_mask & held) != held:
+			if stage != null:
+				stage._cancel_order_gesture()
+			world.cancel_pointer_gestures()
+			return true
+		if held == (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT):
+			update(world, event.position)
+		return true
+	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		var mask := 1 << (int(event.button_index) - 1)
+		if event.pressed:
+			held |= mask
+		else:
+			held &= ~mask
+			if held == 0:
+				var valid := members.filter(func(u): return available(world, u) and u in world.selected_units)
+				if not valid.is_empty():
+					world._issue_move_slots(valid, assigned, anchor, false, false, heading)
+				reset()
+		if stage != null:
+			if is_instance_valid(stage._overlay_2d):
+				stage._overlay_2d.queue_redraw()
+		elif is_instance_valid(world.move_order_overlay):
+			world.move_order_overlay.queue_redraw()
+		return true
+	return false
+
+func handle(world, event: InputEvent) -> bool:
+	if held:
+		return _handle_active(world, event, world._pointer_over_ui())
+	if not event is InputEventMouseButton or not event.pressed or world._pointer_over_ui(): return false
+	if world.command_mode != "" or world.cast_slot >= 0 or world.armed_build != "" or not world.cnc4_pending_power.is_empty(): return false
+	var slop: float = maxf(world._click_slop, Battle.SELECTION_CLICK_SLOP)
+	var left_first: bool = event.button_index == MOUSE_BUTTON_RIGHT and world.dragging and event.position.distance_to(world.drag_start_screen) <= slop
+	var right_first: bool = event.button_index == MOUSE_BUTTON_LEFT and world._rmb_panning and world._pan_button == MOUSE_BUTTON_RIGHT and (not world._rmb_moved or event.position.distance_to(world._rmb_anchor) <= slop)
+	if not left_first and not right_first: return false
+	var selected: Array = world.selected_units.filter(func(u): return available(world, u))
+	if selected.is_empty(): return false
+	var world_anchor: Vector2 = world.get_canvas_transform().affine_inverse() * event.position
+	_begin_chord(world, selected, event.position, world_anchor)
+	return true
+
+func handle_3d(world, stage, event: InputEvent) -> bool:
+	if held:
+		var over_hud: bool = stage._point_over_hud(event.position) if event is InputEventMouse else false
+		return _handle_active(world, event, over_hud, stage)
+	if not event is InputEventMouseButton or not event.pressed: return false
+	if event.button_index not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]: return false
+	if stage._point_over_hud(event.position): return false
+	if stage._orbiting or stage._middle_pressed or world.is_build_rotating(): return false
+	if world.command_mode != "" or world.cast_slot >= 0 or world.armed_build != "" or not world.cnc4_pending_power.is_empty(): return false
+	var slop: float = maxf(world._click_slop, Battle.SELECTION_CLICK_SLOP)
+	var left_first: bool = event.button_index == MOUSE_BUTTON_RIGHT and stage._box_selecting and event.position.distance_to(stage._box_start_screen) <= slop
+	var right_first: bool = event.button_index == MOUSE_BUTTON_LEFT and stage._panning and event.position.distance_to(stage._box_start_screen) <= slop
+	if not left_first and not right_first: return false
+	var selected: Array = world.selected_units.filter(func(u): return available(world, u))
+	if selected.is_empty(): return false
+	var world_anchor: Vector2 = stage.screen_to_world_2d(event.position)
+	_begin_chord(world, selected, event.position, world_anchor, stage)
 	return true
 
 func update(world, pixel: Vector2) -> void:
@@ -99,8 +137,37 @@ func update(world, pixel: Vector2) -> void:
 		var across := float(i%columns) - (in_row-1)*0.5
 		slots.append(anchor + spacing*(forward.orthogonal()*across + forward*((rows-1)*0.5-row)))
 	assigned = world._assign_move_slots(members,slots,anchor)
+	if Ra3World3DStage.is_active_for(world):
+		if is_instance_valid(world.stage_3d._overlay_2d):
+			world.stage_3d._overlay_2d.queue_redraw()
+		return
 	sync_models(world.move_order_overlay)
 	world.move_order_overlay.queue_redraw()
+
+func paint_2d_ground(canvas: Node2D) -> void:
+	if held == 0 or assigned.is_empty():
+		return
+	const RING := Color(0.28, 1.0, 0.46, 0.72)
+	const FILL := Color(0.18, 0.92, 0.38, 0.16)
+	const ARROW := Color(0.42, 1.0, 0.56, 0.92)
+	for u in assigned:
+		if not is_instance_valid(u):
+			continue
+		var pos: Vector2 = assigned[u]
+		var r := maxf(14.0, float(u.radius) * 0.95)
+		canvas.draw_circle(pos, r, FILL)
+		canvas.draw_arc(pos, r, 0.0, TAU, 24, RING, 2.0, true)
+	var fwd := Vector2.from_angle(heading)
+	var side := fwd.orthogonal()
+	var shaft_len := maxf(34.0, 22.0 + float(ceili(float(assigned.size()) / maxi(1, columns))) * 12.0)
+	var tip := anchor + fwd * shaft_len
+	canvas.draw_line(anchor, tip, ARROW, 3.0, true)
+	var head := PackedVector2Array([
+		tip + fwd * 12.0,
+		tip - fwd * 4.0 + side * 10.0,
+		tip - fwd * 4.0 - side * 10.0,
+	])
+	canvas.draw_colored_polygon(head, ARROW)
 
 func refresh(world) -> void:
 	if held and members.any(func(u):return not available(world,u)):

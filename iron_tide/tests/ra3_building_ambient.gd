@@ -25,7 +25,7 @@ func _run() -> void:
 		rig.force_update_all_bone_transforms()
 		var rec := {"native":body}
 		var model := {"rig":rig,"_buildup_left":0.0,"_repack_left":0.0,"_dmg_active":false}
-		var b := {"building_id":id,"hp":100,"max_hp":100,"under_construction":true}
+		var b := {"building_id":id,"hp":100,"max_hp":100,"under_construction":true,"_power_warning_visible":false}
 		Ambient.sync(rec,b,model)
 		assert(not body.has_node("AmbientFX"))
 		b.under_construction = false
@@ -38,10 +38,22 @@ func _run() -> void:
 		assert(group != null and group.get_child_count() == EXPECTED[id])
 		for p in group.get_children():
 			assert(p.visible and p.emitting and p.position.y > 0 and p.mesh.material.albedo_texture != null)
+			if str(p.name).ends_with("_glow"):
+				var pivot := rig.find_bone(str(p.name).trim_suffix("_glow"))
+				assert(pivot >= 0 and is_equal_approx(p.position.y,rig.get_bone_global_pose(pivot).origin.y + 5.0))
+				assert(p.color_ramp.get_point_count() == 3)
+			elif str(p.name).ends_with("_smoke"):
+				assert(p.gravity.y == -9.0 and p.anim_offset_max == 0.0)
 			print(id," ",p.name," ",p.position)
 			total += 1
 		Ambient.sync(rec,b,model)
 		assert(group.get_child_count() == EXPECTED[id])
+		b._power_warning_visible = true
+		Ambient.sync(rec,b,model,true)
+		assert(not group.visible and not body.has_node("ProductionFX"))
+		b._power_warning_visible = false
+		Ambient.sync(rec,b,model)
+		assert(group.visible)
 		if id == "R3S_FACT":
 			Ambient.sync(rec,b,model,true)
 			var extra := body.get_node("ProductionFX")

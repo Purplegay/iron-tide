@@ -1,0 +1,274 @@
+{
+  "source": "Command & Conquer 4: Tiberian Twilight (EA Official XML: Tiberian Twilight/Xml/SkirmishAI)",
+  "notes": "Independent C&C4 GDI Skirmish AI parameters derived from BasePersonality, CoopBasePersonality, GDIBaseSkirmishPersonality, GDIOffenseBalanced, GDIDefenseBalanced, GDISupportBalanced, GDIOpeningMoves, BalancedStates, GDIBaseStates, and AIMicroManagerLibrary.",
+  "difficulties": {
+    "0": {
+      "id": "easy",
+      "label": "简单",
+      "resource_mult_by_tier": {"1": 0.90, "2": 0.90, "3": 0.90},
+      "starting_funds_mult": 0.90,
+      "build_time_mult_by_tier": {"1": 1.0, "2": 1.0, "3": 1.0},
+      "build_delay_range": [2.0, 4.0],
+      "decision_interval": 3.0,
+      "opening_tier": "easy",
+      "tech_min_times": {"2": 360.0, "3": 720.0},
+      "allow_t3_defenses": false,
+      "allow_class_switch": false,
+      "repair_buildings": false,
+      "unit_selection": "worst_capped",
+      "mining_expansion_delay": 90.0,
+      "wave": {
+        "min_units": 4,
+        "max_units": 6,
+        "home_guard": 2,
+        "cooldown": 50.0
+      },
+      "micro": {
+        "update_interval": 3.0,
+        "use_special_powers": false,
+        "power_delay_min": 999.0,
+        "power_delay_max": 999.0,
+        "collect_crystals": false,
+        "crystal_delay": 999.0,
+        "support_powers_mode": "none",
+        "pullback_injured": false,
+        "refill_fast": false
+      }
+    },
+    "1": {
+      "id": "medium",
+      "label": "普通",
+      "resource_mult_by_tier": {"1": 1.0, "2": 1.0, "3": 1.0},
+      "starting_funds_mult": 1.0,
+      "build_time_mult_by_tier": {"1": 1.0, "2": 1.0, "3": 1.0},
+      "build_delay_range": [0.0, 0.5],
+      "decision_interval": 2.0,
+      "opening_tier": "medium",
+      "tech_min_times": {"2": 180.0, "3": 360.0},
+      "allow_t3_defenses": true,
+      "allow_class_switch": false,
+      "repair_buildings": true,
+      "unit_selection": "random",
+      "mining_expansion_delay": 28.0,
+      "wave": {
+        "min_units": 7,
+        "max_units": 12,
+        "home_guard": 3,
+        "cooldown": 32.0
+      },
+      "micro": {
+        "update_interval": 2.0,
+        "use_special_powers": true,
+        "power_delay_min": 2.0,
+        "power_delay_max": 8.0,
+        "collect_crystals": true,
+        "crystal_delay": 8.0,
+        "support_powers_mode": "defensive",
+        "pullback_injured": false,
+        "refill_fast": false
+      }
+    },
+    "2": {
+      "id": "hard",
+      "label": "困难",
+      "resource_mult_by_tier": {"1": 1.20, "2": 1.0, "3": 1.0},
+      "starting_funds_mult": 1.15,
+      "build_time_mult_by_tier": {"1": 0.85, "2": 0.85, "3": 0.90},
+      "build_delay_range": [0.0, 0.0],
+      "decision_interval": 1.2,
+      "opening_tier": "hard",
+      "tech_min_times": {"2": 0.0, "3": 0.0},
+      "allow_t3_defenses": true,
+      "allow_class_switch": true,
+      "repair_buildings": true,
+      "unit_selection": "counter",
+      "mining_expansion_delay": 28.0,
+      "wave": {
+        "min_units": 9,
+        "max_units": 16,
+        "home_guard": 4,
+        "cooldown": 22.0
+      },
+      "micro": {
+        "update_interval": 0.5,
+        "use_special_powers": true,
+        "power_delay_min": 0.45,
+        "power_delay_max": 1.0,
+        "collect_crystals": true,
+        "crystal_delay": 0.0,
+        "support_powers_mode": "full",
+        "pullback_injured": true,
+        "refill_fast": false
+      }
+    },
+    "3": {
+      "id": "brutal",
+      "label": "凶残",
+      "resource_mult_by_tier": {"1": 1.50, "2": 1.50, "3": 1.50},
+      "starting_funds_mult": 1.50,
+      "build_time_mult_by_tier": {"1": 0.60, "2": 0.60, "3": 0.60},
+      "build_delay_range": [0.0, 0.0],
+      "decision_interval": 0.85,
+      "opening_tier": "hard",
+      "tech_min_times": {"2": 0.0, "3": 0.0},
+      "allow_t3_defenses": true,
+      "allow_class_switch": true,
+      "repair_buildings": true,
+      "unit_selection": "counter",
+      "mining_expansion_delay": 20.0,
+      "wave": {
+        "min_units": 10,
+        "max_units": 20,
+        "home_guard": 4,
+        "cooldown": 16.0
+      },
+      "micro": {
+        "update_interval": 0.5,
+        "use_special_powers": true,
+        "power_delay_min": 0.45,
+        "power_delay_max": 0.75,
+        "collect_crystals": true,
+        "crystal_delay": 0.0,
+        "support_powers_mode": "full",
+        "pullback_injured": true,
+        "refill_fast": true
+      }
+    }
+  },
+  "easy_unit_caps": {
+    "C4GDI_BULLDOG": 5,
+    "C4GDI_HUNTER": 5,
+    "C4GDI_TITAN": 3,
+    "C4GDI_TALON": 5,
+    "C4GDI_STRIKER": 5,
+    "C4GDI_WOLF": 3,
+    "C4GDI_SHOCKWAVE": 2,
+    "C4GDI_SANDSTORM": 2,
+    "C4GDI_MAMMOTH": 1,
+    "C4GDI_MASTODON": 1,
+    "C4GDI_REFRACTOR": 1,
+    "C4GDI_TROOPER": 5,
+    "C4GDI_DOZER": 5,
+    "C4GDI_LANCER": 5,
+    "C4GDI_SPARTAN": 3,
+    "C4GDI_RAIDER": 3,
+    "C4GDI_ORCA": 4,
+    "C4GDI_HURRICANE": 3,
+    "C4GDI_SHEPPARD": 3,
+    "C4GDI_FIREHAWK": 2,
+    "C4GDI_HAMMERHEAD": 2,
+    "C4GDI_CONDUCTOR": 2
+  },
+  "classes": {
+    "offense": {
+      "crawler": "C4GDI_CRAWLER",
+      "openings": {
+        "easy": [
+          {"time": 25.0, "unit": "C4GDI_BULLDOG"},
+          {"time": 45.0, "unit": "C4GDI_HUNTER"},
+          {"time": 65.0, "unit": "C4GDI_BULLDOG"}
+        ],
+        "medium": [
+          {"time": 7.0, "unit": "C4GDI_HUNTER"},
+          {"time": 7.0, "unit": "C4GDI_BULLDOG"},
+          {"time": 7.0, "unit": "C4GDI_TALON"}
+        ],
+        "hard": [
+          {"time": 0.0, "unit": "C4GDI_HUNTER"},
+          {"time": 0.0, "unit": "C4GDI_HUNTER"},
+          {"time": 0.0, "unit": "C4GDI_TALON"},
+          {"time": 0.0, "unit": "C4GDI_STRIKER"}
+        ]
+      },
+      "pools": {
+        "1": ["C4GDI_TROOPER", "C4GDI_ENGINEER", "C4GDI_BULLDOG", "C4GDI_TALON", "C4GDI_STRIKER", "C4GDI_HUNTER", "C4GDI_WOLF", "C4GDI_TITAN"],
+        "2": ["C4GDI_COMMANDO", "C4GDI_SHOCKWAVE", "C4GDI_SANDSTORM"],
+        "3": ["C4GDI_MAMMOTH", "C4GDI_MASTODON", "C4GDI_REFRACTOR"]
+      },
+      "unit_modifiers": {
+        "C4GDI_HUNTER": 1.35,
+        "C4GDI_TITAN": 1.4,
+        "C4GDI_MAMMOTH": 1.8,
+        "C4GDI_MASTODON": 1.7,
+        "C4GDI_STRIKER": 0.9,
+        "C4GDI_ENGINEER": 0.35
+      }
+    },
+    "defense": {
+      "crawler": "C4GDI_CRAWLER_DEF",
+      "openings": {
+        "easy": [
+          {"time": 25.0, "unit": "C4GDI_TROOPER"},
+          {"time": 45.0, "unit": "C4GDI_SPARTAN"},
+          {"time": 65.0, "unit": "C4GDI_TROOPER"}
+        ],
+        "medium": [
+          {"time": 7.0, "unit": "C4GDI_SPARTAN"},
+          {"time": 7.0, "unit": "C4GDI_LANCER"},
+          {"time": 7.0, "unit": "C4GDI_DOZER"}
+        ],
+        "hard": [
+          {"time": 0.0, "unit": "C4GDI_SPARTAN"},
+          {"time": 0.0, "unit": "C4GDI_SPARTAN"},
+          {"time": 0.0, "unit": "C4GDI_LANCER"}
+        ]
+      },
+      "pools": {
+        "1": ["C4GDI_ENGINEER", "C4GDI_TROOPER", "C4GDI_DOZER", "C4GDI_SPARTAN", "C4GDI_LANCER"],
+        "2": ["C4GDI_ENFORCER", "C4GDI_DEFENDER", "C4GDI_RAIDER", "C4GDI_ARMADILLO"],
+        "3": ["C4GDI_CAPTAIN", "C4GDI_RHINO", "C4GDI_JUGGERNAUT"]
+      },
+      "unit_modifiers": {
+        "C4GDI_SPARTAN": 1.25,
+        "C4GDI_ARMADILLO": 1.25,
+        "C4GDI_JUGGERNAUT": 1.5,
+        "C4GDI_RHINO": 1.4,
+        "C4GDI_ENGINEER": 0.4
+      },
+      "defense_plan": [
+        {"id": "C4GDI_GUARDIAN", "limit": 2, "easy_limit": 2, "tier": 1, "power": 35.0},
+        {"id": "C4GDI_MISSILE", "limit": 2, "easy_limit": 2, "tier": 1, "power": 40.0},
+        {"id": "C4GDI_BUNKER", "limit": 1, "easy_limit": 1, "tier": 1, "power": 30.0},
+        {"id": "C4GDI_FALCON", "limit": 2, "easy_limit": 1, "tier": 2, "power": 50.0},
+        {"id": "C4GDI_FOCUS", "limit": 2, "easy_limit": 1, "tier": 2, "power": 55.0},
+        {"id": "C4GDI_SKYSTRIKE", "limit": 1, "easy_limit": 0, "tier": 3, "power": 75.0},
+        {"id": "C4GDI_CRYSTAL_SHIELD", "limit": 1, "easy_limit": 0, "tier": 3, "power": 80.0},
+        {"id": "C4GDI_ION_CANNON", "limit": 1, "easy_limit": 0, "tier": 3, "power": 120.0}
+      ]
+    },
+    "support": {
+      "crawler": "C4GDI_CRAWLER_SUP",
+      "openings": {
+        "easy": [
+          {"time": 25.0, "unit": "C4GDI_SHEPPARD"},
+          {"time": 45.0, "unit": "C4GDI_HURRICANE"},
+          {"time": 65.0, "unit": "C4GDI_ORCA"}
+        ],
+        "medium": [
+          {"time": 7.0, "unit": "C4GDI_HURRICANE"},
+          {"time": 7.0, "unit": "C4GDI_SHEPPARD"},
+          {"time": 7.0, "unit": "C4GDI_ORCA"}
+        ],
+        "hard": [
+          {"time": 0.0, "unit": "C4GDI_HURRICANE"},
+          {"time": 0.0, "unit": "C4GDI_HURRICANE"},
+          {"time": 0.0, "unit": "C4GDI_ORCA"}
+        ]
+      },
+      "pools": {
+        "1": ["C4GDI_ENGINEER", "C4GDI_SHEPPARD", "C4GDI_HURRICANE", "C4GDI_ORCA", "C4GDI_SPANNER", "C4GDI_PALADIN"],
+        "2": ["C4GDI_HAMMERHEAD", "C4GDI_FIREHAWK", "C4GDI_CONDUCTOR"],
+        "3": ["C4GDI_THUNDERHEAD", "C4GDI_ARCHANGEL", "C4GDI_KODIAK"]
+      },
+      "unit_modifiers": {
+        "C4GDI_HURRICANE": 1.3,
+        "C4GDI_ORCA": 1.25,
+        "C4GDI_HAMMERHEAD": 1.4,
+        "C4GDI_FIREHAWK": 1.35,
+        "C4GDI_KODIAK": 1.75,
+        "C4GDI_SPANNER": 0.65,
+        "C4GDI_ENGINEER": 0.3
+      }
+    }
+  }
+}

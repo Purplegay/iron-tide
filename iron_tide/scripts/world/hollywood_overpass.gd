@@ -148,19 +148,39 @@ func layered_route(unit, goal: Vector2, elevated: bool, service, blockers: Array
 	var best := PackedVector2Array()
 	var cost := INF
 	var grid: PackedFloat32Array = service._movement_grid(false,unit.is_amphibious,unit.unit_id=="R3APOC")
+	var climber: bool = Cnc4GdiAbilities.can_climb_cliffs(unit)
 	var arrivals := bank_paths(goal,elevated)
+	var valid_arrivals: Array = []
+	for arrival: PackedVector2Array in arrivals:
+		if arrival.size()>1 and not service.line_walkable(arrival[-2],arrival[-1],grid): continue
+		var alen := 0.0
+		for i in range(1, arrival.size()): alen += arrival[i - 1].distance_to(arrival[i])
+		valid_arrivals.append({"path": arrival, "len": alen})
+	if valid_arrivals.is_empty(): return best
+	var pairs: Array = []
 	for departure: PackedVector2Array in bank_paths(start,riding):
 		if departure.size()>1 and not service.line_walkable(departure[-2],departure[-1],grid): continue
-		for arrival: PackedVector2Array in arrivals:
-			if arrival.size()>1 and not service.line_walkable(arrival[-2],arrival[-1],grid): continue
-			var street: PackedVector2Array = service.find_path(departure[-1],arrival[-1],false,6000,unit.is_amphibious,blockers,unit.unit_id=="R3APOC")
-			if street.is_empty() or street[-1].distance_to(arrival[-1])>1.0: continue
-			var route := departure.duplicate()
-			route.append_array(street.slice(1))
-			for i in range(arrival.size()-2,-1,-1): route.append(arrival[i])
-			var length := 0.0
-			for i in range(1,route.size()): length += route[i-1].distance_to(route[i])
-			if length < cost:
-				cost = length
-				best = route
+		var dlen := 0.0
+		for i in range(1, departure.size()): dlen += departure[i - 1].distance_to(departure[i])
+		var d_end: Vector2 = departure[-1]
+		for arr_row: Dictionary in valid_arrivals:
+			var arrival: PackedVector2Array = arr_row.path
+			var lb: float = dlen + float(arr_row.len) + d_end.distance_to(arrival[-1])
+			pairs.append({"dep": departure, "arr": arrival, "lb": lb})
+	if pairs.size() > 1:
+		pairs.sort_custom(func(a, b): return float(a.lb) < float(b.lb))
+	for pair: Dictionary in pairs:
+		if float(pair.lb) >= cost: break
+		var departure: PackedVector2Array = pair.dep
+		var arrival: PackedVector2Array = pair.arr
+		var street: PackedVector2Array = service.find_path(departure[-1],arrival[-1],false,6000,unit.is_amphibious,blockers,unit.unit_id=="R3APOC",true,climber)
+		if street.is_empty() or street[-1].distance_to(arrival[-1])>1.0: continue
+		var route := departure.duplicate()
+		route.append_array(street.slice(1))
+		for i in range(arrival.size()-2,-1,-1): route.append(arrival[i])
+		var length := 0.0
+		for i in range(1,route.size()): length += route[i-1].distance_to(route[i])
+		if length < cost:
+			cost = length
+			best = route
 	return best

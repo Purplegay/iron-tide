@@ -3635,13 +3635,13 @@
      "USER_6",
      "FX_BONE1",
      "Soviet_MigContrail_Eavade",
-     "return_trail"
+     "evasive_trail_inactive"
     ],
     [
      "USER_6",
      "FX_BONE2",
      "Soviet_MigContrail_Eavade",
-     "return_trail"
+     "evasive_trail_inactive"
     ]
    ]
   },

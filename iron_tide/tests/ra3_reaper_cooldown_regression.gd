@@ -264,8 +264,8 @@ func exercise_focus_clock() -> void:
 		for frame in 240:
 			var shots=battle.projectiles_root
 			var before:int=shots.get_child_count()
-			if owner==tower:tower._process(1.0/60.0)
-			else:walker._physics_process(1.0/60.0)
+			if owner==tower:tower._process(BattleClock.NORMAL_SCALE / 60.0)
+			else:walker._physics_process(BattleClock.NORMAL_SCALE / 60.0)
 			for j in range(before,shots.get_child_count()):
 				var shot=shots.get_child(j)
 				if first_frame<0:first_frame=frame
@@ -368,15 +368,15 @@ func exercise_fire_control() -> void:
 	var walker=actor("R3REAPER","ally",pos)
 	walker.hull_angle=0;walker.turret_angle=pos.angle_to_point(target.position)
 	walker.attack_target=target;walker.attack_ordered=true
-	walker._physics_process(1.0/60)
+	walker._physics_process(BattleClock.NORMAL_SCALE / 60.0)
 	check(is_zero_approx(walker.hull_angle) and walker.special.soviet_mounts.size()==2,"unresearched rear-quarter shot uses one grenade and rocket")
 	BattleRequest.combat_context.unit_talents["R3REAPER"]="reaper_fire_control"
 	check(not BattleRequest.has_unit_talent("R3REAPER","reaper_fire_control","enemy"),"talent applies only to player Reapers")
 	check_actual_salvos(walker,target)
 	var initial:Vector2=walker.position
-	walker._physics_process(1.0/60)
+	walker._physics_process(BattleClock.NORMAL_SCALE / 60.0)
 	check(walker.hull_angle>0 and walker.hull_angle<=deg_to_rad(3.01),"mobile body turns at its native rate")
-	for i in 70:walker._physics_process(1.0/60)
+	for i in 70:walker._physics_process(BattleClock.NORMAL_SCALE / 60.0)
 	check(walker.position==initial and walker.special.soviet_mounts.size()==4,"stationary mobile Reaper gains overlapping front and side fire")
 	var tower=battle._place_building("R3REAPERTURRET","ally",pos+Vector2(0,95),true)
 	tower._buildup_play=-1;tower._think=99
@@ -550,8 +550,8 @@ func check_split_warmup(gun,tower,main,other) -> void:
 	for frame in 660:
 		var host=battle.projectiles_root
 		var before:int=host.get_child_count()
-		if deployed:tower._process(1.0/60)
-		else:gun._physics_process(1.0/60)
+		if deployed:tower._process(BattleClock.NORMAL_SCALE / 60.0)
+		else:gun._physics_process(BattleClock.NORMAL_SCALE / 60.0)
 		for j in range(before,host.get_child_count()):
 			var shot=host.get_child(j)
 			if shot is Projectile and is_same(shot.target,other):

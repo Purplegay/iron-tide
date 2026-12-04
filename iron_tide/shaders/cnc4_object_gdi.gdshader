@@ -25,9 +25,12 @@ uniform bool has_normal_map = true;
 uniform bool has_surface_map = true;
 uniform bool alpha_test = false;
 uniform sampler2D damage_map : filter_linear_mipmap_anisotropic;
+uniform sampler2D damaged_diffuse_map : filter_linear_mipmap_anisotropic;
 uniform sampler2D mirror_noise : filter_linear_mipmap, repeat_enable;
 uniform bool has_damage_map = false;
+uniform bool has_damaged_diffuse = false;
 uniform float damage_amount = 0.0;
+uniform float collapse_darken = 0.0;
 uniform bool mirror_plating = false;
 uniform bool is_tread = false;
 uniform float tread_offset = 0.0;
@@ -66,6 +69,8 @@ void vertex() {
 	}
 }
 
+uniform bool power_offline = false;
+
 void fragment() {
 	if (v_world_y < ground_clip_y) {
 		discard;
@@ -73,18 +78,36 @@ void fragment() {
 	vec2 uv = UV + vec2(is_tread ? tread_offset : 0.0, 0.0);
 	// Negative LOD bias keeps isometric armor rivets, panel lines and stenciling crisp on oblique faces.
 	vec4 paint = texture(diffuse_map, uv, -0.65);
+	float scorch_mask = 0.0;
+	if (has_damaged_diffuse && damage_amount > 0.08) {
+		vec4 dmg_paint = texture(damaged_diffuse_map, uv, -0.65);
+		float dmg_blend = smoothstep(0.08, 0.52, damage_amount);
+		paint.rgb = mix(paint.rgb, dmg_paint.rgb, dmg_blend);
+		scorch_mask = dmg_blend * 0.45;
+	}
 	if (has_damage_map && damage_amount > 0.0) {
 		vec4 holes = texture(damage_map, UV2);
 		vec4 wear = mix(vec4(1.0), holes, damage_amount);
 		if (wear.a < 96.0 / 255.0) { discard; }
 		paint.rgb *= wear.rgb;
+		scorch_mask = max(scorch_mask, damage_amount * clamp(1.0 - wear.r, 0.0, 1.0));
+	} else if (!has_damaged_diffuse && damage_amount > 0.15) {
+		float n1 = texture(scroll_map, uv * 2.7 + vec2(0.17, 0.43)).r;
+		float n2 = texture(scroll_map, uv * 5.9 - vec2(0.31, 0.19)).g;
+		float blotch = smoothstep(0.28, 0.78, n1 * 0.62 + n2 * 0.38);
+		float w = smoothstep(0.15, 0.85, damage_amount);
+		scorch_mask = w * (0.28 + 0.55 * blotch);
+		paint.rgb *= mix(1.0, 0.34, scorch_mask);
+	}
+	if (collapse_darken > 0.0) {
+		paint.rgb *= mix(1.0, 0.28, clamp(collapse_darken, 0.0, 1.0));
 	}
 	if (alpha_test && paint.a * COLOR.a < 96.0 / 255.0) {
 		discard;
 	}
 
 	vec3 spec_mask = has_surface_map ? texture(surface_map, uv, -0.65).rgb : vec3(0.28, 0.0, 0.0);
-	float spec_strength = spec_mask.r;
+	float spec_strength = spec_mask.r * (1.0 - clamp(scorch_mask * 0.60 + collapse_darken * 0.75, 0.0, 0.85));
 	float env_strength = spec_mask.g;
 	float emissive_mask = spec_mask.b;
 
@@ -130,8 +153,8 @@ void fragment() {
 	vec3 sun_col = in_stage ? map_sun_rgb : light_colors[0] * 1.54;
 	// C&C4 DeferredLighting.fx applies the same cloud to main diffuse and specular.
 	if (in_stage) {
-		vec2 world_xz = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz;
-		sun_col *= stage_cloud_light(world_xz, TIME);
+		vec3 cloud_pos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		sun_col *= stage_cloud_light(cloud_pos, TIME);
 	}
 	float ndl_sun = max(dot(map_n, sun_dir), 0.0);
 	vec3 half_sun = normalize(sun_dir + view_dir_map);
@@ -177,7 +200,7 @@ void fragment() {
 	vec2 scroll_uv = uv + vec2(flow_time * 0.08);
 	vec3 scroll_tex = texture(scroll_map, scroll_uv).rgb;
 	vec3 hc_lin = pow(max(house_color.rgb, vec3(0.0)), vec3(2.2));
-	vec3 house_glow = hc_lin * scroll_tex * bloom_intensity;
+	vec3 house_glow = power_offline ? vec3(0.0) : hc_lin * scroll_tex * bloom_intensity * (1.0 - clamp(collapse_darken * 1.25, 0.0, 1.0));
 	full_color = mix(full_color, house_glow, emissive_mask);
 	shadow_color = mix(shadow_color, house_glow, emissive_mask);
 
@@ -208,6 +231,10 @@ void fragment() {
 	}
 
 	v_sun_view = transpose(view_to_map) * sun_dir;
+	if (power_offline) {
+		full_color *= 0.48;
+		shadow_color *= 0.48;
+	}
 	v_shadow_delta = max(full_color - shadow_color, vec3(0.0));
 	v_base_lin = base;
 	v_n_view = n_view;

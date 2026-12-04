@@ -576,7 +576,7 @@ for (const u of gdi.units) {
   if (u.id === 'C4GDI_MAMMOTH') {
     u.cnc4_spawns_husk = true;
     u.cnc4_taunt_laser = {
-      range: 280,
+      range: 250,
       duration: 2.5,
       interval: 2.0,
     };

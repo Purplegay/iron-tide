@@ -10,7 +10,7 @@ func _ready() -> void:
 	MetaProgress.reset_save();GM.unlock_production_tech=false
 	MetaProgress.currency.cores=10000
 	var ui=TreeView.new();add_child(ui)
-	check(ui.cards.size()==7 and ui.cards.has("superweapon_damage_1") and ui.cards.has("joint_ra2_production") and not ui.cards.has("structure_queue_2") and not ui.cards.has("unit_queue_5"),"only one card per numeric chain; joint production and unrelated features retained")
+	check(ui.cards.size()==TreeView.TECH_ORDER.size() and ui.cards.has("superweapon_damage_1") and ui.cards.has("joint_ra2_production") and ui.cards.has("gdi_engineer_auto_tiberium") and not ui.cards.has("structure_queue_2") and not ui.cards.has("unit_queue_5"),"only one card per numeric chain; joint production and unrelated features retained")
 	check(not MetaProgress.set_technology_group_level("structure_queue",1),"cannot activate an unpurchased tier")
 	for id:String in ["structure_queue", "unit_queue_1"]:
 		var tiers:Array=Tech.UPGRADE_GROUPS[id]
@@ -67,7 +67,7 @@ func _ready() -> void:
 	ui.free();await get_tree().process_frame
 	var page=load("res://scenes/technology.tscn").instantiate();add_child(page)
 	await frames()
-	check(page.technology_tree.cards.size()==7 and page.technology_body.visible,"real technology page uses grouped cards")
+	check(page.technology_tree.cards.size()==TreeView.TECH_ORDER.size() and page.technology_body.visible,"real technology page uses grouped cards")
 	for dimensions in [Vector2i(1280,720),Vector2i(1600,900)]:
 		get_window().size=dimensions;await frames()
 		for id:String in page.technology_tree.cards:

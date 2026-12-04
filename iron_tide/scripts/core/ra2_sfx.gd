@@ -6,11 +6,14 @@ extends Node
 
 signal unit_volume_changed
 
+const NativeVoice = preload("res://scripts/core/native_voice_rules.gd")
+var _native_locks := {"ra3": {}, "cnc4": {}}
+var _native_channels: Dictionary = {}
 const UNIT_BUS := &"UnitSfx"
 const AUDIO_SETTINGS := "user://audio_settings.cfg"
 const POOL_SIZE := 32
 const PX_PER_CELL := 55.0
-const COMMAND_VOICE_KINDS := ["created", "move_attack", "move_special", "select_mirage", "select_battle", "select_under_fire", "retreat", "select", "move", "attack", "attack_special", "attack_beam", "feedback", "harvest", "enter", "capture", "deploy_command", "secondary_attack", "select_deactivated", "select_enslaved"]
+const COMMAND_VOICE_KINDS := ["created", "select_damaged", "guard", "move_attack", "move_special", "select_mirage", "select_battle", "select_under_fire", "retreat", "select", "move", "attack", "attack_special", "attack_beam", "feedback", "harvest", "enter", "capture", "deploy_command", "secondary_attack", "select_deactivated", "select_enslaved"]
 
 const CACHE_ENTRIES := 1024
 const CACHE_BYTES := 64 * 1024 * 1024
@@ -24,11 +27,14 @@ var _spec_cache: Dictionary = {}            # sound id -> pre-resolved playback 
 var _pool: Array[AudioStreamPlayer2D] = []
 var _pool_unit_voice: Array[bool] = []
 var _pool_end_msec: PackedInt64Array = PackedInt64Array()
+var _pool_sound_id: PackedStringArray = PackedStringArray()
 var _cursor := 0
 var _global_pool: Array[AudioStreamPlayer] = []
 var _global_pool_unit_voice: Array[bool] = []
 var _global_pool_end_msec: PackedInt64Array = PackedInt64Array()
+var _global_pool_sound_id: PackedStringArray = PackedStringArray()
 var _global_cursor := 0
+var _sfx_last_msec: Dictionary = {}
 # A retail line can contain speech and a simultaneous psychic layer.
 var _yuriko_layers: Array[Node] = []
 var _yuriko_next: Dictionary = {}
@@ -81,8 +87,12 @@ func _ready() -> void:
 		_global_pool_unit_voice.append(false)
 	_pool_end_msec.resize(POOL_SIZE)
 	_pool_end_msec.fill(0)
+	_pool_sound_id.resize(POOL_SIZE)
+	_pool_sound_id.fill("")
 	_global_pool_end_msec.resize(POOL_SIZE)
 	_global_pool_end_msec.fill(0)
+	_global_pool_sound_id.resize(POOL_SIZE)
+	_global_pool_sound_id.fill("")
 	_eva_player = AudioStreamPlayer.new()
 	_eva_player.bus = "Master"
 	add_child(_eva_player)
@@ -146,7 +156,13 @@ func _exit_tree() -> void:
 
 ## A battle owns playback, while the autoload keeps reusable players and assets.
 ## Clear session cooldowns too: a new battle must not inherit suppressed responses.
+var _audio_session := 0
+
 func stop_all() -> void:
+	_audio_session += 1
+	if is_inside_tree():
+		get_tree().call_group("ra3_sentry_audio", "cancel")
+		get_tree().call_group("ra3_attack_audio", "cancel")
 	_yuriko_next.clear()
 	for layer in _yuriko_layers:
 		layer.stop()
@@ -159,6 +175,13 @@ func stop_all() -> void:
 			audio.queue_free()
 		for audio in get_tree().get_nodes_in_group("ivan_tick_audio"):
 			if is_instance_valid(audio.get_parent()): stop_ivan_tick(audio.get_parent())
+		for audio in get_tree().get_nodes_in_group("cnc4_fire_loop_audio"):
+			if is_instance_valid(audio):
+				if audio.has_method("force_stop"):
+					audio.force_stop()
+				else:
+					audio.stop()
+					audio.queue_free()
 	for player in _pool:
 		if is_instance_valid(player):
 			player.stop()
@@ -170,12 +193,19 @@ func stop_all() -> void:
 	if is_instance_valid(_eva_player):
 		_eva_player.stream = null
 	_voice_lock.clear()
+	for locks in _native_locks.values(): locks.clear()
+	for channel in _native_channels.values():
+		channel.stop()
+		channel.stream = null
 	_support_ready_frame = -1
 	_eva_last.clear()
 	_cursor = 0
 	_global_cursor = 0
 	_pool_end_msec.fill(0)
+	_pool_sound_id.fill("")
 	_global_pool_end_msec.fill(0)
+	_global_pool_sound_id.fill("")
+	_sfx_last_msec.clear()
 
 # The advisor belongs to the commander, including when operating a captured factory.
 const SUPERWEAPON_ALERT_VOICES := {
@@ -207,7 +237,24 @@ func play_support_ready(world, weapon_type := "") -> void:
 		if eva_enabled:
 			_queue_eva(STRATEGIC_SUPPORT_READY, SUPPORT_READY_FILE, EVA_PRI.NORMAL, 1800)
 
+func play_enemy_superweapon_detected(world, weapon_type: String) -> void:
+	if weapon_type == "VacuumBomb":
+		_play_vacuum_warning(world.roster_faction(), false)
+		return
+	play_player_eva(world, SUPERWEAPON_DETECTED_VOICES.get(weapon_type, "EVA_BeaconDetected"), 0)
+
+func _play_vacuum_warning(faction: String, launched: bool) -> void:
+	if not eva_enabled: return
+	var advisor := "Aeva"
+	if faction in ["soviet", "ra3_soviet"]: advisor = "Seva"
+	elif faction in ["japan", "ra3_empire"]: advisor = "Ieva"
+	var clip := advisor + "_WarnVacuumImploder" + ("Launch" if launched else "Det")
+	_queue_eva(clip, "protocol/" + clip, EVA_PRI.CRITICAL if launched else EVA_PRI.IMPORTANT, 0)
+
 func play_enemy_superweapon_alert(world, weapon_type: String) -> void:
+	if weapon_type == "VacuumBomb":
+		_play_vacuum_warning(world.roster_faction(), true)
+		return
 	if SUPERWEAPON_ALERT_VOICES.has(weapon_type):
 		play_player_eva(world, SUPERWEAPON_ALERT_VOICES[weapon_type], 0)
 		return
@@ -221,6 +268,7 @@ func play_enemy_superweapon_alert(world, weapon_type: String) -> void:
 func play_player_promotion(world) -> void:
 	# Retail UpgradeVeteran and UpgradeElite both use gupgrad1 at Volume=50.
 	if play_player_eva(world, "EVA_UnitPromoted"):
+		if is_instance_valid(world) and NativeVoice.eva_family(world.roster_faction()) != "ra2": return
 		var cue := _stream("gupgrad1.wav")
 		if cue != null:
 			var player := _take_global_player()
@@ -240,6 +288,13 @@ func play_eva(event: String, side: String = "allied", min_gap_ms: int = 1200) ->
 		a_eva_misses += 1
 		return false
 	var key := event.to_upper()
+	var family := NativeVoice.eva_family(side)
+	if family != "ra2":
+		var clips := NativeVoice.eva_files(side, key)
+		if clips.is_empty(): return false
+		var priority: int = EVA_PRI.IMPORTANT if key.contains("UNDERATTACK") else EVA_PRI.NORMAL
+		if key in ["EVA_VICTORY", "EVA_DEFEAT"]: priority = EVA_PRI.CRITICAL
+		return _queue_eva(side + "/" + key, clips.pick_random(), priority, min_gap_ms)
 	if key == "EVA_BATTLEFIELDCONTROLONLINE":
 		drop_queued_eva("EVA_EstablishBattlefieldControl")
 	if not GameData.has_ra2_eva(key):
@@ -318,9 +373,12 @@ func play_victory_eva(faction: String) -> void:
 	if not eva_enabled:
 		return
 	stop_eva()
-	if faction == "yuri": faction = "japan"
-	if faction in ["allied", "soviet", "japan"]:
-		_queue_eva("RA3_VICTORY", "victory/" + faction, EVA_PRI.CRITICAL, 0)
+	if NativeVoice.eva_family(faction) != "ra2":
+		play_eva("EVA_Victory", faction, 0)
+	elif faction == "japan":
+		_queue_eva("RA3_VICTORY", "victory/japan", EVA_PRI.CRITICAL, 0)
+	else:
+		play_eva("EVA_YouAreVictorious", faction, 0)
 
 func play_hollywood_line(clip: String, on_start := Callable()) -> void:
 	if eva_enabled and clip in ["xa2ev01", "xa2ev02", "xa2ev03", "xa2ev04", "xa2ev05", "xa2ev06", "xa2yu01", "xa2gg01", "xa2ar01", "xa2sl01", "cevau71", "cevau54", "cevau92", "cevau93", "xs3yu05"]:
@@ -341,6 +399,7 @@ func play_head_games_line(clip: String, on_start := Callable()) -> bool:
 	return _queue_eva(clip, "head_games/" + clip, 4, 0, true, on_start)
 
 func _stream_eva(file_name: String) -> AudioStreamWAV:
+	if file_name.begins_with("res://assets/"): return _cached_stream(file_name, file_name)
 	if file_name == "":
 		return null
 	if file_name.begins_with("build/") or file_name.begins_with("victory/") or file_name.begins_with("protocol/"):
@@ -431,6 +490,11 @@ func _resolved_spec(id: String) -> Dictionary:
 		"max_distance": maxf(GameData.ra2_sound_range_cells(id), 0.5) * PX_PER_CELL,
 		"global": is_global,
 		"layers": spec.get("layers", []),
+		"delay_ms": spec.get("delay_ms", []),
+		"pitch_percent": spec.get("pitch_percent", []),
+		"volume_shift": spec.get("volume_shift", 0),
+		"limit": int(_num(spec.get("limit", 0))),
+		"min_gap_ms": int(_num(spec.get("min_gap_ms", 0))),
 	}
 	_spec_cache[id] = entry
 	return entry
@@ -452,6 +516,26 @@ func _play_sound(id: String, pos: Vector2, unit_voice: bool, yuriko: bool, bus: 
 	if files.is_empty():
 		a_misses += 1
 		return false
+	var now_msec := 0
+	var min_gap_ms: int = int(meta.get("min_gap_ms", 0))
+	var conc_limit: int = int(meta.get("limit", 0))
+	var positional := pos.is_finite() and not bool(meta.global)
+	if min_gap_ms > 0 or conc_limit > 0:
+		now_msec = Time.get_ticks_msec()
+		if min_gap_ms > 0 and now_msec - int(_sfx_last_msec.get(id, -9999999)) < min_gap_ms:
+			return false
+		if conc_limit > 0 and not yuriko:
+			var active := 0
+			if positional:
+				for i in POOL_SIZE:
+					if _pool_sound_id[i] == id and now_msec < _pool_end_msec[i] and _pool[i].playing:
+						active += 1
+			else:
+				for i in POOL_SIZE:
+					if _global_pool_sound_id[i] == id and now_msec < _global_pool_end_msec[i] and _global_pool[i].playing:
+						active += 1
+			if active >= conc_limit:
+				return false
 	var file_name := str(files[randi() % files.size()])
 	var s := _stream(file_name)
 	if s == null:
@@ -462,8 +546,9 @@ func _play_sound(id: String, pos: Vector2, unit_voice: bool, yuriko: bool, bus: 
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_begin = 0
 		s.loop_end = s.data.size() / (2 * (2 if s.stereo else 1))
-	var volume_db := _linear_to_db(clampf(float(meta.volume) * _master_linear, 0.0001, 4.0))
-	if pos.is_finite() and not bool(meta.global):
+	var volume_db := event_volume_db(meta)
+	var pitch := event_pitch(meta)
+	if positional:
 		var p: AudioStreamPlayer2D
 		if yuriko:
 			p = AudioStreamPlayer2D.new()
@@ -477,9 +562,11 @@ func _play_sound(id: String, pos: Vector2, unit_voice: bool, yuriko: bool, bus: 
 			if _pool_unit_voice[idx] != unit_voice:
 				_pool_unit_voice[idx] = unit_voice
 				p.set_meta("unit_voice", unit_voice)
+			_pool_sound_id[idx] = id
 			_pool_end_msec[idx] = (Time.get_ticks_msec() + _stream_len_msec(s) - 20) if not meta.loop else 9223372036854775000
 		p.stream = s
 		p.volume_db = volume_db
+		p.pitch_scale = pitch
 		p.max_distance = float(meta.max_distance)
 		p.global_position = pos
 		p.play()
@@ -495,17 +582,43 @@ func _play_sound(id: String, pos: Vector2, unit_voice: bool, yuriko: bool, bus: 
 			if _global_pool_unit_voice[idx] != unit_voice:
 				_global_pool_unit_voice[idx] = unit_voice
 				p.set_meta("unit_voice", unit_voice)
+			_global_pool_sound_id[idx] = id
 			_global_pool_end_msec[idx] = (Time.get_ticks_msec() + _stream_len_msec(s) - 20) if not meta.loop else 9223372036854775000
 		p.bus = bus
 		p.stream = s
 		p.volume_db = volume_db
+		p.pitch_scale = pitch
 		p.play()
+	if min_gap_ms > 0:
+		_sfx_last_msec[id] = now_msec if now_msec > 0 else Time.get_ticks_msec()
 	a_plays += 1
 	# Native RA3 Multisound is concurrent layers, not a single random pool.
 	var layers: Array = meta.layers
 	if not layers.is_empty():
-		for layer in layers: _play_sound(str(layer), pos, unit_voice, yuriko, bus)
+		for layer in layers:
+			var delay: Array = _resolved_spec(str(layer)).get("delay_ms", [])
+			if delay.is_empty():
+				_play_sound(str(layer), pos, unit_voice, yuriko, bus)
+			else:
+				_delayed_layer(str(layer), pos, delay, _audio_session)
 	return true
+
+func _delayed_layer(id: String, pos: Vector2, delay: Array, session: int) -> void:
+	var seconds := randf_range(float(delay[0]), float(delay[1])) * 0.001
+	await get_tree().create_timer(seconds, false, false, true).timeout
+	if session == _audio_session:
+		play(id, pos)
+
+func event_pitch(meta: Dictionary) -> float:
+	var pitch: Array = meta.get("pitch_percent", [])
+	return 1.0 if pitch.is_empty() else 1.0 + randf_range(pitch[0], pitch[1]) * 0.01
+
+func event_volume_db(meta: Dictionary) -> float:
+	var shift := float(meta.get("volume_shift", 0))
+	var gain := float(meta.volume)
+	if shift != 0.0:
+		gain *= 1.0 + randf_range(shift, 0.0) * 0.01
+	return _linear_to_db(clampf(gain * _master_linear, 0.0001, 4.0))
 
 func _track_yuriko_layer(player: Node) -> void:
 	add_child(player)
@@ -571,6 +684,7 @@ func play_weapon(weapon: Dictionary, pos := Vector2.INF) -> bool:
 ## DieSound/CrushSound/DeploySound/UndeploySound → data/ra2_allied.json 的 <entry>.voice。
 ## kind: select / move / attack / feedback / special / die / crush / deploy / undeploy
 func voice_id(data: Dictionary, kind: String) -> String:
+	if NativeVoice.era(data) != "ra2": return NativeVoice.voice_id(data, kind)
 	var override: String = str(GameData.ra2_voice_overrides.get(str(data.get("id", "")), {}).get(kind, ""))
 	if not override.is_empty() and not GameData.ra2_sound_files(override).is_empty():
 		return override
@@ -602,17 +716,43 @@ func play_voice(data: Dictionary, kind: String, pos := Vector2.INF, throttle_ms:
 		a_voice_misses += 1
 		return false
 	var now := Time.get_ticks_msec()
-	if throttle_ms > 0 and now - int(_voice_lock.get(id, -9999999)) < throttle_ms:
+	var family := NativeVoice.era(data)
+	var locks: Dictionary = _native_locks.get(family, _voice_lock)
+	if throttle_ms > 0 and now - int(locks.get(id, -9999999)) < throttle_ms:
 		return false
 	if data.get("id", "") == "YURIKO":
 		if not _request_yuriko_voice(id, voice_pos, kind): return false
+	elif family != "ra2" and kind in COMMAND_VOICE_KINDS and _resolved_spec(id).layers.is_empty():
+		if not _native_response(family, id, kind): return false
+		a_voice_plays += 1
 	else:
 		if not play(id, voice_pos, true): return false
 		a_voice_plays += 1
-	if throttle_ms > 0: _voice_lock[id] = now
+	if throttle_ms > 0: locks[id] = now
 	return true
 
 ## 播放建造/部署等 startSound（如 art/anim 数据里的 startSound）。
+func _native_response(family: String, id: String, kind: String) -> bool:
+	var spec := _resolved_spec(id)
+	if spec.files.is_empty(): return false
+	# 出厂提示和玩家指令分轨，同类后发替换先发，不抢另一代的播放器。
+	var lane := family + ("/created" if kind == "created" else "/command")
+	var channel: AudioStreamPlayer = _native_channels.get(lane)
+	if channel == null:
+		channel = AudioStreamPlayer.new()
+		channel.bus = UNIT_BUS
+		channel.set_meta("unit_voice", true)
+		add_child(channel)
+		_native_channels[lane] = channel
+	var stream := _stream(spec.files.pick_random())
+	if stream == null: return false
+	channel.set_meta("voice_id", id)
+	channel.stream = stream
+	channel.volume_db = _linear_to_db(clampf(float(spec.volume) * _master_linear, 0.0001, 4.0))
+	channel.play()
+	a_plays += 1
+	return true
+
 func play_variant(ids: Array, pos := Vector2.INF) -> bool:
 	for id in ids:
 		if play(str(id), pos):
@@ -684,6 +824,8 @@ func stats() -> Dictionary:
 func unit_voice_active() -> bool:
 	if unit_volume == 0.0: return false
 	if not _yuriko_layers.is_empty(): return true
+	for channel in _native_channels.values():
+		if channel.playing: return true
 	for i in _global_pool.size():
 		if _global_pool_unit_voice[i] and _global_pool[i].playing:
 			return true

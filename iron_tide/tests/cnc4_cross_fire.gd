@@ -65,7 +65,8 @@ func exercise_mode(mode: String) -> void:
 	await get_tree().process_frame
 
 
-func time_to_kill(id:String, other:String) -> void:
+func time_to_kill(id:String, other:String) -> Array:
+	var hit_times := []
 	var gun=actor(id,"ally",Vector2(1800,1800))
 	gun._grant_veteran(0,false)
 	gun.bonuses={}
@@ -92,10 +93,12 @@ func time_to_kill(id:String, other:String) -> void:
 		for p in battle.projectiles_root.get_children():
 			if p is Projectile and not p.is_queued_for_deletion(): p._physics_process(dt)
 		elapsed+=1.0/60.0
-		if target.hp<hp: hits+=1
+		if target.hp<hp:
+			hits+=1
+			hit_times.append(elapsed)
 		if target._dead or target.hp<=0.0: break
 	if id=="C4GDI_WOLF":
-		var bounds:Array={"DOG":[0.4,2.0],"E1":[0.7,2.5],"HARV":[32.0,52.0],"HTK":[6.0,16.0],"MTNK":[10.0,22.0]}[other]
+		var bounds:Array={"R3S_CONS":[0.3,3.0],"DOG":[0.4,2.0],"E1":[0.7,2.5],"HARV":[32.0,52.0],"HTK":[6.0,16.0],"MTNK":[10.0,22.0]}[other]
 		check(elapsed>=bounds[0] and elapsed<=bounds[1],"狼式击杀时间 "+other,elapsed)
 	if id=="C4GDI_BULLDOG" and other in ["DOG","E1"]:
 		check(elapsed<=9.0,"斗牛犬反步击杀时间 "+other,elapsed)
@@ -103,3 +106,4 @@ func time_to_kill(id:String, other:String) -> void:
 	check(target.hp<=0.0 and hits>0,"实发击杀 "+id+"/"+other,elapsed)
 	remove_actor(gun)
 	remove_actor(target)
+	return hit_times

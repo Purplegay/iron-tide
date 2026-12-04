@@ -25,8 +25,10 @@ void fragment() {
 	if (OUTPUT_IS_SRGB) {
 		rgb = pow(max(rgb, vec3(0.0)), vec3(1.0 / 2.2));
 	}
-	float peak = max(rgb.r, max(rgb.g, rgb.b));
-	if (peak * alpha < 0.004) { discard; }
-	ALBEDO = rgb;
-	ALPHA = alpha * smoothstep(0.004, 0.06, peak);
+	vec3 energy = rgb * alpha;
+	float peak = max(energy.r, max(energy.g, energy.b));
+	if (peak < 0.015) { discard; }
+	float out_alpha = clamp(peak, 0.0, 1.0);
+	ALBEDO = energy / max(out_alpha, 0.0001);
+	ALPHA = out_alpha;
 }

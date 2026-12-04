@@ -181,6 +181,36 @@ func _on_battle_ended(result: Dictionary) -> void:
 	else:
 		_show_result(result)
 
+const VICTORY_POSTERS := {
+	"allied": "res://assets/ra3/ui/victory/allied.png",
+	"ra3_allied": "res://assets/ra3/ui/victory/allied.png",
+	"soviet": "res://assets/ra3/ui/victory/soviet.png",
+	"ra3_soviet": "res://assets/ra3/ui/victory/soviet.png",
+	"japan": "res://assets/ra3/ui/victory/japan.png",
+	"ra3_japan": "res://assets/ra3/ui/victory/japan.png",
+	"gdi": "res://assets/cnc4/ui/victory/gdi.png",
+	"cnc4_gdi": "res://assets/cnc4/ui/victory/gdi.png",
+	"nod": "res://assets/cnc4/ui/victory/nod.png",
+	"cnc4_nod": "res://assets/cnc4/ui/victory/nod.png",
+}
+
+static func victory_poster_path(faction: String) -> String:
+	var key := faction.strip_edges().to_lower()
+	if VICTORY_POSTERS.has(key):
+		return str(VICTORY_POSTERS[key])
+	return "res://assets/ra3/ui/victory/%s.png" % key
+
+static func victory_poster_size(tex: Texture2D, viewport_size: Vector2) -> Vector2:
+	var max_h := minf(304.0, maxf(180.0, viewport_size.y * 0.48))
+	if tex == null:
+		return Vector2(210.0, max_h)
+	var sz := tex.get_size()
+	if sz.x <= 0.0 or sz.y <= 0.0 or sz.x <= sz.y:
+		return Vector2(210.0, max_h)
+	var max_w := minf(360.0, maxf(240.0, viewport_size.x * 0.42))
+	var scale := minf(max_w / sz.x, max_h / sz.y)
+	return Vector2(roundf(sz.x * scale), roundf(sz.y * scale))
+
 func _show_victory_card(result: Dictionary) -> void:
 	var faction: String = battle.roster_faction("ally")
 	Ra2Sfx.play_victory_eva(faction)
@@ -201,16 +231,20 @@ func _show_victory_card(result: Dictionary) -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 	var poster := TextureRect.new()
-	var poster_path := "res://assets/ra3/ui/victory/%s.png" % faction
+	poster.name = "VictoryPoster"
+	var poster_path := victory_poster_path(faction)
 	if ResourceLoader.exists(poster_path):
 		poster.texture = load(poster_path)
 	else:
 		poster.hide()
 	poster.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	poster.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	poster.custom_minimum_size = Vector2(210, minf(304,get_viewport_rect().size.y*0.48))
+	poster.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	poster.custom_minimum_size = victory_poster_size(poster.texture, get_viewport_rect().size)
 	column.add_child(poster)
 	var proceed := kit.make_button("查看结算",18)
+	proceed.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	proceed.custom_minimum_size.x = maxf(proceed.custom_minimum_size.x, 210.0)
 	proceed.pressed.connect(_show_result.bind(result),CONNECT_ONE_SHOT)
 	column.add_child(proceed)
 	proceed.grab_focus()
@@ -242,13 +276,21 @@ func _show_result(result: Dictionary) -> void:
 	root.add_child(dim)
 
 	var box := kit.make_panel(Color(0.08, 0.1, 0.14, 0.99), Color(0.45, 0.7, 1.0), 8, 2, 18)
-	box.set_anchors_preset(Control.PRESET_CENTER)
+	var center := CenterContainer.new()
+	root.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.add_child(box)
 	box.custom_minimum_size = Vector2(520, 0)
-	root.add_child(box)
 
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	box.add_child(column)
+	var details := ScrollContainer.new()
+	column.add_child(details)
 	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.add_theme_constant_override("separation", 8)
-	box.add_child(vb)
+	details.add_child(vb)
 
 	var title := kit.make_label("平  局" if draw else ("胜  利" if win else "败  北"), 34, kit.COL_OK if win else kit.COL_WARN)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -296,7 +338,14 @@ func _show_result(result: Dictionary) -> void:
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	vb.add_child(row)
+	column.add_child(row)
+	# 明细过长时只滚动正文，底部操作始终留在面板内。
+	var fit_details := func() -> void:
+		var content := vb.get_combined_minimum_size()
+		details.custom_minimum_size = content.min(root.size * 0.8)
+	root.resized.connect(fit_details)
+	vb.minimum_size_changed.connect(fit_details)
+	fit_details.call()
 	var again := kit.make_button("重新挑战", 15)
 	again.pressed.connect(func():
 		BattleClock.leave_battle()

@@ -4,23 +4,6 @@
     "RA3",
     "CNC4"
   ],
-  "pace": [
-    [
-      1,
-      1,
-      0.54
-    ],
-    [
-      1,
-      1,
-      0.68
-    ],
-    [
-      2.75,
-      2,
-      1
-    ]
-  ],
   "packs": {
     "RA2": [
       "ra2_allied",
@@ -55,19 +38,19 @@
   "roles": {
     "tank": [
       [
-        300,
-        480,
+        400,
+        550,
         900
       ],
       [
-        700,
-        700,
+        900,
+        1000,
         900
       ],
-      0.45,
+      0.3,
       "MTNK HTNK LTNK TNKD ROBO",
       "R3REAPER R3S_RAY R3S_HAMMER",
-      "C4GDI_HUNTER C4GDI_SPARTAN C4GDI_SHEPPARD C4GDI_WOLF C4GDI_TITAN"
+      "C4GDI_HUNTER C4GDI_SPARTAN C4GDI_SHEPPARD C4GDI_TITAN"
     ],
     "heavy": [
       [
@@ -80,7 +63,7 @@
         2000,
         2200
       ],
-      0.55,
+      0.25,
       "APOC",
       "R3APOC R3FUTURE R3S_GRIND",
       "C4GDI_MAMMOTH C4GDI_MASTODON C4GDI_REFRACTOR C4GDI_RHINO"
@@ -108,11 +91,11 @@
         900
       ],
       [
+        800,
         1200,
-        1400,
-        1300
+        1650
       ],
-      0.15,
+      1,
       "SREF V3 TELE",
       "R3S_V4",
       "C4GDI_SHOCKWAVE C4GDI_JUGGERNAUT"
@@ -129,8 +112,8 @@
         450
       ],
       0.35,
-      "FV DRON CAOS DTRUCK",
-      "R3S_SICKLE R3S_DRONE R3S_BIKE",
+      "DRON CAOS DTRUCK",
+      "R3S_DRONE R3S_BIKE",
       "C4GDI_BULLDOG C4GDI_STRIKER C4GDI_TALON"
     ],
     "aa": [
@@ -200,15 +183,15 @@
     "infantry": [
       [
         125,
-        150,
+        100,
         225
       ],
       [
         200,
-        200,
+        100,
         300
       ],
-      0.35,
+      1,
       "E1 E2 INIT BRUTE TERROR",
       "R3S_CONS",
       "C4GDI_ENFORCER"
@@ -532,22 +515,176 @@
       "GACSPH GAWEAT NAIRON NAMISL YAPPET YAGNTC",
       "R3S_IRON R3S_VAC",
       "C4GDI_ION_CANNON"
+    ],
+    "anti_infantry": [
+      [
+        200,
+        360,
+        900
+      ],
+      [
+        600,
+        900,
+        850
+      ],
+      1,
+      "FV",
+      "R3S_SICKLE",
+      "C4GDI_WOLF"
     ]
   },
-  "matchups": {
-    "MTNK": {
-      "R3MIRAGE": 0.315
-    },
-    "HTNK": {
-      "R3MIRAGE": 0.315
-    }
+  "fixed": {
+    "infantry": [
+      [
+        1,
+        1.8,
+        0.54
+      ],
+      [
+        0.44,
+        1,
+        0.66
+      ],
+      [
+        3.5,
+        7.1,
+        1
+      ]
+    ],
+    "light": [
+      [
+        1,
+        3.4,
+        0.54
+      ],
+      [
+        3.1,
+        1,
+        0.66
+      ],
+      [
+        2.75,
+        3.1,
+        1
+      ]
+    ],
+    "tank": [
+      [
+        1,
+        1.8,
+        0.54
+      ],
+      [
+        1.3,
+        1,
+        0.68
+      ],
+      [
+        2.75,
+        3.6,
+        1
+      ]
+    ],
+    "heavy": [
+      [
+        1,
+        1.8,
+        0.54
+      ],
+      [
+        0.4,
+        1,
+        0.44
+      ],
+      [
+        3.2,
+        6.8,
+        1
+      ]
+    ],
+    "air": [
+      [
+        1,
+        2.3,
+        0.54
+      ],
+      [
+        0.95,
+        1,
+        0.66
+      ],
+      [
+        2.75,
+        2.75,
+        1
+      ]
+    ],
+    "building": [
+      [
+        1,
+        2.6,
+        0.54
+      ],
+      [
+        0.5,
+        1,
+        0.31
+      ],
+      [
+        2.75,
+        4.8,
+        1
+      ]
+    ],
+    "naval": [
+      [
+        1,
+        1.82,
+        0.54
+      ],
+      [
+        0.73,
+        1,
+        0.68
+      ],
+      [
+        2.75,
+        2.75,
+        1
+      ]
+    ]
   },
-  "durability": {
-    "HTNK": 1.33333333,
-    "R3FUTURE": 1.2,
-    "C4GDI_MASTODON": 1.1,
-    "C4GDI_REFRACTOR": 0.82,
-    "C4GDI_MCV_SUP": 0.67,
-    "C4GDI_CRAWLER_SUP": 0.67
+  "categories": {
+    "tank": "tank",
+    "energy": "tank",
+    "miner": "tank",
+    "heavy": "heavy",
+    "mcv": "heavy",
+    "infantry": "infantry",
+    "anti_vehicle": "infantry",
+    "scout": "infantry",
+    "engineer": "infantry",
+    "commando": "infantry",
+    "artillery": "light",
+    "light": "light",
+    "aa": "light",
+    "support": "light",
+    "anti_infantry": "light",
+    "air": "air",
+    "heavy_air": "air",
+    "ship": "naval",
+    "capital": "naval",
+    "transport": "naval",
+    "sea_scout": "naval",
+    "yard": "building",
+    "power": "building",
+    "barracks": "building",
+    "factory": "building",
+    "economy": "building",
+    "defense": "building",
+    "advanced": "building",
+    "wall": "building",
+    "tech": "building",
+    "super": "building"
   }
 }

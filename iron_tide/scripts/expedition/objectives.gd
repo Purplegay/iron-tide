@@ -232,11 +232,13 @@ func presence(point:Vector2) -> int:
 	return int(counts.x > 0) + 2 * int(counts.y > 0)
 
 # x counts scoring allies (up to the speed cap), y marks hostile presence.
+const POINT_RADIUS := 220.0
+
 func point_counts(point:Vector2) -> Vector2i:
 	var counts := Vector2i.ZERO
 	for unit in world.units:
 		if not world.actor_alive(unit) or unit.embarked_in!=null or unit.is_air or unit.special.has("expansion_temporary") or unit.special.has("expedition_mission_unit"):continue
-		if unit.position.distance_squared_to(point)>220.0*220.0:continue
+		if unit.position.distance_squared_to(point)>POINT_RADIUS*POINT_RADIUS:continue
 		if BattleRequest.friendly("ally",unit.side):
 			counts.x = mini(CAPTURE_FORCE_CAP, counts.x + 1)
 		elif BattleRequest.is_house(unit.side):
@@ -558,7 +560,8 @@ func wave() -> void:
 	var tactic:String = EliteTactics.current()
 	var elite:bool = Rules.context().get("elite",false)
 	var map_has_naval:bool = world.map_layout() in Campaign.NAVAL
-	var roster:Array[String] = Campaign.defense_wave(state.stage,state.waves,elite,tactic,map_has_naval) if state.kind=="defend" else Campaign.wave_units(state.stage,elite,tactic,false,state.waves,map_has_naval)
+	var cycle:=int(Rules.context().get("cycle",1))
+	var roster:Array[String] = Campaign.defense_wave(state.stage,state.waves,elite,tactic,map_has_naval,cycle) if state.kind=="defend" else Campaign.wave_units(state.stage,elite,tactic,false,state.waves,map_has_naval,cycle)
 	var home:Vector2 = world.enemy_base_center
 	var goal:Vector2 = state.get("counter_point",state.points[1] if state.kind!="defend" else world.player_start())
 	var ground_units:Array[String] = []
@@ -748,7 +751,7 @@ func summary() -> String:
 func _draw() -> void:
 	if not is_instance_valid(world) or state.is_empty():return
 	for i in visible_points():
-		draw_marker(state.points[i],220 if state.kind in ["boss","defend"] else 180,point_title(i),point_occupied(i))
+		draw_marker(state.points[i],POINT_RADIUS if state.kind in ["boss","defend","capture","control","research","rescue"] else 180,point_title(i),point_occupied(i))
 		match str(state.kind):
 			"capture":draw_point_progress(i,state.progress,60,"占领")
 			"control":draw_point_progress(i,state.control_scores[i],CONTROL_POINT_CAP,"占领")

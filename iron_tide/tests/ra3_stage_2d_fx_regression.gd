@@ -136,6 +136,8 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		_check(st != null and st.ready_ok, "3D stage ready on GPU")
 		if st != null and st.ready_ok:
+			# 固定混合渲染样本，避免测试核爆和交战在 GPU 回读前移除受测对象。
+			world.process_mode = Node.PROCESS_MODE_DISABLED
 			st.set_camera_pose(center, 0.0, 42.0, 55.0)
 			for _f in 4:
 				await get_tree().physics_frame
@@ -155,10 +157,17 @@ func _run() -> void:
 			var cmin_rec: Dictionary = st._unit_proxies.get(miner.get_instance_id(), {}) if miner != null else {}
 			var off_rec: Dictionary = st._unit_proxies.get(offline_tank.get_instance_id(), {}) if offline_tank != null else {}
 
-			_check(not flak_rec.is_empty() and flak_rec.tur_quad.visible, "NAFLAK turret quad visible on 3D stage")
+			var origin: Transform3D = st.actor_muzzle_pose_3d(flak.get_instance_id())
+			if flak_rec.has("tower"):
+				_check(flak_rec.tower.is_visible_in_tree() and not flak_rec.tur_quad.visible and origin != Transform3D.IDENTITY, "NAFLAK native turret owns muzzle")
+			else:
+				_check(not flak_rec.is_empty() and flak_rec.tur_quad.visible, "NAFLAK turret quad visible on 3D stage")
 			var f0 := int(flak_rec.get("tur_frame", -1))
 			flak._turret_art.angle = wrapf(flak._turret_art.angle + PI * 0.5, -PI, PI)
 			st._sync_entities(0.016)
+			if flak_rec.has("tower"):
+				var rotated: Transform3D = st.actor_muzzle_pose_3d(flak.get_instance_id())
+				_check(rotated.origin.distance_to(origin.origin) > 0.05, "NAFLAK muzzle follows turret")
 			var f1 := int(flak_rec.get("tur_frame", -1))
 			_check(f0 >= 0 and f1 >= 0 and f0 != f1, "NAFLAK turret facing updates when rotating")
 
@@ -169,6 +178,10 @@ func _run() -> void:
 			_check(int(wall1_rec.get("body_frame", 0)) > 0, "NAWALL connects to adjacent wall frame > 0")
 			_check(not mgtk_rec.is_empty() and str(mgtk_rec.get("body_art", {}).get("key", "")).begins_with("TREE") and not mgtk_rec.tur_quad.visible, "MGTK Mirage Tank disguises as tree on 3D stage")
 			_check(not para_rec.is_empty() and st._unit_extra_y(para) > 3.0, "Paratrooper uses real _visual_lift altitude on 3D stage")
+			# 普通载具已可走立体模型，单独调原有贴图分支校验同一辆矿车的着色。
+			if cmin_rec.has("ordinary"):
+				_check(cmin_rec.vehicle.visible and not cmin_rec.quad.visible, "CMIN has one visible 3D body")
+				st._sync_ra2_unit_ra3_map(cmin_rec, miner, cmin_rec.root)
 			var cmin_tint: Color = cmin_rec.mat.get_shader_parameter("tint_color") if not cmin_rec.is_empty() else Color.BLACK
 			var off_tint: Color = off_rec.mat.get_shader_parameter("tint_color") if not off_rec.is_empty() else Color.WHITE
 			_check(cmin_tint.is_equal_approx(Color(miner._ra2_grade.r, miner._ra2_grade.g, miner._ra2_grade.b, 1.0)), "CMIN syncs _ra2_grade tint_color on 3D stage")

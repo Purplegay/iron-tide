@@ -5,6 +5,7 @@ render_mode blend_mix, depth_draw_never, cull_back, diffuse_lambert, specular_sc
 // - Uses authentic YU_DirtRoad01 (RGBA with soft feathery grass/pebble margins) + YU_DirtRoad01_NRM
 // - Paired with 5-column terrain-conforming crowned 3D road mesh + proper generated tangents
 // - Synchronized with terrain_shadow_ao.png, drifting TSCloudMed shadows, Shroud & HDRColorRange daylight
+#include "res://shaders/ra3_cloud_uv.gdshaderinc"
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool has_normal = false;
@@ -16,7 +17,6 @@ uniform sampler2D cloud_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec2 map_span = vec2(589.0, 439.0);
 uniform float normal_strength : hint_range(0.0, 2.0) = 1.15;
 uniform float cloud_strength : hint_range(0.0, 0.5) = 0.14;
-uniform float cloud_speed = 0.007;
 
 varying vec3 v_world_pos;
 varying vec2 v_map_uv;
@@ -35,7 +35,7 @@ void fragment() {
 
 	vec3 albedo = tex.rgb;
 	// Drifting tropical cloud shadow matching terrain seamlessly
-	vec2 cloud_uv = v_world_pos.xz / 140.0 + vec2(TIME * cloud_speed, TIME * cloud_speed * 0.65);
+	vec2 cloud_uv = retail_cloud_uv(v_world_pos, TIME);
 	float cloud = texture(cloud_tex, cloud_uv).r;
 	albedo *= mix(1.0 - cloud_strength, 1.0 + cloud_strength * 0.18, cloud);
 

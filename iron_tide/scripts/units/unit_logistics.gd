@@ -91,7 +91,8 @@ func ensure_squadron() -> void:
 func assign_producer(producer) -> void:
 	if not is_instance_valid(producer):
 		return
-	if unit.is_air and producer is Building: air_lift = 0.0
+	if unit.is_air and producer is Building and not producer.is_building_unfinished():
+		air_lift = 0.0
 	if ammo_max > 0 and producer is Building and choose_home(producer, true):
 		unit.position = dock_destination()
 		air_state = "parked"
@@ -366,7 +367,7 @@ func choose_home(preferred = null, producer_only := false) -> bool:
 		return false
 	var allowed: PackedStringArray = str(source.get("Dock", "GAAIRC,AMRADR")).split(",")
 	var candidates: Array = world.buildings.filter(func(b):
-		return is_instance_valid(b) and b.hp > 0.0 and b.side == unit.side and not b.under_construction and allowed.has(b.building_id))
+		return is_instance_valid(b) and b.hp > 0.0 and b.side == unit.side and not b.is_building_unfinished() and allowed.has(b.building_id))
 	if producer_only: candidates = candidates.filter(func(b): return b == preferred)
 	candidates.sort_custom(func(a, b): return unit.position.distance_squared_to(a.position) < unit.position.distance_squared_to(b.position))
 	if is_instance_valid(preferred) and candidates.has(preferred):
@@ -387,7 +388,7 @@ func choose_home(preferred = null, producer_only := false) -> bool:
 func return_slot(airport) -> int:
 	if ammo_max <= 0 or is_instance_valid(carrier_owner) or not unit.is_air: return -1
 	if not is_instance_valid(airport) or not airport is Building or airport.hp <= 0.0 \
-			or airport.is_queued_for_deletion() or airport.side != unit.side or airport.under_construction: return -1
+			or airport.is_queued_for_deletion() or airport.side != unit.side or airport.is_building_unfinished(): return -1
 	var allowed: PackedStringArray = str(source.get("Dock", "GAAIRC,AMRADR")).split(",")
 	if not allowed.has(airport.building_id): return -1
 	var world = unit._battle_world()
@@ -439,7 +440,7 @@ func _campaign_ai_airfield_plane() -> bool:
 	return is_instance_valid(world) and not world.skirmish
 
 func tick_return(delta: float) -> bool:
-	if not is_instance_valid(home) or home.hp <= 0.0 or home.side != unit.side:
+	if not is_instance_valid(home) or home.hp <= 0.0 or home.side != unit.side or (home is Building and home.is_building_unfinished()):
 		airport_repair_elapsed = 0.0
 		reload_elapsed = 0.0
 		air_state = "returning"
@@ -447,10 +448,10 @@ func tick_return(delta: float) -> bool:
 		if _home_retry <= 0.0 or not (_ai_airfield_plane() or _campaign_ai_airfield_plane()):
 			_home_retry = 1.0
 			choose_home()
-		if not is_instance_valid(home) or home.hp <= 0 or home.side != unit.side:
+		if not is_instance_valid(home) or home.hp <= 0.0 or home.side != unit.side or (home is Building and home.is_building_unfinished()):
 			unit.flight.altitude(1.0, delta)
 			if _ai_airfield_plane() or _campaign_ai_airfield_plane():
-				if is_instance_valid(_waiting_airfield) and _waiting_airfield.hp > 0.0 and _waiting_airfield.side == unit.side:
+				if is_instance_valid(_waiting_airfield) and _waiting_airfield.hp > 0.0 and _waiting_airfield.side == unit.side and not _waiting_airfield.is_building_unfinished():
 					var angle := float(unit.get_instance_id() % 16) * TAU / 16.0
 					var offset := Vector2.from_angle(angle) * 120.0
 					unit.flight.travel(_waiting_airfield.position + offset, delta, 24.0)

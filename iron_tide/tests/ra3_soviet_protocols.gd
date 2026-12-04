@@ -49,38 +49,47 @@ func _ready() -> void:
 	bar.refresh()
 	check(is_equal_approx(bar.exp_ring.value,12.0),"经验50%时圆环点亮12/24格")
 	s.xp=0.0
-	s.threat=6000.0
-	bar.refresh()
-	check(P.threat_zone(s.threat)=="yellow" and bar.threat_pips_shown>=1 and bar.threat_pips_shown<=6 and bar.threat_clip.size.x<=58.0,"黄色威胁区1..6格")
+	P.side_state(w,"enemy").ai_timer=9999.0
 	s.threat=15000.0
 	bar.refresh()
-	check(P.threat_zone(s.threat)=="orange" and bar.threat_pips_shown>=7 and bar.threat_pips_shown<=12 and bar.threat_clip.size.x>58.0 and bar.threat_clip.size.x<=112.0,"橙色威胁区7..12格")
+	check(P.threat_zone(s.threat)=="yellow" and bar.threat_pips_shown>=1 and bar.threat_pips_shown<=6 and bar.threat_clip.size.x<=58.0,"黄色威胁区1..6格(起义阈值<20000)")
+	var xp_before_yellow=s.xp
+	advance(15.0)
+	bar.refresh()
+	check(is_equal_approx(s.xp-xp_before_yellow,15.0) and is_equal_approx(bar.exp_ring.value,1.0) and is_equal_approx(s.threat,14250.0),"黄色区1.0x经验(15s点亮1/24格)与50/s衰减")
+	s.threat=25000.0
+	bar.refresh()
+	check(P.threat_zone(s.threat)=="orange" and bar.threat_pips_shown>=7 and bar.threat_pips_shown<=12 and bar.threat_clip.size.x>58.0 and bar.threat_clip.size.x<=112.0,"橙色威胁区7..12格(起义阈值20000)")
 	var xp_before_orange=s.xp
 	advance(2.0)
-	check(is_equal_approx(s.xp-xp_before_orange,3.0) and is_equal_approx(s.threat,14700.0),"橙色区1.5x经验倍率与150/s衰减")
-	s.threat=42000.0
+	check(is_equal_approx(s.xp-xp_before_orange,3.0) and is_equal_approx(s.threat,24700.0),"橙色区1.5x经验倍率与150/s衰减")
+	s.threat=49500.0
 	bar.refresh()
-	check(P.threat_zone(s.threat)=="red" and bar.threat_pips_shown>=13 and bar.threat_pips_shown<=14 and bar.threat_clip.size.x>112.0,"红色威胁区13..14格")
+	check(P.threat_zone(s.threat)=="red" and bar.threat_pips_shown>=13 and bar.threat_pips_shown<=14 and bar.threat_clip.size.x>112.0,"红色威胁区13..14格(起义阈值49000)")
 	var xp_before_red=s.xp
 	advance(2.0)
-	check(is_equal_approx(s.xp-xp_before_red,4.0) and is_equal_approx(s.threat,41400.0),"红色区2.0x经验倍率与300/s衰减")
+	check(is_equal_approx(s.xp-xp_before_red,4.0) and is_equal_approx(s.threat,49400.0),"红色区2.0x经验倍率与50/s衰减")
 	s.threat=0.0
 	s.xp=0.0
 	bar.refresh()
-	# 击杀与阵亡威胁值实测（击杀 0.75x，阵亡 3.0x）
+	# 击杀与阵亡只推进威胁值（击杀 0.75x，阵亡 3.0x），不直接给协议经验暴涨
 	var probe_enemy=w.spawn_unit("R3S_SICKLE","enemy",Vector2(w.map_size*0.5,w.map_size*0.5))
 	var probe_ally=w.spawn_unit("R3S_SICKLE","ally",Vector2(w.map_size*0.5+120,w.map_size*0.5))
 	var sickle_cost: float = float(probe_enemy.data.cost)
 	probe_enemy.receive_hit(99999,"explosive",{},probe_ally)
-	check(is_equal_approx(float(s.threat),sickle_cost*0.75),"击杀敌军增加0.75x威胁值")
+	check(is_equal_approx(float(s.threat),sickle_cost*0.75) and is_equal_approx(float(s.xp),0.0),"击杀敌军增加0.75x威胁值且不直加协议经验")
 	var threat_after_kill: float = float(s.threat)
 	probe_ally.receive_hit(99999,"explosive",{})
-	check(is_equal_approx(float(s.threat),threat_after_kill+sickle_cost*3.0),"己方阵亡增加3.0x威胁值")
+	check(is_equal_approx(float(s.threat),threat_after_kill+sickle_cost*3.0) and is_equal_approx(float(s.xp),0.0),"己方阵亡增加3.0x威胁值且不直加协议经验")
 	s.threat=0.0
 	s.xp=0.0
 	bar.refresh()
 	for n in P.nodes():
 		check(ResourceLoader.exists(P.icon_path(n.id)) and not P.meta(n.id).is_empty(),n.id)
+	for clip in ["Seva_GrinderTreadsUpgradeAuth","Seva_TerrorDroneSurpUpgAuth","Seva_MassProdUpgradeAuth"]:
+		check(Ra2Sfx._stream_eva("protocol/"+clip)!=null,"被动协议升级语音 "+clip)
+	for sfx_key in ["r3sfx_protocol_point_awarded","r3sfx_protocol_grinder_treads","r3sfx_protocol_mass_production"]:
+		check(GameData.ra2_sound_specs.has(sfx_key),"协议升级配套音效 "+sfx_key)
 	var sounds=GameData.raw_docs["ra3_t1_protocol_audio.json"].sounds
 	check(sounds.specs.size()==6 and sounds.entries.size()==17,"原版音效")
 	for id in sounds.specs: check(GameData.ra2_sound_specs.has(id),id)
@@ -112,10 +121,14 @@ func _ready() -> void:
 	check(s.points==1 and s.unlocked.is_empty() and bar.pending==[2],"选择未扣点")
 	bar.cancel.pressed.emit()
 	check(s.points==1 and bar.pending.is_empty() and not bar.tree_panel.visible,"取消不扣点")
+	Ra2Sfx.stop_eva()
+	Ra2Sfx._eva_last.erase("Seva_CashBountyReady")
+	var unlock_eva_before=Ra2Sfx.a_eva_plays
 	bar.entry.pressed.emit()
 	bar.cards[2].pressed.emit()
 	bar.confirm.pressed.emit()
 	check(s.unlocked==[2] and s.points==0 and not P.unlock(w,"ally",2),"点击解锁")
+	check(Ra2Sfx.a_eva_plays==unlock_eva_before+1 and Ra2Sfx._eva_player.stream==Ra2Sfx._stream_eva("protocol/Seva_CashBountyReady"),"点击确认解锁主动协议播就绪语音")
 	check(not bar.glow.visible and not bar.glow.has_meta("protocol_pulse"),"点数耗尽停止闪烁")
 	check(not P.unlock(w,"ally",5),"无点数")
 	var p=Vector2(w.map_size*0.5,w.map_size*0.5)
@@ -148,7 +161,9 @@ func _ready() -> void:
 	var enemy=P.side_state(w,"enemy")
 	check(2 in enemy.unlocked and enemy.cooldowns.get("kickbacks",0)>0,"AI 施放")
 	enemy.ai_timer=9999
+	var pt_plays_before=Ra2Sfx.a_plays
 	P.add_xp(w,"ally",9999)
+	check(Ra2Sfx.a_plays==pt_plays_before+1,"升级获得协议点播原版提示音")
 	check(s.rank==10 and s.points==9 and not P.unlock(w,"ally",14),"点数上限和前置")
 	bar.entry.pressed.emit()
 	for idx in [0,3,6]: bar.cards[idx].pressed.emit()
@@ -160,17 +175,34 @@ func _ready() -> void:
 	get_tree().paused=true
 	bar.entry.pressed.emit()
 	bar.cards[0].pressed.emit()
+	Ra2Sfx.stop_eva()
+	Ra2Sfx._eva_last.erase("Seva_GrinderTreadsUpgradeAuth")
+	var pause_eva_before=Ra2Sfx.a_eva_plays
 	var plays=Ra2Sfx.a_plays
 	bar.confirm.pressed.emit()
 	check(Ra2Sfx.a_plays>plays and Ra2Sfx._global_pool[Ra2Sfx._global_cursor-1].bus==&"Master","确认音效走界面通道")
+	check(Ra2Sfx.a_eva_plays==pause_eva_before+1 and Ra2Sfx._eva_player.stream==Ra2Sfx._stream_eva("protocol/Seva_GrinderTreadsUpgradeAuth"),"暂停确认碾压强化播原版升级语音")
 	check(not bar.tree_panel.visible and bar.pending.is_empty() and 0 in s.unlocked and s.points==8,"暂停确认左上协议")
 	check(not ring.has_meta("protocol_pulse") and is_equal_approx(ring.modulate.a,1.0),"确认后停止闪烁")
 	check(w.paused and get_tree().paused,"确认保留暂停")
 	get_tree().paused=false
 	w.paused=false
-	for i in [1,3,4,5]:
+	# 验证恐怖机器人奇袭被动升级语音与敌方隔离
+	Ra2Sfx.stop_eva()
+	Ra2Sfx._eva_last.erase("Seva_TerrorDroneSurpUpgAuth")
+	var td_eva_before=Ra2Sfx.a_eva_plays
+	check(P.unlock(w,"ally",1),"协议 1")
+	check(Ra2Sfx.a_eva_plays==td_eva_before+1 and Ra2Sfx._eva_player.stream==Ra2Sfx._stream_eva("protocol/Seva_TerrorDroneSurpUpgAuth"),"解锁机蛛奇袭播升级语音")
+	Ra2Sfx.stop_eva()
+	var enemy_eva_before=Ra2Sfx.a_eva_plays
+	var enemy_sfx_before=Ra2Sfx.a_plays
+	P.add_xp(w,"enemy",9999)
+	P.unlock(w,"enemy",0)
+	check(Ra2Sfx.a_eva_plays==enemy_eva_before and Ra2Sfx.a_plays==enemy_sfx_before,"敌方升阶解锁不播我方语音与提示音")
+	for i in [3,4,5]:
 		check(P.unlock(w,"ally",i),"协议 %d"%i)
 	Ra2Sfx.stop_eva()
+	Ra2Sfx._eva_last.erase("Seva_ToxicCorrisionReady")
 	Ra2Sfx.play_protocol_eva("Seva_ToxicCorrisionReady")
 	w.arm_ra3_protocol("irradiate")
 	check(Ra2Sfx._eva_queue.any(func(q):return q.event==Ra2Sfx.PROTOCOL_TARGET),"已有播报时目标提示排队")
@@ -181,6 +213,7 @@ func _ready() -> void:
 		var state=P.side_state(w,side)
 		state.cooldowns.kickbacks=0.02
 		Ra2Sfx.stop_eva()
+		Ra2Sfx._eva_last.erase("Seva_CashBountyReady")
 		var count=Ra2Sfx.a_eva_plays
 		advance(0.1)
 		check(Ra2Sfx.a_eva_plays==count+int(side=="ally"),"仅己方悬赏播一次 "+side)
@@ -235,6 +268,31 @@ func _ready() -> void:
 	bar.refresh()
 	await shot("slots")
 	advance(5)
+	# 验证批量同线升级仅播最高阶、冷却中升级不提前播就绪及大规模生产被动升级语音
+	s.cooldowns.orbital=0.0
+	Ra2Sfx.stop_eva()
+	Ra2Sfx._eva_last.erase("Seva_OrbitalDumpReady")
+	Ra2Sfx._eva_last.erase("Seva_OrbitalDownpourReady")
+	var batch_eva_before=Ra2Sfx.a_eva_plays
+	bar.entry.pressed.emit()
+	bar.cards[7].pressed.emit()
+	bar.cards[10].pressed.emit()
+	bar.confirm.pressed.emit()
+	check(7 in s.unlocked and 10 in s.unlocked,"批量确认轨道 II+III")
+	check(Ra2Sfx.a_eva_plays==batch_eva_before+1 and Ra2Sfx._eva_player.stream==Ra2Sfx._stream_eva("protocol/Seva_OrbitalDownpourReady") and Ra2Sfx._eva_queue.is_empty(),"批量同线升级仅播最高阶就绪语音")
+	# 辐射空袭 I 冷却中升级到 II 不提前播 Dual 就绪语音
+	s.cooldowns.desolator=90.0
+	Ra2Sfx.stop_eva()
+	Ra2Sfx._eva_last.erase("Seva_DesolatorDualAirstrkeReady")
+	var cd_eva_before=Ra2Sfx.a_eva_plays
+	check(P.unlock(w,"ally",8),"冷却中解锁辐射空袭 II")
+	check(Ra2Sfx.a_eva_plays==cd_eva_before and not Ra2Sfx._eva_last.has("Seva_DesolatorDualAirstrkeReady"),"冷却中升级高阶不提前播就绪")
+	# 大规模生产被动升级语音
+	Ra2Sfx.stop_eva()
+	Ra2Sfx._eva_last.erase("Seva_MassProdUpgradeAuth")
+	var mp_eva_before=Ra2Sfx.a_eva_plays
+	check(P.unlock(w,"ally",13),"协议 13 大规模生产")
+	check(Ra2Sfx.a_eva_plays==mp_eva_before+1 and Ra2Sfx._eva_player.stream==Ra2Sfx._stream_eva("protocol/Seva_MassProdUpgradeAuth"),"解锁大规模生产播升级语音")
 	for col in [0,1,2]:
 		w.allied_state[P.STATE_KEY].erase("ally")
 		s=P.side_state(w,"ally")

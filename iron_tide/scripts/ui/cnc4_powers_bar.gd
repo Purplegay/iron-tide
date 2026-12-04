@@ -6,6 +6,7 @@ extends PanelContainer
 const UI_DIR := "res://assets/cnc4/gdi/ui/powers_hud/"
 
 var battle = null
+var _hdr: HBoxContainer
 var _energy_label: Label
 var _energy_bar: ProgressBar
 var _cp_box: VBoxContainer
@@ -14,6 +15,7 @@ var _points_bar: Cnc4CpBar
 var _toggle_btn: Button
 var _grid: GridContainer
 var _collapsed := false
+var _last_layout_key := ""
 var _buttons: Dictionary = {} # power_id -> Button
 var _cd_labels: Dictionary = {} # power_id -> Label
 var _ion_btn: Button
@@ -88,7 +90,8 @@ func setup(target_battle) -> void:
 	add_child(vbox)
 
 	# 顶部标题栏：原版 GDI 蓝色闪电图标 + 能量读数 + 原版冰蓝切角「收起/展开」按钮
-	var hdr := HBoxContainer.new()
+	_hdr = HBoxContainer.new()
+	var hdr := _hdr
 	_mark_native_skin(hdr)
 	hdr.add_theme_constant_override("separation", 5)
 	hdr.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -107,7 +110,7 @@ func setup(target_battle) -> void:
 
 	_energy_label = Label.new()
 	_mark_native_skin(_energy_label)
-	_energy_label.text = "GDI 支援 · 45 / 100"
+	_energy_label.text = "GDI 支援 · 0 / %d" % int(Cnc4PlayerPowers.MAX_ENERGY)
 	_energy_label.add_theme_font_size_override("font_size", 12)
 	_energy_label.add_theme_color_override("font_color", Color("#b8ecff"))
 	_energy_label.add_theme_color_override("font_outline_color", Color(0.02, 0.08, 0.16, 0.95))
@@ -131,7 +134,6 @@ func setup(target_battle) -> void:
 	_toggle_btn.focus_mode = Control.FOCUS_NONE
 	_toggle_btn.pressed.connect(func():
 		_collapsed = not _collapsed
-		_grid.visible = not _collapsed
 		_toggle_btn.text = "展开" if _collapsed else "收起")
 	hdr.add_child(_toggle_btn)
 
@@ -259,11 +261,27 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(battle) or battle.roster_faction("ally") != "gdi":
 		visible = false
 		return
-	visible = true
-	var en := Cnc4PlayerPowers.energy(battle, "ally")
-	_energy_bar.value = en
-	_energy_label.text = "GDI 支援 · %d / %d" % [int(floor(en)), int(Cnc4PlayerPowers.MAX_ENERGY)]
+	var is_sup := Cnc4PlayerPowers.has_support_crawler(battle, "ally")
+	var has_ion := Cnc4PlayerPowers.has_ion_cannon(battle, "ally")
 	var show_cp := Cnc4Progression.Points.active(battle, "ally")
+	visible = is_sup or has_ion or show_cp
+	if not visible:
+		return
+	if is_instance_valid(_hdr):
+		_hdr.visible = is_sup
+	if is_instance_valid(_energy_bar):
+		_energy_bar.visible = is_sup
+	if is_sup:
+		var en := Cnc4PlayerPowers.energy(battle, "ally")
+		var ranks := int(floor(en / Cnc4PlayerPowers.POINTS_PER_RANK))
+		var regen := Cnc4PlayerPowers.current_regen_rate(battle, "ally")
+		var sec_per_rank := int(round(Cnc4PlayerPowers.POINTS_PER_RANK / maxf(0.001, regen)))
+		_energy_bar.value = en
+		_energy_label.text = "GDI 支援 · %d / %d（%d档）" % [int(floor(en)), int(Cnc4PlayerPowers.MAX_ENERGY), ranks]
+		var en_tip := "GDI 支援系专属点数（每档 10 点，上限 50 点）\n当前速率：%d 秒 / 档（充能电容器可缩至 30 秒 / 档）\n仅支援爬行者存活时积攒；爬行者阵亡或切离支援系时清零。" % sec_per_rank
+		if _energy_label.tooltip_text != en_tip:
+			_energy_label.tooltip_text = en_tip
+			_energy_bar.tooltip_text = en_tip
 	if is_instance_valid(_cp_box):
 		_cp_box.visible = show_cp
 		if show_cp:
@@ -283,11 +301,19 @@ func _process(_delta: float) -> void:
 				_cp_box.tooltip_text = cp_tip
 				_points.tooltip_text = cp_tip
 				_points_bar.tooltip_text = cp_tip
+	_grid.visible = (is_sup and not _collapsed) or has_ion
+	var layout_key := "%s_%s_%s_%s" % [is_sup, has_ion, show_cp, _collapsed]
+	if layout_key != _last_layout_key:
+		_last_layout_key = layout_key
+		reset_size()
 	var active_pid: String = str(battle.cnc4_pending_power) if "cnc4_pending_power" in battle else ""
 	for row in Cnc4PlayerPowers.POWERS:
 		var pid := str(row.id)
 		var btn: Button = _buttons.get(pid)
 		if not is_instance_valid(btn):
+			continue
+		btn.visible = is_sup and not _collapsed
+		if not btn.visible:
 			continue
 		var reason := Cnc4PlayerPowers.cast_reason(battle, "ally", pid)
 		var cd := Cnc4PlayerPowers.cooldown_left(battle, "ally", pid)
@@ -301,10 +327,9 @@ func _process(_delta: float) -> void:
 			btn.modulate = Color(1.0, 1.0, 1.0, 1.0)
 		else:
 			btn.modulate = Color(0.62, 0.70, 0.80, 0.82)
-		var state_line := "瞄准中（再次点击或右键取消）" if is_aim else ("点击选点释放（能量 %d · T%d）" % [int(row.cost), int(row.tier)] if reason.is_empty() else reason)
+		var state_line := "瞄准中（再次点击或右键取消）" if is_aim else ("点击选点释放（%d 点 / 第 %d 档 · T%d）" % [int(row.cost), int(row.get("rank", 1)), int(row.tier)] if reason.is_empty() else reason)
 		btn.tooltip_text = "%s\n%s\n状态：%s" % [str(row.name), str(row.desc), state_line]
 
-	var has_ion := Cnc4PlayerPowers.has_ion_cannon(battle, "ally")
 	_ion_btn.visible = has_ion
 	if has_ion:
 		var ipid := str(Cnc4PlayerPowers.ION_SPEC.id)

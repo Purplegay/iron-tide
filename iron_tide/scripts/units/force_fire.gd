@@ -176,6 +176,8 @@ static func impact_candidates(shot) -> Array:
 	var direct = shot.target
 	if AlliedAbilities.alive(direct) and direct is Building and (direct.is_explosive_barrel() or direct.special.get("allied_first_overlay",false)) and not result.has(direct):
 		result.append(direct)
+	if sp.has("akula_torpedo"):
+		result = result.filter(NavalContact.akula_target)
 	return result
 
 # Only narrow the broad phase; the caller retains its exact distance, layer and

@@ -79,6 +79,8 @@ func _run() -> void:
 		var ang: float = u.global_position.direction_to(tgt.global_position).angle()
 		u.hull_angle = ang
 		u.turret_angle = ang
+		# Native mounts have independent cooldowns. Suppress automatic volleys during setup.
+		u.fire_stance = "none"
 		u._cd_timer = 99.0
 
 	# Switch conscript to Molotov mode and apoc_harp to Magnetic Harpoon mode
@@ -89,6 +91,8 @@ func _run() -> void:
 		await get_tree().physics_frame
 		st._sync_entities(0.016)
 
+	for pair in pairs:
+		pair[0].fire_stance = "free"
 	# Trigger attacks across all RA3 unit families simultaneously
 	mirage.attack_target = targets[0]
 	Ra3Mirage.shoot(mirage, targets[0], mirage.weapon, float(mirage.weapon.get("damage", 100.0)), mirage.bonuses)
@@ -96,7 +100,11 @@ func _run() -> void:
 	tesla.attack_target = targets[1]
 	_check(Ra3Soviet.fire(tesla), "tesla tank fired electric bolts")
 
+	# Re-establish aim after collision resolution, before direct fire without an AI tick.
 	apoc_gun.attack_target = targets[2]
+	apoc_gun.turret_angle = apoc_gun.global_position.angle_to_point(targets[2].global_position)
+	_check(apoc_gun._weapon_target_valid(targets[2]), "apocalypse main cannon target in range")
+	_check(apoc_gun._weapon_aligned(targets[2]), "apocalypse main cannon aligned")
 	_check(Ra3Soviet.fire(apoc_gun), "apocalypse tank fired main cannons")
 
 	apoc_harp.attack_target = targets[3]

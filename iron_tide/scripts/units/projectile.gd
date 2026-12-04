@@ -76,6 +76,7 @@ func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_b
 	var src_unit: Unit = p_source as Unit if src_valid else null
 	_credit_source = weakref(p_source) if src_valid else null
 	global_position = p_from
+	if src_valid and Ra3World3DStage.stage_active_for_actor(p_source): set_meta(&"stage_start", p_from)
 	target = p_target
 	damage = p_damage
 	base_damage = float(p_weapon.get("damage", p_damage))
@@ -119,6 +120,8 @@ func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_b
 	else:
 		_heading = Vector2.RIGHT
 	_apply_ra2_projectile(projectile_id)
+	if bool(p_weapon.get("ra2_aa", false)):
+		ra2_aa = true
 	if p_weapon.get("t1_alt")=="R3S_CONS":
 		ra2_arcing=true
 		_arc_from=global_position
@@ -146,6 +149,7 @@ func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_b
 	if p_weapon.has("t1_alt"): splinters.t1_alt=p_weapon.t1_alt
 	if src_unit != null:
 		var suid := src_unit.unit_id
+		if suid == "R3S_AKULA": splinters.akula_torpedo = true
 		if suid=="HTNK" and target_valid and target is Building and weapon_id.trim_prefix("YR_SOV_") in ["120mm","120mmE"] and Unit.YRTalents.enabled(src_unit,Unit.YRTalents.SPLIT):
 			splinters[Unit.YRTalents.SPLIT]=Unit.YRTalents.value(src_unit,Unit.YRTalents.SPLIT)*0.01
 		elif suid == "SREF":
@@ -176,7 +180,7 @@ func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_b
 		material = Cnc4GdiFx.projectile_material(cnc4_fx)
 		splinters["cnc4_origin"] = p_from
 		if src_unit != null:
-			splinters["cnc4_barrel"] = int(src_unit.special.get("cnc4_last_barrel", src_unit.special.get("cnc4_barrel", 0)))
+			splinters["cnc4_barrel"] = int(p_weapon.get("launch_port",src_unit.special.get("cnc4_last_barrel", src_unit.special.get("cnc4_barrel", 0))))
 		var mbone := Cnc4GdiFx.visual_bone(p_source, int(splinters.get("cnc4_barrel", 0)), str(p_weapon.get("muzzle_bone", "")))
 		if not mbone.is_empty():
 			splinters["cnc4_muzzle_bone"] = mbone
@@ -206,26 +210,10 @@ func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_b
 		var is_vet := strong_cnt or (src_unit != null and (int(src_unit.veteran_level) >= 2 or Cnc4GdiAbilities.is_active(src_unit, "allied_cnc4_overcharge")))
 		if is_vet:
 			splinters["cnc4_elite"] = true
-		var on_3d_stage := src_valid and Ra3World3DStage.stage_active_for_actor(p_source)
-		if on_3d_stage:
-			splinters["cnc4_has_3d"] = true
-		elif cnc4_fx in ["condor_bomb", "artillery_shell"]:
-			splinters["cnc4_has_3d"] = Cnc4Projectile3D.attach(self, cnc4_fx, is_vet) != null
-		elif cnc4_fx in ["orca_rocket", "missile_turret", "crawler_rocket", "commando_rocket"]:
-			var p3d := Cnc4Projectile3D.attach(self, "rocket", is_vet)
-			if p3d != null:
-				p3d.z_index = 1
-				splinters["cnc4_has_3d"] = true
-		elif cnc4_fx in ["sonic_blast", "sonic_heavy"]:
-			var s3d := Cnc4Projectile3D.attach(self, "sonic", is_vet)
-			if s3d != null:
-				s3d.z_index = 1
-				splinters["cnc4_has_3d"] = true
-		elif cnc4_fx in ["trooper_cannon", "commando_cannon", "rail_rifle", "heavy_cannon", "guardian_cannon", "artillery_cannon"]:
-			var c3d := Cnc4Projectile3D.attach(self, "cannon", is_vet)
-			if c3d != null:
-				c3d.z_index = 1
-				splinters["cnc4_has_3d"] = true
+		if src_valid and Ra3World3DStage.stage_active_for_actor(p_source):
+			_setup_cnc4_ra3_map()
+		else:
+			_setup_cnc4_ra2_map(is_vet)
 	if projectile_id == "BlimpBombP" and src_unit != null:
 		splinters.bomb_drop = true
 		var mount: Array = src_unit.data.get("bomb_flh",[-50,0,-140])
@@ -240,7 +228,7 @@ func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_b
 		splinters.drop_height = height
 		splinters.drop_accel = projectile_rules.get("drop_accel", 1.0)
 		splinters.drop_speed = maxf(1.0,float(GameData.ra2_weapon(weapon_id).get("speed",20)))
-	if has_flak_scatter: splinters.flak_airburst = ra2_aa
+	if has_flak_scatter or (ra2_aa and p_weapon.get("ra2_ag", true) == false): splinters.flak_airburst = ra2_aa
 	if ForceFire.active(p_source, p_target): splinters["force_fire"] = true
 	is_sonic = GameData.weapon_is_sonic(weapon_id)
 	if is_sonic:
@@ -264,6 +252,29 @@ func setup(p_from: Vector2, p_target, p_weapon: Dictionary, p_damage: float, p_b
 				splinters.sonic_mouth_depth=NavalContact.DIVE_DEPTH_PIXELS*NavalContact.dive_fraction(p_source)
 
 ## 套用 [Projectile] 的真实属性（RA2 是唯一事实源）
+func _setup_cnc4_ra3_map() -> void:
+	# The stage owns the projectile mesh.
+	splinters["cnc4_has_3d"] = true
+
+func _setup_cnc4_ra2_map(is_vet: bool) -> void:
+	if cnc4_fx in ["condor_bomb", "artillery_shell"]:
+		splinters["cnc4_has_3d"] = Cnc4Projectile3D.attach(self, cnc4_fx, is_vet) != null
+	elif cnc4_fx in ["orca_rocket", "missile_turret", "crawler_rocket", "commando_rocket"]:
+		var p3d := Cnc4Projectile3D.attach(self, "rocket", is_vet)
+		if p3d != null:
+			p3d.z_index = 1
+			splinters["cnc4_has_3d"] = true
+	elif cnc4_fx in ["sonic_blast", "sonic_heavy"]:
+		var s3d := Cnc4Projectile3D.attach(self, "sonic", is_vet)
+		if s3d != null:
+			s3d.z_index = 1
+			splinters["cnc4_has_3d"] = true
+	elif cnc4_fx in ["trooper_cannon", "commando_cannon", "rail_rifle", "heavy_cannon", "guardian_cannon", "artillery_cannon"]:
+		var c3d := Cnc4Projectile3D.attach(self, "cannon", is_vet)
+		if c3d != null:
+			c3d.z_index = 1
+			splinters["cnc4_has_3d"] = true
+
 func _apply_ra2_projectile(pid: String) -> void:
 	if pid == "":
 		return
@@ -306,6 +317,10 @@ func set_colors() -> void:
 
 var _smooth_siege_shell := false
 var _previous_arc_z := 0.0
+
+## The projected air offset of a vertical drop is not a ground coordinate.
+func ground_position_for_sight() -> Vector2:
+	return target_point if splinters.get("bomb_drop", false) else global_position
 
 func presentation_lift(blend: float) -> float:
 	return lerpf(_previous_arc_z, _arc_z, clampf(blend, 0.0, 1.0)) if _smooth_siege_shell else Visual.lift_at(self, global_position)
@@ -380,7 +395,7 @@ func _advance_projectile(delta: float, live_checked := false) -> void:
 		return
 	if splinters.has("drop_height"):
 		# Keep the native tick cursor/trajectory, played at the selected bomb action pace.
-		_arc_t += delta * BattleClock.KIROV_BOMB_TICKS_PER_SECOND
+		_arc_t += BattleClock.native_delta(delta) * BattleClock.KIROV_BOMB_TICKS_PER_SECOND
 		var acceleration: float = splinters.drop_accel
 		var cap: float = splinters.drop_speed
 		var ticks := floori(_arc_t)
@@ -519,7 +534,9 @@ func _cnc4_impact(spec: Dictionary) -> void:
 	var candidates: Array = ForceFire.impact_candidates(self) if aoe > 0.0 or arc > 0.0 else [target]
 	for victim in candidates:
 		if not AlliedAbilities.alive(victim) or BattleRequest.friendly(owner_side,victim.side): continue
-		if victim is Unit and (victim.embarked_in != null or (victim.is_air_target() and not spec.get("ra2_aa",false))): continue
+		if victim is Unit and victim.embarked_in != null: continue
+		var air := victim is Unit and (victim as Unit).is_air_target()
+		if not (spec.get("ra2_aa",false) if air else spec.get("ra2_ag",true)): continue
 		if arc > 0.0:
 			var offset: Vector2 = victim.global_position - origin
 			if offset.length() > float(spec.arc_radius) + victim.radius or absf(forward.angle_to(offset)) > deg_to_rad(arc): continue
@@ -660,6 +677,9 @@ func _explode() -> void:
 			actor.receive_hit(per_ground, attack_type, hit_modifiers(actor), self, ra2_warhead)
 	else:
 		if is_instance_valid(target) and target.has_method("receive_hit"):
+			if splinters.has("akula_torpedo") and not NavalContact.akula_target(target):
+				queue_free()
+				return
 			var per3 := base_damage
 			if ra2_warhead != "":
 				per3 = Ra2Damage.target_damage(base_damage, ra2_warhead, target, 0.0)
@@ -682,7 +702,7 @@ func _explode() -> void:
 	var hit := splinters.has("t1_alt")
 	if not hit and splinters.has("ra3_sov_fx"):
 		var pw := get_parent().get_parent() if get_parent() != null else null
-		hit = Ra3SovietWeaponFx.on_impact(pw if pw is Battle else null, impact_position, target, splinters.ra3_sov_fx, _heading.angle())
+		hit = Ra3SovietWeaponFx.on_impact(pw if pw is Battle else null, impact_position, target, splinters.ra3_sov_fx, _heading.angle(), target_point, impact_lift)
 	if not cnc4_fx.is_empty():
 		hit = Cnc4GdiFx.impact_at(cnc4_fx, impact_position, aoe, cnc4_impact_sound, cnc4_visual, target)
 		if cnc4_fx == "guardian_cannon":
@@ -695,7 +715,7 @@ func _explode() -> void:
 	if not hit:
 		hit = _spawn_ra2_impact(base_damage, impact_position)
 	if not hit:
-		Effects.spawn_impact(impact_position, front_color, max(aoe, 10.0))
+		Effects.spawn_impact(impact_position, front_color, max(aoe, 10.0), impact_lift)
 	if impact_lift <= 0.01:
 		Ra2Fx.spawn_scorch(_effects_host(), ra2_warhead, base_damage, target_point)
 	if int(splinters.get("count", 0)) > 0:
@@ -772,7 +792,7 @@ func _spawn_ra2_impact(dmg: float, at: Vector2) -> bool:
 	if ra2_warhead == "":
 		return false
 	var host := _effects_host()
-	return Effects.Looks.impact(host,at,splinters.get("weapon_look","")) or Ra2Fx.play_impact(host, ra2_warhead, dmg, at)
+	return Effects.Looks.impact(host,at,splinters.get("weapon_look","")) or Ra2Fx.play_impact(host, ra2_warhead, dmg, at, float(splinters.get("visual_target_lift", 0.0)))
 
 func _radius_of(n: Node) -> float:
 	var r = n.get("radius")

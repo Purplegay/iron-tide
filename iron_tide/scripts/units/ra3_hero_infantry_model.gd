@@ -214,7 +214,7 @@ func _build() -> void:
 	viewport.own_world_3d = true
 	viewport.msaa_3d = Viewport.MSAA_4X
 	viewport.positional_shadow_atlas_size = 0
-	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	Ra3World3DStage.request_actor_capture(actor, viewport)
 	add_child(viewport)
 
 	var world := Node3D.new()
@@ -483,7 +483,7 @@ func set_house_color(col: Color) -> void:
 	for mat in materials:
 		mat.set_shader_parameter("house_color", col)
 	if viewport != null:
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		Ra3World3DStage.request_actor_capture(actor, viewport)
 	_render_needed = true
 
 
@@ -505,7 +505,7 @@ func sync_pose(force: bool = false) -> void:
 		_last_yaw = yaw
 		_last_map_angle = map_angle
 		_last_color = col
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		Ra3World3DStage.request_actor_capture(actor, viewport)
 		_render_needed = true
 
 
@@ -528,22 +528,33 @@ func _sync_hero_fx() -> void:
 
 
 func tick_model(dt: float) -> void:
-	var on_3d_stage := Ra3World3DStage.stage_active_for_actor(actor)
 	if not is_instance_valid(actor) or actor.get("embarked_in") != null or not Ra3World3DStage.actor_visible_for_3d_subviewport(actor):
+		if not Ra3World3DStage.stage_active_for_actor(actor): _update_resolution(false)
+		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_suspended = true
+		return
+	if Ra3World3DStage.stage_active_for_actor(actor):
+		_tick_hero_ra3_map(dt)
+	else:
+		_tick_hero_ra2_map(dt)
+
+func _tick_hero_ra2_map(dt: float) -> void:
+	var sp := actor.get_global_transform_with_canvas().origin
+	if not actor.get_viewport_rect().grow(160).has_point(sp):
 		_update_resolution(false)
 		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		_suspended = true
 		return
-	if not on_3d_stage:
-		var sp := actor.get_global_transform_with_canvas().origin
-		if not actor.get_viewport_rect().grow(160).has_point(sp):
-			_update_resolution(false)
-			viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-			_suspended = true
-			return
-		_update_resolution(true)
-	elif viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
-		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_update_resolution(true)
+	if _advance_hero_pose(dt):
+		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		actor.queue_redraw()
+
+func _tick_hero_ra3_map(dt: float) -> void:
+	_advance_hero_pose(dt)
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+func _advance_hero_pose(dt: float) -> bool:
 	if _is_any_prone() != _was_prone:
 		_render_needed = true
 	sync_pose(_suspended)
@@ -563,14 +574,8 @@ func tick_model(dt: float) -> void:
 		_sample_clip(clip_name, clip_time)
 		_sync_hero_fx()
 		_render_needed = false
-		if on_3d_stage:
-			# The stage mirrors the animated rig and meshes directly.
-			if viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
-				viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		else:
-			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-			actor.queue_redraw()
-
+		return true
+	return false
 
 func draw_on(u: Node2D, opacity: float, lift: float) -> void:
 	var tex := viewport.get_texture()

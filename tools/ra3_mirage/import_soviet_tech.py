@@ -139,7 +139,7 @@ def catalog():
   defines={a.get('name'):a.get('value') for a in ET.parse(xml).findall('.//{*}Define')}
   duration=next(a.get('UnpackTime') for a in u.iter() if a.get('UnpackTime')) if building else u.get('BuildTime')
   duration=defines.get(duration.removeprefix('=$'),duration)
-  hp=next(a.get('MaxHealth') for a in u.iter() if a.get('MaxHealth'))
+  hp=t1.native_health(u)
   path='res://assets/ra3/t1_soviet/'+uid+'/'
   entry.update(id=uid,name=label,faction='ra3_soviet',ra3_source=u.get('id'),desc='红警3 · 苏联 '+label,
    cost=int(u.find('.//{*}BuildCost').get('Amount')),hp=float(hp),tech_level=3 if 'R3S_LAB' in req else (1 if k=='BIKE' else 2),

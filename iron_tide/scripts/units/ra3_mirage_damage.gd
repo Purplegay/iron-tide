@@ -3,7 +3,7 @@ extends RefCounted
 ## Cross-game adapter approved by the user; never rewrite Yuri target stats.
 static var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/ra3_mirage_targets.json"))
 
-# Use existing RA3 reference HP and damage kinds, never C&C4 attack multipliers.
+# 跨作仅使用 RA3 甲型映射，目标血量不参与倍率。
 const GDI_PROFILES := {
 	"C4GDI_TROOPER":"anti_vehicle_infantry", "C4GDI_COMMANDO":"commando",
 	"C4GDI_BULLDOG":"ifv", "C4GDI_TALON":"ifv", "C4GDI_STRIKER":"ifv",
@@ -31,6 +31,8 @@ static func raw_damage(weapon: Dictionary, target) -> float:
 	var row := profile(target)
 	var damage := float(weapon.get("damage",0.0))
 	if row.is_empty(): return damage
+	# 跨作保留原版甲型系数，固定倍率只在受击时应用。
+	if CombatMath.Economy.game_of(target) in [0,2]: return damage*float(row.prism_multiplier)
 	# Baseline config, never current/max HP: wounds and health upgrades must not
 	# change outgoing damage. Generic/Yuri armor is replaced, not applied twice.
 	var hp := float(target.data.get("hp",row.hp))

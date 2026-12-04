@@ -8,17 +8,6 @@ class Missile extends Node2D:
 	var special:Dictionary={}
 	func _battle_world():return null
 
-# Compare the unchanged spatial integrator at matched trajectory time.
-func reference_step(missile: Missile, delta: float) -> bool:
-	var state: Dictionary = missile.special.flight
-	var remaining := delta
-	while remaining * 15.0 > 0.00001:
-		if state.phase != "rack": return Reference.advance(missile,state,remaining * 2.0)
-		var slice := minf(1.0/15.0,remaining)
-		remaining -= slice
-		if Reference.advance(missile,state,slice): return true
-	return false
-
 func _ready() -> void:
 	output_dir=OS.get_environment("IRON_TIDE_REPORT_DIR")
 	if output_dir.is_empty() or not OS.get_user_data_dir().contains("CodexIronTideValidation"):
@@ -38,7 +27,7 @@ func _ready() -> void:
 			var original_acceleration=rules.get(acceleration_key)
 			for step in 3000:
 				if step==50:rules[acceleration_key]=1.3
-				var expected:=reference_step(old,delta)
+				var expected:=Reference.advance(old,old.special.flight,delta)
 				var actual:=Flight.advance(current,current.special.flight,delta)
 				check(expected==actual and old.position==current.position and old.hull_angle==current.hull_angle and old.logistics==current.logistics and old.special.flight==current.special.flight,"exact missile integration "+str([id,delta,step]))
 				if expected or actual:finished=true;break

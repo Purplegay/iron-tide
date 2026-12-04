@@ -67,6 +67,110 @@ func exercise_mode(mode: String) -> void:
 	check(is_instance_valid(coast) and not coast._ra2.is_empty(), prefix + "existing scenario actors retain data and model")
 	screen.free()
 	await get_tree().process_frame
+	await audit_ra3_soviet_tabs(mode)
+	await audit_cnc4_gdi_tabs(mode)
+	if mode == MatchRules.EXTENDED:
+		await audit_ra2_soviet_extended_order(mode)
+
+func audit_cnc4_gdi_tabs(mode: String) -> void:
+	BattleRequest.configure_skirmish(mode, {"map_layout": "coast", "map_size": 3200, "starting_funds": 30000, "country": "GDI (C&C4)", "enemy_country": "苏俄", "opening": "prebuilt", "cnc4_crawler_class": "offense"})
+	var gscreen = load("res://scenes/battle.tscn").instantiate()
+	stage.add_child(gscreen)
+	gscreen.process_mode = Node.PROCESS_MODE_DISABLED
+	var ghud = gscreen.hud
+	# Follows EA Tiberian Twilight BuildAllGDIStructures / BuildAllGDIUnitsUniversal / BuildAllGDIUnits (T1 -> T2 -> T3).
+	var by_class := {
+		"offense": {
+			"defense": [],
+			"infantry": ["C4GDI_ENGINEER", "C4GDI_COMMANDO"],
+			"vehicle": ["C4GDI_TALON", "C4GDI_HUNTER", "C4GDI_WOLF", "C4GDI_TITAN", "C4GDI_STRIKER", "C4GDI_BULLDOG", "C4GDI_SHOCKWAVE", "C4GDI_SANDSTORM", "C4GDI_MAMMOTH", "C4GDI_REFRACTOR", "C4GDI_MASTODON"],
+			"air": [],
+		},
+		"defense": {
+			"defense": ["C4GDI_BUNKER", "C4GDI_GUARDIAN", "C4GDI_MISSILE", "C4GDI_TUNNEL", "C4GDI_FALCON", "C4GDI_FOCUS", "C4GDI_SKYSTRIKE", "C4GDI_CRYSTAL_SHIELD", "C4GDI_ION_CANNON"],
+			"infantry": ["C4GDI_ENGINEER", "C4GDI_DEFENDER", "C4GDI_TROOPER", "C4GDI_ENFORCER", "C4GDI_DOZER", "C4GDI_LANCER", "C4GDI_RAIDER", "C4GDI_CAPTAIN"],
+			"vehicle": ["C4GDI_SPARTAN", "C4GDI_ARMADILLO", "C4GDI_RHINO", "C4GDI_JUGGERNAUT"],
+			"air": [],
+		},
+		"support": {
+			"defense": [],
+			"infantry": ["C4GDI_ENGINEER"],
+			"vehicle": ["C4GDI_SHEPPARD", "C4GDI_CONDUCTOR"],
+			"air": ["C4GDI_ORCA", "C4GDI_HURRICANE", "C4GDI_SPANNER", "C4GDI_PALADIN", "C4GDI_HAMMERHEAD", "C4GDI_FIREHAWK", "C4GDI_THUNDERHEAD", "C4GDI_ARCHANGEL", "C4GDI_KODIAK"],
+		},
+	}
+	for cls in ["offense", "defense", "support"]:
+		gscreen.battle.cnc4_crawler_class = cls
+		var expected: Dictionary = by_class[cls]
+		for tab in expected:
+			ghud.select_prod_tab(tab)
+			ghud._refresh_production()
+			ghud._update_production_live()
+			var actual: Array = ghud._prod_buttons.keys()
+			check(actual == expected[tab], "%s/CNC4GDI/%s/%s real card order" % [mode, cls, tab], actual)
+			var shuffled: Array = expected[tab].duplicate()
+			shuffled.reverse()
+			var sort_cat: String = tab if tab in ["building", "defense"] else "unit"
+			check(GameData.catalog_sorted(shuffled, sort_cat) == expected[tab], "%s/CNC4GDI/%s/%s independent of input order" % [mode, cls, tab])
+	var all_gdi_units: Array = GameData.faction_unit_catalog("gdi")
+	var expected_full := [
+		"C4GDI_ENGINEER",
+		"C4GDI_TALON", "C4GDI_HUNTER", "C4GDI_WOLF", "C4GDI_TITAN", "C4GDI_STRIKER", "C4GDI_BULLDOG",
+		"C4GDI_DEFENDER", "C4GDI_TROOPER", "C4GDI_ENFORCER", "C4GDI_DOZER", "C4GDI_LANCER", "C4GDI_SPARTAN",
+		"C4GDI_ORCA", "C4GDI_SHEPPARD", "C4GDI_HURRICANE", "C4GDI_SPANNER", "C4GDI_PALADIN",
+		"C4GDI_SHOCKWAVE", "C4GDI_SANDSTORM", "C4GDI_COMMANDO",
+		"C4GDI_RAIDER", "C4GDI_ARMADILLO",
+		"C4GDI_HAMMERHEAD", "C4GDI_FIREHAWK", "C4GDI_CONDUCTOR",
+		"C4GDI_MAMMOTH", "C4GDI_REFRACTOR", "C4GDI_MASTODON",
+		"C4GDI_CAPTAIN", "C4GDI_RHINO", "C4GDI_JUGGERNAUT",
+		"C4GDI_THUNDERHEAD", "C4GDI_ARCHANGEL", "C4GDI_KODIAK",
+	]
+	check(all_gdi_units == expected_full, "%s/CNC4GDI full faction_unit_catalog matches EA T1->T2->T3 slots" % mode, all_gdi_units)
+	gscreen.free()
+	await get_tree().process_frame
+
+func audit_ra3_soviet_tabs(mode: String) -> void:
+	BattleRequest.configure_skirmish(mode, {"map_layout": "coast", "map_size": 3200, "starting_funds": 30000, "country": "苏联 (RA3)", "enemy_country": "苏俄", "opening": "prebuilt"})
+	var rscreen = load("res://scenes/battle.tscn").instantiate()
+	stage.add_child(rscreen)
+	rscreen.process_mode = Node.PROCESS_MODE_DISABLED
+	var rhud = rscreen.hud
+	# Follows RA3 Uprising 1.1 retail LogicCommandSet slots for Soviet structures and factories.
+	var expected := {
+		"building": ["R3S_POWER", "R3S_BARR", "R3S_REF", "R3S_FACT", "R3S_NAV", "R3S_AIR", "R3S_REACTOR", "R3S_LAB", "R3S_CRANE"],
+		"defense": ["R3S_WALL", "R3S_SENTRY", "R3S_AA", "R3S_COIL", "R3S_IRON", "R3S_VAC"],
+		"infantry": ["R3S_BEAR", "R3S_CONS", "R3S_FLAK", "R3S_ENG", "R3S_BIKE", "R3S_TROOP", "R3S_DESOL", "R3S_NAT"],
+		"vehicle": ["R3S_MINER", "R3S_SPUT", "R3S_DRONE", "R3S_SICKLE", "R3S_FROG", "R3REAPER", "R3S_HAMMER", "R3S_GRIND", "R3TESLA", "R3S_V4", "R3APOC", "R3S_MCV"],
+		"air": ["R3S_TWIN", "R3S_MIG", "R3S_KIROV"],
+		"naval": ["R3S_MINER", "R3S_SPUT", "R3S_RAY", "R3S_FROG", "R3S_AKULA", "R3S_DREAD", "R3S_MCV"],
+	}
+	for tab in expected:
+		rhud.select_prod_tab(tab)
+		rhud._refresh_production()
+		rhud._update_production_live()
+		var actual: Array = rhud._prod_buttons.keys()
+		check(actual == expected[tab], "%s/RA3Soviet/%s real card order" % [mode, tab], actual)
+		var shuffled: Array = expected[tab].duplicate()
+		shuffled.reverse()
+		var sort_cat: String = tab if tab in ["building", "defense"] else "unit"
+		check(GameData.catalog_sorted(shuffled, sort_cat) == expected[tab], "%s/RA3Soviet/%s independent of input order" % [mode, tab])
+	rscreen.free()
+	await get_tree().process_frame
+
+func audit_ra2_soviet_extended_order(mode: String) -> void:
+	BattleRequest.configure_skirmish(mode, {"map_size": 3200, "starting_funds": 10000, "country": "苏俄", "enemy_country": "美国"})
+	var sscreen = load("res://scenes/battle.tscn").instantiate()
+	stage.add_child(sscreen)
+	sscreen.process_mode = Node.PROCESS_MODE_DISABLED
+	var shud = sscreen.hud
+	shud.select_prod_tab("vehicle")
+	shud._refresh_production()
+	shud._update_production_live()
+	var actual: Array = shud._prod_buttons.keys()
+	var tail: Array = actual.slice(maxi(0, actual.size() - 3))
+	check(tail == ["R3REAPER", "R3TESLA", "R3APOC"], "%s/Russians/vehicle RA3 extension tail order" % mode, actual)
+	sscreen.free()
+	await get_tree().process_frame
 
 func audit_all_tabs(mode: String, hud) -> void:
 	# Independent expected user-facing roster, not copied from the sorting function at runtime.
@@ -79,7 +183,7 @@ func audit_all_tabs(mode: String, hud) -> void:
 		"naval": ["LCRF", "DEST", "DLPH", "AEGIS", "CARRIER"],
 	}
 	if mode == MatchRules.EXTENDED:
-		expected.vehicle.append_array(["R3FUTURE", "R3MIRAGE"])
+		expected.vehicle.append_array(["R3MIRAGE", "R3FUTURE"])
 		expected.air.append("R3HARBINGER")
 	var report := {}
 	var original_country: String = battle._countries.get("ally", "Americans")

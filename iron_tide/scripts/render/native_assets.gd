@@ -10,21 +10,37 @@ static func vector(v: Array) -> Vector3:
 static func quaternion(v: Array) -> Quaternion:
 	return Quaternion(v[0], v[1], v[2], v[3]).normalized()
 
+static func ctex_has_mipmaps(tex: Texture2D) -> bool:
+	if tex == null:
+		return false
+	if tex is CompressedTexture2D:
+		var lp: String = (tex as CompressedTexture2D).load_path
+		if not lp.is_empty():
+			var fa := FileAccess.open(lp, FileAccess.READ)
+			if fa != null and fa.get_length() >= 20:
+				var magic := fa.get_buffer(4)
+				if magic.size() == 4 and magic[0] == 71 and magic[1] == 83 and magic[2] == 84 and magic[3] == 50:
+					fa.seek(16)
+					var df := fa.get_32()
+					return (df & 0x00800000) != 0
+	return tex.has_method("has_mipmaps") and tex.has_mipmaps()
+
 static func load_mip_texture(path: String) -> Texture2D:
 	if _mip_textures.has(path):
 		return _mip_textures[path]
 	var resolved := AssetIO.resolve_texture_path(path)
 	var tex: Texture2D = load(resolved)
 	if tex != null:
-		var img := tex.get_image()
-		if img != null and not img.is_empty():
-			if img.is_compressed():
-				img.decompress()
-			if not img.has_mipmaps():
-				img.generate_mipmaps()
-			tex = ImageTexture.create_from_image(img)
-			# Runtime mip textures have no resource_path. Keep the source for skin matching.
-			tex.set_meta("native_source_path", path)
+		if not ctex_has_mipmaps(tex):
+			var img := tex.get_image()
+			if img != null and not img.is_empty():
+				if img.is_compressed():
+					img.decompress()
+				if not img.has_mipmaps():
+					img.generate_mipmaps()
+				tex = ImageTexture.create_from_image(img)
+		# Keep the source path for skin matching even when mipmaps are rebuilt.
+		tex.set_meta("native_source_path", path)
 	_mip_textures[path] = tex
 	return tex
 

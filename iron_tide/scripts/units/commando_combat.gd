@@ -42,6 +42,9 @@ static func contact_point(unit: Unit, target) -> Vector2:
 	var center: Vector2 = target.global_position
 	var origin: Vector2 = unit.global_position
 	if target is Building:
+		# 起义鱼叉忽略建筑接触点。研磨仍按外沿接触计算。
+		if unit.unit_id == "R3APOC" and unit.special.get("soviet_mode", false):
+			return center
 		return target.closest_footprint_point(origin)
 	if target is Unit and unit.unit_id == "DTRUCK":
 		return center.move_toward(origin, target.radius)

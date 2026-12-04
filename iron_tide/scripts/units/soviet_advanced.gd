@@ -3,22 +3,31 @@ const _COUNTERS = preload("res://scripts/world/battle_call_counters.gd")
 const DreadFlight = preload("res://scripts/units/dread_missile.gd")
 const RELOAD_ROUNDING_EPSILON := 1e-9
 
-static func can_infest(target) -> bool:
+static func can_infest(target, drone = null) -> bool:
 	if not AlliedAbilities.alive(target) or not target is Unit: return false
+	if is_instance_valid(drone) and drone.unit_id == "R3S_DRONE":
+		if target.embarked_in != null or target.is_air_target() or NavalContact.submerged(target): return false
+		if AlliedAbilities.infantry(target): return target.unit_id != "R3S_DRONE"
+		return not AlliedAbilities.alive(target.special.get("parasite")) and not target.special.has("iron_left") and not (target.unit_id == "R3S_MINER" and target.special.get("t1_mode",false))
 	if target.is_naval or not target.ground_contact_eligible(): return false
 	if AlliedAbilities.alive(target.special.get("parasite")): return false
 	var raw := AlliedAbilities.source(target)
 	return str(raw.get("Parasiteable", "yes")).to_lower() != "no" and GameData.ra2_verse("YR_SOV_Parasite", target.ra2_armor) > 0
 
 static func contact(drone, host) -> void:
-	if not can_infest(host): return
+	if not can_infest(host, drone): return
 	if drone.special.get("progression_v2",{}).has("pounce_left") and not preload("res://scripts/units/expansion_2_drone.gd").legal(drone,host):return
 	if AlliedAbilities.infantry(host):
+		if drone.unit_id == "R3S_DRONE" and drone.data.has("special_weapon"):
+			host.receive_hit(float(drone.data.special_weapon.damage), "melee", drone.bonuses, drone)
+			return
 		host.receive_hit(float(drone.weapon.damage), "melee", drone.bonuses, drone, "YR_SOV_Parasite")
 		return
 	drone.set_stowed(host)
 	host.special.parasite = drone
 	host.special.parasite_timer = 0.0
+	if drone.unit_id == "R3S_DRONE":
+		preload("res://scripts/core/ra3_attack_audio.gd").burrow(host, drone, false)
 	preload("res://scripts/units/expansion_2_drone.gd").entered(drone,host)
 	if host.special.has("leizhu"):preload("res://scripts/units/leizhu_defense.gd").entered(host,drone)
 
@@ -26,12 +35,14 @@ static func burrow_tick(host, delta: float) -> void:
 	var drone = host.special.parasite
 	drone.position = host.position
 	host.special.parasite_timer -= delta
+	if drone.unit_id == "R3S_DRONE":
+		preload("res://scripts/core/ra3_attack_audio.gd").burrow(host, drone, host.special.parasite_timer <= 0)
 	if host.special.parasite_timer > 0: return
-	var weapon: Dictionary = drone.weapon
+	var weapon: Dictionary = drone.data.get("inside_weapon",drone.weapon)
 	host.special.parasite_timer = preload("res://scripts/units/expansion_2_drone.gd").parasite_interval(drone,weapon.cooldown)
 	var damage := CombatMath.full_damage(weapon, host.armor, drone.bonuses, null, host.ra2_armor, 0.0, host)
 	var previous_hp:float=host.hp
-	host.receive_hit(damage, "melee", drone.bonuses, drone, weapon.ra2_warhead)
+	host.receive_hit(damage, "melee", drone.bonuses, drone, weapon.get("ra2_warhead",""))
 	preload("res://scripts/units/expansion_2_drone.gd").parasite_hit(drone,host,previous_hp)
 
 static func cleanse(host, from_repair := false) -> void:
@@ -135,6 +146,9 @@ static func _launch_missile(unit, target, cfg: Dictionary, dread: bool, point: V
 		"windup":cfg.windup, "altitude":cfg.altitude, "duration":maxf(0.1, unit.position.distance_to(target.position) / float(cfg.speed)),
 		"damage":cfg.elite_damage if elite else cfg.damage, "warhead":("YR_SOV_DMISLEWH" if elite else "YR_SOV_DMISLWH") if dread else ("YR_SOV_V3EWH" if elite else "YR_SOV_V3WH"),
 		"bonus":unit.bonuses.duplicate(true), "force":ForceFire.active(unit, target)}
+
+	missile.special.flight.bonus.economy_origin = CombatMath.Economy.game_of(unit)
+	missile.special.flight.bonus.economy_unit = unit.unit_id
 
 	# ALL01UMD collapses French and Confederation into one combat side. Only
 	# the explicit DX script target may bypass that side check, not nearby actors.

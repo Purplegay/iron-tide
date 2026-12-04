@@ -45,6 +45,7 @@ func production_audio(screen: Node, mode: String) -> void:
 	for b in [refinery, barracks, factory]: b._buildup_play = -1.0
 	Ra2Sfx.stop_all()
 	await reset_audio()
+	battle.production_technology.unlock("structure_queue","ally")
 	hud.select_prod_tab("building")
 	hud._start_build("GAPOWR")
 	check(battle.struct_queue.size() == 1, mode + " structure order accepted")
@@ -60,7 +61,10 @@ func production_audio(screen: Node, mode: String) -> void:
 	check(not Ra2Sfx._eva_player.playing and battle.struct_queue.size() == 2, mode + " missing prerequisite does not announce building")
 	battle.funds = 0
 	hud._start_build("GAPILE")
-	check(not Ra2Sfx._eva_player.playing and battle.struct_queue.size() == 2, mode + " unaffordable HUD order does not announce")
+	check(battle.struct_queue.size() == 3 and battle.struct_queue.back().paid == 0, mode + " zero funds order queues without advance payment")
+	await expect_eva("EVA_Building", mode + " accepted zero funds order")
+	Ra2Sfx.stop_all()
+	await reset_audio()
 	battle.funds = 50000
 	battle.request_structure("GAPOWR", "enemy")
 	check(not Ra2Sfx._eva_player.playing, mode + " enemy structure order stays silent")
@@ -178,7 +182,7 @@ func yuri_voice_audio() -> void:
 	var expected := {"AMCV": "MCVAlliedSelect", "CARRIER": "AircraftCarrierSelect", "AEGIS": "AegisSelect",
 		"LCRF": "HoverAlliedSelect", "TNKD": "TankDestroyerSelect", "CMIN": "ChronoMinerSelect",
 		"SREF": "PrismTankSelect", "MGTK": "MirageTankSelect", "FV": "IFVSelect"}
-	check(GameData.ra2_voice_overrides.size() == expected.size(), "YR pack covers nine existing units")
+	check(GameData.ra2_voice_overrides.size() == 148 and GameData.ra2_voice_overrides.has("VIRUS"), "147 YR mappings plus campaign Virus")
 	for token in GameData.ra2_sfx_files:
 		if not str(token).begins_with("yr_"): continue
 		var file: String = GameData.ra2_sfx_files[token].file
@@ -188,14 +192,14 @@ func yuri_voice_audio() -> void:
 		BattleRequest.rules_mode = mode
 		for id in expected:
 			var data := GameData.get_unit(id)
-			check(Ra2Sfx.voice_id(data, "select") == "yr_" + expected[id], mode + " correct YR select " + id)
+			check(Ra2Sfx.voice_id(data, "select") == "yr_full_" + str(expected[id]).to_lower(), mode + " correct YR select " + id)
 			check(data.voice.select == GameData.unit_index[id].voice.select, mode + " base data remains unchanged " + id)
 			for kind in GameData.ra2_voice_overrides[id]:
 				await reset_audio()
 				check(Ra2Sfx.play_voice(data, kind, camera.global_position, 0), mode + " YR command plays " + id + "/" + kind)
 				check(await peak() > 0.001, mode + " YR command reaches mixer " + id + "/" + kind)
-		check(Ra2Sfx.voice_id(GameData.get_unit("E1"), "select") == "GISelect", mode + " unchanged GI voice retained")
-		check(Ra2Sfx.voice_id(GameData.get_unit("SREF"), "die") == str(GameData.get_unit("SREF").voice.die), mode + " death sound retained")
+		check(Ra2Sfx.voice_id(GameData.get_unit("E1"), "select") == "yr_full_giselect", mode + " full GI selection")
+		check(Ra2Sfx.voice_id(GameData.get_unit("SREF"), "die") == "yr_full_genvehicledie", mode + " full vehicle death sound")
 	var original := GameData.ra2_voice_overrides.duplicate(true)
 	GameData.ra2_voice_overrides.clear()
 	check(Ra2Sfx.voice_id(GameData.get_unit("SREF"), "select") == "GenAllVehicleSelect", "absent optional pack falls back to RA2")
@@ -203,4 +207,4 @@ func yuri_voice_audio() -> void:
 	GameData.ra2_voice_overrides["SREF"]["select"] = "missing_yr_sound"
 	check(Ra2Sfx.voice_id(GameData.get_unit("SREF"), "select") == "GenAllVehicleSelect", "missing optional sound falls back to RA2")
 	GameData._load_ra2_sfx()
-	check(Ra2Sfx.voice_id(GameData.get_unit("SREF"), "select") == "yr_PrismTankSelect", "data reload restores YR voice pack")
+	check(Ra2Sfx.voice_id(GameData.get_unit("SREF"), "select") == "yr_full_prismtankselect", "data reload restores YR voice pack")

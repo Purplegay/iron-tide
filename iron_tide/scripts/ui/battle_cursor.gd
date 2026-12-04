@@ -1,5 +1,9 @@
 extends CanvasLayer
-## Screen-space RA2 cursor. It never handles input or changes an order.
+const Uprising = preload("res://scripts/ui/ra3_targeting.gd")
+const Cnc4Cursor = preload("res://scripts/ui/cnc4_targeting.gd")
+var retail_key := ""
+var cursor_era := "ra2"
+## Screen-space command cursor. It never handles input or changes an order.
 
 const SOVIET_CURSORS := preload("res://assets/ra2/cursors/soviet_superweapons.png")
 const MOUSE_SHEET_PATH := "res://assets/ra2/cursors/mouse.png"
@@ -8,8 +12,9 @@ const MOUSE_ATLAS_META_PATH := "res://assets/ra2/cursors/mouse_atlas.json"
 const ReaperSplit = preload("res://scripts/units/ra3_reaper_split.gd")
 const NAME_DELAY := 0.14
 const NAME_POINTER_SLOP_SQ := 16.0
-const NAME_OFFSET := Vector2(18, 24)
-const BADGE_OFFSET := Vector2(12, -14)
+const NAME_OFFSET := Vector2(20, 26)
+const BADGE_SIZE := Vector2(34, 34)
+const BADGE_OFFSET := Vector2(18, -32)
 var battle
 var sprite: Sprite2D
 var state := ""
@@ -42,8 +47,8 @@ class _CursorCounterBadge extends Control:
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(16, 16)
-		size = Vector2(16, 16)
+		custom_minimum_size = BADGE_SIZE
+		size = BADGE_SIZE
 		visible = false
 
 	func set_grade(next_grade: String) -> void:
@@ -54,35 +59,47 @@ class _CursorCounterBadge extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
+		var center := size * 0.5
+		var plate_radius := size.x * 0.46
+		var ring_radius := plate_radius - 0.8
 		match grade:
 			"strong":
-				var pts := PackedVector2Array([Vector2(8, 2), Vector2(14, 13), Vector2(2, 13)])
-				draw_colored_polygon(pts, Color(0.13, 0.77, 0.37, 0.96))
-				draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(0.03, 0.16, 0.08, 0.95), 1.4, true)
+				draw_circle(center, plate_radius, Color(0.04, 0.08, 0.06, 0.90))
+				draw_arc(center, ring_radius, 0.0, TAU, 32, Color(0.24, 0.95, 0.52, 0.96), 2.2, true)
+				var pts := PackedVector2Array([Vector2(17.0, 5.5), Vector2(27.5, 24.5), Vector2(6.5, 24.5)])
+				draw_colored_polygon(pts, Color(0.16, 0.90, 0.44, 1.0))
+				draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(0.02, 0.15, 0.07, 0.96), 2.0, true)
 			"weak":
-				var pts := PackedVector2Array([Vector2(2, 3), Vector2(14, 3), Vector2(8, 14)])
-				draw_colored_polygon(pts, Color(0.96, 0.25, 0.37, 0.96))
-				draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(0.22, 0.04, 0.07, 0.95), 1.4, true)
+				draw_circle(center, plate_radius, Color(0.10, 0.04, 0.05, 0.90))
+				draw_arc(center, ring_radius, 0.0, TAU, 32, Color(1.0, 0.34, 0.45, 0.96), 2.2, true)
+				var pts := PackedVector2Array([Vector2(6.5, 9.5), Vector2(27.5, 9.5), Vector2(17.0, 28.5)])
+				draw_colored_polygon(pts, Color(1.0, 0.24, 0.36, 1.0))
+				draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(0.20, 0.03, 0.06, 0.96), 2.0, true)
 			"blocked":
-				draw_line(Vector2(3, 3), Vector2(13, 13), Color(0.12, 0.15, 0.20, 0.9), 3.4, true)
-				draw_line(Vector2(13, 3), Vector2(3, 13), Color(0.12, 0.15, 0.20, 0.9), 3.4, true)
-				draw_line(Vector2(3, 3), Vector2(13, 13), Color(0.68, 0.74, 0.82, 0.96), 1.8, true)
-				draw_line(Vector2(13, 3), Vector2(3, 13), Color(0.68, 0.74, 0.82, 0.96), 1.8, true)
+				draw_circle(center, plate_radius, Color(0.06, 0.08, 0.11, 0.90))
+				draw_arc(center, ring_radius, 0.0, TAU, 32, Color(0.64, 0.72, 0.82, 0.92), 2.0, true)
+				draw_line(Vector2(9.5, 9.5), Vector2(24.5, 24.5), Color(0.05, 0.07, 0.10, 0.95), 5.6, true)
+				draw_line(Vector2(24.5, 9.5), Vector2(9.5, 24.5), Color(0.05, 0.07, 0.10, 0.95), 5.6, true)
+				draw_line(Vector2(9.5, 9.5), Vector2(24.5, 24.5), Color(0.76, 0.82, 0.90, 0.98), 3.4, true)
+				draw_line(Vector2(24.5, 9.5), Vector2(9.5, 24.5), Color(0.76, 0.82, 0.90, 0.98), 3.4, true)
 
 func _ready() -> void:
 	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var sheet := ResourceLoader.load(MOUSE_SHEET_PATH) as Texture2D if ResourceLoader.exists(MOUSE_SHEET_PATH) else null
-	if sheet == null or not FileAccess.file_exists("res://assets/ra2/cursors/mouse.json"):
-		push_warning("战场光标资源缺失，已使用系统鼠标。")
-		set_process(false)
-		return
-	metadata = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ra2/cursors/mouse.json"))
 	sprite = Sprite2D.new()
 	sprite.centered = false
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(sprite)
 	sprite.hide()
+	_create_name_plate()
+	_load_classic()
+
+func _load_classic() -> void:
+	var sheet := ResourceLoader.load(MOUSE_SHEET_PATH) as Texture2D if ResourceLoader.exists(MOUSE_SHEET_PATH) else null
+	if sheet == null or not FileAccess.file_exists("res://assets/ra2/cursors/mouse.json"):
+		push_warning("战场光标资源缺失，已使用系统鼠标。")
+		return
+	metadata = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ra2/cursors/mouse.json"))
 	# YR MouseCursorType::SpyPlane, MOUSE.SHA 504..511, interval 4 at 15 ticks/s.
 	# YR MouseCursorType::AirStrike, MOUSE.SHA frames 480..487.
 	metadata.sequences["boris_airstrike"] = {"count":8,"offset":0,"hotspot":[27,21],"fps":3.75}
@@ -105,7 +122,6 @@ func _ready() -> void:
 			frames.append(texture)
 		textures[key] = frames
 	_load_atlas_aliases()
-	_create_name_plate()
 
 func _create_name_plate() -> void:
 	_counter_badge = _CursorCounterBadge.new()
@@ -119,14 +135,14 @@ func _create_name_plate() -> void:
 	panel.border_color = Color("#a5a37c")
 	panel.set_border_width_all(1)
 	panel.set_corner_radius_all(4)
-	panel.content_margin_left = 7
-	panel.content_margin_right = 7
-	panel.content_margin_top = 3
-	panel.content_margin_bottom = 3
+	panel.content_margin_left = 8
+	panel.content_margin_right = 8
+	panel.content_margin_top = 4
+	panel.content_margin_bottom = 4
 	_name_plate.add_theme_stylebox_override("panel", panel)
 	var stack := VBoxContainer.new()
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_theme_constant_override("separation", 1)
+	stack.add_theme_constant_override("separation", 2)
 	_name_plate.add_child(stack)
 	var title_row := HBoxContainer.new()
 	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -135,23 +151,25 @@ func _create_name_plate() -> void:
 	_name_label = Label.new()
 	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_name_label.add_theme_color_override("font_color", Color("#fff1b0"))
-	_name_label.add_theme_font_size_override("font_size", 13)
+	_name_label.add_theme_font_size_override("font_size", 14)
 	title_row.add_child(_name_label)
 	_armor_label = Label.new()
 	_armor_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_armor_label.add_theme_font_size_override("font_size", 12)
+	_armor_label.add_theme_font_size_override("font_size", 13)
 	_armor_label.hide()
 	title_row.add_child(_armor_label)
 	_counter_row = HBoxContainer.new()
 	_counter_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_counter_row.add_theme_constant_override("separation", 6)
+	_counter_row.add_theme_constant_override("separation", 8)
 	_counter_row.hide()
 	stack.add_child(_counter_row)
 	_counter_labels.clear()
 	for i in 4:
 		var lbl := Label.new()
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.add_theme_font_size_override("font_size", 15)
+		lbl.add_theme_constant_override("outline_size", 2)
+		lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.07, 0.92))
 		lbl.hide()
 		_counter_row.add_child(lbl)
 		_counter_labels.append(lbl)
@@ -381,38 +399,79 @@ func refresh(delta: float) -> void:
 		_clear_hover_name()
 		if is_instance_valid(battle): battle._set_hover(null)
 		state = ""
+		retail_key = ""
+		cursor_era = "ra2"
 		elapsed = 0.0
 		release_pointer()
 		return
 	var next := sample_pointer(battle.world_mouse_pos())
 	_refresh_hover_name(battle.hover_entity, mouse, delta, next)
-	if next != state:
+	var era := "ra2"
+	var key := Uprising.pointer(battle, next)
+	if not key.is_empty():
+		era = "ra3"
+	else:
+		key = Cnc4Cursor.pointer(battle, next, _counter_grade)
+		if not key.is_empty():
+			era = "cnc4"
+	if next != state or key != retail_key or era != cursor_era:
+		cursor_era = era
+		retail_key = key
 		state = next
 		elapsed = 0.0
 	else:
 		elapsed += delta
-	var sequence: Dictionary = metadata.sequences[state]
-	frame = int(elapsed * float(sequence.get("fps",metadata.fps))) % int(sequence.count)
-	sprite.texture = textures[state][frame]
-	sprite.position = mouse - Vector2(sequence.hotspot[0], sequence.hotspot[1])
+	var hotspot: Vector2
+	if era == "ra3":
+		var item := Uprising.sample(key, elapsed)
+		frame = item.index
+		sprite.texture = item.texture
+		hotspot = item.hotspot
+	elif era == "cnc4":
+		var item := Cnc4Cursor.sample(key, elapsed)
+		if item.is_empty():
+			sprite.hide()
+			release_pointer()
+			return
+		frame = item.index
+		sprite.texture = item.texture
+		hotspot = item.hotspot
+	else:
+		if not textures.has(state):
+			sprite.hide()
+			release_pointer()
+			return
+		var sequence: Dictionary = metadata.sequences[state]
+		frame = int(elapsed * float(sequence.get("fps",metadata.fps))) % int(sequence.count)
+		sprite.texture = textures[state][frame]
+		hotspot = Vector2(sequence.hotspot[0],sequence.hotspot[1])
+	sprite.position = mouse - hotspot
 	# Keep the 3D command sprite on the HUD canvas above the SubViewport.
 	# Release the previous pointer owner when switching rendering paths.
-	var use_native: bool = get_viewport() is Window and DisplayServer.get_name() == "Windows" and not (battle.stage_3d != null and battle.stage_3d.ready_ok)
-	if _owns_pointer and use_native != (_installed_frame != null):
-		release_pointer()
-	if use_native:
-		sprite.hide()
-		var texture: AtlasTexture = textures[state][frame]
-		if _installed_frame != texture:
-			Input.set_custom_mouse_cursor(_native_frame(texture), Input.CURSOR_ARROW, Vector2(sequence.hotspot[0],sequence.hotspot[1]))
-			_installed_frame = texture
-			_owns_pointer = true
+	if Ra3World3DStage.is_active_for(battle):
+		_show_hud_pointer()
 	else:
-		sprite.show()
-		if get_viewport() is Window and DisplayServer.get_name() != "headless" and not _owns_pointer:
-			_previous_mode = Input.mouse_mode
-			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-			_owns_pointer = true
+		_refresh_ra2_pointer(hotspot)
+
+func _refresh_ra2_pointer(hotspot: Vector2) -> void:
+	if not (get_viewport() is Window and DisplayServer.get_name() == "Windows"):
+		_show_hud_pointer()
+		return
+	if _owns_pointer and _installed_frame == null: release_pointer()
+	sprite.hide()
+	var texture: AtlasTexture = sprite.texture
+	if _installed_frame != texture:
+		Input.set_custom_mouse_cursor(_native_frame(texture), Input.CURSOR_ARROW, hotspot)
+		_installed_frame = texture
+		_owns_pointer = true
+
+func _show_hud_pointer() -> void:
+	if _owns_pointer and _installed_frame != null: release_pointer()
+	sprite.show()
+	if get_viewport() is Window and DisplayServer.get_name() != "headless" and not _owns_pointer:
+		_previous_mode = Input.mouse_mode
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+		_owns_pointer = true
 
 func _native_frame(texture: AtlasTexture) -> Image:
 	if not _native_frames.has(texture):
@@ -427,12 +486,16 @@ func engineer_cursor(engineer, target) -> String:
 	return "enter"
 
 func sample_pointer(world: Vector2) -> String:
+	if battle.formation_gesture.held != 0:
+		battle._set_hover(null)
+		return "move"
 	# Edge scrolling moves the entire world beneath a stationary cursor.
 	# Actual clicks still perform their own pixel hit-test at dispatch.
 	if battle.edge_panning and not battle.dragging and battle.command_mode.is_empty() and battle.armed_build.is_empty() and battle.cast_slot < 0 and battle.cnc4_pending_power.is_empty() and not Input.is_key_pressed(KEY_CTRL):
 		battle._set_hover(null)
 		return "pan"
-	if battle.dragging or battle._rmb_panning:
+	var stage_pan: bool = battle.stage_3d != null and battle.stage_3d.ready_ok and battle.stage_3d._panning and battle.stage_3d._pan_moved
+	if battle.dragging or battle._rmb_panning or stage_pan:
 		battle._set_hover(null)
 		return resolve(world)
 	var hit = battle._pick_at(world, false)
@@ -443,8 +506,12 @@ func sample_pointer(world: Vector2) -> String:
 	return resolve(world, hit == null, friendly, hit)
 
 func resolve(world: Vector2, empty_pixels := false, friendly_hint = null, sampled_actor = null) -> String:
+	if battle.formation_gesture.held != 0:
+		return "move"
 	if battle._rmb_panning or battle.dragging:
 		return "pan" if battle._rmb_panning else "arrow"
+	if battle.stage_3d != null and battle.stage_3d.ready_ok and battle.stage_3d._panning and battle.stage_3d._pan_moved:
+		return "pan"
 	if battle.has_meta("keepsake_area_cursor"): return "iron"
 	if battle.command_mode == "mcv_site":
 		var msite: Vector2 = battle.build_preview_world_pos(world)
@@ -479,6 +546,8 @@ func resolve(world: Vector2, empty_pixels := false, friendly_hint = null, sample
 		var caster = battle.selected_skill_unit()
 		if is_instance_valid(caster):
 			var skill = caster.ability_at(battle.cast_slot)
+			if skill != null and skill.id in Uprising.TARGETS:
+				return "attack" if Uprising.valid(battle,skill,world) else "blocked"
 			if skill != null and Cnc4GdiAbilities.handles_id(skill.id):
 				var preview := SupportTargetOverlay.unit_preview(caster, skill.id, world, true)
 				if not caster.ability_ready(battle.cast_slot) or not preview.valid: return "blocked"

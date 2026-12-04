@@ -504,7 +504,9 @@ static func naval_fallback_unit(id:String) -> String:
 		"BSUB": return "TELE"
 	return "MTNK"
 
-static func defense_wave(stage:int, wave:int, elite:bool, tactic:String, naval:bool=false) -> Array[String]:
+const GdiEnemies=preload("res://scripts/expedition/gdi_enemies.gd")
+
+static func defense_wave(stage:int, wave:int, elite:bool, tactic:String, naval:bool=false,cycle:int=1) -> Array[String]:
 	var roster:Array[String]=[]
 	var ch := chapter(stage)
 	var group:Array=DEFENSE_GROUPS[posmod(wave-1+ch, DEFENSE_GROUPS.size())]
@@ -516,10 +518,11 @@ static func defense_wave(stage:int, wave:int, elite:bool, tactic:String, naval:b
 		roster.append(str(air_pool[posmod(wave + ch, air_pool.size())]))
 	if naval:
 		_append_naval(roster, ch, wave, stage, 2 if ch >= 4 else 1)
+	GdiEnemies.mix(roster,cycle,stage,wave)
 	_append_elite_tactic(roster, stage, wave, tactic)
 	return roster
 
-static func wave_units(stage:int,elite:bool,tactic:String,convoy_raid:=false,wave:int=1,naval:bool=false) -> Array[String]:
+static func wave_units(stage:int,elite:bool,tactic:String,convoy_raid:=false,wave:int=1,naval:bool=false,cycle:int=1) -> Array[String]:
 	var roster:Array[String]=[]
 	var ch := chapter(stage)
 	var extra := ch + (2 if elite else 0)
@@ -530,6 +533,7 @@ static func wave_units(stage:int,elite:bool,tactic:String,convoy_raid:=false,wav
 		for i in 3 + extra:
 			var triad:Array = raid_triads[(start_triad + int(i / 3)) % raid_triads.size()]
 			roster.append(str(triad[i % 3]))
+		GdiEnemies.mix(roster,cycle,stage,wave,true)
 		return roster
 	var total := maxi(3, 2 + extra)
 	var air_count := 0
@@ -552,23 +556,24 @@ static func wave_units(stage:int,elite:bool,tactic:String,convoy_raid:=false,wav
 			roster.append(str(air_pool[(air_start + i) % air_pool.size()]))
 	if naval:
 		_append_naval(roster, ch, wave, stage, 2 if ch >= 4 else 1)
+	GdiEnemies.mix(roster,cycle,stage,wave)
 	_append_elite_tactic(roster, stage, wave, tactic)
 	return roster
 
-static func preview_wave_units(stage:int,route:Dictionary,wave_index:int=0) -> Array[String]:
+static func preview_wave_units(stage:int,route:Dictionary,wave_index:int=0,cycle:int=1) -> Array[String]:
 	var elite:bool=route.get("elite",false)
 	var tactic:String=str(route.get("elite_tactic",""))
 	var task_kind:String=str(route.get("task",""))
 	var naval:bool=str(route.get("map","")) in NAVAL
 	if task_kind=="defend":
-		return defense_wave(stage,wave_index+1,elite,tactic,naval)
+		return defense_wave(stage,wave_index+1,elite,tactic,naval,cycle)
 	var convoy_wave:bool=task_kind=="escort" and wave_index==0
 	var wave_number:int=1 if task_kind=="escort" else wave_index+1
-	return wave_units(stage,elite,"" if convoy_wave else tactic,convoy_wave,wave_number,naval and not convoy_wave)
+	return wave_units(stage,elite,"" if convoy_wave else tactic,convoy_wave,wave_number,naval and not convoy_wave,cycle)
 
-static func wave_intel(stage:int,route:Dictionary) -> String:
+static func wave_intel(stage:int,route:Dictionary,cycle:int=1) -> String:
 	var counts:Dictionary={}
-	for id in preview_wave_units(stage,route,0):
+	for id in preview_wave_units(stage,route,0,cycle):
 		counts[id]=int(counts.get(id,0))+1
 	var parts:PackedStringArray=[]
 	for id:String in counts:parts.append("%s ×%d"%[GameData.get_unit(id).name,counts[id]])

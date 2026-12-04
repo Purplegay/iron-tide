@@ -30,7 +30,7 @@ const MAPS := {
 	"ra3_hostile_hostel": ["map_mp_4_black_xslice", 16, 18, 4, true],
 	"ra3_reef_madness": ["map_mp_4_feasel3", 10, 36, 4, false],
 	"ra3_last_resort": ["map_mp_4_feasel4", 12, 85, 4, false],
-	"ra3_battlebase_octopon": ["map_mp_4_feasel5", 20, 32, 4, true],
+	"ra3_battlebase_octopon": ["map_mp_4_feasel5", 20, 44, 4, true],
 	"ra3_pool_party": ["map_mp_4_feasel6", 12, 32, 4, true],
 	"ra3_ring_of_fire": ["map_mp_4_feasel7_sk", 12, 36, 4, false],
 	"ra3_death_aquatic": ["map_mp_4_ssmith2-remix", 20, 26, 4, true],
@@ -195,7 +195,197 @@ func verify_sea_ore() -> void:
 	print("SEA_ORE maps=", MAPS.size(), " sites=", total, " props=", shown, " checks=", checks, " failed=", failed)
 	get_tree().quit(1 if failed else 0)
 
+func verify_tree_sway(st, id: String) -> void:
+	const Trees := preload("res://scripts/world/ra3_tree_sway.gd")
+	var counts := {}
+	for node in st._root_3d.get_children():
+		if not node is MultiMeshInstance3D or not str(node.name).begins_with("Prop_"): continue
+		var pid := str(node.name).trim_prefix("Prop_").rsplit("_", true, 1)[0].trim_suffix("_UW")
+		var binding := Trees.binding(pid, int(node.get_meta("source_part", 0)))
+		if not node.has_meta("source_part") and not binding.is_empty():
+			check(false, id+" unbound plant "+pid)
+			continue
+		if binding.is_empty(): continue
+		var mat := node.material_override as ShaderMaterial
+		check(mat != null and mat.shader == Trees.shader_for(binding), id+" TreeSway "+pid)
+		if mat == null: continue
+		var cliff: bool = binding.shader == "objectsterrain.fx"
+		var tex := mat.get_shader_parameter("cliff_color" if cliff else "albedo_tex") as Texture2D
+		check(tex == Trees.texture(binding.texture), id+" DDS resource "+pid)
+		var img := tex.get_image()
+		var entry: Array = Trees.catalog.textures[binding.texture]
+		var stream := FileAccess.open(Trees.ROOT + ".bin", FileAccess.READ)
+		stream.seek(int(entry[2]))
+		var expected := stream.get_buffer(int(entry[3]))
+		var levels := 0
+		var size := maxi(img.get_width(), img.get_height())
+		while size > 1:
+			size >>= 1
+			levels += 1
+		check(img.has_mipmaps() and img.get_mipmap_count() == levels and img.get_data() == expected, id+" DDS chain "+pid+" "+str(img.get_format())+" levels="+str(img.get_mipmap_count()))
+		if cliff:
+			check(mat.get_shader_parameter("normal_strength") == 0.75, id+" ObjectsTerrain bump "+pid)
+		else:
+			check(mat.get_shader_parameter("sway") == Trees.vector(binding.sway), id+" wind "+pid)
+			check(mat.get_shader_parameter("alpha_test") == binding.alpha_test and mat.get_shader_parameter("cut_back_faces") == binding.cull, id+" cutout "+pid)
+		if binding.has("normal"):
+			check(node.multimesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_TANGENT].size() == str(binding.tangents).length() / 8, id+" tangent frame "+pid)
+			for slot in ["normal","spec"]:
+				var aux: Texture2D = mat.get_shader_parameter("cliff_"+slot if cliff else slot+"_tex")
+				var record: Array = Trees.catalog.textures[binding[slot]]
+				stream.seek(int(record[2]))
+				check(aux.get_image().get_data() == stream.get_buffer(int(record[3])), id+" "+slot+" DDS "+pid)
+		var colors: PackedColorArray = node.multimesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		var weights := str(binding.weights).hex_decode()
+		var matches := weights.size() == colors.size()
+		for i in mini(weights.size(), colors.size()):
+			if roundi(colors[i].a * 255.0) != weights[i]: matches = false
+		check(matches, id+" W3D vertex weight "+pid)
+		counts[pid] = counts.get(pid, 0) + node.multimesh.instance_count
+		if pid == "cc_grass07":
+			check(binding.texture == "cc_grass01" and tex.get_width() == 128 and tex.get_image().get_mipmap_count() == 7, id+" grass07 native mips")
+			check(Trees.vector(binding.sway).is_equal_approx(Vector3(0.1,0.1,1.0)), id+" grass07 native wind")
+	if id == "ra3_infinity_isle":
+		check(counts.get("cc_grass07") == 490 and counts.get("cc_grass06") == 204, id+" native grass batches")
+	print("TREE_SWAY ", id, " ", counts)
+
+func verify_retail_scene(st, id: String) -> void:
+	verify_tree_sway(st, id)
+	var expected_marks := {"ra3_desolation":35,"ra3_mirs_landing":76,"ra3_death_aquatic":21}
+	check(st._root_3d.get_meta("map_scorch") == expected_marks.get(id,0),id+" map scorch")
+	check(st._root_3d.get_meta("map_springs") == (59 if id=="ra3_spring_fever" else 0),id+" spring effects")
+	if id == "ra3_spring_fever": check(st._wakes != null and st._wakes.get_child_count()==59,id+" spring wakes")
+	var data: Dictionary = st.retail_scene
+	check(not data.is_empty(), id + " retail scene")
+	if data.is_empty(): return
+	var wet := id != "ra3_grinder_gulch"
+	var sage_center := Vector3(st.meta.play_tiles_x * 5.0, st.meta.play_tiles_z * 5.0, 210.0)
+	check(is_equal_approx(st._terrain_mat.get_shader_parameter("tile_repeat"), 1.0 / float(st.meta.texture_period_cells)), id+" terrain tile period")
+	check(st._terrain_mat.get_shader_parameter("normal_strength") == 0.75, id+" Terrain.fx BumpScale")
+	var macro: Vector3 = st._terrain_mat.get_shader_parameter("macro_basis")
+	check(macro.is_equal_approx(Vector3(sage_center.x, -sage_center.y, 10.0) / 660.0), id+" macro projection")
+	if wet and st._underwater_mat != null:
+		check(st._underwater_mat.get_shader_parameter("sage_origin") == sage_center, id+" absolute caustic origin")
+	check(data.global_water.enabled == wet, id+" retail global water flag")
+	check((st._ocean_mesh != null) == wet and st._water_cameras.size() == (2 if wet else 0),id+" water passes")
+	check((st._underwater_mat != null) == wet and (st._ocean_disp_static_mat != null) == wet,id+" underwater and displacement")
+	if wet:
+		var water: Array = data.environment_values
+		var depth: float = st._ocean_mat.get_shader_parameter("transparent_water_depth")
+		var opacity: float = st._ocean_mat.get_shader_parameter("min_water_opacity")
+		check(is_equal_approx(depth,water[0]) and is_equal_approx(opacity,water[1]),id+" water parameters")
+		if id == "ra3_cold_showdown":
+			check(depth == 100.0 and is_equal_approx(opacity,8.0/255.0),id+" marsh transparency")
+		if id in ["ra3_sub_zero_hour","ra3_swimming_hazard"]:
+			check(depth == 0.0,id+" zero water range")
+	var start := (int(data.light_index)-1)*3
+	var sun: Array = data.lights[start]
+	var basis: Vector4 = st._terrain_mat.get_shader_parameter("retail_cloud_basis")
+	var expected_basis := Vector4(1.0,-1.0,float(sun[6])/sun[8],float(sun[7])/sun[8]) / 132.0
+	check(basis.is_equal_approx(expected_basis),id+" projected clouds")
+	if wet:
+		check(st._ocean_mat.get_shader_parameter("retail_cloud_basis") == basis,id+" continuous cloud projection")
+	var rain_maps := ["ra3_blitzens_back","ra3_caldera_of_chaos","ra3_fire_island","ra3_hard_lesson","ra3_oil_slick","ra3_sub_zero_hour","ra3_trench_warfare"]
+	var weather := 2 if id in rain_maps else (3 if id=="ra3_bear_zamok" else (1 if id=="ra3_desolation" else 0))
+	check(data.weather == weather,id+" WorldInfo weather")
+	check(st._sun_rgb.is_equal_approx(Vector3(sun[3],sun[4],sun[5])), id + " time group")
+	check(bool(data.fog[0]) == (id in ["ra3_desolation","ra3_bear_zamok"]), id + " stored fog flag")
+	check(not st._main_env.fog_enabled, id + " Common.fxh disables distance fog")
+	var count := 0
+	for wave in data.waves:
+		if wave.points.size() >= 2 and wave.effect == "FXShorelineDense01": count += 1
+	check((st._shoreline != null) == (count > 0), id + " shoreline switch")
+	var grade: ShaderMaterial = st.map_color_grade()
+	var bloom := 0.0
+	for effect in st.meta.post_effects:
+		if effect.name == "Bloom": bloom = effect.parameters.Intensity
+	if bloom > 0.0:
+		check(is_equal_approx(grade.get_shader_parameter("bloom_intensity"),bloom), id + " bloom")
+		var tex: Texture2D = grade.get_shader_parameter("bloom_tex")
+		check(tex != null and tex.get_width() == 256 and tex.get_height() == int(256.0*st._viewport.size.y/st._viewport.size.x), id + " bloom target")
+	if st._shoreline != null:
+		check(st._shoreline.get_meta("paths") == count, id + " shoreline count")
+		if id == "ra3_apocalypse_mountain":
+			var mesh: MeshInstance2D = st._shoreline
+			var vp := mesh.get_parent() as SubViewport
+			var background := vp.get_child(0) as ColorRect
+			var previous := mesh.position
+			# Include every path and the full outward travel over 150 frames.
+			var bounds := mesh.mesh.get_aabb()
+			var center := Vector2(bounds.get_center().x,bounds.get_center().y)
+			var travel: float = 225.0 * float(st.meta.scale_3d_per_sage) * st.OCEAN_DISP_SIZE / st.OCEAN_DISP_SPAN
+			var extent: float = maxf(bounds.size.x,bounds.size.y) + 2.0*travel
+			var original_scale := mesh.scale
+			mesh.scale = Vector2.ONE * float(vp.size.x) / extent
+			var processing: bool = st.is_processing()
+			st.set_process(false)
+			var saved_mat := background.material
+			background.material = null
+			background.color = Color.BLACK
+			mesh.position = Vector2(vp.size)*0.5 - center * mesh.scale
+			var consecutive := 0
+			var samples := PackedFloat32Array()
+			# On GL the first frame after a level change can precede the mesh upload.
+			for frame in 30:
+				await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				var image := vp.get_texture().get_image()
+				var value := 0.0
+				for y in range(0,image.get_height(),2):
+					for x in range(0,image.get_width(),2):
+						value = maxf(value,image.get_pixel(x,y).b)
+				samples.append(value)
+				consecutive = consecutive + 1 if value > 0.001 else 0
+				if consecutive == 4: break
+			background.color = Color.WHITE
+			background.material = saved_mat
+			mesh.position = previous
+			mesh.scale = original_scale
+			st.set_process(processing)
+			print("SHORELINE_GPU samples=", samples)
+			check(consecutive == 4, id + " sustained displacement writes")
+	print("RETAIL_SCENE ",id," waves=",count," bloom=",bloom," fog=",st._main_env.fog_enabled," time=",data.light_index)
+
+func verify_water_curve() -> void:
+	var scene := preload("res://scripts/world/ra3_retail_scene.gd")
+	var view := SubViewport.new()
+	view.size = Vector2i(96, 16)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var strip := ColorRect.new()
+	strip.size = view.size
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = """
+shader_type canvas_item;
+render_mode unshaded;
+#include "res://shaders/ra3_water_transparency.gdshaderinc"
+void fragment() {
+	float depth = floor(UV.x * 3.0) * 50.0 / 115.0;
+	COLOR = vec4(vec3(map_water_opacity(depth)), 1.0);
+}
+"""
+	strip.material = mat
+	view.add_child(strip)
+	add_child(view)
+	for id in ["ra3_cold_showdown", "ra3_swimming_hazard", "ra3_sub_zero_hour", "default"]:
+		scene.bind_water(scene.read(id), mat)
+		for frame in 2: await RenderingServer.frame_post_draw
+		var pixels := view.get_texture().get_image()
+		var samples := [pixels.get_pixel(16,8).r, pixels.get_pixel(48,8).r, pixels.get_pixel(80,8).r]
+		var expected := [8.0/255.0, 0.5+4.0/255.0, 1.0] if id == "ra3_cold_showdown" else [1.0,1.0,1.0]
+		for i in 3:
+			check(absf(samples[i]-expected[i]) < 0.006, id+" water curve "+str(samples))
+		print("WATER_CURVE ",id," ",samples)
+	view.queue_free()
+
+
 func run() -> void:
+	var bloom := preload("res://scripts/world/ra3_map_bloom.gd")
+	for size in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
+		check(bloom.pass_size(size,256)==Vector2i(256,144) and bloom.pass_size(size,64)==Vector2i(64,36) and bloom.pass_size(size,16)==Vector2i(16,9),"fixed bloom sizes "+str(size))
+	check(bloom.pass_size(Vector2i(1024,768),256)==Vector2i(256,192),"4:3 bloom aspect")
+	if DisplayServer.get_name() != "headless":
+		await verify_water_curve()
 	if OS.get_cmdline_user_args().has("--sea-ore"):
 		verify_sea_ore()
 		return
@@ -305,6 +495,7 @@ func verify(id: String, spec: Array) -> void:
 		check(not preload("res://scripts/save/battle_snapshot.gd").new().capture(world).is_empty(), id + " snapshot")
 		print("PORT_HEADLESS ", id, " P=", expected_starts, " drills=", spec[1], " sites=", spec[2], " failures=", failed - before)
 	elif st != null and st.ready_ok:
+		await verify_retail_scene(st, id)
 		check(st.native_3d_struct_count == spec[1] + spec[2], id + " live sites " + str(st.native_3d_struct_count) + " expected=" + str(spec[1] + spec[2]))
 		await verify_ore_and_turntable(id, spec, row, world, st)
 		var hunter = world.spawn_unit("C4GDI_HUNTER","ally",a + Vector2(90, 90))

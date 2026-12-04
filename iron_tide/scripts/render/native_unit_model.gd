@@ -1,5 +1,6 @@
 extends Ra3UnitModel
 ## Shared skeletal renderer. Subclasses select animation and mode visuals. Meshes and textures shared across actors.
+const NATIVE_TURRET_BONES := ["TURRET", "BONE_TURRET", "GH_TURRET", "GAD_TURRET", "GAB_BODY", "B_TURRET01", "T2_TURRET", "T2_TURRET02", "T3_CANNONBULK", "B_TURRET_02", "B_TURRET_03", "B_TURRET_04", "B_TURRET_05", "TURRET01", "TURRET02", "TURRET_01", "GM_TURRET", "T_TURRET", "GAQ_TURRET", "TURRET_L", "TURRET_R", "GAP_BIRDYBACK"]
 static var resources: Dictionary = {}
 var bone_indices:Dictionary={}
 var source: Dictionary
@@ -7,6 +8,17 @@ var clips: Dictionary
 var rig: Skeleton3D
 var native_skin: Skin
 var rests: Array[Transform3D] = []
+var _rest_quats: Array[Quaternion] = []
+var _cnc4_mats: Array[ShaderMaterial] = []
+var _cnc4_dmg_mats: Array[ShaderMaterial] = []
+var _last_tread_dist := -1.0
+var _last_dmg_amt := -1.0
+var _active_st3d: Ra3World3DStage = null
+var _last_pose_clip := ""
+var _last_pose_frame := -1.0
+var _last_pose_turret_yaw := INF
+var _last_pose_wheel := INF
+var _last_pose_steer := INF
 var materials: Array[ShaderMaterial] = []
 var parts: Dictionary = {}
 var fx_materials: Array[ShaderMaterial] = []
@@ -88,6 +100,7 @@ var _cnc4_dmg_active := false
 var _cnc4_detached := false
 var _cnc4_dmg_light: OmniLight3D = null
 var _cnc4_mirror_mat: ShaderMaterial = null
+var _cached_world = null
 static func new_for_data(data: Dictionary):
 	if preload("res://scripts/render/native_assets.gd").is_gdi(data):
 		return load("res://scripts/units/cnc4_unit_model.gd").new()
@@ -103,6 +116,9 @@ static func create(unit: Unit) -> Ra3UnitModel:
 
 func _build(file_prefix := "") -> void:
 	bone_indices.clear()
+	_rest_quats.clear()
+	_cnc4_mats.clear()
+	_cnc4_dmg_mats.clear()
 	_is_cnc4 = actor.data.has("cnc4_model")
 	_is_ra3_source = actor.data.has("ra3_source")
 	_configure_model()
@@ -119,9 +135,10 @@ func _build(file_prefix := "") -> void:
 	viewport = SubViewport.new()
 	viewport.size = Vector2i(512, 512) if actor.data.has("cnc4_model") else RESOLUTION
 	viewport.transparent_bg = true
-	viewport.own_world_3d = true
+	# The model and its shadow camera share this isolated world from creation.
+	viewport.world_3d = World3D.new()
 	viewport.msaa_3d = Viewport.MSAA_4X if actor.data.has("cnc4_model") else Viewport.MSAA_2X
-	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	Ra3World3DStage.request_actor_capture(actor, viewport)
 	add_child(viewport)
 	var world := Node3D.new(); viewport.add_child(world)
 	hull = Node3D.new(); world.add_child(hull)
@@ -132,16 +149,21 @@ func _build(file_prefix := "") -> void:
 	for i in source.bones.size():
 		var b: Dictionary = source.bones[i]
 		if not bone_indices.has(str(b.name).to_upper()):bone_indices[str(b.name).to_upper()]=i
-		var rest := Transform3D(Basis(Ra3BoneAnimation.quaternion(b.rotation)), Ra3BoneAnimation.vector(b.position))
+		var rest_q := Ra3BoneAnimation.quaternion(b.rotation)
+		var rest := Transform3D(Basis(rest_q), Ra3BoneAnimation.vector(b.position))
 		rests.append(rest)
+		_rest_quats.append(rest_q)
 		rig.add_bone(str(b.name)); rig.set_bone_parent(i,int(b.parent)); rig.set_bone_rest(i,rest)
 		var global_rest := globals[int(b.parent)] * rest if int(b.parent) >= 0 else rest
 		globals.append(global_rest); native_skin.add_bind(i,global_rest.affine_inverse())
-		if str(b.name).to_upper() in ["B_TURRET", "TURRET_FRONT", "TURRET_FR", "TURRET_BR"] or ((actor.data.has("soviet_ra3") or _is_cnc4) and str(b.name).to_upper() in ["TURRET", "BONE_TURRET", "GH_TURRET", "GAD_TURRET", "GAB_BODY", "B_TURRET01", "T2_TURRET", "T2_TURRET02", "T3_CANNONBULK", "B_TURRET_02", "B_TURRET_03", "B_TURRET_04", "B_TURRET_05", "TURRET01", "TURRET02"]): turret_bones.append(i)
+		if str(b.name).to_upper() in ["B_TURRET", "TURRET_FRONT", "TURRET_FR", "TURRET_BR"] or ((actor.data.has("soviet_ra3") or _is_cnc4) and str(b.name).to_upper() in NATIVE_TURRET_BONES): turret_bones.append(i)
 		if _extra_turrets and "_B_TURRET" in str(b.name).to_upper():
 			turret_bones.append(i)
 		if str(b.name).to_upper().begins_with("TURRET_PITCH_"):pitch_bones.append(i)
-		if str(b.name).to_upper() in ["FX_WEAPON_01", "FX_WEAPON_02", "FXGUN_FRONT", "FXGUN_FR", "FXGUN_BR", "FX_WEAPON01", "FX_WEAPON02", "FXWEAPON", "FXWEAPON01", "FXWEAPON02", "FXWEAPON03", "FXBONE01", "ROCKETLAUNCH01", "ROCKETLAUNCH02", "FXMUZZLE01", "FXMUZZLE02", "T1_CANNON01", "T1_CANNON02", "T3_CANNON01", "T3_CANNON02", "FXAA01", "FXAA02", "FXTURRETTOP01", "FXTURRETTOP02", "FXTURRETBOTTOM01", "FXTURRETBOTTOM02", "FXMG01", "FXMG02", "FXCANNON01", "FXCANNON02", "FXCANNON03", "FXCANNON04"]: muzzle_bones.append(i)
+		if str(b.name).to_upper() in ["FX_WEAPON_01", "FX_WEAPON_02", "FX_WEAPON", "FXMUZZLE", "B_WEAPONA_FX", "BOAT_B_WEAPONA_FX", "B_FX01", "B_FX02", "B_FX03", "FXBONE_01", "FXBONE_02", "TURRETFX_01", "TURRETFX_02", "FX_SQUIRT_01", "FX_GUNBLAST", "FXGUN_FRONT", "FXGUN_FR", "FXGUN_BR", "FX_WEAPON01", "FX_WEAPON02", "FXWEAPON", "FXWEAPON01", "FXWEAPON02", "FXWEAPON03", "FXBONE01", "ROCKETLAUNCH01", "ROCKETLAUNCH02", "FXMUZZLE01", "FXMUZZLE02", "T1_CANNON01", "T1_CANNON02", "T3_CANNON01", "T3_CANNON02", "FXAA01", "FXAA02", "FXTURRETTOP01", "FXTURRETTOP02", "FXTURRETBOTTOM01", "FXTURRETBOTTOM02", "FXMG01", "FXMG02", "FXCANNON01", "FXCANNON02", "FXCANNON03", "FXCANNON04", "BARREL", "MUZZLEFX", "GAQ_WEAPONFX", "GAG_MIRROR17"]: muzzle_bones.append(i)
+	if actor.unit_id == "R3S_SICKLE":
+		for key in ["B_TURRET01","B_TURRET02","B_TURRET03"]:
+			if bone_indices.has(key) and not turret_bones.has(int(bone_indices[key])): turret_bones.append(int(bone_indices[key]))
 	_adjust_turrets()
 	if _is_cnc4 and turret_bones.size() > 1:
 		var filtered_turrets: Array[int] = []
@@ -153,7 +175,7 @@ func _build(file_prefix := "") -> void:
 					nested = true
 					break
 				p = rig.get_bone_parent(p)
-			if not nested:
+			if not nested or (rig.get_bone_name(tb).to_upper() == "TURRET02" and actor.data.has("cnc4_machine_gun")):
 				filtered_turrets.append(tb)
 		turret_bones = filtered_turrets
 	rig.reset_bone_poses()
@@ -196,6 +218,10 @@ func _build(file_prefix := "") -> void:
 				# RA3 infantry alpha also contains the house mask. The GDI cutout discards body pixels.
 				material.set_shader_parameter("alpha_test", false)
 			materials.append(material)
+			if material.shader == preload("res://scripts/render/cnc4_surface.gd").CNC4_SHADER:
+				_cnc4_mats.append(material)
+				if material.get_shader_parameter("has_damage_map") == true:
+					_cnc4_dmg_mats.append(material)
 		else:
 			var sh_name := str(part.native_material.shader).to_lower()
 			if sh_name in ["objectssoviet.fx", "objectsallied.fx", "objectsalliedtread.fx"]:
@@ -274,9 +300,10 @@ func cosmetic_skeleton() -> Skeleton3D:
 func project(point: Vector3) -> Vector2:
 	return frame_size*0.5+Vector2(point.x,point.z*0.5-(point.y-8.0)*sqrt(0.75))*1.5
 
-func sync_pose(force := false) -> void:
-	if not is_equal_approx(_material_map_angle, Iso.eff_angle()):
-		_material_map_angle = Iso.eff_angle()
+func sync_pose(force := false, st3d: Ra3World3DStage = null) -> void:
+	var iso_a := Iso.eff_angle()
+	if not is_equal_approx(_material_map_angle, iso_a):
+		_material_map_angle = iso_a
 		for mat in materials:
 			if mat.shader == OBJECT_SHADER or mat.shader == preload("res://scripts/render/cnc4_surface.gd").CNC4_SHADER:
 				mat.set_shader_parameter("world_to_map", Basis(Vector3.UP, -_material_map_angle))
@@ -284,22 +311,23 @@ func sync_pose(force := false) -> void:
 		for mat in materials:
 			mat.set_shader_parameter("house_color", actor._col)
 		_last_color = actor._col
-		if viewport != null:
-			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-	var cam_yaw := Ra3World3DStage.camera_yaw_for_actor(actor)
-	var want_y := Iso.eff_angle() + cam_yaw - actor.hull_angle
+		if st3d == null and viewport != null:
+			Ra3World3DStage.request_actor_capture(actor, viewport)
+	var cam_yaw: float = st3d.cam_yaw if st3d != null else Ra3World3DStage.camera_yaw_for_actor(actor)
+	var want_y := iso_a + cam_yaw - actor.hull_angle
 	if not is_equal_approx(hull.rotation.y, want_y):
 		hull.rotation.y = want_y
-		if viewport != null:
-			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if st3d == null and viewport != null:
+			Ra3World3DStage.request_actor_capture(actor, viewport)
 	if _bank_on_turn and not _cnc4_detached:
 		# EA GDIAircraftALocomotor: ForwardVelocityPitchFactor="-0.2", LateralVelocityRollFactor="0.1"
 		# Chassis faces +X, up +Y, right +Z -> negative Z rotation pitches nose down; X rotation banks wings.
 		hull.rotation.z = _cnc4_air_pitch
 		hull.rotation.x = _cnc4_air_roll
-	var lift := actor._visual_lift() if actor.is_air or actor.special.has("t1_jump") or actor.special.has("t1_fall_rate") else 0.0
-	lift = _adjust_lift(lift)
-	draw_rect=Rect2(-project(Vector3.ZERO)+Vector2(0,actor.radius*0.35-lift-float(actor.special.get("walker_height",0))),frame_size)
+	if st3d == null:
+		var lift := actor._visual_lift() if actor.is_air or actor.special.has("t1_jump") or actor.special.has("t1_fall_rate") else 0.0
+		lift = _adjust_lift(lift)
+		draw_rect=Rect2(-project(Vector3.ZERO)+Vector2(0,actor.radius*0.35-lift-float(actor.special.get("walker_height",0))),frame_size)
 
 func _update_cnc4_resolution(on_screen: bool) -> void:
 	var pixels := 256
@@ -319,25 +347,70 @@ func _update_cnc4_resolution(on_screen: bool) -> void:
 func _process(delta: float) -> void:
 	if _cnc4_detached: return
 	if not is_instance_valid(actor): return
-	var on_3d_stage := Ra3World3DStage.stage_active_for_actor(actor)
-	if not Ra3World3DStage.actor_visible_for_3d_subviewport(actor) or actor.embarked_in != null or (not on_3d_stage and not actor.get_viewport_rect().grow(220).has_point(actor.get_global_transform_with_canvas().origin)):
+	if not is_instance_valid(_cached_world):
+		_cached_world = actor._battle_world()
+	var st3d: Ra3World3DStage = null
+	if is_instance_valid(_cached_world):
+		st3d = _cached_world.stage_3d if _cached_world is Battle else (_cached_world.stage_3d if "stage_3d" in _cached_world else null)
+	if st3d != null and is_instance_valid(st3d) and st3d.ready_ok:
+		_tick_native_ra3_map(delta, st3d)
+	else:
+		_active_st3d = null
+		_tick_native_ra2_map(delta)
+
+func _tick_native_ra2_map(delta: float) -> void:
+	var visible_here := Ra3World3DStage.actor_visible_for_3d_subviewport(actor) and actor.embarked_in == null and actor.get_viewport_rect().grow(220).has_point(actor.get_global_transform_with_canvas().origin)
+	if not visible_here:
 		if _is_cnc4: _update_cnc4_resolution(false)
 		else: update_model_resolution(frame_size.x, false)
-		if damage_state!=null:damage_state.suspend()
-		viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
-		if body_mask!=null:body_mask.render_target_update_mode=SubViewport.UPDATE_DISABLED
+		if damage_state != null: damage_state.suspend()
+		_disable_map_capture()
 		return
-	_animation_delta+=BattleClock.native_visual_delta(delta)
-	if _animation_delta<1.0/30.0:
-		if _is_cnc4 and not is_equal_approx(_cnc4_last_hull_angle, actor.hull_angle):
-			_cnc4_last_hull_angle = actor.hull_angle
-			sync_pose()
-			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-			if body_mask != null: body_mask.render_target_update_mode = SubViewport.UPDATE_ONCE
-			actor.queue_redraw()
+	if _native_frame_due(delta):
+		if _is_cnc4: _update_cnc4_resolution(true)
+		else: update_model_resolution(frame_size.x, true)
+		_advance_native_pose(false)
+	elif not _sync_turn_between_frames():
 		return
-	if _is_cnc4: _update_cnc4_resolution(true)
-	else: update_model_resolution(frame_size.x, true)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if body_mask != null: body_mask.render_target_update_mode = SubViewport.UPDATE_ONCE
+	actor.queue_redraw()
+
+func _tick_native_ra3_map(delta: float, st3d: Ra3World3DStage = null) -> void:
+	_active_st3d = st3d
+	if (viewport != null and viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED) or (body_mask != null and body_mask.render_target_update_mode != SubViewport.UPDATE_DISABLED):
+		_disable_map_capture()
+	if actor.embarked_in != null:
+		if damage_state != null: damage_state.suspend()
+		return
+	var stage_vis: bool
+	if st3d != null:
+		var aid: int = actor._cached_instance_id
+		if st3d._frame_cache_id == Engine.get_process_frames() and st3d._frame_in_view.has(aid):
+			stage_vis = bool(st3d._frame_in_view[aid]) and (bool(st3d._frame_ally_vis[aid]) if st3d._frame_ally_vis.has(aid) else st3d.actor_ally_visible(actor))
+		else:
+			stage_vis = st3d.actor_in_view(actor) and st3d.actor_ally_visible(actor)
+	else:
+		stage_vis = Ra3World3DStage.actor_visible_for_3d_subviewport(actor)
+	if not stage_vis:
+		if damage_state != null: damage_state.suspend()
+		return
+	if _native_frame_due(delta):
+		_advance_native_pose(_is_cnc4 and _stage_owns_damage())
+	else:
+		_sync_turn_between_frames()
+
+func _native_frame_due(delta: float) -> bool:
+	_animation_delta += BattleClock.native_visual_delta(delta)
+	return _animation_delta >= 1.0 / 30.0
+
+func _sync_turn_between_frames() -> bool:
+	if not _is_cnc4 or is_equal_approx(_cnc4_last_hull_angle, actor.hull_angle): return false
+	_cnc4_last_hull_angle = actor.hull_angle
+	sync_pose(false, _active_st3d)
+	return true
+
+func _advance_native_pose(stage_damage: bool) -> void:
 	if not get_tree().paused and (not AlliedAbilities.frozen(actor) or (_is_cnc4 and clips.has("EMPA"))):
 		if not _is_cnc4:
 			clip_time+=_animation_delta
@@ -354,9 +427,13 @@ func _process(delta: float) -> void:
 				_cnc4_moved = true
 				_cnc4_stop_hold = 0.0
 			elif vlen < 0.8:
-				_cnc4_stop_hold += step_dt
-				if _cnc4_stop_hold >= 0.14:
+				if int(actor.special.get("cnc4_fire_seq", 0)) != _cnc4_fire_seq:
 					_cnc4_moved = false
+					_cnc4_stop_hold = 0.0
+				else:
+					_cnc4_stop_hold += step_dt
+					if _cnc4_stop_hold >= 0.14:
+						_cnc4_moved = false
 			if _cnc4_moved:
 				_cnc4_wheel_angle += vlen * step_dt * 0.14
 			# Measure true angular velocity across actual 15Hz physics updates (never raw single-frame da).
@@ -403,7 +480,7 @@ func _process(delta: float) -> void:
 			var hp_frac := clampf(actor.hp / maxf(1.0, actor.max_hp), 0.0, 1.0)
 			if hp_frac <= 0.50 and not AlliedAbilities.infantry(actor):
 				set_cnc4_damaged(true)
-				if not on_3d_stage or not _stage_owns_damage():
+				if not stage_damage:
 					var dmg_pos: Vector2 = _cnc4_damage_world_pos()
 					preload("res://scripts/render/native_fx.gd").tick_damage_fx(actor, dmg_pos, actor.radius, hp_frac, _animation_delta, actor._visual_lift() if actor.is_air else 0.0)
 				if _cnc4_dmg_light != null:
@@ -414,26 +491,32 @@ func _process(delta: float) -> void:
 					set_cnc4_damaged(false)
 				if _cnc4_dmg_light != null:
 					_cnc4_dmg_light.visible = false
-		var tread_scale := maxf(1.0, Engine.time_scale / maxf(0.001, GM.fast_forward))
-		tread_distance+=actor.velocity.length()*_animation_delta*tread_scale*0.004
+		if _is_cnc4 and not _is_ra3_source:
+			var tread_scale := maxf(1.0, Engine.time_scale / maxf(0.001, GM.fast_forward))
+			tread_distance+=actor.velocity.length()*_animation_delta*tread_scale*0.004
 		_sample(_animation_delta)
 		_sync_mode_visuals()
 		if _has_trails: _update_contrails(_animation_delta)
 		if damage_state!=null: damage_state.tick(_animation_delta)
 	_animation_delta=0.0
-	sync_pose()
-	for material in materials:
-		material.set_shader_parameter("house_color",actor._col)
-		material.set_shader_parameter("tread_offset",fposmod(tread_distance,1.0))
-		if material.shader == preload("res://scripts/render/cnc4_surface.gd").CNC4_SHADER:
+	sync_pose(false, _active_st3d)
+	if not _cnc4_mats.is_empty():
+		var td := fposmod(tread_distance, 1.0)
+		var tread_changed := td != _last_tread_dist
+		if tread_changed:
+			_last_tread_dist = td
+		for material in _cnc4_mats:
+			if tread_changed:
+				material.set_shader_parameter("tread_offset", td)
 			material.set_shader_parameter("flow_time", _cnc4_flow_time)
-			if material.get_shader_parameter("has_damage_map") == true:
-				material.set_shader_parameter("damage_amount", clampf(1.0 - actor.hp / maxf(actor.max_hp, 1.0), 0.0, 1.0))
+		if not _cnc4_dmg_mats.is_empty():
+			var dam := clampf(1.0 - actor.hp / maxf(actor.max_hp, 1.0), 0.0, 1.0)
+			if dam != _last_dmg_amt:
+				_last_dmg_amt = dam
+				for material in _cnc4_dmg_mats:
+					material.set_shader_parameter("damage_amount", dam)
 	for material in fx_materials:
 		material.set_shader_parameter("age", _cnc4_flow_time if _is_cnc4 else clip_time)
-	viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
-	if body_mask!=null:body_mask.render_target_update_mode=SubViewport.UPDATE_ONCE
-	actor.queue_redraw()
 
 func set_cnc4_damaged(damaged: bool) -> void:
 	if _cnc4_dmg_active == damaged:
@@ -451,7 +534,7 @@ func set_cnc4_damaged(damaged: bool) -> void:
 		elif not damaged and i < _cnc4_orig_diffuse.size() and _cnc4_orig_diffuse[i] != null:
 			m.set_shader_parameter("diffuse_map", _cnc4_orig_diffuse[i])
 	if viewport != null:
-		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		Ra3World3DStage.request_actor_capture(actor, viewport)
 
 func sample_cnc4_death(cname: String, elapsed: float, roll := 0.0, pitch := 0.0, sink := 0.0, render_viewport := true) -> void:
 	if rig == null or hull == null:
@@ -478,7 +561,9 @@ func sample_cnc4_death(cname: String, elapsed: float, roll := 0.0, pitch := 0.0,
 func sync_death_yaw(heading: float, cam_yaw := 0.0) -> void:
 	if hull == null:
 		return
-	var want_y := Iso.eff_angle() + cam_yaw - heading
+	_sync_death_texture(Iso.eff_angle() + cam_yaw - heading)
+
+func _sync_death_texture(want_y: float) -> void:
 	if not is_equal_approx(hull.rotation.y, want_y):
 		hull.rotation.y = want_y
 		if viewport != null:
@@ -493,15 +578,17 @@ func _cnc4_clip_duration(cname: String) -> float:
 func _cnc4_blend_duration(from_clip: String, to_clip: String) -> float:
 	if from_clip.is_empty() or to_clip.is_empty():
 		return 0.0
-	if to_clip in ["ATKA", "ATKA1", "ATKA2", "ATKA3", "ATKD", "ATKE", "ATKG", "BLDA"]:
+	if to_clip in ["ATKA", "ATKA1", "ATKA2", "ATKA3", "ATKD", "ATKE", "ATKG", "BLDA", "WATKA", "WPNTA", "PNTA", "BOAT_ATKB", "MATKA", "MATKB", "SATKA", "ATKB1"]:
 		return 0.06
-	if to_clip in ["BATA", "BATB"]:
+	if to_clip in ["BATA", "BATB", "BOAT_BATA"]:
 		return _attack_blend
-	if to_clip in ["DSEL", "DSELB", "ABTA"]:
+	if to_clip in ["DSEL", "DSELB", "ABTA", "BOAT_ABTA"]:
 		return _idle_blend
-	if to_clip in ["ACLA", "DCLA", "MOVA", "MOVD", "RUNA", "RUNB", "RUNC", "RUND", "TRNL", "TRNR", "TKFA", "LNDA"]:
+	if to_clip in ["SWMA", "SWMC", "WTRA", "WTRANS", "WTR", "WTR2", "TRANS", "TRANS1", "TRANS2", "PONTOON_TRANS"]:
+		return 0.14
+	if to_clip in ["ACLA", "DCLA", "MOVA", "MOVD", "RUNA", "RUNB", "RUNC", "RUND", "TRNL", "TRNR", "TKFA", "LNDA", "SWMB", "WMOV", "BOAT_MOVA", "PONTOON_IDLA"]:
 		return _turn_blend
-	if to_clip in ["AIDA", "AIDB", "AIDD", "BIDA", "IDLA", "AIFA", "AIFB", "AIFC", "BIFA", "BIFB", "EMPA"]:
+	if to_clip in ["AIDA", "AIDB", "AIDD", "BIDA", "IDLA", "AIFA", "AIFB", "AIFC", "BIFA", "BIFB", "EMPA", "WAIDA", "WIDL", "WIDLA", "BOAT_AIDA", "BOAT_BIDA"]:
 		return 0.38
 	return 0.22
 
@@ -559,13 +646,13 @@ func _advance_transition(playing_atka: bool) -> String:
 	var sel: bool = actor.selected
 	if sel != _cnc4_prev_selected:
 		if not _cnc4_moved and not playing_atka:
-			if sel and (clips.has("BATA") or clips.has("BATB")) and clip_name in ["BIDA", "BIFA", "BIFB", "ABTA", "DSEL", "DSELB", ""]:
-				_cnc4_transition_clip = "BATB" if (clips.has("BATB") and randf() < 0.45) else "BATA"
+			if sel and (clips.has("BATA") or clips.has("BATB")) and clip_name in ["BIDA", "BIFA", "BIFB", "ABTA", "DSEL", "DSELB", "BOAT_BIDA", "BOAT_ABTA", ""]:
+				_cnc4_transition_clip = "BATB" if (clips.has("BATB") and randf() < 0.45 and not clip_name.begins_with("BOAT_")) else "BATA"
 				_cnc4_next_transition = ""
 				_cnc4_transition_reverse = false
 				_cnc4_idle_variant = ""
-			elif not sel and clip_name in ["AIDA", "AIDB", "AIFA", "AIFB", "AIFC", "BATA", "BATB"]:
-				if clips.has("DSEL") and clips.has("ABTA"):
+			elif not sel and clip_name in ["AIDA", "AIDB", "AIFA", "AIFB", "AIFC", "BATA", "BATB", "BOAT_AIDA", "BOAT_BATA"]:
+				if clips.has("DSEL") and clips.has("ABTA") and not clip_name.begins_with("BOAT_"):
 					_cnc4_transition_clip = "DSELB" if (clips.has("DSELB") and randf() < 0.45) else "DSEL"
 					_cnc4_next_transition = "ABTA"
 					_cnc4_transition_reverse = false
@@ -592,8 +679,15 @@ func _advance_transition(playing_atka: bool) -> String:
 	if not _cnc4_transition_clip.is_empty():
 		var interrupt_by_move := _cnc4_moved and _cnc4_transition_clip in ["ATKA", "ATKB", "ATKC", "ATKA1", "ATKA2", "ATKA3", "ATKD", "ATKE", "ATKG", "BLDA", "TKFA", "BATA", "BATB", "DSEL", "DSELB", "ABTA", "DCLA"]
 		var interrupt_by_stop := (not _cnc4_moved) and _cnc4_transition_clip == "ACLA"
-		var dur_t := _cnc4_clip_duration(_cnc4_transition_clip)
-		var done := (not _cnc4_force_restart and clip_name == _cnc4_transition_clip and clip_time >= dur_t - 0.03)
+		var alias_match := (
+			clip_name == _cnc4_transition_clip
+			or (_cnc4_transition_clip.begins_with("ATK") and clip_name in ["WATKA", "WPNTA", "PNTA", "BOAT_ATKB", "MATKA", "MATKB", "SATKA", "ATKB1", "WIDLA"])
+			or (_cnc4_transition_clip == "BATA" and clip_name == "BOAT_BATA")
+			or (_cnc4_transition_clip == "ABTA" and clip_name == "BOAT_ABTA")
+		)
+		var active_clip := clip_name if (alias_match and clips.has(clip_name)) else _cnc4_transition_clip
+		var dur_t := _cnc4_clip_duration(active_clip)
+		var done := (not _cnc4_force_restart and alias_match and (clip_name == "WIDLA" or clip_time >= dur_t - 0.03))
 		if interrupt_by_move or interrupt_by_stop or not clips.has(_cnc4_transition_clip):
 			_cnc4_transition_clip = ""
 			_cnc4_next_transition = ""
@@ -672,13 +766,15 @@ func _sample_pose(step: float=0.0) -> void:
 		var target_spd := _movement_speed(name)
 		_cnc4_clip_speed = lerpf(_cnc4_clip_speed, target_spd, minf(1.0, step * 8.0))
 		clip_time += step * _cnc4_clip_speed
-	rig.reset_bone_poses()
-	if clips.has(name):
-		var data: Dictionary=clips[name]
+	var has_clip := clips.has(name)
+	var data: Dictionary
+	var frame := 0.0
+	if has_clip:
+		data = clips[name]
 		var total_frames := maxf(1.0, float(data.frames))
 		var max_f := maxf(0.0, total_frames - 1.0)
 		var fps := maxf(1.0, float(data.fps))
-		var frame := fposmod(clip_time * fps, maxf(1.0, max_f)) if (_is_cnc4 and total_frames > 1.0) else fposmod(clip_time * fps, total_frames)
+		frame = fposmod(clip_time * fps, maxf(1.0, max_f)) if (_is_cnc4 and total_frames > 1.0) else fposmod(clip_time * fps, total_frames)
 		if _is_cnc4:
 			if name in ["DPLY", "DPLY_T2"] and actor.special.has("cnc4_deploying_left"):
 				var dtot := maxf(0.1, float(actor.special.get("cnc4_deploying_total", 0.75)))
@@ -687,12 +783,38 @@ func _sample_pose(step: float=0.0) -> void:
 				preload("res://scripts/render/native_fx.gd").tick_unpack_dust(actor, actor.global_position, actor.radius, step, true)
 			elif name == _cnc4_transition_clip and _cnc4_transition_reverse:
 				frame = maxf(0.0, max_f - minf(clip_time * fps, max_f))
-			elif name in ["ATKA", "ATKB", "ATKC", "ATKA1", "ATKA2", "ATKA3", "ATKD", "ATKE", "ATKG", "BLDA", "TKFA", "LNDA", "BATA", "BATB", "DSEL", "DSELB", "ABTA", "ACLA", "DCLA", "DPLY", "DPLY_T2", "AIDB", "AIFA", "AIFB", "AIFC", "BIFA", "BIFB"] or (_hold_tier_pose and name == _cnc4_transition_clip and name in ["IDLA_T2", "MOVA_T2", "MOVD_T2"]):
+			elif name in ["ATKA", "ATKB", "ATKC", "ATKA1", "ATKA2", "ATKA3", "ATKD", "ATKE", "ATKG", "WATKA", "WPNTA", "PNTA", "BOAT_ATKB", "BOAT_BATA", "BOAT_ABTA", "MATKA", "MATKB", "SATKA", "ATKB1", "BLDA", "TKFA", "LNDA", "BATA", "BATB", "DSEL", "DSELB", "ABTA", "ACLA", "DCLA", "DPLY", "DPLY_T2", "AIDB", "AIFA", "AIFB", "AIFC", "BIFA", "BIFB"] or (_hold_tier_pose and name == _cnc4_transition_clip and name in ["IDLA_T2", "MOVA_T2", "MOVD_T2"]):
 				frame = minf(clip_time * fps, max_f)
 		frame = _native_frame(name, frame, fps, total_frames)
-		_sample_channels(data,frame)
+	# Pure C&C4 static-frame fast path: skip full skeleton reset/sampling when pose inputs are bit-identical.
+	var cur_tur_yaw := actor.hull_angle - actor.turret_angle
+	if _is_cnc4 and not _is_ra3_source and _cnc4_pose_valid and not restarted and _cnc4_blend_dur <= 0.0 \
+			and not actor.special.has("mount_yaws") and reaper_pose == null and _ra3_visibility_parts.is_empty() \
+			and name == _last_pose_clip and frame == _last_pose_frame \
+			and cur_tur_yaw == _last_pose_turret_yaw and _cnc4_wheel_angle == _last_pose_wheel \
+			and _cnc4_steer_angle == _last_pose_steer and _mount_time >= 2.0 \
+			and (actor.special.is_empty() or (float(actor.special.get("cnc4_recoil", 0.0)) <= 0.0 and float(actor.special.get("cnc4_muzzle_flash", 0.0)) <= 0.0)) \
+			and not _surface_flash_active:
+		if not fire_lights.is_empty():
+			var any_fl := false
+			for fl in fire_lights:
+				if fl.visible:
+					any_fl = true
+					break
+			if not any_fl:
+				return
+		else:
+			return
+	_last_pose_clip = name
+	_last_pose_frame = frame
+	_last_pose_turret_yaw = cur_tur_yaw
+	_last_pose_wheel = _cnc4_wheel_angle
+	_last_pose_steer = _cnc4_steer_angle
+	rig.reset_bone_poses()
+	if has_clip:
+		_sample_channels(data, frame)
 	_sample_mounts(step)
-	if actor.data.has("cnc4_model") and rig != null:
+	if _is_cnc4 and rig != null:
 		_cnc4_apply_blend(step)
 		# Snapshot animation-only bone poses BEFORE turret/recoil/wheel overlays (matches ra3_reaper_pose.gd clip_poses pattern).
 		var bc := rig.get_bone_count()
@@ -707,13 +829,19 @@ func _sample_pose(step: float=0.0) -> void:
 	if reaper_pose!=null:
 		reaper_pose.blend(self)
 		reaper_pose.aim_grenades(self,step)
-	if actor.data.has("cnc4_model") and not turret_bones.is_empty():
+	if _is_cnc4 and not turret_bones.is_empty():
 		rig.force_update_all_bone_transforms()
 	for b in turret_bones:
 		if reaper_pose!=null and (reaper_pose.clip_poses.has(b) or not AlliedAbilities.alive(actor.attack_target)):continue
-		var yaw: float=actor.hull_angle-actor.turret_angle
+		var yaw: float = cur_tur_yaw
+		if actor.unit_id == "R3S_SICKLE":
+			var joint := rig.get_bone_name(b).to_upper()
+			yaw = deg_to_rad(float(actor.special.get("mount_yaws",{}).get(joint,0.0)))
 		if _is_cnc4:
 			var t_yaw := yaw
+			var key := str(source.bones[b].name).to_upper()
+			if actor.special.get("mount_yaws",{}).has(key):
+				t_yaw = deg_to_rad(float(actor.special.mount_yaws[key]))
 			if str(source.bones[b].name).to_upper() == "T2_TURRET02":
 				t_yaw += PI # EA XML GDICrawlerCVehicle: TurretArtAngle="180d"
 			var parent_idx := rig.get_bone_parent(b)
@@ -721,47 +849,127 @@ func _sample_pose(step: float=0.0) -> void:
 			var local_up := (parent_rot.inverse() * Vector3.UP).normalized()
 			rig.set_bone_pose_rotation(b, (Quaternion(local_up, t_yaw) * rig.get_bone_pose_rotation(b)).normalized())
 		else:
-			rig.set_bone_pose_rotation(b,Quaternion(Vector3.UP,yaw)*rests[b].basis.get_rotation_quaternion())
+			if _rest_quats.size() != rests.size():
+				_ensure_rest_quats()
+			rig.set_bone_pose_rotation(b,Quaternion(Vector3.UP,yaw)*_rest_quats[b])
 	_sample_chassis(step)
 
 	rig.force_update_all_bone_transforms()
 	if not fire_lights.is_empty(): _sync_surface_muzzle_lights()
 
-func _sample_channels(data:Dictionary,frame:float) -> void:
-	var use_rest_basis := _use_rest_basis
-	var pos_offsets: Dictionary = {}
-	for group in _ra3_visibility_parts.values():
-		for mesh in group: mesh.visible = true
+func _ensure_rest_quats() -> void:
+	var n := rests.size()
+	if _rest_quats.size() == n:
+		return
+	_rest_quats.resize(n)
+	for i in n:
+		_rest_quats[i] = rests[i].basis.get_rotation_quaternion()
+
+static func _compile_clip_channels(data: Dictionary) -> Array:
+	var compiled: Array = []
 	for channel: Dictionary in data.channels:
-		if channel.type=="Visibility":
-			if _is_ra3_source and not channel.frames.is_empty():
-				var shown := bool(channel.frames[clampi(int(frame),0,channel.frames.size()-1)])
-				# The same pivot can also own triangles inside a combined skin.
-				rig.set_bone_pose_scale(int(channel.bone), Vector3.ONE if shown else Vector3.ONE * 0.00001)
-				for mesh in _ra3_visibility_parts.get(int(channel.bone),[]): mesh.visible = shown
+		var ctype: String = channel.type
+		var b := int(channel.bone)
+		var values: Array = channel.frames
+		var vlen := values.size()
+		if vlen <= 0:
 			continue
-		var b:=int(channel.bone); var values: Array=channel.frames
-		var cursor:=clampf(frame,0.0,values.size()-1.0); var lo:=int(cursor); var hi:=mini(lo+1,values.size()-1)
-		if channel.type=="Orientation":
-			var q:=Ra3BoneAnimation.quaternion(values[lo]).slerp(Ra3BoneAnimation.quaternion(values[hi]),cursor-lo)
-			rig.set_bone_pose_rotation(b,(rests[b].basis.get_rotation_quaternion()*Quaternion(q.x,q.z,-q.y,q.w)).normalized())
+		if ctype == "Orientation":
+			var quats: Array[Quaternion] = []
+			quats.resize(vlen)
+			for i in vlen:
+				var v = values[i]
+				var q := Quaternion(float(v[0]), float(v[2]), -float(v[1]), float(v[3])).normalized()
+				quats[i] = q
+			compiled.append([0, b, quats, vlen])
+		elif ctype == "XTranslation":
+			var pf := PackedFloat32Array()
+			pf.resize(vlen)
+			for i in vlen: pf[i] = float(values[i])
+			compiled.append([1, b, pf, vlen])
+		elif ctype == "YTranslation":
+			var pf := PackedFloat32Array()
+			pf.resize(vlen)
+			for i in vlen: pf[i] = -float(values[i])
+			compiled.append([2, b, pf, vlen])
+		elif ctype == "ZTranslation":
+			var pf := PackedFloat32Array()
+			pf.resize(vlen)
+			for i in vlen: pf[i] = float(values[i])
+			compiled.append([3, b, pf, vlen])
+		elif ctype == "Visibility":
+			var vis := PackedByteArray()
+			vis.resize(vlen)
+			for i in vlen: vis[i] = 1 if bool(values[i]) else 0
+			compiled.append([4, b, vis, vlen])
+	data["_compiled"] = compiled
+	return compiled
+
+func _sample_channels(data:Dictionary,frame:float) -> void:
+	if _rest_quats.size() != rests.size():
+		_ensure_rest_quats()
+	var use_rest_basis := _use_rest_basis
+	var pos_offsets: Dictionary
+	var has_pos_offsets := false
+	if not _ra3_visibility_parts.is_empty():
+		for group in _ra3_visibility_parts.values():
+			for mesh in group: mesh.visible = true
+	var compiled: Array = data.get("_compiled", [])
+	if compiled.is_empty() and not (data.channels as Array).is_empty():
+		compiled = _compile_clip_channels(data)
+	var rquats := _rest_quats
+	var is_ra3_src := _is_ra3_source
+	var vis_parts := _ra3_visibility_parts
+	for ch: Array in compiled:
+		var kind: int = ch[0]
+		var b: int = ch[1]
+		var vlen: int = ch[3]
+		if kind == 4:
+			if is_ra3_src:
+				var shown: bool = (ch[2] as PackedByteArray)[clampi(int(frame), 0, vlen - 1)] != 0
+				rig.set_bone_pose_scale(b, Vector3.ONE if shown else Vector3.ONE * 0.00001)
+				if vis_parts.has(b):
+					for mesh in vis_parts[b]: mesh.visible = shown
+			continue
+		var lo: int
+		var hi: int
+		var frac: float
+		if vlen == 1:
+			lo = 0; hi = 0; frac = 0.0
 		else:
-			var amount:=lerpf(float(values[lo]),float(values[hi]),cursor-lo)
+			var cursor := clampf(frame, 0.0, float(vlen - 1))
+			lo = int(cursor)
+			hi = mini(lo + 1, vlen - 1)
+			frac = cursor - float(lo)
+		if kind == 0:
+			var quats: Array[Quaternion] = ch[2]
+			var q: Quaternion
+			if lo == hi or frac <= 0.0001:
+				q = quats[lo]
+			else:
+				var q0: Quaternion = quats[lo]
+				var q1: Quaternion = quats[hi]
+				q = q0 if q0.is_equal_approx(q1) else q0.slerp(q1, frac)
+			rig.set_bone_pose_rotation(b, (rquats[b] * q).normalized())
+		else:
+			var pf: PackedFloat32Array = ch[2]
+			var amount: float = pf[lo] if (lo == hi or frac <= 0.0001) else lerpf(pf[lo], pf[hi], frac)
 			if use_rest_basis:
+				if not has_pos_offsets:
+					pos_offsets = {}
+					has_pos_offsets = true
 				var off: Vector3 = pos_offsets.get(b, Vector3.ZERO)
-				match str(channel.type):
-					"XTranslation": off.x += amount
-					"YTranslation": off.z -= amount
-					"ZTranslation": off.y += amount
+				if kind == 1: off.x += amount
+				elif kind == 2: off.z += amount
+				else: off.y += amount
 				pos_offsets[b] = off
 			else:
-				var delta_pos:=Vector3.ZERO
-				match str(channel.type):
-					"XTranslation":delta_pos.x=amount
-					"YTranslation":delta_pos.z=-amount
-					"ZTranslation":delta_pos.y=amount
-				rig.set_bone_pose_position(b,rig.get_bone_pose_position(b)+delta_pos)
-	if use_rest_basis:
+				var cur_p := rig.get_bone_pose_position(b)
+				if kind == 1: cur_p.x += amount
+				elif kind == 2: cur_p.z += amount
+				else: cur_p.y += amount
+				rig.set_bone_pose_position(b, cur_p)
+	if has_pos_offsets:
 		for b_key in pos_offsets.keys():
 			var bi := int(b_key)
 			rig.set_bone_pose_position(bi, rests[bi].origin + rests[bi].basis * (pos_offsets[b_key] as Vector3))
@@ -812,14 +1020,20 @@ func _cnc4_muzzle_local_pos(barrel_idx := -1) -> Vector3:
 	return rig.get_bone_global_pose(bone).origin if bone >= 0 else Vector3.ZERO
 
 func _cnc4_muzzle_bone_name(barrel_override := -1) -> String:
-	for cand in ["FXWEAPON", "FX_WEAPON01", "FX_WEAPON_01", "B_WEAPONA_FX", "FXWEAPON01", "FXBONE01", "ROCKETLAUNCH01", "FXMUZZLE01", "T1_CANNON01", "FX_MUZZLE01", "T3_CANNON01", "FXCANNON01", "FXTURRETTOP01", "T2_TURRET02"]:
+	for cand in ["FXWEAPON", "FX_WEAPON01", "FX_WEAPON_01", "FX_WEAPON", "FXMUZZLE", "B_WEAPONA_FX", "B_FX01", "FXBONE_01", "TURRETFX_01", "FX_SQUIRT_01", "FXWEAPON01", "FXBONE01", "ROCKETLAUNCH01", "FXMUZZLE01", "T1_CANNON01", "FX_MUZZLE01", "T3_CANNON01", "FXCANNON01", "FXTURRETTOP01", "T2_TURRET02"]:
 		if bone_indices.has(cand): return cand
 	return ""
 
 func local_world(point: Vector3) -> Vector2:
 	if Ra3World3DStage.stage_active_for_actor(actor):
-		var p := point * hull.scale
-		return actor.global_position + Vector2(p.x, p.z).rotated(actor.hull_angle) * 1.5
+		return _local_world_ra3_map(point)
+	return _local_world_ra2_map(point)
+
+func _local_world_ra3_map(point: Vector3) -> Vector2:
+	var p := point * hull.scale
+	return actor.global_position + Vector2(p.x, p.z).rotated(actor.hull_angle) * 1.5
+
+func _local_world_ra2_map(point: Vector3) -> Vector2:
 	return actor.global_position + RA2Art.art_dir(draw_rect.position + project(hull.transform * point))
 
 func bone_world(name: String) -> Vector2:

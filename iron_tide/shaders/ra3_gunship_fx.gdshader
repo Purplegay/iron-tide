@@ -27,7 +27,9 @@ uniform bool secondary_enabled = true;
 uniform vec3 source_origin = vec3(0.0);
 varying vec3 sage_position;
 varying float native_edge;
+uniform vec2 track_phase = vec2(0.0);
 void vertex() {
+    UV.x += VERTEX.z < 0.0 ? track_phase.x : track_phase.y;
     vec3 p = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
     sage_position = vec3(p.x,-p.z,p.y) + source_origin;
     vec3 world_normal=normalize(MODEL_NORMAL_MATRIX*NORMAL);

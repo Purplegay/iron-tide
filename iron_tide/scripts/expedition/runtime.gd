@@ -198,12 +198,16 @@ func ensure_basic_ferry(restored: bool) -> bool:
 	return false
 
 func deploy_late_guards(stage:int) -> void:
-	if stage<26:return
-	var count:=8+2*(stage-26)
+	var cycle:=int(Rules.context().get("cycle",1))
+	if stage<26 and cycle<6:return
+	var count:=8+2*(stage-26) if stage>=26 else mini(3,1+int((cycle-6)/4))
 	var roster:=["MTNK","E1","FV","GGI"]
 	var enemy_faction:String=world.roster_faction("enemy")
 	if enemy_faction=="soviet":roster=["HTNK","E2","HTK","SHK"]
 	elif enemy_faction=="yuri":roster=["LTNK","INIT","YTNK","BRUTE"]
+	var guards:Array[String]=[]
+	for i in count:guards.append(roster[i%roster.size()] if stage>=26 else "MTNK")
+	preload("res://scripts/expedition/gdi_enemies.gd").mix(guards,cycle,stage,0,true,stage<26)
 	var center:Vector2=world.enemy_base_center
 	var origin:Vector2=world.path_service.ground_near_base(center)
 	if not origin.is_finite():return
@@ -212,7 +216,7 @@ func deploy_late_guards(stage:int) -> void:
 	for slot in 72:
 		var offset:=forward.rotated(TAU*(slot%12)/12.0)*(320.0+80.0*floori(slot/12.0))
 		var pos:Vector2=world.path_service.nearest_reachable(center+offset,origin,false,8)
-		var id:String=roster[deployed%roster.size()]
+		var id:String=guards[deployed]
 		var radius:=float(GameData.get_unit(id).get("radius",20))
 		if not pos.is_finite() or not preload("res://scripts/world/economy_cycle.gd").landing_clear(world,pos,radius):continue
 		var guard=world.spawn_unit(id,"enemy",pos)
@@ -333,7 +337,7 @@ func update_tanker_bar() -> void:
 	if truck==null:
 		tanker_bar.hide()
 		return
-	var anchor:Vector2=truck.get_global_transform_with_canvas().origin
+	var anchor:Vector2=world.stage_3d.world_2d_to_screen(truck.position,1.5) if Ra3World3DStage.is_active_for(world) else truck.get_global_transform_with_canvas().origin
 	var view:=get_viewport().get_visible_rect()
 	if not view.has_point(anchor):
 		tanker_bar.hide()
@@ -348,7 +352,9 @@ func update_convoy_controls() -> void:
 		var truck=convoy_actors[index]
 		if not world.actor_alive(truck) or world.ended or tasks.state.outcome!=0 or index in tasks.state.arrived:
 			button.hide();continue
-		var anchor:Vector2=world.get_canvas_transform()*truck.art_center()
+		var anchor:Vector2=world.stage_3d.world_2d_to_screen(truck.position,0.5) if Ra3World3DStage.is_active_for(world) else world.get_canvas_transform()*truck.art_center()
+		if not anchor.is_finite():
+			button.hide();continue
 		button.position=(anchor+Vector2(-button.size.x*0.5,12)).round()
 		var rect:=button.get_global_rect()
 		button.visible=get_viewport().get_visible_rect().encloses(rect) and not world.hud.covers_world_pixel(rect.get_center()) and not tasks.state.get("outcome",0)
@@ -361,12 +367,13 @@ func _process(delta:float) -> void:
 	if is_instance_valid(world):update_tanker_bar()
 	if not is_instance_valid(world) or world.ended or world.paused or not Rules.active():return
 	tick(delta)
-	save_elapsed+=delta
-	if save_elapsed>=30:
-		save_elapsed=0
-		world.allied_state.expedition_reinforcement_plan=reinforcement_plan.duplicate(true)
-		world.allied_state.expedition_reinforcement_clock=reinforcement_clock
-		if not Expedition.checkpoint(world):show_error(Expedition.error)
+	if not preload("res://scripts/save/battle_autosave.gd").benchmark_suppressed():
+		save_elapsed+=delta
+		if save_elapsed>=30:
+			save_elapsed=0
+			world.allied_state.expedition_reinforcement_plan=reinforcement_plan.duplicate(true)
+			world.allied_state.expedition_reinforcement_clock=reinforcement_clock
+			if not Expedition.checkpoint(world):show_error(Expedition.error)
 
 func tick(delta:float) -> void:
 	for order in keepsake_orders.values():order.advance(delta)
