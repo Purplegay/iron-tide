@@ -1,0 +1,148 @@
+{
+  "description": "Curated CC-BY 4.0 pure Red Alert 2 external .glb building registry for Ra2Building3DStage. Drop downloaded .glb files into this directory using the listed filename; Ra2Building3DStage automatically prioritizes present .glb files, aligns footprint & SE orientation, applies military decals, damage scorching, 3D fire/smoke & Tesla/Prism FX. Missing .glb files seamlessly fall back to Iron Tide's native procedural PBR RA2 3D models.",
+  "models": {
+    "NAREFN": {
+      "file": "NAREFN.glb",
+      "title": "Red Alert 2 Russia Ore Refinery",
+      "author": "TraianDumbrava",
+      "license": "CC Attribution 4.0",
+      "source_url": "https://sketchfab.com/3d-models/none-f7d883db0df44c2287af76a215f6814f",
+      "footprint": [4, 3],
+      "yaw_offset_deg": 0.0,
+      "faction": "soviet",
+      "decals": [
+        { "tex": "soviet_star.png", "pos": [0.0, 26.0, 26.0], "normal": [0, 0, 1], "size": [10.0, 10.0] },
+        { "tex": "hazard_stripes.png", "pos": [0.0, 2.5, 42.0], "normal": [0, 1, 0], "up": [0, 0, 1], "size": [36.0, 4.5] }
+      ],
+      "fire_sites": [
+        { "pos": [-14.0, 16.0, 8.0], "scale": 1.0 },
+        { "pos": [16.0, 22.0, -10.0], "scale": 0.9 }
+      ]
+    },
+    "NAIRON": {
+      "file": "NAIRON.glb",
+      "title": "Iron curtain red alert 2",
+      "author": "Marrowgrave",
+      "license": "CC Attribution 4.0",
+      "source_url": "https://sketchfab.com/3d-models/none-e659afe563a04c699715a6957448a088",
+      "footprint": [3, 3],
+      "yaw_offset_deg": 0.0,
+      "faction": "soviet",
+      "decals": [
+        { "tex": "soviet_star.png", "pos": [0.0, 12.0, 32.0], "normal": [0, 0, 1], "size": [9.5, 9.5] },
+        { "tex": "high_voltage.png", "pos": [22.0, 12.0, 22.0], "normal": [0.707, 0, 0.707], "size": [7.5, 7.5] }
+      ],
+      "fire_sites": [
+        { "pos": [-10.0, 22.0, 10.0], "scale": 1.0 },
+        { "pos": [12.0, 14.0, -8.0], "scale": 0.85 }
+      ]
+    },
+    "GAPOWR": {
+      "file": "GAPOWR.glb",
+      "title": "Power Plant Red Alert",
+      "author": "Ibra093",
+      "license": "CC Attribution 4.0",
+      "source_url": "https://sketchfab.com/3d-models/none-2a49393fcc2245839296fe59055ef4c4",
+      "footprint": [2, 2],
+      "yaw_offset_deg": 0.0,
+      "faction": "allied",
+      "decals": [
+        { "tex": "allied_eagle.png", "pos": [0.0, 14.0, 24.0], "normal": [0, 0, 1], "size": [7.5, 7.5] },
+        { "tex": "high_voltage.png", "pos": [-16.0, 3.0, 16.0], "normal": [0, 1, 0], "up": [1, 0, -1], "size": [8.5, 8.5] }
+      ],
+      "fire_sites": [
+        { "pos": [10.0, 24.0, 0.0], "scale": 0.9 },
+        { "pos": [-8.0, 12.0, 12.0], "scale": 0.8 }
+      ]
+    },
+    "GAPILL": {
+      "file": "GAPILL.glb",
+      "title": "Red Alert Allied Pillbox",
+      "author": "Le.Manh.Cuong",
+      "license": "CC Attribution 4.0",
+      "source_url": "https://sketchfab.com/3d-models/none-7505cf94f8f0480a816089d59fb088b1",
+      "footprint": [1, 1],
+      "yaw_offset_deg": 0.0,
+      "faction": "allied",
+      "decals": [
+        { "tex": "allied_eagle.png", "pos": [0.0, 20.0, 0.0], "normal": [0, 1, 0], "up": [0, 0, 1], "size": [8.5, 8.5] }
+      ],
+      "fire_sites": [
+        { "pos": [-8.0, 10.0, 5.0], "scale": 0.7 },
+        { "pos": [5.0, 16.0, -4.0], "scale": 0.6 }
+      ]
+    },
+    "ATESLA": {
+      "file": "ATESLA.glb",
+      "title": "Red Alert 2 - Allied Prism tower",
+      "author": "ska-ara",
+      "license": "CC Attribution 4.0",
+      "source_url": "https://sketchfab.com/3d-models/none-7b375220ea5a4c3c8de4c2fbc19c4b59",
+      "footprint": [1, 1],
+      "yaw_offset_deg": 0.0,
+      "faction": "allied",
+      "muzzle_local": [0.0, 66.0, 0.0],
+      "decals": [
+        { "tex": "high_voltage.png", "pos": [0.0, 8.0, 14.5], "normal": [0, 0.3, 1], "size": [5.2, 5.2] }
+      ],
+      "fire_sites": [
+        { "pos": [-9.0, 8.0, 2.0], "scale": 0.7 },
+        { "pos": [3.0, 44.0, -3.0], "scale": 0.65 }
+      ]
+    },
+    "TESLA": {
+      "file": "TESLA.glb",
+      "title": "Red Alert 2 - Soviet Tesla coil",
+      "author": "ska-ara",
+      "license": "CC Attribution 4.0",
+      "source_url": "https://sketchfab.com/3d-models/none-deffdea10a0b4742bae2d6d16a743c67",
+      "footprint": [1, 1],
+      "yaw_offset_deg": 0.0,
+      "faction": "soviet",
+      "muzzle_local": [0.0, 74.0, 0.0],
+      "tesla_arcs": true,
+      "decals": [
+        { "tex": "high_voltage.png", "pos": [9.0, 20.0, 9.0], "normal": [0.707, 0, 0.707], "size": [5.2, 5.2] }
+      ],
+      "fire_sites": [
+        { "pos": [-8.0, 10.0, -8.0], "scale": 0.7 },
+        { "pos": [2.0, 44.0, 2.0], "scale": 0.65 }
+      ]
+    },
+    "NAPOWR": {
+      "file": "NAPOWR.glb",
+      "title": "Red Alert 2 - Soviet Tesla reactor",
+      "author": "ska-ara",
+      "license": "CC Attribution 4.0",
+      "source_url": "https://sketchfab.com/3d-models/none-b22deaa5c20d4a32bdc073dace3fdc77",
+      "footprint": [2, 3],
+      "yaw_offset_deg": 90.0,
+      "faction": "soviet",
+      "decals": [
+        { "tex": "high_voltage.png", "pos": [-20.0, 16.0, 24.0], "normal": [-1, 0, 0], "size": [8.5, 8.5] },
+        { "tex": "soviet_star.png", "pos": [0.0, 30.0, -28.0], "normal": [0, 1, 0], "up": [1, 0, 0], "size": [8.0, 8.0] }
+      ],
+      "fire_sites": [
+        { "pos": [0.0, 26.0, -26.0], "scale": 1.0 },
+        { "pos": [-14.0, 12.0, 14.0], "scale": 0.85 }
+      ]
+    },
+    "NALASR": {
+      "file": "NALASR.glb",
+      "title": "Red Alert 2 - Soviet Sentry Gun",
+      "author": "ska-ara",
+      "license": "CC Attribution 4.0",
+      "source_url": "https://sketchfab.com/3d-models/none-372ac18aa325489b90e23ba3792cf51d",
+      "footprint": [1, 1],
+      "yaw_offset_deg": 0.0,
+      "faction": "soviet",
+      "decals": [
+        { "tex": "soviet_star.png", "pos": [0.0, 14.0, 12.0], "normal": [0, 0.2, 1], "size": [5.5, 5.5] }
+      ],
+      "fire_sites": [
+        { "pos": [-7.0, 9.0, -8.0], "scale": 0.7 },
+        { "pos": [4.0, 18.0, -4.0], "scale": 0.6 }
+      ]
+    }
+  }
+}

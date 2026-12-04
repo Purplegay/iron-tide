@@ -1,0 +1,280 @@
+{
+  "AEGIS": [
+    "body"
+  ],
+  "AMBU": [
+    "body"
+  ],
+  "AMCV": [
+    "body"
+  ],
+  "APOC": [
+    "body",
+    "turret"
+  ],
+  "ASW": [
+    "body"
+  ],
+  "BEAG": [
+    "body"
+  ],
+  "BFRT": [
+    "body"
+  ],
+  "BPLN": [
+    "body"
+  ],
+  "BSUB": [
+    "body"
+  ],
+  "BUS": [
+    "body"
+  ],
+  "CAOS": [
+    "body"
+  ],
+  "CAR": [
+    "body"
+  ],
+  "CARGOPLANE": [
+    "body"
+  ],
+  "CARRIER": [
+    "body"
+  ],
+  "CBLC": [
+    "body"
+  ],
+  "CDEST": [
+    "body"
+  ],
+  "CIVP": [
+    "body"
+  ],
+  "CMIN": [
+    "body"
+  ],
+  "CMISL": [
+    "body"
+  ],
+  "CMON": [
+    "body"
+  ],
+  "CONA": [
+    "body"
+  ],
+  "COP": [
+    "body"
+  ],
+  "CRUISE": [
+    "body"
+  ],
+  "DEST": [
+    "body",
+    "vacant"
+  ],
+  "DISK": [
+    "body",
+    "turret"
+  ],
+  "DMISL": [
+    "body"
+  ],
+  "DOLY": [
+    "body"
+  ],
+  "DRED": [
+    "body",
+    "left",
+    "right"
+  ],
+  "DTRUCK": [
+    "body"
+  ],
+  "EUROC": [
+    "body"
+  ],
+  "FTRK": [
+    "body"
+  ],
+  "HIND": [
+    "body"
+  ],
+  "HORNET": [
+    "body"
+  ],
+  "HORV": [
+    "body"
+  ],
+  "HOWI": [
+    "body"
+  ],
+  "HTK": [
+    "body",
+    "turret"
+  ],
+  "HYD": [
+    "body"
+  ],
+  "JEEP": [
+    "body",
+    "turret"
+  ],
+  "LCRF": [
+    "body"
+  ],
+  "LIMO": [
+    "body"
+  ],
+  "LTNK": [
+    "body",
+    "turret"
+  ],
+  "MGTK": [
+    "body",
+    "turret"
+  ],
+  "MIND": [
+    "body"
+  ],
+  "PCV": [
+    "body"
+  ],
+  "PDPLANE": [
+    "body"
+  ],
+  "PICK": [
+    "body"
+  ],
+  "PROPA": [
+    "body"
+  ],
+  "PTRUCK": [
+    "body"
+  ],
+  "ROBO": [
+    "body",
+    "turret"
+  ],
+  "SAPC": [
+    "body"
+  ],
+  "SCHD": [
+    "body",
+    "turret"
+  ],
+  "SCHP": [
+    "body",
+    "body_alt"
+  ],
+  "SHAD": [
+    "body",
+    "body_alt"
+  ],
+  "SMCV": [
+    "body"
+  ],
+  "SMIN": [
+    "body",
+    "turret"
+  ],
+  "SPYP": [
+    "body",
+    "body_alt"
+  ],
+  "SREF": [
+    "body",
+    "turret"
+  ],
+  "STANG": [
+    "body"
+  ],
+  "SUB": [
+    "body"
+  ],
+  "SUBT": [
+    "body"
+  ],
+  "SUVB": [
+    "body"
+  ],
+  "SUVW": [
+    "body"
+  ],
+  "TAXI": [
+    "body"
+  ],
+  "TELE": [
+    "body",
+    "turret"
+  ],
+  "TRUCKA": [
+    "body"
+  ],
+  "TRUCKB": [
+    "body"
+  ],
+  "TUG": [
+    "body"
+  ],
+  "V3": [
+    "body",
+    "vacant"
+  ],
+  "V3ROCKET": [
+    "body"
+  ],
+  "VLAD": [
+    "body"
+  ],
+  "WINI": [
+    "body"
+  ],
+  "XCOMET": [
+    "body",
+    "turret"
+  ],
+  "YHVR": [
+    "body"
+  ],
+  "YTNK": [
+    "body",
+    "turret",
+    "turret_alt"
+  ],
+  "ZBOMB": [
+    "body"
+  ],
+  "ZEP": [
+    "body"
+  ],
+  "FV": [
+    "body",
+    "turret",
+    "turret1",
+    "turret2",
+    "turret3"
+  ],
+  "HARV": [
+    "body",
+    "turret"
+  ],
+  "HTNK": [
+    "body",
+    "turret"
+  ],
+  "MTNK": [
+    "body",
+    "turret"
+  ],
+  "ORCA": [
+    "body"
+  ],
+  "TNKD": [
+    "body"
+  ],
+  "TTNK": [
+    "body",
+    "turret"
+  ]
+}
